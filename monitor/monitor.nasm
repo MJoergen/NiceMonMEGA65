@@ -129,6 +129,7 @@ SCR_MODE        .EQU    0xFFFFFF87      ; the mode word: 0 shows the text, 1 the
 FPU_CMD         .EQU    0xFFFFFF8C      ; the FPU's command: 0x101, CLEAR 1, empties its stack and clears its flags
 OPM_STATUS      .EQU    0xFFFFFF09      ; the sound's status: a write with bit 31 resets the synthesizer
 PCM_STATUS      .EQU    0xFFFFFF0C      ; the sample player's: a write with bit 31 resets it
+ROM_HIDE        .EQU    0xFFFFFF9D      ; bit 0 hides BASIC's part of the ROM, bit 1 all of it (issue #177)
 
 V_COL           .EQU    0xFFFFF000      ; the cursor's column, 0 to 79
 V_ROW           .EQU    0xFFFFF001      ; and its row, 0 to ROWS-1
@@ -295,7 +296,7 @@ SCR_MAX         .EQU    0x7FFF          ; the largest display offset
                 MOVE    PC, scr_links   ; 41 at 0x52, monitor.nasm
 
 ; mon_reset: the cold start, entry 0, which reset runs and a program may
-; call. F1, F0, and U of the SR are cleared, the FPU's stack emptied and
+; call. The ROM is shown whole (issue #177), F1, F0, and U of the SR are cleared, the FPU's stack emptied and
 ; its flags cleared (issue #141), the sound silenced and its FIFOs
 ; emptied, its synthesizer's and its sample player's (issue #176), the
 ; font base and the mode
@@ -313,6 +314,7 @@ SCR_MAX         .EQU    0x7FFF          ; the largest display offset
 ; with clock_rtc (issue #105). The RAM from 0x8000 is left alone, so
 ; that a program a host has loaded is still there.
 mon_reset
+                CLR     @ROM_HIDE       ; BASIC's part shown, which bas_ram reads
                 CLR     R14             ; F1, F0, and U 0, as at reset; bit 24 stays 1
                 MOVE    @FPU_CMD, 0x0101  ; CLEAR 1, as a reset of the core does
                 MOVE    @OPM_STATUS, 0x80000000  ; the sound reset, as a start does
@@ -372,13 +374,14 @@ mon_reset
                 JMP     BAS_COLD        ; BASIC's cold start
 
 ; mon_exit: entry 1, and where a program returns to. Back to BASIC's
-; warm start, bas_warm, with R1 the status, which it prints: F1, F0,
-; and U clear, the FPU's stack empty and its flags clear, the font base and the mode
+; warm start, bas_warm, with R1 the status, which it prints: the ROM
+; shown whole, F1, F0, and U clear, the FPU's stack empty and its flags clear, the font base and the mode
 ; word 0, the network
 ; closed, net_close, the cursor shown and blinking with the display
 ; offset off, a fresh stack, and the status printed where the program left
 ; the cursor's registers, after a new line if that is not column 0.
 mon_exit
+                CLR     @ROM_HIDE       ; BASIC's part shown, which bas_ram reads
                 MOVE    R6, :+
                 JMP     bas_ram         ; R2 the words of BASIC's RAM
 :
@@ -390,7 +393,8 @@ mon_exit
                 JMP     BAS_WARM        ; BASIC's warm start
 
 ; mon_restore: entry 36, the state after a program, for a caller that
-; ran one, as SYS does: F1, F0, and U clear, the FPU's stack empty and
+; ran one, as SYS does: the ROM shown whole (issue #177), F1, F0, and U
+; clear, the FPU's stack empty and
 ; its flags clear, the sound silent, the font base and the mode word 0,
 ; the network closed, net_close, and the cursor shown and blinking with
 ; the display offset off, where the program left the cursor's registers.
@@ -405,6 +409,7 @@ mon_exit
 ; or READY., starts a line of its own, and is not more of the program's
 ; last line. R1 = 0. Uses R1-R6.
 mon_restore
+                CLR     @ROM_HIDE       ; the whole ROM shown, if the program hid BASIC's part
                 CLR     R14             ; F1, F0, and U 0, as at reset; bit 24 stays 1
                 MOVE    @FPU_CMD, 0x0101  ; CLEAR 1: no values or flags for the next program
                 MOVE    @OPM_STATUS, 0x80000000  ; no note goes on sounding at the prompt

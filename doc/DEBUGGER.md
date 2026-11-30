@@ -467,8 +467,8 @@ about 3000 LUTs ([synth/README.md](../synth/README.md#utilization)).
   line while MEGA+HELP brings the debugger up, and gets the `p` of the
   debugger's pause; and the strip shows R1 counting and the PC moving while
   the program runs, white, and the stop's values at the pause.
-- `make hwtest`, a stretch goal: a register of `board_io.vhd`, at
-  `0xFFFFFF9D`, the free word there, that enters Focus when written, so
+- `make hwtest`, a stretch goal: a register of `board_io.vhd` that
+  enters Focus when written, so
   that the test enters
   the debugger over the UART with no one at the keyboard, and so that
   `make cosimtest` reaches it too. A program can then drop into the

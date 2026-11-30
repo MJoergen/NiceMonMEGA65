@@ -2,8 +2,8 @@
 -- (the Nexys4DDR): the 16 LEDs, the levels of the two RGB LEDs, the
 -- segments of the seven-segment display, the five buttons, and the 16
 -- switches. With G_I2C, the I2C master of the board's I2C bus (i2c.vhd,
--- #105). On every board, also the size of the RAM and the UART's baud
--- rate. The network station's registers are at 0xFFFFFFB0-BF, in
+-- #105). On every board, also the hiding of the ROM by the core (#177),
+-- the size of the RAM, and the UART's baud rate. The network station's registers are at 0xFFFFFFB0-BF, in
 -- src/devices.vhd.
 --
 -- THEORY OF OPERATION
@@ -21,8 +21,13 @@
 --   5  The buttons, bit 0 for the center one, then up, left, right, and
 --      down. Read only.
 --   6  The switches, bit n for switch n. Read only.
---   7  With G_I2C, the I2C master's command, 8 its status, 9 to C its
---      data, and D free, as i2c.vhd has them.
+--   7  With G_I2C, the I2C master's command, 8 its status, and 9 to C
+--      its data, as i2c.vhd has them.
+--   D  The hiding of the ROM, on every board: bit 0 hides BASIC's part,
+--      bit 1 the whole ROM, rom_hide_o, which src/mem.vhd takes. The
+--      other bits read 0. Read and write. It is 0 while core_rst_i is
+--      high, so a reset, a hold, a start, and a clear of the memory leave
+--      the ROM shown.
 --   E  The words of the RAM, G_RAM_WORDS, on every board. Read only.
 --   F  The UART's baud rate in bit/s, on every board: G_UART_BAUDRATE
 --      after reset. A write of one of C_UART_RATES (uart_pkg.vhd), 115200
@@ -31,19 +36,21 @@
 --      shorter than C_UART_DIV_MIN cycles is dropped too. uart_div_o is the bit's cycles,
 --      G_CLOCK_HZ / rate rounded, which uart_serdes.vhd takes once its
 --      line is quiet. Read and write.
--- The other words, words 0 to 6 without G_BOARD_IO, and words 7 to D
+-- The other words, words 0 to 6 without G_BOARD_IO, and words 7 to C
 -- without G_I2C, read 0 and take no write, so then the outputs stay 0, and
 -- the I2C lines released. The buttons and the switches pass
 -- through two registers, which synchronize them to the clock.
 --
 -- With G_FORMAL, it states the properties that formal/board_io.sby proves:
 -- a write to a register's word sets it, the registers change only so, and
--- each word reads its register, its input, its constant, or 0; and the
--- baud rate is always one that a write may set, with its divisor.
+-- each word reads its register, its input, its constant, or 0; the baud
+-- rate is always one that a write may set, with its divisor; and the
+-- hiding of the ROM is 0 after core_rst_i.
 --
 -- RESET
 -- Synchronous. Reset clears the writable registers, but for the baud
--- rate, which it sets to G_UART_BAUDRATE.
+-- rate, which it sets to G_UART_BAUDRATE. core_rst_i, the core's reset,
+-- clears the hiding of the ROM alone.
 
 library ieee;
    use ieee.std_logic_1164.all;
@@ -56,7 +63,7 @@ library work;
 entity board_io is
    generic (
       G_BOARD_IO      : boolean;
-      -- The I2C master at words 7 to D (i2c.vhd)
+      -- The I2C master at words 7 to C (i2c.vhd)
       G_I2C           : boolean  := false;
       -- The words of the RAM, which word E reads
       G_RAM_WORDS     : natural := 0;
@@ -69,6 +76,8 @@ entity board_io is
    port (
       clk_i       : in  std_logic;
       rst_i       : in  std_logic;
+      -- The core's reset, rst_i or a hold, which clears word D
+      core_rst_i  : in  std_logic;
       -- The request served in this cycle, when it is to 0xFFFFFF90-9F
       stb_i       : in  std_logic;
       we_i        : in  std_logic;
@@ -85,6 +94,8 @@ entity board_io is
       -- The UART's baud rate, and the cycles of its bit
       uart_baud_o : out std_logic_vector(31 downto 0);
       uart_div_o  : out std_logic_vector(15 downto 0);
+      -- Word D: bit 0 hides BASIC's part of the ROM, bit 1 the whole ROM
+      rom_hide_o  : out std_logic_vector(1 downto 0);
       -- The I2C bus's lines (i2c.vhd): 0 pulls the pin low, 1 releases it
       i2c_scl_o   : out std_logic;
       i2c_sda_o   : out std_logic;
@@ -130,7 +141,8 @@ architecture synthesis of board_io is
    signal sw_sync  : std_logic_vector(15 downto 0) := (others => '0');
    signal baud     : std_logic_vector(31 downto 0) := C_BAUD;
    signal div      : std_logic_vector(15 downto 0) := C_DIV;
-   -- A request to the I2C master's words, 7 to D, and the word it reads
+   signal rom_hide : std_logic_vector(1 downto 0)  := "00";
+   -- A request to the I2C master's words, 7 to C, and the word it reads
    signal i2c_stb   : std_logic;
    signal i2c_rdata : std_logic_vector(31 downto 0);
 
@@ -165,6 +177,8 @@ begin
          if stb_i = '1' and we_i = '1' then
 
             case addr_i is
+               when X"D"   =>
+                  rom_hide <= wdata_i(1 downto 0);
                when X"F"   =>
                   if rate_div(wdata_i) /= 0 then
                      baud <= wdata_i;
@@ -183,6 +197,9 @@ begin
             baud <= C_BAUD;
             div  <= C_DIV;
          end if;
+         if core_rst_i = '1' then
+            rom_hide <= "00";
+         end if;
       end if;
    end process p_write;
 
@@ -193,7 +210,9 @@ begin
          rdata_o <= std_logic_vector(to_unsigned(G_RAM_WORDS, 32));
       elsif addr_i = X"F" then
          rdata_o <= baud;
-      elsif addr_i >= X"7" and addr_i <= X"D" then
+      elsif addr_i = X"D" then
+         rdata_o(1 downto 0) <= rom_hide;
+      elsif addr_i >= X"7" and addr_i <= X"C" then
          if G_I2C then
             rdata_o <= i2c_rdata;
          end if;
@@ -230,11 +249,12 @@ begin
 
    uart_baud_o <= baud;
    uart_div_o  <= div;
+   rom_hide_o  <= rom_hide;
 
 
    gen_i2c : if G_I2C generate
    begin
-      i2c_stb <= stb_i when addr_i >= X"7" and addr_i <= X"D" else
+      i2c_stb <= stb_i when addr_i >= X"7" and addr_i <= X"C" else
                  '0';
 
       i_i2c : entity work.i2c
@@ -272,7 +292,12 @@ begin
       -- The divisor of the rate held
       signal f_div : std_logic_vector(15 downto 0);
       signal f_ok  : std_logic;
+      -- A write to word D, the hiding of the ROM
+      signal f_wr_hide : std_logic;
    begin
+
+      f_wr_hide <= stb_i and we_i when addr_i = X"D" else
+                   '0';
 
       f_wr_baud <= stb_i and we_i when addr_i = X"F" else
                    '0';
@@ -302,12 +327,23 @@ begin
       -- psl f_seg_hi_keep : assert always {not f_wr(4) and not rst_i} |=> {stable(seg(63 downto 32))};
       -- psl f_reset : assert always {rst_i} |=> {led = 0 and rgb0 = 0 and rgb1 = 0 and seg = 0};
 
-      -- Words 7 to D are no registers without G_I2C, and read 0; with it
+      -- Words 7 to C are no registers without G_I2C, and read 0; with it
       -- they are the I2C master's.
       -- psl f_rd_none : assert always
-      --    (addr_i >= X"7" and addr_i <= X"D" and not G_I2C) -> rdata_o = 0;
+      --    (addr_i >= X"7" and addr_i <= X"C" and not G_I2C) -> rdata_o = 0;
       -- psl f_rd_i2c : assert always
-      --    (addr_i >= X"7" and addr_i <= X"D" and G_I2C) -> rdata_o = i2c_rdata;
+      --    (addr_i >= X"7" and addr_i <= X"C" and G_I2C) -> rdata_o = i2c_rdata;
+
+      -- Word D hides the ROM on every board: a write sets its two bits, and
+      -- nothing else changes them but the core's reset, which clears them.
+      -- psl f_hide_wr : assert always
+      --    {f_wr_hide and not core_rst_i} |=> {rom_hide = prev(wdata_i(1 downto 0))};
+      -- psl f_hide_keep : assert always {not f_wr_hide and not core_rst_i} |=> {stable(rom_hide)};
+      -- psl f_hide_reset : assert always {core_rst_i} |=> {rom_hide = 0};
+      -- psl f_rd_hide : assert always
+      --    addr_i = X"D" -> rdata_o(31 downto 2) = 0 and rdata_o(1 downto 0) = rom_hide;
+      -- psl f_hide_out : assert always rom_hide_o = rom_hide;
+      -- psl c_hide : cover {f_wr_hide = '1' and core_rst_i = '0' and wdata_i(1 downto 0) = "01"; true};
 
       -- Word E reads the words of the RAM, on every board, and a write to
       -- it changes nothing, as no register is written but by its word.

@@ -56,6 +56,18 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 **New.**
 
+- A program can hide BASIC's part of the ROM, `0x3000`–`0x7FFF`, or the
+  whole ROM, so that the RAM under it is there instead: 20K or 32K
+  words more for a program in assembly on the MEGA65
+  ([#177](https://github.com/MJoergen/NiceMonMEGA65/issues/177)). Bit 0
+  of `0xFFFFFF9D` hides BASIC's part, and bit 1 the whole ROM, and
+  `mon.nasm` and `mon.h` name them. A write to the ROM's addresses now
+  also writes the RAM under it, while the ROM is shown too, so a
+  program fills it first, and cannot harm the ROM. The monitor shows the
+  ROM again when the program returns, and so do a reset, a start, and a
+  clear. `0xFFFFFF9D` read 0 and took no write before, and the I2C
+  master's words end at `0xFFFFFF9C`, as before. doc/PROGRAMMING.md,
+  "Hiding the ROM", has the rules.
 - BASIC's `USR(A, X1, ...)` calls a routine of machine code in an
   expression, with up to four numbers in R1 to R4, and gives its R1,
   such as `N = USR(0x1C000, 3, 4)`. Unlike `SYS`, it prints nothing,

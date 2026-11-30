@@ -183,8 +183,9 @@ The rules that every change follows are in [CLAUDE.md](CLAUDE.md), under
 - `scr_regs.vhd` has the screen's registers at `0xFFFFFF80`–`87`.
 - `board_io.vhd` has the board's registers at `0xFFFFFF90`–`9F`, and
   `uart_pkg.vhd` the UART's baud rates, which it shares with the
-  debugger's settings page. `i2c.vhd` is the I2C master at
-  `0xFFFFFF97`–`9D` in it, which does a whole transaction of up to 16
+  debugger's settings page, and the core's hiding of the ROM at
+  `0xFFFFFF9D`, which `mem.vhd` takes. `i2c.vhd` is the I2C master at
+  `0xFFFFFF97`–`9C` in it, which does a whole transaction of up to 16
   bytes with a chip on the board's I2C bus.
 - `sd/sd.vhd` is the SD card controller at `0xFFFFFFA0`–`AF`: nice_cpu's
   `sd_regs.vhd` with the boards' slots, `sd/sd_spi.vhd`, the engine in
@@ -608,8 +609,10 @@ every time, not only the ones a testbench sends.
   `src/board_io.vhd`, with them and without them: a write sets the
   register of its word, nothing else changes one but reset, each word
   reads its register, its input, or 0, and the buttons reach their
-  register two cycles after their pins. `0xFFFFFF97`–`9D` read 0
-  without the I2C master, and its words with it.
+  register two cycles after their pins. `0xFFFFFF97`–`9C` read 0
+  without the I2C master, and its words with it. `0xFFFFFF9D` holds
+  the hiding of the ROM in its two bits, on every board, which a write
+  sets and the core's reset clears.
   `0xFFFFFF9E` reads the
   words of the RAM on every board. `0xFFFFFF9F` holds the UART's baud
   rate: a write of a rate it takes sets it, any other leaves it, reset

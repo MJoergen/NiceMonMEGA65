@@ -699,6 +699,11 @@ of Programs below.
   skips such a line, as it skips one outside the RAM.
   `nicemon.py load --monitor` writes there, and its word is then
   overwritten, as any word in the room the stack needs is.
+- A program in assembly that needs more RAM can hide BASIC's part of the
+  ROM, 20K words more, or all of it, 32K, with `MON_ROM_HIDE`
+  ([PROGRAMMING.md](../doc/PROGRAMMING.md#hiding-the-rom)). The monitor
+  shows the ROM again when the program returns, at `mon_exit`, and at
+  `mon_reset`.
 - A program runs once per load: the load initializes its static data and
   its wasm linear memory. A wasm trap halts the core, as in nice_cpu,
   after the trap report's line on the monitor's output; the on-board

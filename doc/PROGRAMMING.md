@@ -371,6 +371,47 @@ has 90K words on the MEGA65 and 26K on the Nexys4DDR
 [SYSTEM.md](SYSTEM.md#stack-heap-and-variables) has the layout, and
 how deep the stack may grow.
 
+### Hiding the ROM
+
+The ROM fills the first 32K words of the address space: the monitor at
+`0x0000`–`0x2FFF`, and BASIC at `0x3000`–`0x7FFF`. There is RAM under
+it. A program that needs more RAM can hide the ROM, or BASIC's part of
+it, so that the RAM under it is at those addresses instead, for its
+data or its code. The word `0xFFFFFF9D` says what is hidden, and
+`mon.nasm` and `mon.h` name it `MON_ROM_HIDE`:
+
+| Value | `0x0000`–`0x2FFF` | `0x3000`–`0x7FFF` | RAM it adds |
+|---|---|---|---|
+| 0 | The monitor | BASIC | None |
+| 1, `MON_HIDE_BASIC` | The monitor | RAM | 20K words |
+| 2, `MON_HIDE_ALL` | RAM | RAM | 32K words |
+
+A C program writes the word with `nice_poke`. The rules:
+
+- **A write to the ROM's addresses always writes the RAM under it**, also
+  while the ROM is shown. So a program can fill that RAM before it hides
+  the ROM, and it cannot harm the ROM.
+- **Data reads and writes see the change at once.** Instructions do not
+  always: the core fetches ahead, and the words it holds were read
+  before the change. So a program reaches the words whose memory
+  changed with a jump, a call, or a return, at least six instructions
+  after the write to `0xFFFFFF9D`. Six `NOP`s will do
+  ([nice_cpu#228](https://github.com/MJoergen/nice_cpu/issues/228)).
+- **With BASIC's part hidden**, the program still calls the monitor's
+  entries. It writes 0 before it returns to BASIC with `RET`, from
+  `SYS` or `USR`, as BASIC's code is not there until then. `mon_exit`
+  shows it by itself.
+- **With the whole ROM hidden**, the program calls no entry of the
+  monitor, as the dispatch table is not at 0. It writes 1 or 0 first.
+- **The monitor shows the ROM again** when a program returns, at
+  `mon_exit`, and at `mon_reset`. A reset, a start by the tools, and a
+  clear of the memory show it too.
+
+In the emulator the word is plain memory, and the ROM is RAM, so such a
+program runs the same. But there its writes change the monitor and
+BASIC, so BASIC is whole after it on the board, and overwritten in the
+emulator ([EMULATOR.md](EMULATOR.md#what-does-not-match)).
+
 ## The keyboard
 
 The MEGA65's own keyboard types into the console's input, beside the

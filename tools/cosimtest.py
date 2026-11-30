@@ -8,7 +8,8 @@ tests, in its ROM, which the tools hide as on the board. On it, it runs
 hwtest.py's checks of bad packets, except the one of a gap between two
 bytes, as a gap in real time is far shorter in simulated time, and its
 checks of the pause, the step, the breakpoints, and the writes of the
-registers, against niceemu --link, and its check of the FPU. Then it
+registers, against niceemu --link, and its checks of the FPU and of
+the core's hiding of the ROM (#177). Then it
 runs the programs of hwtest.py's comparison, two of the FPU among them,
 with nicemon.py run --cosim on that port and with niceemu alone, and
 under the monitor in the ROM, with nicemon.py run --monitor and no
@@ -41,8 +42,8 @@ import time
 import hwtest
 from hwtest import (NICEEMU, REPO, assemble, assemble_labels, comparisons,
                     results, test_fit, test_framing, test_monitor, test_pause,
-                    test_run, test_step, test_break, test_watch,
-                    test_write_regs, test_fpu)
+                    test_rom_hide, test_run, test_step, test_break,
+                    test_watch, test_write_regs, test_fpu)
 from lib.boardlink import HOLD, RAM, open_link
 
 # The time of the model of the RV-3032-C7 in sim/cosim/tb_cosim.vhd, as
@@ -146,7 +147,9 @@ def main() -> None:
             try:
                 link.control(HOLD | RAM)
                 test_framing(link, gap=False)
-                test_pause(link, assemble(f"{REPO}/sim/pause.nasm", tmp))
+                pause = assemble(f"{REPO}/sim/pause.nasm", tmp)
+                test_pause(link, pause)
+                test_rom_hide(link, pause)
                 test_step(link, assemble(f"{REPO}/sim/step.nasm", tmp))
                 brk = assemble_labels(f"{REPO}/sim/break.nasm", tmp)
                 test_break(link, *brk)

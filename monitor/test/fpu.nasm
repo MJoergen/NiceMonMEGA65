@@ -15,12 +15,19 @@
 ; SYS runs too, leaves the values, the flags, and the mode as well, and
 ; jumps to entry 0, mon_reset, the cold start, after which the next run
 ; finds them cleared again.
+;
+; Each run also stores ROM_HIDE at FPUT_HIDE + n as it starts, and a run
+; that leaves through mon_exit, and fput_reset, hide BASIC's part of the
+; ROM, so the next run's 0 shows that the monitor showed it again (issue
+; #177). A run that returns with RET leaves it shown, as it returns into
+; BASIC. niceemu has no ROM, and keeps the word as memory.
 
                 .ORG    0x8000
 FPUT_RUNS       .EQU    0x9100
 FPUT_STATUS     .EQU    0x9101
 FPUT_MODE       .EQU    0x9111
 FPUT_PCM        .EQU    0x9121
+FPUT_HIDE       .EQU    0x9131
 FPUT_RESET      .EQU    0x8100
 MON_RESET       .EQU    0x00
 MON_EXIT        .EQU    0x02
@@ -30,6 +37,7 @@ SCR_MODE        .EQU    0xFFFFFF87
 PCM_DATA        .EQU    0xFFFFFF0A
 PCM_RATE        .EQU    0xFFFFFF0B
 PCM_STATUS      .EQU    0xFFFFFF0C
+ROM_HIDE        .EQU    0xFFFFFF9D
 
 fput_main
                 MOVE    R2, @FPUT_RUNS
@@ -38,12 +46,14 @@ fput_main
                 ADD     R1, R2, R2
                 MOVE    @FPUT_PCM[R1], @PCM_STATUS
                 MOVE    @FPUT_PCM+1[R1], @PCM_RATE
+                MOVE    @FPUT_HIDE[R2], @ROM_HIDE
                 ADD     @FPUT_RUNS, R2, 1
                 CALL    fput_fill
                 MOVE    R1, R2          ; the status
                 AND[M]  R0, R2, 1
-        ?!Z     JMP     MON_EXIT
-                RET
+        ?Z      RET
+                MOVE    @ROM_HIDE, 1    ; BASIC's part hidden, which mon_exit shows
+                JMP     MON_EXIT
 
 ; Pushes 10 values, more than the 8 of a routine (nice_cpu's DEVICES.md
 ; §11.5), sets the four flags, selects the chunky mode, and puts 5
@@ -64,4 +74,5 @@ fput_fill
                 .ORG    FPUT_RESET
 fput_reset
                 CALL    fput_fill
+                MOVE    @ROM_HIDE, 1
                 JMP     MON_RESET

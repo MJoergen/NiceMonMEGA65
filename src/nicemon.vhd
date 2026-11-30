@@ -56,18 +56,22 @@
 --                          (src/rom.vhd), which the core boots from, as
 --                          QNICE-FPGA's monitor is at 0x0000-0x7FFF.
 --                          It is in front of the RAM, and repeats with it. A
---                          write to its lower part, the monitor's, below
---                          G_ROM_BASIC, 0x3000, is dropped; one by the
---                          core closes the lock of the upper part,
---                          BASIC's, until the FPGA is configured again. A
---                          write to BASIC's part goes
+--                          write to it writes the RAM under it, which a
+--                          read sees once the ROM is hidden (issue #177).
+--                          A write to its lower part, the monitor's, below
+--                          G_ROM_BASIC, 0x3000, does not reach the ROM;
+--                          one by the core closes the lock of the upper
+--                          part, BASIC's, until the FPGA is configured
+--                          again. A write to BASIC's part also goes
 --                          to the ROM when it is the link's, or the core's
---                          while the lock is open, and is dropped otherwise
+--                          while the lock is open
 --                          (issue #153); with G_ROM_WRITE false, as on the
---                          Nexys4DDR, every write. Bit 3 of the link's
+--                          Nexys4DDR, none does. Bit 3 of the link's
 --                          control register hides it, so that the RAM is at
---                          0 as in the emulator, and a build without
---                          G_ROM_FILE has no ROM.
+--                          0 as in the emulator, and so does bit 1 of
+--                          0xFFFFFF9D, the core's; bit 0 of 0xFFFFFF9D
+--                          hides BASIC's part alone, 0x3000-0x7FFF. A
+--                          build without G_ROM_FILE has no ROM.
 --   0x10000000-0x5FFFFFFF  The byte windows of DEVICES.md §9 (src/mem.vhd),
 --                          for the data bus and the link: an address A
 --                          reaches word (A >> 2) AND 0x03FFFFFF, the
@@ -192,12 +196,12 @@
 --                          request that comes while a command runs stalls
 --                          until it ends. A start of the core resets it.
 --   0xFFFFFF90-0xFFFFFF9F  The board's devices (src/board_io.vhd): 90-96
---                          with G_BOARD_IO (the Nexys4DDR), 97-9D with G_I2C,
---                          and 9E-9F on every board. Without them, and in
+--                          with G_BOARD_IO (the Nexys4DDR), 97-9C with G_I2C,
+--                          and 9D-9F on every board. Without them, and in
 --                          the words that are not registers, a read
 --                          returns 0 and a write is dropped. Reset clears the writable ones, or
 --                          sets them as 9F says; a start of the core does
---                          not.
+--                          not, but for 9D.
 --     90  The 16 LEDs, bit n for LED n. Read and write.
 --     91  RGB LED 0: bits 11..8 red, 7..4 green, 3..0 blue, each a level
 --         of 0 to 15. Read and write.
@@ -217,7 +221,13 @@
 --         timeout. Read only. In niceemu it is plain memory, which reads
 --         0, no I2C master, as long as nothing writes it.
 --     99-9C  Its data, 16 bytes, byte 0 in bits 7..0 of 99. Read and
---         write. 9D reads 0.
+--         write.
+--     9D  The core's hiding of the ROM (issue #177): bit 0 hides BASIC's
+--         part, 0x3000-0x7FFF, and bit 1 the whole ROM, so that the RAM
+--         under it is there instead, for the core, the link, and the byte
+--         windows. Bits 31..2 read 0. Read and write. It is 0 while the
+--         core is held, so reset, a start, and a clear leave the ROM
+--         shown. In niceemu it is plain memory, whose ROM is RAM.
 --     9E  The words of the RAM, 2^G_RAM_ADDR_BITS: 0x20000 on the MEGA65
 --         and 0x10000 on the Nexys4DDR. Read only. In niceemu it is plain
 --         memory, which reads 0 after the clear, and 0 means no limit.
@@ -708,6 +718,8 @@ architecture synthesis of nicemon is
    signal brd_rdata : std_logic_vector(31 downto 0);
    -- The cycles of the UART's bit, from the baud rate at 0xFFFFFF9F
    signal uart_div : std_logic_vector(15 downto 0);
+   -- The core's hiding of the ROM at 0xFFFFFF9D, for src/mem.vhd
+   signal rom_hide : std_logic_vector(1 downto 0);
 
    -- The number of the core's data reads of 0xFFFFFF01 since it was written
    signal read_count : std_logic_vector(31 downto 0) := (others => '0');
@@ -1274,6 +1286,7 @@ begin
          clk_i        => clk_i,
          rst_i        => rst_i,
          rom_hidden_i => rom_hidden,
+         rom_hide_i   => rom_hide,
          link_i       => link_owns,
          rom_wr_o     => mem_rom_wr,
          core_rst_i   => cpu_rst,
@@ -1315,6 +1328,7 @@ begin
       port map (
          clk_i       => clk_i,
          rst_i       => rst_i,
+         core_rst_i  => cpu_rst,
          stb_i       => brd_stb,
          we_i        => bus_we,
          addr_i      => bus_addr(3 downto 0),
@@ -1328,6 +1342,7 @@ begin
          sw_i        => brd_sw_i,
          uart_baud_o => uart_baud_o,
          uart_div_o  => uart_div,
+         rom_hide_o  => rom_hide,
          i2c_scl_o   => i2c_scl_o,
          i2c_sda_o   => i2c_sda_o,
          i2c_scl_i   => i2c_scl_i,

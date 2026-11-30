@@ -328,9 +328,9 @@ DUMP_hal17    = -d 0x9100:13 -d 0x9180:18 -d 0x91A0:18
 DUMP_hal18    = -d 0x9100:18
 DUMP_fat      = -d 0xFFFFE810:5
 # For fpu the number of test/fpu.nasm's runs, the FPU's status, the
-# screen's mode word, and the player's status and rate at the start of
-# each run, and the first three at the halt
-DUMP_fpu      = -d 0x9100:5 -d 0x9111:4 -d 0x9121:8 -d 0xFFFFFF8D:1 -d 0xFFFFFF87:1 -d 0xFFFFFF0C:1
+# screen's mode word, the player's status and rate, and the hiding of
+# the ROM at the start of each run, and all but the rate at the halt
+DUMP_fpu      = -d 0x9100:5 -d 0x9111:4 -d 0x9121:8 -d 0x9131:4 -d 0xFFFFFF8D:1 -d 0xFFFFFF87:1 -d 0xFFFFFF0C:1 -d 0xFFFFFF9D:1
 # For arp the results of test/arp.nasm's calls, and the cache it copied,
 # and for udp the results of test/udp.nasm's, and the bytes and the
 # sources that udp_recv wrote

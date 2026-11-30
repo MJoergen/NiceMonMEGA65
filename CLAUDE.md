@@ -147,7 +147,7 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   send, `eth/eth_arb.vhd`), the SD card controller at `FFFFFFA0`–`AF` (`sd/sd.vhd`,
   with nice_cpu's `sd_regs.vhd`, the engine in SPI mode, `sd/sd_spi.vhd`, and
   its byte shifter, `sd/sd_spi_byte.vhd`), the I2C master at
-  `FFFFFF97`–`9D` (`i2c.vhd`, in `board_io.vhd`, #105), which does a
+  `FFFFFF97`–`9C` (`i2c.vhd`, in `board_io.vhd`, #105), which does a
   whole transaction with a chip of the board's bus, the MEGA65's
   real-time clock or the Nexys4DDR's temperature sensor, and
   `system.vhd`, which every board instantiates.

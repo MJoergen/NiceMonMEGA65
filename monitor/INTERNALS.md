@@ -272,8 +272,8 @@ assembled apart (#152): the monitor's from 0, and BASIC's from
 <!-- romsize layout -->
 | Part | Address | Words |
 |---|---|---:|
-| The monitor | `0x0000`–`0x20F6` | 8439 |
-| Free | `0x20F7`–`0x2FFF` | 3849 |
+| The monitor | `0x0000`–`0x20FC` | 8445 |
+| Free | `0x20FD`–`0x2FFF` | 3843 |
 | BASIC | `0x3000`–`0x6604` | 13829 |
 | Free | `0x6605`–`0x7FFF` | 6651 |
 <!-- /romsize layout -->
@@ -288,7 +288,7 @@ ROM is built:
 <!-- romsize monitor -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 909 | 0 |
+| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 915 | 0 |
 | `monitor_sd.nasm` | The sector routines | 63 | 0 |
 | `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2318 | 0 |
 | `monitor_eth.nasm` | The network, and its entries | 1885 | 10 |
@@ -300,7 +300,7 @@ ROM is built:
 | `mon.nasm` | The stubs of the entries | 46 | 0 |
 | `build/folder.nasm` | The folder's name | 3 | 3 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 8439 | 71 |
+| In all | | 8445 | 71 |
 <!-- /romsize monitor -->
 
 

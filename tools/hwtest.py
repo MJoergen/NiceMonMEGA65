@@ -917,6 +917,57 @@ def test_pause(link: Link, prog: str) -> None:
     link.control(HOLD | RAM)
 
 
+# The core's hiding of the ROM: bit 0 BASIC's part, bit 1 the whole ROM
+ROM_HIDE = 0xFFFFFF9D
+
+
+def test_rom_hide(link: Link, prog: str) -> None:
+    """The core's hiding of the ROM at FFFFFF9D (issue #177), through the
+    link while sim/pause.nasm is paused in the RAM, as the link sees what
+    the core sees then: with the ROM shown, bit 0 puts the RAM at BASIC's
+    part, 0x3000, also through byte window 1, and keeps the monitor's
+    part, and bit 1 puts the RAM at 0, where the program is. A write to
+    the shown ROM's monitor part writes the RAM under it, and the ROM
+    keeps its word. A hold clears the register, and drops a write to it.
+    A bitstream without a ROM is not covered."""
+    under, low = 0x3000, 0x2FFF
+    load(link, prog)
+    n = link.pauses
+    link.control(PAUSE | RAM)
+    require("hide: pause sends p", wait_pause(link, n))
+    prog0 = rd(link, 0)
+    keep = rd(link, low)
+    check("hide: W the RAM under the ROM, which the link hides",
+          wr(link, under, 0x5AA51770) and rd(link, under) == 0x5AA51770)
+    link.control(PAUSE)
+    rom0, rom_basic = rd(link, 0), rd(link, under)
+    if rom_basic == 0x5AA51770 and rom0 == prog0:
+        uncovered.append("the hiding of the ROM, as the bitstream has none")
+        link.control(HOLD | RAM)
+        return
+    check("hide: FFFFFF9D reads 0 after the start", rd(link, ROM_HIDE) == 0)
+    check("hide: bit 0 hides BASIC's part",
+          wr(link, ROM_HIDE, 1) and rd(link, ROM_HIDE) == 1 and
+          rd(link, under) == 0x5AA51770 and
+          rd(link, 0x10000000 | under << 2) == 0x5AA51770)
+    check("hide: bit 0 keeps the monitor's part", rd(link, 0) == rom0)
+    check("hide: bit 1 hides the whole ROM",
+          wr(link, ROM_HIDE, 0xFFFFFFFE) and rd(link, ROM_HIDE) == 2 and
+          rd(link, 0) == prog0 and rd(link, under) == 0x5AA51770)
+    check("hide: 0 shows the ROM again",
+          wr(link, ROM_HIDE, 0) and rd(link, 0) == rom0 and
+          rd(link, under) == rom_basic)
+    rom_low = rd(link, low)
+    check("hide: a write to the shown ROM writes the RAM under it",
+          wr(link, low, 0x0BAD0BAD) and rd(link, low) == rom_low and
+          wr(link, ROM_HIDE, 2) and rd(link, low) == 0x0BAD0BAD and
+          wr(link, low, keep))
+    link.control(HOLD | RAM)
+    check("hide: a hold clears FFFFFF9D, and drops a write",
+          rd(link, ROM_HIDE) == 0 and wr(link, ROM_HIDE, 3) and
+          rd(link, ROM_HIDE) == 0)
+
+
 def trace_regs(path: str) -> list[list[int]]:
     """R0-R15 after each step of the program, from niceemu --trace, which
     prints the registers that each step changes (nice_cpu/emulator/README.md,
@@ -1833,8 +1884,6 @@ def test_board_devices(link: Link, board: str) -> None:
           wr(link, 0xFFFFFF96, 0xFFFFFFFF) and
           rd(link, 0xFFFFFF95) == buttons and
           rd(link, 0xFFFFFF96) == switches)
-    check("FFFFFF9D is not a register",
-          wr(link, 0xFFFFFF9D, 0xFFFFFFFF) and rd(link, 0xFFFFFF9D) == 0)
     # Leave the devices dark
     for addr in range(0xFFFFFF90, 0xFFFFFF95):
         check(f"W {addr:08X} clears", wr(link, addr, 0) and rd(link, addr) == 0)
@@ -3458,6 +3507,7 @@ def main() -> None:
                 test_echo(link, echo)
                 test_reset(link, echo)
                 test_pause(link, pause)
+                test_rom_hide(link, pause)
                 test_step(link, step)
                 test_break(link, brk, brk_at)
                 test_watch(link, brk, brk_at)

@@ -5,8 +5,13 @@
 -- THEORY OF OPERATION
 -- The RAM has 2^G_RAM_ADDR_BITS words and repeats through the address
 -- space. The ROM, 2^G_ROM_ADDR_BITS words from G_ROM_FILE, is in front of
--- the RAM, and repeats with it, while rom_hidden_i is 0; a build without
--- G_ROM_FILE has no ROM, and reads 0 there. The screen is the
+-- the RAM, and repeats with it, while it is shown; a build without
+-- G_ROM_FILE has no ROM, and reads 0 there. The link's rom_hidden_i and
+-- bit 1 of the core's rom_hide_i hide the whole ROM, and bit 0 of
+-- rom_hide_i hides BASIC's part, the words of the ROM from G_ROM_BASIC
+-- up, so that the RAM is there instead and the monitor's part stays
+-- (issue #177). A hidden word is RAM on port A, on port B, and through
+-- the byte windows, at every alias. The screen is the
 -- 2^G_SCR_ADDR_BITS words from 0xFFFF0000, memory of its own. Each is read
 -- in the cycle after the address is given, as block RAM does.
 --
@@ -21,10 +26,11 @@
 --
 -- Port B takes the request that nicemon takes in this cycle, when it is to
 -- memory (stb_i), and its address, which nicemon drives in every cycle.
--- A write goes to the screen or to the RAM, unless it is to the ROM while
--- the ROM is shown. There it goes to the ROM when it is to BASIC's part,
--- the words of the ROM from G_ROM_BASIC up, by the link (link_i), or by
--- the core while the lock is open; else it is dropped. A write by the
+-- A write goes to the screen, or else to the RAM, also when it is to the
+-- ROM while the ROM is shown: then it writes the RAM under the ROM, which
+-- a read sees once the ROM is hidden. A write to the shown ROM also goes
+-- to the ROM when it is to BASIC's part, by the link (link_i), or by the
+-- core while the lock is open. A write by the
 -- core to the monitor's part, the words below, closes the lock, which nothing opens
 -- again but a configuration of the FPGA: not a reset, a start, or a
 -- clear (issue #153, doc/BASIC_ROM.md). A fetch does not close it, as
@@ -69,8 +75,9 @@
 -- for a cycle. nicemon takes no request meanwhile.
 --
 -- With G_FORMAL, it states the properties that formal/mem.sby proves: each
--- write reaches the memory of its address, and no other, in the bytes of
--- its window, a write reaches the ROM a cycle late, and only BASIC's part,
+-- write reaches the screen or the RAM, by its address, and no other, in
+-- the bytes of its window, a write reaches the ROM a cycle late, and only
+-- BASIC's part, while it is shown,
 -- the lock closes only by the core's write to the monitor's part, and
 -- never opens, the clear writes
 -- 0 to every word, a read returns the word of the memory of its address,
@@ -110,6 +117,9 @@ entity mem is
       -- Bit 3 of the link's control register: the ROM is hidden, and the
       -- RAM is at 0
       rom_hidden_i : in  std_logic;
+      -- The core's hiding of the ROM, 0xFFFFFF9D (src/board_io.vhd): bit 0
+      -- hides BASIC's part, and bit 1 the whole ROM
+      rom_hide_i   : in  std_logic_vector(1 downto 0);
       -- The request on port B is the link's, not the core's
       link_i       : in  std_logic;
       -- The request writes the ROM, in the next cycle, which takes no
@@ -195,7 +205,7 @@ architecture synthesis of mem is
    end function in_basic;
 
    -- The memory that a memory address lands in: the screen, the ROM while
-   -- it is shown, or else the RAM
+   -- its part is shown, or else the RAM
    type t_mem is (MEM_RAM, MEM_ROM, MEM_SCR);
 
    -- The byte window of a data address (DEVICES.md §9), by its top four
@@ -303,11 +313,13 @@ architecture synthesis of mem is
    end function win_read;
 
    function mem_of(addr       : std_logic_vector(31 downto 0);
-                   rom_hidden : std_logic) return t_mem is
+                   rom_hidden : std_logic;
+                   rom_hide   : std_logic_vector(1 downto 0)) return t_mem is
    begin
       if addr(31 downto C_SCR_BITS) = C_SCR_BASE then
          return MEM_SCR;
-      elsif rom_hidden = '0' and in_rom(addr) then
+      elsif rom_hidden = '0' and rom_hide(1) = '0' and in_rom(addr) and
+            not (rom_hide(0) = '1' and in_basic(addr)) then
          return MEM_ROM;
       end if;
       return MEM_RAM;
@@ -389,7 +401,7 @@ begin
       if rising_edge(clk_i) then
          ibus_ack <= ibus_cyc_i and ibus_stb_i;
          ibus_io  <= and(ibus_word(31 downto 8));
-         ibus_mem <= mem_of(ibus_word, rom_hidden_i);
+         ibus_mem <= mem_of(ibus_word, rom_hidden_i, rom_hide_i);
          if rst_i = '1' or core_rst_i = '1' then
             ibus_ack <= '0';
          end if;
@@ -419,7 +431,9 @@ begin
 
    -- A write is served in the cycle that its request is taken, and in no
    -- other cycle. While the memory is cleared, both are written. The
-   -- screen lies beyond the windows, so its writes are of whole words.
+   -- screen lies beyond the windows, so its writes are of whole words. A
+   -- write to the shown ROM writes the RAM under it, so that a program
+   -- that hides the ROM never harms it (issue #177).
    p_we : process (all)
    begin
       ram_b_we <= "0000";
@@ -429,10 +443,9 @@ begin
          scr_b_we <= '1';
       elsif stb_i = '1' and we_i = '1' then
 
-         case mem_of(b_word, rom_hidden_i) is
+         case mem_of(b_word, rom_hidden_i, rom_hide_i) is
             when MEM_SCR => scr_b_we <= '1';
-            when MEM_ROM => null;
-            when MEM_RAM => ram_b_we <= lanes_of(b_win, addr_i(1 downto 0));
+            when MEM_ROM | MEM_RAM => ram_b_we <= lanes_of(b_win, addr_i(1 downto 0));
          end case;
 
       end if;
@@ -444,7 +457,7 @@ begin
          clr_done <= '0';
 
          if stb_i = '1' then
-            rd_mem  <= mem_of(b_word, rom_hidden_i);
+            rd_mem  <= mem_of(b_word, rom_hidden_i, rom_hide_i);
             rd_win  <= b_win;
             rd_lane <= addr_i(1 downto 0);
          end if;
@@ -473,7 +486,7 @@ begin
    rdata_o     <= rd_word;
    rdata_win_o <= win_read(rd_win, rd_lane, rd_word);
 
-   with mem_of(b_word, rom_hidden_i) select b_mem_o <=
+   with mem_of(b_word, rom_hidden_i, rom_hide_i) select b_mem_o <=
       "001" when MEM_RAM,
       "010" when MEM_ROM,
       "100" when MEM_SCR;
@@ -483,12 +496,12 @@ begin
    ---------------------------------------------------------------------------
 
    rom_wr    <= '1' when stb_i = '1' and we_i = '1' and clearing = '0' and
-                         mem_of(b_word, rom_hidden_i) = MEM_ROM and
+                         mem_of(b_word, rom_hidden_i, rom_hide_i) = MEM_ROM and
                          in_basic(b_word) and
                          (link_i = '1' or rom_lock = '0') else
                 '0';
    rom_close <= '1' when stb_i = '1' and we_i = '1' and clearing = '0' and link_i = '0' and
-                         mem_of(b_word, rom_hidden_i) = MEM_ROM and
+                         mem_of(b_word, rom_hidden_i, rom_hide_i) = MEM_ROM and
                          not in_basic(b_word) else
                 '0';
    rom_wr_o  <= rom_wr;
@@ -619,21 +632,20 @@ begin
       f_ldata <= lane_data(b_win, wdata_i);
       f_upper <= '1' when in_basic(b_word) else '0';
 
-      f_mem   <= mem_of(b_word, rom_hidden_i);
-      f_imem  <= mem_of(ibus_word, rom_hidden_i);
+      f_mem   <= mem_of(b_word, rom_hidden_i, rom_hide_i);
+      f_imem  <= mem_of(ibus_word, rom_hidden_i, rom_hide_i);
       f_ifull <= and(ibus_word(31 downto 8));
       f_last  <= clearing and and(clr_addr);
 
       -- psl default clock is rising_edge(clk_i);
 
-      -- A write reaches the memory of its address, at the word that its
-      -- window reaches, in the bytes of its window, and no other; a write
-      -- to the ROM while it is shown reaches none. Nothing but the clear
-      -- writes the RAM under the shown ROM. formal_mem.vhd checks the
-      -- windows' bytes against a model of its own.
+      -- A write reaches the screen, or else the RAM, the RAM under the ROM
+      -- too while the ROM is shown, at the word that its window reaches,
+      -- in the bytes of its window, and no other. formal_mem.vhd checks
+      -- the windows' bytes against a model of its own.
       -- psl f_we_ram : assert always
       --    clearing = '0' ->
-      --    (ram_b_we /= 0) = (stb_i = '1' and we_i = '1' and f_mem = MEM_RAM) and
+      --    (ram_b_we /= 0) = (stb_i = '1' and we_i = '1' and f_mem /= MEM_SCR) and
       --    (ram_b_we = 0 or ram_b_we = lanes_of(b_win, addr_i(1 downto 0))) and
       --    ram_b_addr = b_word(G_RAM_ADDR_BITS - 1 downto 0) and
       --    ram_b_wdata = lane_data(b_win, wdata_i);
@@ -641,9 +653,14 @@ begin
       --    clearing = '0' ->
       --    (scr_b_we = '1') = (stb_i = '1' and we_i = '1' and f_mem = MEM_SCR) and
       --    scr_b_addr = addr_i(C_SCR_BITS - 1 downto 0);
-      -- psl f_rom_we : assert always
-      --    clearing = '0' and ram_b_we /= 0 ->
-      --    rom_hidden_i = '1' or or(ram_b_addr(G_RAM_ADDR_BITS - 1 downto G_ROM_ADDR_BITS)) = '1';
+
+      -- A word is in the ROM only while its part is shown: never while
+      -- the link or bit 1 hides the whole ROM, and never in BASIC's part
+      -- while bit 0 hides it.
+      -- psl f_hide_all : assert always
+      --    (rom_hidden_i = '1' or rom_hide_i(1) = '1') -> f_mem /= MEM_ROM and f_imem /= MEM_ROM;
+      -- psl f_hide_basic : assert always
+      --    rom_hide_i(0) = '1' and f_upper = '1' -> f_mem /= MEM_ROM;
 
       -- A write reaches the ROM in the cycle after its request, at the word
       -- and in the bytes of its window, when it is to BASIC's part with the
@@ -734,6 +751,14 @@ begin
       -- psl c_rom_read : cover
       --    {stb_i = '1' and we_i = '0' and rst_i = '0' and f_mem = MEM_ROM; true};
       -- psl c_rom_write : cover {stb_i = '1' and we_i = '1' and rst_i = '0' and f_mem = MEM_ROM};
+      -- A read of BASIC's part while bit 0 hides it, which reads the RAM,
+      -- and a fetch of the monitor's part meanwhile
+      -- psl c_hide_basic : cover
+      --    {stb_i = '1' and we_i = '0' and rst_i = '0' and rom_hide_i = "01" and f_upper = '1' and
+      --     in_rom(b_word); true};
+      -- psl c_hide_fetch : cover
+      --    {ibus_cyc_i = '1' and ibus_stb_i = '1' and rst_i = '0' and rom_hide_i = "01" and
+      --     f_imem = MEM_ROM; ibus_ack_o = '1'};
       -- psl c_rom_fetch : cover
       --    {ibus_cyc_i = '1' and ibus_stb_i = '1' and rst_i = '0' and f_imem = MEM_ROM; ibus_ack_o = '1'};
       -- psl c_scr_write : cover
