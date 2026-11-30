@@ -14,11 +14,12 @@
 -- DAC takes it at the rising edge in its middle, and the first bit of
 -- each channel starts with the edge of LRCK.
 --
--- At the start of a frame, the shift register takes the samples that the
--- mixer holds (snd_mix.vhd): a sample-and-hold, from some 55930 samples a
--- second of the synthesizer and the player's own rate to 48828. The
--- images that this folds into the audio band are some 20 to 35 dB below
--- a tone (issue #176).
+-- At the start of a frame, the shift register takes the mixer's samples
+-- (snd_mix.vhd), which on the MEGA65 follow the line between each
+-- source's last two samples (issue #181). So the rate goes from some
+-- 55930 samples a second of the synthesizer, and the player's own, to
+-- 48828 without the images that a held sample folds into the audio
+-- band, some 20 to 35 dB below a tone.
 --
 -- The outputs are registered, with nothing between the registers and the
 -- pins (IOB TRUE in the board's XDC).

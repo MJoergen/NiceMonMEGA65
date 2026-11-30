@@ -9,7 +9,8 @@
 -- error of each bit is carried into the next: the noise of the bits lies
 -- at high frequencies, which the board's filter removes. At the system's
 -- clock, 90 or 100 MHz, the audio band is a tiny part of the rate. The
--- sample comes in held, as snd_mix.vhd gives it, so nothing is resampled.
+-- sample comes in valid in every cycle, as snd_mix.vhd gives it, so
+-- nothing is resampled.
 --
 -- The outputs are registered, with nothing between the registers and the
 -- pins (IOB TRUE in the board's XDC). keep stops synthesis from merging

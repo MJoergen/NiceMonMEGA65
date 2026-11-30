@@ -286,7 +286,8 @@ begin
          G_SD_DETECT     => G_SD_DETECT,
          G_ETH_MAC       => G_ETH_MAC,
          G_I2C           => true,
-         G_SOUND         => 2
+         G_SOUND         => 2,
+         G_SOUND_INTERP  => true
       )
       port map (
          clk_i        => clk,

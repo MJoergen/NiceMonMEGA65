@@ -45,7 +45,9 @@
 -- A board with sound sets G_SOUND, 1 for the synthesizer alone or 2 with
 -- the sample player too, and its top level plays snd_left_o and
 -- snd_right_o, the two mixed and held at each sample (snd/snd_mix.vhd),
--- in the system clock domain (snd/snd_pdm.vhd, snd/snd_i2s.vhd).
+-- in the system clock domain (snd/snd_pdm.vhd, snd/snd_i2s.vhd). With
+-- G_SOUND_INTERP, as on the MEGA65, each source follows the line between
+-- its last two samples instead (snd/snd_interp.vhd).
 --
 -- With a ROM the core boots from it at reset; without one it waits, held,
 -- for a host on the debug link (nicemon.vhd).
@@ -116,7 +118,10 @@ entity system is
       -- The board's I2C bus, with the master at 0xFFFFFF97-9D (nicemon.vhd)
       G_I2C           : boolean                      := false;
       -- The sound at 0xFFFFFF08-0F, 0 for none (nicemon.vhd)
-      G_SOUND         : natural range 0 to 2         := 0
+      G_SOUND         : natural range 0 to 2         := 0;
+      -- The line between each source's samples instead of the held sample
+      -- (snd/snd_mix.vhd)
+      G_SOUND_INTERP  : boolean                      := false
    );
    port (
       clk_i        : in  std_logic;
@@ -305,7 +310,8 @@ begin
          G_SD_DETECT        => G_SD_DETECT,
          G_SD_POWER         => G_SD_POWER,
          G_I2C              => G_I2C,
-         G_SOUND            => G_SOUND
+         G_SOUND            => G_SOUND,
+         G_SOUND_INTERP     => G_SOUND_INTERP
       )
       port map (
          clk_i          => clk_i,

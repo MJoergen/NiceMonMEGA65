@@ -360,7 +360,12 @@ The testbenches are these:
   must saturate a sum and hold a sample until its next strobe, the 1-bit
   modulator of the R3 and the Nexys4DDR, `snd_pdm.vhd`, whose 1s must
   match the sample's level, and the R6's I2S driver, `snd_i2s.vhd`,
-  whose frames the test reads as the DAC does (issue #176).
+  whose frames the test reads as the DAC does (issue #176). A mixer
+  with `G_INTERP`, as on the MEGA65 (`snd_interp.vhd`, issue #181),
+  gets two ramps at different periods, and its output must lie on the
+  sum of their lines, a period late, within 2; it must hold the last
+  samples once the strobes stop, also after its counters stop, and
+  step to the sample of a strobe after that.
 - `sim/tb_rmii_rx.vhd` tests the RMII receiver with a model of the PHY:
   frames of 1 to 100 bytes, frames whose CRS_DV toggles at the end as the
   carrier goes, one that ends half a byte late, and a false carrier.

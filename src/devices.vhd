@@ -68,8 +68,9 @@
 -- core is held too. It starts at 0, with "set" 0, until a program sets it.
 -- The synthesizer and the sample player are reset when the core starts,
 -- and run while it is held, paused, or halted (DEVICES.md §12.3). Their
--- samples go to the mixer, snd_mix.vhd, which holds each and sums them on
--- snd_left_o and snd_right_o. With G_SOUND = 1, as on the Nexys4DDR, whose
+-- samples go to the mixer, snd_mix.vhd, which holds each, or with
+-- G_SOUND_INTERP interpolates it, and sums them on snd_left_o and
+-- snd_right_o. With G_SOUND = 1, as on the Nexys4DDR, whose
 -- block RAMs are too few for the player, the player's words read 0 and
 -- take no write, and with G_SOUND = 0, nicemon sends no request to
 -- 08-0F, which are memory there, and the outputs are 0. The port's station is eth/eth.vhd, through
@@ -120,6 +121,9 @@ entity devices is
       -- the sample player. The synthesizer needs G_CLOCK_HZ of 24 MHz or
       -- more, but with G_FPU_FREE or G_FORMAL.
       G_SOUND        : natural range 0 to 2         := 0;
+      -- The line between each source's samples instead of the held sample
+      -- (src/snd/snd_mix.vhd), as on the MEGA65
+      G_SOUND_INTERP : boolean                      := false;
       -- The free FPU (formal/fpu_free.vhd) in place of the FPU, and the
       -- sound's formal stand-ins, for formal/nicemon.sby; G_FORMAL implies
       -- it
@@ -827,6 +831,9 @@ begin
    end generate gen_pcm;
 
    i_snd_mix : entity work.snd_mix
+      generic map (
+         G_INTERP => G_SOUND_INTERP
+      )
       port map (
          clk_i       => clk_i,
          rst_i       => dev_rst,

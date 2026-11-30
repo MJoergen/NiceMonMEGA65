@@ -147,8 +147,8 @@
 --                          0A-0C, whose words read 0 with G_SOUND = 1. A
 --                          write to a full FIFO stalls the core and the
 --                          link until a sample makes room. The samples,
---                          held and mixed, are snd_left_o and
---                          snd_right_o. Without the sound, the words are
+--                          held, or with G_SOUND_INTERP interpolated, and
+--                          mixed, are snd_left_o and snd_right_o. Without the sound, the words are
 --                          memory, as with niceemu's --no-sound.
 --   0xFFFFFF20-0xFFFFFF7F  The devices of nice_cpu (src/devices.vhd):
 --   0xFFFFFF20-0xFFFFFF3F  The math unit of DEVICES.md §2
@@ -415,6 +415,9 @@ entity nicemon is
       -- synthesizer and the sample player (src/devices.vhd). The
       -- synthesizer needs G_CLOCK_HZ of 24 MHz or more, but with G_FORMAL.
       G_SOUND            : natural range 0 to 2 := 0;
+      -- The line between each source's samples instead of the held sample
+      -- (src/snd/snd_mix.vhd)
+      G_SOUND_INTERP     : boolean := false;
       -- The number of breakpoints of the debug link, 0 to 8 (DEBUG.md §6)
       G_BREAKS           : natural range 0 to C_BREAKS_MAX := 4;
       -- The number of watchpoints of the debug link, 0 to 4 (DEBUG.md §6)
@@ -1210,6 +1213,7 @@ begin
          G_ETH_HOLD_ACK => G_ETH_HOLD_ACK,
          G_ETH_MAC      => G_ETH_MAC,
          G_SOUND        => G_SOUND,
+         G_SOUND_INTERP => G_SOUND_INTERP,
          G_FPU_FREE     => G_FORMAL
       )
       port map (

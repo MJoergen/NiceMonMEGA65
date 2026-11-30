@@ -35,10 +35,10 @@ smtbmc yices
 
 [script]
 plugin -i ghdl
-prove: ghdl --std=08 -fpsl nice_pkg.vhd trace_pkg.vhd pipe_pkg.vhd mpu.vhd perf.vhd tod.vhd fetch_stats.vhd sd_regs.vhd net_regs.vhd eth_regs.vhd sd_spi_byte.vhd sd_spi.vhd sd.vhd bus_pkg.vhd fpu_free.vhd opm_tables_pkg.vhd opm_engine.vhd opm.vhd pcm.vhd snd_mix.vhd devices.vhd formal_devices.vhd -e formal_devices
-cover: ghdl --std=08 -fpsl nice_pkg.vhd trace_pkg.vhd pipe_pkg.vhd mpu.vhd perf.vhd tod.vhd fetch_stats.vhd sd_regs.vhd net_regs.vhd eth_regs.vhd sd_spi_byte.vhd sd_spi.vhd sd.vhd bus_pkg.vhd fpu_free.vhd opm_tables_pkg.vhd opm_engine.vhd opm.vhd pcm.vhd snd_mix.vhd devices.vhd formal_devices.vhd -e formal_devices
-prove_sd: ghdl --std=08 -fpsl -gG_SD_SLOTS=2 nice_pkg.vhd trace_pkg.vhd pipe_pkg.vhd mpu.vhd perf.vhd tod.vhd fetch_stats.vhd sd_regs.vhd net_regs.vhd eth_regs.vhd sd_spi_byte.vhd sd_spi.vhd sd.vhd bus_pkg.vhd fpu_free.vhd opm_tables_pkg.vhd opm_engine.vhd opm.vhd pcm.vhd snd_mix.vhd devices.vhd formal_devices.vhd -e formal_devices
-cover_sd: ghdl --std=08 -fpsl -gG_SD_SLOTS=2 nice_pkg.vhd trace_pkg.vhd pipe_pkg.vhd mpu.vhd perf.vhd tod.vhd fetch_stats.vhd sd_regs.vhd net_regs.vhd eth_regs.vhd sd_spi_byte.vhd sd_spi.vhd sd.vhd bus_pkg.vhd fpu_free.vhd opm_tables_pkg.vhd opm_engine.vhd opm.vhd pcm.vhd snd_mix.vhd devices.vhd formal_devices.vhd -e formal_devices
+prove: ghdl --std=08 -fpsl nice_pkg.vhd trace_pkg.vhd pipe_pkg.vhd mpu.vhd perf.vhd tod.vhd fetch_stats.vhd sd_regs.vhd net_regs.vhd eth_regs.vhd sd_spi_byte.vhd sd_spi.vhd sd.vhd bus_pkg.vhd fpu_free.vhd opm_tables_pkg.vhd opm_engine.vhd opm.vhd pcm.vhd snd_interp.vhd snd_mix.vhd devices.vhd formal_devices.vhd -e formal_devices
+cover: ghdl --std=08 -fpsl nice_pkg.vhd trace_pkg.vhd pipe_pkg.vhd mpu.vhd perf.vhd tod.vhd fetch_stats.vhd sd_regs.vhd net_regs.vhd eth_regs.vhd sd_spi_byte.vhd sd_spi.vhd sd.vhd bus_pkg.vhd fpu_free.vhd opm_tables_pkg.vhd opm_engine.vhd opm.vhd pcm.vhd snd_interp.vhd snd_mix.vhd devices.vhd formal_devices.vhd -e formal_devices
+prove_sd: ghdl --std=08 -fpsl -gG_SD_SLOTS=2 nice_pkg.vhd trace_pkg.vhd pipe_pkg.vhd mpu.vhd perf.vhd tod.vhd fetch_stats.vhd sd_regs.vhd net_regs.vhd eth_regs.vhd sd_spi_byte.vhd sd_spi.vhd sd.vhd bus_pkg.vhd fpu_free.vhd opm_tables_pkg.vhd opm_engine.vhd opm.vhd pcm.vhd snd_interp.vhd snd_mix.vhd devices.vhd formal_devices.vhd -e formal_devices
+cover_sd: ghdl --std=08 -fpsl -gG_SD_SLOTS=2 nice_pkg.vhd trace_pkg.vhd pipe_pkg.vhd mpu.vhd perf.vhd tod.vhd fetch_stats.vhd sd_regs.vhd net_regs.vhd eth_regs.vhd sd_spi_byte.vhd sd_spi.vhd sd.vhd bus_pkg.vhd fpu_free.vhd opm_tables_pkg.vhd opm_engine.vhd opm.vhd pcm.vhd snd_interp.vhd snd_mix.vhd devices.vhd formal_devices.vhd -e formal_devices
 prep -top formal_devices
 
 [files]
@@ -61,6 +61,7 @@ fpu_free.vhd
 ../nice_cpu/hdl/src/opm_engine.vhd
 ../nice_cpu/hdl/src/opm.vhd
 ../nice_cpu/hdl/src/pcm.vhd
+../src/snd/snd_interp.vhd
 ../src/snd/snd_mix.vhd
 ../src/devices.vhd
 formal_devices.vhd

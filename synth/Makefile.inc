@@ -69,6 +69,7 @@ SRC += ../../src/scr_regs.vhd
 SRC += ../../src/sd/sd_spi_byte.vhd
 SRC += ../../src/sd/sd_spi.vhd
 SRC += ../../src/sd/sd.vhd
+SRC += ../../src/snd/snd_interp.vhd
 SRC += ../../src/snd/snd_mix.vhd
 SRC += ../../src/snd/snd_pdm.vhd
 SRC += ../../src/snd/snd_i2s.vhd

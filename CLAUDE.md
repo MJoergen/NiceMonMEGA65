@@ -120,6 +120,8 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `FFFFFF20`–`7F`, its FPU at `88`–`8F`, and its sound at `08`–`0F`,
   the synthesizer and, but on the Nexys4DDR, the sample player
   (`devices.vhd`, `G_SOUND`, #176), with their mixer, `snd/snd_mix.vhd`,
+  which on the MEGA65 interpolates each source (`G_SOUND_INTERP`,
+  `snd/snd_interp.vhd`, #181),
   and the boards' outputs, the 1-bit modulator of the R3's jack and the
   Nexys4DDR's, `snd/snd_pdm.vhd`, and the R6's DAC over I2S,
   `snd/snd_i2s.vhd`, the board's

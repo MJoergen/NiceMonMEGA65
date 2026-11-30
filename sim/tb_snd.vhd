@@ -1,5 +1,6 @@
 -- Tests the sound's mixer and the boards' outputs (src/snd/snd_mix.vhd,
--- snd_pdm.vhd, and snd_i2s.vhd, issue #176).
+-- snd_pdm.vhd, and snd_i2s.vhd, issue #176), and the mixer's
+-- interpolation (snd_interp.vhd, issue #181).
 --
 -- THEORY OF OPERATION
 -- 1. The mixer holds the synthesizer's sample and the player's from their
@@ -15,10 +16,18 @@
 --    does, and checks that the first 16 bits of each half are the
 --    sample, MSB first, and the other 16 are 0, in two frames with two
 --    different samples, and that PDN goes high after the reset.
+-- 4. A mixer with G_INTERP gets two ramps: the synthesizer's, 50 a sample
+--    at a period of 1789 cycles, and the player's, -30 a sample at 1000,
+--    and the right channels the negatives. The output must lie on the
+--    sum of the two lines, a period late, as the interpolation computed
+--    it some 15 to 45 cycles before, within 2. Then the strobes stop:
+--    the output holds the last samples, also after the counters stop,
+--    and a strobe then steps to its sample, as a held sample does.
 
 library ieee;
    use ieee.std_logic_1164.all;
    use ieee.numeric_std.all;
+   use ieee.math_real.all;
 
 entity tb_snd is
 end entity tb_snd;
@@ -50,9 +59,24 @@ architecture simulation of tb_snd is
    signal lrck      : std_logic;
    signal pdn_n     : std_logic;
 
-   -- The mixer's and the modulator's tests have passed
-   signal mix_done : boolean := false;
-   signal pdm_done : boolean := false;
+   signal iopm_valid : std_logic                     := '0';
+   signal iopm_left  : std_logic_vector(15 downto 0) := (others => '0');
+   signal iopm_right : std_logic_vector(15 downto 0) := (others => '0');
+   signal ipcm_valid : std_logic                     := '0';
+   signal ipcm_left  : std_logic_vector(15 downto 0) := (others => '0');
+   signal ipcm_right : std_logic_vector(15 downto 0) := (others => '0');
+   signal imix_left  : std_logic_vector(15 downto 0);
+   signal imix_right : std_logic_vector(15 downto 0);
+
+   -- The cycles since the reset ended
+   signal cycle : natural := 0;
+
+   -- The tests of the mixer, the modulator, and the interpolation passed
+   signal mix_done    : boolean := false;
+   signal pdm_done    : boolean := false;
+   signal interp_done : boolean := false;
+   -- The interpolation's test asks p_ramps for the strobe after the stop
+   signal restart : boolean := false;
 
    function s16 (n : integer) return std_logic_vector is
    begin
@@ -76,6 +100,23 @@ begin
          left_o      => mix_left,
          right_o     => mix_right
       ); -- i_snd_mix
+
+   i_snd_mix_interp : entity work.snd_mix
+      generic map (
+         G_INTERP => true
+      )
+      port map (
+         clk_i       => clk,
+         rst_i       => rst,
+         opm_valid_i => iopm_valid,
+         opm_left_i  => iopm_left,
+         opm_right_i => iopm_right,
+         pcm_valid_i => ipcm_valid,
+         pcm_left_i  => ipcm_left,
+         pcm_right_i => ipcm_right,
+         left_o      => imix_left,
+         right_o     => imix_right
+      ); -- i_snd_mix_interp
 
    i_snd_pdm : entity work.snd_pdm
       port map (
@@ -208,6 +249,159 @@ begin
    end process p_pdm;
 
 
+   p_cycle : process (clk)
+   begin
+      if rising_edge(clk) then
+         if rst = '0' then
+            cycle <= cycle + 1;
+         end if;
+      end if;
+   end process p_cycle;
+
+
+   -- The two sources of the interpolation: N samples each, n * step at
+   -- cycle C_START + n * period, then no more strobes
+   p_ramps : process
+      constant C_START : natural := 100;
+      constant C_N     : natural := 40;
+      variable opm_n_v : natural := 0;
+      variable pcm_n_v : natural := 0;
+   begin
+      wait until rising_edge(clk);
+      iopm_valid <= '0';
+      ipcm_valid <= '0';
+      if opm_n_v < C_N and cycle = C_START + opm_n_v * 1789 then
+         iopm_left  <= s16(opm_n_v * 50);
+         iopm_right <= s16(-opm_n_v * 50);
+         iopm_valid <= '1';
+         opm_n_v    := opm_n_v + 1;
+      end if;
+      if pcm_n_v < C_N and cycle = C_START + pcm_n_v * 1000 then
+         ipcm_left  <= s16(-pcm_n_v * 30);
+         ipcm_right <= s16(pcm_n_v * 30);
+         ipcm_valid <= '1';
+         pcm_n_v    := pcm_n_v + 1;
+      end if;
+      if opm_n_v = C_N and pcm_n_v = C_N then
+         wait until rising_edge(clk);
+         iopm_valid <= '0';
+         ipcm_valid <= '0';
+         wait until restart;
+         wait until rising_edge(clk);
+         iopm_left  <= s16(1000);
+         iopm_right <= s16(-1000);
+         iopm_valid <= '1';
+         wait until rising_edge(clk);
+         iopm_valid <= '0';
+         wait;
+      end if;
+   end process p_ramps;
+
+
+   p_interp : process
+      constant C_START : real := 100.0;
+      constant C_N     : real := 40.0;
+      variable lo_v    : real;
+      variable hi_v    : real;
+      variable got_v   : integer;
+      variable worst_v : real := 0.0;
+
+      -- A ramp's value, as the line between its samples computes it at
+      -- cycle c, a period late: step * (c - start) / period - step,
+      -- within 0 and step * (N - 1)
+      function line (
+         c      : real;
+         step   : real;
+         period : real
+      ) return real is
+         variable n_v : real;
+      begin
+         n_v := (c - C_START + 1.0) / period - 1.0;
+         if n_v < 0.0 then
+            n_v := 0.0;
+         elsif n_v > C_N - 1.0 then
+            n_v := C_N - 1.0;
+         end if;
+         return step * n_v;
+      end function line;
+
+      -- The sum of the two ramps at cycle c, the bounds over the cycles of
+      -- c - 45 to c - 15
+      procedure bounds (
+         c    : integer;
+         sign : real
+      ) is
+         variable a_v : real;
+         variable b_v : real;
+      begin
+         -- Each ramp is monotonic, but their sum need not be: the bounds
+         -- add each ramp's own.
+         a_v  := sign * line(real(c - 45), 50.0, 1789.0);
+         b_v  := sign * line(real(c - 15), 50.0, 1789.0);
+         lo_v := realmin(a_v, b_v);
+         hi_v := realmax(a_v, b_v);
+         a_v  := sign * line(real(c - 45), -30.0, 1000.0);
+         b_v  := sign * line(real(c - 15), -30.0, 1000.0);
+         lo_v := lo_v + realmin(a_v, b_v) - 2.0;
+         hi_v := hi_v + realmax(a_v, b_v) + 2.0;
+      end procedure bounds;
+
+      procedure check (
+         got  : std_logic_vector(15 downto 0);
+         sign : real;
+         name : string
+      ) is
+      begin
+         got_v := to_integer(signed(got));
+         bounds(cycle, sign);
+         assert real(got_v) >= lo_v and real(got_v) <= hi_v
+            report "tb_snd: the interpolated " & name & " is " & integer'image(got_v) &
+                   " at cycle " & integer'image(cycle) & ", not within " &
+                   integer'image(integer(lo_v)) & " and " & integer'image(integer(hi_v))
+            severity failure;
+      end procedure check;
+
+      procedure expect (
+         left  : integer;
+         right : integer
+      ) is
+      begin
+         assert imix_left = s16(left) and imix_right = s16(right)
+            report "tb_snd: the interpolated mix is " & integer'image(to_integer(signed(imix_left))) &
+                   ", " & integer'image(to_integer(signed(imix_right))) & ", not " &
+                   integer'image(left) & ", " & integer'image(right)
+            severity failure;
+      end procedure expect;
+
+   begin
+      wait until rst = '0';
+      -- The two ramps, and a while after their last samples
+      while cycle < 100 + 39 * 1789 + 2 * 1789 loop
+         wait until rising_edge(clk);
+         check(imix_left, 1.0, "left");
+         check(imix_right, -1.0, "right");
+      end loop;
+      -- They hold their last samples, 1950 and -1170, also after the
+      -- counters stop at 2**18 cycles
+      expect(780, -780);
+      wait for 2700 us;
+      expect(780, -780);
+      -- A strobe now steps to its sample.
+      restart <= true;
+      for i in 1 to 55 loop
+         wait until rising_edge(clk);
+      end loop;
+      expect(-170, 170);
+      for i in 1 to 2000 loop
+         wait until rising_edge(clk);
+      end loop;
+      expect(-170, 170);
+      report "tb_snd: the interpolation passes";
+      interp_done <= true;
+      wait;
+   end process p_interp;
+
+
    p_i2s : process
       variable left_v  : std_logic_vector(31 downto 0);
       variable right_v : std_logic_vector(31 downto 0);
@@ -260,8 +454,8 @@ begin
          i2s_right <= X"0001";
       end loop;
       report "tb_snd: the I2S driver passes";
-      if not (mix_done and pdm_done) then
-         wait until mix_done and pdm_done;
+      if not (mix_done and pdm_done and interp_done) then
+         wait until mix_done and pdm_done and interp_done;
       end if;
       report "tb_snd: done";
       std.env.finish;

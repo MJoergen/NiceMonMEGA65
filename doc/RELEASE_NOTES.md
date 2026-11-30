@@ -38,7 +38,11 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   and its sample player, at `0xFFFFFF08`–`0xFFFFFF0F`, as in
   `niceemu` (nice_cpu's DEVICES.md §12). Their samples are summed and
   played on the audio jack, on the R6 through its audio DAC, and on the
-  R3 by a 1-bit modulator. The Nexys4DDR has the synthesizer alone, on
+  R3 by a 1-bit modulator. The MEGA65 draws a line between each
+  source's samples, so that the DAC, at a rate of its own, adds no
+  false tones
+  ([#181](https://github.com/MJoergen/NiceMonMEGA65/issues/181)).
+  The Nexys4DDR has the synthesizer alone, on
   its mono jack, and the player's words read 0 there. These words were
   memory before, as on other boards and in `niceemu --no-sound`.
 - The monitor resets the sound at its start and when a program

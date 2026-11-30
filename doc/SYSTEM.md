@@ -641,9 +641,18 @@ is an FM synthesizer with the registers of Yamaha's YM2151, at
 `0xFFFFFF08`–`09`, and a sample player, which plays the samples that a
 program writes, at `0xFFFFFF0A`–`0C`. Both give stereo samples of 16
 bits, the synthesizer some 55930 a second, and the player at the rate
-that a program sets. The board holds each source's last sample, and adds
-the two, left and right, so that a sum beyond 16 bits stays at the
-largest value. The emulator's window plays the same samples.
+that a program sets. The board adds the two, left and right, so that a
+sum beyond 16 bits stays at the largest value. The emulator's window
+plays the same samples.
+
+An output that takes the sum at a rate of its own, such as 48 kHz,
+would repeat or drop a source's samples, and add tones that are not in
+it. So the MEGA65 draws a straight line between each source's last two
+samples, and the outputs take the sum from those lines. The sound is
+then a source's sample period late, at most 1 ms with the player at its
+slowest rate. The Nexys4DDR holds each source's last sample instead:
+its 1-bit modulator takes the sum at its system clock, which adds no
+such tones.
 
 | Board | Output | Sources |
 |---|---|---|
