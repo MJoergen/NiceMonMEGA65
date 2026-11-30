@@ -42,7 +42,8 @@
 ;            (basic_str.nasm) in bits 7..0: CHR$, STR$, HEX$, LEFT$, MID$,
 ;            RIGHT$, TIME$, ERR$, and DS$
 ;   K_SNUM   a function of strings that gives a number, its index in
-;            SNUMS: LEN, ASC, VAL, and INSTR
+;            SNUMS: LEN, ASC, VAL, and INSTR, and USR, which calls a
+;            routine with words (basic_mach.nasm)
 ;   K_DATA   the text of DATA, as K_STR has it, up to the end of the line
 ;            or a colon that is not in quotes
 ;   K_UFN    a function of DEF FN, as K_VAR (basic_struct.nasm)
@@ -205,6 +206,7 @@ KW_TOK
                 .DAT    K_SNUM*K, K_SNUM*K+1, K_SNUM*K+2, K_SNUM*K+3
                 .DAT    K_SFN*K, K_SFN*K+1, K_SFN*K+2, K_SFN*K+3, K_SFN*K+4, K_SFN*K+5, T_TIMES
                 .DAT    T_TI, T_OFF, T_ER, T_EL, T_ERRS, T_DS, T_DSS, K_SFN*K+9, K_SFN*K+10
+                .DAT    K_SNUM*K+4
 KW_TOK_END
 
 ; The characters of one-character tokens, each with its token

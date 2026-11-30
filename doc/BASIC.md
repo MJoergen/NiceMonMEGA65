@@ -231,9 +231,11 @@ hex.
   `mon_putc`, R2 and R3 0, and E 0 (nice_cpu's ABI.md, "Programs under
   a monitor"). When the routine returns, BASIC restores what `mon_exit`
   restores, clears the FPU's stack and its flags, as the routine may
-  use the FPU, and goes on with the next statement. In direct mode it
-  prints the status, `Returned 0000002A`, as today. A program that
-  ends through `exit` or `mon_exit` lands at `READY.`.
+  use the FPU, and goes on with the next statement. It prints the
+  status, `Returned 0000002A`, in a program too (settled in #179, as
+  the code and basic/README.md have it); `USR` is the call that prints
+  nothing. A program that ends through `exit` or `mon_exit` lands at
+  `READY.`.
 - **`LOAD` picks by the name.** A name that ends in `.BIN` is a file of
   address and word pairs, loaded as `load` loads it. Any other name is
   a BASIC program as text, with `.BAS` added when it has no extension
@@ -682,6 +684,23 @@ BASIC uses the FPU's.
   variable of either name gets a `Syntax error` (open question 5,
   settled: no names are reserved).
   `ON` is the statement's keyword, read again after `CURSOR`.
+- **`USR(A [, X1 [, X2 [, X3 [, X4]]]])`** (#179, decided on
+  2026-11-30) calls a routine as a C function of nice_cpu's ABI.md,
+  with up to four words in R1 to R4, and gives its R1 as a signed
+  word. It is for nice_mp3, whose BASIC calls its decoder about 20
+  times a second, where `SYS` prints its status and restores the state
+  after a program. `USR` prints nothing and restores nothing of the
+  screen, the font, the mode word, the sound, or the network. BASIC
+  keeps R8 to R12 and the SR itself, moves the numbers that pend on the
+  FPU's stack to the processor's stack around the call, as a FN over
+  lines does into its frame, and clears what the routine left on the
+  FPU. A word of 0 at `A` is the error 114, `No program`, which a
+  `TRAP` takes, where `SYS` prints its line. Four words and no doubles,
+  as a routine that wants a double reads it from memory; and no `CALL`
+  statement beside it, as `X = USR(A)` covers a call whose result goes
+  unused. The name is BASIC 65's and the C64's, whose `USR(X)` calls
+  through a vector, with the address first here, as for `SYS`. It is
+  a new keyword.
 
 ### HTTP
 

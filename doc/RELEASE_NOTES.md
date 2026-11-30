@@ -44,6 +44,20 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - The monitor resets the sound at its start and when a program
   returns, as it clears the FPU, so a note that a program leaves
   sounding stops at the prompt.
+- `USR` is a new keyword of BASIC
+  ([#179](https://github.com/MJoergen/NiceMonMEGA65/issues/179)), so a
+  saved program with a variable named `USR` gets a `Syntax error`.
+
+**New.**
+
+- BASIC's `USR(A, X1, ...)` calls a routine of machine code in an
+  expression, with up to four numbers in R1 to R4, and gives its R1,
+  such as `N = USR(0x1C000, 3, 4)`. Unlike `SYS`, it prints nothing,
+  and leaves the screen, the cursor, the font, the sound, and the
+  network as the routine left them, so a program may call it many
+  times a second. A word of 0 at `A` is the error 114, `No program`,
+  which a `TRAP` takes. `basic/README.md`, "Machine code beside a
+  program", compares the two.
 
 ## V3.0 (2026-11-26)
 

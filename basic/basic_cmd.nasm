@@ -1046,10 +1046,8 @@ st_sys
                 CALL    R7
                 JMP     sys_end         ; with the status in R1
 :
-                MOVE    R1, S_NOPROG
-                CALL    puts_b
-                MOVE    R1, R7
-                CALL    _io_puthex
+                MOVE    @V_UADDR, R7    ; No program at A, as USR's error
+                CALL    usr_msg         ; (basic_mach.nasm) has it
                 JMP     _io_crlf        ; which returns to the caller
 
 ; sys_end: for SYS at a program's return, with R1 the status: the state
@@ -1094,8 +1092,6 @@ S_BASIC         .ASCII_B ', BASIC '
                 .DAT    0
 S_HALTED
                 .ASCII_B 'Halted'
-S_NOPROG
-                .ASCII_B 'No program at '
 S_MAC           .ASCII_B 'MAC address '
                 .DAT    0
 S_BAUD          .ASCII_B 'Baud rate '

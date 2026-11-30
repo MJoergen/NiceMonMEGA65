@@ -228,7 +228,9 @@ exact.
   `AND`, and `OR` join comparisons, as in `A > 0 AND A < 10`.
 - **The functions** are `ABS(X)`, `SGN(X)`, -1, 0, or 1, `INT(X)`,
   rounded down, so `INT(-2.5)` is -3, `SQR(X)`, the square root, and
-  `PEEK(A)`, the word at the address `A`, as a signed word. Then the
+  `PEEK(A)`, the word at the address `A`, as a signed word, and
+  `USR(A, X, ...)`, the result of a routine of machine code (Machine
+  code beside a program below). Then the
   FPU's: `SIN(X)`, `COS(X)`, and `TAN(X)` of `X` in radians;
   `ASIN(X)` and `ACOS(X)` of `X`
   from -1 to 1, and `ATAN(X)`; `LOG(X)`, the natural logarithm, and
@@ -403,6 +405,36 @@ can test for it with `PEEK` before it loads it.
 [examples/README.md](../examples/README.md#basic-with-machine-code)
 has a whole example, `sieve.bas`, which compares the two.
 
+`USR(A [, X1 [, X2 [, X3 [, X4]]]])` calls a routine in an expression,
+quietly, for a program that calls it many times a second:
+
+```
+50 N = USR(0x1C000, 3, 4)
+60 PRINT 1 + USR(0x1C000, N, 2) * 3
+```
+
+| | `SYS A` | `USR(A, X, ...)` |
+|---|---|---|
+| Is | A statement | A function, in any expression |
+| Passes | R1 the entry of `mon_putc`, R2 and R3 0 | Up to four numbers in R1 to R4, each rounded toward zero to a word, and 0 for those not given |
+| Gives | Nothing; prints `Returned` and R1 | R1, as a signed word, -2147483648 to 2147483647; prints nothing |
+| After the return | Clears the FPU, the sound, the font base, and the mode word, closes the network, and shows the cursor again, blinking, with the display offset off, as after a program (`mon_restore`) | Leaves the screen, the sound, the font, the mode word, and the network as the routine left them |
+| No program at `A` | Prints `No program at 0001C000` | The error 114, `No program`, which a `TRAP` takes |
+
+So the routine of `USR` is a C function of nice_cpu's
+[ABI.md](../nice_cpu/runtime/ABI.md): `int f(int a, int b)` is called
+as it is, and a routine in assembly follows the same rules. It may
+change R1 to R6 and the FPU's flags, and keeps R7 to R13, F1, F0, and
+U of the SR. BASIC keeps its own registers across the call too, and
+moves the numbers of the expression that wait on the FPU's stack aside
+meanwhile, so the routine has all 16 values of the FPU's stack, and
+whatever it leaves there is cleared. A number that is no word, such as
+`1E10`, is an `Illegal quantity`, and more than four numbers are a
+`Syntax error`. CTRL-C is not seen while the routine runs, as for
+`SYS`; the keys typed meanwhile wait for `GET`. A routine that ends
+with `mon_exit` goes back to `READY.`, as from `SYS`. `USR` is a
+keyword, so no variable may be named `USR`.
+
 ## How listings look
 
 `LIST` indents the lines inside a loop or a block, one blank for each
@@ -574,7 +606,7 @@ and from 100 on for the others:
 | 22 | `Type mismatch` | 111 | `A byte that is no character` |
 | 23 | `String too long` | 112 | `File error` |
 | 25 | `Formula too complex` | 113 | `Network error` |
-| 26 | `Can't continue` | | |
+| 26 | `Can't continue` | 114 | `No program` |
 | 27 | `Undefined function` | | |
 | 31 | `Can't resume` | | |
 
@@ -1001,6 +1033,7 @@ the default. It runs these steps in order:
 | `proc` | The ROM alone, with `test/proc.bas` typed | `PROC` with parameters of numbers and strings and `LOCAL`s, the program's variables of their names kept; `FN` over lines calling itself, with `LOCAL`s and a `FOR` loop, and one on one line with `IF` and `ELSE`; `FN`s in expressions with numbers and strings pending; a `PROC` calling itself, `ENDPROC` in an `IF`, and a `GOSUB` in a `PROC`; strings that frames keep over sweeps of a small heap; the errors of `ENDPROC`, `=`, and `LOCAL`, of the calls, and of a `FN` with no `=`, after which `CONT` cannot go on; `ENDPROC` and `=` in a subroutine; and a `FN` 30 and 31 deep. |
 | `str` | The ROM, with `--step-time` and `test/str.bas` typed | The strings: variables, `+`, each function and the edges of its arguments, the comparisons, alone and in `IF`, the errors, arrays of strings, `IP` with a string expression, `TIME$`, `GET`, `READ`, `DATA`, and `RESTORE`, with a quoted comma and empty items, `LIST` of their tokens, `INPUT` of strings, and a program that fills a small heap until it is swept, again and again. |
 | `mach` | The ROM, with `--step-time` and `test/mach.bas` typed | `TI`; `FOREGROUND` and `BACKGROUND` by number and by red, green, and blue, read back from the screen's words; `CURSOR` to a place, its limits, `ON`, `OFF`, and the styles; `RCURSOR`; their errors and `LIST`; and `SLEEP`, timed with `TI`, broken by CTRL-C and gone on with `CONT`. |
+| `usr` | The ROM, with the routines of `test/usr.nasm` at `0x18000` and `test/usr.bas` typed | `USR` with two, one, and no words, rounded toward zero; a routine on all 16 values of the FPU's stack in an expression whose numbers wait, with a `USR` in its argument; -1 and the least word; a routine that breaks the rules of ABI.md, after which the expression, `PRINT`, and a `FOR` loop go on; the cursor that `CURSOR OFF` hid stays hidden; `No program`, a number that is no word, five numbers, a string, and no parentheses; 100 calls in a program, which print nothing, `USR` in a `DEF FN`, and `No program` trapped as 114. |
 | `trap` | The ROM alone, with `test/trap.bas` typed | `ER`, `EL`, and `ERR$` before any error; each error that a program can come to, trapped once, with its number, its line, and its message, and `RESUME NEXT` after it: after `THEN`, a block `IF`, and a `DO`, in a `FOR` loop, which goes on, in a subroutine, whose `GOSUB` to no line is dropped, in a `FN` over lines, after which its caller goes on with its parameter set again, and in a `PROC`; `RESUME` after a fix, `RESUME N`, `ERR$` of 0 to 113, an error in the handler, `TRAP` alone, `RENUMBER` and `LIST` of the lines; `DS` and `DS$` before any failure, the failures with no card and no IP address, of a server and an offset that are not, and of a slot that is not, trapped, with the dump of the program's tokens, with the 0 after each string, which `BSAVE` leaves as they were, a failure with no `TRAP`, and `LOAD` and `RUN` of a program's text with no card, trapped; the `Bad subscript` of `INPUT`'s element, trapped, and a `RESUME` to no line in the handler, which stops the program; a handler that goes on with `GOTO` and a `TRAP`, and CTRL-C, which a `TRAP` does not take. |
 | `int` | The ROM alone, with `test/int.bas` typed | The names with `%`: a value cut toward zero, the largest and smallest word, and a value past them; `%` in a function's and a procedure's name; arrays with `%` of one and two dimensions, and their errors; `INPUT`, with a value past a word and a subscript outside, `GET`, `FOR`, `RCURSOR`, `READ`, `LOCAL`, and the parameters into them; `A`, `A%`, and `A$` side by side, `LIST`, and the layout of an array with `%` in memory. |
 | `kw` | The ROM alone, with `test/kw.bas` typed | A keyword where a variable's name goes, named in its `Syntax error`, at the start of a statement, in a direct line and in a program, and in `FOR`, `NEXT`'s list, `READ`, `INPUT`, `DIM`, `GET`, `LET`, `RCURSOR`, a `DEF`'s parameters, and `LOCAL`; a number, a `+`, and an item of `DATA` that does not fit, which name none; and one trapped, as error 11. |
@@ -1053,22 +1086,22 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2291 | 1548 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1534 | 39 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2313 | 1569 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1535 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1812 | 52 |
-| `basic_cmd.nasm` | The routines of the statements that were the commands | 1357 | 300 |
+| `basic_cmd.nasm` | The routines of the statements that were the commands | 1351 | 296 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, and `URL$` | 1623 | 222 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 210 | 44 |
 | `basic_dis.nasm` | The disassembler of `DIS` | 721 | 78 |
 | `basic_edit.nasm` | The screen editor | 848 | 0 |
-| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1146 | 11 |
+| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1147 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 934 | 45 |
-| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, and `RCURSOR` | 206 | 0 |
-| `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 542 | 20 |
+| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, and `RCURSOR` | 321 | 5 |
+| `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 546 | 20 |
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 194 | 5 |
 | `monlib.nasm` | The routines that programs join | 212 | 0 |
 | `mon.nasm` | The stubs of the entries | 46 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 13692 | 2380 |
+| In all | | 13829 | 2402 |
 <!-- /romsize basic -->

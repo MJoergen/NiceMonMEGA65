@@ -165,6 +165,7 @@ RUN 940
 READY.
 RUN 960
 SYS A               call the program at A, such as SYS 0x8000; SYS 0 restarts
+USR(A, X, ...)      R1 of the routine at A, called quietly with up to 4 words X
 LOAD                enter lines of ADDR WORD in hex, as a .bin file has them
 LOAD "NAME" [, S]   load the program NAME.BAS, or NAME.BIN, from the SD card
 LOAD "NAME", "IP"   load it from the TFTP server at IP

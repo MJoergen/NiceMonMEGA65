@@ -428,6 +428,8 @@ ds_get
 ; msg_text: for put_msg, the packed text R1, with puts_b, or for the
 ; error of a failure the text of DS$. Uses R1-R6.
 msg_text
+                CMP     R1, S_NOPRG
+        ?Z      JMP     usr_msg         ; with its address (basic_mach.nasm)
                 CMP     R1, S_NOFILE
         ?!Z     CMP     R1, S_NODEV
         ?!Z     CMP     R1, S_FILE
@@ -490,7 +492,7 @@ ERRS
                 .DAT    S_FNRET+65536*103, S_NOEQ+65536*104, S_ENDPROC+65536*105
                 .DAT    S_LOCAL+65536*106, S_EXIT+65536*107, S_ENDIF+65536*108
                 .DAT    S_LONG+65536*109, S_NONUM+65536*110, S_CHAR+65536*111
-                .DAT    S_FILE+65536*112, S_NET+65536*113
+                .DAT    S_FILE+65536*112, S_NET+65536*113, S_NOPRG+65536*114
                 .DAT    0
 
 S_NOFILE

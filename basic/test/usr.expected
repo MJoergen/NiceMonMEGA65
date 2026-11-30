@@ -1,0 +1,120 @@
+NiceMon V9.9, BASIC V9.9
+HELP lists the statements
+READY.
+HIMEM = 0x18000
+READY.
+A = 0x18000: F = 0x18010: N = 0x18030: M = 0x18038: D = 0x18040: Z = 0x18080
+READY.
+PRINT USR(A, 2, 3)
+5
+READY.
+PRINT USR(A, 2)
+2
+READY.
+PRINT USR(A)
+0
+READY.
+PRINT USR(A, 2.7, -1.5)
+1
+READY.
+PRINT 1 + USR(F, 2) * 3
+97
+READY.
+PRINT 1 + (2 + (3 + USR(F, USR(A, 1, 1)) * 3))
+102
+READY.
+PRINT USR(N), USR(M)
+-1      -2147483648
+READY.
+PRINT USR(D, 1, 2, 3, 4), 5
+4       5
+READY.
+FOR I = 1 TO 3: PRINT I; USR(D, 0, 0, 0, I): NEXT
+11
+22
+33
+READY.
+PRINT HEX$(PEEK(0xFFFFFF80))
+00000060
+READY.
+CURSOR OFF: X = USR(A, 1, 2): PRINT HEX$(PEEK(0xFFFFFF80))
+00000020
+READY.
+PRINT USR(Z)
+No program at 00018080
+READY.
+PRINT USR(A, 1E10)
+Illegal quantity
+READY.
+PRINT USR(A, 1, 2, 3, 4, 5)
+Syntax error
+PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+READY.
+PRINT USR(A, "X")
+Type mismatch
+READY.
+PRINT USR
+Syntax error
+PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+READY.
+5 A = 0x18000: Z = 0x18080
+10 S = 0: FOR I = 1 TO 100: S = S + USR(A, I, 0): NEXT: PRINT S
+20 DEF FNU(X) = USR(A, X, 1)
+30 PRINT FNU(41)
+40 TRAP 100
+50 PRINT USR(Z)
+60 PRINT "ON"
+70 END
+100 PRINT ER, EL, ERR$(ER): RESUME NEXT
+LIST
+  5 A = 0x18000: Z = 0x18080
+ 10 S = 0: FOR I = 1 TO 100: S = S + USR(A, I, 0): NEXT: PRINT S
+ 20 DEF FNU(X) = USR(A, X, 1)
+ 30 PRINT FNU(41)
+ 40 TRAP 100
+ 50 PRINT USR(Z)
+ 60 PRINT "ON"
+ 70 END
+100 PRINT ER, EL, ERR$(ER): RESUME NEXT
+READY.
+RUN
+5050
+42
+114     50      No program
+ON
+READY.
+PRINT ERR$(114)
+No program
+READY.
+HALT
+Halted
+Screen:
+|40 TRAP 100
+|50 PRINT USR(Z)
+|60 PRINT "ON"
+|70 END
+|100 PRINT ER, EL, ERR$(ER): RESUME NEXT
+|LIST
+|  5 A = 0x18000: Z = 0x18080
+| 10 S = 0: FOR I = 1 TO 100: S = S + USR(A, I, 0): NEXT: PRINT S
+| 20 DEF FNU(X) = USR(A, X, 1)
+| 30 PRINT FNU(41)
+| 40 TRAP 100
+| 50 PRINT USR(Z)
+| 60 PRINT "ON"
+| 70 END
+|100 PRINT ER, EL, ERR$(ER): RESUME NEXT
+|READY.
+|RUN
+|5050
+|42
+|114     50      No program
+|ON
+|READY.
+|PRINT ERR$(114)
+|No program
+|READY.
+|HALT
+|Halted
+U at the halt 000000
+exit 0

@@ -698,13 +698,14 @@ st_timeset
         ?!Z     JMP     err_quant
                 RET
 
-; The functions of strings that give numbers, each called by primary with
-; R1 its token and R8 after it, which leave a number on the FPU's stack
+; The functions of strings that give numbers, and USR (basic_mach.nasm),
+; each called by primary with R1 its token and R8 after it, which leave
+; a number on the FPU's stack
 p_snum
                 AND     R1, R1, 0xFF
                 JMP     @SNUMS[R1]
 SNUMS
-                .DAT    f_len, f_asc, f_val, f_instr
+                .DAT    f_len, f_asc, f_val, f_instr, f_usr
 
 ; LEN(A$): its characters
 f_len

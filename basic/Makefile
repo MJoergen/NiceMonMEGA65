@@ -80,6 +80,9 @@ $(MON)/build/hello.bin $(MON)/build/fat/super.img: FORCE
 $(BUILD)/dis.bin: test/dis.nasm $(TOOLS) | $(BUILD)
 	@$(ASM) -o $@ test/dis.nasm
 
+$(BUILD)/usr.bin: test/usr.nasm $(TOOLS) | $(BUILD)
+	@$(ASM) -o $@ test/usr.nasm
+
 # The inputs, each a line of BASIC's statements (doc/BASIC.md, issue
 # #112). cmds types each statement, and its bad arguments, with the edits
 # of a line: three DELs that take back abc, a CTRL-C that empties junk,
@@ -356,6 +359,18 @@ LOAD_TAIL = \rload\r9001 7\003sys 0x8000\rdump 0x9000, 4\rdump 0x1E3FF, 1\rhalt\
 # and the text after it, also with BACKGROUND 14, light blue as the
 # names, which are then in the color of FOREGROUND, and with LISTO 1,
 # and of LEN, HEX$, and SIN, which are keywords, not names.
+# usr: USR (issue #179), test/usr.bas typed line by line, with the
+# routines of test/usr.nasm at 0x18000, above its HIMEM. Two words and
+# their sum, with the words not given 0, and rounded toward zero; a
+# routine on all 16 values of the FPU's stack in an expression whose
+# numbers pend, also with a USR in its argument; -1 and the least word;
+# a routine that writes over the registers, the SR, and the FPU's stack
+# and flags, after which the expression, PRINT, and a FOR loop go on;
+# the cursor that CURSOR OFF hid, which USR leaves hidden. Then the
+# errors: No program at a word of 0, an argument that is no word, five,
+# a string, and USR with no parentheses. A program that sums 100 calls,
+# which print nothing, with USR in a DEF FN, and No program, which its
+# TRAP takes as error 114; its LIST, and ERR$(114).
 # INPUT's answer 12   AB keeps its blanks, which BASIC's line drops.
 # str: the strings of stage 5 (issue #116), test/str.bas typed line by
 # line, with --step-time, so that TIME$ is the same in each run. String
@@ -533,7 +548,7 @@ ecma55: $(ROM_TEST)
 # the card holds that the image did not (fat_tool.py diff, the dates
 # masked) and the order of its sector writes, from a second run with -t
 # (fat_tool.py order).
-test: fmt $(ROM_TEST) test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/trap.bas test/int.bas test/kw.bas test/listo.bas test/files.in test/files_card.py $(BUILD)/dis.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img
+test: fmt $(ROM_TEST) test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/trap.bas test/int.bas test/kw.bas test/listo.bas test/usr.bas test/files.in test/files_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img
 	@test '$(FOLDER_UC)' = NICE || { echo "make test needs FOLDER=NICE, not $(FOLDER)"; exit 1; }
 	@$(BAS_ROM) check $(BUILD)/basic_image_test.bin > $(BUILD)/header.out
 	@if grep -qx '$(BUILD)/basic_image_test.bin: $(HEADER_TEST)' $(BUILD)/header.out; \
@@ -562,6 +577,7 @@ test: fmt $(ROM_TEST) test/prog.bas test/arr.bas test/str.bas test/struct.bas te
 	@tr '\n' '\r' < test/int.bas > $(BUILD)/int.txt
 	@tr '\n' '\r' < test/kw.bas > $(BUILD)/kw.txt
 	@{ tr '\n' '\r' < test/listo.bas; printf 'HALT\r'; } > $(BUILD)/listo.txt
+	@{ tr '\n' '\r' < test/usr.bas; printf 'HALT\r'; } > $(BUILD)/usr.txt
 	@{ tr '\n' '\r' < test/mach.bas; printf '$(MACH_TAIL)'; } > $(BUILD)/mach.txt
 	@{ tr '\n' '\r' < test/trap.bas; printf '$(TRAP_TAIL)'; } > $(BUILD)/trap.txt
 	@tr '\n' '\r' < test/files.in > $(BUILD)/files.txt
@@ -573,7 +589,7 @@ test: fmt $(ROM_TEST) test/prog.bas test/arr.bas test/str.bas test/struct.bas te
 	@{ printf '$(LOAD_HEAD)'; head -n 3 $(MON)/build/hello.bin | awk '{ printf "%s\r\n", $$0 }'; \
 	  tail -n +4 $(MON)/build/hello.bin; printf '$(LOAD_TAIL)'; } > $(BUILD)/load.txt
 	@fail=0; \
-	for t in cmds basic expr funcs prog keys edit long redo lines arr str struct proc mach trap int kw listo load load_emu load_64k time files; do \
+	for t in cmds basic expr funcs prog keys edit long redo lines arr str struct proc mach trap int kw listo usr load load_emu load_64k time files; do \
 	  opts=; sd=; base0=; \
 	  case $$t in \
 	    cmds) prog=; dump='$(DUMP_cmds)';; \
@@ -582,6 +598,7 @@ test: fmt $(ROM_TEST) test/prog.bas test/arr.bas test/str.bas test/struct.bas te
 	    funcs|prog|keys|edit|long|lines|arr|struct|proc|trap|int|kw|listo) prog=; dump=;; \
 	    str|mach) prog=; dump=; opts=--step-time;; \
 	    redo) prog=; dump='$(DUMP_redo)';; \
+	    usr) prog=$(BUILD)/usr.bin; dump=;; \
 	    load) prog=$(BUILD)/ram128k.bin; dump='$(DUMP_load)';; \
 	    load_emu) prog=; dump='$(DUMP_load_emu)';; \
 	    load_64k) prog=$(BUILD)/ram64k.bin; dump='$(DUMP_load_64k)';; \
@@ -618,7 +635,7 @@ test: fmt $(ROM_TEST) test/prog.bas test/arr.bas test/str.bas test/struct.bas te
 
 # The layout of the sources, as nice_cpu's nicefmt checks it
 fmt:
-	@$(FMT) $(filter-out $(SHARED),$(BAS_SOURCES)) test/dis.nasm
+	@$(FMT) $(filter-out $(SHARED),$(BAS_SOURCES)) test/dis.nasm test/usr.nasm
 
 $(BUILD):
 	@mkdir -p $@

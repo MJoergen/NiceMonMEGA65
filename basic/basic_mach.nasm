@@ -22,6 +22,16 @@
 ;
 ; The cursor's style is bit 5 of SCR_CTL, which blinks it, and bit 4,
 ; which makes it small. main shows it again, blinking, at each READY.
+;
+; USR(A, X1, ...) calls the routine at A as a C function of nice_cpu's
+; ABI.md (issue #179), with up to four words in R1 to R4, and gives its R1
+; as a signed word. Unlike SYS, it prints nothing, and restores nothing
+; of the screen, the font, the mode word, or the network, so that a
+; program calls it many times a second. BASIC keeps its own registers,
+; R8 to R12 and the SR, across the call itself, and moves the numbers
+; that pend on the FPU's stack to the processor's stack meanwhile, so
+; that the routine has the FPU's whole stack. A word of 0 at A is the
+; error No program, with A in V_UADDR for its message.
 
 TIME_LO         .EQU    0xFFFFFF44      ; the microsecond counter, bits 31..0, which a read snaps
 TIME_HI         .EQU    0xFFFFFF45      ; and bits 63..32 of the snapshot
@@ -35,6 +45,8 @@ FPU_FTOI        .EQU    0x2A            ; and FTOI
 SLEEP_STEP      .EQU    10000           ; the microseconds skipped at a time
 T_TI            .EQU    K_FN*K+0x400000  ; TI's token
 T_OFF           .EQU    K_SEP*K+6       ; OFF's, after CURSOR
+V_UADDR         .EQU    0xFFFFED6C      ; the address of USR's No program
+USR_ARGS        .EQU    4               ; USR's words after A, in R1 to R4
 
 ; TI: the microsecond counter, on the FPU's stack, which primary's p_fn
 ; comes to
@@ -218,3 +230,108 @@ st_rcursor
                 MOVE    @FPU_X_W, R1
                 POP     R1
                 JMP     store_var       ; which returns to run_next
+
+; USR(A [, X1 [, X2 [, X3 [, X4]]]]): the routine at A called with the
+; words X1 to X4 in R1 to R4, and those not given 0, and its R1 as a
+; signed word on the FPU's stack, for primary's p_snum, with R8 after
+; USR. Each argument is rounded toward zero, as a word of an argument
+; is, and one that is no word is an Illegal quantity. Keeps R10-R12.
+; Uses R1-R9.
+f_usr
+                CMP     @R8++, T_LPAR
+        ?!Z     JMP     err_syntax
+                AND     R1, @FPU_STATUS, 0x1F
+                PUSH    R1              ; the numbers that pend
+:
+                CALL    eval_num        ; A, and then each X
+                CMP     @R8, T_COMMA
+        ?!Z     JMP     :+
+                MOVE    R8++, R8
+                JMP     :-
+:
+                CALL    rpar
+                AND     R6, @FPU_STATUS, 0x1F
+                SUB     R6, R6, @SP     ; A and the Xs
+                CMP     R6, USR_ARGS+2
+        ?!C     JMP     err_syntax
+                MOVE    R7, USR_ARGS+1
+:
+                CMP     R7, R6          ; a 0 for each X not given,
+        ?Z      JMP     :+
+                PUSH    R0
+                SUB     R7, R7, 1
+                JMP     :-
+:
+                CALL    x_word          ; then the Xs from the last, and A
+                PUSH    R1
+                SUB[M]  R6, R6, 1
+        ?!Z     JMP     :-
+                POP     R5              ; A
+                POP     R1
+                POP     R2
+                POP     R3
+                POP     R4
+                TST     @R5
+        ?Z      JMP     usr_none
+                MOVE    R6, @SP
+                DBL     R7, R6
+                ADD     R7, R7, 8
+                SUB     R7, SP, R7
+                CMP     R7, @V_ELIM
+        ?C      JMP     err_complex     ; no room for the numbers that pend
+                MOVE    R7, R6
+:
+                SUB[M]  R7, R7, 1       ; which go to the processor's stack,
+        ?N      JMP     :+
+                PUSH    @FPU_X_LO
+                PUSH    @FPU_X_HI
+                MOVE    @FPU_CMD, FPU_DROP
+                JMP     :-
+:
+                PUSH    R6              ; with their count again,
+                PUSH    R8              ; and BASIC's registers
+                PUSH    R9
+                PUSH    R10
+                PUSH    R11
+                PUSH    R12
+                PUSH    R14
+                CALL    R5
+                POP     R14
+                POP     R12
+                POP     R11
+                POP     R10
+                POP     R9
+                POP     R8
+                MOVE    R7, R1          ; the result
+                MOVE    @FPU_CMD, FPU_CLEAR  ; what the routine left
+                POP     R6              ; the numbers that pend, back,
+:
+                SUB[M]  R6, R6, 1
+        ?N      JMP     :+
+                POP     R2
+                POP     R1
+                MOVE    @FPU_X_LO, R1
+                MOVE    @FPU_X_HI, R2
+                JMP     :-
+:
+                POP     R1
+                MOVE    @FPU_X_W, R7    ; and the result on top
+                RET
+usr_none
+                MOVE    @V_UADDR, R5
+                MOVE    R1, S_NOPRG
+                JMP     err
+
+; usr_msg: No program at A, A the word at V_UADDR, without a new line,
+; for msg_text and SYS. Uses R1-R6.
+usr_msg
+                MOVE    R1, S_NOPRG
+                CALL    puts_b
+                MOVE    R1, S_UAT
+                CALL    puts_b
+                MOVE    R1, @V_UADDR
+                JMP     _io_puthex      ; which returns to the caller
+
+S_NOPRG         .ASCII_B 'No program'
+S_UAT           .ASCII_B ' at '
+                .DAT    0
