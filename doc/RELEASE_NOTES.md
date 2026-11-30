@@ -21,6 +21,20 @@ The release candidates pinned these:
 
 nice_cpu's `RC01` and `RC03` have no tag here.
 
+## V3.1 (unreleased)
+
+**Upgrade notes.**
+
+- nice_cpu is at `V3.1`. Its FPU reduces the argument of `SIN`, `COS`,
+  and `TAN` by π/2 to any size
+  ([nice_cpu#185](https://github.com/MJoergen/nice_cpu/issues/185)),
+  so BASIC's `SIN(1E7)` is 0.420547793190783, where it was an
+  `Illegal quantity` beyond 2^20 · π/2, and its commands take fewer
+  cycles. A C program that calls `sin`, `cos`, or `tan` is built again
+  with the C library of `V3.1`. The debug link stays version `0x10`.
+- `niceemu` of `V3.1` has the sound of nice_cpu's DEVICES.md §12 at
+  `0xFFFFFF08`–`0xFFFFFF0F`, where the board still has memory.
+
 ## V3.0 (2026-11-26)
 
 **Upgrade notes.**

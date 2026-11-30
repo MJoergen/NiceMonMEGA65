@@ -326,10 +326,11 @@ a double, IEEE 754 binary64, on the FPU ([The FPU](#the-fpu)).
   as in V2. `^` multiplies when the exponent is whole, so `10^2` is
   100 and `(-2)^3` is -8, and groups to the left, so `2^3^2` is 64,
   as in V2, BBC BASIC, and ECMA-55.
-- `SIN`, `COS`, and `TAN` take an argument up to 2^20 · π/2, about
-  1.6 million, as the FPU reduces it by π/2 only that far
+- `SIN`, `COS`, and `TAN` take any finite argument, as the FPU
+  reduces it by π/2 from nice_cpu's `V3.1` on
   ([nice_cpu#185](https://github.com/MJoergen/nice_cpu/issues/185)).
-  Beyond it they are an `Illegal quantity`.
+  Before it, they were an `Illegal quantity` beyond 2^20 · π/2, about
+  1.6 million.
 - `RND(X)` is Microsoft's: a positive `X` gives the next number, a
   negative one seeds the generator with its bits first, so the numbers
   after `RND(-1)` are the same each time, and 0 seeds it with the

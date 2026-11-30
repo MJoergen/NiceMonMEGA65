@@ -1014,12 +1014,14 @@ begin
       -- time, so its R15 is 0, 2, or 4; the multi-cycle core adds 1 to
       -- R15 for each word it fetches, so a read within an instruction
       -- shows its constant word, 1, 3, or 5, or 6 while the branch at 4
-      -- is carried out.
+      -- is carried out. The read of the console takes most of the loop,
+      -- so most reads show 0, and the link reads until R15 has moved.
       check("FFFFFFF0", "00000008");
       check("FFFFFFF3", "00000010");
       read_word("FFFFFFEF", micros_v);
       moved_v := false;
-      for i in 1 to 4 loop
+      for i in 1 to 16 loop
+         exit when moved_v;
          read_word("FFFFFFEF", cycles_v);
          assert cycles_v <= 6
             report "tb_nicemon: R15 is " & to_hstring(cycles_v) & " while the core waits for a byte"

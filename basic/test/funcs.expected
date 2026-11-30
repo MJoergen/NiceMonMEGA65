@@ -48,10 +48,10 @@ READY.
 Illegal quantity
 READY.
 ? SIN(1E7)
-Illegal quantity
+0.420547793190783
 READY.
 ? TAN(-2E6)
-Illegal quantity
+0.868485317960854
 READY.
 ? (-8) ^ (1 / 3)
 Illegal quantity

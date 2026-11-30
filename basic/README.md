@@ -229,8 +229,8 @@ exact.
 - **The functions** are `ABS(X)`, `SGN(X)`, -1, 0, or 1, `INT(X)`,
   rounded down, so `INT(-2.5)` is -3, `SQR(X)`, the square root, and
   `PEEK(A)`, the word at the address `A`, as a signed word. Then the
-  FPU's: `SIN(X)`, `COS(X)`, and `TAN(X)` of `X` in radians, up to
-  about 1.6 million, 2^20 times π/2; `ASIN(X)` and `ACOS(X)` of `X`
+  FPU's: `SIN(X)`, `COS(X)`, and `TAN(X)` of `X` in radians;
+  `ASIN(X)` and `ACOS(X)` of `X`
   from -1 to 1, and `ATAN(X)`; `LOG(X)`, the natural logarithm, and
   `LOG2(X)` and `LOG10(X)`; and `EXP(X)`, e to the power `X`. Each is
   within 1 unit of the last place of the double, and gives the same
@@ -281,7 +281,7 @@ An expression's errors are `Division by zero`, of `/`, `DIV`, and
 `MOD`, `LOG(0)`, and 0 to a negative power; `Overflow`, a result too
 large for a double, such as `EXP(710)`; `Illegal quantity`, a number
 that a function does not take, such as `SQR(-1)`, `LOG(-1)`,
-`ASIN(2)`, `SIN(1E7)`, or a word operator's operand that does not
+`ASIN(2)`, or a word operator's operand that does not
 fit; and `Formula too complex`, more than 16 values that wait for
 the FPU, more than 16 strings that wait, or parentheses and signs
 nested too deep for the stack. A
