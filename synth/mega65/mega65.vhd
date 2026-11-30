@@ -14,8 +14,8 @@
 --   inverted, so in the middle of each pixel. The color and the sync
 --   signals are registered in the IOBs, so they all change at the same time,
 --   half a clock cycle (4.6 ns) before the DAC samples them.
--- * The HDMI output is in DVI mode (no audio and no InfoFrames), because
---   1280x1024 is not a CEA-861 video mode. vga_to_hdmi.vhd (in hdmi/, from
+-- * The HDMI output is HDMI, with the sound, or with G_HDMI_AUDIO false
+--   DVI, with neither sound nor InfoFrames. vga_to_hdmi.vhd (in hdmi/, from
 --   The Tyto Project) encodes the picture to TMDS symbols, and the
 --   serializers send them with the TMDS clock (540 MHz, on both edges).
 -- The clocks of the video come from their own MMCM (video_clk.vhd).
@@ -51,10 +51,22 @@
 --   (src/snd/snd_i2s.vhd), with its reset defaults. Its control pins are
 --   pins of the FPGA of their own, not on the I2C bus above: I2CFIL is
 --   low, and SCL and SDA are left alone, as MiSTer2MEGA65 leaves them.
--- The HDMI output is DVI, with no sound.
+-- * HDMI carries the sound too (#182), at 48 kHz, as vga_to_hdmi.vhd's
+--   audio sample packets in the blanking. 1280x1024 is not a CEA-861
+--   video mode, so its AVI InfoFrame has a VIC of 0, which many displays
+--   accept, as with MiSTer2MEGA65's cores. A display that rejects it
+--   needs a build with G_HDMI_AUDIO false, plain DVI. The sample clock is
+--   an enable of the system clock, 48000 times a second on average, which
+--   takes the mixer's samples; the ACR packets tell the display the rate
+--   as N = 6144 and CTS = 108000, the TMDS clock's cycles in N / 128 of a
+--   sample, which is exact, as the system clock and the video clock come
+--   from the same oscillator (video_clk.vhd). The mixer interpolates its
+--   sources on the MEGA65 (src/snd/snd_mix.vhd, #181), as both the DAC
+--   and HDMI take its output at rates of their own.
 
 library ieee;
    use ieee.std_logic_1164.all;
+   use ieee.numeric_std.all;
 
 library unisim;
    use unisim.vcomponents.all;
@@ -67,13 +79,16 @@ entity mega65 is
    generic (
       -- The ROM that the core boots from, a .bin file, or "" for a build without a
       -- ROM, whose core waits for the debug link (see src/nicemon.vhd)
-      G_ROM_FILE  : string                        := "";
+      G_ROM_FILE   : string                        := "";
       -- Bit i is '1' when slot i's card detect and write protect are wired,
       -- which slot 1 of the R3 lacks (src/system.vhd)
-      G_SD_DETECT : std_logic_vector(1 downto 0)  := "11";
+      G_SD_DETECT  : std_logic_vector(1 downto 0)  := "11";
       -- The Ethernet station's MAC address after reset, one for each board,
       -- so that an R3 and an R6 on one network differ (src/system.vhd)
-      G_ETH_MAC   : std_logic_vector(47 downto 0) := X"024E49434506"
+      G_ETH_MAC    : std_logic_vector(47 downto 0) := X"024E49434506";
+      -- The sound on HDMI; false sends plain DVI, for a display that
+      -- rejects HDMI's packets with a mode of no VIC
+      G_HDMI_AUDIO : boolean                      := true
    );
    port (
       clk_i          : in  std_logic; -- 100 MHz
@@ -147,6 +162,20 @@ architecture synthesis of mega65 is
    -- The sound's samples, mixed
    signal snd_left  : std_logic_vector(15 downto 0);
    signal snd_right : std_logic_vector(15 downto 0);
+
+   -- HDMI's audio: 48 kHz, and the clock regeneration's N and CTS for the
+   -- TMDS clock of 108 MHz, so that 128 * 48000 / N = 1000 ACR strobes a
+   -- second, one every 48 samples
+   constant C_PCM_HZ  : natural := 48_000;
+   constant C_PCM_N   : natural := 6144;
+   constant C_PCM_CTS : natural := 108_000;
+   constant C_PCM_ACR : natural := 128 * C_PCM_HZ / C_PCM_N;
+
+   signal pcm_acc   : natural range 0 to C_CLOCK_HZ - 1                := 0;
+   signal pcm_count : natural range 0 to C_PCM_HZ / C_PCM_ACR - 1     := 0;
+   signal pcm_clken : std_logic                                       := '0';
+   signal pcm_acr   : std_logic                                       := '0';
+   signal hdmi_dvi  : std_logic;
 
    constant C_GREEN : std_logic_vector(23 downto 0) := X"00FF00";
 
@@ -426,16 +455,56 @@ begin
 
 
    ---------------------------------------------------------------------------
-   -- HDMI, in DVI mode
+   -- HDMI, with the sound
    ---------------------------------------------------------------------------
+
+   -- The sample clock: an enable of the system clock, 48000 times a second
+   -- on average, by an accumulator that adds 48000 a cycle and wraps at
+   -- C_CLOCK_HZ. The ACR strobe is high for the first half of every 48
+   -- samples; vga_to_hdmi takes its rising edge into the video clock's
+   -- domain. A register drives it, so that it has no glitch.
+   p_pcm : process (clk)
+   begin
+      if rising_edge(clk) then
+         pcm_clken <= '0';
+         if pcm_acc >= C_CLOCK_HZ - C_PCM_HZ then
+            pcm_acc   <= pcm_acc + C_PCM_HZ - C_CLOCK_HZ;
+            pcm_clken <= '1';
+            if pcm_count = C_PCM_HZ / C_PCM_ACR - 1 then
+               pcm_count <= 0;
+            else
+               pcm_count <= pcm_count + 1;
+            end if;
+         else
+            pcm_acc <= pcm_acc + C_PCM_HZ;
+         end if;
+
+         pcm_acr <= '0';
+         if pcm_count < C_PCM_HZ / C_PCM_ACR / 2 then
+            pcm_acr <= '1';
+         end if;
+
+         if rst = '1' then
+            pcm_acc   <= 0;
+            pcm_count <= 0;
+            pcm_clken <= '0';
+            pcm_acr   <= '0';
+         end if;
+      end if;
+   end process p_pcm;
+
+   hdmi_dvi <= '0' when G_HDMI_AUDIO else
+               '1';
 
    -- vic is 0, as 1280x1024 is not a CEA-861 video mode, and aspect is "00",
    -- no data. vga_hs and vga_vs already have the output polarity, so the
    -- polarity inputs are tied to '1', which passes them through unchanged.
+   -- The audio's side runs on the system clock, and vga_to_hdmi takes its
+   -- samples into the video clock's domain.
    i_vga_to_hdmi : entity work.vga_to_hdmi
       port map (
          select_44100 => '0',
-         dvi          => '1',
+         dvi          => hdmi_dvi,
          vic          => X"00",
          aspect       => "00",
          pix_rep      => '0',
@@ -449,14 +518,14 @@ begin
          vga_r        => vga_red,
          vga_g        => vga_green,
          vga_b        => vga_blue,
-         pcm_rst      => vga_rst,
-         pcm_clk      => vga_clk,
-         pcm_clken    => '0',
-         pcm_l        => (others => '0'),
-         pcm_r        => (others => '0'),
-         pcm_acr      => '0',
-         pcm_n        => (others => '0'),
-         pcm_cts      => (others => '0'),
+         pcm_rst      => rst,
+         pcm_clk      => clk,
+         pcm_clken    => pcm_clken,
+         pcm_l        => snd_left,
+         pcm_r        => snd_right,
+         pcm_acr      => pcm_acr,
+         pcm_n        => std_logic_vector(to_unsigned(C_PCM_N, 20)),
+         pcm_cts      => std_logic_vector(to_unsigned(C_PCM_CTS, 20)),
          tmds         => hdmi_tmds
       ); -- i_vga_to_hdmi
 

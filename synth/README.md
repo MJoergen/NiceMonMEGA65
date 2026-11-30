@@ -169,9 +169,10 @@ around the video, which each board's `top.vhd` drives: the R6 has a power
 save input on the DAC, and its HDMI level shifter is a PTN3363, where the
 R3 has a TPD12S016.
 
-The sound goes to the audio jack (see
-[SYSTEM.md](../doc/SYSTEM.md#the-sound)), and there the boards differ
-too. `mega65.vhd` drives both ways, and each board's `top.vhd` takes
+The sound goes to HDMI, at 48 kHz, in the same way on both boards,
+with `G_HDMI_AUDIO` in `mega65.vhd` to turn it off, and to the audio
+jack (see [SYSTEM.md](../doc/SYSTEM.md#the-sound)), where the boards
+differ too. `mega65.vhd` drives both ways, and each board's `top.vhd` takes
 its own. The R6 has an AK4432VT DAC, which `src/snd/snd_i2s.vhd` drives
 over I2S, with MCLK at 12.5 MHz and 48828 samples a second; its I2C
 filter pin is held low. The R3 has its PWM pins to the jack, which

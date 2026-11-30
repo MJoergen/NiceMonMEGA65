@@ -357,7 +357,7 @@ run from its font
 ([nice_cpu's DEVICES.md §8](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#8-systems-built-on-the-fpga-core), and [EMULATOR.md](EMULATOR.md)).
 
 The video output comes from MandelbrotMEGA65, which uses the same mode on
-the MEGA65. The HDMI output is DVI, without sound (see [The sound](#the-sound)).
+the MEGA65. The HDMI output carries the sound too (see [The sound](#the-sound)).
 
 ## The keyboard
 
@@ -656,14 +656,21 @@ such tones.
 
 | Board | Output | Sources |
 |---|---|---|
-| MEGA65 R6 | The audio jack, through the audio DAC, an AK4432VT, which takes the sum 48828 times a second | The synthesizer and the player |
-| MEGA65 R3 | The audio jack, through a filter, from a 1-bit modulator at 100 MHz | The synthesizer and the player |
+| MEGA65 R6 | The audio jack, through the audio DAC, an AK4432VT, which takes the sum 48828 times a second, and HDMI | The synthesizer and the player |
+| MEGA65 R3 | The audio jack, through a filter, from a 1-bit modulator at 100 MHz, and HDMI | The synthesizer and the player |
 | Nexys4DDR | The mono audio jack, through a filter, from a 1-bit modulator at 90 MHz: the left and the right channel, added and halved | The synthesizer alone |
 
 The Nexys4DDR has too few block RAMs for the player's FIFO, so its
 words `0xFFFFFF0A`–`0F` read 0 and take no write, and a program finds
-that out from `0xFFFFFF0C`, as DEVICES.md §12.7 says. The HDMI output
-has no sound.
+that out from `0xFFFFFF0C`, as DEVICES.md §12.7 says.
+
+HDMI carries the sum at 48000 samples a second, in the audio packets
+that the display gets in the blanking between the lines. 1280×1024 is
+not one of the video modes of the HDMI standard, so its number there,
+the VIC, is 0, which most displays accept. A display that shows the
+picture but plays no sound may reject that. A build of the core with
+`G_HDMI_AUDIO` false in `synth/mega65/mega65.vhd` sends the picture
+alone, as DVI.
 
 The sound runs while the core is held, paused, or halted, so a note
 goes on sounding. A start of the core resets it. The monitor resets it

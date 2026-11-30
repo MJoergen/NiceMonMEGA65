@@ -14,7 +14,7 @@ the [MEGA65](https://mega65.org/) (R3 and R6), a modern FPGA computer in
 the form of a Commodore 65. NICE is a 32-bit CPU with its own instruction
 set, assembler, C toolchain, and emulator, `niceemu`. On the MEGA65, the
 system shows a screen of 80×28 characters on HDMI and VGA, reads the
-keyboard, and plays sound on the audio jack: an FM synthesizer and a
+keyboard, and plays sound on the audio jack and over HDMI: an FM synthesizer and a
 player of samples
 ([doc/SYSTEM.md](doc/SYSTEM.md#the-sound)). A program written in NICE assembly
 ([ISA.md](https://github.com/MJoergen/nice_cpu/blob/main/doc/ISA.md)),

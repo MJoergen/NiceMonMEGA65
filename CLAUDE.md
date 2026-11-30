@@ -124,7 +124,8 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `snd/snd_interp.vhd`, #181),
   and the boards' outputs, the 1-bit modulator of the R3's jack and the
   Nexys4DDR's, `snd/snd_pdm.vhd`, and the R6's DAC over I2S,
-  `snd/snd_i2s.vhd`, the board's
+  `snd/snd_i2s.vhd`, and on both MEGA65 boards HDMI's audio packets
+  at 48 kHz (`synth/mega65/mega65.vhd`, `G_HDMI_AUDIO`, #182), the board's
   registers at `FFFFFF90`–`9F` (`board_io.vhd`) and the screen's at
   `FFFFFF80`–`87` (`scr_regs.vhd`), the gate of their read data (`bus_pkg.vhd`), the
   UART's baud rates (`uart_pkg.vhd`, which
