@@ -6,23 +6,23 @@ hwtest.py's checks of bad packets, the pause, the step, the breakpoints,
 the writes of the registers, and the FPU on it, and mon.py's checks of
 the board's memory, which it adds to nice_cpu's debugger, its help, and
 its console in a pseudo-terminal, where the Enter key must run the
-monitor's line. Then it runs
-the programs of hwtest.py's comparison, a BASIC program's text with
-run.py --bas and load.py --bas, and nice_cpu's benchmark when
-examples/build/bench.bin and bench_win.bin are built, with run.py --tcp
-on that port and with niceemu alone. Each must print the same and exit
-with the same status. The demo's self-test, F11, must pass. Last,
-run.py --tcp HOST:PORT runs hello on "niceemu --link
-127.0.0.2:0", an address other than 127.0.0.1, as for a niceemu on
-another computer. And with a card in niceemu's slot 0 that has
-NICE/BASIC-T.ROM, BASIC's image of build/rom.bin, which niceemu alone
-loads at the cold start, run.py --tcp loads build/rom.bin with "keep"
-set, so that its monitor loads none; and load.py --basic refuses
-niceemu, which has no ROM (issue #153). So it checks run.py, mon.py, boardlink.py, and the
-link of the emulator, as CI does. It prints one line for each check, and last how many passed,
-and exits with status 1 when one fails. niceemu must be built first,
-with make -C nice_cpu/emulator build. Only the Python standard library
-is used.
+monitor's line. Then it runs the programs of hwtest.py's comparison, a
+BASIC program's text with nicemon.py run --bas and nicemon.py load
+--bas, and nice_cpu's benchmark when examples/build/bench.bin and
+bench_win.bin are built, with nicemon.py run --tcp on that port and with
+niceemu alone. Each must print the same and exit with the same status.
+The demo's self-test, F11, must pass. Last, nicemon.py run --tcp
+HOST:PORT runs hello on "niceemu --link 127.0.0.2:0", an address other
+than 127.0.0.1, as for a niceemu on another computer. And with a card in
+niceemu's slot 0 that has NICE/BASIC-T.ROM, BASIC's image of
+build/rom.bin, which niceemu alone loads at the cold start, nicemon.py
+run --tcp loads build/rom.bin with "keep" set, so that its monitor loads
+none; and nicemon.py load --basic refuses niceemu, which has no ROM
+(issue #153). So it checks nicemon.py run and mon, boardlink.py, and the
+link of the emulator, as CI does. It prints one line for each check, and
+last how many passed, and exits with status 1 when one fails. niceemu
+must be built first, with make -C nice_cpu/emulator build. Only the
+Python standard library is used.
 """
 
 import os
@@ -49,7 +49,7 @@ import nicedbg
 
 def mon(port: str, args: list[str],
         script: str) -> subprocess.CompletedProcess[str]:
-    """mon.py --tcp PORT with args, and the commands of script on its
+    """nicemon.py mon --tcp PORT with args, and the commands of script on its
     stdin. niceemu refuses a new host, closing it, until it has seen the
     last one close, so a run that got no connection is tried again for a
     while."""
@@ -166,10 +166,10 @@ def test_console(port: str) -> None:
 
 
 def test_host(tmp: str) -> None:
-    """run.py --tcp HOST:PORT on niceemu --link 127.0.0.2:0, which serves
-    the link on an address other than 127.0.0.1, as a niceemu on another
-    computer does. All of 127.0.0.0/8 is loopback on Linux; elsewhere the
-    check is skipped."""
+    """nicemon.py run --tcp HOST:PORT on niceemu --link 127.0.0.2:0, which
+    serves the link on an address other than 127.0.0.1, as a niceemu on
+    another computer does. All of 127.0.0.0/8 is loopback on Linux;
+    elsewhere the check is skipped."""
     if not sys.platform.startswith("linux"):
         print("  127.0.0.2 is not loopback here; --tcp HOST:PORT is skipped")
         hwtest.skipped.append("--tcp HOST:PORT")
@@ -191,13 +191,11 @@ def test_host(tmp: str) -> None:
 def test_keep(tmp: str) -> None:
     """The tools' "keep" (doc/BASIC_ROM.md, "The tools"): niceemu alone,
     with build/rom.bin, whose BASIC has "keep" clear, and a card with a
-    BASIC*.ROM, loads the card's BASIC at the cold start; run.py --tcp
-    loads the same ROM image with "keep" set, so that its monitor loads
-    none. load.py --basic refuses niceemu, which has no ROM. These two
-    run by the old names, tools/run.py and tools/load.py, the wrappers
-    of nicemon.py run and load, which are kept for one release (issue
-    #156), so that the wrappers stay tested while they exist, and run.py
-    takes run's old -i, with a warning, which nicemon.py run refuses."""
+    BASIC*.ROM, loads the card's BASIC at the cold start; nicemon.py run
+    --tcp loads the same ROM image with "keep" set, so that its monitor
+    loads none. nicemon.py run refuses -i, the old name of --input,
+    which V3.1 removed (issue #159), and nicemon.py load --basic refuses
+    niceemu, which has no ROM."""
     subprocess.run(["make", "-s", "-C", REPO, "build/rom.bin"], check=True)
     rom = f"{REPO}/build/rom.bin"
     card = os.path.join(tmp, "basic_card.img")
@@ -220,29 +218,25 @@ def test_keep(tmp: str) -> None:
     try:
         drain = subprocess.Popen(["cat"], stdin=emu.stderr,
                                  stdout=subprocess.DEVNULL)
-        run = subprocess.run([sys.executable, f"{REPO}/tools/run.py",
-                              "--tcp", port, "-i", keys, rom],
+        run = subprocess.run([*NICEMON, "run", "--tcp", port, "--input",
+                              keys, rom],
                              stdin=subprocess.DEVNULL, capture_output=True)
         ok = b"NiceMon " in run.stdout and b" from card " not in run.stdout
-        check("run.py loads build/rom.bin with \"keep\", and the monitor "
-              "loads no card's BASIC", ok,
+        check("nicemon.py run loads build/rom.bin with \"keep\", and the "
+              "monitor loads no card's BASIC", ok,
               "" if ok else repr(run.stdout[:200]) + repr(run.stderr[-200:]))
-        ok = b"run.py: warning: -i is --input of nicemon.py run" in run.stderr
-        check("run.py takes -i, with a warning that names --input", ok,
-              "" if ok else repr(run.stderr[-200:]))
         new = subprocess.run([*NICEMON, "run", "--tcp", port, "-i", keys,
                               rom], stdin=subprocess.DEVNULL,
                              capture_output=True, text=True)
         ok = new.returncode == 1 and "unknown option '-i'" in new.stderr
         check("nicemon.py run refuses -i, which is --input", ok,
               "" if ok else f"exit {new.returncode}: {new.stderr!r}")
-        load = subprocess.run([sys.executable, f"{REPO}/tools/load.py",
-                               "--tcp", port, "--basic",
+        load = subprocess.run([*NICEMON, "load", "--tcp", port, "--basic",
                                f"{REPO}/basic/build/basic.rom"],
                               stdin=subprocess.DEVNULL, capture_output=True,
                               text=True)
         ok = load.returncode != 0 and "no ROM" in load.stderr
-        check("load.py --basic refuses niceemu, which has no ROM", ok,
+        check("nicemon.py load --basic refuses niceemu, which has no ROM", ok,
               "" if ok else f"exit {load.returncode}: {load.stderr!r}")
     finally:
         emu.terminate()

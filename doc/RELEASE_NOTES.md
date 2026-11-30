@@ -47,6 +47,12 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - `USR` is a new keyword of BASIC
   ([#179](https://github.com/MJoergen/NiceMonMEGA65/issues/179)), so a
   saved program with a variable named `USR` gets a `Syntax error`.
+- The tools' old names, `tools/load.py`, `run.py`, `mon.py`,
+  `sdcard.py`, `sdnbd.py`, `flash.py`, and `tftpd.py`, are gone, and
+  so are the old names of the options that V2.4.1 renamed
+  ([#159](https://github.com/MJoergen/NiceMonMEGA65/issues/159)).
+  `tools/nicemon.py` runs each as a subcommand, and the notes of
+  [V2.4.1](#v241-2026-11-21) have the table of the renamed options.
 
 **New.**
 

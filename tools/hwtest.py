@@ -177,13 +177,13 @@ Checks, in this order:
       600 lines of hello.bin pasted at the UART's full rate, then
       SYS 0x8000
     - a BASIC program's text, with CR LF, a TAB, and blank lines, with
-      run.py --bas and the monitor of the tests from --rom, against
+      nicemon.py run --bas and the monitor of the tests from --rom, against
       niceemu on that monitor with the lines and RUN typed, and under the
-      ROM's BASIC in the board's ROM, if it has one; load.py --bas types
-      one that BASIC reads to its end, and refuses a line without its
-      number
-    - load.py refuses a word beyond the RAM that 0xFFFFFF9E gives, under
-      the monitor and without it
+      ROM's BASIC in the board's ROM, if it has one; nicemon.py load
+      --bas types one that BASIC reads to its end, and refuses a line
+      without its number
+    - nicemon.py load refuses a word beyond the RAM that 0xFFFFFF9E
+      gives, under the monitor and without it
     And the demo's self-test, F11, runs with nicemon.py run, and its three
     tests must pass, as its instruction counts depend on the core.
     The programs run with the ROM hidden, so the RAM is at 0, but for
@@ -1991,8 +1991,9 @@ def fat32_dir(link: Link, name: str) -> Folder | None:
         return None
     except FileError as e:
         if e.code == E_NOFOLDER:
-            uncovered.append(f"{name}: sdcard.py mkdir, as the card has no "
-                             f"folder {FOLDER}, and it would write one")
+            uncovered.append(f"{name}: nicemon.py sd mkdir, as the card "
+                             f"has no folder {FOLDER}, and it would write "
+                             "one")
             return Folder([str(e)], [], [])
         uncovered.append(f"{name}'s files, as BASIC's DIR gives {e}")
         return None
@@ -2000,14 +2001,14 @@ def fat32_dir(link: Link, name: str) -> Folder | None:
     try:
         made = Volume(read, FOLDER, lambda lba, data: writes.append(lba),
                       need=False).mkdir()
-        check(f"{name}: sdcard.py mkdir finds the folder {FOLDER} there "
+        check(f"{name}: nicemon.py sd mkdir finds the folder {FOLDER} there "
               "already, and writes nothing",
               not made and not writes,
               f"made {made}, sectors written {writes}")
     except Unread:
         pass
     except (FileError, FolderError) as e:
-        check(f"{name}: sdcard.py mkdir finds the folder {FOLDER} there "
+        check(f"{name}: nicemon.py sd mkdir finds the folder {FOLDER} there "
               "already", False, str(e))
     files = [e.name for e in listed if not e.is_dir and "?" not in e.name]
     dirs = [e.name for e in listed if e.is_dir and "?" not in e.name]
@@ -2578,7 +2579,7 @@ def test_run(link_args: list[str],
     if not os.path.exists(NICEEMU):
         print(f"  {NICEEMU} is missing; the comparison with the emulator "
               "is skipped")
-        skipped.append("run.py as niceemu")
+        skipped.append("nicemon.py run as niceemu")
         return
     for path, options, polls in programs:
         name = " ".join([os.path.basename(path)] +
@@ -2596,9 +2597,9 @@ def test_run(link_args: list[str],
         board.stdout = BG_DHCP.sub(b"", board.stdout)
         same = (emu.stdout == board.stdout and
                 emu.returncode == board.returncode)
-        check(f"run.py {name} as niceemu{via}", same,
+        check(f"nicemon.py run {name} as niceemu{via}", same,
               "" if same else f"\n  niceemu (exit {emu.returncode}): "
-              f"{emu.stdout!r}\n  run.py (exit {board.returncode}): "
+              f"{emu.stdout!r}\n  nicemon.py run (exit {board.returncode}): "
               f"{board.stdout!r} {board.stderr!r}")
 
 
@@ -2606,7 +2607,7 @@ def test_monitor(link_args: list[str], tmp: str, in_rom: bool = False,
                  via: str = "", long: bool = False,
                  tests_rom: bool = False, demo: bool = False) -> None:
     """Runs the monitor's test program, monitor/test/hello.nasm at 0x8000,
-    with run.py --monitor --rom and the monitor of the tests, and with
+    with nicemon.py run --monitor --rom and the monitor of the tests, and with
     niceemu, on the two joined, with r and h, the commands that run it and
     halt the core, in the input. The two must print the same and exit with
     the same status, but for the steps, as the monitor waits for input in
@@ -2694,26 +2695,27 @@ def test_monitor(link_args: list[str], tmp: str, in_rom: bool = False,
             board.stdout = BG_DHCP.sub(b"", board.stdout)
             same = (emu.stdout == board.stdout and
                     emu.returncode == board.returncode)
-            check(f"run.py --monitor {rom_name}"
+            check(f"nicemon.py run --monitor {rom_name}"
                   f"{os.path.basename(prog)}{name} as niceemu{via}", same,
                   "" if same else
                   f"\n  niceemu (exit {emu.returncode}): "
-                  f"{emu.stdout[-400:]!r}\n  run.py (exit {board.returncode}): "
+                  f"{emu.stdout[-400:]!r}\n  nicemon.py run "
+                  f"(exit {board.returncode}): "
                   f"{board.stdout[-400:]!r} {board.stderr!r}")
     else:
-        skipped.append("run.py --monitor as niceemu")
+        skipped.append("nicemon.py run --monitor as niceemu")
     if not in_rom:
         return
     board = subprocess.run(run_py + ["--input", halt, hello],
                            stdin=subprocess.DEVNULL, capture_output=True)
     if b"no ROM" in board.stderr:
-        uncovered.append("run.py --monitor under the ROM's monitor, as the "
-                         "bitstream has no ROM")
+        uncovered.append("nicemon.py run --monitor under the ROM's monitor, "
+                         "as the bitstream has no ROM")
         return
     ok = board.returncode == 0 and b"Returned 0000002A" in board.stdout
-    check(f"run.py --monitor hello.bin under the ROM's monitor{via}", ok,
-          "" if ok else f"exit {board.returncode}: {board.stdout!r} "
-          f"{board.stderr!r}")
+    check(f"nicemon.py run --monitor hello.bin under the ROM's "
+          f"monitor{via}", ok, "" if ok else
+          f"exit {board.returncode}: {board.stdout!r} {board.stderr!r}")
 
 
 # A BASIC program for test_bas(), with CR LF and LF, a TAB, and lines of
@@ -2726,11 +2728,11 @@ BAS_PRINTS = b"NICE21"
 
 def test_bas(link_args: list[str], tmp: str, in_rom: bool = False,
              via: str = "") -> None:
-    """Runs a BASIC program's text with run.py --bas and the monitor of
+    """Runs a BASIC program's text with nicemon.py run --bas and the monitor of
     the tests from --rom, and with niceemu on that monitor, with the
     program's lines and RUN as read_bas() types them in its input. The two
     must print the same and exit with the same status, but for the steps,
-    as BASIC waits for input in a loop. load.py --bas must type it, and
+    as BASIC waits for input in a loop. nicemon.py load --bas must type it, and
     wait until BASIC has read it all, and refuse a line without its
     number, and read_bas() must drop the blanks around a line's number,
     as BASIC's LOAD does. With in_rom, both run under the board's ROM,
@@ -2750,7 +2752,7 @@ def test_bas(link_args: list[str], tmp: str, in_rom: bool = False,
                              text=True)
     ok = (refused.returncode == 1 and
           "bad.bas:2: the line does not start" in refused.stderr)
-    check("load.py --bas refuses a line without its number", ok,
+    check("nicemon.py load --bas refuses a line without its number", ok,
           "" if ok else f"exit {refused.returncode}: {refused.stderr!r}")
     # A file as SAVE writes it with LIST's indent, whose second line has
     # BAS_LINE characters without the blanks around its number
@@ -2763,9 +2765,9 @@ def test_bas(link_args: list[str], tmp: str, in_rom: bool = False,
     except SystemExit as e:
         typed = str(e).encode()
     ok = typed == b"10 PRINT 1\r" + long_line + b"\r"
-    check("load.py --bas drops the blanks before a line's number, and all "
-          "but one after it, as LOAD does, so that they do not count toward "
-          f"its {BAS_LINE} characters", ok, "" if ok else repr(typed[:60]))
+    check("nicemon.py load --bas drops the blanks before a line's number, "
+          "and all but one after it, as LOAD does, so that they do not "
+          f"count toward its {BAS_LINE} characters", ok, "" if ok else repr(typed[:60]))
     run_py = [*NICEMON, "run"] + link_args + [
         "--timeout", f"{RUN_TIMEOUT:g}", "--bas"]
     if os.path.exists(NICEEMU):
@@ -2785,31 +2787,32 @@ def test_bas(link_args: list[str], tmp: str, in_rom: bool = False,
         same = (emu.stdout == board.stdout and
                 emu.returncode == board.returncode == 0 and
                 BAS_PRINTS in board.stdout)
-        check(f"run.py --bas --rom rom_test.bin prog.bas as niceemu{via}",
-              same, "" if same else
+        check(f"nicemon.py run --bas --rom rom_test.bin prog.bas as "
+              f"niceemu{via}", same, "" if same else
               f"\n  niceemu (exit {emu.returncode}): "
-              f"{emu.stdout[-400:]!r}\n  run.py (exit {board.returncode}): "
+              f"{emu.stdout[-400:]!r}\n  nicemon.py run "
+              f"(exit {board.returncode}): "
               f"{board.stdout[-400:]!r} {board.stderr!r}")
     else:
-        skipped.append("run.py --bas as niceemu")
+        skipped.append("nicemon.py run --bas as niceemu")
     rom = [] if in_rom else ["--rom", monitor]
     loaded = subprocess.run([*NICEMON, "load"] + link_args + rom +
                             ["--bas", prog], stdin=subprocess.DEVNULL,
                             capture_output=True, text=True)
     if in_rom and "no ROM" in loaded.stderr:
-        uncovered.append("run.py and load.py --bas under the ROM's BASIC, as "
-                         "the bitstream has no ROM")
+        uncovered.append("nicemon.py run and load --bas under the ROM's "
+                         "BASIC, as the bitstream has no ROM")
         return
     ok = loaded.returncode == 0 and "typed the 5 lines" in loaded.stderr
     where = " under the ROM's BASIC" if in_rom else " --rom rom_test.bin"
-    check(f"load.py --bas{where} types prog.bas{via}", ok,
+    check(f"nicemon.py load --bas{where} types prog.bas{via}", ok,
           "" if ok else f"exit {loaded.returncode}: {loaded.stderr!r}")
     if not in_rom:
         return
     board = subprocess.run(run_py + [prog], stdin=subprocess.DEVNULL,
                            capture_output=True)
     ok = board.returncode == 0 and BAS_PRINTS in board.stdout
-    check(f"run.py --bas prog.bas under the ROM's BASIC{via}", ok,
+    check(f"nicemon.py run --bas prog.bas under the ROM's BASIC{via}", ok,
           "" if ok else f"exit {board.returncode}: {board.stdout!r} "
           f"{board.stderr!r}")
 
@@ -2840,7 +2843,7 @@ def test_fit(link_args: list[str], tmp: str, ram: int) -> None:
                            stdin=subprocess.DEVNULL, capture_output=True,
                            text=True)
         ok = r.returncode != 0 and "beyond" in r.stderr
-        check(f"load.py refuses {addr:08X}{where}", ok,
+        check(f"nicemon.py load refuses {addr:08X}{where}", ok,
               "" if ok else f"exit {r.returncode}: {r.stdout!r} {r.stderr!r}")
 
 
@@ -2902,7 +2905,7 @@ def test_bench(link_args: list[str], bench: str) -> None:
     same = emu.stdout == board.stdout and emu.returncode == board.returncode
     check(f"{name} as niceemu, but for the cycles", same,
           "" if same else f"\n  niceemu (exit {emu.returncode}): "
-          f"{emu.stdout!r}\n  run.py (exit {board.returncode}): "
+          f"{emu.stdout!r}\n  nicemon.py run (exit {board.returncode}): "
           f"{board.stdout!r} {board.stderr!r}")
 
 
@@ -3075,10 +3078,10 @@ def test_eth_frames(link: Link, udp: str, ip: str) -> None:
 
 
 def test_eth_tcp(eth: str, ip: str, tmp: str, listen: bool = False) -> None:
-    """Runs monitor/test/tcphw.nasm with run.py --eth --monitor --rom and
-    the monitor of the tests: the program connects to a socket of this
-    computer, or with listen, listens on TCP_LISTEN_PORT, where this
-    computer connects; then it sends TCP_BYTES, which the computer
+    """Runs monitor/test/tcphw.nasm with nicemon.py run --eth --monitor
+    --rom and the monitor of the tests: the program connects to a socket
+    of this computer, or with listen, listens on TCP_LISTEN_PORT, where
+    this computer connects; then it sends TCP_BYTES, which the computer
     echoes, compares them, closes, and returns 0 once its handle is free
     (issue #111)."""
     subprocess.run(["make", "-s", "-C", REPO, "build/rom_test.bin"], check=True)

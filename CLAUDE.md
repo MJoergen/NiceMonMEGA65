@@ -176,8 +176,8 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   sources. `tools/`: `nicemon.py`, the one command of the tools that
   users run, with the subcommands `load`, `run`, `mon`, `sd`, `nbd`,
   `flash`, and `tftpd`, each a module of `tools/lib/` that it imports
-  when it runs (#156; the old names, `load.py` and the others, are
-  stubs in `tools/` that call it until V3.1). `tools/lib/` is a package
+  when it runs (#156; V3.1 removed the old names, `load.py` and the
+  others, #159). `tools/lib/` is a package
   of the modules that are not commands (#166), which its `README.md`
   lists, imported as
   `from lib.boardlink import ...` and `from lib import cli`: `cli.py`

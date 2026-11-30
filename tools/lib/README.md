@@ -21,7 +21,3 @@ commands are described in [tools/README.md](../README.md).
 | `jtag.py` | The JTAG cable of the board's UART, and the check that the board is the one a bitstream or core file was built for, which `hwtest.py` and `flash.py` use. |
 | `spiflash.py` | The MEGA65's flash through openFPGALoader's bridge, which `flash.py` uses to clear the protection of its sectors. It needs pyftdi. |
 | `tcppeer.py` | A TCP peer of its own on `niceemu`'s frames, with a script for each port, and for each connection it opens to a port where the board listens, for `tcptest.py`, `weathertest.py`, and `basic/test/web.py`, the test of BASIC's `HTTP$`. |
-
-The old names of the subcommands, `tools/load.py` and the others, are
-stubs in `tools/` that call `nicemon.py` until V3.1 removes them
-([#159](https://github.com/MJoergen/NiceMonMEGA65/issues/159)).

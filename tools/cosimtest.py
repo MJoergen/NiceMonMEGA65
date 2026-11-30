@@ -4,20 +4,21 @@ board.
 
 It starts "make -C sim cosim", the RTL in GHDL with its debug UART on a
 free port of 127.0.0.1, with build/rom_test.bin, the monitor of the
-tests, in its ROM, which the tools hide as on the board. On it, it runs hwtest.py's checks of bad
-packets, except the one of a gap between two bytes, as a gap in real
-time is far shorter in simulated time, and its checks of the pause, the
-step, the breakpoints, and the writes of the registers, against niceemu
---link, and its check of the FPU. Then it runs the programs of
-hwtest.py's comparison, two of the FPU among them, with run.py
---cosim on that port and with niceemu alone, and under the monitor in
-the ROM, with run.py --monitor and no --rom, the monitor's test program,
-BASIC's LOAD, and the demo. A load of the monitor's 26K words over the
-link would take the simulation more than half an hour each time. Each must print
-the same and exit with the same status. The monitor's cold start must set
-the clock of the time of day from the model of the real-time clock on
-the I2C bus of the simulated system (#105). Last, load.py must refuse a word
-beyond the simulated system's 64K words of RAM. So it checks the RTL,
+tests, in its ROM, which the tools hide as on the board. On it, it runs
+hwtest.py's checks of bad packets, except the one of a gap between two
+bytes, as a gap in real time is far shorter in simulated time, and its
+checks of the pause, the step, the breakpoints, and the writes of the
+registers, against niceemu --link, and its check of the FPU. Then it
+runs the programs of hwtest.py's comparison, two of the FPU among them,
+with nicemon.py run --cosim on that port and with niceemu alone, and
+under the monitor in the ROM, with nicemon.py run --monitor and no
+--rom, the monitor's test program, BASIC's LOAD, and the demo. A load of
+the monitor's 26K words over the link would take the simulation more
+than half an hour each time. Each must print the same and exit with the
+same status. The monitor's cold start must set the clock of the time of
+day from the model of the real-time clock on the I2C bus of the
+simulated system (#105). Last, nicemon.py load must refuse a word beyond
+the simulated system's 64K words of RAM. So it checks the RTL,
 boardlink.py, run.py, and load.py as hwtest.py does on the board. The
 simulation runs far slower than real time, so the waits are longer, and
 nice_cpu's benchmark and the demo's self-test are left out. NICE=multi

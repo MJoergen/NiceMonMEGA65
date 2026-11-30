@@ -291,7 +291,7 @@ class Emu:
 
     def tool(self, *args: str, cwd: str | None = None,
              typed: bytes = b"") -> subprocess.CompletedProcess[bytes]:
-        """sdcard.py --tcp on the port with args, in cwd if given. niceemu
+        """nicemon.py sd --tcp on the port with args, in cwd if given. niceemu
         refuses a new host until it has seen the last one close, so a run
         that got no connection is tried again for a while. typed is its
         stdin."""
@@ -1135,7 +1135,7 @@ class NbdClient:
         while len(data) < n:
             got = self.sock.recv(n - len(data))
             if not got:
-                raise ConnectionError("sdnbd.py closed the connection")
+                raise ConnectionError("nicemon.py nbd closed the connection")
             data += got
         return data
 
@@ -1187,7 +1187,7 @@ def start_nbd(emu: Emu, *args: str) -> tuple[subprocess.Popen[bytes], int]:
             return proc, int(m.group(1))
         proc.wait()
         if time.monotonic() > end:
-            sys.exit(f"sdtest.py: sdnbd.py printed {line!r}")
+            sys.exit(f"sdtest.py: nicemon.py nbd printed {line!r}")
         time.sleep(0.05)
 
 
@@ -1200,12 +1200,12 @@ def stop_nbd(proc: subprocess.Popen[bytes]) -> str:
     except subprocess.TimeoutExpired:
         proc.kill()
         proc.communicate()
-        return "sdnbd.py did not stop within 10 seconds of SIGTERM"
+        return "nicemon.py nbd did not stop within 10 seconds of SIGTERM"
     return err.decode(errors="replace")
 
 
 def test_nbd(imgs: dict[str, str], tmp: str) -> None:
-    print("sdnbd.py, the card as a block device, on a running core, "
+    print("nicemon.py nbd, the card as a block device, on a running core, "
           "sim/sdhold.nasm")
     img = copy(imgs["super"], os.path.join(tmp, "nbd.img"))
     # What a host's mount would write: a new folder and file, made with
@@ -1274,7 +1274,7 @@ def test_nbd(imgs: dict[str, str], tmp: str) -> None:
           mtype(img, "HOSTDIR/From the host.bin") ==
           bytes((i * 11) & 0xFF for i in range(5000)))
     check_card(img, "after the writes over NBD")
-    print("sdnbd.py --read-only")
+    print("nicemon.py nbd --read-only")
     emu = Emu(imgs["mbr"])
     proc, port = start_nbd(emu, "--read-only")
     try:

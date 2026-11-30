@@ -252,7 +252,8 @@ def temps(folder: str) -> List[str]:
 
 
 def test_write(port: int, folder: str) -> None:
-    """The writes of tftpd.py --write to folder, whose files are FILES."""
+    """The writes of nicemon.py tftpd --write to folder, whose files are
+    FILES."""
     for size in (0, 511, 512, 513, 140_000):
         content = bytes((i * 5 + size) & 0xFF for i in range(size))
         name = f"put{size}.bin"

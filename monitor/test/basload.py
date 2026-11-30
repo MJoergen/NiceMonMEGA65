@@ -24,9 +24,10 @@ the loader leaves alone, or, with the loader's BL_BUSY set, as what a
 load leaves that a reset broke off, which it does again.
 
 Before the runs, the host's check of an image, tools/basic_rom.py, which
-load.py --basic, hwtest, and release.py share, gets the same files, whole
-and broken: it must take what the loader takes, and refuse each break, so
-that a file that passes on the host is not refused on the board.
+nicemon.py load --basic, hwtest, and release.py share, gets the same
+files, whole and broken: it must take what the loader takes, and refuse
+each break, so that a file that passes on the host is not refused on the
+board.
 
 Usage: test/basload.py NICEEMU ROM_TEST.bin BUILD
 """

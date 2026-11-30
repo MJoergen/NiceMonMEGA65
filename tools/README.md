@@ -42,7 +42,7 @@ describes.
 |---|---|
 | `nicemon.py` | The front end, with the subcommands below. |
 | `hwtest.py` | Programs the FPGA with openFPGALoader and tests the system on the board. |
-| `linktest.py` | Checks `nicemon.py run` and `mon`, the old names, and the link on `niceemu --link` against plain `niceemu`, without a board. |
+| `linktest.py` | Checks `nicemon.py run` and `mon`, and the link on `niceemu --link` against plain `niceemu`, without a board. |
 | `sdtest.py` | Checks `nicemon.py sd` and `nbd` on `niceemu --link` with images of a card, without a board. |
 | `tftptest.py` | Checks `nicemon.py tftpd`, and BASIC's TFTP in `niceemu` against it, without a board. |
 | `tcptest.py` | Checks the monitor's TCP in `niceemu` against `tcppeer.py`, and its timers with `--step-time`, without a board. |
@@ -86,14 +86,6 @@ The subcommands look like one command:
 
 `tools/lib/cli.py` has the messages, the exit codes, and the `--listen`
 option that `nbd` and `tftpd` share.
-
-The old names, `tools/load.py`, `run.py`, `mon.py`, `sdcard.py`,
-`sdnbd.py`, `flash.py`, and `tftpd.py`, still run the matching
-subcommand until V3.1 removes them
-([#159](https://github.com/MJoergen/NiceMonMEGA65/issues/159)). They
-take the old names of the options too, with a warning that names the
-new one. Each is a stub of a few lines, and its module is in
-`tools/lib/`.
 
 ## The line
 

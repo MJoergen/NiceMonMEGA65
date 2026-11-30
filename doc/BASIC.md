@@ -1478,8 +1478,8 @@ Each has an issue, under #54.
    statements of [The main loop](#the-main-loop), each on the routine that the
    monitor's command has today. No expressions, no variables, and no
    program yet. The main loop, the table of commands, and their
-   parsing leave `monitor_cmd.nasm`. What follows it: `load.py
-   --monitor` types `SYS 0x8000`, and `hwtest.py`,
+   parsing leave `monitor_cmd.nasm`. What follows it: `nicemon.py
+   load --monitor` types `SYS 0x8000`, and `hwtest.py`,
    `cosimtest.py`, `sdtest.py`, `tftptest.py`, the monitor's tests,
    the READMEs, `doc/PROGRAMMING.md`, and nice_chess's README take the
    new names. Done when nice_chess loads from a card and over TFTP and

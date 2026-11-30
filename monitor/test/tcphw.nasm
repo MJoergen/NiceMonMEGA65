@@ -2,8 +2,8 @@
 ; ROM's monitor that calls the entries through the stubs of mon.nasm,
 ; which the Makefile joins after it. tools/hwtest.py loads it with the
 ; words at TH_ARGS, its PC's IP address, the port where the PC listens,
-; and the number of bytes, at most 32768, and runs it with run.py
-; --monitor. With the IP address 0, the program listens on the port
+; and the number of bytes, at most 32768, and runs it with nicemon.py
+; run --monitor. With the IP address 0, the program listens on the port
 ; instead, and the PC connects. The program connects, or waits for the
 ; PC, sends the bytes, byte i being
 ; 7 i + i / 256 modulo 256, receives what the PC echoes, compares, closes,
