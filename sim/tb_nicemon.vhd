@@ -83,7 +83,11 @@
 --    reads wait, and leaves a square root there: the link reads it and
 --    the FPU's status. The start
 --    kept the clock and its "set", as only a reset of the system resets
---    it.
+--    it. The link reaches the sound (DEVICES.md §12): the synthesizer's
+--    status, with its 0x2151, and a write that a sample takes from its
+--    FIFO, and the sample player's rate, its status, and its reset by a
+--    write of the status with bit 31, which sets the rate to 0; and 0D-0F
+--    read 0.
 -- 9a. Hold the core, load G_EMU_FILE, and run it. It writes the screen,
 --    memory in the I/O range, and the read counter, and sets R5. The link
 --    reads them back, and the registers, with the values that
@@ -381,7 +385,8 @@ begin
          G_SD_SLOTS         => 2,
          G_SD_HOLD_ACK      => true,
          G_SD_SLOW_HZ       => 4_000_000,
-         G_ETH_HOLD_ACK     => true
+         G_ETH_HOLD_ACK     => true,
+         G_SOUND            => 2
       )
       port map (
          clk_i             => clk,
@@ -1136,6 +1141,18 @@ begin
       check("FFFFFF89", "4027E792");         -- its square root, X, over the link
       check("FFFFFF88", "0AF6B214");
       check("FFFFFF8D", "00200001");         -- the status: depth 1, fits
+      check("FFFFFF09", "21510000");         -- the sound: 0x2151, its FIFO empty
+      wr("FFFFFF08", "000020C7");            -- a write, which the next sample takes
+      wait for 40 us;                        -- two samples' time
+      check("FFFFFF09", "21510000");
+      check("FFFFFF0C", "10000000");         -- the player: depth 4096, empty
+      wr("FFFFFF0B", "00000001");            -- a rate of 1 sets 1000 Hz
+      check("FFFFFF0B", "000003E8");
+      wr("FFFFFF0C", "80000000");            -- the reset stops it
+      check("FFFFFF0B", "00000000");
+      check("FFFFFF0C", "10000000");
+      wr("FFFFFF0D", "12345678");
+      check("FFFFFF0D", "00000000");
       check("FFFFFF49", "00000001");         -- the start kept the clock
       read_word("FFFFFF46", micros_v);
       check("FFFFFF48", "00000009");

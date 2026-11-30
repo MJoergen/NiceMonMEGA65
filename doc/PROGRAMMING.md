@@ -11,6 +11,7 @@
 - [The memory](#the-memory)
 - [The keyboard](#the-keyboard)
 - [The screen](#the-screen)
+- [The sound](#the-sound)
 - [The SD card and the network](#the-sd-card-and-the-network)
 - [The monitor's error codes](#the-monitors-error-codes)
 - [Programs in the ROM](#programs-in-the-rom)
@@ -409,6 +410,32 @@ across several codes side by side. The monitor shows Spleen again when
 the program returns to it. [SYSTEM.md](SYSTEM.md#the-font) has the
 details and a loop that copies the ROM, and `niceemu --window` draws the
 same font.
+
+## The sound
+
+The sound at `0xFFFFFF08`–`0F` is an FM synthesizer with the registers
+of Yamaha's YM2151, and a player of samples that a program writes.
+A program writes a register of the synthesizer, its number and its
+data, as one word to `0xFFFFFF08`. To play A4 on channel 0:
+
+                    MOVE    R1, 0xFFFFFF08
+                    MOVE    @R1, 0x20C7     ; L, R, CON 7
+                    MOVE    @R1, 0x284A     ; KC: block 4, A
+                    MOVE    @R1, 0x607F     ; TL of M1, M2, C1: silent
+                    MOVE    @R1, 0x687F
+                    MOVE    @R1, 0x707F
+                    MOVE    @R1, 0x5801     ; MUL of C2: 1
+                    MOVE    @R1, 0x981F     ; AR of C2: 31
+                    MOVE    @R1, 0xF80F     ; RR of C2: 15
+                    MOVE    @R1, 0x0878     ; key on, channel 0
+
+and `0x0800` to stop it. The player takes stereo samples of 16 bits at
+`0xFFFFFF0A`, at the rate that a program writes to `0xFFFFFF0B`.
+[nice_cpu's DEVICES.md §12](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#12-sound)
+has the registers and how to use them, and `niceemu --window` plays the
+same sound. The Nexys4DDR has the synthesizer alone, and the monitor
+silences both when a program returns
+([SYSTEM.md](SYSTEM.md#the-sound)).
 
 ## The SD card and the network
 

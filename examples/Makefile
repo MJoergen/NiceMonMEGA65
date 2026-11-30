@@ -47,13 +47,21 @@
 # output after RUN, up to the step limit, where it waits for the fourth
 # move, is compared with test/chess.expected.
 #
+# sound.bin is a test of the sound by ear, a program at 0x8000 for the
+# monitor in NICE assembly: a scale on the synthesizer, and a tone of the
+# sample player. The test runs it under the monitor in niceemu, with
+# --step-time, and checks that it returns, and that the player's WAV
+# file has its second of 8000 samples, 32044 bytes with the header.
+#
 # make          builds build/primes.bin, build/weather.bin, build/sieve.bin,
+#               build/sound.bin,
 #               and build/bench.bin and build/bench_win.bin
 #               from nice_cpu's benchmark, bench/bench.c, which
 #               tools/hwtest.py runs, and copies sieve.bas, weather.bas,
 #               and chess.bas
 # make test     checks weather_parse.c on the host, with cc, sieve.bas
-#               with sieve.bin in niceemu, and chess.bas in niceemu
+#               with sieve.bin in niceemu, chess.bas in niceemu, and
+#               sound.bin in niceemu
 # make clean    removes build/ and test/build/
 #
 # Needs clang with the wasm32 target, wasm-ld and llvm-ar (the lld and llvm
@@ -89,7 +97,7 @@ WASM_OPTS = $(if $(filter bench,$*),,$(WINDOWS))
 FLOAT_PROGRAMS = primes
 
 all: $(PROGRAMS:%=$(BUILD)/%.bin) $(BUILD)/weather.bin $(BUILD)/sieve.bin $(BUILD)/sieve.bas \
-     $(BUILD)/weather.bas $(BUILD)/chess.bas
+     $(BUILD)/weather.bas $(BUILD)/chess.bas $(BUILD)/sound.bin
 
 MON      = ../monitor
 NICEBUILD = $(PYTHON) $(NICE_CPU)/translator/nicebuild.py
@@ -106,7 +114,7 @@ test/build/weather_test: test/weather_test.c weather_parse.c weather_parse.h
 	mkdir -p test/build
 	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -o $@ test/weather_test.c weather_parse.c
 
-test: test/build/weather_test test/build/sieve.img $(ROM_TEST)
+test: test/build/weather_test test/build/sieve.img $(BUILD)/sound.bin $(ROM_TEST)
 	test/build/weather_test test
 	printf 'RUN "SIEVE"\rHALT\r' > test/build/sieve.in
 	$(EMU) -s -n 100000000 --step-time --sd0 test/build/sieve.img -i test/build/sieve.in \
@@ -119,6 +127,13 @@ test: test/build/weather_test test/build/sieve.img $(ROM_TEST)
 	  | sed -e '1,/^RUN/d' -e '/Stopped at the step limit/{s/Stopped at.*//;q;}' > test/build/chess.out
 	@if cmp -s test/chess.expected test/build/chess.out; then echo "PASS chess"; \
 	else echo "FAIL chess"; diff test/chess.expected test/build/chess.out; exit 1; fi
+	cat $(ROM_TEST) $(BUILD)/sound.bin > test/build/sound.full.bin
+	printf 'SYS 0x8000\rHALT\r' > test/build/sound.in
+	$(EMU) -s -n 100000000 --step-time --pcm-wav test/build/sound.wav -i test/build/sound.in \
+	  test/build/sound.full.bin > test/build/sound.out
+	@if grep -q '^|Returned 00000000' test/build/sound.out && \
+	  [ "$$(wc -c < test/build/sound.wav)" = 32044 ]; then echo "PASS sound"; \
+	else echo "FAIL sound"; cat test/build/sound.out; ls -l test/build/sound.wav; exit 1; fi
 
 # sieve.bin, the routine, and sieve.bas, the program that calls it
 $(BUILD)/sieve.bin: sieve.nasm $(NICEASM) | $(BUILD)
@@ -126,6 +141,10 @@ $(BUILD)/sieve.bin: sieve.nasm $(NICEASM) | $(BUILD)
 
 $(BUILD)/sieve.bas: sieve.bas | $(BUILD)
 	cp sieve.bas $@
+
+# sound.bin, the test of the sound by ear
+$(BUILD)/sound.bin: sound.nasm $(NICEASM) | $(BUILD)
+	$(PYTHON) $(NICE_CPU)/assembler/niceasm.py -o $@ sound.nasm
 
 $(BUILD)/weather.bas: weather.bas | $(BUILD)
 	cp weather.bas $@

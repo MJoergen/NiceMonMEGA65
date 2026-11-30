@@ -1,5 +1,8 @@
--- The devices of nice_cpu/hdl/src at 0xFFFFFF20-7F, 88-8F, and A0-CF
--- (src/nicemon.vhd): the math unit (MPU) of DEVICES.md §2 at 20-3F, the performance counters of §3 at 40-5F, but for
+-- The devices of nice_cpu/hdl/src at 0xFFFFFF08-0F, 20-7F, 88-8F, and A0-CF
+-- (src/nicemon.vhd): with G_SOUND > 0 the sound of DEVICES.md §12 at
+-- 08-0F, the synthesizer (nice_cpu/hdl/src/opm.vhd) at 08-09 and with
+-- G_SOUND = 2 the sample player (nice_cpu/hdl/src/pcm.vhd) at 0A-0F, the
+-- math unit (MPU) of DEVICES.md §2 at 20-3F, the performance counters of §3 at 40-5F, but for
 -- the clock of the time of day of §10 at 46-49, the fetch statistics at
 -- 60-7F, the floating-point unit (FPU) of §11 at 88-8F
 -- (nice_cpu/hdl/src/fpu.vhd), with G_SD_SLOTS > 0 the SD card controller
@@ -21,7 +24,10 @@
 -- takes a read of a result that it computes and then stalls until it
 -- acknowledges it, the FPU, which registers each request and acknowledges
 -- it two cycles after it takes it at the earliest, later while a command
--- runs or a read of X_S or X_W waits for its unit, the SD card controller
+-- runs or a read of X_S or X_W waits for its unit, the synthesizer and
+-- the sample player, which take a write to a full FIFO and then stall
+-- until a sample makes room for it, up to 1788 cycles and 1 ms, the SD
+-- card controller
 -- with G_SD_HOLD_ACK, which does so with a write that starts a command,
 -- and the port for Ethernet
 -- frames with G_ETH_HOLD_ACK, which does so with a write that enables it
@@ -59,7 +65,14 @@
 -- being sent goes on (DEVICES.md §7). The clock of the time of day is reset
 -- only with the system, so that it keeps its time through a start, a
 -- hold, a pause, and a halt (tod.vhd, contract b), and it counts while the
--- core is held too. It starts at 0, with "set" 0, until a program sets it. Its station is eth/eth.vhd, through
+-- core is held too. It starts at 0, with "set" 0, until a program sets it.
+-- The synthesizer and the sample player are reset when the core starts,
+-- and run while it is held, paused, or halted (DEVICES.md §12.3). Their
+-- samples go to the mixer, snd_mix.vhd, which holds each and sums them on
+-- snd_left_o and snd_right_o. With G_SOUND = 1, as on the Nexys4DDR, whose
+-- block RAMs are too few for the player, the player's words read 0 and
+-- take no write, and with G_SOUND = 0, nicemon sends no request to
+-- 08-0F, which are memory there, and the outputs are 0. The port's station is eth/eth.vhd, through
 -- the eth_q_* and eth_tx_* ports, which the station drives whether or not
 -- the port is enabled; the port decides what it takes.
 --
@@ -67,7 +80,11 @@
 -- each acknowledge answers a request, the core's and the link's go to the
 -- master that made it, with the word of the device that takes it, and
 -- each request reaches its device, and no other, the clock's words
--- included. Without G_SD_HOLD_ACK,
+-- included. With G_FORMAL or G_FPU_FREE, the synthesizer and the player
+-- take their own G_FORMAL, with free stand-ins for the synthesizer's
+-- sample clock and engine, FIFOs of 4, and a clock of 1 MHz for the
+-- player, so that its samples come within reach. At most one device
+-- stalls at a time. Without G_SD_HOLD_ACK,
 -- the SD card controller never stalls, and without G_ETH_HOLD_ACK, the
 -- port for Ethernet frames never stalls. A start of the core keeps the
 -- station's addresses and the clock.
@@ -99,8 +116,13 @@ entity devices is
       G_ETH_HOLD_ACK : boolean                     := false;
       -- The network station's MAC address after reset
       G_ETH_MAC      : std_logic_vector(47 downto 0) := X"024E49434500";
-      -- The free FPU (formal/fpu_free.vhd) in place of the FPU, for
-      -- formal/nicemon.sby; G_FORMAL implies it
+      -- The sound: 0 none, 1 the synthesizer alone, 2 the synthesizer and
+      -- the sample player. The synthesizer needs G_CLOCK_HZ of 24 MHz or
+      -- more, but with G_FPU_FREE or G_FORMAL.
+      G_SOUND        : natural range 0 to 2         := 0;
+      -- The free FPU (formal/fpu_free.vhd) in place of the FPU, and the
+      -- sound's formal stand-ins, for formal/nicemon.sby; G_FORMAL implies
+      -- it
       G_FPU_FREE     : boolean                      := false;
       -- The properties for formal/devices.sby
       G_FORMAL       : boolean                      := false
@@ -176,19 +198,45 @@ entity devices is
       eth_tx_len_o      : out std_logic_vector(10 downto 0);
       eth_tx_addr_i     : in  std_logic_vector(8 downto 0)  := (others => '0');
       eth_tx_data_o     : out std_logic_vector(31 downto 0);
-      eth_tx_done_i     : in  std_logic                     := '0'
+      eth_tx_done_i     : in  std_logic                     := '0';
+      -- The sound's samples, the synthesizer's and the player's held and
+      -- summed (snd_mix.vhd), signed, valid in every cycle
+      snd_left_o        : out std_logic_vector(15 downto 0);
+      snd_right_o       : out std_logic_vector(15 downto 0)
    );
 end entity devices;
 
 architecture synthesis of devices is
 
-   type t_dev is (DEV_PERF, DEV_MPU, DEV_FS, DEV_SD, DEV_NET, DEV_ETH, DEV_TOD, DEV_FPU);
+   type t_dev is (DEV_PERF, DEV_MPU, DEV_FS, DEV_SD, DEV_NET, DEV_ETH, DEV_TOD, DEV_FPU, DEV_OPM, DEV_PCM);
+
+   -- The number of devices, the width of a one-hot
+   constant C_DEVS : natural := t_dev'pos(t_dev'high) + 1;
+
+   -- The sound's stand-ins for a formal check
+   constant C_SND_FREE : boolean := G_FPU_FREE or G_FORMAL;
+
+   -- a, or with the sound's stand-ins b
+   function free_or (
+      a : natural;
+      b : natural
+   ) return natural is
+   begin
+      if C_SND_FREE then
+         return b;
+      end if;
+      return a;
+   end function free_or;
 
    -- The device of the low byte of a device's address
    function dev_of(addr : std_logic_vector(7 downto 0)) return t_dev is
    begin
       if addr(7 downto 4) = X"4" and addr(3 downto 0) >= X"6" and addr(3 downto 0) <= X"9" then
          return DEV_TOD;
+      elsif addr(7 downto 3) = "00001" and addr(2 downto 1) = "00" then
+         return DEV_OPM;
+      elsif addr(7 downto 3) = "00001" then
+         return DEV_PCM;
       elsif addr(7 downto 5) = "001" then
          return DEV_MPU;
       elsif addr(7 downto 5) = "010" then
@@ -215,11 +263,11 @@ architecture synthesis of devices is
    -- devices' words, on the path from a device to the core, which has
    -- little slack (as nicemon.vhd's rd_src)
    signal sel    : t_dev                        := DEV_PERF;
-   signal sel_oh : std_logic_vector(7 downto 0) := (t_dev'pos(DEV_PERF) => '1', others => '0');
+   signal sel_oh : std_logic_vector(C_DEVS - 1 downto 0) := (t_dev'pos(DEV_PERF) => '1', others => '0');
 
    -- The one-hot bit of a device
    function onehot(dev : t_dev) return std_logic_vector is
-      variable res_v : std_logic_vector(7 downto 0) := (others => '0');
+      variable res_v : std_logic_vector(C_DEVS - 1 downto 0) := (others => '0');
    begin
       res_v(t_dev'pos(dev)) := '1';
       return res_v;
@@ -284,6 +332,22 @@ architecture synthesis of devices is
    signal fpu_wait : std_logic := '0';
    -- With G_FORMAL, the acknowledges that the free FPU owes
    signal f_fpu_owed : natural range 0 to 3;
+   signal opm_stb    : std_logic;
+   signal opm_stall  : std_logic;
+   signal opm_ack    : std_logic;
+   signal opm_data   : std_logic_vector(31 downto 0);
+   signal pcm_stb    : std_logic;
+   signal pcm_stall  : std_logic;
+   signal pcm_ack    : std_logic;
+   signal pcm_data   : std_logic_vector(31 downto 0);
+
+   -- The samples of the synthesizer and of the player
+   signal opm_valid : std_logic;
+   signal opm_left  : std_logic_vector(15 downto 0);
+   signal opm_right : std_logic_vector(15 downto 0);
+   signal pcm_valid : std_logic;
+   signal pcm_left  : std_logic_vector(15 downto 0);
+   signal pcm_right : std_logic_vector(15 downto 0);
 
    -- The FPU and the free FPU are components, so that each is needed only
    -- where its branch of gen_fpu and gen_fpu_free is taken: the FPU in
@@ -415,6 +479,12 @@ begin
    fpu_stb  <= lnk_stb when busy = '1' and lnk_sel = DEV_FPU else
                 core_stb_i when core_sel = DEV_FPU else
                 '0';
+   opm_stb  <= lnk_stb when busy = '1' and lnk_sel = DEV_OPM else
+                core_stb_i when core_sel = DEV_OPM else
+                '0';
+   pcm_stb  <= lnk_stb when busy = '1' and lnk_sel = DEV_PCM else
+                core_stb_i when core_sel = DEV_PCM else
+                '0';
    io_stall <= mpu_stall when lnk_sel = DEV_MPU else
                 perf_stall when lnk_sel = DEV_PERF else
                 fs_stall when lnk_sel = DEV_FS else
@@ -422,9 +492,11 @@ begin
                 net_stall when lnk_sel = DEV_NET else
                 tod_stall when lnk_sel = DEV_TOD else
                 fpu_stall when lnk_sel = DEV_FPU else
+                opm_stall when lnk_sel = DEV_OPM else
+                pcm_stall when lnk_sel = DEV_PCM else
                 eth_stall;
    io_ack   <= mpu_ack or perf_ack or fs_ack or sd_ack or net_ack or eth_ack or tod_ack or
-               fpu_ack;
+               fpu_ack or opm_ack or pcm_ack;
 
    core_ack_o <= owed and io_ack;
    link_ack_o <= busy and io_ack;
@@ -435,10 +507,13 @@ begin
                  gate(net_data, sel_oh(t_dev'pos(DEV_NET))) or
                  gate(eth_data, sel_oh(t_dev'pos(DEV_ETH))) or
                  gate(tod_data, sel_oh(t_dev'pos(DEV_TOD))) or
-                 gate(fpu_data, sel_oh(t_dev'pos(DEV_FPU)));
+                 gate(fpu_data, sel_oh(t_dev'pos(DEV_FPU))) or
+                 gate(opm_data, sel_oh(t_dev'pos(DEV_OPM))) or
+                 gate(pcm_data, sel_oh(t_dev'pos(DEV_PCM)));
    busy_o     <= busy;
    owed_o     <= owed;
-   stall_o    <= mpu_stall or sd_stall or eth_stall or fpu_stall or fpu_wait;
+   stall_o    <= mpu_stall or sd_stall or eth_stall or fpu_stall or fpu_wait or opm_stall or
+                 pcm_stall;
 
    i_mpu : entity work.mpu
       port map (
@@ -669,17 +744,118 @@ begin
       ); -- i_eth_regs
 
 
+   -- The sound: the synthesizer, at 08-09, and the sample player, at
+   -- 0A-0F, each with the reset of a start, as the FPU's. nicemon sends
+   -- the requests to 08-0F only with G_SOUND > 0, and with G_SOUND = 1 the
+   -- player's words read 0 and take no write, as DEVICES.md §8 allows.
+
+   gen_opm : if G_SOUND > 0 generate
+
+      i_opm : entity work.opm
+         generic map (
+            G_CLK_HZ    => free_or(G_CLOCK_HZ, 100_000_000),
+            G_FIFO_BITS => free_or(6, 2),
+            G_FORMAL    => C_SND_FREE
+         )
+         port map (
+            clk_i          => clk_i,
+            rst_i          => dev_rst,
+            wb_cyc_i       => io_cyc,
+            wb_stb_i       => opm_stb,
+            wb_stall_o     => opm_stall,
+            wb_ack_o       => opm_ack,
+            wb_we_i        => io_we,
+            wb_addr_i      => io_addr(2 downto 0),
+            wb_data_i      => io_wdata,
+            wb_data_o      => opm_data,
+            sample_valid_o => opm_valid,
+            sample_left_o  => opm_left,
+            sample_right_o => opm_right
+         ); -- i_opm
+
+   else generate
+      opm_stall <= '0';
+      opm_ack   <= '0';
+      opm_data  <= (others => '0');
+      opm_valid <= '0';
+      opm_left  <= (others => '0');
+      opm_right <= (others => '0');
+   end generate gen_opm;
+
+   gen_pcm : if G_SOUND > 1 generate
+
+      i_pcm : entity work.pcm
+         generic map (
+            G_CLK_HZ    => free_or(G_CLOCK_HZ, 1_000_000),
+            G_FIFO_BITS => free_or(12, 2),
+            G_FORMAL    => C_SND_FREE
+         )
+         port map (
+            clk_i          => clk_i,
+            rst_i          => dev_rst,
+            wb_cyc_i       => io_cyc,
+            wb_stb_i       => pcm_stb,
+            wb_stall_o     => pcm_stall,
+            wb_ack_o       => pcm_ack,
+            wb_we_i        => io_we,
+            wb_addr_i      => io_addr(2 downto 0),
+            wb_data_i      => io_wdata,
+            wb_data_o      => pcm_data,
+            sample_valid_o => pcm_valid,
+            sample_left_o  => pcm_left,
+            sample_right_o => pcm_right
+         ); -- i_pcm
+
+   else generate
+      -- No player: a request to its words is acknowledged in the cycle
+      -- after it, with 0, as a device's.
+      p_no_pcm : process (clk_i)
+      begin
+         if rising_edge(clk_i) then
+            pcm_ack <= pcm_stb;
+            if dev_rst = '1' then
+               pcm_ack <= '0';
+            end if;
+         end if;
+      end process p_no_pcm;
+
+      pcm_stall <= '0';
+      pcm_data  <= (others => '0');
+      pcm_valid <= '0';
+      pcm_left  <= (others => '0');
+      pcm_right <= (others => '0');
+   end generate gen_pcm;
+
+   i_snd_mix : entity work.snd_mix
+      port map (
+         clk_i       => clk_i,
+         rst_i       => dev_rst,
+         opm_valid_i => opm_valid,
+         opm_left_i  => opm_left,
+         opm_right_i => opm_right,
+         pcm_valid_i => pcm_valid,
+         pcm_left_i  => pcm_left,
+         pcm_right_i => pcm_right,
+         left_o      => snd_left_o,
+         right_o     => snd_right_o
+      ); -- i_snd_mix
+
+
    gen_formal : if G_FORMAL generate
       -- The stb of each device, by t_dev'pos, and the acknowledge of each
-      signal f_stb : std_logic_vector(7 downto 0);
-      signal f_ack : std_logic_vector(7 downto 0);
+      signal f_stb : std_logic_vector(C_DEVS - 1 downto 0);
+      signal f_ack : std_logic_vector(C_DEVS - 1 downto 0);
       -- A device that stalls
       signal f_stall : std_logic;
       -- The core's requests taken and not yet acknowledged, which a hold
       -- drops
       signal f_core_wait : natural range 0 to 3 := 0;
       -- sel, one-hot
-      signal f_onehot : std_logic_vector(7 downto 0);
+      signal f_onehot : std_logic_vector(C_DEVS - 1 downto 0);
+      -- No device, the width of a one-hot
+      constant C_NONE : std_logic_vector(C_DEVS - 1 downto 0) := (others => '0');
+      -- The devices that stall, one bit each
+      signal f_stalls : std_logic_vector(5 downto 0);
    begin
 
       f_onehot <= onehot(sel);
@@ -698,9 +874,13 @@ begin
          end if;
       end process p_core_wait;
 
-      f_stb   <= fpu_stb & tod_stb & eth_stb & net_stb & sd_stb & fs_stb & mpu_stb & perf_stb;
-      f_ack   <= fpu_ack & tod_ack & eth_ack & net_ack & sd_ack & fs_ack & mpu_ack & perf_ack;
-      f_stall <= mpu_stall or sd_stall or eth_stall or fpu_stall or fpu_wait;
+      f_stb    <= pcm_stb & opm_stb & fpu_stb & tod_stb & eth_stb & net_stb & sd_stb & fs_stb &
+                  mpu_stb & perf_stb;
+      f_ack    <= pcm_ack & opm_ack & fpu_ack & tod_ack & eth_ack & net_ack & sd_ack & fs_ack &
+                  mpu_ack & perf_ack;
+      f_stall  <= mpu_stall or sd_stall or eth_stall or fpu_stall or fpu_wait or opm_stall or
+                  pcm_stall;
+      f_stalls <= pcm_stall & opm_stall & fpu_stall & eth_stall & sd_stall & mpu_stall;
 
       -- psl default clock is rising_edge(clk_i);
 
@@ -712,15 +892,18 @@ begin
       -- psl f_dev_stall : assert always
       --    rst_i = '0' and f_stall = '1' -> busy = '1' or owed = '1' or hold_d = '1';
       -- psl f_one_wait : assert always not (busy = '1' and owed = '1');
-      -- psl f_one_ack : assert always (f_ack and (f_ack - 1)) = "000000000";
+      -- psl f_one_ack : assert always (f_ack and (f_ack - 1)) = C_NONE;
+      -- One device at most stalls, the one that has the request, also
+      -- after a hold has dropped it.
+      -- psl f_one_stall : assert always (f_stalls and (f_stalls - 1)) = "000000";
 
       -- A request reaches its device, and no other: the core's in the
       -- cycle it is taken, the link's from the latch until the device
       -- takes it, with the request that the link made.
       -- psl f_core_stb : assert always
       --    core_stb_i = '1' -> f_stb(t_dev'pos(dev_of(core_addr_i))) = '1';
-      -- psl f_stb_one : assert always (f_stb and (f_stb - 1)) = "000000000";
-      -- psl f_stb_who : assert always f_stb /= "000000000" -> core_stb_i = '1' or lnk_stb = '1';
+      -- psl f_stb_one : assert always (f_stb and (f_stb - 1)) = C_NONE;
+      -- psl f_stb_who : assert always f_stb /= C_NONE -> core_stb_i = '1' or lnk_stb = '1';
       -- psl f_link_latch : assert always
       --    {link_stb_i and not busy and not rst_i} |=>
       --    {busy = '1' and lnk_stb = '1' and lnk_sel = prev(dev_of(link_addr_i)) and
@@ -754,6 +937,7 @@ begin
       -- psl f_fpu_one : assert always fpu_wait = '1' -> fpu_stb = '0';
       -- psl f_fpu_alone : assert always
       --    fpu_wait = '1' -> mpu_stall = '0' and sd_stall = '0' and eth_stall = '0' and
+      --                      opm_stall = '0' and pcm_stall = '0' and
       --                      (busy = '0' or lnk_sel = DEV_FPU) and (owed = '0' or sel = DEV_FPU);
       -- psl c_fpu_core : cover {core_stb_i and fpu_stb and not rst_i; true; core_ack_o};
       -- psl c_fpu_wait : cover {core_stb_i and fpu_stb and not rst_i; fpu_wait[*3]; core_ack_o};
@@ -768,13 +952,20 @@ begin
       --    sd_stall = '1' and (busy = '1' or owed = '1') -> sel = DEV_SD;
       -- psl f_sel_eth : assert always
       --    eth_stall = '1' and (busy = '1' or owed = '1') -> sel = DEV_ETH;
+      -- The synthesizer and the player stall only after they take a
+      -- write to a full FIFO, and the request is theirs.
+      -- psl f_sel_opm : assert always
+      --    opm_stall = '1' and (busy = '1' or owed = '1') -> sel = DEV_OPM;
+      -- psl f_sel_pcm : assert always
+      --    pcm_stall = '1' and (busy = '1' or owed = '1') -> sel = DEV_PCM;
       -- psl f_rdata : assert always
       --    (core_ack_o = '1' or link_ack_o = '1') ->
       --    (mpu_ack = '1' and rdata_o = mpu_data) or (perf_ack = '1' and rdata_o = perf_data) or
       --    (fs_ack = '1' and rdata_o = fs_data) or
       --    (sd_ack = '1' and rdata_o = sd_data) or (net_ack = '1' and rdata_o = net_data) or
       --    (eth_ack = '1' and rdata_o = eth_data) or (tod_ack = '1' and rdata_o = tod_data) or
-      --    (fpu_ack = '1' and rdata_o = fpu_data);
+      --    (fpu_ack = '1' and rdata_o = fpu_data) or (opm_ack = '1' and rdata_o = opm_data) or
+      --    (pcm_ack = '1' and rdata_o = pcm_data);
 
       -- The devices are reset when the core starts.
       -- psl f_start : assert always {hold_i; not hold_i} |-> {dev_rst};
@@ -802,6 +993,16 @@ begin
       -- psl c_back : cover {core_stb_i and not rst_i; core_stb_i and core_ack_o; core_ack_o};
 
       -- psl c_eth_core : cover {core_stb_i and eth_stb and not rst_i; core_ack_o};
+
+      -- The sound's words: 08-09 are the synthesizer's, and 0A-0F the
+      -- player's, and the core and the link reach both.
+      -- psl f_snd_dev : assert always dev_of(X"08") = DEV_OPM and dev_of(X"09") = DEV_OPM and
+      --    dev_of(X"0A") = DEV_PCM and dev_of(X"0F") = DEV_PCM and dev_of(X"07") = DEV_ETH and
+      --    dev_of(X"10") = DEV_ETH;
+      -- psl c_opm_core : cover {core_stb_i and opm_stb and not rst_i; core_ack_o};
+      -- psl c_opm_link : cover {link_stb_i and not rst_i; opm_stb; link_ack_o};
+      -- psl c_pcm_core : cover {core_stb_i and pcm_stb and not rst_i; core_ack_o};
+      -- psl c_pcm_link : cover {link_stb_i and not rst_i; pcm_stb; link_ack_o};
       -- psl c_eth_link : cover {link_stb_i and not rst_i; eth_stb; link_ack_o};
 
       gen_formal_eth_ack : if not G_ETH_HOLD_ACK generate

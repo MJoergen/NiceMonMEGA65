@@ -173,7 +173,9 @@ The rules that every change follows are in [CLAUDE.md](CLAUDE.md), under
 - `mem.vhd`, with `ram.vhd` and `rom.vhd`, is the memory.
 - `rx_fifo.vhd` is the core's input FIFO.
 - `devices.vhd` has nice_cpu's devices at `0xFFFFFF20`–`7F`, its
-  floating-point unit, the FPU, at `0xFFFFFF88`–`8F`, and the SD card
+  floating-point unit, the FPU, at `0xFFFFFF88`–`8F`, its sound at
+  `0xFFFFFF08`–`0F`, with `snd/snd_mix.vhd`, which sums the synthesizer's
+  samples and the player's, and the SD card
   controller, the network station, and the port for Ethernet frames at
   `0xFFFFFFA0`–`CF`.
 - `bus_pkg.vhd` has `gate()`, with which `devices.vhd` and `nicemon.vhd`
@@ -353,6 +355,11 @@ The testbenches are these:
 - `sim/tb_board_io.vhd` tests the Nexys4DDR's drivers of its seven-segment
   display and RGB LEDs: every digit of the display lit in turn with its own
   segments, and the duty of an RGB output at its level.
+- `sim/tb_snd.vhd` tests the sound's mixer, `src/snd/snd_mix.vhd`, which
+  must saturate a sum and hold a sample until its next strobe, the 1-bit
+  modulator of the R3 and the Nexys4DDR, `snd_pdm.vhd`, whose 1s must
+  match the sample's level, and the R6's I2S driver, `snd_i2s.vhd`,
+  whose frames the test reads as the DAC does (issue #176).
 - `sim/tb_rmii_rx.vhd` tests the RMII receiver with a model of the PHY:
   frames of 1 to 100 bytes, frames whose CRS_DV toggles at the end as the
   carrier goes, one that ends half a byte late, and a false carrier.
@@ -969,6 +976,11 @@ bitstream has one. Then it hides the ROM and uses the link:
   counts, and nothing else. A hold while the program runs keeps the
   FPU's values, and the link clears them. The expected bits are
   Python's, whose floats are binary64 too, not `niceemu`'s.
+- It uses the sound at `0xFFFFFF08`–`0F` over the link, with the core
+  held: the synthesizer's status and its FIFO, and on the MEGA65 the
+  sample player's rate, its FIFO, its underrun flag, and its reset, and
+  on the Nexys4DDR that the player's words read 0 (issue #176). What the
+  board plays is checked by ear with `examples/sound.bin`.
 - It steps `sim/step.nasm` to its halt and compares the registers after
   each step with `niceemu --trace`.
 - It runs `sim/break.nasm` to its breakpoints: in a loop, two at one

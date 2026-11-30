@@ -60,6 +60,20 @@ set_property -dict {PACKAGE_PIN AA5  IOSTANDARD TMDS_33}  [get_ports {tmds_data_
 set_property -dict {PACKAGE_PIN M15  IOSTANDARD LVCMOS33} [get_ports {hdmi_hiz_en_o}];          # HIZ_EN
 set_property -dict {PACKAGE_PIN AB8  IOSTANDARD LVCMOS33} [get_ports {hdmi_ls_oe_n_o}];         # LS_OE
 
+## The audio DAC (U37 = AK4432VT), over I2S from registers in the I/O tiles
+## (src/snd/snd_i2s.vhd), and its I2CFIL, low (M2M/MEGA65-R6.xdc). Its
+## SCL and SDA, on L6 and W9, are left alone. Its clocks and data come
+## from the same registers of the 100 MHz clock, a period of BICK is 32 of
+## its cycles, and their skew is a few ns, so their paths are not timed.
+set_property -dict {PACKAGE_PIN D16  IOSTANDARD LVCMOS33} [get_ports {audio_mclk_o}];           # AUDIO_MCLK
+set_property -dict {PACKAGE_PIN E19  IOSTANDARD LVCMOS33} [get_ports {audio_bick_o}];           # AUDIO_BCLK
+set_property -dict {PACKAGE_PIN E16  IOSTANDARD LVCMOS33} [get_ports {audio_sdti_o}];           # AUDIO_SDATA
+set_property -dict {PACKAGE_PIN F19  IOSTANDARD LVCMOS33} [get_ports {audio_lrclk_o}];          # AUDIO_LRCLK
+set_property -dict {PACKAGE_PIN F18  IOSTANDARD LVCMOS33} [get_ports {audio_pdn_n_o}];          # nSD_AUDIO
+set_property -dict {PACKAGE_PIN F4   IOSTANDARD LVCMOS33} [get_ports {audio_i2cfil_o}];         # AUDIO1
+set_property IOB TRUE [get_ports {audio_mclk_o audio_bick_o audio_sdti_o audio_lrclk_o audio_pdn_n_o}]
+set_false_path -to [get_ports {audio_mclk_o audio_bick_o audio_sdti_o audio_lrclk_o audio_pdn_n_o audio_i2cfil_o}]
+
 ## The bitstream's UserID, "M65" and the board revision, which the header of
 ## top.bit shows, and from which tools/lib/jtag.py tells the R3's
 ## bitstream from the R6's, as both are for the same part (#125).

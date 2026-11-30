@@ -7,7 +7,10 @@
 -- the core has just left reset then. The hold changes only while the
 -- link's request neither comes nor waits, as contract f_hold of
 -- formal/debug_link_formal.vhd says. Each request is to a device's
--- address, 0xFFFFFF10-7F, 88-8F, B0-CF, or, with G_SD_SLOTS > 0, A0-AF.
+-- address, 0xFFFFFF20-7F, 88-8F, B0-CF, with G_SOUND > 0 08-0F, or,
+-- with G_SD_SLOTS > 0, A0-AF. G_SOUND gives the devices the sound, as on
+-- the MEGA65 or the Nexys4DDR, with the formal stand-ins of the
+-- synthesizer and the sample player (src/devices.vhd).
 -- G_SD_SLOTS gives the devices the SD card controller, in the boards'
 -- configuration, without G_SD_HOLD_ACK, and its card's pins are free, as
 -- are the network station's counts and status. The port for Ethernet
@@ -25,7 +28,8 @@ library work;
 
 entity formal_devices is
    generic (
-      G_SD_SLOTS : natural range 0 to 2 := 0
+      G_SD_SLOTS : natural range 0 to 2 := 0;
+      G_SOUND    : natural range 0 to 2 := 2
    );
    port (
       clk_i        : in  std_logic;
@@ -62,7 +66,8 @@ architecture synthesis of formal_devices is
    -- Whether a low byte is a device's address
    function is_dev(addr : std_logic_vector(7 downto 0)) return boolean is
    begin
-      return (addr(7) = '0' and addr(6 downto 4) /= "000") or
+      return (addr(7 downto 3) = "00001" and G_SOUND > 0) or
+             (addr(7) = '0' and addr(6 downto 5) /= "00") or
              addr(7 downto 3) = "10001" or
              (addr(7 downto 4) = X"A" and G_SD_SLOTS > 0) or addr(7 downto 4) = X"B" or
              addr(7 downto 4) = X"C";
@@ -87,6 +92,7 @@ begin
       generic map (
          G_CLOCK_HZ => 100_000_000,
          G_SD_SLOTS => G_SD_SLOTS,
+         G_SOUND    => G_SOUND,
          G_FORMAL   => true
       )
       port map (
@@ -124,7 +130,9 @@ begin
          net_on_i     => net_on_i,
          net_port_i   => net_port_i,
          eth_ip_o     => open,
-         eth_mac_o    => open
+         eth_mac_o    => open,
+         snd_left_o   => open,
+         snd_right_o  => open
       ); -- i_devices
 
 end architecture synthesis;

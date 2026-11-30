@@ -32,8 +32,18 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   `Illegal quantity` beyond 2^20 · π/2, and its commands take fewer
   cycles. A C program that calls `sin`, `cos`, or `tan` is built again
   with the C library of `V3.1`. The debug link stays version `0x10`.
-- `niceemu` of `V3.1` has the sound of nice_cpu's DEVICES.md §12 at
-  `0xFFFFFF08`–`0xFFFFFF0F`, where the board still has memory.
+- The board has sound
+  ([#176](https://github.com/MJoergen/NiceMonMEGA65/issues/176)):
+  nice_cpu's FM synthesizer, with the registers of Yamaha's YM2151,
+  and its sample player, at `0xFFFFFF08`–`0xFFFFFF0F`, as in
+  `niceemu` (nice_cpu's DEVICES.md §12). Their samples are summed and
+  played on the audio jack, on the R6 through its audio DAC, and on the
+  R3 by a 1-bit modulator. The Nexys4DDR has the synthesizer alone, on
+  its mono jack, and the player's words read 0 there. These words were
+  memory before, as on other boards and in `niceemu --no-sound`.
+- The monitor resets the sound at its start and when a program
+  returns, as it clears the FPU, so a note that a program leaves
+  sounding stops at the prompt.
 
 ## V3.0 (2026-11-26)
 

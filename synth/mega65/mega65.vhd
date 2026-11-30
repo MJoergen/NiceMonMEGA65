@@ -39,7 +39,19 @@
 -- while the master's output is 0, and released while it is 1. Its chips
 -- are the real-time clock, the R3's ISL12020M at 0x6F or the R6's
 -- RV-3032-C7 at 0x51, which the ROM reads at its start (#105), and
--- EEPROMs and the R6's audio DAC, which nothing uses.
+-- EEPROMs, which nothing uses.
+--
+-- The sound of system.vhd, the synthesizer and the sample player mixed
+-- (#176), plays on the board's audio outputs, which differ between the
+-- boards, so both are here, and the board's top level takes its own:
+-- * The R3's jack has an RC filter on PWM_L and PWM_R, which a 1-bit
+--   modulator drives (src/snd/snd_pdm.vhd), as MiSTer2MEGA65 drives it.
+--   The SSM2518 on the R3's I2S pins, a speaker's amplifier, is unused.
+-- * The R6's audio DAC, an AK4432VT, takes the samples over I2S
+--   (src/snd/snd_i2s.vhd), with its reset defaults. Its control pins are
+--   pins of the FPGA of their own, not on the I2C bus above: I2CFIL is
+--   low, and SCL and SDA are left alone, as MiSTer2MEGA65 leaves them.
+-- The HDMI output is DVI, with no sound.
 
 library ieee;
    use ieee.std_logic_1164.all;
@@ -110,7 +122,17 @@ entity mega65 is
       -- The I2C bus of the real-time clock (src/system.vhd), FPGA_SCL and
       -- FPGA_SDA, open drain
       i2c_scl_io     : inout std_logic;
-      i2c_sda_io     : inout std_logic
+      i2c_sda_io     : inout std_logic;
+
+      -- The sound: the R3's jack, through its RC filters, and the R6's
+      -- audio DAC, over I2S
+      pwm_l_o        : out std_logic;
+      pwm_r_o        : out std_logic;
+      audio_mclk_o   : out std_logic;
+      audio_bick_o   : out std_logic;
+      audio_sdti_o   : out std_logic;
+      audio_lrclk_o  : out std_logic;
+      audio_pdn_n_o  : out std_logic
    );
 end entity mega65;
 
@@ -121,6 +143,10 @@ architecture synthesis of mega65 is
    signal clk     : std_logic;
    signal rst     : std_logic;
    signal running : std_logic;
+
+   -- The sound's samples, mixed
+   signal snd_left  : std_logic_vector(15 downto 0);
+   signal snd_right : std_logic_vector(15 downto 0);
 
    constant C_GREEN : std_logic_vector(23 downto 0) := X"00FF00";
 
@@ -259,7 +285,8 @@ begin
          G_SD_SLOTS      => 2,
          G_SD_DETECT     => G_SD_DETECT,
          G_ETH_MAC       => G_ETH_MAC,
-         G_I2C           => true
+         G_I2C           => true,
+         G_SOUND         => 2
       )
       port map (
          clk_i        => clk,
@@ -289,6 +316,8 @@ begin
          i2c_sda_o    => i2c_sda,
          i2c_scl_i    => i2c_scl_in,
          i2c_sda_i    => i2c_sda_in,
+         snd_left_o   => snd_left,
+         snd_right_o  => snd_right,
          vga_clk_i    => vga_clk,
          vga_hs_o     => vga_hs,
          vga_vs_o     => vga_vs,
@@ -320,6 +349,33 @@ begin
          IO => i2c_sda_io
       ); -- i_sda_iobuf
 -- vsg_on
+
+
+   ---------------------------------------------------------------------------
+   -- The sound: the R3's jack and the R6's DAC
+   ---------------------------------------------------------------------------
+
+   i_snd_pdm : entity work.snd_pdm
+      port map (
+         clk_i   => clk,
+         left_i  => snd_left,
+         right_i => snd_right,
+         left_o  => pwm_l_o,
+         right_o => pwm_r_o
+      ); -- i_snd_pdm
+
+   i_snd_i2s : entity work.snd_i2s
+      port map (
+         clk_i   => clk,
+         rst_i   => rst,
+         left_i  => snd_left,
+         right_i => snd_right,
+         mclk_o  => audio_mclk_o,
+         bick_o  => audio_bick_o,
+         sdti_o  => audio_sdti_o,
+         lrck_o  => audio_lrclk_o,
+         pdn_n_o => audio_pdn_n_o
+      ); -- i_snd_i2s
 
 
    ---------------------------------------------------------------------------

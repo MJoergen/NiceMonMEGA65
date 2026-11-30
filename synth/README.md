@@ -169,6 +169,16 @@ around the video, which each board's `top.vhd` drives: the R6 has a power
 save input on the DAC, and its HDMI level shifter is a PTN3363, where the
 R3 has a TPD12S016.
 
+The sound goes to the audio jack (see
+[SYSTEM.md](../doc/SYSTEM.md#the-sound)), and there the boards differ
+too. `mega65.vhd` drives both ways, and each board's `top.vhd` takes
+its own. The R6 has an AK4432VT DAC, which `src/snd/snd_i2s.vhd` drives
+over I2S, with MCLK at 12.5 MHz and 48828 samples a second; its I2C
+filter pin is held low. The R3 has its PWM pins to the jack, which
+`src/snd/snd_pdm.vhd` drives with a 1-bit modulator at 100 MHz, and
+holds its SSM2518 amplifier, which this core does not use, in power
+down.
+
 ## The Nexys4DDR
 
 `nexys4ddr/top.vhd` is the whole top level, and `nexys4ddr.xdc` has its
@@ -180,7 +190,10 @@ keyboard in the USB HID port types into the console too: the board's
 PIC24 turns it into PS/2, which
 `src/kbd_ps2.vhd` receives and `src/kbd_ps2_ascii.vhd` turns into ASCII.
 `src/kbd_ps2.vhd` also sends the keyboard its CAPS LOCK and Num Lock
-LEDs, so the PS/2 pins are open drain, as the I2C pins are. The board's
+LEDs, so the PS/2 pins are open drain, as the I2C pins are. The sound
+has the synthesizer alone, mono, on the board's audio jack, through the
+1-bit modulator of `src/snd/snd_pdm.vhd`; the pin is open drain, as
+Digilent's manual asks, and its amplifier is on. The board's
 16 LEDs, two RGB LEDs, seven-segment display, five buttons, and 16 switches
 are registers in `0xFFFFFF90`–`96` (see
 [SYSTEM.md](../doc/SYSTEM.md#the-nexys4ddrs-devices)). `src/seg7.vhd` scans the
@@ -401,8 +414,10 @@ The block RAMs, of 36 Kbit, are these:
 | The SD card controller's buffer (nice_cpu's `sd_regs.vhd`), four RAMB18 | 2 | 2 |
 | The debugger's page (`mem_ram` in `dbg/dbg.vhd`), 256 words, one RAMB18 | 0.5 | 0.5 |
 | The FPU's functions (nice_cpu's `fpu.vhd`): the table of their constants, 256 words of 64 bits, and the steps of their microcode, which Vivado puts into four block RAMs and a RAMB18 on the MEGA65 and into LUTs on the Nexys4DDR | 5.5 | 1 |
-| Total without the ROM, pipelined | 218.5 of 365 | 102 of 135 |
-| Total with the ROM, pipelined | 250.5 | 134 |
+| The sound's synthesizer (nice_cpu's `opm.vhd`): its ROMs of the sine, the exponential, and the phase steps, three RAMB18 on the MEGA65 and LUTs on the Nexys4DDR (issue #176) | 1.5 | 0 |
+| The sound's sample player (nice_cpu's `pcm.vhd`): its FIFO of 4096 samples of 32 bits, on the MEGA65 alone | 4 | 0 |
+| Total without the ROM, pipelined | 224 of 365 | 102 of 135 |
+| Total with the ROM, pipelined | 256 | 134 |
 
 The copy of the screen keeps all 32 bits, as the display reads the
 character and both 12-bit colors, so it takes as many block RAMs as the

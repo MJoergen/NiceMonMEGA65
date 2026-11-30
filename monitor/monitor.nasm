@@ -127,6 +127,8 @@ SCR_OFFS        .EQU    0xFFFFFF85      ; the display offset, in words
 SCR_FONT        .EQU    0xFFFFFF86      ; the font base: 0 shows Spleen
 SCR_MODE        .EQU    0xFFFFFF87      ; the mode word: 0 shows the text, 1 the chunky mode
 FPU_CMD         .EQU    0xFFFFFF8C      ; the FPU's command: 0x101, CLEAR 1, empties its stack and clears its flags
+OPM_STATUS      .EQU    0xFFFFFF09      ; the sound's status: a write with bit 31 resets the synthesizer
+PCM_STATUS      .EQU    0xFFFFFF0C      ; the sample player's: a write with bit 31 resets it
 
 V_COL           .EQU    0xFFFFF000      ; the cursor's column, 0 to 79
 V_ROW           .EQU    0xFFFFF001      ; and its row, 0 to ROWS-1
@@ -294,7 +296,9 @@ SCR_MAX         .EQU    0x7FFF          ; the largest display offset
 
 ; mon_reset: the cold start, entry 0, which reset runs and a program may
 ; call. F1, F0, and U of the SR are cleared, the FPU's stack emptied and
-; its flags cleared (issue #141), the font base and the mode
+; its flags cleared (issue #141), the sound silenced and its FIFOs
+; emptied, its synthesizer's and its sample player's (issue #176), the
+; font base and the mode
 ; word set to 0, so that the screen shows text in Spleen, and the port
 ; for Ethernet frames disabled, as at a return, after a RST for each TCP
 ; connection that a program left open, the mask, the gateway, the DNS
@@ -311,6 +315,8 @@ SCR_MAX         .EQU    0x7FFF          ; the largest display offset
 mon_reset
                 CLR     R14             ; F1, F0, and U 0, as at reset; bit 24 stays 1
                 MOVE    @FPU_CMD, 0x0101  ; CLEAR 1, as a reset of the core does
+                MOVE    @OPM_STATUS, 0x80000000  ; the sound reset, as a start does
+                MOVE    @PCM_STATUS, 0x80000000  ; and its player, if any
                 CLR     @SCR_FONT
                 CLR     @SCR_MODE       ; the text, not the chunky mode
                 MOVE    R6, :+
@@ -385,7 +391,7 @@ mon_exit
 
 ; mon_restore: entry 36, the state after a program, for a caller that
 ; ran one, as SYS does: F1, F0, and U clear, the FPU's stack empty and
-; its flags clear, the font base and the mode word 0,
+; its flags clear, the sound silent, the font base and the mode word 0,
 ; the network closed, net_close, and the cursor shown and blinking with
 ; the display offset off, where the program left the cursor's registers.
 ; The cursor is taken from its registers, SCR_X and SCR_Y, as a program
@@ -401,6 +407,8 @@ mon_exit
 mon_restore
                 CLR     R14             ; F1, F0, and U 0, as at reset; bit 24 stays 1
                 MOVE    @FPU_CMD, 0x0101  ; CLEAR 1: no values or flags for the next program
+                MOVE    @OPM_STATUS, 0x80000000  ; no note goes on sounding at the prompt
+                MOVE    @PCM_STATUS, 0x80000000  ; nor a sample the program left
                 CLR     @SCR_FONT       ; Spleen, whatever the program chose
                 CLR     @SCR_MODE       ; the text, whatever the program chose
                 CALL    net_close       ; no frames, if the program took them

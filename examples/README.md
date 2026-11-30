@@ -15,6 +15,7 @@ reaches the board.
 | `sieve.bas`, `sieve.bin` | A BASIC program that counts primes in BASIC, and then again with a routine of machine code that it loads beside it, and compares the times (BASIC with machine code, below). |
 | `weather.bas` | The weather display again, in BASIC, which fetches with `HTTP$` (The weather display in BASIC, below). |
 | `chess.bas` | A chess program in BASIC alone, which plays a legal game against a player or against itself (Chess in BASIC, below). |
+| `sound.bin` | A test of the sound by ear: a scale from C4 to C5 on the synthesizer, and then a tone of 500 Hz for a second from the sample player, louder on the left. It runs under the monitor: copy it to the folder `NICE` of the SD card, and type `LOAD "SOUND.BIN"` and `SYS 0x8000`. The Nexys4DDR plays the scale alone ([SYSTEM.md](../doc/SYSTEM.md#the-sound)). |
 
 ## The weather display
 

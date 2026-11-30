@@ -199,6 +199,14 @@ set_false_path -to   [get_ports {i2c_scl_io i2c_sda_io}]
 set_false_path -from [get_ports {i2c_scl_io i2c_sda_io}]
 set_property IOB TRUE [get_ports {i2c_scl_io i2c_sda_io}]
 
+## The mono audio output, AUD_PWM, open drain into the board's low-pass
+## filter, and AUD_SD, its amplifier's enable (#176). The modulator's bit,
+## the output's enable, is a register in the I/O tile (src/snd/snd_pdm.vhd).
+set_property -dict {PACKAGE_PIN A11  IOSTANDARD LVCMOS33} [get_ports {aud_pwm_o}]; # AUD_PWM
+set_property -dict {PACKAGE_PIN D12  IOSTANDARD LVCMOS33} [get_ports {aud_sd_o}];  # AUD_SD
+set_false_path -to [get_ports {aud_pwm_o aud_sd_o}]
+set_property IOB TRUE [get_ports {aud_pwm_o}]
+
 ## The UART, the LEDs, the display, the keyboard, the buttons, the switches,
 ## and the reset button are slow, and synchronized or registered in the
 ## design. Their first registers are in the I/O tiles, so that their timing

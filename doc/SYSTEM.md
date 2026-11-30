@@ -3,8 +3,8 @@
 This is the system that a program sees on the MEGA65 R3 and R6, and on
 the Nexys4DDR: the address map, the screen and the font, the keyboard,
 the Nexys4DDR's devices, the Ethernet station, which every board has,
-with the port for frames, the SD card slots, and the I2C bus, with the
-MEGA65's real-time clock.
+with the port for frames, the SD card slots, the sound, and the I2C
+bus, with the MEGA65's real-time clock.
 [PROGRAMMING.md](PROGRAMMING.md) says how to write a program for it, and
 [EMULATOR.md](EMULATOR.md) lists where it differs from `niceemu`.
 
@@ -130,7 +130,7 @@ and its data from 0 up, and the runtime's start-up code sets SP to
 |---|---|---|
 | `0x00000` and up | `0x0000` and up | The program: its code, its static data, and, for C, its wasm linear memory. |
 | below `0x1FF00` | below `0xFF00` | The stack, from SP = `0xFFFFFF00` down. |
-| `0x1FF00`–`0x1FFFF` | `0xFF00`–`0xFFFF` | The words behind the I/O page. A program reaches those at `0xFFFFFF02`–`0F` and `D0`–`FF`, where it has no registers. |
+| `0x1FF00`–`0x1FFFF` | `0xFF00`–`0xFFFF` | The words behind the I/O page. A program reaches those at `0xFFFFFF02`–`07`, `10`–`1F`, and `D0`–`FF`, where it has no registers. |
 
 A program under the monitor starts at `0x8000`, as the ROM is at
 `0x0000`–`0x7FFF`, with the monitor's image at `0x0000` and BASIC's at
@@ -177,14 +177,16 @@ same addresses work there, but each is a word of its own.
 
 The words `0xFFFFFF00`–`FF` are the I/O page. Most of its devices are
 nice_cpu's, and the rows below say what differs on the board. The
-words `0xFFFFFF02`–`0F` are RAM, and so are `0xFFFFFFD0`–`FF` for the
-core, where only the link has registers.
+words `0xFFFFFF02`–`07` and `10`–`1F` are RAM, and so are
+`0xFFFFFFD0`–`FF` for the core, where only the link has registers.
 
 | Address | What it is |
 |---|---|
 | `0xFFFFFF00` | The console of [nice_cpu's DEVICES.md §1.2](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#12-console). Its output goes to the line, the UART or a host over TCP, and its input comes from the line and the keyboard, through the input FIFO (below). A break on the UART, or a host's half-close over TCP, ends the line's input, and a read returns `0x200` once the bytes before it are read, until a start or the next connection ([DEBUG_LINK.md](DEBUG_LINK.md#the-debug-link-over-tcp)). The keyboard's bytes still come ([nice_cpu's DEVICES.md §8](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#8-systems-built-on-the-fpga-core)). |
 | `0xFFFFFF01` | The read counter of [nice_cpu's DEVICES.md §1.7](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#17-read-counter), as in the emulator. A start keeps it. |
-| `0xFFFFFF02`–`0xFFFFFF1F` | Memory, as in the emulator. nice_cpu's [DEVICES.md §4](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#4-timer) reserves them for I/O, and the board has no device there. |
+| `0xFFFFFF02`–`0xFFFFFF07` | Memory, as in the emulator. nice_cpu's [DEVICES.md §8](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#8-systems-built-on-the-fpga-core) reserves them for I/O, and the board has no device there. |
+| `0xFFFFFF08`–`0xFFFFFF0F` | The sound of [nice_cpu's DEVICES.md §12](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#12-sound), as in the emulator: the FM synthesizer at `0xFFFFFF08`–`09`, and the sample player at `0A`–`0C`, which the Nexys4DDR does not have (see [The sound](#the-sound)). A start of the core resets both. |
+| `0xFFFFFF10`–`0xFFFFFF1F` | Memory, as in the emulator. nice_cpu's [DEVICES.md §8](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#8-systems-built-on-the-fpga-core) reserves them for I/O, and the board has no device there. |
 | `0xFFFFFF20`–`0xFFFFFF3F` | The math unit of [nice_cpu's DEVICES.md §2](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#2-math-unit), as in the emulator. |
 | `0xFFFFFF40`–`0xFFFFFF5F` | The performance counters of [nice_cpu's DEVICES.md §3](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#3-performance-counters). The cycles are those of the board's clock, at 100 MHz on the MEGA65 and 90 MHz on the Nexys4DDR, and the microseconds come from it, so they are real time. The instructions and the event counters count as the emulator's do. A read of a low word by the link takes the snapshot, as the core's does, where `niceemu --link` takes none. |
 | `0xFFFFFF46`–`0xFFFFFF49` | The clock of the time of day of [nice_cpu's DEVICES.md §10](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#10-clock), within the performance counters, counted from the board's clock. After a reset it is not set, until the ROM's monitor sets it from the MEGA65's real-time clock at its start (see [The I2C bus](#the-i2c-bus)), or a program sets it. It keeps local time, as the real-time clock does. Only a reset of the system resets it: a start keeps the time, and it runs while the core is held, paused, or halted. A read of `0xFFFFFF46` by the link takes the snapshot too. |
@@ -355,7 +357,7 @@ run from its font
 ([nice_cpu's DEVICES.md §8](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#8-systems-built-on-the-fpga-core), and [EMULATOR.md](EMULATOR.md)).
 
 The video output comes from MandelbrotMEGA65, which uses the same mode on
-the MEGA65. The HDMI output is DVI, without sound.
+the MEGA65. The HDMI output is DVI, without sound (see [The sound](#the-sound)).
 
 ## The keyboard
 
@@ -631,6 +633,39 @@ The SD card controller of [nice_cpu's DEVICES.md §5](https://github.com/MJoerge
   answer the first read, so the ROM starts it up and repeats the
   command once. The R3A fixed it, but one core serves both.
 
+## The sound
+
+The sound of
+[nice_cpu's DEVICES.md §12](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#12-sound)
+is an FM synthesizer with the registers of Yamaha's YM2151, at
+`0xFFFFFF08`–`09`, and a sample player, which plays the samples that a
+program writes, at `0xFFFFFF0A`–`0C`. Both give stereo samples of 16
+bits, the synthesizer some 55930 a second, and the player at the rate
+that a program sets. The board holds each source's last sample, and adds
+the two, left and right, so that a sum beyond 16 bits stays at the
+largest value. The emulator's window plays the same samples.
+
+| Board | Output | Sources |
+|---|---|---|
+| MEGA65 R6 | The audio jack, through the audio DAC, an AK4432VT, which takes the sum 48828 times a second | The synthesizer and the player |
+| MEGA65 R3 | The audio jack, through a filter, from a 1-bit modulator at 100 MHz | The synthesizer and the player |
+| Nexys4DDR | The mono audio jack, through a filter, from a 1-bit modulator at 90 MHz: the left and the right channel, added and halved | The synthesizer alone |
+
+The Nexys4DDR has too few block RAMs for the player's FIFO, so its
+words `0xFFFFFF0A`–`0F` read 0 and take no write, and a program finds
+that out from `0xFFFFFF0C`, as DEVICES.md §12.7 says. The HDMI output
+has no sound.
+
+The sound runs while the core is held, paused, or halted, so a note
+goes on sounding. A start of the core resets it. The monitor resets it
+too, at its start and when a program returns, so a note that a program
+leaves sounding stops at the prompt
+([monitor/README.md](../monitor/README.md)).
+
+A write to a full FIFO waits until a sample makes room: up to 18 µs for
+the synthesizer, and up to 1 ms for the player at its lowest rate. The
+debug link waits for it too.
+
 ## The I2C bus
 
 I2C is a bus of two wires, a clock, SCL, and data, SDA, which connects
@@ -641,7 +676,7 @@ bus:
 
 | Board | Chips on the bus |
 |---|---|
-| MEGA65 R6 | The real-time clock, an RV-3032-C7 at `0x51`; EEPROMs, and the audio DAC |
+| MEGA65 R6 | The real-time clock, an RV-3032-C7 at `0x51`; EEPROMs |
 | MEGA65 R3 | The real-time clock, an ISL12020M at `0x6F`, with its RAM at `0x57`; an EEPROM |
 | Nexys4DDR | The temperature sensor, an ADT7420 at `0x4B` |
 

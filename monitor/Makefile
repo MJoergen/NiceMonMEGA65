@@ -209,7 +209,8 @@ SCROLL = \033[5~\033[6~dump 0x8000, 0x700\r\033[5~\033[5~\033[6~ver\rhalt\r
 # and flags on the FPU, and returns, leaves through mon_exit, and returns,
 # then sys 0x8100, which leaves them too and jumps to 0, the cold start,
 # and sys 0x8000 once more, which leaves through mon_exit (issue #141).
-# Each run leaves the chunky mode selected too (issue #144).
+# Each run leaves the chunky mode selected too (issue #144), and samples
+# in the sample player's FIFO (issue #176).
 FPU  = sys 0x8000\rsys 0x8000\rsys 0x8000\rsys 0x8100\rsys 0x8000\rhalt\r
 # sd_write: sys 0x8000 runs test/sd.nasm, which writes sector 2, which
 # the image shows.
@@ -326,9 +327,10 @@ DUMP_hal17    = -d 0x9100:13 -d 0x9180:18 -d 0x91A0:18
 # For hal18 its results
 DUMP_hal18    = -d 0x9100:18
 DUMP_fat      = -d 0xFFFFE810:5
-# For fpu the number of test/fpu.nasm's runs, the FPU's status and the
-# screen's mode word at the start of each run, and both at the halt
-DUMP_fpu      = -d 0x9100:5 -d 0x9111:4 -d 0xFFFFFF8D:1 -d 0xFFFFFF87:1
+# For fpu the number of test/fpu.nasm's runs, the FPU's status, the
+# screen's mode word, and the player's status and rate at the start of
+# each run, and the first three at the halt
+DUMP_fpu      = -d 0x9100:5 -d 0x9111:4 -d 0x9121:8 -d 0xFFFFFF8D:1 -d 0xFFFFFF87:1 -d 0xFFFFFF0C:1
 # For arp the results of test/arp.nasm's calls, and the cache it copied,
 # and for udp the results of test/udp.nasm's, and the bytes and the
 # sources that udp_recv wrote

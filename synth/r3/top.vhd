@@ -77,7 +77,13 @@ entity top is
       -- The I2C bus of the real-time clock (src/system.vhd), FPGA_SCL and
       -- FPGA_SDA, open drain
       i2c_scl_io         : inout std_logic;
-      i2c_sda_io         : inout std_logic
+      i2c_sda_io         : inout std_logic;
+
+      -- The jack's two channels, through their RC filters (mega65.vhd)
+      pwm_l_o            : out std_logic;
+      pwm_r_o            : out std_logic;
+      -- The SSM2518's shutdown, low: the speaker's amplifier is unused
+      audio_pdn_n_o      : out std_logic
    );
 end entity top;
 
@@ -145,10 +151,18 @@ begin
          sd_cd_n_i      => sd_cd_n_i,
          sd_wp_i        => sd_wp_i,
          i2c_scl_io     => i2c_scl_io,
-         i2c_sda_io     => i2c_sda_io
+         i2c_sda_io     => i2c_sda_io,
+         pwm_l_o        => pwm_l_o,
+         pwm_r_o        => pwm_r_o,
+         audio_mclk_o   => open,
+         audio_bick_o   => open,
+         audio_sdti_o   => open,
+         audio_lrclk_o  => open,
+         audio_pdn_n_o  => open
       ); -- i_mega65
 
    hdmi_ct_hpd_o <= '1';  -- Supply +5V to the HDMI connector
    hdmi_ls_oe_o  <= '1';  -- Enable the HDMI level shifter
+   audio_pdn_n_o <= '0';  -- Shut the speaker's amplifier down
 
 end architecture synthesis;

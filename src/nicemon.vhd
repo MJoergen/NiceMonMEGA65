@@ -136,6 +136,16 @@
 --                          by the link returns 0 and does not count, and a
 --                          write by the link is dropped. It is 0 after
 --                          reset, and a start keeps it (DEVICES.md §1).
+--   0xFFFFFF08-0xFFFFFF0F  With G_SOUND > 0, the sound of DEVICES.md §12
+--                          (nice_cpu/hdl/src/opm.vhd and pcm.vhd, in
+--                          src/devices.vhd): the synthesizer at 08-09,
+--                          and with G_SOUND = 2 the sample player at
+--                          0A-0C, whose words read 0 with G_SOUND = 1. A
+--                          write to a full FIFO stalls the core and the
+--                          link until a sample makes room. The samples,
+--                          held and mixed, are snd_left_o and
+--                          snd_right_o. Without the sound, the words are
+--                          memory, as with niceemu's --no-sound.
 --   0xFFFFFF20-0xFFFFFF7F  The devices of nice_cpu (src/devices.vhd):
 --   0xFFFFFF20-0xFFFFFF3F  The math unit of DEVICES.md §2
 --                          (nice_cpu/hdl/src/mpu.vhd).
@@ -391,6 +401,10 @@ entity nicemon is
       G_BOARD_IO         : boolean := false;
       -- The board has an I2C bus, whose master is at 0xFFFFFF97-9D
       G_I2C              : boolean := false;
+      -- The sound at 0xFFFFFF08-0F: 0 none, 1 the synthesizer alone, 2 the
+      -- synthesizer and the sample player (src/devices.vhd). The
+      -- synthesizer needs G_CLOCK_HZ of 24 MHz or more, but with G_FORMAL.
+      G_SOUND            : natural range 0 to 2 := 0;
       -- The number of breakpoints of the debug link, 0 to 8 (DEBUG.md §6)
       G_BREAKS           : natural range 0 to C_BREAKS_MAX := 4;
       -- The number of watchpoints of the debug link, 0 to 4 (DEBUG.md §6)
@@ -530,7 +544,11 @@ entity nicemon is
       i2c_scl_o         : out std_logic;
       i2c_sda_o         : out std_logic;
       i2c_scl_i         : in  std_logic                     := '1';
-      i2c_sda_i         : in  std_logic                     := '1'
+      i2c_sda_i         : in  std_logic                     := '1';
+      -- The sound's samples, mixed (src/snd/snd_mix.vhd), signed, valid in
+      -- every cycle, and 0 without G_SOUND
+      snd_left_o        : out std_logic_vector(15 downto 0);
+      snd_right_o       : out std_logic_vector(15 downto 0)
    );
 end entity nicemon;
 
@@ -554,6 +572,7 @@ architecture synthesis of nicemon is
    constant C_BRD_BASE : std_logic_vector(31 downto 4) := X"FFFFFF9";
 
    -- The devices of nice_cpu/hdl/src, by the address bits above their offset
+   constant C_SND_BASE  : std_logic_vector(31 downto 3) := X"FFFFFF0" & '1';  -- 0xFFFFFF08-0F, with G_SOUND > 0
    constant C_MPU_BASE  : std_logic_vector(31 downto 5) := X"FFFFFF" & "001"; -- 0xFFFFFF20-3F
    constant C_PERF_BASE : std_logic_vector(31 downto 5) := X"FFFFFF" & "010"; -- 0xFFFFFF40-5F
    constant C_FS_BASE   : std_logic_vector(31 downto 5) := X"FFFFFF" & "011"; -- 0xFFFFFF60-7F
@@ -572,6 +591,7 @@ architecture synthesis of nicemon is
          return false;
       end if;
       return addr(7 downto 1) = "0000000" or                        -- console, read counter
+             (addr(7 downto 3) = "00001" and G_SOUND > 0) or        -- the sound
              addr(7 downto 5) = "001" or                            -- MPU
              addr(7 downto 6) = "01" or                             -- perf, fetch statistics
              addr(7 downto 4) = X"8" or                             -- screen registers, FPU
@@ -597,7 +617,8 @@ architecture synthesis of nicemon is
    -- Whether an address is one of a device's
    function is_dev(addr : std_logic_vector(31 downto 0)) return boolean is
    begin
-      return addr(31 downto 5) = C_MPU_BASE or addr(31 downto 5) = C_PERF_BASE or
+      return (addr(31 downto 3) = C_SND_BASE and G_SOUND > 0) or
+             addr(31 downto 5) = C_MPU_BASE or addr(31 downto 5) = C_PERF_BASE or
              addr(31 downto 5) = C_FS_BASE or
              addr(31 downto 3) = C_FPU_BASE or
              (addr(31 downto 4) = C_SD_BASE and G_SD_SLOTS > 0) or
@@ -1159,7 +1180,8 @@ begin
    ---------------------------------------------------------------------------
    -- The math unit (DEVICES.md §2), the performance counters (§3), the
    -- fetch statistics, the SD card controller (§5), the
-   -- network station (§6), and the port for Ethernet frames (§7) from
+   -- network station (§6), the port for Ethernet frames (§7), the FPU
+   -- (§11), and the sound (§12) from
    -- nice_cpu, in src/devices.vhd. They are reset with the system, and all
    -- but the station also when the core starts, as the emulator's are when
    -- it starts.
@@ -1175,6 +1197,7 @@ begin
          G_SD_SLOW_HZ   => G_SD_SLOW_HZ,
          G_ETH_HOLD_ACK => G_ETH_HOLD_ACK,
          G_ETH_MAC      => G_ETH_MAC,
+         G_SOUND        => G_SOUND,
          G_FPU_FREE     => G_FORMAL
       )
       port map (
@@ -1229,7 +1252,9 @@ begin
          eth_tx_len_o      => eth_tx_len_o,
          eth_tx_addr_i     => eth_tx_addr_i,
          eth_tx_data_o     => eth_tx_data_o,
-         eth_tx_done_i     => eth_tx_done_i
+         eth_tx_done_i     => eth_tx_done_i,
+         snd_left_o        => snd_left_o,
+         snd_right_o       => snd_right_o
       ); -- i_devices
 
    -- The memory: the RAM, the ROM, and the screen, on the instruction bus

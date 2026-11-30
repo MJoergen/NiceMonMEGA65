@@ -272,8 +272,8 @@ assembled apart (#152): the monitor's from 0, and BASIC's from
 <!-- romsize layout -->
 | Part | Address | Words |
 |---|---|---:|
-| The monitor | `0x0000`–`0x20EA` | 8427 |
-| Free | `0x20EB`–`0x2FFF` | 3861 |
+| The monitor | `0x0000`–`0x20F6` | 8439 |
+| Free | `0x20F7`–`0x2FFF` | 3849 |
 | BASIC | `0x3000`–`0x657B` | 13692 |
 | Free | `0x657C`–`0x7FFF` | 6788 |
 <!-- /romsize layout -->
@@ -288,7 +288,7 @@ ROM is built:
 <!-- romsize monitor -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 897 | 0 |
+| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 909 | 0 |
 | `monitor_sd.nasm` | The sector routines | 63 | 0 |
 | `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2318 | 0 |
 | `monitor_eth.nasm` | The network, and its entries | 1885 | 10 |
@@ -300,7 +300,7 @@ ROM is built:
 | `mon.nasm` | The stubs of the entries | 46 | 0 |
 | `build/folder.nasm` | The folder's name | 3 | 3 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 8427 | 71 |
+| In all | | 8439 | 71 |
 <!-- /romsize monitor -->
 
 
@@ -492,7 +492,7 @@ compared with `test/NAME.expected`:
 | `arp` | `test/arp.nasm`, with the frames of `test/arp.eth` | `arp_resolve`: a reply after other frames, the cache, no reply, an entry aged out, and the cache filled and gone round. The frames sent are compared too. |
 | `udp` | `test/udp.nasm`, with the frames of `test/udp.eth` | The UDP entries: each error, a datagram sent after ARP, a broadcast, datagrams received among other frames, one cut short, and one sent through the gateway. The frames sent are compared too. |
 | `net` | `test/net.nasm`, with the frames of `test/net.eth` | The poll and the IP settings of issue #111: `net_config` at a word-window address and a plain one, `net_set`, `net_poll`, a datagram held, at which the poll stops, the next one read by the next `udp_recv`, and one dropped by another entry's poll while one is held, an ARP reply learned in place, so that no request goes, and one that waits behind a datagram held, so that a request goes, a TCP segment released, and a deadline armed, not due, and due. The frames sent are compared too. |
-| `fpu` | `test/fpu.nasm` | The FPU at a program's end (issue #141): each run leaves 10 values and the four flags on it, and the next one, after a return, `mon_exit`, or a jump to 0, the cold start, finds it empty with no flag. |
+| `fpu` | `test/fpu.nasm` | The FPU and the sound at a program's end (issues #141 and #176): each run leaves 10 values and the four flags on the FPU, and 5 samples in the sample player's FIFO, stopped, and the next one, after a return, `mon_exit`, or a jump to 0, the cold start, finds the FPU empty with no flag, and the player empty with its rate 0. |
 | `fs` | `test/fs.nasm`, with FAT images in both slots | The file entries, through `mon.nasm`'s stubs: handles, reads across the fragments of a file and at its end, the folder's entries, mounts, each error a program can cause, and `fs_readname`'s long name and 8.3 name in lower case, and a file opened by its long name. |
 | `fsw` | `test/fsw.nasm`, with a copy of the card with partitions, one file read-only, and a write-protected card | The entries that write: a file written in pieces across clusters and read back, truncated, a file of ten clusters, deletions, one of a long name, a folder that grows a cluster, a mount that drops an open file, and each error. |
 | `hal17` | `test/hal17.nasm`, with `ab` typed after `SYS`, and `super.img` | The entries of table 1.7, through `mon.nasm`'s stubs: `mon_build`'s text, `con_key` with a wait, without, and with no key, `scr_back` back, forward, and past either end after 40 rows, and `fs_complete` on a line, plainly and through the word window, as a C stub calls it. |

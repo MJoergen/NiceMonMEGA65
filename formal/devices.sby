@@ -1,10 +1,14 @@
 # The devices of nice_cpu/hdl/src, src/devices.vhd (formal_devices.vhd),
 # with the real devices, whose own proofs are in nice_cpu/hdl/formal, but
 # for the FPU, which is fpu_free.vhd, a free FPU with the port that its
-# proof gives it.
+# proof gives it, and the sound, whose synthesizer and sample player take
+# their own formal stand-ins and FIFOs of 4, and the player a clock of
+# 1 MHz (src/devices.vhd).
 # "prove" proves the assertions for every cycle by k-induction, and
 # "cover" reaches each cover statement. The depths are in cycles: 4 is the
-# k of the induction, and 16 is how far "cover" looks for each statement.
+# k of the induction, and 40 is how far "cover" looks for each statement:
+# the player's own covers of a held write take a rate, four samples that
+# fill its FIFO, a fifth, and a sample, 20 cycles at 1 MHz and 48000 Hz.
 # "prove_sd" and "cover_sd" are "prove" and "cover" with the SD card
 # controller, G_SD_SLOTS=2, in the boards' configuration, without
 # G_SD_HOLD_ACK, where it acknowledges in the cycle after a request and
@@ -20,21 +24,21 @@ cover_sd
 prove: mode prove
 prove: depth 4
 cover: mode cover
-cover: depth 16
+cover: depth 40
 prove_sd: mode prove
 prove_sd: depth 4
 cover_sd: mode cover
-cover_sd: depth 16
+cover_sd: depth 40
 
 [engines]
 smtbmc yices
 
 [script]
 plugin -i ghdl
-prove: ghdl --std=08 -fpsl nice_pkg.vhd trace_pkg.vhd pipe_pkg.vhd mpu.vhd perf.vhd tod.vhd fetch_stats.vhd sd_regs.vhd net_regs.vhd eth_regs.vhd sd_spi_byte.vhd sd_spi.vhd sd.vhd bus_pkg.vhd fpu_free.vhd devices.vhd formal_devices.vhd -e formal_devices
-cover: ghdl --std=08 -fpsl nice_pkg.vhd trace_pkg.vhd pipe_pkg.vhd mpu.vhd perf.vhd tod.vhd fetch_stats.vhd sd_regs.vhd net_regs.vhd eth_regs.vhd sd_spi_byte.vhd sd_spi.vhd sd.vhd bus_pkg.vhd fpu_free.vhd devices.vhd formal_devices.vhd -e formal_devices
-prove_sd: ghdl --std=08 -fpsl -gG_SD_SLOTS=2 nice_pkg.vhd trace_pkg.vhd pipe_pkg.vhd mpu.vhd perf.vhd tod.vhd fetch_stats.vhd sd_regs.vhd net_regs.vhd eth_regs.vhd sd_spi_byte.vhd sd_spi.vhd sd.vhd bus_pkg.vhd fpu_free.vhd devices.vhd formal_devices.vhd -e formal_devices
-cover_sd: ghdl --std=08 -fpsl -gG_SD_SLOTS=2 nice_pkg.vhd trace_pkg.vhd pipe_pkg.vhd mpu.vhd perf.vhd tod.vhd fetch_stats.vhd sd_regs.vhd net_regs.vhd eth_regs.vhd sd_spi_byte.vhd sd_spi.vhd sd.vhd bus_pkg.vhd fpu_free.vhd devices.vhd formal_devices.vhd -e formal_devices
+prove: ghdl --std=08 -fpsl nice_pkg.vhd trace_pkg.vhd pipe_pkg.vhd mpu.vhd perf.vhd tod.vhd fetch_stats.vhd sd_regs.vhd net_regs.vhd eth_regs.vhd sd_spi_byte.vhd sd_spi.vhd sd.vhd bus_pkg.vhd fpu_free.vhd opm_tables_pkg.vhd opm_engine.vhd opm.vhd pcm.vhd snd_mix.vhd devices.vhd formal_devices.vhd -e formal_devices
+cover: ghdl --std=08 -fpsl nice_pkg.vhd trace_pkg.vhd pipe_pkg.vhd mpu.vhd perf.vhd tod.vhd fetch_stats.vhd sd_regs.vhd net_regs.vhd eth_regs.vhd sd_spi_byte.vhd sd_spi.vhd sd.vhd bus_pkg.vhd fpu_free.vhd opm_tables_pkg.vhd opm_engine.vhd opm.vhd pcm.vhd snd_mix.vhd devices.vhd formal_devices.vhd -e formal_devices
+prove_sd: ghdl --std=08 -fpsl -gG_SD_SLOTS=2 nice_pkg.vhd trace_pkg.vhd pipe_pkg.vhd mpu.vhd perf.vhd tod.vhd fetch_stats.vhd sd_regs.vhd net_regs.vhd eth_regs.vhd sd_spi_byte.vhd sd_spi.vhd sd.vhd bus_pkg.vhd fpu_free.vhd opm_tables_pkg.vhd opm_engine.vhd opm.vhd pcm.vhd snd_mix.vhd devices.vhd formal_devices.vhd -e formal_devices
+cover_sd: ghdl --std=08 -fpsl -gG_SD_SLOTS=2 nice_pkg.vhd trace_pkg.vhd pipe_pkg.vhd mpu.vhd perf.vhd tod.vhd fetch_stats.vhd sd_regs.vhd net_regs.vhd eth_regs.vhd sd_spi_byte.vhd sd_spi.vhd sd.vhd bus_pkg.vhd fpu_free.vhd opm_tables_pkg.vhd opm_engine.vhd opm.vhd pcm.vhd snd_mix.vhd devices.vhd formal_devices.vhd -e formal_devices
 prep -top formal_devices
 
 [files]
@@ -53,5 +57,10 @@ prep -top formal_devices
 ../src/sd/sd.vhd
 ../src/bus_pkg.vhd
 fpu_free.vhd
+../nice_cpu/hdl/src/opm_tables_pkg.vhd
+../nice_cpu/hdl/src/opm_engine.vhd
+../nice_cpu/hdl/src/opm.vhd
+../nice_cpu/hdl/src/pcm.vhd
+../src/snd/snd_mix.vhd
 ../src/devices.vhd
 formal_devices.vhd

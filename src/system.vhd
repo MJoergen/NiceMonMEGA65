@@ -42,6 +42,10 @@
 -- released while it is 1 (src/i2c.vhd). The master registers them, and
 -- the pins' levels, i2c_scl_i and i2c_sda_i, the first register of each
 -- in the I/O tile.
+-- A board with sound sets G_SOUND, 1 for the synthesizer alone or 2 with
+-- the sample player too, and its top level plays snd_left_o and
+-- snd_right_o, the two mixed and held at each sample (snd/snd_mix.vhd),
+-- in the system clock domain (snd/snd_pdm.vhd, snd/snd_i2s.vhd).
 --
 -- With a ROM the core boots from it at reset; without one it waits, held,
 -- for a host on the debug link (nicemon.vhd).
@@ -110,7 +114,9 @@ entity system is
       G_SD_DETECT     : std_logic_vector(1 downto 0) := "11";
       G_SD_POWER      : boolean                      := false;
       -- The board's I2C bus, with the master at 0xFFFFFF97-9D (nicemon.vhd)
-      G_I2C           : boolean                      := false
+      G_I2C           : boolean                      := false;
+      -- The sound at 0xFFFFFF08-0F, 0 for none (nicemon.vhd)
+      G_SOUND         : natural range 0 to 2         := 0
    );
    port (
       clk_i        : in  std_logic;
@@ -158,6 +164,11 @@ entity system is
       i2c_sda_o    : out std_logic;
       i2c_scl_i    : in  std_logic                    := '1';
       i2c_sda_i    : in  std_logic                    := '1';
+
+      -- The sound's samples with G_SOUND, mixed, signed, valid in every
+      -- cycle, in the system clock domain; 0 without G_SOUND
+      snd_left_o   : out std_logic_vector(15 downto 0);
+      snd_right_o  : out std_logic_vector(15 downto 0);
 
       -- The video, in the VGA clock domain
       vga_clk_i    : in  std_logic;
@@ -293,7 +304,8 @@ begin
          G_SD_SLOTS         => G_SD_SLOTS,
          G_SD_DETECT        => G_SD_DETECT,
          G_SD_POWER         => G_SD_POWER,
-         G_I2C              => G_I2C
+         G_I2C              => G_I2C,
+         G_SOUND            => G_SOUND
       )
       port map (
          clk_i          => clk_i,
@@ -370,7 +382,9 @@ begin
          i2c_scl_o      => i2c_scl_o,
          i2c_sda_o      => i2c_sda_o,
          i2c_scl_i      => i2c_scl_i,
-         i2c_sda_i      => i2c_sda_i
+         i2c_sda_i      => i2c_sda_i,
+         snd_left_o     => snd_left_o,
+         snd_right_o    => snd_right_o
       ); -- i_nicemon
 
 

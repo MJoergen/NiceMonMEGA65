@@ -31,6 +31,8 @@
 #             tb_dbg_decode the decode of the debugger's row 30, against
 #                         nicedis on the cases of gen_decode.py.
 #             tb_board_io the Nexys4DDR's display and RGB LED drivers.
+#             tb_snd      the sound's mixer, the 1-bit modulator of the R3
+#                         and the Nexys4DDR, and the R6's I2S driver.
 #             tb_rmii_rx  the RMII receiver of the Ethernet PHY.
 #             tb_rx_fcs   the check of a frame's frame check sequence.
 #             tb_eth_rx_fifo  the FIFO of received frames, between the clocks.
@@ -87,25 +89,25 @@ include ../core.mk
 NICE_SIM = $(NICE_DIR)/hdl/sim/wb_mem.vhd $(NICE_DIR)/hdl/sim/eth_sim.vhd
 
 SRC_SOURCES  = ../src/uart_serdes.vhd ../src/rx_fifo.vhd ../src/ram.vhd ../src/rom.vhd \
-               ../src/uart_pkg.vhd ../src/bus_pkg.vhd ../src/i2c.vhd ../src/board_io.vhd ../src/scr_regs.vhd ../src/sd/sd_spi_byte.vhd ../src/sd/sd_spi.vhd ../src/sd/sd.vhd ../src/devices.vhd ../src/mem.vhd ../src/nicemon.vhd \
+               ../src/uart_pkg.vhd ../src/bus_pkg.vhd ../src/i2c.vhd ../src/board_io.vhd ../src/scr_regs.vhd ../src/sd/sd_spi_byte.vhd ../src/sd/sd_spi.vhd ../src/sd/sd.vhd ../src/snd/snd_mix.vhd ../src/snd/snd_pdm.vhd ../src/snd/snd_i2s.vhd ../src/devices.vhd ../src/mem.vhd ../src/nicemon.vhd \
                ../src/kbd_m65.vhd ../src/kbd_m65_ascii.vhd ../src/kbd_ps2.vhd ../src/kbd_ps2_ascii.vhd ../src/seg7.vhd ../src/rgb_pwm.vhd \
                ../src/kbd_m65_toggle.vhd ../src/kbd_ps2_toggle.vhd ../src/dbg/dbg_host.vhd ../src/dbg/dbg_decode.vhd ../src/dbg/dbg_set.vhd ../src/dbg/dbg.vhd \
                ../src/video/video_pkg.vhd ../src/video/font_pkg.vhd ../src/video/pix.vhd ../src/video/scr_ram.vhd ../src/video/font_ram.vhd ../src/video/font_rom.vhd ../src/video/font.vhd ../src/video/text.vhd \
                ../src/eth/eth_pkg.vhd ../src/eth/rmii_rx.vhd ../src/eth/rx_fcs.vhd ../src/eth/eth_ram.vhd ../src/eth/eth_rx_fifo.vhd \
                ../src/eth/eth_arp.vhd ../src/eth/eth_icmp.vhd ../src/eth/eth_tcp_rx.vhd ../src/eth/eth_tcp_tx.vhd ../src/eth/eth_tcp_timer.vhd ../src/eth/eth_tcp_buf.vhd ../src/eth/eth_tcp_pick.vhd ../src/eth/eth_tcp.vhd ../src/eth/eth_frames.vhd ../src/eth/eth_tx_fifo.vhd ../src/eth/eth_arb.vhd ../src/eth/rmii_tx.vhd ../src/eth/eth.vhd \
                ../src/system.vhd
-SOURCES      = $(SRC_SOURCES) text_synth.vhd sd_card_model.vhd i2c_chip_model.vhd ps2_kbd_model.vhd tb_hello.vhd tb_nicemon.vhd tb_kbd.vhd tb_ps2.vhd tb_ps2_nicemon.vhd tb_text.vhd tb_dbg.vhd tb_dbg_host.vhd tb_dbg_decode.vhd tb_board_io.vhd tb_rmii_rx.vhd tb_rx_fcs.vhd tb_eth_rx_fifo.vhd \
+SOURCES      = $(SRC_SOURCES) text_synth.vhd sd_card_model.vhd i2c_chip_model.vhd ps2_kbd_model.vhd tb_hello.vhd tb_nicemon.vhd tb_kbd.vhd tb_ps2.vhd tb_ps2_nicemon.vhd tb_text.vhd tb_dbg.vhd tb_dbg_host.vhd tb_dbg_decode.vhd tb_board_io.vhd tb_snd.vhd tb_rmii_rx.vhd tb_rx_fcs.vhd tb_eth_rx_fifo.vhd \
                tb_eth_tx_fifo.vhd tb_rmii_tx.vhd tb_eth.vhd tb_eth_tcp.vhd tb_sd.vhd tb_i2c.vhd tb_basload.vhd
 
-.PHONY: test cosim check-steps check-fmt check-font analyze synth clean tb_hello tb_nicemon tb_kbd tb_ps2 tb_ps2_nicemon tb_text tb_dbg tb_dbg_host tb_dbg_decode tb_board_io tb_rmii_rx tb_rx_fcs tb_eth_rx_fifo tb_eth_tx_fifo tb_rmii_tx tb_eth tb_eth_tcp tb_eth_tcp_random tb_sd tb_i2c tb_basload \
+.PHONY: test cosim check-steps check-fmt check-font analyze synth clean tb_hello tb_nicemon tb_kbd tb_ps2 tb_ps2_nicemon tb_text tb_dbg tb_dbg_host tb_dbg_decode tb_board_io tb_snd tb_rmii_rx tb_rx_fcs tb_eth_rx_fifo tb_eth_tx_fifo tb_rmii_tx tb_eth tb_eth_tcp tb_eth_tcp_random tb_sd tb_i2c tb_basload \
         synth-nicemon synth-nicemon-norom synth-kbd_m65 synth-kbd_m65_ascii synth-kbd_ps2 \
         synth-kbd_ps2_ascii synth-kbd_m65_toggle synth-kbd_ps2_toggle synth-dbg synth-dbg_host synth-dbg_decode synth-dbg_set synth-text \
-        synth-system synth-seg7 synth-rgb_pwm
+        synth-system synth-seg7 synth-rgb_pwm synth-snd_pdm synth-snd_i2s
 
 # Each testbench and each synthesis check is a target of its own, so that
 # "make -j test" runs them side by side. They share the work library of
 # $(BUILD), which "analyze" writes first and they only read.
-test: synth tb_hello tb_nicemon tb_kbd tb_ps2 tb_ps2_nicemon tb_text tb_dbg tb_dbg_host tb_dbg_decode tb_board_io tb_rmii_rx tb_rx_fcs tb_eth_rx_fifo tb_eth_tx_fifo tb_rmii_tx tb_eth tb_eth_tcp tb_eth_tcp_random tb_sd tb_i2c tb_basload check-steps check-fmt check-font
+test: synth tb_hello tb_nicemon tb_kbd tb_ps2 tb_ps2_nicemon tb_text tb_dbg tb_dbg_host tb_dbg_decode tb_board_io tb_snd tb_rmii_rx tb_rx_fcs tb_eth_rx_fifo tb_eth_tx_fifo tb_rmii_tx tb_eth tb_eth_tcp tb_eth_tcp_random tb_sd tb_i2c tb_basload check-steps check-fmt check-font
 
 # The column layout of nice_cpu's NICE assembly; nicefmt.py --write fixes it
 check-fmt:
@@ -231,7 +233,7 @@ tb_dbg_decode: analyze
 	  $(GHDL) --elab-run $(GHDLFLAGS) tb_dbg_decode -gG_FILE=decode.txt > tb_dbg_decode.log 2>&1) && \
 	  echo "PASS tb_dbg_decode" || (echo "FAIL tb_dbg_decode"; cat $(BUILD)/tb_dbg_decode.log; exit 1)
 
-tb_kbd tb_ps2 tb_text tb_board_io tb_rmii_rx tb_rx_fcs tb_eth_rx_fifo tb_eth_tx_fifo tb_rmii_tx tb_eth tb_eth_tcp tb_i2c: analyze
+tb_kbd tb_ps2 tb_text tb_board_io tb_snd tb_rmii_rx tb_rx_fcs tb_eth_rx_fifo tb_eth_tx_fifo tb_rmii_tx tb_eth tb_eth_tcp tb_i2c: analyze
 	@(cd $(BUILD) && $(GHDL) --elab-run $(GHDLFLAGS) $@ > $@.log 2>&1) && \
 	  echo "PASS $@" || (echo "FAIL $@"; cat $(BUILD)/$@.log; exit 1)
 
@@ -247,10 +249,10 @@ tb_eth_tcp_random: analyze
 # without a ROM, and the keyboards, as nice_cpu does for its core, the text
 # display, and system.vhd with the screen of the Nexys4DDR.
 synth: synth-nicemon synth-nicemon-norom synth-kbd_m65 synth-kbd_m65_ascii synth-kbd_ps2 synth-kbd_ps2_ascii \
-       synth-kbd_m65_toggle synth-kbd_ps2_toggle synth-dbg synth-dbg_host synth-dbg_decode synth-dbg_set synth-text synth-system synth-seg7 synth-rgb_pwm
+       synth-kbd_m65_toggle synth-kbd_ps2_toggle synth-dbg synth-dbg_host synth-dbg_decode synth-dbg_set synth-text synth-system synth-seg7 synth-rgb_pwm synth-snd_pdm synth-snd_i2s
 
 synth-nicemon: analyze $(BUILD)/rom.bin
-	@(cd $(BUILD) && $(GHDL) --synth $(GHDLFLAGS) -gG_CLOCK_HZ=50000000 -gG_ROM_FILE=rom.bin -gG_SD_SLOTS=2 nicemon > nicemon_synth.vhd 2> nicemon_synth.log) && \
+	@(cd $(BUILD) && $(GHDL) --synth $(GHDLFLAGS) -gG_CLOCK_HZ=50000000 -gG_ROM_FILE=rom.bin -gG_SD_SLOTS=2 -gG_SOUND=2 nicemon > nicemon_synth.vhd 2> nicemon_synth.log) && \
 	  echo "PASS synth nicemon" || (echo "FAIL synth nicemon"; cat $(BUILD)/nicemon_synth.log; exit 1)
 
 synth-nicemon-norom: analyze
@@ -265,9 +267,9 @@ synth-seg7: analyze
 	@(cd $(BUILD) && $(GHDL) --synth $(GHDLFLAGS) -gG_CLOCK_HZ=90000000 seg7 > seg7_synth.vhd 2> seg7_synth.log) && \
 	  echo "PASS synth seg7" || (echo "FAIL synth seg7"; cat $(BUILD)/seg7_synth.log; exit 1)
 
-synth-rgb_pwm: analyze
-	@(cd $(BUILD) && $(GHDL) --synth $(GHDLFLAGS) rgb_pwm > rgb_pwm_synth.vhd 2> rgb_pwm_synth.log) && \
-	  echo "PASS synth rgb_pwm" || (echo "FAIL synth rgb_pwm"; cat $(BUILD)/rgb_pwm_synth.log; exit 1)
+synth-rgb_pwm synth-snd_pdm synth-snd_i2s: synth-%: analyze
+	@(cd $(BUILD) && $(GHDL) --synth $(GHDLFLAGS) $* > $*_synth.vhd 2> $*_synth.log) && \
+	  echo "PASS synth $*" || (echo "FAIL synth $*"; cat $(BUILD)/$*_synth.log; exit 1)
 
 synth-kbd_ps2_ascii synth-kbd_ps2_toggle synth-dbg synth-dbg_host synth-dbg_decode synth-dbg_set: synth-%: analyze
 	@(cd $(BUILD) && $(GHDL) --synth $(GHDLFLAGS) $* > $*_synth.vhd 2> $*_synth.log) && \

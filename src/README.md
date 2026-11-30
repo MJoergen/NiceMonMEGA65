@@ -25,7 +25,10 @@ header of `nicemon.vhd` is the address map, and
   bus and one for the data bus, which has the byte windows of [nice_cpu's
   DEVICES.md §9](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#9-byte-windows), with byte enables on the RAM.
 - **DEVICES** ([devices.vhd](devices.vhd)) are nice_cpu's: the math unit, the performance counters, the clock of the time of
-  day, the fetch statistics, the floating-point unit (FPU), the SD card
+  day, the fetch statistics, the floating-point unit (FPU), the sound,
+  an FM synthesizer and a sample player, whose sum
+  ([snd/snd_mix.vhd](snd/snd_mix.vhd)) goes to the board's audio
+  outputs, the SD card
   controller ([sd/sd.vhd](sd/sd.vhd)), whose pins go to the board's
   slots, the network station's registers, which hold the Ethernet
   station's addresses and its counts of frames, and the port for

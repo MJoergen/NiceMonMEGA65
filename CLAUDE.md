@@ -63,7 +63,7 @@ header is the authoritative address map.
 ## Commands
 
     make                  # lists the targets
-    make -j test          # GHDL: synth checks, tb_hello, tb_nicemon, tb_kbd, tb_ps2, tb_ps2_nicemon, tb_text, tb_dbg, tb_dbg_host, tb_dbg_decode, tb_board_io, tb_rmii_rx, tb_rx_fcs, tb_eth_rx_fifo, tb_eth_tx_fifo, tb_rmii_tx, tb_eth, tb_eth_tcp, tb_eth_tcp_random, tb_sd, tb_i2c, tb_basload, check-steps, check-font, check-fmt (NICE=multi for the multi-cycle core); then the demo, the monitor, and BASIC in niceemu
+    make -j test          # GHDL: synth checks, tb_hello, tb_nicemon, tb_kbd, tb_ps2, tb_ps2_nicemon, tb_text, tb_dbg, tb_dbg_host, tb_dbg_decode, tb_board_io, tb_snd, tb_rmii_rx, tb_rx_fcs, tb_eth_rx_fifo, tb_eth_tx_fifo, tb_rmii_tx, tb_eth, tb_eth_tcp, tb_eth_tcp_random, tb_sd, tb_i2c, tb_basload, check-steps, check-font, check-fmt (NICE=multi for the multi-cycle core); then the demo, the monitor, and BASIC in niceemu
     make -j formal        # SymbiYosys jobs in formal/, each task in a work directory of its own
     make lint             # vsg against doc/CODING_STYLE.md; line-length warnings are tolerated
     make typecheck        # mypy --strict on the Python files that mypy.ini lists
@@ -117,7 +117,12 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `ram.vhd` and `rom.vhd`), the UART (`uart_serdes.vhd`, from cmod-s7),
   which carries the link,
   the core's input FIFO (`rx_fifo.vhd`), nice_cpu's devices at
-  `FFFFFF20`–`7F` and its FPU at `88`–`8F` (`devices.vhd`), the board's
+  `FFFFFF20`–`7F`, its FPU at `88`–`8F`, and its sound at `08`–`0F`,
+  the synthesizer and, but on the Nexys4DDR, the sample player
+  (`devices.vhd`, `G_SOUND`, #176), with their mixer, `snd/snd_mix.vhd`,
+  and the boards' outputs, the 1-bit modulator of the R3's jack and the
+  Nexys4DDR's, `snd/snd_pdm.vhd`, and the R6's DAC over I2S,
+  `snd/snd_i2s.vhd`, the board's
   registers at `FFFFFF90`–`9F` (`board_io.vhd`) and the screen's at
   `FFFFFF80`–`87` (`scr_regs.vhd`), the gate of their read data (`bus_pkg.vhd`), the
   UART's baud rates (`uart_pkg.vhd`, which

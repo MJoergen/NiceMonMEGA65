@@ -41,9 +41,17 @@
 -- The I2C bus of the temperature sensor, an ADT7420 at 0x4B, goes to the
 -- I2C master of system.vhd (src/i2c.vhd), open drain: a pin is low while
 -- the master's output is 0, and released while it is 1 (#105).
+--
+-- The sound is the synthesizer alone, as the sample player's 4 block RAMs
+-- do not fit (G_SOUND = 1, #176). Its left and right channels are summed
+-- to mono, halved, and played on AUD_PWM, the input of the board's
+-- low-pass filter, by a 1-bit modulator (src/snd/snd_pdm.vhd). The pin
+-- is open drain: low for a 0, and released for a 1, which the filter
+-- pulls up. AUD_SD high enables the filter's amplifier.
 
 library ieee;
    use ieee.std_logic_1164.all;
+   use ieee.numeric_std.all;
 
 library unisim;
    use unisim.vcomponents.all;
@@ -109,7 +117,11 @@ entity top is
       -- The I2C bus of the temperature sensor, TMP_SCL and TMP_SDA, open
       -- drain
       i2c_scl_io   : inout std_logic;
-      i2c_sda_io   : inout std_logic
+      i2c_sda_io   : inout std_logic;
+
+      -- The mono audio output, open drain, and its amplifier's enable
+      aud_pwm_o    : out std_logic;
+      aud_sd_o     : out std_logic
    );
 end entity top;
 
@@ -179,6 +191,13 @@ architecture synthesis of top is
    -- The pins' levels
    signal i2c_scl_in : std_logic;
    signal i2c_sda_in : std_logic;
+
+   -- The sound's samples, mixed, their mono sum, halved, and the
+   -- modulator's bit, which releases AUD_PWM while it is 1
+   signal snd_left  : std_logic_vector(15 downto 0);
+   signal snd_right : std_logic_vector(15 downto 0);
+   signal snd_mono  : std_logic_vector(15 downto 0) := (others => '0');
+   signal snd_bit   : std_logic;
 
 begin
 
@@ -306,7 +325,8 @@ begin
          G_SD_SLOTS      => 1,
          G_SD_POWER      => true,
          G_ETH_MAC       => X"024E4943450A",
-         G_I2C           => true
+         G_I2C           => true,
+         G_SOUND         => 1
       )
       port map (
          clk_i        => clk,
@@ -341,6 +361,8 @@ begin
          i2c_sda_o    => i2c_sda,
          i2c_scl_i    => i2c_scl_in,
          i2c_sda_i    => i2c_sda_in,
+         snd_left_o   => snd_left,
+         snd_right_o  => snd_right,
          vga_clk_i    => vga_clk,
          vga_hs_o     => vga_hs,
          vga_vs_o     => vga_vs,
@@ -349,6 +371,37 @@ begin
          vga_green_o  => vga_green,
          vga_blue_o   => vga_blue
       ); -- i_system
+
+   -- The sound, mono: the sum of the channels, halved
+   p_snd_mono : process (clk)
+      variable sum_v : signed(16 downto 0);
+   begin
+      if rising_edge(clk) then
+         sum_v    := resize(signed(snd_left), 17) + resize(signed(snd_right), 17);
+         snd_mono <= std_logic_vector(sum_v(16 downto 1));
+      end if;
+   end process p_snd_mono;
+
+   i_snd_pdm : entity work.snd_pdm
+      port map (
+         clk_i   => clk,
+         left_i  => snd_mono,
+         right_i => snd_mono,
+         left_o  => snd_bit,
+         right_o => open
+      ); -- i_snd_pdm
+
+   -- Open drain, as the I2C pins below; OBUFT is a Xilinx primitive.
+-- vsg_off
+   i_aud_obuft : OBUFT
+      port map (
+         I => '0',
+         T => snd_bit,
+         O => aud_pwm_o
+      ); -- i_aud_obuft
+-- vsg_on
+
+   aud_sd_o <= '1';
 
    sd_clk_o  <= sd_clk(0);
    sd_cmd_o  <= sd_cmd(0);

@@ -64,7 +64,16 @@ entity top is
       -- The I2C bus of the real-time clock (src/system.vhd), FPGA_SCL and
       -- FPGA_SDA, open drain
       i2c_scl_io     : inout std_logic;
-      i2c_sda_io     : inout std_logic
+      i2c_sda_io     : inout std_logic;
+
+      -- The audio DAC (U37 = AK4432VT), over I2S (mega65.vhd), and its
+      -- I2CFIL, low
+      audio_mclk_o   : out std_logic;
+      audio_bick_o   : out std_logic;
+      audio_sdti_o   : out std_logic;
+      audio_lrclk_o  : out std_logic;
+      audio_pdn_n_o  : out std_logic;
+      audio_i2cfil_o : out std_logic
    );
 end entity top;
 
@@ -113,11 +122,19 @@ begin
          sd_cd_n_i      => sd_cd_n_i,
          sd_wp_i        => sd_wp_i,
          i2c_scl_io     => i2c_scl_io,
-         i2c_sda_io     => i2c_sda_io
+         i2c_sda_io     => i2c_sda_io,
+         pwm_l_o        => open,
+         pwm_r_o        => open,
+         audio_mclk_o   => audio_mclk_o,
+         audio_bick_o   => audio_bick_o,
+         audio_sdti_o   => audio_sdti_o,
+         audio_lrclk_o  => audio_lrclk_o,
+         audio_pdn_n_o  => audio_pdn_n_o
       ); -- i_mega65
 
    vdac_psave_n_o <= '1';  -- Power on
    hdmi_hiz_en_o  <= '0';  -- The HDMI outputs are 50 ohm terminated
    hdmi_ls_oe_n_o <= '0';  -- Enable the HDMI level shifter
+   audio_i2cfil_o <= '0';  -- The DAC's I2C filter, as MiSTer2MEGA65 sets it
 
 end architecture synthesis;

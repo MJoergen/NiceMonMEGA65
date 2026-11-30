@@ -75,6 +75,16 @@ set_property -dict {PACKAGE_PIN AA5  IOSTANDARD TMDS_33}  [get_ports {tmds_data_
 set_property -dict {PACKAGE_PIN M15  IOSTANDARD LVCMOS33} [get_ports {hdmi_ct_hpd_o}];          # CT_HPD
 set_property -dict {PACKAGE_PIN AB8  IOSTANDARD LVCMOS33} [get_ports {hdmi_ls_oe_o}];           # LS_OE
 
+## The sound (mega65.vhd): the jack's channels, through their RC filters,
+## from the 1-bit modulator's registers in the I/O tiles, and the shutdown
+## of the SSM2518, a speaker's amplifier, which stays low
+## (M2M/MEGA65-R3.xdc).
+set_property -dict {PACKAGE_PIN L6   IOSTANDARD LVCMOS33} [get_ports {pwm_l_o}];                # PWM_L
+set_property -dict {PACKAGE_PIN F4   IOSTANDARD LVCMOS33} [get_ports {pwm_r_o}];                # PWM_R
+set_property -dict {PACKAGE_PIN F18  IOSTANDARD LVCMOS33} [get_ports {audio_pdn_n_o}];          # nSD_AUDIO
+set_property IOB TRUE [get_ports {pwm_l_o pwm_r_o}]
+set_false_path -to [get_ports {pwm_l_o pwm_r_o audio_pdn_n_o}]
+
 ## The bitstream's UserID, "M65" and the board revision, which the header of
 ## top.bit shows, and from which tools/lib/jtag.py tells the R3's
 ## bitstream from the R6's, as both are for the same part (#125).

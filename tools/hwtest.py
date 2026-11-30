@@ -81,6 +81,15 @@ Checks, in this order:
       sim/fpusum.nasm, paused three times and stepped to the top of its
       loop, holds the sum of its series each time, with the bits of
       Python's floats. A hold keeps the FPU's values (issue #136)
+    - the sound at 0xFFFFFF08-0F (doc/SYSTEM.md, The sound): with the
+      core held, the synthesizer's status reads 0x2151 and an empty FIFO,
+      and empties it again after a write; on the MEGA65 the sample
+      player's rate takes 1000 for 1 and 48000 for more, its FIFO
+      counts the samples written while it is stopped, an empty FIFO
+      sets the underrun flag at a rate, a write of its status clears the
+      flag, and a write with bit 31 resets the player; on the Nexys4DDR
+      the player's words read 0 (issue #176). The sound cannot be heard
+      here: a listener checks it with a program
     - the memory is cleared
     - 0xFFFFFF9E reads the RAM's words, and the top word of the RAM holds
       a word, apart from the word of a RAM half the size
@@ -1416,6 +1425,76 @@ def test_fpu(link: Link, prog: str, at: dict[str, int]) -> None:
     status = rd(link, FPU_STATUS)
     check("fpu: CLEAR 1 by the link after the hold",
           ok and status == FPU_EMPTY, f"{status:08X}")
+
+
+# The sound of nice_cpu's DEVICES.md section 12: the synthesizer's two
+# words and the sample player's three, the status of an empty
+# synthesizer, and that of an empty player of 4096 samples, its underrun
+# flag, and its reset, bit 31 of a write of the status
+OPM_WRITE = 0xFFFFFF08
+OPM_STATUS = 0xFFFFFF09
+PCM_DATA = 0xFFFFFF0A
+PCM_RATE = 0xFFFFFF0B
+PCM_STATUS = 0xFFFFFF0C
+OPM_EMPTY = 0x21510000
+PCM_EMPTY = 0x10000000
+PCM_UNDERRUN = 0x8000
+SND_RESET = 0x80000000
+
+
+def test_sound(link: Link, board: str) -> None:
+    """The sound at 0xFFFFFF08-0F (doc/SYSTEM.md, The sound), with the
+    core held, as it runs while it is held. The synthesizer's status
+    reads 0x2151 and an empty FIFO, and a write, a key off of channel 0,
+    which is silent, has left the FIFO a sample later. The MEGA65 has the
+    sample player: its rate takes 1000 for 1 and 48000 for more, its FIFO
+    keeps the samples written while it is stopped, an empty FIFO at a
+    rate sets the underrun flag, a write of the status clears it, and a
+    write with bit 31 empties the FIFO and stops the player. The
+    Nexys4DDR has none, and its words read 0 there. Last, both are reset,
+    so the sound is silent. What the board plays is not checked here."""
+    link.control(HOLD | RAM)
+    ok = wr(link, OPM_STATUS, SND_RESET) and wr(link, PCM_STATUS, SND_RESET)
+    status = rd(link, OPM_STATUS)
+    check("sound: the synthesizer's status, 0x2151 and empty",
+          ok and status == OPM_EMPTY, f"{status:08X}")
+    ok = wr(link, OPM_WRITE, 0x0800)
+    time.sleep(0.01)
+    status = rd(link, OPM_STATUS)
+    check("sound: a sample takes the write from the FIFO",
+          ok and status == OPM_EMPTY, f"{status:08X}")
+    if board == "nexys4ddr":
+        ok = wr(link, PCM_RATE, 8000) and wr(link, PCM_DATA, 0x12345678)
+        got = [rd(link, a) for a in (PCM_DATA, PCM_RATE, PCM_STATUS)]
+        check("sound: no sample player, its words read 0",
+              ok and got == [0, 0, 0], " ".join(f"{g:08X}" for g in got))
+        return
+    status = rd(link, PCM_STATUS)
+    rate = rd(link, PCM_RATE)
+    check("sound: the player empty and stopped",
+          status == PCM_EMPTY and rate == 0, f"{status:08X} {rate}")
+    ok = wr(link, PCM_RATE, 1)
+    low = rd(link, PCM_RATE)
+    ok = wr(link, PCM_RATE, 50000) and ok
+    high = rd(link, PCM_RATE)
+    check("sound: the rate from 1000 to 48000 Hz",
+          ok and (low, high) == (1000, 48000), f"{low} {high}")
+    time.sleep(0.01)
+    ok = wr(link, PCM_RATE, 0)
+    status = rd(link, PCM_STATUS)
+    check("sound: an empty FIFO underruns",
+          ok and status == PCM_EMPTY | PCM_UNDERRUN, f"{status:08X}")
+    ok = wr(link, PCM_STATUS, 0)
+    for word in (0x7FFF8000, 0x00010001, 0xFFFFFFFF):
+        ok = wr(link, PCM_DATA, word) and ok
+    status = rd(link, PCM_STATUS)
+    check("sound: a stopped player keeps 3 samples, the flag cleared",
+          ok and status == PCM_EMPTY | 3, f"{status:08X}")
+    ok = wr(link, PCM_STATUS, SND_RESET)
+    status = rd(link, PCM_STATUS)
+    check("sound: bit 31 of the status resets the player",
+          ok and status == PCM_EMPTY and rd(link, PCM_RATE) == 0,
+          f"{status:08X}")
 
 
 def test_counters_stop(link: Link) -> None:
@@ -3381,6 +3460,7 @@ def main() -> None:
                 test_watch(link, brk, brk_at)
                 test_write_regs(link, *step_at)
                 test_fpu(link, *fpusum)
+                test_sound(link, board)
                 test_clear(link)
                 test_ram_size(link, board)
                 test_baud(link, uart, args.baud)
