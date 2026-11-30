@@ -1417,8 +1417,11 @@ build, the R6 bitstream, and at 90 MHz in a Nexys4DDR build, here, built
 with Vivado. nice_cpu shows the badges, and this repository is the proof.
 `make bump TAG=V1.0`, which runs `tools/bump.py`, checks that the tree is
 clean and on `main`, moves the `nice_cpu` submodule to the tag, builds
-`niceemu`, runs `make test`, and builds the R6 bitstream and then the
-Nexys4DDR's. The R6 is built with `FLOW=timing`, as its Makefile has it,
+`niceemu`, runs `make test`, and builds the R6 and Nexys4DDR bitstreams
+at once, each with its output in `build/logs/r6.log` or
+`build/logs/nexys4ddr.log`. A Vivado crash, as the Nexys4DDR's build
+has now and then, is built once more, and a failed build ends the
+other. The R6 is built with `FLOW=timing`, as its Makefile has it,
 for it misses 100 MHz with Vivado's default directives since nice_cpu
 V2.0. The Nexys4DDR is built with the default directives, and if it
 misses timing, again with `FLOW=timing`. A badge of `FLOW=timing` says

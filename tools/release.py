@@ -20,8 +20,10 @@ submodule is at that tag, and that CI passed for the commit. It then
 builds the examples, the monitor and the demo of demo/ with the tag in
 the monitor's banner and the demo's title bar, and the bitstreams of the
 R6, the R3, and the Nexys4DDR, with the monitor in the ROM and from nothing,
-each with FLOW=timing alone, as their Makefiles have it. Each must meet
-timing. It makes the core files of the R3 and the R6, with the tag as
+each with FLOW=timing alone, as their Makefiles have it. The three build
+at once, each with its output in build/logs/BOARD.log, and a Vivado
+crash is built once more. Each must meet timing, and a board that fails
+or misses timing ends the others' builds. It makes the core files of the R3 and the R6, with the tag as
 their version, which MEGAFLASH shows. Last it runs make hwtest on the R6
 bitstream, or on the R3's with --board r3, so that MEGA65 must be on PORT, and with --eth IP its Ethernet port on this computer's network. It copies the bitstreams, the core files, BASIC's image for a card,
 BASIC-V1.0.ROM, the demo, demo.bin, the weather display, weather.bin, a zip of the examples, and
@@ -50,8 +52,8 @@ import subprocess
 import sys
 
 import basic_rom
-from bump import (TAG, VERIFIED, Failed, Record, badge, read_reports, run, check_tree,
-                  tag_commit)
+from bump import (TAG, VERIFIED, Failed, Record, badge, parallel, read_reports, retried,
+                  run, run_logged, check_tree, tag_commit)
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STAGE = os.path.join(REPO, "build", "release")
@@ -171,12 +173,16 @@ def check_ci(commit: str) -> None:
 
 def build(board: str) -> Record:
     """The board's bitstream, from nothing and with the monitor in the
-    ROM; returns the reports, which must meet timing."""
-    run(["make", "-C", os.path.join("synth", board), "clean"])
-    run(["make", board, "NICE=pipeline", "FLOW=" + FLOW, "ROM=" + ROM])
+    ROM, its output in build/logs/BOARD.log, and once more if Vivado
+    crashed; returns the reports, which must meet timing."""
+    def once(board: str) -> None:
+        run_logged(["make", "-C", os.path.join("synth", board), "clean"], board)
+        run_logged(["make", board, "NICE=pipeline", "FLOW=" + FLOW, "ROM=" + ROM], board)
+    retried(board, once)
     r = read_reports(os.path.join(REPO, "synth", board, "build"), FLOW)
     if not met(r):
-        raise Failed("%s misses timing (WNS %.3f ns with FLOW=%s)" % (board, r["wns_ns"], FLOW))
+        raise Failed("%s misses timing (WNS %.3f ns with FLOW=%s); see synth/%s/build/timing.rpt"
+                     % (board, r["wns_ns"], FLOW, board))
     return r
 
 
@@ -266,9 +272,8 @@ def stage(tag: str) -> tuple[Record, str, dict[str, Record], str]:
     run(["make", "rom", "VERSION=" + tag])
     check_basic(tag)
     run(["make", "-C", "demo", "VERSION=" + tag])
-    results: dict[str, Record] = {}
-    for board, _ in BOARDS:
-        results[board] = build(board)
+    # The three at once, as they share nothing (#175)
+    results = parallel([board for board, _ in BOARDS], build)
     # The same options as the build, or make would build the bitstream again
     for board in COR_BOARDS:
         run(["make", "-C", os.path.join("synth", board), "cor", "NICE=pipeline",

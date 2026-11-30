@@ -17,7 +17,9 @@ makes the three files they read at the top level of the repository:
 
 In this order it checks that the tree is clean, is on main, and that the tag
 exists, checks out the tag in nice_cpu, builds niceemu, runs make test, and
-builds each board's bitstream, the R6 first. The Nexys4DDR is built with
+builds the boards' bitstreams at once, each with its output in
+build/logs/TARGET.log (#175); a Vivado crash is built once more, and a
+failure of one board ends the other's build. The Nexys4DDR is built with
 Vivado's default directives, and if that misses timing, again with
 FLOW=timing, the weaker claim. The R6 is built with FLOW=timing alone,
 as its Makefile has it, for the core misses 100 MHz in the default flow
@@ -53,9 +55,12 @@ import datetime
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
-from typing import Any
+import threading
+import time
+from typing import Any, Callable, TypeVar
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NICE = os.path.join(REPO, "nice_cpu")
@@ -93,12 +98,134 @@ class Failed(Exception):
     """A step that gives no result, as against a design that misses timing."""
 
 
+class Crashed(Failed):
+    """A Vivado build that died on its own, such as by a segfault (the
+    Nexys4DDR's, now and then), which a second try usually passes."""
+
+
+class Stopped(Failed):
+    """A build that was ended because another board's failed."""
+
+
+# The logs of the boards' builds, one for each board, as the outputs of
+# Vivado runs at once cannot be read interleaved (#175)
+LOGS = os.path.join(REPO, "build", "logs")
+
+# What Vivado's output has when it crashed rather than failed
+CRASH = re.compile(r"Abnormal program termination|Segmentation fault|hs_err_pid")
+
+T = TypeVar("T")
+
+# The builds that run, so that a failure of one ends the others
+_procs: set[subprocess.Popen[bytes]] = set()
+_lock = threading.Lock()
+_stop = threading.Event()
+
+
 def run(cmd: list[str], cwd: str = REPO, capture: bool = False) -> str:
     print("+ " + " ".join(cmd), flush=True)
     p = subprocess.run(cmd, cwd=cwd, text=True, stdout=subprocess.PIPE if capture else None)
     if p.returncode != 0:
         raise Failed("%s failed with status %d" % (" ".join(cmd), p.returncode))
     return p.stdout.strip() if capture else ""
+
+
+def log_of(target: str) -> str:
+    return os.path.join(LOGS, target + ".log")
+
+
+def run_logged(cmd: list[str], target: str) -> None:
+    """Runs cmd with its output appended to the board's log. Raises Crashed
+    when Vivado crashed, Stopped when another board's failure ended it,
+    and Failed for any other failure."""
+    log = log_of(target)
+    with open(log, "ab") as f:
+        f.write(("+ " + " ".join(cmd) + "\n").encode())
+        f.flush()
+        start = f.tell()
+        with _lock:
+            if _stop.is_set():
+                raise Stopped("%s stopped" % target)
+            # A session of its own, so that a stop ends make and Vivado
+            p = subprocess.Popen(cmd, cwd=REPO, stdout=f, stderr=subprocess.STDOUT,
+                                 start_new_session=True)
+            _procs.add(p)
+        status = p.wait()
+        with _lock:
+            _procs.discard(p)
+    if status == 0:
+        return
+    if _stop.is_set():
+        raise Stopped("%s stopped" % target)
+    with open(log, "rb") as f:
+        f.seek(start)
+        out = f.read().decode(errors="replace")
+    what = "%s failed with status %d; see %s" % (" ".join(cmd), status, os.path.relpath(log, REPO))
+    if CRASH.search(out):
+        raise Crashed("Vivado crashed: " + what)
+    raise Failed(what)
+
+
+def stop_all() -> None:
+    """Ends every build that runs, and every one that would start."""
+    with _lock:
+        _stop.set()
+        for p in _procs:
+            try:
+                os.killpg(p.pid, signal.SIGTERM)
+            except OSError:
+                pass
+
+
+def retried(target: str, job: Callable[[str], T]) -> T:
+    """job(target), and once more if Vivado crashed in it."""
+    try:
+        return job(target)
+    except Crashed as e:
+        print("%s: %s; building it again" % (target, e), flush=True)
+        return job(target)
+
+
+def parallel(targets: list[str], job: Callable[[str], T]) -> dict[str, T]:
+    """Runs job for each board at once, each in a thread, with its output
+    in build/logs/TARGET.log, through run_logged. Returns the results by
+    board. A failure of one board ends the others, and raises
+    Failed, which names the board and its log."""
+    os.makedirs(LOGS, exist_ok=True)
+    for target in targets:
+        open(log_of(target), "w").close()
+    _stop.clear()
+    results: dict[str, T] = {}
+    errors: dict[str, BaseException] = {}
+    began = time.monotonic()
+
+    def one(target: str) -> None:
+        try:
+            results[target] = job(target)
+            print("+ %s done after %.0f min" % (target, (time.monotonic() - began) / 60),
+                  flush=True)
+        except BaseException as e:
+            errors[target] = e
+            stop_all()
+
+    print("+ building %s at once; the logs are in %s"
+          % (", ".join(targets), os.path.relpath(LOGS, REPO)), flush=True)
+    threads = [threading.Thread(target=one, args=(t,), daemon=True) for t in targets]
+    for t in threads:
+        t.start()
+    try:
+        for t in threads:
+            while t.is_alive():
+                t.join(1)
+    except KeyboardInterrupt:
+        stop_all()
+        for t in threads:
+            t.join()
+        raise
+    failed = [t for t in targets if t in errors and not isinstance(errors[t], Stopped)]
+    if failed:
+        raise Failed("; ".join("%s: %s" % (t, errors[t]) for t in failed))
+    return results
 
 
 def read(path: str) -> str | None:
@@ -262,9 +389,11 @@ def checkout_tag(tag: str) -> str:
 
 def build(target: str, flow: str) -> Record:
     """The board's bitstream with the flow and without a ROM, from nothing,
-    so that no old report stays."""
-    run(["make", "-C", os.path.join("synth", target), "clean"])
-    run(["make", target, "FLOW=" + flow, "ROM="])
+    so that no old report stays; a Vivado crash is tried once more."""
+    def once(target: str) -> None:
+        run_logged(["make", "-C", os.path.join("synth", target), "clean"], target)
+        run_logged(["make", target, "FLOW=" + flow, "ROM="], target)
+    retried(target, once)
     return read_reports(os.path.join(REPO, "synth", target, "build"), flow)
 
 
@@ -366,7 +495,10 @@ def main() -> None:
         # What a kept measurement must have been made from: the tag, and the
         # commits of the submodule and of the clean tree
         key = {"tag": tag, "nice_cpu_commit": nice_commit, "repo_commit": repo_commit}
-        results = [measure(board["target"], key) for board in BOARDS]
+        # The boards at once, as they share nothing (#175)
+        k = key
+        built = parallel([board["target"] for board in BOARDS], lambda t: measure(t, k))
+        results = [built[board["target"]] for board in BOARDS]
     except Failed as e:
         if old:
             subprocess.run(["git", "checkout", "--quiet", old], cwd=NICE)

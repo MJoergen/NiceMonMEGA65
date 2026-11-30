@@ -96,7 +96,8 @@ and keep their names.
 
        make bump TAG=V1.0 ARGS=--push
 
-   It builds the R6 and the Nexys4DDR, and writes a badge for each. If
+   It builds the R6 and the Nexys4DDR at once, each with its output in
+   `build/logs/`, and writes a badge for each. If
    a badge is red (timing missed), stop. The red badge is still pushed,
    as the honest result, but no release is made.
 
@@ -129,12 +130,17 @@ and keep their names.
    This changes nothing in git. It checks the conditions above, builds
    the examples and the three bitstreams from nothing, each with the
    directives for timing, `FLOW=timing`, as the boards' Makefiles have
-   it. A board that misses timing stops the release. Then it makes
+   it. The three build at once, each with its output in a log of its
+   own, `build/logs/r6.log`, `r3.log`, and `nexys4ddr.log`. A Vivado
+   crash is built once more. A board that fails, or misses timing,
+   ends the others' builds and stops the release, which names the
+   board and its log. Then it makes
    the two core files with `coretool`, runs `make hwtest` on the R6, with
    `ETH=` when `--eth` is given, and puts the files in
    `build/release/V1.0/`, with
    `release.json`, which records the tag, the commit, and the files that
-   step 6 publishes. It takes as long as three Vivado builds. `make clean`
+   step 6 publishes. It takes as long as the slowest of the three builds, a little
+   longer than that board alone, as they share the cores. `make clean`
    deletes `build/release/`, so do not run it between steps 4 and 6.
 
    Then check by hand what hwtest does not, as it writes nothing to
