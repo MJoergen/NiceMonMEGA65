@@ -21,7 +21,7 @@ The release candidates pinned these:
 
 nice_cpu's `RC01` and `RC03` have no tag here.
 
-## V3.1 (unreleased)
+## V3.1 (2026-12-01)
 
 **Upgrade notes.**
 
@@ -157,6 +157,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   had open is closed, and its next use is error 28. `--hold` starts the
   core again from reset, as before, and `format` and a writable
   `nicemon.py nbd` still do.
+- `examples/twinkle.bas` plays Twinkle, Twinkle, Little Star, and
+  `examples/tunes.bas` The Wellerman and Ievan Polkka, each on two
+  voices with `PLAY`. The release's zip of the examples has them.
 
 ## V3.0 (2026-11-26)
 
