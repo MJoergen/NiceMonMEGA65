@@ -168,9 +168,11 @@ pf_eol
 
 ; LINE INPUT#N, A$: A$ the next line of channel N, open to read, up to a
 ; CR, a LF, or a CR LF, or the end of the file, and STR_MAX characters
-; at most, after which the rest is the next line. At the end of the file
-; it is Input past end. R10 is the next character's word at V_NAME, and
-; R7 A$.
+; at most: the character after them is read too, so that the end of a
+; line of STR_MAX characters is taken with it, and one that is no end is
+; put back into the buffer, which it came from, as the first of the next
+; line. At the end of the file it is Input past end. R10 is the next
+; character's word at V_NAME, and R7 A$.
 st_line
                 AND     R1, @R8++, 0xFFFFFF00
                 CMP     R1, K_KW*K+I_INPUT*0x100
@@ -196,9 +198,10 @@ li_char
         ?Z      JMP     li_end
                 CMP     R1, 0x0D
         ?Z      JMP     li_cr
-                MOVE    @R10++, R1
                 CMP     R10, V_NAME+STR_MAX
+        ?Z      SUB     @2[R9], @2[R9], 1  ; a longer line: put back
         ?Z      JMP     li_end
+                MOVE    @R10++, R1
                 CALL    ch_byte
                 TST     R1
         ?!N     JMP     li_char
@@ -220,8 +223,10 @@ li_end
 
 ; SEEK#N, P: the next read of channel N, open to read, from the byte P
 ; of its file, from 0, with fs_seek, entry 42, and its buffer emptied. A
-; P past the file's size is its end. A negative P is an Illegal
-; quantity, and a failure closes the channel, raised with io_fail.
+; P past the file's size is its end. P is a signed word, as eval_word
+; gives it, so a negative P, or one of 2^31 or more, is an Illegal
+; quantity: SEEK# reaches the first 2 GiB of a file. A failure closes
+; the channel, raised with io_fail.
 st_seek
                 CMP     @R8++, T_HASH
         ?!Z     JMP     err_syntax

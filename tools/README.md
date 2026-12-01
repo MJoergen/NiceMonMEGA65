@@ -868,10 +868,10 @@ MEGA65's cards have; a card that is FAT32 from sector 0 mounts as
 
 The core is held from the start until the server ends, with Ctrl-C,
 which exits with status 130, or SIGTERM, which exits with 0, and
-then starts again from reset, as after `nicemon.py sd put`. The kernel
-keeps the card's FAT and folders in its cache, so a program on the board
-that used the card at the same time would see it stale, and the board
-would see the kernel's. A held core stays held.
+then starts again from reset, as with `--hold` of `nicemon.py sd`. The
+kernel keeps the card's FAT and folders in its cache, so a program on
+the board that used the card at the same time would see it stale, and
+the board would see the kernel's. A held core stays held.
 
 Unmount before the server stops: `umount` writes what the kernel kept.
 The kernel writes in its own order, not in the careful order of

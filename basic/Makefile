@@ -229,7 +229,9 @@ FUNCS = ? SIN(0), COS(0), TAN(0), ATAN(1) * 4, PI\r? ASIN(1), ACOS(-1), LOG(EXP(
 # written with PRINT#, with ; and its LF left out, and read back with
 # LINE INPUT# and EOF up to Input past end; the lines of files with CR
 # LF, LF, and CR ends, and a line of 300 characters, which is 255 and
-# then 45; the bytes 0 to 255 written with PRINT# and CHR$, and read with
+# then 45, one of 256, whose last character is put back as the first
+# byte of a buffer, and lines of 255, each one line, whatever ends it;
+# the bytes 0 to 255 written with PRINT# and CHR$, and read with
 # BGET, and those of a file of the host; BGET of 4, 1, 2, and 3 bytes,
 # 4 of FF FF FF FF being -1, K 0 and 5, and BGET and LINE INPUT# past
 # the end. DIR$ of a folder with a folder, a long name, LOF(0) of each,

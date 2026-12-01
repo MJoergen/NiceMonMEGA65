@@ -11,6 +11,9 @@ writes them:
 - LF.TXT: lines ended by LF.
 - CR.TXT: lines ended by CR.
 - LONG.TXT: a line of 300 characters, and a line after it.
+- L255.TXT: a line of 80 characters, one of 256, whose last character
+  is the first byte of a buffer of 112, and lines of 255 characters
+  ended by LF, by CR LF, by CR, and by the end of the file.
 - BYTES.BIN: the bytes 0 to 255.
 - WORDS.BIN: FF FF FF FF, then 01 to 07, for BGET of 4, 1, 2, and 3
   bytes, and one too many.
@@ -31,6 +34,8 @@ FILES = {
     "LF.TXT": b"A\nB\n",
     "CR.TXT": b"X\rY\r",
     "LONG.TXT": b"A" * 300 + b"\nEND\n",
+    "L255.TXT": (b"P" * 80 + b"\n" + b"Q" * 256 + b"\n" + b"B" * 255 + b"\n"
+                 + b"C" * 255 + b"\r\n" + b"D" * 255 + b"\r" + b"E" * 255),
     "BYTES.BIN": bytes(range(256)),
     "WORDS.BIN": b"\xff\xff\xff\xff\x01\x02\x03\x04\x05\x06\x07",
     "EMPTY.TXT": b"",

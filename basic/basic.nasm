@@ -160,8 +160,9 @@ bas_warm
 bas_start
                 CLR     @V_HIMEM        ; the RAM's top
                 CLR     @V_CH           ; no channel open, and no folder of DIR$,
-                CLR     @V_CH+CH_WORDS  ; as the monitor's cold start closed them
+                CLR     @V_CH+CH_WORDS  ; as the monitor's cold start closed them,
                 CLR     @V_DHAND
+                CLR     @V_DSIZE        ; and no entry of DIR$, so LOF(0) is 0
                 MOVE    @V_RND, RND_SEED  ; the same numbers of RND at each cold start
                 CALL    new_prog        ; no program, and no variables
                 CLR     @V_RHEAD        ; no keys typed ahead

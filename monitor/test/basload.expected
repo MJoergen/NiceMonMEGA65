@@ -492,7 +492,7 @@ Lines skipped: 1, first line 2; ADDR WORD in hex, ADDR 00008000 to 0001E3FF
 READY.
 halt
 Halted
-ffffdfff: 000030e6
+ffffdfff: 000030e8
 ffffe7ff: 1234abcd
 0001e3ff: 00000005 00000000
 Screen:

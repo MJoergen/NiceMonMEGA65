@@ -1089,7 +1089,7 @@ The review of 2026-11-11 changed the list of #54 in these places:
   BASIC 65 has it.
 - **`DIR`** was under what is not included, and #60 has it.
 - **Storage** was "when #24 has storage". #24 is closed, and the file
-  entries 9 to 15 and 20 are in the ROM.
+  entries 9 to 15, 20, 42, and 43 are in the ROM.
 - **Graphics, sprites, and sound** were "not included", and are
   "later, with their hardware".
 - **The prototype** of "How" is gone. What it was to measure is

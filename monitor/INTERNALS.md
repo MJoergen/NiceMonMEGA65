@@ -229,13 +229,14 @@ staging area and loads again; a host's clear zeroes it.
 all of the ROM is. The order of its sector writes is in its header, and
 the tests pin it (The tests, below).
 
-- **Entries.** The entries 9 to 15 and 20 of the dispatch table jump to
-  `fs_mount` to `fs_delete`, and `fs_readname`. BASIC's `DIR`, `LOAD`,
-  `SAVE`, and `DELETE` are BASIC's, on these entries, as a program's
-  files are. The monitor's TAB, in `con_getline` and `fs_complete`,
-  entry 40, calls `fat_complete` by its label. Each sets R6 to its
-  body and goes to `fat_call`, which saves R7-R12 and SP, so the body
-  uses every register.
+- **Entries.** The entries 9 to 15, 20, 42, and 43 of the dispatch
+  table jump to `fs_mount` to `fs_delete`, `fs_readname`, `fs_seek`,
+  and `fs_size`. BASIC's `DIR`, `LOAD`, `SAVE`, and `DELETE`, and its
+  data files, are BASIC's, on these entries, as a program's files
+  are. The monitor's TAB, in `con_getline` and `fs_complete`, entry
+  40, calls `fat_complete` by its label. Each sets R6 to its body
+  and goes to `fat_call`, which saves R7-R12 and SP, so the body uses
+  every register.
 - **Errors.** A routine that meets an error jumps to `fat_fail` with
   the negative error in R1, which takes SP back to that of `fat_call`
   and returns R1 from the entry. So no routine checks the result of
@@ -274,8 +275,8 @@ assembled apart (#152): the monitor's from 0, and BASIC's from
 |---|---|---:|
 | The monitor | `0x0000`–`0x2122` | 8483 |
 | Free | `0x2123`–`0x2FFF` | 3805 |
-| BASIC | `0x3000`–`0x725C` | 16989 |
-| Free | `0x725D`–`0x7FFF` | 3491 |
+| BASIC | `0x3000`–`0x7262` | 16995 |
+| Free | `0x7263`–`0x7FFF` | 3485 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order

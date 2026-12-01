@@ -18,9 +18,11 @@
 ; folder NICE of an SD card's FAT32 file system, LOAD "NAME.BIN" reads a
 ; .bin file from it as LOAD reads lines, SAVE writes one, LOAD "NAME"
 ; and SAVE "NAME" read and write a program's text (issue #60), and
-; DELETE deletes a file, with monitor_fat.nasm, whose routines are also the
-; entries 9 to 15, fs_mount, fs_open, fs_read, fs_readdir,
-; fs_close, fs_write, and fs_delete (issues #58 and #59). TIME, the
+; DELETE deletes a file, on the file entries of the dispatch table, 9 to
+; 15 and 20, fs_mount, fs_open, fs_read, fs_readdir, fs_close, fs_write,
+; fs_delete, and fs_readname, which are monitor_fat.nasm's routines
+; (issues #58 and #59); the data files of basic_file.nasm have 42 and
+; 43, fs_seek and fs_size, too (issue #184). TIME, the
 ; clock of the time of day, is clock_cmd of basic_time.nasm, which
 ; basic.nasm calls itself (issue #109). DIS, DHCP, NTP, and LOAD and DIR
 ; from a TFTP server are in basic_dis.nasm and basic_net.nasm, and use

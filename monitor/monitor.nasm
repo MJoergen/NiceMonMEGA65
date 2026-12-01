@@ -37,8 +37,9 @@
 ; - monitor_sd.nasm: the SD cards below the file system, the sector
 ;   routines sd_init, sd_read, and sd_write that FAT32 reads and writes
 ;   through (issue #57, doc/SDCARD.md).
-; - monitor_fat.nasm: FAT32, the file entries 9 to 15 and 20, and TAB
-;   of a card (issues #58, #59, and #149, INTERNALS.md, "FAT32").
+; - monitor_fat.nasm: FAT32, the file entries 9 to 15, 20, 42, and 43,
+;   and TAB of a card (issues #58, #59, #149, and #184, INTERNALS.md,
+;   "FAT32").
 ; - monitor_eth.nasm: the network, the frame routines, the ARP cache, the
 ;   demultiplexing of the frames and net_poll, the UDP entries 16 to 19,
 ;   the entries 21 to 25 of the IP settings, DHCP, the poll, and DNS

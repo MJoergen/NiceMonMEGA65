@@ -21,7 +21,7 @@ the card's FAT32, every folder of it, as a folder of the host:
 the file system of a card without one.
 
 The core is held from the start until the server ends, on Ctrl-C or
-SIGTERM, and then started again from reset, as after sdcard.py's put:
+SIGTERM, and then started again from reset, as with sdcard.py's --hold:
 the kernel keeps the card's FAT and folders in its own cache, so a
 program that read the card at the same time would see it stale, and the
 core keeps the program's own. A held core stays held. The server takes
