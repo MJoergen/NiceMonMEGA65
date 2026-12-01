@@ -9,16 +9,16 @@
 ; 7 i + i / 256 modulo 256, receives what the PC echoes, compares, closes,
 ; and waits for the handle to free itself. It returns 0, or the step that
 ; failed times 1000, less the error, as test/tcp_c.c does, and keeps R7
-; to R13, as the C ABI asks. Its buffers end at 0xE800, below the stack
-; of a board with 64K words of RAM, the Nexys4DDR, where the variables
-; are at 0xE800, BASIC's first, and the words from 0x10000 are those from
-; 0 again.
+; to R13, as the C ABI asks. Its buffers end at 0xDC00, where a program's
+; RAM ends on a board with 64K words of RAM, the Nexys4DDR: the stack's
+; room is above them, up to the variables at 0xE000, BASIC's first, and
+; the words from 0x10000 are those from 0 again.
 
                 .ORG    0x8000
 TH_ARGS         .EQU    0x9000          ; the IP address, the port, and the bytes
-TH_CB           .EQU    0xA000          ; the control block, 32 + 512 + 512 words
-TH_TX           .EQU    0x20000000+4*0xA800  ; the bytes to send, 8192 words
-TH_RX           .EQU    0x20000000+4*0xC800  ; the bytes received, 8192 words
+TH_CB           .EQU    0x9400          ; the control block, 32 + 512 + 512 words
+TH_TX           .EQU    0x20000000+4*0x9C00  ; the bytes to send, 8192 words
+TH_RX           .EQU    0x20000000+4*0xBC00  ; the bytes received, 8192 words
 TH_US           .EQU    0xFFFFFF44      ; the microseconds since reset
 TH_LIMIT        .EQU    20000000        ; the longest a step may take
 
