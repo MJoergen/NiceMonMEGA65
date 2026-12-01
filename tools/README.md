@@ -712,8 +712,8 @@ monitor's folder `NICE` (see
 - `format [--label L] [--force] [--system] [--yes]` erases the whole
   card in the slot of `--slot` and writes a new FAT32 with the folder
   (see [Formatting a card](#formatting-a-card)).
-- `--slot N` is the card's slot, `--hold` holds the core for `ls` and
-  `get` (see [The core](#the-core)), and `--folder NAME` names another
+- `--slot N` is the card's slot, `--hold` holds the core and starts it
+  again from reset (see [The core](#the-core)), and `--folder NAME` names another
   folder of the root than `NICE`.
 
 `make sdcard CMD=COMMAND (ETH=IP | PORT=DEVICE)` runs it:
@@ -783,25 +783,32 @@ cleared first and the new one written last.
 
 ### The core
 
-The core can be in any state. `put`, `del`, `mkdir`, and `format` hold a running
-or paused core, and start it again from reset after the write, as the
-monitor keeps a sector of the FAT and its mount between commands, which
-the write makes stale. So a program at `0x8000` under the monitor is gone
-afterwards, and the monitor shows `READY.` again. A held core stays
-held. For `ls` and `get`, a running core is paused for the reads,
-and goes on after them. While it is paused, the tool uses the program's
-card as it is: its slot, which BASIC's `DIR` or `LOAD` must have
-started up, and it puts back `SD_LBA`, `SD_CHUNK`, and the buffer at the
-end. `--slot` of another slot is refused then. While the core is held or
-has halted, the tool takes the slot of `--slot`, or slot 0, or slot 1
-when slot 0 has no card, as the monitor does, and starts the card up.
+The core can be in any state. A running core is paused while the tool
+works, and goes on afterwards, so a BASIC program being typed, or a
+program at `0x8000`, stays in memory. The tool puts back `SD_LBA`,
+`SD_CHUNK`, `SD_SELECT`, and the buffer at the end.
 
-`--hold` makes `ls` and `get` hold a running or paused core too, and
-start it again from reset afterwards, as `put` and `del` do, so that
-they read any slot, whatever the program had. Without it, they need the
-program's own card: after a write, the monitor starts again with slot 0
-selected, so with the card in slot 1 an `ls` while it runs needs a
-`DIR 1` on the board first, or `--hold`:
+- `ls` and `get` use the paused program's card as it is: its slot,
+  which BASIC's `DIR` or `LOAD` must have started up. `--slot` of
+  another slot is refused.
+- `put`, `del`, and `mkdir` take the slot of `--slot`, or the
+  program's when it has a card, or else slot 0, or slot 1 when slot 0
+  is empty, and start the card up when it is not. After a write, the
+  card looks to the program as if it was taken out and put back: the
+  monitor drops what it knew of the card, and its next `DIR`, `LOAD`,
+  or `SAVE` reads it again, with the new file. A file that a program
+  had open is closed, and its next use is error 28. A program in the
+  middle of a write of its own loses it, with lost clusters at worst.
+
+While the core is held or has halted, the tool takes the slot of
+`--slot`, or slot 0, or slot 1 when slot 0 has no card, as the monitor
+does, and starts the card up. A held core stays held.
+
+`--hold` holds a running or paused core instead, and starts it again
+from reset afterwards, so that `ls` and `get` read any slot, whatever
+the program had; the program is lost. `format` always does so. After a
+write, the card is not started up for the program, so an `ls` right
+after a `put` needs a `DIR` on the board first, or `--hold`:
 
 ```
 tools/nicemon.py sd --eth 192.168.1.65 --slot 1 put prog.bas

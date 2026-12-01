@@ -521,8 +521,10 @@ has the details.
    Settled: `tools/lib/sdcard.py`, with its own FAT32 in Python, as
    the monitor's, and only in its folder, but for `mkdir`, which makes
    the folder in the root (#140), and `format`, which writes a new
-   FAT32 to the whole card (#142). A write resets the core after it, as
-   the ROM keeps the FAT's sector and the mount between commands.
+   FAT32 to the whole card (#142). The ROM keeps the FAT's sector and
+   the mount between commands, so a write ends with a change of
+   `SD_SELECT` and back, which makes "ready" 0, and the ROM drops its
+   mount as for a card taken out (#185); `format` resets the core.
 
 ## Subtasks
 
@@ -539,7 +541,7 @@ ROM is developed in niceemu and needs no board.
 | FAT32 reading, `dir`, and `load` | Done in V1.9 |
 | The folder `NICE`, set at build time | Done in V1.9 |
 | FAT32 writing, `save`, and `del` | Done in V1.9.1 |
-| `tools/lib/sdcard.py`, the files on the board's card over the link: `ls`, `get`, `put`, and `del`, which reset the core after a write | Done in V1.9.1 |
+| `tools/lib/sdcard.py`, the files on the board's card over the link: `ls`, `get`, `put`, and `del`, which leave the program running (#185) | Done in V1.9.1 |
 | Long names (#102), and the dates of files from the clock (#109) | Done in V2.0.1 |
 | `nicemon.py sd mkdir`, which makes the folder `NICE` (#140) | Done in V2.2 |
 | `nicemon.py sd format`, which writes a new FAT32 to a card (#142) | Done in V2.4 |

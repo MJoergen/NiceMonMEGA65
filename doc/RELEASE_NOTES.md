@@ -136,6 +136,14 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   card, so going back or on in a long file is as fast as a short read.
   A card's `BASIC*.ROM` of `V3.1` counts 44 entries, so a core of
   `V3.0`, whose table has 42, passes it over and starts its own BASIC.
+- `nicemon.py sd put`, `del`, and `mkdir` leave the board running
+  ([#185](https://github.com/MJoergen/NiceMonMEGA65/issues/185)), where
+  they started it again from reset: a BASIC program being typed stays
+  in memory, and the monitor's next `DIR` or `LOAD` reads the card
+  again, as after a card taken out and put back. A file that a program
+  had open is closed, and its next use is error 28. `--hold` starts the
+  core again from reset, as before, and `format` and a writable
+  `nicemon.py nbd` still do.
 
 ## V3.0 (2026-11-26)
 

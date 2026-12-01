@@ -1243,10 +1243,15 @@ image, which `fsck.fat` checks, and is refused on a card that has a
 file system unless `--force` is given. It refuses, and leaves as it
 was, a card with the MEGA65's system partition unless `--system` is
 given, one that is too small, and a write-protected one. On a running
-core, `put`
-must start it again from reset. Last, the monitor of the tests lists the
-card, the tool puts a `.bin` file, which the monitor, started again,
-lists and loads, and deletes it. Then come the paths to the folders
+core, `put` must leave it running, with `SD_LBA`, `SD_CHUNK`, and its
+slot as they were and the card not ready, twice in a row, also when the
+card is in another slot than the program's, and `put --hold` must start
+it again from reset. Last, the monitor of the tests lists the card, a
+BASIC line is typed, and the tool puts two `.bin` files, after which the
+line is still there, and the monitor lists them and loads one; the tool
+deletes it, and a program with a file open gets error 28 from it after
+a `put`. With `--hold`, the `put` starts the monitor again, and the
+line is gone. Then come the paths to the folders
 inside `NICE`: `ls` of a folder, `get`, `put`, and `del` through a
 path, `mkdir` of a folder inside `NICE`, the errors of each kind of bad
 path, and the monitor of the tests, which lists the folder that the

@@ -302,7 +302,7 @@ def command(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     interrupted = False
     try:
         writable = not args.read_only
-        with Card(link, args.slot, writable, args.hold) as card:
+        with Card(link, args.slot, writable, args.hold or writable) as card:
             disk = Disk(card, writable)
             host, port = server.getsockname()
             cli.note(f"slot {card.slot}, {disk.size // SECTOR} sectors, "

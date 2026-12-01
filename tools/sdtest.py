@@ -74,12 +74,19 @@ was, a card with the MEGA65's system partition of type 0x41 unless
 --system is given, one too small for 65525 clusters, and a
 write-protected one, and a label that is not valid before the link.
 
-On a running core, put holds it, and starts it again from reset, which
-sim/sdhold.nasm shows by reading sector 5 again. Last, the ROM of the
-tests, build/rom_test.bin, lists the card with dir, the
-tool puts a .bin file with a long name, my prog.bin, and the monitor,
-started again, lists it and loads it by that name; then the tool
-deletes it, and dir no longer lists it.
+On a running core, put pauses it, and lets it go on (#185): SD_LBA,
+SD_CHUNK, and its slot as they were, and the card not ready, as if
+taken out and put back, also after a second put, which starts the card
+up again, and when the card is in slot 1 while the program has slot 0.
+put --hold starts it again from reset, which sim/sdhold.nasm shows by
+reading sector 5 again. Last, the ROM of the tests, build/rom_test.bin,
+lists the card with DIR, a line of BASIC is typed, and the tool puts a
+.bin file with a long name, my prog.bin, and two.bin right after it:
+the line is still there, and the monitor lists both and loads the
+first by its name; then the tool deletes it, and DIR no longer lists
+it. A program that has HELLO.TXT open gets error 28 at its next read
+after a put. With --hold, put starts the monitor again, and the line
+of BASIC is gone.
 
 Paths to the folders inside NICE (#168), on a copy of super.img with
 NICE/SUB/INNER.TXT: ls of a folder, get through paths in either case,
@@ -113,8 +120,9 @@ import time
 from lib.boardlink import CONTROL, HOLD, PAUSE, RAM, Link, Tcp
 from lib.load import load_words, read_bin
 import nicelink
-from lib.sdcard import (SD_CHUNK, SD_LBA, Volume, lfn_sum, read_buffer,
-                        to_bytes)
+from lib.sdcard import (PRESENT as SD_PRESENT, READY as SD_READY, SD_CHUNK,
+                        SD_CSR, SD_LBA, SD_SELECT, Volume, lfn_sum,
+                        read_buffer, to_bytes)
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NICEEMU = os.path.join(REPO, "nice_cpu", "emulator", "zig-out", "bin",
@@ -1075,7 +1083,30 @@ def test_write_running(imgs: dict[str, str], tmp: str) -> None:
         finally:
             link.close()
         r = emu.tool("put", HOLD_PROG, "HOLD.TXT")
-        check("put while it runs, and the core started again",
+        check("put while it runs, with no reset (#185)",
+              r.returncode == 0 and "started again" not in
+              r.stderr.decode(), text(r))
+        ctl, lba, chunk, _ = paused_state(emu)
+        csr, select = sd_state(emu)
+        check("the program runs on, with SD_LBA 9, SD_CHUNK 3, and slot 0, "
+              "and the card not ready, as if put back",
+              ctl & (HOLD | PAUSE) == 0 and lba == 9 and chunk == 3 and
+              select == 0 and bool(csr & SD_PRESENT) and not csr & SD_READY,
+              f"control {ctl:08X}, LBA {lba}, chunk {chunk}, "
+              f"CSR {csr:08X}, slot {select}")
+        r = emu.tool("put", HOLD_PROG, "HOLD2.TXT")
+        check("a second put, which starts the card up again",
+              r.returncode == 0 and "started again" not in
+              r.stderr.decode(), text(r))
+        csr, select = sd_state(emu)
+        check("and leaves it not ready again", select == 0 and
+              not csr & SD_READY, f"CSR {csr:08X}, slot {select}")
+        r = emu.tool("ls")
+        check("ls refuses the card that the program has not started up "
+              "again", r.returncode == 1 and "does no Init" in
+              r.stderr.decode(), text(r))
+        r = emu.tool("--hold", "put", HOLD_PROG, "HOLD3.TXT")
+        check("put --hold, and the core started again",
               r.returncode == 0 and "started again from reset" in
               r.stderr.decode(), text(r))
         time.sleep(0.2)
@@ -1086,8 +1117,46 @@ def test_write_running(imgs: dict[str, str], tmp: str) -> None:
     finally:
         emu.close()
     with open(HOLD_PROG, "rb") as f:
-        check("mtype HOLD.TXT", mtype(img, "HOLD.TXT") == f.read())
+        hold = f.read()
+    for name in ("HOLD.TXT", "HOLD2.TXT", "HOLD3.TXT"):
+        check(f"mtype {name}", mtype(img, name) == hold)
     check_card(img, "after put on a running core")
+    img = copy(imgs["super"], os.path.join(tmp, "run1.img"))
+    emu = Emu(None, img)
+    try:
+        start_hold(emu, tmp, True)
+        r = emu.tool("put", HOLD_PROG, "HOLD.TXT")
+        check("put while the program has slot 0, which has no card: slot 1",
+              r.returncode == 0 and "started again" not in
+              r.stderr.decode(), text(r))
+        ctl, lba, chunk, _ = paused_state(emu)
+        _, select = sd_state(emu)
+        check("and the program runs on, with its slot 0 selected",
+              ctl & (HOLD | PAUSE) == 0 and lba == 5 and chunk == 3 and
+              select == 0, f"control {ctl:08X}, LBA {lba}, chunk {chunk}, "
+              f"slot {select}")
+    finally:
+        emu.close()
+    check("mtype HOLD.TXT on slot 1", mtype(img, "HOLD.TXT") == hold)
+
+
+def sd_state(emu: Emu) -> tuple[int, int]:
+    """SD_CSR and SD_SELECT, read with the core paused, and the core let
+    go on."""
+    link = emu.link()
+    try:
+        ctl = link.read_word(CONTROL)
+        pauses = link.pauses
+        link.control(PAUSE | RAM)
+        end = time.monotonic() + 2
+        while link.pauses == pauses and time.monotonic() < end:
+            link.poll(end - time.monotonic())
+        csr = link.read_word(SD_CSR)
+        select = link.read_word(SD_SELECT)
+        link.control(ctl & RAM)
+        return csr, select
+    finally:
+        link.close()
 
 
 class NbdClient:
@@ -1434,8 +1503,53 @@ def test_paths(imgs: dict[str, str], tmp: str) -> None:
     check_card(img, "after the monitor's writes through paths")
 
 
+# A program for the monitor that opens HELLO.TXT, and reads from it when
+# the test sets the word at 0x9002: the result goes to 0x9003, and 1 to
+# 0x9004 (#185)
+OPEN_PROG = """
+                .ORG    0x8000
+                MOVE    R1, NAME
+                CLR     R2
+                CALL    _mon_fs_open
+                MOVE    @0x9000, R1
+POLL            TST     @0x9002
+        ?Z      JMP     POLL
+                MOVE    R1, @0x9000
+                MOVE    R2, 0x9100
+                MOVE    R3, 4
+                CALL    _mon_fs_read
+                MOVE    @0x9003, R1
+                MOVE    @0x9004, 1
+DONE            JMP     DONE
+NAME            .DAT    0x48, 0x45, 0x4C, 0x4C, 0x4F, 0x2E, 0x54, 0x58, 0x54, 0
+"""
+
+
+def listing(link: Link) -> str:
+    """What BASIC's LIST prints. Its output comes over niceemu's link only
+    with the next typed line, so a PRINT follows it, whose output ends
+    the wait."""
+    link.take_console()
+    link.send_console(b'LIST\rPRINT "END"\r')
+    out = b""
+    end = time.monotonic() + 2
+    while time.monotonic() < end and not out.endswith(b"END\r\nREADY.\r\n"):
+        link.poll(0.05)
+        out += link.take_console()
+    return out.decode(errors="replace")
+
+
+def paused(link: Link) -> None:
+    """Pauses the running core, and waits for the notice."""
+    pauses = link.pauses
+    link.control(PAUSE | RAM)
+    end = time.monotonic() + 2
+    while link.pauses == pauses and time.monotonic() < end:
+        link.poll(0.1)
+
+
 def test_monitor(imgs: dict[str, str], tmp: str) -> None:
-    print("the monitor of the tests, and put and del")
+    print("the monitor of the tests, and put and del (#185)")
     if not os.path.exists(MONITOR):
         check(f"{MONITOR} is built", False,
               "make build/rom_test.bin")
@@ -1453,25 +1567,29 @@ def test_monitor(imgs: dict[str, str], tmp: str) -> None:
             out = console(link, "DIR")
             check("BASIC's DIR", "Files: 5, directories: 1" in out,
                   repr(out))
+            console(link, '10 PRINT "KEPT"')
         finally:
             link.close()
         r = emu.tool("put", prog)
-        check("put my prog.bin while the monitor runs", r.returncode == 0 and
-              "started again" in r.stderr.decode(), text(r))
+        check("put my prog.bin while the monitor runs, with no reset",
+              r.returncode == 0 and "started again" not in
+              r.stderr.decode(), text(r))
+        r = emu.tool("put", prog, "two.bin")
+        check("and two.bin right after it", r.returncode == 0 and
+              "started again" not in r.stderr.decode(), text(r))
         link = emu.link()
         try:
+            out = listing(link)
+            check("BASIC's program is still in memory",
+                  '10 PRINT "KEPT"' in out, repr(out))
             out = console(link, "DIR")
-            check("the monitor, started again, lists my prog.bin",
-                  row("my prog.bin", 28) in out and
-                  "Files: 6, directories: 1" in out, repr(out))
+            check("the monitor mounts the card again, and lists both",
+                  row("my prog.bin", 28) in out and row("two.bin", 28) in out
+                  and "Files: 7, directories: 1" in out, repr(out))
             out = console(link, 'LOAD "my prog.bin"')
-            check("and loads it", "Words loaded: 2, 00008000 to 00008001"
-                  in out, repr(out))
-            pauses = link.pauses
-            link.control(PAUSE | RAM)
-            end = time.monotonic() + 2
-            while link.pauses == pauses and time.monotonic() < end:
-                link.poll(0.1)
+            check("and loads my prog.bin", "Words loaded: 2, 00008000 to "
+                  "00008001" in out, repr(out))
+            paused(link)
             words = link.read(0x8000, 2)
             check("the words loaded", words == [0x12345678, 0x9ABCDEF0],
                   str(words))
@@ -1479,17 +1597,81 @@ def test_monitor(imgs: dict[str, str], tmp: str) -> None:
         finally:
             link.close()
         r = emu.tool("del", "MY PROG.BIN")
-        check("del my prog.bin", r.returncode == 0, text(r))
+        check("del my prog.bin, with no reset", r.returncode == 0 and
+              "started again" not in r.stderr.decode(), text(r))
         link = emu.link()
         try:
             out = console(link, "DIR")
             check("dir no longer lists it", "prog" not in out and
-                  "Files: 5, directories: 1" in out, repr(out))
+                  "Files: 6, directories: 1" in out, repr(out))
+            # The program of OPEN_PROG, with a file open across a put
+            src = os.path.join(tmp, "open.nasm")
+            with open(src, "w") as f:
+                f.write(OPEN_PROG)
+                with open(os.path.join(REPO, "monitor", "mon.nasm")) as g:
+                    f.write(g.read())
+            binary = os.path.join(tmp, "open.bin")
+            subprocess.run([sys.executable, os.path.join(
+                REPO, "nice_cpu", "assembler", "niceasm.py"), "-o", binary,
+                src], check=True)
+            paused(link)
+            for addr, word in read_bin(binary):
+                link.write(addr, [word])
+            link.write(0x9000, [0xFFFF, 0, 0, 0, 0])
+            link.control(RAM)
+            link.send_console(b"SYS 0x8000\r")
+            time.sleep(0.5)
+            paused(link)
+            handle = link.read_word(0x9000)
+            link.control(RAM)
+            check("the program opened HELLO.TXT", handle == 0,
+                  f"{handle:08X}")
+        finally:
+            link.close()
+        r = emu.tool("put", prog, "three.bin")
+        check("put while the program has a file open", r.returncode == 0,
+              text(r))
+        link = emu.link()
+        try:
+            paused(link)
+            link.write(0x9002, [1])
+            link.control(RAM)
+            time.sleep(0.5)
+            paused(link)
+            done, got = link.read_word(0x9004), link.read_word(0x9003)
+            link.control(RAM)
+            check("its next read of the file is error 28",
+                  done == 1 and got == (-28) & 0xFFFFFFFF,
+                  f"done {done}, result {got:08X}")
         finally:
             link.close()
     finally:
         emu.close()
     check_card(img, "after the monitor's test")
+    img = copy(imgs["super"], os.path.join(tmp, "monh.img"))
+    emu = Emu(img, prog=MONITOR)
+    try:
+        link = emu.link()
+        try:
+            link.control(RAM)
+            prompt(link)
+            console(link, '10 PRINT "LOST"')
+        finally:
+            link.close()
+        r = emu.tool("--hold", "put", prog)
+        check("put --hold while the monitor runs starts it again",
+              r.returncode == 0 and "started again from reset" in
+              r.stderr.decode(), text(r))
+        link = emu.link()
+        try:
+            prompt(link)
+            out = listing(link)
+            check("and BASIC's program is gone", "LOST" not in out,
+                  repr(out))
+        finally:
+            link.close()
+    finally:
+        emu.close()
 
 
 def main() -> None:

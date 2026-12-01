@@ -159,7 +159,8 @@ A PC reaches the card by remote control too, with no card reader:
 copies a file off the card, `CMD="put FILE"` writes one,
 `CMD="del NAME"` deletes one, `CMD=mkdir` makes the folder `NICE`, and
 `CMD="--slot N format"` erases the card and writes a new FAT32.
-After a write, the monitor starts again from reset
+The board goes on running: after a write, the monitor reads the card
+again, and a BASIC program in memory stays
 ([tools/README.md](tools/README.md#nicemonpy-sd)). On Linux,
 `make sdnbd ETH=192.168.1.65` serves the whole card as a disk, which
 `nbd-client` connects and the PC mounts as a folder, for the file

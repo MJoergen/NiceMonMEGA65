@@ -76,26 +76,32 @@ but FSInfo. mkdir takes the folder's cluster, its zeros and its entries
 leaves a lost cluster at worst. The date and time of a new entry are
 the host's.
 
-The core: for ls and get, a running one is paused, and goes on after
-them. While it is paused, by the tool or before, the tool keeps to the
-rules of DEVICES.md §5 for the card of a paused program: it waits for the
-program's command to end, uses only the program's slot, which must be
-ready, does no Init, and restores SD_CHUNK, SD_LBA, and the buffer
-before the program goes on. SD_ERROR and the error bit are the tool's
-afterwards. While the core is held or has halted, it may do anything:
-it selects the slot of --slot, or slot 0, or slot 1 when slot 0 has no
-card, as the monitor's first mount does, and starts the card with Init
-when it is not ready.
+The core: a running one is paused, and goes on afterwards (#185). While
+it is paused, by the tool or before, the tool keeps to the rules of
+DEVICES.md §5 for the card of a paused program: it waits for the
+program's command to end, and restores SD_CHUNK, SD_LBA, SD_SELECT,
+and the buffer before the program goes on. SD_ERROR and the error bit
+are the tool's afterwards. ls and get use only the program's slot,
+which must be started up, and do no Init. put, del, and mkdir take the
+slot of --slot, or the program's when it has a card, or else slot 0,
+or 1 when slot 0 has no card, and do an Init when the card is not
+ready. After they have written, they select another slot and the
+program's again, so that "ready" is 0, as when a card is taken out and
+put back. A program such as the monitor keeps its mount,
+a sector of the FAT, and its open files between commands, which the
+write makes stale: it drops them, and mounts the card again at its next
+file command, so that BASIC's program in memory stays, and LOAD reads
+the new file. A file that the program had open is closed, and its next
+use is error 28. A program in the middle of a write of its own loses
+it, with lost clusters at worst. While the core is held or has halted,
+the tool may do anything: it selects the slot of --slot, or slot 0, or
+slot 1 when slot 0 has no card, as the monitor's first mount does, and
+starts the card with Init when it is not ready.
 
-With --hold, ls and get hold a running or paused core too, as put and
-del do, and start it again from reset afterwards, so that they reach
-any slot, as while the core is held, whatever the program had: the
-program is lost. put, del, and mkdir hold a running or paused core
-first, and start it again from reset after the write, as a program
-such as the monitor keeps a sector of the FAT and its mount between
-commands, which the write makes stale. format does so too.
-A program in the middle of a write of its own loses it, as at a reset,
-with lost clusters at worst. A held core stays held.
+With --hold, the tool holds a running or paused core instead, and
+starts it again from reset afterwards, so that it reaches any slot, as
+while the core is held, whatever the program had: the program is lost.
+format always does so. A held core stays held.
 
 The tool exits with status 1 and a message on an error, as the monitor's
 "File error N, ..." for one of the file system, with a hint for a card
@@ -277,23 +283,25 @@ def sd_said(got: tuple[int, int] | None) -> str:
 
 class Card:
     """The card in a slot of the board, over the link, for a with block.
-    For reads, it pauses a running core at the start, and at the end
-    restores what the program had and lets the core go on; for writes,
-    and for reads with hold, it holds a running or paused core, and starts
-    it again at the end, as the header says."""
+    It pauses a running core at the start, and at the end restores what
+    the program had and lets the core go on; after a write, or an Init,
+    it selects another slot and the program's again, so that the card
+    looks taken out and put back. With hold, it holds a running or paused
+    core instead, and starts it again at the end, as the header says."""
 
     def __init__(self, link: Link, slot: int | None = None,
                  write: bool = False, hold: bool = False) -> None:
         self.link = link
         self.want = slot
         self.writes = write
-        self.hold = hold or write
+        self.hold = hold
         self.slot = 0
+        self.touched = False
         self.last = 0
         self.ctl = 0
         self.paused_here = False
         self.restart = False
-        self.saved: tuple[int, int, list[int]] | None = None
+        self.saved: tuple[int, int, int, list[int]] | None = None
         self.cache: OrderedDict[int, bytes] = OrderedDict()
 
     def __enter__(self) -> Card:
@@ -337,60 +345,92 @@ class Card:
             raise SdError("the SD controller stays busy")
         slots = link.read_word(SD_SLOTS)
         if not free:
-            # A paused program's card: its slot, no Init, and what it
-            # has in the registers kept for the end
-            self.slot = link.read_word(SD_SELECT)
-            if self.want is not None and self.want != self.slot:
-                raise SdError(
-                    f"the paused program uses slot {self.slot}; hold the "
-                    f"core to read the card in slot {self.want}, or give "
-                    "--hold, which starts it again from reset")
-            # SD_CHUNK before the buffer, whose read moves it
+            # A paused program's card: what it has in the registers kept
+            # for the end, SD_CHUNK before the buffer, whose read moves it
+            home = link.read_word(SD_SELECT)
             lba = link.read_word(SD_LBA)
             chunk = link.read_word(SD_CHUNK)
-            self.saved = (lba, chunk, read_buffer(link))
+            self.saved = (home, lba, chunk, read_buffer(link))
             csr = link.read_word(SD_CSR)
-            if not csr & PRESENT:
-                raise SdError(
-                    f"the paused program uses slot {self.slot}, which has "
-                    "no card; type dir SLOT on the board first, or give "
-                    "--hold, which starts the core again from reset")
-            if not csr & READY or csr & CHANGED:
-                raise SdError(
-                    f"the card in slot {self.slot} is not started up, and "
-                    "the tool does no Init while a program is paused; type "
-                    "dir on the board first, or give --hold, which starts "
-                    "the core again from reset")
-        else:
-            slot = self.want
-            if slot is None:
-                link.write(SD_SELECT, [0])
-                slot = 0 if link.read_word(SD_CSR) & PRESENT or slots < 2 \
-                    else 1
-            if slot >= slots:
-                raise FileError(E_SLOT)
-            self.slot = slot
-            link.write(SD_SELECT, [slot])
-            csr = link.read_word(SD_CSR)
-            if not csr & PRESENT:
-                raise SdError(f"slot {slot} has no card")
-            if not csr & READY or csr & CHANGED:
-                got = sd_command(link, INIT, INIT_WAIT)
-                if got is None or got[1]:
-                    raise SdError(f"Init of the card in slot {slot}: "
-                                  f"{sd_said(got)}")
+            if not self.writes:
+                # A read: the program's slot, and no Init
+                self.slot = home
+                if self.want is not None and self.want != home:
+                    raise SdError(
+                        f"the paused program uses slot {home}; hold the "
+                        f"core to read the card in slot {self.want}, or "
+                        "give --hold, which starts it again from reset")
+                if not csr & PRESENT:
+                    raise SdError(
+                        f"the paused program uses slot {home}, which has "
+                        "no card; type dir SLOT on the board first, or give "
+                        "--hold, which starts the core again from reset")
+                if not csr & READY or csr & CHANGED:
+                    raise SdError(
+                        f"the card in slot {home} is not started up, and "
+                        "the tool does no Init while a program is paused "
+                        "to read; type dir on the board first, or give "
+                        "--hold, which starts the core again from reset")
+                self.last = link.read_word(SD_LAST)
+                return
+            # A write: the program's state of the card goes stale anyway,
+            # so the slot is chosen as on a held core, the program's when
+            # it has a card, and _end makes "ready" 0 for the program
+        slot = self.want
+        if slot is None and not free and csr & PRESENT:
+            slot = home
+        elif slot is None:
+            self._select(0)
+            slot = 0 if link.read_word(SD_CSR) & PRESENT or slots < 2 else 1
+        if slot >= slots:
+            raise FileError(E_SLOT)
+        self.slot = slot
+        self._select(slot)
+        csr = link.read_word(SD_CSR)
+        if not csr & PRESENT:
+            raise SdError(f"slot {slot} has no card")
+        if not csr & READY or csr & CHANGED:
+            self.touched = True
+            self._init()
         self.last = link.read_word(SD_LAST)
+
+    def _select(self, slot: int) -> None:
+        """Selects the slot, which a paused program sees when it differs
+        from its own."""
+        if self.link.read_word(SD_SELECT) != slot:
+            self.touched = True
+            self.link.write(SD_SELECT, [slot])
+
+    def _init(self) -> None:
+        """Starts the card of the selected slot up with Init."""
+        got = sd_command(self.link, INIT, INIT_WAIT)
+        if got is None or got[1]:
+            raise SdError(f"Init of the card in slot {self.slot}: "
+                          f"{sd_said(got)}")
 
     def _end(self) -> None:
         link = self.link
         try:
             if self.saved is not None:
-                lba, chunk, words = self.saved
-                if sd_wait(link, READ_WAIT) is not None:
+                home, lba, chunk, words = self.saved
+                if sd_wait(link, WRITE_WAIT) is not None:
                     write_buffer(link, words)
                     link.write(SD_LBA, [lba])
+                    if self.touched:
+                        # The program's state of the card is stale: to
+                        # it, the card was taken out and put back, as a
+                        # change of SD_SELECT makes "ready" 0, also to a
+                        # slot that the board does not have (DEVICES.md
+                        # §5), and the monitor mounts it again
+                        link.write(SD_SELECT, [home ^ 1])
+                        link.write(SD_SELECT, [home])
+                elif self.touched:
+                    cli.note("the SD controller stays busy, so the program "
+                             "may not see what was written; start it again "
+                             "from reset")
                 link.write(SD_CHUNK, [chunk])
                 self.saved = None
+                self.touched = False
         finally:
             if self.paused_here:
                 self.paused_here = False
@@ -438,6 +478,7 @@ class Card:
             raise SdError(f"sector {lba:#x} is after the card's last, "
                           f"{self.last:#x}")
         self.cache.pop(lba, None)
+        self.touched = True
         write_buffer(self.link, to_words(data))
         self.link.write(SD_LBA, [lba])
         done = sd_command(self.link, WRITE, WRITE_WAIT)
@@ -460,6 +501,7 @@ class Card:
         if count and first + count - 1 > self.last:
             raise SdError(f"sector {first + count - 1:#x} is after the "
                           f"card's last, {self.last:#x}")
+        self.touched = True
         write_buffer(self.link, [0] * 128)
         for lba in range(first, first + count):
             self.cache.pop(lba, None)
@@ -1633,14 +1675,14 @@ def add_options(parser: argparse.ArgumentParser) -> None:
     """The options of nicemon.py sd, with its own subcommands."""
     add_arguments(parser)
     parser.add_argument("--slot", type=int, metavar="N",
-                        help="the slot of the card, while the core is held "
-                        "or has halted, with --hold, and for put and del "
-                        "(default 0, or 1 when 0 has no card); a paused "
-                        "program's slot otherwise")
+                        help="the slot of the card (default 0, or 1 when 0 "
+                        "has no card); for put, del, and mkdir on a paused "
+                        "program, its slot when it has a card; for ls and "
+                        "get on a paused program, its slot only")
     parser.add_argument("--hold", action="store_true",
-                        help="for ls and get: hold a running or paused core, "
-                        "and start it again from reset afterwards, as put "
-                        "and del do, so that any slot can be read")
+                        help="hold a running or paused core, and start it "
+                        "again from reset afterwards, as format does, so "
+                        "that any slot can be used")
     parser.add_argument("--folder", default=FOLDER, metavar="NAME",
                         help="the folder of the root that the files are in "
                         "(default %(default)s, the monitor's)")
@@ -1660,20 +1702,19 @@ def add_options(parser: argparse.ArgumentParser) -> None:
                      help="the file or the directory to write it to, or - "
                      "for stdout (default: its name, here)")
     put = cmds.add_parser("put", help="write a file of the host to the "
-                          "folder; holds the core, and starts it again")
+                          "folder")
     put.add_argument("src", help="the host's file, or - for stdin")
     put.add_argument("name", nargs="?",
                      help="the name on the card, a long name or an 8.3 "
                      "name, after a path, such as GAMES/prog.bas; one "
                      "that ends in /, such as GAMES/, gets SRC's name "
                      "(default: SRC's name)")
-    rm = cmds.add_parser("del", help="delete a file of the folder; holds "
-                         "the core, and starts it again")
+    rm = cmds.add_parser("del", help="delete a file of the folder")
     rm.add_argument("name", help="its 8.3 name or its long name, after a "
                     "path, such as GAMES/CHESS.BIN")
     md = cmds.add_parser("mkdir", help="make the folder in the root of the "
                          "card, or with PATH a folder inside it, unless it "
-                         "is there; holds the core, and starts it again")
+                         "is there")
     md.add_argument("path", nargs="?", default="",
                     help="the path of a new folder inside the folder, such "
                     "as GAMES or GAMES/OLD, whose folders before the last "
@@ -1718,7 +1759,8 @@ def command(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     link = open_link(args)
     try:
         writes = args.cmd in ("put", "del", "mkdir", "format")
-        with Card(link, args.slot, writes, args.hold) as card:
+        hold = args.hold or args.cmd == "format"
+        with Card(link, args.slot, writes, hold) as card:
             if args.cmd == "format":
                 do_format(card, args.folder, args.label, args.force,
                           args.system, args.yes,
