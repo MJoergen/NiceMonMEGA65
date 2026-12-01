@@ -13,6 +13,12 @@ READY.
 ENVELOPE 10, 1, 2, 3, 4
 No sound
 READY.
+PLAY
+No sound
+READY.
+TEMPO 9
+No sound
+READY.
 10 TRAP 100
 20 SOUND 0, 440, 1
 30 VOL 5: PRINT "ON"
@@ -26,12 +32,6 @@ READY.
 HALT
 Halted
 Screen:
-|NiceMon V9.9, BASIC V9.9
-|HELP lists the statements
-|READY.
-|OPM 1, 2
-|No sound
-|READY.
 |SOUND
 |No sound
 |READY.
@@ -39,6 +39,12 @@ Screen:
 |No sound
 |READY.
 |ENVELOPE 10, 1, 2, 3, 4
+|No sound
+|READY.
+|PLAY
+|No sound
+|READY.
+|TEMPO 9
 |No sound
 |READY.
 |10 TRAP 100

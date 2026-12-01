@@ -59,6 +59,25 @@ V_SEND          .EQU    0xFFFFE918      ; and the end of each channel's note, 8 
 V_SVOICE        .EQU    0xFFFFE000      ; the voice of each channel, 8 words,
 V_INST          .EQU    0xFFFFE008      ; the voices of the instruments 10 to 15, 6 of VOICE words,
 V_VOICE         .EQU    0xFFFFE0A4      ; and the voice that INSTRUMENT makes, VOICE words, to 0xFFFFE0BD
+V_PON           .EQU    0xFFFFE0C0      ; for PLAY: the voices with music, a bit each,
+V_PWAIT         .EQU    0xFFFFE0C1      ; those that wait at an M for the others,
+V_UNIT          .EQU    0xFFFFE0C2      ; the microseconds of a 32nd of a whole note, from TEMPO,
+V_PCH           .EQU    0xFFFFE0C3      ; the voice that PLAY's notes go to,
+V_PACC          .EQU    0xFFFFE0C4      ; the sharp, 1, or the flat, -1, of its next note,
+V_PDOT          .EQU    0xFFFFE0C5      ; and 1 when its next note or rest is dotted,
+V_SVOL          .EQU    0xFFFFE0C8      ; the volume of each channel, U, 0 to 15, 8 words,
+V_PHEAD         .EQU    0xFFFFE0D0      ; each voice's next event in its queue, 8 words,
+V_PTAIL         .EQU    0xFFFFE0D8      ; where its next event goes, 8 words,
+V_POCT          .EQU    0xFFFFE0E0      ; its octave, 8 words,
+V_PLEN          .EQU    0xFFFFE0E8      ; the length of its notes, in 32nds of a whole note, 8 words,
+V_PQ            .EQU    0xFFFFE100      ; and the queues, PQ_SIZE words each, to 0xFFFFE4FF
+PQ_SIZE         .EQU    128
+EV_REST         .EQU    0x10000         ; the kinds of an event, in bits 18..16, 0 for a note,
+EV_INST         .EQU    0x20000         ; with the value in bits 15..8 and the length in 7..0
+EV_VOL          .EQU    0x30000
+EV_SYNC         .EQU    0x40000
+PLAY_LAG        .EQU    20000           ; the microseconds that a voice may lag before it starts from now
+TEMPO_UNIT      .EQU    600625          ; a 32nd of a whole note's microseconds at TEMPO 1, 19.22 s / 32
 SND_CHANNELS    .EQU    8
 SND_INSTS       .EQU    16              ; the instruments,
 SND_ROM         .EQU    10              ; of which the first 10 are in the ROM
@@ -191,17 +210,44 @@ st_sound
                 MOVE    R6, @SND_VOICES[R1]
 :
                 CALL    stmt_end
+                CALL    snd_mine
+                CMP     @V_SVOL[R10], 15
+        ?!Z     JMP     :+              ; a U of PLAY's: to load at the full volume
                 CMP     R6, @V_SVOICE[R10]
         ?Z      JMP     snd_play        ; the channel has the voice
+:
+                MOVE    @V_SVOL[R10], 15
                 MOVE    @V_SVOICE[R10], R6
                 ONE     R1
                 SHL     R1, R1, R10
                 NOT     R1, R1
                 AND     @V_SLOAD, @V_SLOAD, R1  ; to load
 ; snd_play: the note R11 on the channel R10 for R12 microseconds, or
-; held for 0. The key off first, so that the note starts again. Uses
-; R1-R7.
+; held for 0. Uses R1-R7 and R12.
 snd_play
+                CALL    snd_key
+                TST     R12
+        ?Z      RET                     ; held
+                ADD     R12, R12, @TIME_LO
+; snd_end: the end R12, in the low word of TI, of the note of the channel
+; R10. Uses R1 and R3.
+snd_end
+                MOVE    @V_SEND[R10], R12
+                ONE     R1
+                SHL     R1, R1, R10
+                TST     @V_SON
+        ?Z      JMP     :+              ; the only end
+                SUB[M]  R3, R12, @V_SNEXT
+        ?!N     JMP     :++             ; not the earliest
+:
+                MOVE    @V_SNEXT, R12
+:
+                OR      @V_SON, @V_SON, R1
+                RET
+
+; snd_key: the note R11 on the channel R10, which then has no end. The
+; key off first, so that the note starts again. Uses R1-R7.
+snd_key
                 MOVE    R7, R10
                 OR      @OPM_WRITE, R7, OPM_KEY
                 ONE     R1
@@ -240,35 +286,52 @@ snd_play
                 OR      @OPM_WRITE, R7, OPM_KEYON
                 ONE     R1
                 SHL     R1, R1, R7
-                NOT     R2, R1
-                AND     @V_SON, @V_SON, R2
-                TST     R12
-        ?Z      RET                     ; held
-                ADD     R2, R12, @TIME_LO
-                MOVE    @V_SEND[R7], R2
-                TST     @V_SON
-        ?Z      JMP     :+              ; the only end
-                SUB[M]  R3, R2, @V_SNEXT
-        ?!N     JMP     :++             ; not the earliest
-:
-                MOVE    @V_SNEXT, R2
-:
-                OR      @V_SON, @V_SON, R1
+                NOT     R1, R1
+                AND     @V_SON, @V_SON, R1
                 RET
 
 ; snd_rel: SOUND CH, 0, the key off of the channel R10
 snd_rel
                 MOVE    @FPU_CMD, FPU_DROP
                 CALL    stmt_end
+                CALL    snd_mine
                 MOVE    R3, R10
                 JMP     snd_off         ; which returns to run_next
 
-; snd_all: SOUND alone, the key off of every channel
+; snd_mine: the channel R10 out of PLAY's music, so that a SOUND on it
+; plays alone, and the voices that waited for it at an M go on. Keeps R6
+; and R8-R12.
+snd_mine
+                ONE     R1
+                SHL     R1, R1, R10
+                AND[M]  R0, R1, @V_PON
+        ?Z      RET
+                NOT     R1, R1
+                AND     @V_PON, @V_PON, R1
+                AND     @V_PWAIT, @V_PWAIT, R1
+                MOVE    @V_PHEAD[R10], @V_PTAIL[R10]
+                PUSH    R6
+                PUSH    R10
+                PUSH    R11
+                PUSH    R12
+                CALL    snd_sync
+                POP     R12
+                POP     R11
+                POP     R10
+                POP     R6
+                RET
+
+; snd_all: SOUND alone, the key off of every channel, and no music;
+; play_stop: PLAY alone, the same
 snd_all
+play_stop
                 CALL    stmt_end
+                CLR     @V_PON
+                CLR     @V_PWAIT
                 CLR     R3
 :
                 CALL    snd_off
+                MOVE    @V_PHEAD[R3], @V_PTAIL[R3]  ; an empty queue
                 ADD     R3, R3, 1
                 CMP     R3, SND_CHANNELS
         ?!Z     JMP     :-
@@ -284,37 +347,176 @@ snd_off
                 AND     @V_SON, @V_SON, R1
                 RET
 
-; snd_tick: when the counter has reached V_SNEXT, the key off of each
-; note whose end it has reached, and V_SNEXT the earliest end of the
-; others. R3 is the channel, R6 its bit, and R4 the microseconds to the
-; earliest end. Uses R1-R6.
+; snd_tick: when the counter has reached V_SNEXT, each note or rest
+; whose end it has reached ends: a SOUND's with the key off, and the
+; event of a voice of PLAY with the voice's next event, from the end, or
+; from now when the voice lags more than PLAY_LAG. Then the voices that
+; wait at an M go on when all wait, and V_SNEXT is the earliest end. R3
+; is the channel, R6 its bit, and R4 the microseconds to the earliest
+; end. Uses R1-R6, and keeps the others.
 snd_tick
                 MOVE    R1, @TIME_LO
                 SUB[M]  R2, R1, @V_SNEXT
         ?N      RET                     ; not yet
+                PUSH    R7
+                PUSH    R8
+                PUSH    R9
+                PUSH    R10
+                PUSH    R11
+                PUSH    R12
+                CLR     R3
+snd_tch
+                ONE     R6
+                SHL     R6, R6, R3
+                AND[M]  R0, R6, @V_SON
+        ?Z      JMP     :+++
+                MOVE    R1, @TIME_LO
+                SUB[M]  R2, @V_SEND[R3], R1
+        ?N      JMP     :+
+        ?!Z     JMP     :+++            ; not yet
+:
+                AND[M]  R0, R6, @V_PON
+        ?!Z     JMP     :+
+                CALL    snd_off         ; a SOUND's note
+                JMP     :++
+:
+                MOVE    R12, @V_SEND[R3]  ; PLAY's next event, from the end,
+                SUB     R2, R1, R12
+                CMP     R2, PLAY_LAG
+        ?!C     MOVE    R12, R1         ; or from now
+                PUSH    R3
+                CALL    snd_next
+                POP     R3
+:
+                ADD     R3, R3, 1
+                CMP     R3, SND_CHANNELS
+        ?!Z     JMP     snd_tch
+                CALL    snd_sync
+                MOVE    R1, @TIME_LO    ; the earliest end
                 MOVE    R4, 0x7FFFFFFF
                 CLR     R3
                 ONE     R6
-snd_tch
+:
                 AND[M]  R0, R6, @V_SON
-        ?Z      JMP     :++
-                SUB[M]  R2, @V_SEND[R3], R1
-        ?N      JMP     :+
         ?Z      JMP     :+
+                SUB[M]  R2, @V_SEND[R3], R1
+        ?N      CLR     R2              ; already
                 CMP     R2, R4
         ?C      MOVE    R4, R2
-                JMP     :++
-:
-                OR      @OPM_WRITE, R3, OPM_KEY
-                NOT     R2, R6
-                AND     @V_SON, @V_SON, R2
 :
                 ADD     R3, R3, 1
                 SHL     R6, R6, 1
                 CMP     R3, SND_CHANNELS
-        ?!Z     JMP     snd_tch
+        ?!Z     JMP     :--
                 ADD     @V_SNEXT, R1, R4
+                POP     R12
+                POP     R11
+                POP     R10
+                POP     R9
+                POP     R8
+                POP     R7
                 RET
+
+; snd_next: the next events of the voice R3 of PLAY, from the time R12:
+; an instrument and a volume at once, and then a note or a rest, whose
+; end the tick waits for, or an M, after which the voice waits, or none,
+; and the voice ends. R9 is the voice's bit. Uses R1-R12.
+snd_next
+                ONE     R9
+                SHL     R9, R9, R3
+snd_nx
+                MOVE    R4, @V_PHEAD[R3]
+                CMP     R4, @V_PTAIL[R3]
+        ?!Z     JMP     :+
+                CALL    snd_off         ; the end of its music
+                NOT     R1, R9
+                AND     @V_PON, @V_PON, R1
+                RET
+:
+                SHL     R5, R3, 7       ; the event,
+                ADD     R5, R5, R4
+                MOVE    R5, @V_PQ[R5]
+                ADD     R4, R4, 1
+                AND     @V_PHEAD[R3], R4, PQ_SIZE-1
+                SHR     R1, R5, 16      ; its kind,
+                SHR     R2, R5, 8
+                AND     R2, R2, 0xFF    ; its value,
+                AND     R5, R5, 0xFF    ; and its length
+                CMP     R1, 2
+        ?Z      JMP     snd_ninst
+                CMP     R1, 3
+        ?Z      JMP     snd_nvol
+                CMP     R1, 4
+        ?Z      JMP     snd_nsync
+                MOVE    @MPU_A, R5      ; a note or a rest: its end
+                MOVE    @MPU_B, @V_UNIT
+                ADD     R12, R12, @MPU_LO
+                MOVE    R10, R3
+                TST     R1
+        ?!Z     JMP     :+
+                SUB     R11, R2, 1      ; a note, in 64ths of a semitone from C#0
+                SHL     R11, R11, 6
+                PUSH    R12
+                CALL    snd_key
+                POP     R12
+                JMP     snd_end
+:
+                CALL    snd_off         ; a rest
+                JMP     snd_end
+snd_ninst
+                MOVE    R1, @SND_VOICES[R2]
+                CMP     R1, @V_SVOICE[R3]
+        ?Z      JMP     snd_nx
+                MOVE    @V_SVOICE[R3], R1
+                NOT     R1, R9
+                AND     @V_SLOAD, @V_SLOAD, R1  ; to load
+                JMP     snd_nx
+snd_nvol
+                MOVE    @V_SVOL[R3], R2
+                AND[M]  R0, R9, @V_SLOAD
+        ?Z      JMP     snd_nx
+                PUSH    R3
+                PUSH    R12
+                MOVE    R7, R3
+                CALL    snd_voice
+                CALL    snd_tl
+                POP     R12
+                POP     R3
+                ONE     R9
+                SHL     R9, R9, R3
+                JMP     snd_nx
+snd_nsync
+                CALL    snd_off
+                OR      @V_PWAIT, @V_PWAIT, R9
+                RET
+
+; snd_sync: when every voice with music waits at an M, they all go on,
+; from now, and again while they all come to an M at once. The voices
+; that waited are on the stack. Uses R1-R12.
+snd_sync
+                TST     @V_PON
+        ?Z      RET
+                CMP     @V_PWAIT, @V_PON
+        ?!Z     RET
+                MOVE    R1, @V_PWAIT
+                PUSH    R1
+                CLR     @V_PWAIT
+                CLR     R3
+:
+                ONE     R1
+                SHL     R1, R1, R3
+                AND[M]  R0, R1, @SP
+        ?Z      JMP     :+
+                PUSH    R3
+                MOVE    R12, @TIME_LO
+                CALL    snd_next
+                POP     R3
+:
+                ADD     R3, R3, 1
+                CMP     R3, SND_CHANNELS
+        ?!Z     JMP     :--
+                POP     R1
+                JMP     snd_sync
 
 ; key_con: con_key for key, with the flags R1; while it waits for a key
 ; and a note has its end, the tick between polls with no wait. Uses
@@ -580,17 +782,21 @@ snd_load
                 SUB[M]  R5, R5, 1
         ?!Z     JMP     :-
 ; snd_tl: the TLs of the carriers of the voice R6 in the channel R7, with
-; VOL: (15 - VOL) * 4 added, 3 dB a step, and up to 127, silence, which
-; is the TL of VOL 0. R2 has a bit for each carrier, M1 in bit 0, M2,
+; VOL and the channel's volume, PLAY's U: (15 - VOL) * 4 and (15 - U) * 4
+; added, 3 dB a step, and up to 127, silence, which is the TL of a VOL
+; or a U of 0. R2 has a bit for each carrier, M1 in bit 0, M2,
 ; C1, and C2, R3 the register, R4 what VOL adds, and R5 the TL's word.
 ; Uses R1-R6.
 snd_tl
                 AND     R1, @R6, 7      ; CON
                 MOVE    R2, @SND_CARRIERS[R1]
-                MOVE    R4, 15
+                MOVE    R4, 30          ; VOL's and the channel's U's
                 SUB     R4, R4, @V_VOL
+                SUB     R4, R4, @V_SVOL[R7]
                 SHL     R4, R4, 2
                 TST     @V_VOL
+        ?Z      MOVE    R4, 127
+                TST     @V_SVOL[R7]
         ?Z      MOVE    R4, 127
                 ADD     R3, R7, 0x60
                 ADD     R5, R6, VOICE_TL
@@ -625,6 +831,260 @@ SND_TONE
                 .DAT    0, 0, 0, 0      ; D1R
                 .DAT    0, 0, 0, 0      ; D2R
                 .DAT    15, 15, 15, 10  ; RR
+
+; PLAY "S1" [, "S2", ...]: the music of the strings, in BASIC 65's
+; language, the first on voice 1, which is channel 0, the second on voice
+; 2, and so on, up to 8. The statement makes each string's events, and
+; puts them in their voices' queues; the tick plays them, while the
+; program goes on. A voice whose queue is full waits, with the tick.
+; PLAY alone stops the music. R1 is the string's voice.
+st_play
+                CALL    snd_check
+                CALL    at_end
+        ?Z      JMP     play_stop
+                CLR     R1
+:
+                CMP     R1, SND_CHANNELS
+        ?!C     JMP     err_quant       ; a ninth string
+                PUSH    R1
+                CALL    sexpr
+                CALL    s_top
+                MOVE    R11, R1         ; its first character,
+                ADD     R12, R1, R2     ; and the word after its last
+                MOVE    @V_PCH, @SP
+                CLR     @V_PACC
+                CLR     @V_PDOT
+                CALL    play_str
+                SUB     @V_SSP, @V_SSP, 1
+                POP     R1
+                ADD     R1, R1, 1
+                CMP     @R8, T_COMMA
+        ?!Z     JMP     stmt_end
+                MOVE    R8++, R8
+                JMP     :-
+
+; play_str: the events of the characters from R11 to R12, in either
+; case, into the queues of the voice V_PCH, and of those that V gives.
+; A blank is passed over, and any other character is a Syntax error. R3
+; is the voice. Uses R1-R12, but R8.
+play_str
+                CMP     R11, R12
+        ?Z      RET
+                MOVE    R1, @R11++
+                CMP     R1, 0x61        ; a to z in upper case
+        ?C      JMP     :+
+                CMP     R1, 0x7B
+        ?C      SUB     R1, R1, 0x20
+:
+                MOVE    R3, @V_PCH
+                CMP     R1, 0x20
+        ?Z      JMP     play_str
+                CMP     R1, 0x41        ; A to G, a note
+        ?C      JMP     play_sym
+                CMP     R1, 0x48
+        ?C      JMP     play_note
+                CMP     R1, 0x57        ; W, H, Q, I, and S, the lengths
+        ?Z      MOVE    R2, 32
+        ?Z      JMP     play_len
+                CMP     R1, 0x48
+        ?Z      MOVE    R2, 16
+        ?Z      JMP     play_len
+                CMP     R1, 0x51
+        ?Z      MOVE    R2, 8
+        ?Z      JMP     play_len
+                CMP     R1, 0x49
+        ?Z      MOVE    R2, 4
+        ?Z      JMP     play_len
+                CMP     R1, 0x53
+        ?Z      MOVE    R2, 2
+        ?Z      JMP     play_len
+                CMP     R1, 0x52        ; R, a rest
+        ?Z      JMP     play_rest
+                CMP     R1, 0x4D        ; M, the wait for the other voices
+        ?Z      MOVE    R1, EV_SYNC
+        ?Z      JMP     play_ev
+                CMP     R1, 0x56        ; V, the voice
+        ?Z      JMP     play_v
+                CMP     R1, 0x4F        ; O, the octave
+        ?Z      JMP     play_o
+                CMP     R1, 0x54        ; T, the instrument
+        ?Z      MOVE    R6, EV_INST
+        ?Z      JMP     play_tu
+                CMP     R1, 0x55        ; U, the volume
+        ?Z      MOVE    R6, EV_VOL
+        ?Z      JMP     play_tu
+                CMP     R1, 0x58        ; X, the filter, which has no effect
+        ?!Z     JMP     err_syntax
+                MOVE    R1, 2
+                CALL    play_num
+                JMP     play_str
+play_sym
+                CMP     R1, 0x23        ; #, a sharp
+        ?Z      MOVE    @V_PACC, 1
+        ?Z      JMP     play_str
+                CMP     R1, 0x24        ; $, a flat
+        ?Z      MOVE    @V_PACC, -1
+        ?Z      JMP     play_str
+                CMP     R1, 0x2E        ; ., a dotted note
+        ?!Z     JMP     err_syntax
+                MOVE    @V_PDOT, 1
+                JMP     play_str
+play_len
+                MOVE    @V_PLEN[R3], R2
+                JMP     play_str
+play_note
+                MOVE    R2, @V_POCT[R3]  ; the semitone from C0, from 1 for C#0 to 96 for C8
+                SHL     R4, R2, 3
+                SHL     R2, R2, 2
+                ADD     R2, R2, R4
+                SUB     R5, R1, 0x41
+                ADD     R2, R2, @PLAY_NOTES[R5]
+                ADD     R2, R2, @V_PACC
+                SUB     R4, R2, 1
+                CMP     R4, 96
+        ?!C     JMP     err_quant
+                SHL     R1, R2, 8
+                JMP     :+
+play_rest
+                MOVE    R1, EV_REST
+:
+                MOVE    R2, @V_PLEN[R3]  ; the length,
+                SHR     R4, R2, 1
+                TST     @V_PDOT
+        ?!Z     ADD     R2, R2, R4      ; and half of it more when dotted
+                OR      R1, R1, R2
+                CLR     @V_PACC
+                CLR     @V_PDOT
+                JMP     play_ev
+play_v
+                MOVE    R1, SND_CHANNELS+1
+                CALL    play_num
+                SUB[M]  R1, R1, 1
+        ?N      JMP     err_quant       ; V0
+                MOVE    @V_PCH, R1
+                CLR     @V_PACC
+                CLR     @V_PDOT
+                JMP     play_str
+play_o
+                MOVE    R1, 8
+                CALL    play_num
+                MOVE    @V_POCT[R3], R1
+                JMP     play_str
+play_tu
+                MOVE    R1, SND_INSTS   ; T and U, each 0 to 15
+                CALL    play_num
+                SHL     R1, R1, 8
+                OR      R1, R1, R6
+play_ev
+                CALL    play_push
+                JMP     play_str
+
+; The semitones of the notes A to G from C
+PLAY_NOTES
+                .DAT    9, 11, 0, 2, 4, 5, 7
+
+; play_num: R1 the number of the digits at R11, below the limit R1, and
+; R11 after them, else a Syntax error with no digit, or an Illegal
+; quantity. R3 is V_PCH. Uses R1-R5.
+play_num
+                PUSH    R1
+                CLR     R2              ; the number
+                CLR     R4              ; its digits
+:
+                CMP     R11, R12
+        ?Z      JMP     :+
+                SUB     R3, @R11, 0x30
+                CMP     R3, 10
+        ?!C     JMP     :+              ; no digit
+                MOVE    R11++, R11
+                SHL     R5, R2, 3
+                SHL     R2, R2, 1
+                ADD     R2, R2, R5
+                ADD     R2, R2, R3
+                CMP     R2, 1000
+        ?!C     JMP     err_quant
+                ADD     R4, R4, 1
+                JMP     :-
+:
+                POP     R1
+                TST     R4
+        ?Z      JMP     err_syntax
+                CMP     R2, R1
+        ?!C     JMP     err_quant
+                MOVE    R1, R2
+                MOVE    R3, @V_PCH
+                RET
+
+; play_push: the event R1 into the queue of the voice V_PCH, after a
+; wait with the tick while it is full, and the voice started when it had
+; no music. Keeps R8, R11, and R12, and uses the others.
+play_push
+                PUSH    R11
+                PUSH    R12
+                PUSH    R1
+:
+                MOVE    R3, @V_PCH
+                MOVE    R4, @V_PTAIL[R3]
+                ADD     R5, R4, 1
+                AND     R5, R5, PQ_SIZE-1
+                CMP     R5, @V_PHEAD[R3]
+        ?!Z     JMP     :+
+                CALL    poll            ; full: the tick and the break key
+                JMP     :-
+:
+                SHL     R6, R3, 7
+                ADD     R6, R6, R4
+                POP     R1
+                MOVE    @V_PQ[R6], R1
+                MOVE    @V_PTAIL[R3], R5
+                ONE     R9
+                SHL     R9, R9, R3
+                AND[M]  R0, R9, @V_PON
+        ?!Z     JMP     :+
+                OR      @V_PON, @V_PON, R9  ; a voice that had no music starts
+                MOVE    R12, @TIME_LO
+                CALL    snd_next
+                CALL    snd_sync
+:
+                POP     R12
+                POP     R11
+                RET
+
+; TEMPO N: the tempo, 1 to 255, 8 at the start, as in BASIC 7 and BASIC
+; 65: a whole note lasts 19.22 / N seconds
+st_tempo
+                CALL    snd_check
+                MOVE    R1, 256
+                CALL    snd_upto
+                TST     R1
+        ?Z      JMP     err_quant
+                PUSH    R1
+                CALL    stmt_end
+                POP     R1
+                MOVE    @FPU_X_W, TEMPO_UNIT
+                MOVE    @FPU_X_W, R1
+                MOVE    @FPU_CMD, FPU_DIV
+                MOVE    @FPU_CMD, FPU_ROUND
+                CALL    x_word
+                MOVE    @V_UNIT, R1
+                RET
+
+; RPLAY(V): 1 while the voice V, 1 to 8, has music, and else 0, on the
+; FPU's stack, for primary's p_snum
+f_rplay
+                CMP     @R8++, T_LPAR
+        ?!Z     JMP     err_syntax
+                CALL    eval_word
+                PUSH    R1
+                CALL    rpar
+                POP     R1
+                SUB     R1, R1, 1
+                CMP     R1, SND_CHANNELS
+        ?!C     JMP     err_quant
+                SHR     R1, @V_PON, R1
+                AND     R1, R1, 1
+                MOVE    @FPU_X_W, R1
+                RET
 
 ; The voices of the instruments, 0 to 9 in the ROM and 10 to 15 the
 ; program's
@@ -720,8 +1180,8 @@ SND_PIANO                               ; 0, the piano: two pairs, struck
                 .DAT    0, 0, 10, 12
                 .DAT    15*16+10, 15*16+10, 4*16+10, 4*16+10
 
-; snd_init: the program's instruments, 10 to 15, the plain tone. Uses R1
-; and R2.
+; snd_init: the program's instruments, 10 to 15, the plain tone, and
+; TEMPO 8, at the cold start and NEW. Uses R1 and R2.
 snd_init
                 MOVE    R1, V_INST
 :
@@ -732,17 +1192,32 @@ snd_init
         ?!Z     JMP     :-
                 CMP     R1, V_INST+6*VOICE
         ?!Z     JMP     :--
+                MOVE    @V_UNIT, 75078  ; and TEMPO 8, TEMPO_UNIT / 8
                 RET
 
 ; snd_reset: the synthesizer and the sample player reset, silent, and
-; snd_forget. snd_forget: no channel with its voice, and no note with an
-; end, after a reset.
+; snd_forget. snd_forget: no channel with its voice, no note with an
+; end, and no music, with each voice of PLAY at octave 4, quarter
+; notes, U 15, and instrument 0, after a reset. Uses R2.
 snd_reset
                 MOVE    @OPM_STATUS, OPM_RESET
                 MOVE    @PCM_STATUS, OPM_RESET
 snd_forget
                 CLR     @V_SON
                 CLR     @V_SLOAD
+                CLR     @V_PON          ; no music,
+                CLR     @V_PWAIT
+                CLR     R2
+:
+                CLR     @V_PHEAD[R2]    ; the queues empty,
+                CLR     @V_PTAIL[R2]
+                MOVE    @V_POCT[R2], 4  ; octave 4,
+                MOVE    @V_PLEN[R2], 8  ; quarter notes,
+                MOVE    @V_SVOL[R2], 15  ; the full volume,
+                MOVE    @V_SVOICE[R2], SND_PIANO  ; and instrument 0, as BASIC 7's T0
+                ADD     R2, R2, 1
+                CMP     R2, SND_CHANNELS
+        ?!Z     JMP     :-
                 RET
 
 S_NOSND         .ASCII_B 'No sound'

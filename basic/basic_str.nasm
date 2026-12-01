@@ -705,7 +705,7 @@ p_snum
                 AND     R1, R1, 0xFF
                 JMP     @SNUMS[R1]
 SNUMS
-                .DAT    f_len, f_asc, f_val, f_instr, f_usr
+                .DAT    f_len, f_asc, f_val, f_instr, f_usr, f_rplay
 
 ; LEN(A$): its characters
 f_len

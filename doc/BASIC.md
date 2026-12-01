@@ -711,7 +711,7 @@ names of BASIC 65 where it has them. The issue has the whole design,
 in five stages: `OPM`, `SOUND`, `VOL`, the tick, the errors, and the
 resets; the instruments, `ENVELOPE`, and `INSTRUMENT`; `PLAY`,
 `TEMPO`, and `RPLAY`; `SAMPLE` from memory and `RSAMPLE`; and
-`SAMPLE` of a WAV file. Stages 1 and 2 are written.
+`SAMPLE` of a WAV file. Stages 1 to 3 are written.
 
 - **The tick, not waits** (decided on 2026-12-01). `SOUND`, `PLAY`,
   and `SAMPLE` return at once, and the sound goes on while the
@@ -766,6 +766,31 @@ resets; the instruments, `ENVELOPE`, and `INSTRUMENT`; `PLAY`,
 - **The volume.** `VOL` adds (15 − N) · 4 to the TL of the carriers of
   each channel's voice, 3 dB a step, and 0 is silence. A mixer of
   `0xFFFFFF0D`–`0F` would replace it.
+- **`PLAY`** turns its strings into events at once, and puts them in
+  a queue of 128 words for each voice, so the strings may go, and the
+  sweep of the heap does not move what plays. An event is a word: the
+  kind in bits 18..16, a note, a rest, an instrument, a volume, or an
+  `M`, the value in bits 15..8, and the length in bits 7..0, in 32nds
+  of a whole note, so a dotted whole note is 48. An instrument and a
+  volume take no time, so the tick takes them with the note after
+  them. A voice whose queue is full waits in `poll`, with the tick and
+  the break key. Voice `V` plays on channel `V` − 1, and a `SOUND` on
+  that channel ends the voice's music.
+- **The time of `PLAY`.** Each note ends at the end of the one before
+  it, not at the tick that saw that end, so a voice keeps its tempo
+  over a long statement. One that lags more than 20 ms starts its next
+  note from now instead, so that it does not hurry to catch up. `TEMPO
+  N` sets the 32nd of a whole note to 600625 / `N` microseconds, from
+  BASIC 7's 19.22 / `N` seconds for a whole note. An `M` waits until
+  every voice with music is at an `M`, and they all go on from now.
+- **BASIC 7's letters.** `#`, `$`, and `.` come before the note that
+  they change, and hold only for it, while `O`, the lengths, `T`, and
+  `U` hold for the notes after them. `X`, BASIC 7's filter, is taken
+  and does nothing. The YM2151's notes are C#0 to C8, so `O0 C` is an
+  `Illegal quantity`. A voice starts with instrument 0, as `T0` is
+  BASIC 7's piano, and `U15`. `U` adds to the TL of the carriers, as
+  `VOL` does, so the two add. A `SOUND` sets its channel back to `U15`,
+  so that it does not depend on the music before it.
 - **The resets.** CTRL-C, an error that no `TRAP` takes, `RUN`, and
   `NEW` reset the synthesizer and the sample player with the two
   writes of DEVICES.md §12.1. `SYS` and the warm start reset them in
@@ -779,11 +804,13 @@ resets; the instruments, `ENVELOPE`, and `INSTRUMENT`; `PLAY`,
   2026-12-01), which the header of its image allows without a new
   bitstream ([BASIC's size of RAM](#stage-3-the-size-of-basics-ram)).
   The voice of each channel and the voices of the instruments 10 to
-  15 take the first 190 words of the new 2K, from `0xFFFFE000`.
+  15 take the first 190 words of the new 2K, from `0xFFFFE000`,
+  `PLAY`'s state the 48 words from `0xFFFFE0C0`, and its 8 queues
+  the 1024 words from `0xFFFFE100` to `0xFFFFE4FF`.
 - **The tests** run with `niceemu --step-time --wav`, whose samples are
   the same in every run, and compare an envelope of them, the peak and
   the frequency of each 50 ms, rather than the samples themselves, so
-  that a change of a few steps in BASIC changes no line. An input
+  that a change of a few steps in BASIC changes only a few lines. An input
   that `niceemu -i` pastes whole is read ahead by the polls of
   `SLEEP` into the ring of 31 keys typed ahead, so the test keeps
   its timed parts in a program and little input after its `RUN`.
@@ -1770,6 +1797,7 @@ in C that the note had before 2026-11-16:
 | 10. The machine, measured | 438 | 9431 |
 | 11. The sound's stage 1, measured | 511 | 9942 |
 | 12. The sound's stage 2, measured | 599 | 10541 |
+| 13. The sound's stage 3, measured | 630 | 11171 |
 
 Stage 7 is BASIC's image 1021 words larger, from 9496 to 10517, with
 the old line input that it replaced, and the monitor's 50 of
@@ -1803,6 +1831,9 @@ leaves 6140 free (measured 2026-12-01), where the issue guessed 400.
 The sound's stage 2 is 599 words more, to 14939, of which 260 are the
 ten instruments and about 40 the keywords' and the help's text, and
 leaves 5541 free (measured 2026-12-01), where the issue guessed 450.
+The sound's stage 3 is 630 words more, to 15569, of which 72 are the
+keywords' and the help's text, and leaves 4911 free (measured
+2026-12-01), where the issue guessed 900.
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

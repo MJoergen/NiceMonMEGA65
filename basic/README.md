@@ -831,8 +831,55 @@ connection 4, where M1 plays into C1 and M2 into C2, and the feedback
 instrument is M1 at twice the note's frequency, `MUL` 2, into C1 at
 the note's.
 
-`OPM`, `SOUND`, `VOL`, `ENVELOPE`, and `INSTRUMENT` are keywords, so
-they are no names of variables.
+### Music
+
+`PLAY` plays music written as text, in the language of BASIC 65 and
+the C128's BASIC 7. Each of its strings is a voice, so up to 8 voices
+play together, voice 1 on channel 0, voice 2 on channel 1, and so on.
+`PLAY` returns at once, and the music plays while the program goes on.
+
+| Statement | What it does |
+|---|---|
+| `PLAY "S1" [, "S2", ...]` | Plays the string `S1` on voice 1, `S2` on voice 2, and so on, after the music that each voice still has to play. |
+| `PLAY` | Stops the music of every voice. |
+| `TEMPO N` | Sets the tempo, 1 to 255, for the notes to come. A whole note lasts 19.22 / `N` seconds. It starts at 8, 2.4 seconds, and `NEW` sets it back. |
+| `RPLAY(V)` | 1 while the voice `V`, 1 to 8, has music to play, and else 0. |
+
+These are the letters of a string, in either case. Blanks are passed
+over, and any other letter is a `Syntax error`:
+
+| Letter | What it does |
+|---|---|
+| `C`, `D`, `E`, `F`, `G`, `A`, `B` | Plays the note in the current octave, with the current length. |
+| `#`, `$` | Makes the next note a sharp or a flat. |
+| `W`, `H`, `Q`, `I`, `S` | Sets the length of the notes that follow: a whole note, a half, a quarter, an eighth, and a sixteenth. |
+| `.` | Makes the next note or rest dotted, half as long again. |
+| `R` | A rest, with the current length. |
+| `O` | `O0` to `O7` set the octave. The lowest note is C#0, and the highest C8. |
+| `T` | `T0` to `T15` set the instrument. |
+| `U` | `U0` to `U15` set the volume of the voice, 3 dB a step, with 0 silent. |
+| `V` | `V1` to `V8` send the letters that follow to another voice. |
+| `M` | Waits until every voice that plays has come to its `M`, so that the voices keep together. |
+| `X` | `X0` and `X1` are taken, and do nothing, as the chip has no filter. |
+
+Each voice starts at octave 4, quarter notes, instrument 0, and `U15`,
+and keeps them from one `PLAY` to the next. A voice holds 127 notes
+and changes; when one is full, `PLAY` waits for room. This plays a
+tune on two voices, and waits for its end:
+
+```
+10 TEMPO 16
+20 PLAY "T7 O4 Q C D E F M H G G", "T0 O3 H C E M W C"
+30 DO WHILE RPLAY(1) OR RPLAY(2): LOOP
+```
+
+A `SOUND` on a channel that `PLAY` uses ends that voice's music, and
+plays at the volume of `VOL` alone, with no `U`. `RUN`,
+`NEW`, CTRL-C, and an error that no `TRAP` takes stop the music, and
+set each voice back to its start. `END` and `STOP` let it play on.
+
+`OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, and
+`RPLAY` are keywords, so they are no names of variables.
 
 ## The disassembler
 
@@ -1106,6 +1153,7 @@ the default. It runs these steps in order:
 | `trap` | The ROM alone, with `test/trap.bas` typed | `ER`, `EL`, and `ERR$` before any error; each error that a program can come to, trapped once, with its number, its line, and its message, and `RESUME NEXT` after it: after `THEN`, a block `IF`, and a `DO`, in a `FOR` loop, which goes on, in a subroutine, whose `GOSUB` to no line is dropped, in a `FN` over lines, after which its caller goes on with its parameter set again, and in a `PROC`; `RESUME` after a fix, `RESUME N`, `ERR$` of 0 to 113, an error in the handler, `TRAP` alone, `RENUMBER` and `LIST` of the lines; `DS` and `DS$` before any failure, the failures with no card and no IP address, of a server and an offset that are not, and of a slot that is not, trapped, with the dump of the program's tokens, with the 0 after each string, which `BSAVE` leaves as they were, a failure with no `TRAP`, and `LOAD` and `RUN` of a program's text with no card, trapped; the `Bad subscript` of `INPUT`'s element, trapped, and a `RESUME` to no line in the handler, which stops the program; a handler that goes on with `GOTO` and a `TRAP`, and CTRL-C, which a `TRAP` does not take. |
 | `snd` | The ROM, with `--step-time`, `--wav`, and `test/snd.bas` typed | The sound: `OPM`, `VOL`, and `SOUND` and their errors; a note's end by the statements of a loop, `SLEEP`, the wait for a key, and after `END`; `VOL` on a held note; `SOUND` alone; the lowest and highest notes; a note of `OPM`'s writes; and the silence of CTRL-C, an error, `NEW`, and `RUN`. `test/wav.py` shows the samples as the peak and frequency of each 50 ms. |
 | `inst` | The ROM, with `--step-time`, `--wav`, and `test/inst.bas` typed | The instruments: `ENVELOPE`, `INSTRUMENT`, and `SOUND`'s instrument, and their errors, with arrays too small, of two dimensions, and of strings; the voices that they make, with every field at its largest; `NEW`, which sets the program's instruments back; a note of each instrument of the ROM; and a note after an `ENVELOPE` of its instrument. |
+| `play` | The ROM, with `--step-time`, `--wav`, and `test/play.bas` typed | The music: `PLAY`, `TEMPO`, and `RPLAY`, and their errors, with letters that are no commands, numbers outside, a note outside the 8 octaves, and a ninth string; two voices that keep together at an `M`, in either case, timed; `U`, `X`, a dotted note, a sharp, a flat, and a rest, timed; `PLAY` alone; a `SOUND` that ends a voice's music, and one that sets its channel back to `U15`; an `M` that waits for a voice that `SOUND` alone ends; 200 notes, more than a queue holds, timed; and the lowest and the highest notes. |
 | `snd_none` | The ROM alone, with `--no-sound` | The error `No sound` of `OPM`, `SOUND`, `VOL`, and `ENVELOPE`, typed and trapped. |
 | `int` | The ROM alone, with `test/int.bas` typed | The names with `%`: a value cut toward zero, the largest and smallest word, and a value past them; `%` in a function's and a procedure's name; arrays with `%` of one and two dimensions, and their errors; `INPUT`, with a value past a word and a subscript outside, `GET`, `FOR`, `RCURSOR`, `READ`, `LOCAL`, and the parameters into them; `A`, `A%`, and `A$` side by side, `LIST`, and the layout of an array with `%` in memory. |
 | `kw` | The ROM alone, with `test/kw.bas` typed | A keyword where a variable's name goes, named in its `Syntax error`, at the start of a statement, in a direct line and in a program, and in `FOR`, `NEXT`'s list, `READ`, `INPUT`, `DIM`, `GET`, `LET`, `RCURSOR`, a `DEF`'s parameters, and `LOCAL`; a number, a `+`, and an item of `DATA` that does not fit, which name none; and one trapped, as error 11. |
@@ -1158,23 +1206,23 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2442 | 1681 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1536 | 39 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2518 | 1752 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1537 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1819 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1352 | 296 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, and `URL$` | 1623 | 222 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 210 | 44 |
 | `basic_dis.nasm` | The disassembler of `DIS` | 721 | 78 |
 | `basic_edit.nasm` | The screen editor | 848 | 0 |
-| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1147 | 11 |
+| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1148 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 934 | 45 |
 | `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, and `RCURSOR` | 321 | 5 |
 | `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 547 | 20 |
-| `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, and the tick | 971 | 3 |
+| `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, and the tick | 1523 | 3 |
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 194 | 5 |
 | `monlib.nasm` | The routines that programs join | 212 | 0 |
 | `mon.nasm` | The stubs of the entries | 46 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 14939 | 2517 |
+| In all | | 15569 | 2588 |
 <!-- /romsize basic -->

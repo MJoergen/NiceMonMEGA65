@@ -1,0 +1,188 @@
+NiceMon V9.9, BASIC V9.9
+HELP lists the statements
+READY.
+PLAY "Z"
+Syntax error
+PLAY "S1", ...      music on voices 1 to 8: V O T U, A-G # $, W H Q I S ., R M
+PLAY                stop the music
+READY.
+PLAY "O8C"
+Illegal quantity
+READY.
+PLAY "O"
+Syntax error
+PLAY "S1", ...      music on voices 1 to 8: V O T U, A-G # $, W H Q I S ., R M
+PLAY                stop the music
+READY.
+PLAY "V0C"
+Illegal quantity
+READY.
+PLAY "V9C"
+Illegal quantity
+READY.
+PLAY "T16C"
+Illegal quantity
+READY.
+PLAY "U16C"
+Illegal quantity
+READY.
+PLAY "X2"
+Illegal quantity
+READY.
+PLAY "C#"
+READY.
+PLAY "O0C"
+Illegal quantity
+READY.
+PLAY "O7#B"
+READY.
+PLAY "W...C"
+READY.
+PLAY "C", 1
+Type mismatch
+READY.
+PLAY 5
+Type mismatch
+READY.
+PLAY "C",
+Type mismatch
+READY.
+PLAY "","","","","","","","",""
+Illegal quantity
+READY.
+TEMPO 0
+Illegal quantity
+READY.
+TEMPO 256
+Illegal quantity
+READY.
+TEMPO 8, 1
+Syntax error
+TEMPO N             PLAY's tempo, 1 to 255: a whole note is 19.22 / N seconds
+READY.
+? RPLAY(0)
+Illegal quantity
+READY.
+? RPLAY(9)
+Illegal quantity
+READY.
+? RPLAY("1")
+Type mismatch
+READY.
+? RPLAY(1)
+0
+READY.
+10 TEMPO 32: T = TI
+20 PLAY "O4 T7 Q C D E F M G", "o3 t0 h c m i g r"
+30 PRINT RPLAY(1); RPLAY(2); RPLAY(3)
+40 DO WHILE RPLAY(1) OR RPLAY(2): LOOP
+50 PRINT INT((TI - T) / 1000)
+60 TEMPO 64: T = TI: PLAY "V3 T1 U15 S C U12 D U9 E U6 F U3 G U0 A X0 I .#C $E Q .R"
+70 DO WHILE RPLAY(3): LOOP: PRINT INT((TI - T) / 1000)
+80 PLAY "O5 S C D E F G A B O6 C": SLEEP 0.05: PLAY: PRINT RPLAY(1)
+90 PLAY "V2 W C": PRINT RPLAY(1); RPLAY(2)
+100 SOUND 1, 440, 0.05: PRINT RPLAY(2): SLEEP 0.1
+110 PLAY "W C", "M I C": PRINT RPLAY(1); RPLAY(2): SOUND: PRINT RPLAY(1); RPLAY(2)
+120 TEMPO 255: T = TI: FOR I = 1 TO 200: PLAY "S O7 B": NEXT: PRINT RPLAY(1)
+130 DO WHILE RPLAY(1): LOOP: PRINT INT((TI - T) / 1000)
+140 TEMPO 8: PLAY "O0 I #C", "O7 I #B": DO WHILE RPLAY(1) OR RPLAY(2): LOOP: PRINT "END"
+150 PLAY "U3 O4 C": PRINT PEEK(0xFFFFE0C8);: SOUND 0, 440, 0.05: PRINT PEEK(0xFFFFE0C8)
+160 END
+LIST 20
+ 20 PLAY "O4 T7 Q C D E F M G", "o3 t0 h c m i g r"
+READY.
+RUN
+110
+752
+320
+0
+01
+0
+11
+00
+1
+943
+END
+315
+READY.
+HALT
+Halted
+Screen:
+|2)
+|120 TEMPO 255: T = TI: FOR I = 1 TO 200: PLAY "S O7 B": NEXT: PRINT RPLAY(1)
+|130 DO WHILE RPLAY(1): LOOP: PRINT INT((TI - T) / 1000)
+|140 TEMPO 8: PLAY "O0 I #C", "O7 I #B": DO WHILE RPLAY(1) OR RPLAY(2): LOOP: PRI
+|NT "END"
+|150 PLAY "U3 O4 C": PRINT PEEK(0xFFFFE0C8);: SOUND 0, 440, 0.05: PRINT PEEK(0xFF
+|FFE0C8)
+|160 END
+|LIST 20
+| 20 PLAY "O4 T7 Q C D E F M G", "o3 t0 h c m i g r"
+|READY.
+|RUN
+|110
+|752
+|320
+|0
+|01
+|0
+|11
+|00
+|1
+|943
+|END
+|315
+|READY.
+|HALT
+|Halted
+U at the halt 000000
+exit 0
+wav: 55930 Hz, 249876 samples, the first sound at sample 11111
+     0 ms peak 11136,   140 Hz
+    50 ms peak 11136,  2940 Hz
+   100 ms peak 10496,  1900 Hz
+   150 ms silence x30
+  1650 ms peak 14048,     0 Hz
+  1700 ms peak 15616,   260 Hz
+  1750 ms peak 15584,   280 Hz
+  1800 ms peak 15552,   240 Hz
+  1850 ms peak 15712,   220 Hz
+  1900 ms peak 15040,   280 Hz
+  1950 ms peak 15040,   220 Hz
+  2000 ms peak 14144,   260 Hz
+  2050 ms peak 10240,   500 Hz
+  2100 ms peak  8144,   560 Hz
+  2150 ms peak  7040,   540 Hz
+  2200 ms peak  6512,   520 Hz
+  2250 ms peak 16128,   480 Hz
+  2300 ms peak 16064,   380 Hz
+  2350 ms peak 15584,   400 Hz
+  2400 ms peak 11616,   380 Hz
+  2450 ms peak 11968,   380 Hz
+  2500 ms peak  3184,   300 Hz
+  2550 ms peak   698,   200 Hz
+  2600 ms peak   306,   200 Hz
+  2650 ms peak   143,   180 Hz
+  2700 ms peak    64,   200 Hz
+  2750 ms peak  5824,   300 Hz
+  2800 ms peak 13920,   560 Hz
+  2850 ms peak 10304,   440 Hz
+  2900 ms peak  8320,   440 Hz
+  2950 ms peak  5840,  2400 Hz
+  3000 ms peak  5824,  3860 Hz
+  3050 ms peak  5824,  3820 Hz x5
+  3300 ms peak  5824,  3880 Hz
+  3350 ms peak  5824,  3860 Hz x2
+  3450 ms peak  5824,  3840 Hz
+  3500 ms peak  5824,  3860 Hz
+  3550 ms peak  5824,  3840 Hz
+  3600 ms peak  5824,  3860 Hz x2
+  3700 ms peak  5824,  3880 Hz
+  3750 ms peak  5824,  3860 Hz x3
+  3900 ms peak 13984,  4020 Hz
+  3950 ms peak 12768,  4180 Hz
+  4000 ms peak 13984,  4200 Hz
+  4050 ms peak 13216,  4180 Hz
+  4100 ms peak 13856,  4180 Hz
+  4150 ms peak 13984,  4180 Hz
+  4200 ms peak 12736,  3080 Hz
