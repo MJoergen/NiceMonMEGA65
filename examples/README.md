@@ -1,6 +1,6 @@
 # The examples
 
-Programs in C for the NICE CPU, and four in BASIC, one of them with
+Programs in C for the NICE CPU, and five in BASIC, one of them with
 machine code. `make examples` at the top builds them to
 `examples/build/`. It needs clang with the wasm32 target, `wasm-ld`, and
 `llvm-ar` (on Debian and Ubuntu, the `clang`, `lld`, and `llvm`
@@ -16,6 +16,7 @@ reaches the board.
 | `weather.bas` | The weather display again, in BASIC, which fetches with `HTTP$` (The weather display in BASIC, below). |
 | `chess.bas` | A chess program in BASIC alone, which plays a legal game against a player or against itself (Chess in BASIC, below). |
 | `twinkle.bas` | Twinkle, Twinkle, Little Star on two voices, with `PLAY`, and its verse on the screen (A tune in BASIC, below). |
+| `tunes.bas` | Two tunes on two voices, The Wellerman and Ievan Polkka, with `PLAY` (Two more tunes, below). |
 | `sound.bin` | A test of the sound by ear: a scale from C4 to C5 on the synthesizer, and then a tone of 500 Hz for a second from the sample player, louder on the left. It runs under the monitor: copy it to the folder `NICE` of the SD card, and type `LOAD "SOUND.BIN"` and `SYS 0x8000`. The Nexys4DDR plays the scale alone ([SYSTEM.md](../doc/SYSTEM.md#the-sound)). |
 | `hightone.bin` | A test of the sound by ear at a high rate: sines of 4, 8, and 12 kHz from the sample player at 48000 samples a second, two seconds each. Each should sound as one clean tone, with no other tones that rise and fall beside it. It runs under the monitor, as `sound.bin` does. The Nexys4DDR has no sample player, so it plays nothing there. |
 
@@ -382,3 +383,28 @@ faster.
 `--step-time` and `--wav`, compares the verse that it prints with
 `test/twinkle.expected`, and checks that the sound lasts 19 to 21
 seconds.
+
+## Two more tunes
+
+`tunes.bas` plays two tunes, one after the other: the shanty The
+Wellerman, with its first verse and chorus on the screen, and the
+Finnish polka Ievan Polkka, with the part of the tune that plays. As
+in a piano battle of the two, both are in A minor and at one tempo,
+and the polka follows the shanty at once. It takes about 45 seconds. The Nexys4DDR plays it too. Copy it to the
+card and type `RUN "TUNES"`, or load it from the PC, as `twinkle.bas`
+above.
+
+It works as `twinkle.bas` does, with a `DATA` line for each tune
+before its lines: its name, the instruments of the tune and the bass,
+and the number of its lines. Each line plays with one `PLAY`, its
+strings ended by an `M`. `TEMPO 12` makes a quarter note 0.4 seconds
+in both. The Wellerman is in 4/4, the tune on the flute and the bass
+in half notes on the guitar, two bars a line; its first line has the
+upbeat, while the bass rests. Ievan Polkka is in 2/4, moved down a
+fourth from its usual D minor, the tune in eighths and sixteenths (`I`
+and `S`) on the accordion and a quarter note of bass on each beat on
+the piano, four bars a line. A dotted eighth is `.A` after an `I`.
+
+`make -C examples test` plays it in `niceemu` as `twinkle.bas`,
+compares what it prints with `test/tunes.expected`, and checks that
+the sound lasts 46 to 50 seconds, with the time to type the program.

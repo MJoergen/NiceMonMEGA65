@@ -53,6 +53,12 @@
 # prints with test/twinkle.expected, and checks that the sound lasts 19
 # to 21 seconds: 6 lines of 8 quarter notes of 0.4 seconds at TEMPO 12.
 #
+# tunes.bas plays two tunes on two voices, The Wellerman and Ievan
+# Polkka, and is copied and tested as twinkle.bas is, with
+# test/tunes.expected, and a sound of 46 to 50 seconds: 113 quarter
+# notes of 0.4 seconds at TEMPO 12, 65 of the one and 48 of the other,
+# and the time to type the program.
+#
 # sound.bin is a test of the sound by ear, a program at 0x8000 for the
 # monitor in NICE assembly: a scale on the synthesizer, and a tone of the
 # sample player. The test runs it under the monitor in niceemu, with
@@ -67,10 +73,10 @@
 #               and build/bench.bin and build/bench_win.bin
 #               from nice_cpu's benchmark, bench/bench.c, which
 #               tools/hwtest.py runs, and copies sieve.bas, weather.bas,
-#               chess.bas, and twinkle.bas
+#               chess.bas, twinkle.bas, and tunes.bas
 # make test     checks weather_parse.c on the host, with cc, sieve.bas
-#               with sieve.bin in niceemu, chess.bas and twinkle.bas in
-#               niceemu, and
+#               with sieve.bin in niceemu, chess.bas, twinkle.bas, and
+#               tunes.bas in niceemu, and
 #               sound.bin and hightone.bin in niceemu
 # make clean    removes build/ and test/build/
 #
@@ -107,7 +113,8 @@ WASM_OPTS = $(if $(filter bench,$*),,$(WINDOWS))
 FLOAT_PROGRAMS = primes
 
 all: $(PROGRAMS:%=$(BUILD)/%.bin) $(BUILD)/weather.bin $(BUILD)/sieve.bin $(BUILD)/sieve.bas \
-     $(BUILD)/weather.bas $(BUILD)/chess.bas $(BUILD)/twinkle.bas $(BUILD)/sound.bin $(BUILD)/hightone.bin
+     $(BUILD)/weather.bas $(BUILD)/chess.bas $(BUILD)/twinkle.bas \
+     $(BUILD)/tunes.bas $(BUILD)/sound.bin $(BUILD)/hightone.bin
 
 MON      = ../monitor
 NICEBUILD = $(PYTHON) $(NICE_CPU)/translator/nicebuild.py
@@ -145,6 +152,14 @@ test: test/build/weather_test test/build/sieve.img $(BUILD)/sound.bin $(BUILD)/h
 	    sys.exit(not 19 <= w.getnframes() / w.getframerate() <= 21)' test/build/twinkle.wav; \
 	then echo "PASS twinkle"; \
 	else echo "FAIL twinkle"; diff test/twinkle.expected test/build/twinkle.out; exit 1; fi
+	{ cat tunes.bas; printf 'RUN\nHALT\n'; } | tr '\n' '\r' > test/build/tunes.in
+	$(EMU) -s -n 120000000 --step-time --wav test/build/tunes.wav -i test/build/tunes.in \
+	  $(ROM_TEST) | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' > test/build/tunes.out
+	@if cmp -s test/tunes.expected test/build/tunes.out && \
+	  $(PYTHON) -c 'import sys, wave; w = wave.open(sys.argv[1]); \
+	    sys.exit(not 46 <= w.getnframes() / w.getframerate() <= 50)' test/build/tunes.wav; \
+	then echo "PASS tunes"; \
+	else echo "FAIL tunes"; diff test/tunes.expected test/build/tunes.out; exit 1; fi
 	cat $(ROM_TEST) $(BUILD)/sound.bin > test/build/sound.full.bin
 	printf 'SYS 0x8000\rHALT\r' > test/build/sound.in
 	$(EMU) -s -n 100000000 --step-time --pcm-wav test/build/sound.wav -i test/build/sound.in \
@@ -183,6 +198,9 @@ $(BUILD)/chess.bas: chess.bas | $(BUILD)
 
 $(BUILD)/twinkle.bas: twinkle.bas | $(BUILD)
 	cp twinkle.bas $@
+
+$(BUILD)/tunes.bas: tunes.bas | $(BUILD)
+	cp tunes.bas $@
 
 # The card of the test: FAT32 on the whole card, with both in NICE
 test/build/sieve.img: $(BUILD)/sieve.bin sieve.bas

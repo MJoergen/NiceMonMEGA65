@@ -89,7 +89,8 @@ or, in an existing clone:
 - `make weathertest` checks the weather display, `examples/weather.c`,
   on the host and in `niceemu`, and its BASIC version,
   `examples/weather.bas`, `examples/sieve.bas`,
-  `examples/chess.bas`, and `examples/twinkle.bas` in `niceemu`,
+  `examples/chess.bas`, `examples/twinkle.bas`, and
+  `examples/tunes.bas` in `niceemu`,
   without a board (see [The examples](#the-examples)).
 - `make sdtest` checks `tools/nicemon.py sd` and `tools/nicemon.py nbd` on
   `niceemu --link` with images of a card, without a board (see [The
@@ -1358,7 +1359,8 @@ network's entries from C. `make weathertest` checks it in two parts:
   `examples/test/chess.expected`. Then it plays
   `examples/twinkle.bas` in `niceemu` with `--wav`, compares the verse
   that it prints with `examples/test/twinkle.expected`, and checks that
-  its sound lasts 19 to 21 seconds.
+  its sound lasts 19 to 21 seconds, and `examples/tunes.bas` as well,
+  with `examples/test/tunes.expected` and 46 to 50 seconds.
 - `tools/weathertest.py` checks first that the program ends 1K words
   below `0xE000`, the variables of the Nexys4DDR, so that it fits in the Nexys4DDR's memory with its
   page of wasm memory. Then it runs the program under the monitor of the
