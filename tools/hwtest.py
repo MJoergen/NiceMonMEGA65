@@ -2077,8 +2077,10 @@ def fat32_dir(link: Link, name: str) -> Folder | None:
 
 def boot_load() -> tuple[str, int] | None:
     """The name and the slot of the BASIC*.ROM that the monitor loaded at
-    the configuration, from its line, NAME from card SLOT, or None."""
-    m = re.search(rb"([^\r\n]+) from card (\d)\r\n",
+    the configuration, from its line, NAME from card SLOT, with ", older
+    than the core's V" after it when the file's version is below the
+    bitstream's BASIC, or None."""
+    m = re.search(rb"([^\r\n]+) from card (\d)(?:, older than [^\r\n]*)?\r\n",
                   boot_text[0] if boot_text else b"")
     if m is None:
         return None
