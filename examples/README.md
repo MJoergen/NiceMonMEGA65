@@ -1,6 +1,6 @@
 # The examples
 
-Programs in C for the NICE CPU, and three in BASIC, one of them with
+Programs in C for the NICE CPU, and four in BASIC, one of them with
 machine code. `make examples` at the top builds them to
 `examples/build/`. It needs clang with the wasm32 target, `wasm-ld`, and
 `llvm-ar` (on Debian and Ubuntu, the `clang`, `lld`, and `llvm`
@@ -15,6 +15,7 @@ reaches the board.
 | `sieve.bas`, `sieve.bin` | A BASIC program that counts primes in BASIC, and then again with a routine of machine code that it loads beside it, and compares the times (BASIC with machine code, below). |
 | `weather.bas` | The weather display again, in BASIC, which fetches with `HTTP$` (The weather display in BASIC, below). |
 | `chess.bas` | A chess program in BASIC alone, which plays a legal game against a player or against itself (Chess in BASIC, below). |
+| `twinkle.bas` | Twinkle, Twinkle, Little Star on two voices, with `PLAY`, and its verse on the screen (A tune in BASIC, below). |
 | `sound.bin` | A test of the sound by ear: a scale from C4 to C5 on the synthesizer, and then a tone of 500 Hz for a second from the sample player, louder on the left. It runs under the monitor: copy it to the folder `NICE` of the SD card, and type `LOAD "SOUND.BIN"` and `SYS 0x8000`. The Nexys4DDR plays the scale alone ([SYSTEM.md](../doc/SYSTEM.md#the-sound)). |
 | `hightone.bin` | A test of the sound by ear at a high rate: sines of 4, 8, and 12 kHz from the sample player at 48000 samples a second, two seconds each. Each should sound as one clean tone, with no other tones that rise and fall beside it. It runs under the monitor, as `sound.bin` does. The Nexys4DDR has no sample player, so it plays nothing there. |
 
@@ -343,3 +344,41 @@ its time to 2 seconds with line 30, which `--step-time` makes 2
 million steps, plays three moves of white against it, one of them
 typed wrong first, and compares what it prints with
 `test/chess.expected`.
+
+## A tune in BASIC
+
+`twinkle.bas` plays the old tune Twinkle, Twinkle, Little Star on the
+MEGA65's synthesizer, and prints each line of its verse as that line
+plays. It takes about 20 seconds. The Nexys4DDR plays it too.
+
+### Running it
+
+1. Copy `twinkle.bas` to the folder `NICE` of the SD card. The
+   examples' zip of each release has it, and `make examples` copies it
+   to `examples/build/`.
+2. On the board, at BASIC's `READY.`, type `RUN "TWINKLE"`.
+
+`make load FILE=examples/twinkle.bas ETH=IP ARGS=--bas` types the program
+from the PC instead (tools/README.md).
+
+### How it works
+
+`PLAY` takes a string of notes for each voice, and plays them while the
+program goes on (basic/README.md, "Music"). Voice 1 has the tune on
+the piano, instrument 0, and voice 2 a bass line an octave lower on the
+guitar, instrument 5, a little softer, `U11`. Line 40 sets them, and
+each voice keeps them for the rest of the tune.
+
+Each `DATA` line has a line of the verse, the tune's notes for it, and
+the bass's. `Q` makes the notes that follow quarter notes and `H` half
+notes, and `O2` and `O3` change the octave. The `M` at the end of
+each string waits until both voices have come to it, so they stay
+together. The loop prints a line of the verse, plays its notes, and
+waits with `RPLAY` until both voices have ended, before the next line.
+`TEMPO 12` makes a quarter note 0.4 seconds; a larger number plays
+faster.
+
+`make -C examples test` types the program into BASIC in `niceemu`, with
+`--step-time` and `--wav`, compares the verse that it prints with
+`test/twinkle.expected`, and checks that the sound lasts 19 to 21
+seconds.
