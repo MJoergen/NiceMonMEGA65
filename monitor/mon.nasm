@@ -53,7 +53,9 @@ CON_KEY         .EQU    0x4C
 SCR_BACK        .EQU    0x4E
 FS_COMPLETE     .EQU    0x50
 SCR_LINKS       .EQU    0x52
-MON_ENTRIES     .EQU    42              ; the number of the entries above, in BASIC's header
+FS_SEEK         .EQU    0x54
+FS_SIZE         .EQU    0x56
+MON_ENTRIES     .EQU    44              ; the number of the entries above, in BASIC's header
 
 ; The outputs of mon_out, as in mon.h
 MON_OUT_LINE    .EQU    1
@@ -231,6 +233,10 @@ _mon_fs_complete
                 JMP     FS_COMPLETE
 _mon_scr_links
                 JMP     SCR_LINKS
+_mon_fs_seek
+                JMP     FS_SEEK
+_mon_fs_size
+                JMP     FS_SIZE
 _mon_scr_getx
 _scr_getx
                 JMP     SCR_GETXY

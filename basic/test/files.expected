@@ -124,8 +124,8 @@ READY.
 NEW
 READY.
 RUN "HELLO.BIN"
-Words loaded: 618, 00008000 to 00008269
-Hello from 00008000, table 00010008
+Words loaded: 620, 00008000 to 0000826B
+Hello from 00008000, table 00010009
 at column 40
 on the line only
 Returned 0000002A
@@ -246,7 +246,7 @@ NEW
 READY.
 DIR
 Directory of NICE in slot 0
-HELLO.BIN                      11124
+HELLO.BIN                      11160
 PC.BAS                            94
 BAD.BAS                           53
 NONUM.BAS                         38
@@ -274,7 +274,7 @@ Screen:
 |READY.
 |DIR
 |Directory of NICE in slot 0
-|HELLO.BIN                      11124
+|HELLO.BIN                      11160
 |PC.BAS                            94
 |BAD.BAS                           53
 |NONUM.BAS                         38

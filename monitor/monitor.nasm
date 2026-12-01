@@ -240,7 +240,7 @@ V_T             .EQU    0xFFFFFEE0      ; 24 words for TAB, to 0xFFFFFEF7
 COLOR           .EQU    MON_FG_WHITE+MON_BG_BLACK  ; the color at the cold start
 OUT_LINE        .EQU    1
 OUT_SCREEN      .EQU    2
-TABLE_VERSION   .EQU    0x00010008      ; what mon_version returns: 1.8
+TABLE_VERSION   .EQU    0x00010009      ; what mon_version returns: 1.9
 PAGE            .EQU    ROWS-1          ; the rows of a Page Up or Page Down
 LINKS           .EQU    0x0FFFFFFE      ; scr_links's bits, 1 to ROWS-1
 SCR_MAX         .EQU    0x7FFF          ; the largest display offset
@@ -294,6 +294,8 @@ SCR_MAX         .EQU    0x7FFF          ; the largest display offset
                 MOVE    PC, scr_back    ; 39 at 0x4E, monitor.nasm
                 MOVE    PC, fs_complete  ; 40 at 0x50, monitor.nasm
                 MOVE    PC, scr_links   ; 41 at 0x52, monitor.nasm
+                MOVE    PC, fs_seek     ; 42 at 0x54, monitor_fat.nasm
+                MOVE    PC, fs_size     ; 43 at 0x56, monitor_fat.nasm
 
 ; mon_reset: the cold start, entry 0, which reset runs and a program may
 ; call. The ROM is shown whole (issue #177), F1, F0, and U of the SR are cleared, the FPU's stack emptied and

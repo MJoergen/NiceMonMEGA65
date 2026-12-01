@@ -1765,7 +1765,9 @@ entry 37, the monitor's version text (#153):
 | `fs_complete` | TAB's completion of a file's name, on a line of the caller's | `complete` |
 
 `V2.4` adds entry 41, `scr_links`, in table 1.8, for the editor of
-stage 7 ([The screen editor](#the-screen-editor)).
+stage 7 ([The screen editor](#the-screen-editor)), and `V3.1` the
+entries 42 and 43, `fs_seek` and `fs_size`, in table 1.9, for the
+file statements `SEEK`, `EOF`, and `LOF` of #180.
 
 BASIC then reads its line with a routine of its own, the ring first,
 and `con_getline` stays for the programs. The break poll is `con_key`

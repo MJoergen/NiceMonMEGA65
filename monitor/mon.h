@@ -340,4 +340,20 @@ MON_ENTRY(mon_words) unsigned mon_words(const unsigned *p);
 // error. Table 1.4 (monitor/README.md, "Files").
 int mon_fs_readname(int handle, unsigned buf, unsigned name);
 
+// The service of table 1.9, for a program that moves in a file it reads,
+// such as BASIC's SEEK, EOF, and LOF. A program checks that mon_version
+// is 0x00010009 or more.
+
+// The position of a file opened to read set, in bytes from 0: the next
+// mon_fs_read reads from there. A position past the file's size is its
+// size, the end. Nothing is read from the card: a chain of clusters that
+// breaks before the position is an error of the next mon_fs_read. 0, or
+// an error. Entry 42 (monitor/README.md, "Files").
+int mon_fs_seek(int handle, unsigned pos);
+
+// The position and the size of a file opened to read, in the 2 words
+// from buf, which mon_words gives for a C array. 0, or an error. Entry
+// 43.
+int mon_fs_size(int handle, unsigned buf);
+
 #endif

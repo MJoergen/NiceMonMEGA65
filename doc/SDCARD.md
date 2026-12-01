@@ -417,8 +417,9 @@ program cannot do without it, as for state that the monitor keeps. So:
   state, the mounted card and the caches, is state that the monitor keeps,
   so the file API gets entries in the table, from 9 on, in the C ABI, with
   a negative result for an error. The table became 1.1 with the first
-  five, 1.2 with `fs_write` and `fs_delete`, and 1.4 with `fs_readname`,
-  for the long names (#102):
+  five, 1.2 with `fs_write` and `fs_delete`, 1.4 with `fs_readname`,
+  for the long names (#102), and 1.9 with `fs_seek` and `fs_size`
+  (#184):
 
 | Entry | Arguments | Result |
 |---|---|---|
@@ -430,6 +431,8 @@ program cannot do without it, as for state that the monitor keeps. So:
 | `fs_readdir` | R1 the handle of a directory, R2 a buffer of 4 words | 1 with the 8.3 name, the size, and the attributes in the buffer, or 0 at the end |
 | `fs_delete` | R1 the name, or a path | 0, or an error |
 | `fs_readname` | R1 the handle of a directory, R2 a buffer of 4 words, R3 a buffer of 256 words | as `fs_readdir`, and the name in R3's buffer, one character per word up to a 0 word: the long name, or the 8.3 name as a name |
+| `fs_seek` | R1 the handle of a file opened to read, R2 a position in bytes, past the size the size | 0, or an error; the next `fs_read` reads from there |
+| `fs_size` | R1 the handle of a file opened to read, R2 the word address of 2 words | 0, or an error, with the position and the size in the 2 words |
 
   A file is opened on the slot of the last `fs_mount`. The first `fs_open`
   after reset mounts slot 0, or slot 1 when slot 0 has no card and the

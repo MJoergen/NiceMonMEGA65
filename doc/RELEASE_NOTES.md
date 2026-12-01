@@ -128,6 +128,14 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   mono or stereo, or gives the new error 117, `Bad WAV file`. A
   program's statements take 1.5 to 2 percent longer, for the check of
   a note's end. `basic/README.md`, "Sound", has the rules.
+- A program can move in a file that it reads
+  ([#184](https://github.com/MJoergen/NiceMonMEGA65/issues/184)): the
+  dispatch table is 1.9, with entry 42, `fs_seek`, which sets the
+  position where the next `fs_read` reads, and entry 43, `fs_size`,
+  which gives the position and the size. A seek reads nothing from the
+  card, so going back or on in a long file is as fast as a short read.
+  A card's `BASIC*.ROM` of `V3.1` counts 44 entries, so a core of
+  `V3.0`, whose table has 42, passes it over and starts its own BASIC.
 
 ## V3.0 (2026-11-26)
 

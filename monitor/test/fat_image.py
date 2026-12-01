@@ -415,6 +415,36 @@ def extra(d: str, tmp: str) -> None:
     _, ch = first(b"LOOP    TXT")
     v.set(ch[-1], ch[0])                                  # the last links to the first
     v.set(first(b"BADC    TXT")[1][1], 0x0FFFFFF7)        # a bad-cluster mark
+    # fatseek: files whose bytes tell their positions (issue #184), records
+    # of 8 bytes, the position in hex and an LF. POS.BIN has 293 clusters
+    # in a row, more than the 128 of a sector of the FAT, and MIX.BIN the
+    # same bytes in the same clusters, linked in another order, which jumps
+    # on and back across the FAT's sectors. WHOLE.BIN is 3 clusters, whole,
+    # EMPTY.BIN has none, and BREAK.BIN has a size of 3500 past its chain
+    # of 3 clusters.
+    img = copy(super_img, at("seek.img"))
+    records = "".join(f"{8 * i:07X}\n" for i in range(150000 // 8)).encode()
+    for name in ("POS", "MIX"):
+        mcopy(img, 0, records, f"NICE/{name}.BIN", tmp)
+    mcopy(img, 0, records[:1536], "NICE/WHOLE.BIN", tmp)
+    mcopy(img, 0, b"", "NICE/EMPTY.BIN", tmp)
+    mcopy(img, 0, records[:1536], "NICE/BREAK.BIN", tmp)
+    v = Vol(img, write=True)
+    k, e = v.entry(b"MIX     BIN")
+    old = v.chain(cluster(e))
+    n = len(old)
+    if n != 293 or old != list(range(old[0], old[0] + n)):
+        raise SystemExit(f"{img}: MIX.BIN is not 293 clusters in a row: {old}")
+    new = [old[j * 97 % n] for j in range(n)]
+    assert v.spc == 1
+    data = [v.sector(v.data + c - 2) for c in old]
+    for j, c in enumerate(new):
+        v.put((v.data + c - 2) * SECTOR, f"{SECTOR}s", data[j])
+        v.set(c, new[j + 1] if j + 1 < n else 0x0FFFFFFF)
+    v.put(k + 20, "<H", new[0] >> 16)
+    v.put(k + 26, "<H", new[0] & 0xFFFF)
+    k, _ = v.entry(b"BREAK   BIN")
+    v.put(k + 28, "<I", 3500)
     # fatlfn: lfn.img with its entries damaged
     img = copy(at("lfn.img"), at("lfnx.img"))
     v = Vol(img, write=True)

@@ -190,6 +190,16 @@ SUITES = {
             "use, and fs_delete of a file open to write", "fat32.img",
             keys="sys 0x8C00\rhalt\r", ops="fatapi.ops", order=True),
     ],
+    # fs_seek and fs_size (issue #184)
+    "fatseek": [
+        Run("Seeks on, back, to 0, to the last byte, to the size, and past it, in "
+            "a file of clusters in a row and in one linked in another order, at "
+            "F_CPOS and the byte before it; whole clusters, an empty file, a "
+            "broken chain, handles that are not a file's to read, two files at "
+            "once, and a mount dropped", "seek.img", "super.img",
+            keys="sys 0x8000\rsys 0x8400\rsys 0x8800\rsys 0x8C00\rsys 0x9000\rhalt\r",
+            ops="fatseek.ops"),
+    ],
     # Paths to the folders inside NICE (issue #168)
     "fatpath": [
         Run("fs_open, fs_delete, and mode 2 through paths, two levels deep, in "

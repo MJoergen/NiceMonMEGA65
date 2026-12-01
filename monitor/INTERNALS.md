@@ -272,10 +272,10 @@ assembled apart (#152): the monitor's from 0, and BASIC's from
 <!-- romsize layout -->
 | Part | Address | Words |
 |---|---|---:|
-| The monitor | `0x0000`–`0x20FC` | 8445 |
-| Free | `0x20FD`–`0x2FFF` | 3843 |
-| BASIC | `0x3000`–`0x6F40` | 16193 |
-| Free | `0x6F41`–`0x7FFF` | 4287 |
+| The monitor | `0x0000`–`0x2122` | 8483 |
+| Free | `0x2123`–`0x2FFF` | 3805 |
+| BASIC | `0x3000`–`0x6F42` | 16195 |
+| Free | `0x6F43`–`0x7FFF` | 4285 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order
@@ -288,19 +288,19 @@ ROM is built:
 <!-- romsize monitor -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 915 | 0 |
+| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 919 | 0 |
 | `monitor_sd.nasm` | The sector routines | 63 | 0 |
-| `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2318 | 0 |
+| `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2350 | 0 |
 | `monitor_eth.nasm` | The network, and its entries | 1885 | 10 |
 | `monitor_tcp.nasm` | TCP | 1939 | 0 |
 | `monitor_clock.nasm` | The clock: `clock_set`, the dates of files, and the real-time clock | 264 | 0 |
 | `monitor_basic.nasm` | The loader of BASIC's image from a card | 604 | 51 |
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 194 | 5 |
 | `monlib.nasm` | The routines that programs join | 212 | 0 |
-| `mon.nasm` | The stubs of the entries | 46 | 0 |
+| `mon.nasm` | The stubs of the entries | 48 | 0 |
 | `build/folder.nasm` | The folder's name | 3 | 3 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 8445 | 71 |
+| In all | | 8483 | 71 |
 <!-- /romsize monitor -->
 
 
@@ -550,6 +550,7 @@ The suites of `test/fat_runs.py`, step 7:
 | `fatrows` | `DIR`'s rows: names of 23 to 26 characters, hidden and system files, a directory, and a size of 10 digits. |
 | `fatapi` | The entries' small cases: names and modes, reads of 0 bytes, a file open twice, words above 0xFF written, a directory handle's sector, a directory in mode 1, the order of the errors, and `fs_delete` of a file open to write. |
 | `fatpath` | Paths to the folders inside `NICE` (`path.img`, issue #168): `fs_open`, `fs_delete`, and mode 2 two levels deep, in either case, with long names and their 8.3 names, and the errors -20, -21, and -22 of each kind of bad path; BASIC's `DIR`, `LOAD`, `SAVE`, `BSAVE`, `RUN`, and `DELETE` through paths, `SAVE` into `V2.0`, which gets `.BAS`, and names with an empty last part, such as `SAVE "GAMES/"`, which get no extension and are error 20; and TAB down a path, with none after `//`, which is no path. |
+| `fatseek` | `fs_seek` and `fs_size` (`seek.img`, issue #184), in files whose bytes tell their positions: seeks on, back, to 0, to the last byte, to the size, past it, and to `0xFFFFFFFF`, across a sector and a cluster, in a file of 293 clusters in a row and in one with the same clusters linked in another order, which crosses the FAT's sectors, at `F_CPOS` and the byte before it; a file of whole clusters, an empty file, and a chain that breaks before the size, which is error -26 at the read; error -24 for a folder, a file opened to write, and no handle; two files at once; and -28 when the mount was dropped. |
 
 `make test FAT_SUITES=fatapi` runs one suite; `FAT_SUITES=` none.
 

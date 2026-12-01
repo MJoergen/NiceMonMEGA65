@@ -1,8 +1,9 @@
 ; FAT32 in the ROM, which the Makefile joins after monitor.nasm (its
 ; header): the file entries fs_mount, fs_open, fs_read, fs_readdir,
-; fs_close, fs_write, fs_delete, and fs_readname of the dispatch table,
-; and fat_complete for the TAB key of con_getline (issues #58, #59, #91,
-; #102, #137, #149, #152, and #168, doc/SDCARD.md, "The file system").
+; fs_close, fs_write, fs_delete, fs_readname, fs_seek, and fs_size of the
+; dispatch table, and fat_complete for the TAB key of con_getline (issues
+; #58, #59, #91, #102, #137, #149, #152, #168, and #184, doc/SDCARD.md,
+; "The file system").
 ; BASIC's DIR, LOAD, and SAVE are BASIC's, in ../basic/basic_cmd.nasm, on
 ; the entries.
 ;
@@ -124,6 +125,12 @@ fs_write
                 JMP     fat_call
 fs_delete
                 MOVE    R6, delete_b
+                JMP     fat_call
+fs_seek
+                MOVE    R6, seek_b
+                JMP     fat_call
+fs_size
+                MOVE    R6, size_b
                 JMP     fat_call
 ; fat_call: the routine at R6 called with R1-R4, and R7-R12 kept. Its
 ; return, or fat_fail, gives R1. When a mount stood and no file was open,
@@ -1740,6 +1747,34 @@ read_loop
                 MOVE    R7++, R7
                 JMP     :-
 :               MOVE    R1, R7
+                RET
+
+; fs_seek: R1 the handle of a file open to read, R2 a position in bytes,
+; unsigned, which past the size is the size. It reads nothing: the next
+; getc follows the chain from F_CLUS on, so a position from F_CPOS on
+; keeps it, and one before F_CPOS starts it again from F_FIRST, as at
+; does for a folder (issue #184). R1 = 0.
+seek_b
+                MOVE    R5, K_READ
+                CALL    handle
+                CMP     R2, @F_SIZE[R12]
+        ?!C     MOVE    R2, @F_SIZE[R12]
+                CMP     R2, @F_CPOS[R12]
+        ?!C     JMP     :+
+                CLR     @F_CPOS[R12]
+                MOVE    @F_CLUS[R12], @F_FIRST[R12]
+:               MOVE    @R12, R2
+                CLR     R1
+                RET
+
+; fs_size: R1 the handle of a file open to read, R2 the word address of
+; 2 words: its position and its size are written there. R1 = 0.
+size_b
+                MOVE    R5, K_READ
+                CALL    handle
+                MOVE    @R2++, @R12
+                MOVE    @R2, @F_SIZE[R12]
+                CLR     R1
                 RET
 
 ; fs_readdir and fs_readname: R1 the handle, R2 the 4 words of the entry,

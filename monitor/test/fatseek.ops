@@ -1,0 +1,138 @@
+; The program of the suite fatseek of test/fat_runs.py, on seek.img of
+; test/fat_image.py: fs_seek and fs_size (issue #184). The files' bytes
+; tell their positions: records of 8 bytes, the position in hex and an
+; LF, so a read of 8 bytes shows where it read. The clusters are one
+; sector, 512 bytes. The format is test/fat_tool.py's, OPS.
+
+seg                             ; 0x8000: POS.BIN, 293 clusters in a row
+open 0, "POS.BIN", 0            ; 0
+size 0                          ; 0, position 0, size 150000
+read 0, 8                       ; "0000000\n"
+seek 0, 1000                    ; 0: on, into the second cluster
+read 0, 8                       ; "00003E8\n"
+size 0                          ; position 1008
+seek 0, 100000                  ; on, past the FAT's first sector of 128 entries
+read 0, 8                       ; "00186A0\n"
+seek 0, 4                       ; back, before F_CPOS: the chain from its start
+read 0, 8                       ; "000\n0000"
+seek 0, 0
+read 0, 8                       ; "0000000\n"
+seek 0, 510                     ; across the end of a sector and of a cluster
+read 0, 4                       ; "8\n00", the end of the record 1F8
+seek 0, 149992
+read 0, 8                       ; "00249E8\n", the last record
+read 0, 8                       ; 0: the end
+seek 0, 149999                  ; the last byte
+read 0, 8                       ; 1, "\n"
+seek 0, 150000                  ; the size: the end
+read 0, 8                       ; 0
+size 0                          ; position 150000
+seek 0, 200000                  ; past the size: the size
+size 0                          ; position 150000
+read 0, 8                       ; 0
+seek 0, 0xFFFFFFFF              ; the largest position, not one before 0
+size 0                          ; position 150000
+seek 0, 0x80000000
+size 0                          ; position 150000
+seek 0, 8
+read 0, 8                       ; "0000008\n": back from the end
+close 0
+seek 0, 0                       ; -24: closed
+size 0                          ; -24
+
+seg                             ; 0x8400: MIX.BIN, the same bytes, linked in another order
+open 0, "MIX.BIN", 0            ; 0
+read 0, 8                       ; "0000000\n"
+seek 0, 1000
+read 0, 8                       ; "00003E8\n"
+seek 0, 100000
+read 0, 8                       ; "00186A0\n"
+seek 0, 99840                   ; F_CPOS, the first byte of the cluster reached: kept
+read 0, 8                       ; "0018600\n"
+seek 0, 99839                   ; the byte before it: the chain from its start
+read 0, 9                       ; "\n0018600\n"
+seek 0, 66000                   ; back, into another sector of the FAT
+read 0, 8                       ; "00101D0\n"
+seek 0, 130000                  ; on, into a third
+read 0, 8                       ; "001FBD0\n"
+seek 0, 510
+read 0, 4                       ; "8\n00", the end of the record 1F8
+seek 0, 149992
+read 0, 8                       ; "00249E8\n"
+seek 0, 150000
+read 0, 8                       ; 0
+seek 0, 0
+read 0, 8                       ; "0000000\n"
+close 0
+
+seg                             ; 0x8800: whole clusters, an empty file, and a broken chain
+open 0, "WHOLE.BIN", 0          ; 0: 3 clusters, 1536 bytes
+seek 0, 1536                    ; its size, the end of its chain
+read 0, 8                       ; 0, not -26
+seek 0, 1024                    ; the start of the last cluster
+read 0, 8                       ; "0000400\n"
+seek 0, 1528
+read 0, 100                     ; 8, "00005F8\n"
+read 0, 8                       ; 0
+size 0                          ; position 1536, size 1536
+close 0
+open 0, "EMPTY.BIN", 0          ; 0: no cluster
+seek 0, 0                       ; 0
+seek 0, 10                      ; 0: the size, 0
+size 0                          ; position 0, size 0
+read 0, 8                       ; 0
+close 0
+open 0, "BREAK.BIN", 0          ; 0: a size of 3500, a chain of 1536 bytes
+size 0                          ; position 0, size 3500
+seek 0, 2000                    ; 0: nothing read
+read 0, 8                       ; -26: the break, at the read
+seek 0, 0                       ; 0
+read 0, 8                       ; "0000000\n"
+seek 0, 1530
+read 0, 10                      ; 6, up to the break
+read 0, 10                      ; -26
+seek 0, 1528
+read 0, 8                       ; "00005F8\n": the chain from its start again
+close 0
+open 0, "", 2                   ; 0: a folder
+seek 0, 0                       ; -24
+size 0                          ; -24
+close 0
+open 1, "NEW.TXT", 1            ; 1: a file opened to write
+seek 1, 0                       ; -24
+size 1                          ; -24
+close 1
+raw 2, 2                        ; a handle that is none
+seek 2, 0                       ; -24
+size 2                          ; -24
+raw 2, -1
+seek 2, 0                       ; -24
+
+seg                             ; 0x8C00: two files at once, which share FATBUF
+open 0, "POS.BIN", 0            ; 0
+open 1, "MIX.BIN", 0            ; 1
+seek 0, 100000
+seek 1, 120000
+read 0, 8                       ; "00186A0\n"
+read 1, 8                       ; "001D4C0\n"
+seek 0, 40000
+read 1, 8                       ; "001D4C8\n"
+read 0, 8                       ; "0009C40\n"
+seek 1, 5000
+read 0, 8                       ; "0009C48\n"
+read 1, 8                       ; "0001388\n"
+size 0                          ; position 40016
+size 1                          ; position 5008
+close 0
+close 1
+
+seg                             ; 0x9000: a mount dropped under an open file
+open 0, "POS.BIN", 0            ; 0
+seek 0, 1000                    ; 0
+select 1                        ; another slot: the mount dropped
+seek 0, 0                       ; -28, and the file closed
+size 0                          ; -24
+select 0
+open 0, "POS.BIN", 0            ; 0: mounted again
+size 0                          ; 0, position 0
+close 0

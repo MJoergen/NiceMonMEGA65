@@ -58,6 +58,8 @@ handle.
     close VAR               fs_close
     readdir VAR             fs_readdir
     readname VAR            fs_readname
+    seek VAR, POS           fs_seek
+    size VAR                fs_size, and the position and the size it gave
     delete NAME             fs_delete
     select SLOT             SD_SELECT written, as a program may
     raw VAR, VALUE          VAR set to VALUE, a handle that is not
@@ -528,6 +530,12 @@ def program(segs: List[List[Op]]) -> str:
                     "CALL    _mon_fs_readname", "MOVE    @R7, R1", "ADD     R7, R7, 261")
             elif word == "delete":
                 asm(f"MOVE    R1, {label(a[0])}", "CALL    _mon_fs_delete", "MOVE    @R7++, R1")
+            elif word == "seek":
+                asm(f"MOVE    R1, {var}", f"MOVE    R2, {v[1] & 0xFFFFFFFF}", "CALL    _mon_fs_seek",
+                    "MOVE    @R7++, R1")
+            elif word == "size":
+                asm(f"MOVE    R1, {var}", "ADD     R2, R7, 1", "NOT     @R2, R0", "NOT     @1[R2], R0",
+                    "CALL    _mon_fs_size", "MOVE    @R7, R1", "ADD     R7, R7, 3")
             elif word == "select":
                 asm(f"MOVE    @0xFFFFFFA4, {v[0]}", "MOVE    @R7++, 0")
             elif word == "raw":
@@ -559,7 +567,7 @@ def words(segs: List[List[Op]]) -> int:
                 assert isinstance(a[1], int)
                 n += a[1] + 1
             elif word != "raw":
-                n += {"readdir": 5, "readname": 261}.get(word, 1)
+                n += {"readdir": 5, "readname": 261, "size": 3}.get(word, 1)
     return n
 
 
@@ -612,11 +620,13 @@ def log(segs: List[List[Op]], raw: str) -> None:
                             break
                         nm.append(x)
                     more += " name " + show_name(nm)
+            elif word == "size" and r == 0:
+                more = f" position {w[i + 1]} size {w[i + 2]}"
             print(f"  {word} {args} -> {r}{more}")
             if word == "read" and isinstance(a[1], int):
                 i += a[1] + 1
             else:
-                i += {"readdir": 5, "readname": 261}.get(word, 1)
+                i += {"readdir": 5, "readname": 261, "size": 3}.get(word, 1)
 
 
 def main() -> None:

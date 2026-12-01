@@ -187,8 +187,8 @@ them alone, so a program can do all that BASIC does:
 - A terminal on the screen, with the cursor, the scrolling, and a copy
   to the PC: `mon_putc`, `mon_out`, `scr_cls`, `scr_moveto`,
   `scr_getxy`, and `scr_color`.
-- The files of the SD card, `fs_mount` to `fs_delete`, and
-  `fs_readname`: they read, write, list, and delete the files of the
+- The files of the SD card, `fs_mount` to `fs_delete`, `fs_readname`,
+  `fs_seek`, and `fs_size`: they read, move in, write, list, and delete the files of the
   card's folder `NICE`, and those of the folders inside it, by a path
   such as `GAMES/CHESS.BIN`.
 - A UDP endpoint, `udp_open` to `udp_close`, which sends and receives

@@ -54,8 +54,8 @@ is left, the R3. V2.4 moves BASIC's part from `0x4000` to `0x3000`
   what they have now.
 - The monitor knows only BASIC's two vectors, `BAS_COLD` at `0x3000`
   and `BAS_WARM` at `0x3002`. BASIC calls the monitor only through the
-  entries of the dispatch table, as a program does: table 1.8, with
-  42 entries, where it was 1.6, with 37, before this design. Both
+  entries of the dispatch table, as a program does: table 1.9, with
+  44 entries, where it was 1.6, with 37, before this design. Both
   share the
   layout of the RAM at the top, `STACK`, `BASIC_WORDS`, and `MON_RAM`
   of `monitor/common.nasm`.
