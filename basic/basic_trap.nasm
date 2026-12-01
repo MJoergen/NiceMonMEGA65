@@ -480,7 +480,9 @@ err_resume
 ; number in bits 31..16, BASIC 65's for the errors that it has, and from
 ; 100 on for those that it has not. ERR$ takes the first of a number.
 ERRS
+                .DAT    S_FOPEN+65536*2, S_FNOPEN+65536*3
                 .DAT    S_NOFILE+65536*4, S_NODEV+65536*5
+                .DAT    S_NOTIN+65536*6, S_NOTOUT+65536*7
                 .DAT    S_NEXT+65536*10, S_SYNTAX+65536*11, S_UNKNOWN+65536*11
                 .DAT    S_RETNG+65536*12, S_DATA+65536*13, S_QUANT+65536*14
                 .DAT    S_OVERFLOW+65536*15, S_MEMORY+65536*16, S_LINE+65536*17
@@ -494,6 +496,7 @@ ERRS
                 .DAT    S_LONG+65536*109, S_NONUM+65536*110, S_CHAR+65536*111
                 .DAT    S_FILE+65536*112, S_NET+65536*113, S_NOPRG+65536*114
                 .DAT    S_NOSND+65536*115, S_NOPCM+65536*116, S_NOWAV+65536*117
+                .DAT    S_PAST+65536*118
                 .DAT    0
 
 S_NOFILE

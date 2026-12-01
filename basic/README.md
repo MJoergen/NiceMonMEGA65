@@ -6,7 +6,9 @@
 - [How listings look](#how-listings-look)
 - [Errors in a program](#errors-in-a-program)
 - [Strings](#strings)
+- [Data files](#data-files)
 - [The screen and the time](#the-screen-and-the-time)
+- [Sound](#sound)
 - [The disassembler](#the-disassembler)
 - [Loading without a host](#loading-without-a-host)
 - [Building](#building)
@@ -36,9 +38,9 @@ network, and the clock. The sections below have the rest: the numbers,
 with expressions, variables, `PRINT`, `LET`, `POKE`, and `PEEK`
 (Numbers); the lines with numbers, which BASIC keeps and runs, with
 loops, functions, and procedures (Programs); the errors and `TRAP`
-(Errors in a program); the strings, with `HTTP$` (Strings); and the
-colors, the cursor, and the time (The screen and the time); and the
-sound (Sound).
+(Errors in a program); the strings, with `HTTP$` (Strings); the files
+that a program reads and writes (Data files); the colors, the cursor,
+and the time (The screen and the time); and the sound (Sound).
 
 At the cold start the ROM clears the screen, prints its banner,
 `NiceMon` and the version, then `HELP lists the statements` and
@@ -591,26 +593,29 @@ and from 100 on for the others:
 
 | `ER` | Message | `ER` | Message |
 |---:|---|---:|---|
-| 4 | `File not found` | 32 | `Missing LOOP` |
-| 5 | `Device not present` | 33 | `LOOP without DO` |
-| 10 | `NEXT without FOR` | 100 | `Undefined variable` |
-| 11 | `Syntax error` | 101 | `Undefined array` |
-| 12 | `RETURN without GOSUB` | 102 | `Undefined procedure` |
-| 13 | `Out of data` | 103 | `= without FN` |
-| 14 | `Illegal quantity` | 104 | `FN without =` |
-| 15 | `Overflow` | 105 | `ENDPROC without PROC` |
-| 16 | `Out of memory` | 106 | `LOCAL without PROC` |
-| 17 | `Undefined line` | 107 | `EXIT without DO` |
-| 18 | `Bad subscript` | 108 | `Missing ENDIF` |
-| 19 | `Redimensioned array` | 109 | `Line too long` |
-| 20 | `Division by zero` | 110 | `Line without a number` |
-| 22 | `Type mismatch` | 111 | `A byte that is no character` |
-| 23 | `String too long` | 112 | `File error` |
-| 25 | `Formula too complex` | 113 | `Network error` |
-| 26 | `Can't continue` | 114 | `No program` |
-| 27 | `Undefined function` | 115 | `No sound` |
-| 31 | `Can't resume` | 116 | `No sample player` |
-| | | 117 | `Bad WAV file` |
+| 2 | `File open` | 32 | `Missing LOOP` |
+| 3 | `File not open` | 33 | `LOOP without DO` |
+| 4 | `File not found` | 100 | `Undefined variable` |
+| 5 | `Device not present` | 101 | `Undefined array` |
+| 6 | `Not input file` | 102 | `Undefined procedure` |
+| 7 | `Not output file` | 103 | `= without FN` |
+| 10 | `NEXT without FOR` | 104 | `FN without =` |
+| 11 | `Syntax error` | 105 | `ENDPROC without PROC` |
+| 12 | `RETURN without GOSUB` | 106 | `LOCAL without PROC` |
+| 13 | `Out of data` | 107 | `EXIT without DO` |
+| 14 | `Illegal quantity` | 108 | `Missing ENDIF` |
+| 15 | `Overflow` | 109 | `Line too long` |
+| 16 | `Out of memory` | 110 | `Line without a number` |
+| 17 | `Undefined line` | 111 | `A byte that is no character` |
+| 18 | `Bad subscript` | 112 | `File error` |
+| 19 | `Redimensioned array` | 113 | `Network error` |
+| 20 | `Division by zero` | 114 | `No program` |
+| 22 | `Type mismatch` | 115 | `No sound` |
+| 23 | `String too long` | 116 | `No sample player` |
+| 25 | `Formula too complex` | 117 | `Bad WAV file` |
+| 26 | `Can't continue` | 118 | `Input past end` |
+| 27 | `Undefined function` | | |
+| 31 | `Can't resume` | | |
 
 `Syntax error; HELP lists the statements` is 11 too. 109 to 111 come
 from `LOAD` of a program's text alone, which is no running program. `TRAP`, `RESUME`, `ER`, `EL`, `ERR$`, `DS`, and
@@ -719,6 +724,99 @@ there, and draws them in the font RAM.
 a character from 128 on becomes the two bytes of its UTF-8, each as
 `%XX`, and any other character `%XX`, so a blank is `%20`, and `ü` is
 `%C3%BC`.
+
+## Data files
+
+A program reads and writes files of its own on the card, text and
+bytes, such as its settings, a table of high scores, or a list made on
+a PC, and reads the names in a folder. A file is open as a channel, 1
+or 2, a number that the statements after it name with `#`. The names
+are BASIC 65's.
+
+| Statement or function | What it does |
+|---|---|
+| `DOPEN#N, "NAME" [, W]` | Opens the file `NAME` of the card's folder `NICE`, or a path inside it as `LOAD` takes it, as channel `N`: to read, or with `W` to write, which makes the file, or empties it when it is there. No extension is added. A channel that is open is `File open`, and a file that is not there is `File not found`, as for `LOAD`. |
+| `DCLOSE#N`, `DCLOSE` | Closes channel `N`, or every channel and the listing of `DIR$`. A file written is finished only then: its last bytes and its size go to the card. A channel that is not open stays closed. |
+| `PRINT#N, X; "T"; ...` | Writes the items to the file of channel `N`, as `PRINT` writes them on the screen, and a LF after them, unless a `;` ends them. `PRINT#N` alone writes a LF. A string's bytes go into the file as they are, control codes too. A file has no columns, so a `,` between items, `TAB`, and `SPC` are a `Syntax error`. |
+| `LINE INPUT#N, A$` | Sets `A$` to the next line of the file of channel `N`: its characters up to a CR, a LF, or a CR LF, without them. A line of more than 255 characters comes as 255, and the rest as the next line. At the end of the file it is `Input past end`. |
+| `BGET(N [, K])` | Reads `K` bytes of channel `N`, 1 to 4, and 1 without `K`, as a number, the first byte the lowest: `BGET(1)` is 0 to 255, and `BGET(1, 2)` is 0 to 65535. For `K` 4 the number is signed, as `PEEK` gives a word, so the bytes FF FF FF FF are -1. Past the end of the file it is `Input past end`. |
+| `EOF(N)` | -1 at the end of the file of channel `N`, and 0 before it. |
+| `DIR$("PATH")`, `DIR$` | The name of the first file or folder in the folder `PATH`, a path inside `NICE` as `DIR` takes it, or `NICE` itself for `""`. Then `DIR$` alone gives the next name, and `""` after the last. A folder's name has a `/` after it, and `.` and `..` are left out. A new `DIR$("PATH")` ends the listing before it. |
+| `LOF(0)` | The size in bytes of the file whose name `DIR$` gave last, and 0 for a folder. |
+
+A channel other than 1 or 2 is an `Illegal quantity`, and one that is
+not open is `File not open`. A read of a channel open to write is `Not
+input file`, and a write of one open to read is `Not output file`. A
+write that does not fit on the card is `File error 30, the card or the
+folder is full`. A failure of a channel's file, such as this one,
+closes the channel. There is no `INPUT#`, `GET#`, or `BPUT#`:
+`LINE INPUT#` and `VAL` read a number, `CHR$(BGET(N))` reads a byte as
+a string, and `PRINT#N, CHR$(X);` writes the byte `X`.
+
+The monitor has two handles of files, which the whole system shares.
+A channel takes one while it is open, and `DIR$` one from its first
+name to its `""`, as does `SAMPLE` of a WAV file while it plays
+([Samples](#samples)). With both taken, `LOAD`, `SAVE`, `BSAVE`, `DIR`,
+`RUN` of a file, another `DOPEN#`, and `DIR$` are `File error 23, too
+many open files`. So a program that copies a file has no listing of
+`DIR$` while it does.
+
+`RUN`, `CLR`, `NEW`, `LOAD` of a program, an edit of the program,
+`END`, the end of the program, CTRL-C, and an error that no `TRAP`
+takes close the channels and the listing of `DIR$`, and finish each
+file written, so a program that stops leaves no file broken. `STOP`
+keeps them, so that `CONT` goes on. After CTRL-C, `CONT` goes on with
+the channels closed, and the next statement of a channel is `File not
+open`. A `SLOT` and `DIR SLOT` close them too, as the mount of a card
+closes its files. In lines typed, a channel stays open from line to
+line, up to one of these.
+
+The lines of a playlist, without its remarks:
+
+```
+10 DOPEN#1, "MUSIC/JAZZ.M3U"
+20 DO UNTIL EOF(1)
+30   LINE INPUT#1, L$
+40   IF LEFT$(L$, 1) <> "#" THEN PRINT L$
+50 LOOP
+60 DCLOSE#1
+```
+
+The files of a folder, and their sizes:
+
+```
+10 F$ = DIR$("MUSIC")
+20 DO WHILE F$ <> ""
+30   PRINT F$, LOF(0)
+40   F$ = DIR$
+50 LOOP
+```
+
+A table of high scores, written and read back:
+
+```
+10 DOPEN#1, "SCORES.TXT", W
+20 FOR I = 1 TO 3: PRINT#1, "PLAYER"; I; ","; 100 * I: NEXT
+30 DCLOSE#1
+40 DOPEN#1, "SCORES.TXT"
+50 DO UNTIL EOF(1)
+60   LINE INPUT#1, L$: P = INSTR(L$, ",")
+70   PRINT LEFT$(L$, P - 1), VAL(MID$(L$, P + 1))
+80 LOOP
+90 DCLOSE#1
+```
+
+The sample rate of a WAV file, the 4 bytes at its 25th:
+
+```
+10 DOPEN#1, "SOUND.WAV"
+20 FOR I = 1 TO 24: X = BGET(1): NEXT
+30 PRINT BGET(1, 4); " Hz"
+40 DCLOSE#1
+```
+
+`DOPEN`, `DCLOSE`, `LINE`, `BGET`, `EOF`, `LOF`, and `DIR$` are
+keywords, so they are no names of variables.
 
 ## The screen and the time
 
@@ -1212,6 +1310,7 @@ the default. It runs these steps in order:
 | `load_64k` | The ROM, with 64K words, as on the Nexys4DDR | `LOAD` at the end of that RAM. |
 | `load_emu` | The ROM, with `0xFFFFFF9E` reading 0, as in `niceemu` | `LOAD` up to the screen. |
 | `files` | The ROM, with `--step-time` and a copy of the card without partitions, with the files of `test/files_card.py`, and `test/files.in` typed | `SAVE "NAME"` and `LOAD "NAME"` of a program with each kind of token, and `RUN "NAME"`; a file written on a PC, with CR LF, lower case, a TAB, and lines of blanks; the lines that end a load: one without a number, one with too many tokens, one too long, and one with a byte from `0x80`, with the lines before them kept; a file that is not there, to `LOAD` and to `RUN`, which keep the program; a name with a dot, an empty program, `RUN "HELLO.BIN"`, a `SLOT` with no card, one that the board does not have, and slot 0 again for `LOAD`, `SAVE`, `BSAVE`, and `DELETE`, a program that runs the next, and the failures of issue #158: `BSAVE` to a slot with no card, and `LOAD` and `DELETE` of a file that is not there, trapped, a failure with no `TRAP`, `LOAD` and `RUN` of a program's text that is not there, trapped, with the program kept, a `LOAD` whose first line that is not blank has no number, trapped too, and a `LOAD` that fails after the file's first line with a number, which a `TRAP` does not take; and a program with an indent saved and loaded again, with a line of 257 characters in the file. Its output ends with `fsck.fat` on the card, and the files that it wrote, as `od -c` shows them. |
+| `data` | The ROM, with a copy of the card without partitions, with the files of `test/data_card.py`, in slot 0, a card with 3 clusters free in slot 1, and `test/data.in` typed | The data files: `PRINT#` with `;`, read back with `LINE INPUT#` and `EOF`; files with CR LF, LF, and CR, and a line of 300 characters; every byte with `PRINT#` and `CHR$`, and with `BGET`; `BGET` of 1 to 4 bytes, and past the end; `DIR$` of folders, long names, an empty folder, and one that is not there, with `LOF(0)`; the errors, trapped, among them `File error 23` with both handles taken; the `Syntax error`s; `LIST`; the closes of an error, `END`, `CLR`, `NEW`, `RUN`, CTRL-C, and a mount, and `STOP` and `CONT`, which keep the channel; and a full card. Its output ends with `fsck.fat` on both cards, and the files that it wrote. |
 | `time` | The ROM, with `--step-time` and a copy of the card without partitions | `TIME` not set, set, and shown; dates that are not, such as leap days of years without one, fields of one digit, month 0, day 0, letters, wrong separators, and 2106, and the clock left alone after them; the edges that are, 2000-02-29, 2100-03-01, 2104-02-29, 2^31 seconds, 2105-12-31, the last day of a leap year, and blanks in the quotes; and the dates of `SAVE`, from the clock and while it is not set or before 1980, which `mdir` shows. |
 
 `time` runs with `--step-time`, so that the clock starts at 0, not
@@ -1256,23 +1355,24 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2593 | 1823 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1541 | 39 |
-| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1821 | 52 |
-| `basic_cmd.nasm` | The routines of the statements that were the commands | 1352 | 296 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2756 | 1969 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1553 | 39 |
+| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1830 | 52 |
+| `basic_cmd.nasm` | The routines of the statements that were the commands | 1353 | 296 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, and `URL$` | 1623 | 222 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 210 | 44 |
 | `basic_dis.nasm` | The disassembler of `DIS` | 721 | 78 |
 | `basic_edit.nasm` | The screen editor | 848 | 0 |
-| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1148 | 11 |
+| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1152 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 934 | 45 |
 | `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, and `RCURSOR` | 321 | 5 |
-| `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 549 | 20 |
+| `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 554 | 20 |
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 2064 | 14 |
+| `basic_file.nasm` | The data files: `DOPEN#`, `DCLOSE`, `PRINT#`, `LINE INPUT#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 520 | 19 |
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 194 | 5 |
 | `monlib.nasm` | The routines that programs join | 212 | 0 |
 | `mon.nasm` | The stubs of the entries | 48 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 16195 | 2670 |
+| In all | | 16909 | 2835 |
 <!-- /romsize basic -->

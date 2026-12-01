@@ -21,7 +21,7 @@
 ;   K_VAR    a variable: its offset from V_PEND in bits 23..0
 ;   K_OP     an operator on two numbers: its precedence in bits 22..16,
 ;            bit 23 for one that divides, and its FPU command in 15..0
-;   K_PUNCT  ( ) , ; and :, the character in bits 7..0
+;   K_PUNCT  ( ) , ; : and #, the character in bits 7..0
 ;   K_FN     a function: its FPU command, 0 for PEEK, 0x800000 for RND,
 ;            0x400000 for TI, 0x400001 for RSAMPLE, 0x200000 to 0x200002 for ER, EL, and DS, and
 ;            CONST 3 for PI; TI, RSAMPLE, ER, EL, DS, and PI take no argument
@@ -40,10 +40,11 @@
 ;   K_SARR   an array of strings, as K_ARR
 ;   K_SFN    a function that gives a string, its index in SFNS
 ;            (basic_str.nasm) in bits 7..0: CHR$, STR$, HEX$, LEFT$, MID$,
-;            RIGHT$, TIME$, ERR$, and DS$
+;            RIGHT$, TIME$, ERR$, DS$, HTTP$, URL$, and DIR$
 ;   K_SNUM   a function of strings that gives a number, its index in
 ;            SNUMS: LEN, ASC, VAL, and INSTR, and USR, which calls a
-;            routine with words (basic_mach.nasm)
+;            routine with words (basic_mach.nasm), RPLAY, and BGET, EOF,
+;            and LOF of the files (basic_file.nasm)
 ;   K_DATA   the text of DATA, as K_STR has it, up to the end of the line
 ;            or a colon that is not in quotes
 ;   K_UFN    a function of DEF FN, as K_VAR (basic_struct.nasm)
@@ -207,13 +208,15 @@ KW_TOK
                 .DAT    K_SFN*K, K_SFN*K+1, K_SFN*K+2, K_SFN*K+3, K_SFN*K+4, K_SFN*K+5, T_TIMES
                 .DAT    T_TI, T_OFF, T_ER, T_EL, T_ERRS, T_DS, T_DSS, K_SFN*K+9, K_SFN*K+10
                 .DAT    K_SNUM*K+4, K_SNUM*K+5, T_RSAMPLE
+                .DAT    K_SNUM*K+6, K_SNUM*K+7, K_SNUM*K+8, T_DIRS
 KW_TOK_END
 
 ; The characters of one-character tokens, each with its token
 PUNCTS
                 .DAT    0x2B, T_PLUS, 0x2D, T_MINUS, 0x2A, T_MUL, 0x2F, T_DIV
                 .DAT    0x3D, T_EQ, 0x28, T_LPAR, 0x29, T_RPAR, 0x2C, T_COMMA
-                .DAT    0x3B, T_SEMI, 0x3A, T_COLON, 0x3F, T_PRINT, 0x5E, T_POW, 0
+                .DAT    0x3B, T_SEMI, 0x3A, T_COLON, 0x3F, T_PRINT, 0x5E, T_POW
+                .DAT    0x23, T_HASH, 0
 
 ; tokenize: the line at V_LINE as tokens at V_TOK, and R8 at their 0.
 ; tokenize_at: the same, from R5; tokenize_to: from R5 to R8, with the
@@ -447,17 +450,18 @@ tv_store
         ?Z      JMP     err_syntax      ; no % in a function's name
                 MOVE    R11, @V_STORE   ; not 0 to make the variable: in a
                 MOVE    R2, @-1[R8]     ; line to store, after GET, INPUT,
-                AND     R3, R2, 0xFFFFFF00  ; READ, or RCURSOR, or with = after it, at the
+                AND     R3, R2, 0xFFFFFF00  ; READ, or RCURSOR, or after a comma of DOPEN, or with = after it, at the
                 CMP     R3, K_KW*K+I_INPUT*0x100  ; start of a statement
         ?!Z     CMP     R3, K_KW*K+I_GET*0x100
         ?!Z     CMP     R3, K_KW*K+I_READ*0x100
         ?!Z     CMP     R3, K_KW*K+I_RCURSOR*0x100
         ?Z      ONE     R11
-                CMP     R2, T_COMMA     ; and after a comma of INPUT, READ, or
-        ?!Z     JMP     :+              ; RCURSOR
+                CMP     R2, T_COMMA     ; and after a comma of INPUT, READ,
+        ?!Z     JMP     :+              ; RCURSOR, or DOPEN, whose W is a name
                 CMP     @V_KW, I_INPUT+1
         ?!Z     CMP     @V_KW, I_READ+1
         ?!Z     CMP     @V_KW, I_RCURSOR+1
+        ?!Z     CMP     @V_KW, I_DOPEN+1
         ?Z      ONE     R11
 :
                 ADD     R1, R5, R7
@@ -1108,7 +1112,11 @@ bas_poke
 ; either (eval_any), with ; between them, or a
 ; comma, which goes to the next column of 8, and TAB(N), which goes to
 ; column N, and SPC(N), N blanks. A ; or a comma at the end leaves the
-; cursor after the last item; else a CR LF ends the line.
+; cursor after the last item; else a CR LF ends the line. PRINT#
+; writes a file (basic_file.nasm, pr_file).
+st_printk
+                CMP     @R8, T_HASH
+        ?Z      JMP     pr_file
 st_print
                 CALL    at_end
         ?Z      JMP     pr_end

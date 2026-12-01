@@ -63,6 +63,10 @@ ROM_PARTS = {
         "The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, "
         "`PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick"
     ),
+    "basic_file.nasm": (
+        "The data files: `DOPEN#`, `DCLOSE`, `PRINT#`, `LINE INPUT#`, "
+        "`BGET`, `EOF`, `LOF`, and `DIR$`"
+    ),
     "monitor_sd.nasm": "The sector routines",
     "monitor_fat.nasm": "FAT32, the file entries, and TAB",
     "monitor_eth.nasm": "The network, and its entries",

@@ -72,8 +72,9 @@ $(BUILD)/basic_folder.nasm: FORCE | $(BUILD)
 	@$(call WRITE_NEW,$(FOLDER_TEXTS),$@)
 
 # What the tests share with the monitor's: hello.bin, which load loads,
-# and the card that time writes, super.img of ../monitor/test/fat_image.py
-$(MON)/build/hello.bin $(MON)/build/fat/super.img: FORCE
+# and the cards that time, files, and data write, super.img and full.img
+# of ../monitor/test/fat_image.py
+$(MON)/build/hello.bin $(MON)/build/fat/super.img $(MON)/build/fat/full.img: FORCE
 	@$(MAKE) -s --no-print-directory -C $(MON) $(@:$(MON)/%=%)
 
 # The words that u disassembles in test/dis.py, at 0x8000, which never run
@@ -222,6 +223,31 @@ FUNCS = ? SIN(0), COS(0), TAN(0), ATAN(1) * 4, PI\r? ASIN(1), ACOS(-1), LOG(EXP(
 # that is not blank has no number, which it takes too, as the NEW has
 # not come; and LOAD of BAD.BAS, which fails after its first line, and
 # which it does not take. DIR lists the files.
+# data: the data files of issue #180, test/data.in typed line by line,
+# on a copy of super.img with the files of test/data_card.py in slot 0,
+# and a copy of full.img, a card with 3 clusters free, in slot 1. A file
+# written with PRINT#, with ; and its LF left out, and read back with
+# LINE INPUT# and EOF up to Input past end; the lines of files with CR
+# LF, LF, and CR ends, and a line of 300 characters, which is 255 and
+# then 45; the bytes 0 to 255 written with PRINT# and CHR$, and read with
+# BGET, and those of a file of the host; BGET of 4, 1, 2, and 3 bytes,
+# 4 of FF FF FF FF being -1, K 0 and 5, and BGET and LINE INPUT# past
+# the end. DIR$ of a folder with a folder, a long name, LOF(0) of each,
+# and DIR$ after its end, of an empty folder, of NICE, of a path with a
+# / at its end, and of a folder that is not there. A program whose TRAP
+# takes the errors: with both handles held, LOAD, DIR, and DIR$, File
+# error 23, and DELETE of an open file, 31; File open, Not output file,
+# Not input file of LINE INPUT#, BGET, and EOF, the channels 3, 0, and
+# -1, LOF(1), File not open after DCLOSE#2, which closes nothing again,
+# and DCLOSE, and DOPEN of a file that is not there, with DS and DS$.
+# The Syntax errors of DOPEN, DCLOSE, PRINT# with a comma, TAB, SPC, and
+# no comma, and LINE INPUT#; W as a variable; DIR$ with no listing; and
+# LIST of the tokens. The closes: an error in direct mode, END, CLR,
+# NEW, RUN, the break key, and DIR 1, a mount, each a File not open
+# after it, and STOP, after which a direct PRINT# and CONT go on. Last,
+# a program that fills the card in slot 1, error 30, which closes the
+# channel. The output has fat_check.py of both cards, and the bytes of
+# the files written.
 # keys: INPUT, GET, the break key, and the keys typed ahead (issue
 # #114). INPUT of two numbers, with too few, which ask for the rest with
 # ??, too many, which are Extra ignored, a line that is no number, two
@@ -620,7 +646,7 @@ ecma55: $(ROM_TEST)
 # the card holds that the image did not (fat_tool.py diff, the dates
 # masked) and the order of its sector writes, from a second run with -t
 # (fat_tool.py order).
-test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas test/wav.bas test/wav_card.py test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/trap.bas test/int.bas test/kw.bas test/listo.bas test/usr.bas test/files.in test/files_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img
+test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas test/wav.bas test/wav_card.py test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/trap.bas test/int.bas test/kw.bas test/listo.bas test/usr.bas test/files.in test/files_card.py test/data.in test/data_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img $(MON)/build/fat/full.img
 	@test '$(FOLDER_UC)' = NICE || { echo "make test needs FOLDER=NICE, not $(FOLDER)"; exit 1; }
 	@$(BAS_ROM) check $(BUILD)/basic_image_test.bin > $(BUILD)/header.out
 	@if grep -qx '$(BUILD)/basic_image_test.bin: $(HEADER_TEST)' $(BUILD)/header.out; \
@@ -659,6 +685,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas t
 	@{ tr '\n' '\r' < test/sample.bas; printf 'HALT\r'; } > $(BUILD)/sample.txt
 	@{ tr '\n' '\r' < test/wav.bas; printf 'HALT\r'; } > $(BUILD)/wav.txt
 	@tr '\n' '\r' < test/files.in > $(BUILD)/files.txt
+	@tr '\n' '\r' < test/data.in > $(BUILD)/data.txt
 	@printf '$(KEYS)' > $(BUILD)/keys.txt
 	@printf '$(EDIT)' > $(BUILD)/edit.txt
 	@printf '$(LONG)' > $(BUILD)/long.txt
@@ -667,7 +694,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas t
 	@{ printf '$(LOAD_HEAD)'; head -n 3 $(MON)/build/hello.bin | awk '{ printf "%s\r\n", $$0 }'; \
 	  tail -n +4 $(MON)/build/hello.bin; printf '$(LOAD_TAIL)'; } > $(BUILD)/load.txt
 	@fail=0; \
-	for t in cmds basic expr funcs prog keys edit long redo lines arr str struct proc mach snd inst play sample wav snd_none trap int kw listo usr load load_emu load_64k time files; do \
+	for t in cmds basic expr funcs prog keys edit long redo lines arr str struct proc mach snd inst play sample wav snd_none trap int kw listo usr load load_emu load_64k time files data; do \
 	  opts=; sd=; base0=; \
 	  case $$t in \
 	    cmds) prog=; dump='$(DUMP_cmds)';; \
@@ -686,11 +713,15 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas t
 	    load_64k) prog=$(BUILD)/ram64k.bin; dump='$(DUMP_load_64k)';; \
 	    time) prog=; dump=; base0=$(MON)/build/fat/super.img; opts=--step-time;; \
 	    files) prog=; dump=; base0=$(MON)/build/fat/super.img; opts=--step-time;; \
+	    data) prog=; dump=; base0=$(MON)/build/fat/super.img;; \
 	  esac; \
 	  card() { if [ -n "$$base0" ]; then \
 	    cp --sparse=always $$base0 $(BUILD)/$${t}0.img; sd="--sd0 $(BUILD)/$${t}0.img"; fi; \
 	    if [ $$t = files ]; then $(PYTHON) test/files_card.py $(BUILD)/files0.img; fi; \
-	    if [ $$t = wav ]; then $(PYTHON) test/wav_card.py $(BUILD)/wav0.img; fi; }; \
+	    if [ $$t = wav ]; then $(PYTHON) test/wav_card.py $(BUILD)/wav0.img; fi; \
+	    if [ $$t = data ]; then $(PYTHON) test/data_card.py $(BUILD)/data0.img; \
+	      cp --sparse=always $(MON)/build/fat/full.img $(BUILD)/data1.img; \
+	      sd="$$sd --sd1 $(BUILD)/data1.img"; fi; }; \
 	  card; \
 	  cat $(ROM_TEST) $$prog > $(BUILD)/$$t.full.bin; \
 	  $(EMU) -s -n $(MAX_STEPS) -i $(BUILD)/$$t.txt $$dump $$opts $$sd $(BUILD)/$$t.full.bin \
@@ -711,7 +742,15 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas t
 	    if [ $$t = files ]; then \
 	      $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/files0.img; \
 	      for f in PROG.BAS T.TXT EMPTY.BAS IND.BAS; do echo "$$f:"; \
-	        mtype -i $(BUILD)/files0.img ::NICE/$$f | od -An -c; done; fi; } \
+	        mtype -i $(BUILD)/files0.img ::NICE/$$f | od -An -c; done; fi; \
+	    if [ $$t = data ]; then \
+	      $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/data0.img; \
+	      $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/data1.img; \
+	      for f in OUT.TXT W2.TXT E.TXT END.TXT STOP.TXT BRK.TXT; do echo "$$f:"; \
+	        mtype -i $(BUILD)/data0.img ::NICE/$$f | od -An -c; done; \
+	      mtype -i $(BUILD)/data0.img ::NICE/ALL.BIN | $(PYTHON) -c 'import sys; d = sys.stdin.buffer.read(); \
+	        print("ALL.BIN:", "the bytes 0 to 255" if d == bytes(range(256)) else d.hex())'; \
+	      echo "BIG.TXT:"; mtype -i $(BUILD)/data1.img ::NICE/BIG.TXT | wc -c; fi; } \
 	    > $(BUILD)/$$t.out; \
 	  if cmp -s test/$$t.expected $(BUILD)/$$t.out; then echo "PASS basic $$t"; \
 	  else echo "FAIL basic $$t"; diff test/$$t.expected $(BUILD)/$$t.out; fail=1; fi; \

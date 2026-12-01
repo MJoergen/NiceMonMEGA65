@@ -132,7 +132,7 @@ READY.
 940 CLS: DUMP 0x3000, 1: DIS 0x3000, 1: S = 0xFFFF0000
 950 PRINT HEX$(PEEK(S)); " "; HEX$(PEEK(S + 9)); " "; HEX$(PEEK(S + 80)); " "; HEX$(PEEK(S + 89)); " "; HEX$(PEEK(S + 126)): END
 960 HELP: RCURSOR C, R: S = 0xFFFF0000 + 80 * R
-970 PRINT HEX$(PEEK(S - 80)); " "; HEX$(PEEK(S - 60)); " "; HEX$(PEEK(S - 1440)); " "; HEX$(PEEK(S - 1507))
+970 PRINT HEX$(PEEK(S - 80)); " "; HEX$(PEEK(S - 60)); " "; HEX$(PEEK(S - 2000)); " "; HEX$(PEEK(S - 2067))
 980 END
 985 CLS: LIST 50: S = 0xFFFF0000
 990 PRINT HEX$(PEEK(S + 10)); " "; HEX$(PEEK(S + 14)); " "; HEX$(PEEK(S + 19)); " "; HEX$(PEEK(S + 28)); " "; HEX$(PEEK(S + 36))
@@ -242,6 +242,13 @@ TRAP N              on an error, go on at line N; TRAP alone, stop at errors
 RESUME [NEXT | N]   after TRAP: the statement again, the one after it, or line N
 ER, EL, ERR$(N)     the last error's number and line, and the text of error N
 DS, DS$             the last file or network failure: its number and text
+DOPEN#N, "NAME" [, W]  open the file NAME as channel N, 1 or 2; W to write it
+DCLOSE [#N]         close channel N, or every channel; a file written is done
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+LINE INPUT#N, A$    A$ the next line of channel N, up to a CR, a LF, or CR LF
+BGET(N [, K])       K bytes of channel N, 1 to 4, low first; EOF(N) -1 at end
+DIR$("PATH"), DIR$  the first name in folder PATH, then the next, "" at the end
+LOF(0)              the size of the file whose name DIR$ gave last
 OPM R, V            write V to the register R of the sound chip, a YM2151
 SOUND C, F, D [, I] F Hz on channel C, 0-7, for D seconds, 0 held; instrument I
 SOUND [C, 0]        release channel C, or every channel

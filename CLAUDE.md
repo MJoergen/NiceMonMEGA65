@@ -48,7 +48,9 @@ stage 9, the errors (#120), with `TRAP`, `RESUME`, `ER`, `EL`, and
 2, the instruments, `ENVELOPE`, and `INSTRUMENT`, stage 3, the
 music, `PLAY`, `TEMPO`, and `RPLAY`, stage 4, the samples from
 memory, `SAMPLE` and `RSAMPLE`, and stage 5, `SAMPLE` of a WAV file of
-the card, are written.
+the card, are written, and so is the first version of the data
+files (#180), `DOPEN#`, `DCLOSE`, `PRINT#`, `LINE INPUT#`, `BGET`,
+`EOF`, `LOF`, and `DIR$`.
 `doc/BASIC_ROM.md` is the design of BASIC's image from a card's
 `BASIC*.ROM`, which replaces BASIC's part of the ROM at the first
 cold start (#153), of which all five stages are written.
@@ -258,7 +260,9 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, and `RCURSOR`
   of stage 10 (#121), and `USR` (#179), in `basic_mach.nasm`, and
   `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`,
-  `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick of the sound (#178), in `basic_snd.nasm`), on the entries of the dispatch table alone, as a
+  `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick of the sound (#178), in `basic_snd.nasm`,
+  and the data files of #180, `DOPEN#`, `DCLOSE`, `PRINT#`, `LINE
+  INPUT#`, `BGET`, `EOF`, `LOF`, and `DIR$`, in `basic_file.nasm`), on the entries of the dispatch table alone, as a
   program is, with its tests of the statements in `basic/test/`, its
   benchmarks in `basic/bench/`, the ECMA-55 suite's runner,
   `basic/test/ecma55.py`, and

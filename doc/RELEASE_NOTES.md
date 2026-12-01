@@ -70,7 +70,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ([#179](https://github.com/MJoergen/NiceMonMEGA65/issues/179)), and
   so are `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`,
   `TEMPO`, `RPLAY`, `SAMPLE`, and `RSAMPLE`
-  ([#178](https://github.com/MJoergen/NiceMonMEGA65/issues/178)), so a
+  ([#178](https://github.com/MJoergen/NiceMonMEGA65/issues/178)), and
+  `DOPEN`, `DCLOSE`, `LINE`, `BGET`, `EOF`, `LOF`, and `DIR$`
+  ([#180](https://github.com/MJoergen/NiceMonMEGA65/issues/180)), so a
   saved program with a variable of one of these names gets a `Syntax
   error`.
 - The tools' old names, `tools/load.py`, `run.py`, `mon.py`,
@@ -128,6 +130,17 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   mono or stereo, or gives the new error 117, `Bad WAV file`. A
   program's statements take 1.5 to 2 percent longer, for the check of
   a note's end. `basic/README.md`, "Sound", has the rules.
+- BASIC reads and writes data files on the card
+  ([#180](https://github.com/MJoergen/NiceMonMEGA65/issues/180)), with
+  BASIC 65's names: `DOPEN#N, "NAME" [, W]` opens a file as channel 1
+  or 2, to read or to write, `PRINT#N` writes to it, `LINE INPUT#N,
+  A$` reads a line, `BGET(N [, K])` reads 1 to 4 bytes as a number,
+  `EOF(N)` tells the end, and `DCLOSE` closes it. `DIR$("PATH")` gives
+  the first name in a folder, `DIR$` the next, and `LOF(0)` the size of
+  that file. The new errors are 2, `File open`, 3, `File not open`, 6,
+  `Not input file`, 7, `Not output file`, and 118, `Input past end`.
+  `RUN`, `NEW`, `END`, CTRL-C, and an error that stops the program
+  close the files. `basic/README.md`, "Data files", has the rules.
 - A program can move in a file that it reads
   ([#184](https://github.com/MJoergen/NiceMonMEGA65/issues/184)): the
   dispatch table is 1.9, with entry 42, `fs_seek`, which sets the

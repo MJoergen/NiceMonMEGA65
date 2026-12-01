@@ -1026,6 +1026,45 @@ Its questions, which the review of 2026-11-23 settled:
    the proposal had words. A heap too full for the block is an `Out of
    memory`, which the program's next string would be too.
 
+### Data files
+
+Proposed in #180, and its first version written in V3.1, as its
+review of 2026-12-01 cut it, in `basic/basic_file.nasm`, in 714 words,
+of which 520 are the file's and the rest the keywords', the help's,
+and the messages' text, and the hooks in the other files (measured
+2026-12-01). `basic/README.md`, "Data files", has the language. A
+program reads and writes files of the card with BASIC 65's names, on
+the monitor's file entries alone:
+
+- **`DOPEN#N, "NAME" [, W]`**, `DCLOSE#N`, and `DCLOSE`, on channels
+  1 and 2, as the monitor has 2 handles, with no `SLOT`.
+- **`PRINT#N`** with `;` between its items. A file has no columns, so
+  `,`, `TAB`, and `SPC` are a `Syntax error`.
+- **`LINE INPUT#N, A$`**, to a CR, a LF, or a CR LF, and
+  **`BGET(N [, K])`**, 1 to 4 bytes, the first the lowest, and
+  **`EOF(N)`**.
+- **`DIR$("PATH")`**, then `DIR$` for the next name, with no pattern,
+  and **`LOF(0)`**, the size of the entry that `DIR$` gave last.
+
+Left out of the first version: `INPUT#`, `GET#`, `BPUT#`, a pattern
+of `DIR$`, `SLOT`, `LOF(N)`, `SEEK`, `APPEND`, and the block form.
+`fs_seek` and `fs_size` of #184 make `SEEK` and `LOF(N)` cheap.
+
+Each channel buffers 112 words of bytes, a byte to a word, in BASIC's
+RAM, so a statement calls `fs_read` or `fs_write` once per 112
+bytes. `RUN`, `NEW`, `CLR`, `LOAD` of a program, CTRL-C, `END`, an
+error that stops the program, and a mount close the channels and the
+listing of `DIR$`, and drop the errors of these closes; `STOP` keeps
+them. An error of a channel's handle closes the channel. `DOPEN` fails
+through the failures of #158, with `DS` and `DS$`.
+
+The review named the error of a read of a channel open to write, and
+of a write of one open to read, `Wrong mode`. BASIC 65 has two
+messages for them, `Not input file`, 6, and `Not output file`, 7, so
+BASIC has those, and `File open`, 2, and `File not open`, 3, as BASIC
+65 has them. A read past the end, which BASIC 65 has no number for, is
+`Input past end`, 118.
+
 ### What changed in the list of #54
 
 The review of 2026-11-11 changed the list of #54 in these places:
@@ -1098,6 +1137,9 @@ entries alone (#152). Its workspace is the program's RAM:
   up to `0xCFFF` (nice_cpu#195).
   The pointer to the end of the names and the variables is one of
   BASIC's own words there.
+- The data files of #180 take `0xFFFFE700`–`E7F1`: the two buffers of
+  the channels, 112 words each, their state, 8 words each, and the
+  handle of `DIR$`'s listing and the size of its last entry.
 - The monitor has the size of BASIC's RAM too, in SP at `mon_reset`
   and at `mon_exit`, and in `bin_line`'s end of a program's RAM. So
   `V2.3.1` puts the size in a word of the header of BASIC's image,
@@ -1713,8 +1755,10 @@ Each has an issue, under #54.
     `LIST`, with `LISTO`, #174, written in V2.6, as
     [Listings](#listings) has them;
     virtual screens, #163, `FIND` and `CHANGE`, #162; graphics and
-    sprites, with their hardware; and the sound, #178, whose stage 1
-    is written in V3.1, as [Sound](#sound) has it.
+    sprites, with their hardware; the sound, #178, whose stage 1
+    is written in V3.1, as [Sound](#sound) has it; and the data
+    files, #180, whose first version is written in V3.1, as
+    [Data files](#data-files) has it.
 
 ## What the stages need of the monitor
 
@@ -1838,6 +1882,7 @@ in C that the note had before 2026-11-16:
 | 13. The sound's stage 3, measured | 630 | 11171 |
 | 14. The sound's stage 4, measured | 246 | 11417 |
 | 15. The sound's stage 5, measured | 378 | 11795 |
+| 16. Data files, #180, measured | 714 | 12509 |
 
 Stage 7 is BASIC's image 1021 words larger, from 9496 to 10517, with
 the old line input that it replaced, and the monitor's 50 of
@@ -1880,6 +1925,9 @@ keywords', the help's, and the message's text, and leaves 4665 free
 The sound's stage 5 is 378 words more, to 16193, of which 26 are the
 help's and the messages' text, and leaves 4287 free (measured
 2026-12-01), where the issue guessed 500.
+The data files of #180 are 714 words more, from 16195 to 16909, of
+which 520 are `basic_file.nasm`, and leave 3571 free (measured
+2026-12-01).
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

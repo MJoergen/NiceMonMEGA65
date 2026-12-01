@@ -74,6 +74,7 @@ READY.
 ? SIN 1
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 READY.
 A = PI(1)
 Syntax error
@@ -82,10 +83,12 @@ READY.
 ? RND
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 READY.
 ? 2 ^
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 READY.
 SIN = 1
 Syntax error; SIN is a keyword
@@ -99,9 +102,7 @@ READY.
 halt
 Halted
 Screen:
-|? SIN 1
-|Syntax error
-|PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+|PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 |READY.
 |A = PI(1)
 |Syntax error
@@ -110,10 +111,12 @@ Screen:
 |? RND
 |Syntax error
 |PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+|PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 |READY.
 |? 2 ^
 |Syntax error
 |PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+|PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 |READY.
 |SIN = 1
 |Syntax error; SIN is a keyword

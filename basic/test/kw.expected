@@ -98,6 +98,7 @@ READY.
 RUN
 Syntax error; TI is a keyword in 20
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 READY.
 NEW
 READY.

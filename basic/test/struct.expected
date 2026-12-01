@@ -74,14 +74,17 @@ READY.
 ? FNA(1, 2)
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 READY.
 ? FNA
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 READY.
 ? FNM(1)
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 READY.
 ? FNA("X")
 Type mismatch
@@ -133,6 +136,7 @@ READY.
 RUN 150
 Syntax error in 160
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 READY.
 165 DEF FNS$ = FNS$
 RUN 150

@@ -1,0 +1,355 @@
+NiceMon V9.9, BASIC V9.9
+HELP lists the statements
+READY.
+DOPEN#1, "OUT.TXT", W
+READY.
+PRINT#1, "HELLO"; 42; -1.5
+READY.
+PRINT#1, "NO LF";
+READY.
+PRINT#1, " AND ON"
+READY.
+PRINT#1
+READY.
+DCLOSE#1
+READY.
+DOPEN#1, "OUT.TXT"
+READY.
+? EOF(1)
+0
+READY.
+LINE INPUT#1, A$: ? "["; A$; "]"
+[HELLO42-1.5]
+READY.
+LINE INPUT#1, A$: ? "["; A$; "]"
+[NO LF AND ON]
+READY.
+LINE INPUT#1, A$: ? "["; A$; "]"
+[]
+READY.
+? EOF(1)
+-1
+READY.
+LINE INPUT#1, A$
+Input past end
+READY.
+? "[" A$ "]"
+[]
+READY.
+10 FOR F = 1 TO 4: READ F$: DOPEN#1, F$: PRINT F$;
+20 DO UNTIL EOF(1): LINE INPUT#1, L$: PRINT " ["; L$; "]"; LEN(L$);: LOOP: PRINT: DCLOSE#1: NEXT
+30 DATA "CRLF.TXT", "LF.TXT", "CR.TXT", "LONG.TXT"
+RUN
+CRLF.TXT [ONE]3 [TWO]3 []0 [FOUR]4
+LF.TXT [A]1 [B]1
+CR.TXT [X]1 [Y]1
+LONG.TXT [AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA]255 [AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA]45 [END]3
+READY.
+NEW
+READY.
+10 DOPEN#1, "ALL.BIN", W: FOR I = 0 TO 255: PRINT#1, CHR$(I);: NEXT: DCLOSE#1
+20 FOR F = 1 TO 2: READ F$: DOPEN#2, F$: N = 0
+30 FOR I = 0 TO 255: IF BGET(2) <> I THEN PRINT "BAD"; I
+40 NEXT: PRINT F$; EOF(2): DCLOSE: NEXT
+50 DATA "ALL.BIN", "BYTES.BIN"
+RUN
+ALL.BIN-1
+BYTES.BIN-1
+READY.
+DOPEN#1, "WORDS.BIN"
+READY.
+? BGET(1, 4); " "; BGET(1); " "; BGET(1, 2); " "; BGET(1, 3); " "; EOF(1)
+-1 1 770 394500 0
+READY.
+? BGET(1, 0)
+Illegal quantity
+READY.
+DOPEN#1, "WORDS.BIN"
+READY.
+? BGET(1, 5)
+Illegal quantity
+READY.
+DOPEN#1, "WORDS.BIN": X = BGET(1, 4) + BGET(1, 3) + BGET(1, 3)
+READY.
+? BGET(1, 2)
+Input past end
+READY.
+DOPEN#1, "WORDS.BIN": X = BGET(1, 4) + BGET(1, 3) + BGET(1, 3)
+READY.
+? BGET(1); " "; EOF(1)
+7 -1
+READY.
+? BGET(1)
+Input past end
+READY.
+DOPEN#2, "EMPTY.TXT": ? EOF(2)
+-1
+READY.
+LINE INPUT#2, A$
+Input past end
+READY.
+? ERR$(118)
+Input past end
+READY.
+NEW
+READY.
+10 F$ = DIR$("MUSIC")
+20 DO WHILE F$ <> "": PRINT F$; LOF(0): F$ = DIR$: LOOP
+30 PRINT "["; DIR$; "]"; LOF(0)
+40 PRINT "["; DIR$("nothing"); "]"
+50 F$ = DIR$(""): DO WHILE F$ <> "": PRINT F$; " ";: F$ = DIR$: LOOP: PRINT
+60 F$ = DIR$("MUSIC/SUB/"): PRINT "["; F$; "]"
+70 PRINT DIR$("NOPE")
+RUN
+SUB/0
+A Long Name Song.mp31234
+B.MP3100
+[]100
+[]
+HELLO.BIN MUSIC/ NOTHING/ CRLF.TXT LF.TXT CR.TXT LONG.TXT BYTES.BIN WORDS.BIN EMPTY.TXT OUT.TXT ALL.BIN 
+[]
+File error 21, no such file in 70
+READY.
+NEW
+READY.
+10 TRAP 100: DOPEN#1, "LF.TXT": DOPEN#2, "W2.TXT", W
+20 LOAD "HELLO.BIN": DIR: X$ = DIR$("MUSIC"): DELETE "LF.TXT"
+30 DOPEN#1, "LF.TXT": PRINT#1, "A": LINE INPUT#2, A$: X = BGET(2): X = EOF(2)
+40 DOPEN#3, "CR.TXT": PRINT#0, "B": X = EOF(-1): X = LOF(1)
+50 PRINT#2, "WRITTEN": DCLOSE#2: PRINT#2, "C": DCLOSE#2: DCLOSE
+60 LINE INPUT#1, A$: DOPEN#1, "NOPE.TXT": PRINT DS; DS$
+70 END
+100 PRINT EL; ER; " "; ERR$(ER); " "; DS: RESUME NEXT
+RUN
+20112 File error 23
+20112 File error 23
+20112 File error 23
+20112 File error 31
+302 File open 31
+307 Not output file 31
+306 Not input file 31
+306 Not input file 31
+306 Not input file 31
+4014 Illegal quantity 31
+4014 Illegal quantity 31
+4014 Illegal quantity 31
+4014 Illegal quantity 31
+503 File not open 31
+603 File not open 31
+604 File not found 21
+21File error 21, no such file
+READY.
+NEW
+READY.
+DOPEN#1, "X", Q
+Syntax error
+DOPEN#N, "NAME" [, W]  open the file NAME as channel N, 1 or 2; W to write it
+READY.
+DOPEN#1, "X", W$
+Syntax error
+DOPEN#N, "NAME" [, W]  open the file NAME as channel N, 1 or 2; W to write it
+READY.
+DOPEN#1, "X", W, W
+Syntax error
+DOPEN#N, "NAME" [, W]  open the file NAME as channel N, 1 or 2; W to write it
+READY.
+DOPEN 1, "X"
+Syntax error
+DOPEN#N, "NAME" [, W]  open the file NAME as channel N, 1 or 2; W to write it
+READY.
+DOPEN#1 "X"
+Syntax error
+DOPEN#N, "NAME" [, W]  open the file NAME as channel N, 1 or 2; W to write it
+READY.
+DOPEN#1, 5
+Syntax error
+DOPEN#N, "NAME" [, W]  open the file NAME as channel N, 1 or 2; W to write it
+READY.
+DCLOSE 1
+Syntax error
+DCLOSE [#N]         close channel N, or every channel; a file written is done
+READY.
+DCLOSE#1, 2
+Syntax error
+DCLOSE [#N]         close channel N, or every channel; a file written is done
+READY.
+DOPEN#1, "S.TXT", W: PRINT#1, 1, 2
+Syntax error
+PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+READY.
+DOPEN#1, "S.TXT", W: PRINT#1, TAB(3)
+Syntax error
+PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+READY.
+DOPEN#1, "S.TXT", W: PRINT#1, SPC(3)
+Syntax error
+PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+READY.
+DOPEN#1, "S.TXT", W: PRINT#1 "A"
+Syntax error
+PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+READY.
+DOPEN#1, "LF.TXT": LINE INPUT A$
+Syntax error
+LINE INPUT#N, A$    A$ the next line of channel N, up to a CR, a LF, or CR LF
+READY.
+DOPEN#1, "LF.TXT": LINE INPUT#1 A$
+Syntax error
+LINE INPUT#N, A$    A$ the next line of channel N, up to a CR, a LF, or CR LF
+READY.
+DOPEN#1, "LF.TXT": LINE INPUT#1, A
+Syntax error
+LINE INPUT#N, A$    A$ the next line of channel N, up to a CR, a LF, or CR LF
+READY.
+DOPEN#1, "LF.TXT": LINE#1, A$
+Syntax error
+LINE INPUT#N, A$    A$ the next line of channel N, up to a CR, a LF, or CR LF
+READY.
+W = 5: ? W
+5
+READY.
+? DIR$ + "-"; DIR$("NOTHING") + "-"
+--
+READY.
+10 DOPEN#1, "T", W: PRINT#1, A; B$; "C";: LINE INPUT#2, A$
+20 X = BGET(1, 2) + EOF(1) + LOF(0): A$ = DIR$("P") + DIR$: DCLOSE#1: DCLOSE
+LIST
+10 DOPEN#1, "T", W: PRINT#1, A; B$; "C";: LINE INPUT#2, A$
+20 X = BGET(1, 2) + EOF(1) + LOF(0): A$ = DIR$("P") + DIR$: DCLOSE#1: DCLOSE
+READY.
+NEW
+READY.
+DOPEN#1, "E.TXT", W: PRINT#1, "ERROR"
+READY.
+X = 1 / 0
+Division by zero
+READY.
+PRINT#1, "X"
+File not open
+READY.
+10 DOPEN#1, "END.TXT", W: PRINT#1, "END": END
+RUN
+READY.
+PRINT#1, "X"
+File not open
+READY.
+10 DOPEN#1, "STOP.TXT", W: PRINT#1, "A": STOP: PRINT#1, "B": DCLOSE
+RUN
+Break in 10
+READY.
+PRINT#1, "DIRECT"
+READY.
+CONT
+READY.
+PRINT#1, "X"
+File not open
+READY.
+NEW
+READY.
+DOPEN#1, "LF.TXT": CLR: ? EOF(1)
+File not open
+READY.
+DOPEN#1, "LF.TXT"
+READY.
+NEW
+READY.
+? EOF(1)
+File not open
+READY.
+DOPEN#1, "LF.TXT"
+READY.
+RUN
+READY.
+? EOF(1)
+File not open
+READY.
+10 DOPEN#1, "BRK.TXT", W: DO: PRINT#1, "LINE": LOOP
+RUN
+Break in 10
+READY.
+DOPEN#1, "BRK.TXT": LINE INPUT#1, A$: ? A$: DCLOSE
+LINE
+READY.
+NEW
+READY.
+DOPEN#1, "LF.TXT": DIR 1
+Directory of NICE in slot 1
+HELLO.BIN                      11160
+Files: 1, directories: 0
+READY.
+? EOF(1)
+File not open
+READY.
+10 TRAP 100: DOPEN#1, "BIG.TXT", W
+20 FOR I = 1 TO 100: PRINT#1, "0123456789012345678901234567890123456789": NEXT
+30 PRINT "NOT FULL": END
+100 PRINT ER; DS; " "; DS$: PRINT I: PRINT#1, "X"
+RUN
+11230 File error 30, the card or the folder is full
+39
+File not open in 100
+READY.
+HALT
+Halted
+Screen:
+|RUN
+|Break in 10
+|READY.
+|DOPEN#1, "BRK.TXT": LINE INPUT#1, A$: ? A$: DCLOSE
+|LINE
+|READY.
+|NEW
+|READY.
+|DOPEN#1, "LF.TXT": DIR 1
+|Directory of NICE in slot 1
+|HELLO.BIN                      11160
+|Files: 1, directories: 0
+|READY.
+|? EOF(1)
+|File not open
+|READY.
+|10 TRAP 100: DOPEN#1, "BIG.TXT", W
+|20 FOR I = 1 TO 100: PRINT#1, "0123456789012345678901234567890123456789": NEXT
+|30 PRINT "NOT FULL": END
+|100 PRINT ER; DS; " "; DS$: PRINT I: PRINT#1, "X"
+|RUN
+|11230 File error 30, the card or the folder is full
+|39
+|File not open in 100
+|READY.
+|HALT
+|Halted
+U at the halt 000000
+exit 0
+fsck.fat -n:
+Free cluster summary uninitialized (should be 128977)
+IMAGE: 22 files, 45/129022 clusters
+Files in NICE: HELLO.BIN MUSIC/ NOTHING/ CRLF.TXT LF.TXT CR.TXT LONG.TXT BYTES.BIN WORDS.BIN EMPTY.TXT OUT.TXT ALL.BIN W2.TXT S.TXT E.TXT END.TXT STOP.TXT BRK.TXT
+fsck.fat -n:
+Free cluster summary uninitialized (should be 0)
+IMAGE: 3 files, 68528/68528 clusters
+Files in NICE: HELLO.BIN BIG.TXT
+OUT.TXT:
+   H   E   L   L   O   4   2   -   1   .   5  \n   N   O       L
+   F       A   N   D       O   N  \n  \n
+W2.TXT:
+   W   R   I   T   T   E   N  \n
+E.TXT:
+   E   R   R   O   R  \n
+END.TXT:
+   E   N   D  \n
+STOP.TXT:
+   A  \n   D   I   R   E   C   T  \n   B  \n
+BRK.TXT:
+   L   I   N   E  \n   L   I   N   E  \n   L   I   N   E  \n   L
+   I   N   E  \n   L   I   N   E  \n   L   I   N   E  \n   L   I
+   N   E  \n   L   I   N   E  \n   L   I   N   E  \n   L   I   N
+   E  \n   L   I   N   E  \n   L   I   N   E  \n   L   I   N   E
+  \n   L   I   N   E  \n   L   I   N   E  \n   L   I   N   E  \n
+ALL.BIN: the bytes 0 to 255
+BIG.TXT:
+1536

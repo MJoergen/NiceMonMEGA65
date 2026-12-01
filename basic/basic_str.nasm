@@ -571,6 +571,7 @@ s_num_arg
 ; of their string, which they do not copy.
 SFNS
                 .DAT    f_chr, f_str, f_hex, f_left, f_mid, f_right, f_time, f_err, f_ds, f_http, f_url
+                .DAT    f_dirs
 
 ; CHR$(N): the character of code N, 0 to 255
 f_chr
@@ -698,14 +699,15 @@ st_timeset
         ?!Z     JMP     err_quant
                 RET
 
-; The functions of strings that give numbers, and USR (basic_mach.nasm),
-; each called by primary with R1 its token and R8 after it, which leave
-; a number on the FPU's stack
+; The functions of strings that give numbers, USR (basic_mach.nasm),
+; RPLAY (basic_snd.nasm), and BGET, EOF, and LOF (basic_file.nasm), each
+; called by primary with R1 its token and R8 after it, which leave a
+; number on the FPU's stack
 p_snum
                 AND     R1, R1, 0xFF
                 JMP     @SNUMS[R1]
 SNUMS
-                .DAT    f_len, f_asc, f_val, f_instr, f_usr, f_rplay
+                .DAT    f_len, f_asc, f_val, f_instr, f_usr, f_rplay, f_bget, f_eof, f_lof
 
 ; LEN(A$): its characters
 f_len

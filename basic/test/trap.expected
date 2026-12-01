@@ -117,8 +117,12 @@ FIX     20      360
 RETRY0.5
 LINE370
 AT ITS LINE
+2       File open
+3       File not open
 4       File not found
 5       Device not present
+6       Not input file
+7       Not output file
 10      NEXT without FOR
 11      Syntax error
 12      RETURN without GOSUB

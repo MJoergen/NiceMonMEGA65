@@ -254,8 +254,10 @@ mem_top
                 RET
 
 ; drop_run: no frames, no CONT, no TRAP and no error that waits for its
-; RESUME, and READ from the first DATA. Uses R2.
+; RESUME, READ from the first DATA, and no channel open (basic_file.nasm).
+; Uses R2.
 drop_run
+                CALL    ch_drop
                 CALL    himem
                 MOVE    @V_FP, R2
                 CLR     @V_CONTL
@@ -582,12 +584,14 @@ st_next
                 MOVE    @V_CUR, @7[R9]
                 RET
 
-; END: the end, which CONT goes on after; nothing in direct mode
+; END: the end, which CONT goes on after, with the channels closed;
+; nothing in direct mode
 st_end
                 TST     @V_CUR
         ?Z      RET
                 MOVE    @V_CONT, @V_TP
                 MOVE    @V_CONTL, @V_CUR
+                CALL    ch_drop
                 JMP     main
 
 ; STOP: Break in N, which CONT goes on after; nothing in direct mode
@@ -921,6 +925,7 @@ list_tok
 :
                 CMP     R6, T_RPAR
         ?!Z     CMP     R6, T_COMMA
+        ?!Z     CMP     R6, T_HASH
         ?!Z     CMP     R6, T_SEMI
         ?!Z     CMP     R6, T_COLON
         ?!Z     CMP     R5, K_REM
@@ -934,6 +939,7 @@ lt_go
                 CALL    hue
                 ONE     R12
                 CMP     R6, T_LPAR
+        ?!Z     CMP     R6, T_HASH
         ?Z      CLR     R12
                 CMP     R5, K_FN
         ?!Z     CMP     R5, K_PRT
@@ -958,6 +964,7 @@ lt_go
         ?!Z     CMP     R1, T_DS
         ?!Z     CMP     R1, T_DSS
         ?!Z     CMP     R1, T_TIMES
+        ?!Z     CMP     R1, T_DIRS
         ?Z      JMP     :+
                 SHR     R1, R1, 24
                 SHR     R1, OPERANDS, R1
@@ -1302,11 +1309,13 @@ in_break
                 CLR     @V_REDO
 
 ; brk: the break key, before the statement at R8, which CONT goes on
-; with, while a program runs: Break, with the line's number, and main
+; with, while a program runs: Break, with the line's number, and main,
+; with the channels closed
 brk
                 MOVE[M] R1, @V_CUR
         ?!Z     MOVE    @V_CONT, R8
                 MOVE    @V_CONTL, R1
+                CALL    ch_drop
                 CALL    hue_off         ; the user's color, after a listing's
                 CALL    snd_reset       ; no note goes on sounding
                 MOVE    R1, S_BREAK

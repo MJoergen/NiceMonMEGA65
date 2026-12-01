@@ -4,9 +4,10 @@ READY.
 10 PRINT 1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1 @ 2
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 READY.
 10 PRINT 1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1 @ 2Stopped at the step limit
-ffffff81: 0000000b 00000009
+ffffff81: 0000000b 0000000a
 Screen:
 |NiceMon V9.9, BASIC V9.9
 |HELP lists the statements
@@ -15,6 +16,7 @@ Screen:
 |+1+1+1+1+1 @ 2
 |Syntax error
 |PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+|PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 |READY.
 |10 PRINT 1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1
 |+1+1+1+1+1 @ 2

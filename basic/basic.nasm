@@ -6,8 +6,8 @@
 ; basic_expr.nasm, basic_prog.nasm, basic_cmd.nasm, basic_net.nasm,
 ; basic_time.nasm, basic_dis.nasm, basic_edit.nasm, basic_str.nasm,
 ; basic_struct.nasm, basic_mach.nasm, basic_trap.nasm, and
-; basic_snd.nasm, and the monitor's common.nasm, monlib.nasm, and
-; mon.nasm, of which BASIC has copies of its own.
+; basic_snd.nasm, basic_file.nasm, and the monitor's common.nasm,
+; monlib.nasm, and mon.nasm, of which BASIC has copies of its own.
 ;
 ; This file has the main loop, the scanner of a statement's items, and
 ; BASIC's keywords, messages, and help, packed with .ASCII_B and read
@@ -28,7 +28,8 @@
 ; program, TRAP and RESUME, in basic_trap.nasm, and stage 10 (issue
 ; #121) the machine, TI, SLEEP, the colors, and the cursor, in
 ; basic_mach.nasm. The sound (issue #178), OPM, SOUND, and VOL, is in
-; basic_snd.nasm.
+; basic_snd.nasm, and the data files (issue #180), DOPEN#, DCLOSE,
+; PRINT#, LINE INPUT#, BGET, EOF, LOF, and DIR$, in basic_file.nasm.
 ;
 ; The image starts with two vectors, which the monitor jumps to: at
 ; BAS_COLD, the end of its cold start, which goes to bas_start, and at
@@ -158,6 +159,9 @@ bas_warm
 ; and DIS at 0x8000, and then the main loop
 bas_start
                 CLR     @V_HIMEM        ; the RAM's top
+                CLR     @V_CH           ; no channel open, and no folder of DIR$,
+                CLR     @V_CH+CH_WORDS  ; as the monitor's cold start closed them
+                CLR     @V_DHAND
                 MOVE    @V_RND, RND_SEED  ; the same numbers of RND at each cold start
                 CALL    new_prog        ; no program, and no variables
                 CLR     @V_RHEAD        ; no keys typed ahead
@@ -333,10 +337,12 @@ run_eol
                 ADD     R8, R1, 2
                 JMP     run
 
-; run_end: the program's end, which is FN without = in a FN over lines
+; run_end: the program's end, which is FN without = in a FN over lines,
+; and closes the channels, as END does
 run_end
                 CMP     @V_SBASE, STACK
         ?!Z     JMP     err_noeq
+                CALL    ch_drop
                 JMP     main
 
 ; match: Z when the text at R5 starts with the keyword at R3, in either
@@ -610,8 +616,10 @@ load_go
 
 ; slot_mount: the card in the slot R1 mounted with fs_mount, entry 9, as
 ; DIR SLOT does: R1 0, or the error. A negative slot, which fs_mount
-; would take as none, is one that no board has.
+; would take as none, is one that no board has. The mount closes the
+; monitor's files, so the channels are closed first.
 slot_mount
+                CALL    ch_drop
                 TST     R1
         ?N      MOVE    R1, 0x7FFFFFFF  ; no such slot
                 JMP     FS_MOUNT        ; which returns to the caller
@@ -797,7 +805,7 @@ ACTS
                 .DAT    bas_dump+65536*bas_dis, SCR_CLS+65536*st_ver
                 .DAT    st_help+65536*st_halt, bas_poke+65536*st_new
                 .DAT    st_clr+65536*st_end, st_stop+65536*st_cont
-                .DAT    st_return+65536*st_print, st_let+65536*st_run
+                .DAT    st_return+65536*st_printk, st_let+65536*st_run
                 .DAT    st_list+65536*st_goto, st_gosub+65536*st_if
                 .DAT    st_for+65536*st_next, st_rem+65536*st_input
                 .DAT    st_get+65536*st_dim, st_himem+65536*st_auto
@@ -807,6 +815,7 @@ ACTS
                 .DAT    st_sleep+65536*st_fg, st_bg+65536*st_cursor, st_rcursor+65536*st_trap
                 .DAT    st_resume+65536*st_listo, st_opm+65536*st_sound
                 .DAT    st_vol+65536*st_env, st_instr+65536*st_play, st_tempo+65536*st_sample
+                .DAT    st_dopen+65536*st_dclose, st_line
 I_DELETE        .EQU    4               ; the index of DELETE,
 I_PRINT         .EQU    25              ; the index of PRINT, the first statement without ops,
 I_LET           .EQU    26              ; of LET,
@@ -835,7 +844,7 @@ I_RCURSOR       .EQU    56              ; of RCURSOR,
 I_TRAP          .EQU    57              ; of TRAP,
 I_RESUME        .EQU    58              ; of RESUME,
 I_LISTO         .EQU    59              ; of LISTO,
-N_STMT          .EQU    68              ; and of AND, the first keyword that is no statement
+N_STMT          .EQU    71              ; and of AND, the first keyword that is no statement
 H_ACTS          .EQU    0x40000000+4*ACTS
 ; The routines of the items, by the kind of an op, which bas_op calls
 KINDS
@@ -882,7 +891,7 @@ OP_SKIP         .EQU    1
 OP_F            .EQU    8
 KEYWORDS        .EQU    40              ; the first keyword's byte in OPS
 OPS
-                .ASCII_B 'FJN@N@EHNHLHNFANFJEJNFJFLCNHNJLHLHFLCNHNSYS+LOAD5SAVE6BSAVE=DELETE6DIR-IP DHCP"MAC TIME NTP0BAUD#DUMP%DIS%CLS"VER"HELP"HALT"POKE)NEW"CLR"END"STOP"CONT"RETURN"PRINT"LET"RUN"LIST"GOTO"GOSUB"IF"FOR"NEXT"REM"INPUT"GET"DIM"HIMEM"AUTO"RENUMBER"DATA"READ"RESTORE"DEF"ON"DO"LOOP"EXIT"ENDIF"ENDPROC"LOCAL"SLEEP"FOREGROUND"BACKGROUND"CURSOR"RCURSOR"TRAP"RESUME"LISTO"OPM"SOUND"VOL"ENVELOPE"INSTRUMENT"PLAY"TEMPO"SAMPLE"AND"OR"XOR"NOT"DIV"MOD"ABS"SGN"INT"SQR"PEEK"SIN"COS"TAN"ASIN"ACOS"ATAN"LOG"LOG2"LOG10"EXP"RND"PI"TAB"SPC"THEN"ELSE"TO"STEP"WHILE"UNTIL"LEN"ASC"VAL"INSTR"CHR$"STR$"HEX$"LEFT$"MID$"RIGHT$"TIME$"TI"OFF"ER"EL"ERR$"DS"DS$"HTTP$"URL$"USR"RPLAY"RSAMPLE"'
+                .ASCII_B 'FJN@N@EHNHLHNFANFJEJNFJFLCNHNJLHLHFLCNHNSYS+LOAD5SAVE6BSAVE=DELETE6DIR-IP DHCP"MAC TIME NTP0BAUD#DUMP%DIS%CLS"VER"HELP"HALT"POKE)NEW"CLR"END"STOP"CONT"RETURN"PRINT"LET"RUN"LIST"GOTO"GOSUB"IF"FOR"NEXT"REM"INPUT"GET"DIM"HIMEM"AUTO"RENUMBER"DATA"READ"RESTORE"DEF"ON"DO"LOOP"EXIT"ENDIF"ENDPROC"LOCAL"SLEEP"FOREGROUND"BACKGROUND"CURSOR"RCURSOR"TRAP"RESUME"LISTO"OPM"SOUND"VOL"ENVELOPE"INSTRUMENT"PLAY"TEMPO"SAMPLE"DOPEN"DCLOSE"LINE"AND"OR"XOR"NOT"DIV"MOD"ABS"SGN"INT"SQR"PEEK"SIN"COS"TAN"ASIN"ACOS"ATAN"LOG"LOG2"LOG10"EXP"RND"PI"TAB"SPC"THEN"ELSE"TO"STEP"WHILE"UNTIL"LEN"ASC"VAL"INSTR"CHR$"STR$"HEX$"LEFT$"MID$"RIGHT$"TIME$"TI"OFF"ER"EL"ERR$"DS"DS$"HTTP$"URL$"USR"RPLAY"RSAMPLE"BGET"EOF"LOF"DIR$"'
                 .DAT    0
 
 S_HINT          .ASCII_B 'HELP lists the statements'
@@ -909,7 +918,8 @@ HELP            .DAT    H_SYS, H_USR, H_L, H_LOAD, H_TFTP, H_SAVET, H_SAVE, H_TF
                 .DAT    H_FOR, H_NEXT, H_END, H_STOP, H_CONT, H_REM, H_INPUT, H_GET, H_DIM, H_HIMEM, H_AUTO, H_REN
                 .DAT    H_DATA, H_READ, H_REST, H_STR, H_HTTP, H_ON, H_DEF, H_DO, H_LOOP, H_EXIT
                 .DAT    H_BIF, H_ELSE, H_PROC, H_FNL, H_LOCAL, H_SLEEP, H_FG, H_BG, H_CUR, H_CURP, H_RCUR
-                .DAT    H_TRAP, H_RESUME, H_ER, H_DS, H_OPM, H_SOUND, H_SOUNDR, H_VOL, H_ENV, H_INSTR, H_PLAY, H_PLAYS, H_TEMPO, H_RPLAY, H_SAMPLE, H_SAMPLEW, H_SAMPLES, H_RSAMPLE
+                .DAT    H_TRAP, H_RESUME, H_ER, H_DS
+                .DAT    H_DOPEN, H_DCLOSE, H_PRF, H_LINE, H_BGET, H_DIRS, H_LOF, H_OPM, H_SOUND, H_SOUNDR, H_VOL, H_ENV, H_INSTR, H_PLAY, H_PLAYS, H_TEMPO, H_RPLAY, H_SAMPLE, H_SAMPLEW, H_SAMPLES, H_RSAMPLE
                 .DAT    H_P, H_PU, H_PG, 0
 H_SYS           .ASCII_B 'SYS A               call the program at A, such as SYS 0x8000; SYS 0 restarts'
 H_USR           .ASCII_B 'USR(A, X, ...)      R1 of the routine at A, called quietly with up to 4 words X'
@@ -1014,6 +1024,14 @@ H_RESUME
                 .DAT    0
 H_ER            .ASCII_B "ER, EL, ERR$(N)     the last error's number and line, and the text of error N"
 H_DS            .ASCII_B "DS, DS$             the last file or network failure: its number and text"
+H_DOPEN         .ASCII_B 'DOPEN#N, "NAME" [, W]  open the file NAME as channel N, 1 or 2; W to write it'
+H_DCLOSE
+                .ASCII_B 'DCLOSE [#N]         close channel N, or every channel; a file written is done'
+H_PRF           .ASCII_B 'PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends'
+H_LINE          .ASCII_B 'LINE INPUT#N, A$    A$ the next line of channel N, up to a CR, a LF, or CR LF'
+H_BGET          .ASCII_B 'BGET(N [, K])       K bytes of channel N, 1 to 4, low first; EOF(N) -1 at end'
+H_DIRS          .ASCII_B 'DIR$("PATH"), DIR$  the first name in folder PATH, then the next, "" at the end'
+H_LOF           .ASCII_B 'LOF(0)              the size of the file whose name DIR$ gave last'
 H_OPM           .ASCII_B 'OPM R, V            write V to the register R of the sound chip, a YM2151'
 H_SOUND         .ASCII_B 'SOUND C, F, D [, I] F Hz on channel C, 0-7, for D seconds, 0 held; instrument I'
 H_SOUNDR

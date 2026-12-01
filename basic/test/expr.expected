@@ -86,6 +86,7 @@ READY.
 print = 1
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 READY.
 and = 1
 Syntax error; AND is a keyword
@@ -137,31 +138,38 @@ READY.
 ? (1
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 READY.
 ? 1)
 1
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 READY.
 ? 1 +
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 READY.
 ? 1..2
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 READY.
 ? 1.2.3
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 READY.
 ? 1E
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 READY.
 ? 0x
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 READY.
 ? 0x123456789
 Illegal quantity
@@ -169,6 +177,7 @@ READY.
 ? 12ab
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 READY.
 ? 1 + "A"
 Type mismatch

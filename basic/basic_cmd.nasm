@@ -559,6 +559,7 @@ st_dir
                 PUSH    R4              ; the path
                 TST     R1
         ?N      JMP     :+
+                CALL    ch_drop         ; which the mount closes
                 CALL    FS_MOUNT
                 TST     R1
         ?N      JMP     io_fail
