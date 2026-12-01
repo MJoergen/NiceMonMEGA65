@@ -38,18 +38,22 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   and its sample player, at `0xFFFFFF08`–`0xFFFFFF0F`, as in
   `niceemu` (nice_cpu's DEVICES.md §12). Their samples are summed and
   played on the audio jack, on the R6 through its audio DAC, and on the
-  R3 by a 1-bit modulator, and on both MEGA65 boards over HDMI
-  ([#182](https://github.com/MJoergen/NiceMonMEGA65/issues/182)). The
-  MEGA65 draws a line between each source's samples, so that the DAC
-  and HDMI, at rates of their own, add no false tones
+  R3 by a 1-bit modulator, and on both MEGA65 boards over HDMI too.
+  The MEGA65 draws a line between each source's samples, so that the
+  DAC and HDMI, at rates of their own, add no false tones
   ([#181](https://github.com/MJoergen/NiceMonMEGA65/issues/181)).
-  The HDMI output is HDMI now, not DVI, with a VIC of 0, as 1280×1024
-  is not a mode of the standard; a display that plays no sound may
-  reject that, and a build with `G_HDMI_AUDIO` false in
-  `synth/mega65/mega65.vhd` sends DVI as before. The Nexys4DDR has
-  the synthesizer alone, on its mono jack, and the player's words read
-  0 there. These words were
-  memory before, as on other boards and in `niceemu --no-sound`.
+  The Nexys4DDR has the synthesizer alone, on its mono jack, and the
+  player's words read 0 there. These words were memory before, as on
+  other boards and in `niceemu --no-sound`.
+- The MEGA65's HDMI output is HDMI now, with the sound at 48 kHz, where
+  it was DVI, with the picture alone
+  ([#182](https://github.com/MJoergen/NiceMonMEGA65/issues/182)). A
+  display gets the sound in audio packets between the lines, and an
+  AVI InfoFrame with a VIC of 0, as 1280×1024 is not one of the video
+  modes of the HDMI standard. A display on the R6 shows the picture
+  and plays the sound. A display that rejects a VIC of 0 may show no
+  picture, or play no sound: a core built with `G_HDMI_AUDIO` false in
+  `synth/mega65/mega65.vhd` sends DVI, as before.
 - The monitor resets the sound at its start and when a program
   returns, as it clears the FPU, so a note that a program leaves
   sounding stops at the prompt.
