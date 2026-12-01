@@ -609,7 +609,9 @@ DUMP_expr    = -d 0x8000:16 -d 0xFFFFED51:1
 DUMP_load    = -d 0xFFFFF000:4 -d 0xFFFFF005:6 -d 0xFFFFE800:5
 DUMP_load_emu = -d 0xFFFFE816:1 -d 0xFFFEFFFF:1
 DUMP_load_64k = -d 0xFFFFE816:1
+# The steps that a test may take, and the data test, which is longer
 MAX_STEPS = 10000000
+MAX_STEPS_DATA = 20000000
 # The header of the tests' image, as basic_rom.py check shows it, but for
 # its length, which changes with the code
 HEADER_TEST = version 9.9.0+0, layout 3, 44 entries, [0-9]* words, RAM 4096 words, flags 1
@@ -696,7 +698,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas t
 	@fail=0; \
 	for t in cmds basic expr funcs prog keys edit long redo lines arr str struct proc mach snd inst play sample wav snd_none trap int kw listo usr load load_emu load_64k time files data; do \
 	  opts=; sd=; base0=; \
-	  case $$t in \
+	  steps=$(MAX_STEPS); case $$t in \
 	    cmds) prog=; dump='$(DUMP_cmds)';; \
 	    basic) prog=; dump='$(DUMP_basic)';; \
 	    expr) prog=; dump='$(DUMP_expr)';; \
@@ -713,7 +715,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas t
 	    load_64k) prog=$(BUILD)/ram64k.bin; dump='$(DUMP_load_64k)';; \
 	    time) prog=; dump=; base0=$(MON)/build/fat/super.img; opts=--step-time;; \
 	    files) prog=; dump=; base0=$(MON)/build/fat/super.img; opts=--step-time;; \
-	    data) prog=; dump=; base0=$(MON)/build/fat/super.img;; \
+	    data) prog=; dump=; base0=$(MON)/build/fat/super.img; steps=$(MAX_STEPS_DATA);; \
 	  esac; \
 	  card() { if [ -n "$$base0" ]; then \
 	    cp --sparse=always $$base0 $(BUILD)/$${t}0.img; sd="--sd0 $(BUILD)/$${t}0.img"; fi; \
@@ -724,7 +726,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas t
 	      sd="$$sd --sd1 $(BUILD)/data1.img"; fi; }; \
 	  card; \
 	  cat $(ROM_TEST) $$prog > $(BUILD)/$$t.full.bin; \
-	  $(EMU) -s -n $(MAX_STEPS) -i $(BUILD)/$$t.txt $$dump $$opts $$sd $(BUILD)/$$t.full.bin \
+	  $(EMU) -s -n $$steps -i $(BUILD)/$$t.txt $$dump $$opts $$sd $(BUILD)/$$t.full.bin \
 	    > $(BUILD)/$$t.raw; status=$$?; \
 	  { sed -e '/^Halted (HALT)/,/^R12 /d' \
 	      -e '/Stopped at the step limit/,/^R12 /{/Stopped/!d;s/Stopped at the step limit.*/Stopped at the step limit/;}' \

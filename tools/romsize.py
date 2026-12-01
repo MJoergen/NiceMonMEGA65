@@ -65,7 +65,7 @@ ROM_PARTS = {
     ),
     "basic_file.nasm": (
         "The data files: `DOPEN#`, `DCLOSE`, `PRINT#`, `LINE INPUT#`, "
-        "`BGET`, `EOF`, `LOF`, and `DIR$`"
+        "`SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$`"
     ),
     "monitor_sd.nasm": "The sector routines",
     "monitor_fat.nasm": "FAT32, the file entries, and TAB",

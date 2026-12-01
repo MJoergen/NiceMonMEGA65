@@ -71,7 +71,7 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   so are `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`,
   `TEMPO`, `RPLAY`, `SAMPLE`, and `RSAMPLE`
   ([#178](https://github.com/MJoergen/NiceMonMEGA65/issues/178)), and
-  `DOPEN`, `DCLOSE`, `LINE`, `BGET`, `EOF`, `LOF`, and `DIR$`
+  `DOPEN`, `DCLOSE`, `LINE`, `SEEK`, `BGET`, `EOF`, `LOF`, and `DIR$`
   ([#180](https://github.com/MJoergen/NiceMonMEGA65/issues/180)), so a
   saved program with a variable of one of these names gets a `Syntax
   error`.
@@ -135,9 +135,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   BASIC 65's names: `DOPEN#N, "NAME" [, W]` opens a file as channel 1
   or 2, to read or to write, `PRINT#N` writes to it, `LINE INPUT#N,
   A$` reads a line, `BGET(N [, K])` reads 1 to 4 bytes as a number,
-  `EOF(N)` tells the end, and `DCLOSE` closes it. `DIR$("PATH")` gives
-  the first name in a folder, `DIR$` the next, and `LOF(0)` the size of
-  that file. The new errors are 2, `File open`, 3, `File not open`, 6,
+  `SEEK#N, P` moves to the byte `P`, `EOF(N)` tells the end, `LOF(N)`
+  the size, and `DCLOSE` closes it. `DIR$("PATH")` gives the first name
+  in a folder, `DIR$` the next, and `LOF(0)` the size of that file. The new errors are 2, `File open`, 3, `File not open`, 6,
   `Not input file`, 7, `Not output file`, and 118, `Input past end`.
   `RUN`, `NEW`, `END`, CTRL-C, and an error that stops the program
   close the files. `basic/README.md`, "Data files", has the rules.

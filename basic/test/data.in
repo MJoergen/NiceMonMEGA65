@@ -36,6 +36,27 @@ DOPEN#1, "WORDS.BIN": X = BGET(1, 4) + BGET(1, 3) + BGET(1, 3)
 DOPEN#2, "EMPTY.TXT": ? EOF(2)
 LINE INPUT#2, A$
 ? ERR$(118)
+DOPEN#1, "BYTES.BIN": ? LOF(1); " "; EOF(1): X = BGET(1, 3): ? LOF(1)
+SEEK#1, 200: ? BGET(1); " "; BGET(1): SEEK#1, 0: ? BGET(1); " "; BGET(1)
+SEEK#1, 150: ? BGET(1): SEEK#1, 5: ? BGET(1)
+SEEK#1, 255: ? BGET(1); " "; EOF(1): SEEK#1, 256: ? EOF(1)
+SEEK#1, 1000000: ? EOF(1): SEEK#1, 2: ? EOF(1); " "; BGET(1, 4)
+SEEK#1, -1
+DOPEN#1, "CRLF.TXT": SEEK#1, 5: LINE INPUT#1, A$: ? A$: SEEK#1, 4: LINE INPUT#1, A$: ? "["; A$; "]": DCLOSE
+DOPEN#1, "LONG.TXT": SEEK#1, 299: LINE INPUT#1, A$: ? A$: LINE INPUT#1, A$: ? A$; " "; LOF(1): DCLOSE
+DOPEN#1, "EMPTY.TXT": ? LOF(1); " "; EOF(1): SEEK#1, 0: ? EOF(1): DCLOSE
+DOPEN#2, "L.TXT", W: ? LOF(2): PRINT#2, "ABC";: ? LOF(2)
+FOR I = 1 TO 30: PRINT#2, "0123456789";: NEXT: ? LOF(2)
+SEEK#2, 0
+DOPEN#2, "L.TXT", W: PRINT#2, "XY": ? LOF(2): DCLOSE#2: DOPEN#2, "L.TXT": ? LOF(2); " "; LOF(0)
+? LOF(1)
+? LOF(3)
+? LOF(-1)
+? SEEK
+SEEK 1, 2
+SEEK#1
+SEEK#1, 2, 3
+SEEK#1, "A"
 NEW
 10 F$ = DIR$("MUSIC")
 20 DO WHILE F$ <> "": PRINT F$; LOF(0): F$ = DIR$: LOOP
@@ -76,6 +97,7 @@ W = 5: ? W
 ? DIR$ + "-"; DIR$("NOTHING") + "-"
 10 DOPEN#1, "T", W: PRINT#1, A; B$; "C";: LINE INPUT#2, A$
 20 X = BGET(1, 2) + EOF(1) + LOF(0): A$ = DIR$("P") + DIR$: DCLOSE#1: DCLOSE
+30 SEEK#1, X + 4: X = LOF(1) + LOF(2)
 LIST
 NEW
 DOPEN#1, "E.TXT", W: PRINT#1, "ERROR"

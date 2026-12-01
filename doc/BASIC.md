@@ -1048,7 +1048,12 @@ the monitor's file entries alone:
 
 Left out of the first version: `INPUT#`, `GET#`, `BPUT#`, a pattern
 of `DIR$`, `SLOT`, `LOF(N)`, `SEEK`, `APPEND`, and the block form.
-`fs_seek` and `fs_size` of #184 make `SEEK` and `LOF(N)` cheap.
+`SEEK#N, P` and `LOF(N)` followed the same day, in 80 words more
+(measured 2026-12-01), on `fs_seek` and `fs_size` of #184. `SEEK#`
+takes a channel open to read, as `fs_seek` does, and empties its
+buffer. `LOF(N)` of a channel open to write counts the bytes that
+`fs_write` wrote and those in the buffer, as `fs_size` takes no such
+channel.
 
 Each channel buffers 112 words of bytes, a byte to a word, in BASIC's
 RAM, so a statement calls `fs_read` or `fs_write` once per 112
@@ -1811,7 +1816,7 @@ entry 37, the monitor's version text (#153):
 `V2.4` adds entry 41, `scr_links`, in table 1.8, for the editor of
 stage 7 ([The screen editor](#the-screen-editor)), and `V3.1` the
 entries 42 and 43, `fs_seek` and `fs_size`, in table 1.9, for the
-file statements `SEEK`, `EOF`, and `LOF` of #180.
+file statements `SEEK#` and `LOF` of #180.
 
 BASIC then reads its line with a routine of its own, the ring first,
 and `con_getline` stays for the programs. The break poll is `con_key`
@@ -1883,6 +1888,7 @@ in C that the note had before 2026-11-16:
 | 14. The sound's stage 4, measured | 246 | 11417 |
 | 15. The sound's stage 5, measured | 378 | 11795 |
 | 16. Data files, #180, measured | 714 | 12509 |
+| 17. `SEEK#` and `LOF(N)`, #180, measured | 80 | 12589 |
 
 Stage 7 is BASIC's image 1021 words larger, from 9496 to 10517, with
 the old line input that it replaced, and the monitor's 50 of
@@ -1927,7 +1933,8 @@ help's and the messages' text, and leaves 4287 free (measured
 2026-12-01), where the issue guessed 500.
 The data files of #180 are 714 words more, from 16195 to 16909, of
 which 520 are `basic_file.nasm`, and leave 3571 free (measured
-2026-12-01).
+2026-12-01). `SEEK#` and `LOF(N)` are 80 more, to 16989, and leave
+3491 free (measured 2026-12-01).
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

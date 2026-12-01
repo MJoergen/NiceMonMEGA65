@@ -1,6 +1,6 @@
-; BASIC's data files (issue #180, doc/BASIC.md, "Data files"), the
-; first version: DOPEN#, DCLOSE, PRINT#, LINE INPUT#, BGET, EOF, DIR$,
-; and LOF(0), on the monitor's file entries as they are.
+; BASIC's data files (issue #180, doc/BASIC.md, "Data files"): DOPEN#,
+; DCLOSE, PRINT#, LINE INPUT#, SEEK#, BGET, EOF, DIR$, and LOF, on the
+; monitor's file entries.
 ;
 ; A channel, 1 or 2, holds a handle of the monitor while it is open, to
 ; read or to write, and DIR$ one while it lists a folder, so the two
@@ -8,7 +8,8 @@
 ; of CBUF bytes, one a word, and its state of CH_WORDS words at V_CH:
 ; the handle plus 1, or 0 when it is closed; the mode, 0 to read and 1
 ; to write; the next byte's word in the buffer; the word after the last
-; byte that fs_read gave; and the buffer's first word. A channel to read
+; byte that fs_read gave; the buffer's first word; and the bytes that
+; fs_write wrote, for a channel to write. A channel to read
 ; fills its buffer with fs_read when it is empty, and EOF fills it
 ; to see whether a byte comes, so that a byte read ahead is a byte of
 ; the buffer. A channel to write writes its buffer with fs_write when it
@@ -85,6 +86,7 @@ st_dopen
                 MOVE    @2[R9], R2      ; an empty buffer
                 MOVE    @3[R9], R2
                 MOVE    @4[R9], R2
+                CLR     @5[R9]          ; no byte written
                 RET
 
 ; DCLOSE [#N]: channel N closed, or every channel and DIR$'s folder, and
@@ -216,6 +218,35 @@ li_end
                 MOVE    R1, R7
                 JMP     store_str       ; which returns to run_next
 
+; SEEK#N, P: the next read of channel N, open to read, from the byte P
+; of its file, from 0, with fs_seek, entry 42, and its buffer emptied. A
+; P past the file's size is its end. A negative P is an Illegal
+; quantity, and a failure closes the channel, raised with io_fail.
+st_seek
+                CMP     @R8++, T_HASH
+        ?!Z     JMP     err_syntax
+                CALL    eval_word       ; N
+                PUSH    R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    eval_word       ; P
+                PUSH    R1
+                CALL    stmt_end
+                POP     R10
+                POP     R1
+                CALL    ch_rd
+                TST     R10
+        ?N      JMP     err_quant
+                SUB     R1, @R9, 1
+                MOVE    R2, R10
+                CALL    FS_SEEK
+                TST     R1
+        ?N      JMP     ch_fail
+                MOVE    R2, @4[R9]      ; an empty buffer
+                MOVE    @2[R9], R2
+                MOVE    @3[R9], R2
+                RET
+
 ; BGET(N [, K]): K bytes of channel N, open to read, 1 to 4, and 1
 ; without it, the first the lowest, as a number, which is signed for K
 ; 4, as PEEK gives a word; past the end of the file it is Input past
@@ -271,14 +302,31 @@ f_eof
                 MOVE    @FPU_X_W, R1
                 RET
 
-; LOF(0): the size of the entry that DIR$ gave last, unsigned, or 0
-; before the first. Any other N is an Illegal quantity. For p_snum.
-; Uses R1-R7 and R9.
+; LOF(N): the size of the file of channel N, unsigned: for a channel to
+; read with fs_size, entry 43, whose failure closes the channel, raised
+; with io_fail, and for one to write the bytes written so far, those in
+; its buffer too. LOF(0): the size of the entry that DIR$ gave last, or
+; 0 before the first. For p_snum. Uses R1-R7 and R9.
 f_lof
                 CALL    paren_word
                 TST     R1
-        ?!Z     JMP     err_quant
-                MOVE    @FPU_X_LO, @V_DSIZE
+        ?Z      MOVE    R1, @V_DSIZE
+        ?Z      JMP     :+
+                CALL    ch_open
+                TST     @1[R9]
+        ?Z      JMP     lof_rd
+                SUB     R1, @2[R9], @4[R9]  ; the bytes in the buffer
+                ADD     R1, R1, @5[R9]
+                JMP     :+
+lof_rd
+                SUB     R1, @R9, 1
+                MOVE    R2, V_ENT       ; the position and the size
+                CALL    FS_SIZE
+                TST     R1
+        ?N      JMP     ch_fail
+                MOVE    R1, @V_ENT+1
+:
+                MOVE    @FPU_X_LO, R1
                 MOVE    @FPU_X_HI, R0
                 MOVE    @FPU_CMD, FPU_UTOF
                 RET
@@ -450,6 +498,8 @@ ch_flush
                 POP     R3
                 TST     R1
         ?N      RET
+                MOVE    R2, @5[R9]
+                ADD     @5[R9], R2, R1  ; the bytes written
                 CMP     R1, R3
                 MOVE    R1, -30         ; the card is full
         ?Z      CLR     R1
