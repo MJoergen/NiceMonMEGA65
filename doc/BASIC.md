@@ -813,8 +813,12 @@ resets; the instruments, `ENVELOPE`, and `INSTRUMENT`; `PLAY`,
   file may be longer than the RAM. It closes the file at the end of
   its data, at the end of the file, or at a failure, such as a mount of
   another card, and the FIFO plays out. 16-bit stereo at 44100 Hz is
-  176400 bytes a second, which is to be measured on a board; the file
-  could go into RAM first if the reads fall behind.
+  176400 bytes a second, and at 48000 Hz 192000. On the R6 both play
+  with no underrun while a program runs a tight loop, sleeps, or
+  computes `SIN` and `COS`, but the feed takes about half of the
+  processor: a loop that ran 109754 times a second ran 52533 times at
+  44100 Hz, and 49468 times at 48000 Hz (measured 2026-12-01). So the
+  file need not go into RAM first.
 - **The file's handle.** A WAV file keeps one of the monitor's two
   handles while it plays. The tick runs between statements and in
   `poll`, and no statement of the files calls `poll`, so a read of the

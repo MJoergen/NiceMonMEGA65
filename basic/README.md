@@ -906,9 +906,10 @@ sox in.wav -b 16 -r 22050 TUNE.WAV
 
 `SAMPLE` returns at once, and BASIC feeds the player while the program
 runs, as it plays the notes. A WAV file of 16-bit stereo at 44100 Hz
-reads 176400 bytes from the card each second, which may be more than
-BASIC reads while the program runs; a lower rate, or mono, plays
-surely. `LOAD`, `SAVE`, `DIR`, `DHCP`, and a
+reads 176400 bytes from the card each second. BASIC keeps up with it,
+but feeding it takes about half of BASIC's speed while it plays, so a
+program runs at about half its speed then. A lower rate, mono, or 8
+bits reads fewer bytes, and takes less. `LOAD`, `SAVE`, `DIR`, `DHCP`, and a
 routine that `SYS` or `USR` calls hold the feed, so a long sample may
 fall silent then, once the player's 4096 samples have run out. This
 plays a square wave of 1000 Hz for a second, 8000 samples of 8 bits:
