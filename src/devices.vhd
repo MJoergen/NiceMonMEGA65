@@ -1,7 +1,8 @@
 -- The devices of nice_cpu/hdl/src at 0xFFFFFF08-0F, 20-7F, 88-8F, and A0-CF
 -- (src/nicemon.vhd): with G_SOUND > 0 the sound of DEVICES.md §12 at
 -- 08-0F, the synthesizer (nice_cpu/hdl/src/opm.vhd) at 08-09 and with
--- G_SOUND = 2 the sample player (nice_cpu/hdl/src/pcm.vhd) at 0A-0F, the
+-- G_SOUND = 2 the sample player (nice_cpu/hdl/src/pcm.vhd) at 0A-0C and
+-- the reserved words at 0D-0F, which it answers with 0, the
 -- math unit (MPU) of DEVICES.md §2 at 20-3F, the performance counters of §3 at 40-5F, but for
 -- the clock of the time of day of §10 at 46-49, the fetch statistics at
 -- 60-7F, the floating-point unit (FPU) of §11 at 88-8F
@@ -749,7 +750,9 @@ begin
 
 
    -- The sound: the synthesizer, at 08-09, and the sample player, at
-   -- 0A-0F, each with the reset of a start, as the FPU's. nicemon sends
+   -- 0A-0C, each with the reset of a start, as the FPU's. The player
+   -- answers the reserved words at 0D-0F too, which read 0, and drops a
+   -- write to them. nicemon sends
    -- the requests to 08-0F only with G_SOUND > 0, and with G_SOUND = 1 the
    -- player's words read 0 and take no write, as DEVICES.md §8 allows.
 
@@ -1001,8 +1004,9 @@ begin
 
       -- psl c_eth_core : cover {core_stb_i and eth_stb and not rst_i; core_ack_o};
 
-      -- The sound's words: 08-09 are the synthesizer's, and 0A-0F the
-      -- player's, and the core and the link reach both.
+      -- The sound's words: 08-09 go to the synthesizer, and 0A-0F to the
+      -- player, its own 0A-0C and the reserved 0D-0F, and the core and the
+      -- link reach both.
       -- psl f_snd_dev : assert always dev_of(X"08") = DEV_OPM and dev_of(X"09") = DEV_OPM and
       --    dev_of(X"0A") = DEV_PCM and dev_of(X"0F") = DEV_PCM and dev_of(X"07") = DEV_ETH and
       --    dev_of(X"10") = DEV_ETH;

@@ -144,7 +144,10 @@
 --                          (nice_cpu/hdl/src/opm.vhd and pcm.vhd, in
 --                          src/devices.vhd): the synthesizer at 08-09,
 --                          and with G_SOUND = 2 the sample player at
---                          0A-0C, whose words read 0 with G_SOUND = 1. A
+--                          0A-0C, whose words read 0 with G_SOUND = 1.
+--                          0D-0F, which DEVICES.md reserves for the
+--                          sound, read 0, and a write to them is
+--                          dropped. A
 --                          write to a full FIFO stalls the core and the
 --                          link until a sample makes room. The samples,
 --                          held, or with G_SOUND_INTERP interpolated, and

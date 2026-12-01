@@ -320,8 +320,8 @@ snd_rel
                 JMP     snd_off         ; which returns to run_next
 
 ; snd_mine: the channel R10 out of PLAY's music, so that a SOUND on it
-; plays alone, and the voices that waited for it at an M go on. Keeps R6
-; and R8-R12.
+; plays alone, and the voices that waited for it at an M go on. Keeps
+; R6, R8, and R10-R12, and changes R7 and R9.
 snd_mine
                 ONE     R1
                 SHL     R1, R1, R10
@@ -444,7 +444,7 @@ snd_tch
 ; snd_next: the next events of the voice R3 of PLAY, from the time R12:
 ; an instrument and a volume at once, and then a note or a rest, whose
 ; end the tick waits for, or an M, after which the voice waits, or none,
-; and the voice ends. R9 is the voice's bit. Uses R1-R12.
+; and the voice ends. R9 is the voice's bit. Uses R1-R7 and R9-R12.
 snd_next
                 ONE     R9
                 SHL     R9, R9, R3
@@ -516,7 +516,7 @@ snd_nsync
 
 ; snd_sync: when every voice with music waits at an M, they all go on,
 ; from now, and again while they all come to an M at once. The voices
-; that waited are on the stack. Uses R1-R12.
+; that waited are on the stack. Uses R1-R7 and R9-R12.
 snd_sync
                 TST     @V_PON
         ?Z      RET

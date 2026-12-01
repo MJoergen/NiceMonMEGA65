@@ -1091,7 +1091,7 @@ the default. It runs these steps in order:
 2. **The header.** `tools/basic_rom.py check` reads the header of
    the tests' image of BASIC, `build/basic_image_test.bin`, and must
    show its version, 9.9.0, the layout, the 42 entries of the
-   dispatch table that it needs, its RAM of 2048 words, and the flag
+   dispatch table that it needs, its RAM of 4096 words, and the flag
    "keep" ([doc/BASIC_ROM.md](../doc/BASIC_ROM.md)).
 3. **The disassembler.** `test/dis.py` runs `DIS` over `test/dis.nasm`,
    which has every opcode, operand mode, condition, and modifier, the
