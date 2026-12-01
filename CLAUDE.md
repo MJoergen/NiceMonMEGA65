@@ -46,8 +46,9 @@ stage 9, the errors (#120), with `TRAP`, `RESUME`, `ER`, `EL`, and
 `SLEEP`, the colors, and the cursor, and `USR` (#179), and the sound
 (#178), whose stage 1, `OPM`, `SOUND`, `VOL`, and the tick, stage
 2, the instruments, `ENVELOPE`, and `INSTRUMENT`, stage 3, the
-music, `PLAY`, `TEMPO`, and `RPLAY`, and stage 4, the samples from
-memory, `SAMPLE` and `RSAMPLE`, are written.
+music, `PLAY`, `TEMPO`, and `RPLAY`, stage 4, the samples from
+memory, `SAMPLE` and `RSAMPLE`, and stage 5, `SAMPLE` of a WAV file of
+the card, are written.
 `doc/BASIC_ROM.md` is the design of BASIC's image from a card's
 `BASIC*.ROM`, which replaces BASIC's part of the ROM at the first
 cold start (#153), of which all five stages are written.

@@ -909,7 +909,7 @@ HELP            .DAT    H_SYS, H_USR, H_L, H_LOAD, H_TFTP, H_SAVET, H_SAVE, H_TF
                 .DAT    H_FOR, H_NEXT, H_END, H_STOP, H_CONT, H_REM, H_INPUT, H_GET, H_DIM, H_HIMEM, H_AUTO, H_REN
                 .DAT    H_DATA, H_READ, H_REST, H_STR, H_HTTP, H_ON, H_DEF, H_DO, H_LOOP, H_EXIT
                 .DAT    H_BIF, H_ELSE, H_PROC, H_FNL, H_LOCAL, H_SLEEP, H_FG, H_BG, H_CUR, H_CURP, H_RCUR
-                .DAT    H_TRAP, H_RESUME, H_ER, H_DS, H_OPM, H_SOUND, H_SOUNDR, H_VOL, H_ENV, H_INSTR, H_PLAY, H_PLAYS, H_TEMPO, H_RPLAY, H_SAMPLE, H_SAMPLES, H_RSAMPLE
+                .DAT    H_TRAP, H_RESUME, H_ER, H_DS, H_OPM, H_SOUND, H_SOUNDR, H_VOL, H_ENV, H_INSTR, H_PLAY, H_PLAYS, H_TEMPO, H_RPLAY, H_SAMPLE, H_SAMPLEW, H_SAMPLES, H_RSAMPLE
                 .DAT    H_P, H_PU, H_PG, 0
 H_SYS           .ASCII_B 'SYS A               call the program at A, such as SYS 0x8000; SYS 0 restarts'
 H_USR           .ASCII_B 'USR(A, X, ...)      R1 of the routine at A, called quietly with up to 4 words X'
@@ -1030,6 +1030,8 @@ H_TEMPO         .ASCII_B "TEMPO N             PLAY's tempo, 1 to 255: a whole no
 H_RPLAY         .ASCII_B 'RPLAY(V)            1 while voice V of PLAY, 1 to 8, plays, and else 0'
 H_SAMPLE
                 .ASCII_B 'SAMPLE A, N, R [, M] N words at A at R Hz; M: 0 stereo, 1 16-bit, 2 8-bit mono'
+H_SAMPLEW
+                .ASCII_B 'SAMPLE "NAME" [, S]  play the WAV file NAME.WAV of the card, PCM, 8 or 16 bits'
 H_SAMPLES
                 .ASCII_B 'SAMPLE              stop the sample player'
 H_RSAMPLE

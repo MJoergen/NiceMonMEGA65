@@ -711,7 +711,7 @@ names of BASIC 65 where it has them. The issue has the whole design,
 in five stages: `OPM`, `SOUND`, `VOL`, the tick, the errors, and the
 resets; the instruments, `ENVELOPE`, and `INSTRUMENT`; `PLAY`,
 `TEMPO`, and `RPLAY`; `SAMPLE` from memory and `RSAMPLE`; and
-`SAMPLE` of a WAV file. Stages 1 to 4 are written.
+`SAMPLE` of a WAV file. All five stages are written.
 
 - **The tick, not waits** (decided on 2026-12-01). `SOUND`, `PLAY`,
   and `SAMPLE` return at once, and the sound goes on while the
@@ -804,6 +804,23 @@ resets; the instruments, `ENVELOPE`, and `INSTRUMENT`; `PLAY`,
   Without the player, as on the Nexys4DDR, `SAMPLE` gives the new
   error 116, `No sample player`, which niceemu cannot show, as its
   `--no-sound` takes both away; `make hwtest` checks it there.
+- **A WAV file plays as it is read** (chosen on 2026-12-01, for the
+  open point of the issue). The statement opens it, reads its chunks
+  up to `data`, and checks `fmt`: PCM, 1 or 2 channels, 8 or 16 bits,
+  and 1000 to 48000 Hz, else the new error 117, `Bad WAV file`. Then
+  the tick reads it with `fs_read`, 512 bytes at a time into a buffer
+  at `0xFFFFE500`, whenever the FIFO has room for all of them, so a
+  file may be longer than the RAM. It closes the file at the end of
+  its data, at the end of the file, or at a failure, such as a mount of
+  another card, and the FIFO plays out. 16-bit stereo at 44100 Hz is
+  176400 bytes a second, which is to be measured on a board; the file
+  could go into RAM first if the reads fall behind.
+- **The file's handle.** A WAV file keeps one of the monitor's two
+  handles while it plays. The tick runs between statements and in
+  `poll`, and no statement of the files calls `poll`, so a read of the
+  WAV file never falls inside another file's work. `SAMPLE` alone, a
+  new `SAMPLE`, and the resets close it, through `smp_close`, which
+  `snd_forget` calls too.
 - **The resets.** CTRL-C, an error that no `TRAP` takes, `RUN`, and
   `NEW` reset the synthesizer and the sample player with the two
   writes of DEVICES.md §12.1. `SYS` and the warm start reset them in
@@ -818,9 +835,10 @@ resets; the instruments, `ENVELOPE`, and `INSTRUMENT`; `PLAY`,
   bitstream ([BASIC's size of RAM](#stage-3-the-size-of-basics-ram)).
   The voice of each channel and the voices of the instruments 10 to
   15 take the first 190 words of the new 2K, from `0xFFFFE000`,
-  `PLAY`'s state the 48 words from `0xFFFFE0C0`, `SAMPLE`'s the 3
-  from `0xFFFFE0F0`, and `PLAY`'s 8 queues
-  the 1024 words from `0xFFFFE100` to `0xFFFFE4FF`.
+  `PLAY`'s state the 48 words from `0xFFFFE0C0`, `SAMPLE`'s the 6
+  from `0xFFFFE0F0`, `PLAY`'s 8 queues
+  the 1024 words from `0xFFFFE100` to `0xFFFFE4FF`, and the buffer of
+  a WAV file the 512 words from `0xFFFFE500` to `0xFFFFE6FF`.
 - **The tests** run with `niceemu --step-time --wav`, whose samples are
   the same in every run, and compare an envelope of them, the peak and
   the frequency of each 50 ms, rather than the samples themselves, so
@@ -1813,6 +1831,7 @@ in C that the note had before 2026-11-16:
 | 12. The sound's stage 2, measured | 599 | 10541 |
 | 13. The sound's stage 3, measured | 630 | 11171 |
 | 14. The sound's stage 4, measured | 246 | 11417 |
+| 15. The sound's stage 5, measured | 378 | 11795 |
 
 Stage 7 is BASIC's image 1021 words larger, from 9496 to 10517, with
 the old line input that it replaced, and the monitor's 50 of
@@ -1852,6 +1871,9 @@ keywords' and the help's text, and leaves 4911 free (measured
 The sound's stage 4 is 246 words more, to 15815, of which 56 are the
 keywords', the help's, and the message's text, and leaves 4665 free
 (measured 2026-12-01), where the issue guessed 250.
+The sound's stage 5 is 378 words more, to 16193, of which 26 are the
+help's and the messages' text, and leaves 4287 free (measured
+2026-12-01), where the issue guessed 500.
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

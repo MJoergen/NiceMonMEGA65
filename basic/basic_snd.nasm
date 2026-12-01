@@ -78,7 +78,17 @@ V_POCT          .EQU    0xFFFFE0E0      ; its octave, 8 words,
 V_PLEN          .EQU    0xFFFFE0E8      ; the length of its notes, in 32nds of a whole note, 8 words,
 V_SADDR         .EQU    0xFFFFE0F0      ; for SAMPLE: the next word to play,
 V_SLEFT         .EQU    0xFFFFE0F1      ; the words left after it,
-V_SMODE         .EQU    0xFFFFE0F2      ; and the format, 0 to 2, so 1 << M samples a word
+V_SMODE         .EQU    0xFFFFE0F2      ; the format, 0 to 2, so 1 << M samples a word, or 3 for a WAV file,
+V_WHAND         .EQU    0xFFFFE0F3      ; whose handle,
+V_WFMT          .EQU    0xFFFFE0F4      ; format, 0 to 3: 2 for 16 bits, and 1 for stereo,
+V_WRATE         .EQU    0xFFFFE0F5      ; and rate these are, with its samples left in V_SLEFT
+V_WBUF          .EQU    0xFFFFE500      ; the bytes read from a WAV file, WBUF_SIZE words, to 0xFFFFE6FF
+WBUF_SIZE       .EQU    512
+SMP_WAV         .EQU    3               ; V_SMODE of a WAV file
+WAV_RIFF        .EQU    0x46464952      ; the ids of a WAV file's chunks, as words of 4 bytes
+WAV_WAVE        .EQU    0x45564157
+WAV_FMT         .EQU    0x20746D66
+WAV_DATA        .EQU    0x61746164
 V_PQ            .EQU    0xFFFFE100      ; and the queues, PQ_SIZE words each, to 0xFFFFE4FF
 PQ_SIZE         .EQU    128
 EV_REST         .EQU    0x10000         ; the kinds of an event, in bits 18..16, 0 for a note,
@@ -1077,6 +1087,9 @@ st_sample
         ?Z      JMP     :++
                 CALL    at_end
         ?Z      JMP     smp_stop
+                MOVE    R1, @R8
+                CALL    is_str
+        ?!Z     JMP     smp_wav         ; SAMPLE "NAME"
                 CALL    eval_word       ; A
                 MOVE    R10, R1
                 CMP     @R8++, T_COMMA
@@ -1103,6 +1116,7 @@ st_sample
 :
                 PUSH    R1
                 CALL    stmt_end
+                CALL    smp_close
                 POP     R1
                 MOVE    @PCM_STATUS, OPM_RESET
                 MOVE    @V_SMODE, R1
@@ -1121,7 +1135,178 @@ st_sample
 smp_stop
                 CALL    stmt_end
                 MOVE    @PCM_STATUS, OPM_RESET
-                AND     @V_SON, @V_SON, 0xFFFFFEFF  ; no SND_FEED
+smp_close
+                AND[M]  R0, @V_SON, SND_FEED
+        ?Z      RET
+                AND     @V_SON, @V_SON, 0xFFFFFEFF  ; no SND_FEED,
+                CMP     @V_SMODE, SMP_WAV
+        ?!Z     RET
+                MOVE    R1, @V_WHAND    ; and the WAV file closed
+                JMP     FS_CLOSE        ; which returns to the caller
+
+; SAMPLE "NAME" [, SLOT]: the WAV file NAME, with .WAV added when it has
+; no dot, of the card, with the card in SLOT mounted first, played as it
+; is read: the statement reads its header, and the tick its samples, in
+; snd_feed. It is PCM of 8 or 16 bits, mono or stereo, at 1000 to 48000
+; Hz, and its chunks other than fmt and data are passed over; else it is
+; the error Bad WAV file. R7 is a chunk's id, R9 the format plus 1 once
+; fmt was read, and R10 a chunk's size.
+smp_wav
+                MOVE    R12, 1
+                CALL    k_string        ; R1 the name, and a 0 after it
+                PUSH    R1
+                MOVE    R1, -1          ; no slot
+                CMP     @R8, T_COMMA
+        ?!Z     JMP     :+
+                MOVE    R8++, R8
+                CALL    eval_word
+                TST     R1
+        ?N      MOVE    R1, 0x7FFFFFFF  ; no such slot, as slot_mount takes it
+:
+                PUSH    R1
+                CALL    stmt_end
+                CALL    smp_close
+                MOVE    @PCM_STATUS, OPM_RESET
+                POP     R2              ; the slot,
+                POP     R1              ; and the name
+                MOVE    R3, TEXT_B+4*S_DOTWAV
+                CALL    name_copy
+                TST     R2
+        ?N      JMP     :+
+                CALL    name_slot
+        ?N      JMP     io_fail
+:
+                CLR     R2              ; to read
+                CALL    FS_OPEN
+                TST     R1
+        ?N      JMP     io_fail
+                MOVE    @V_WHAND, R1
+                MOVE    R3, 12          ; RIFF, its size, and WAVE
+                CALL    wav_rd
+                MOVE    R3, V_WBUF
+                CALL    wav_le32
+                CMP     R1, WAV_RIFF
+        ?!Z     JMP     wav_bad
+                MOVE    R3, V_WBUF+8
+                CALL    wav_le32
+                CMP     R1, WAV_WAVE
+        ?!Z     JMP     wav_bad
+                CLR     R9
+wav_chunk
+                MOVE    R3, 8           ; a chunk's id and size
+                CALL    wav_rd
+                MOVE    R3, V_WBUF
+                CALL    wav_le32
+                MOVE    R7, R1
+                MOVE    R3, V_WBUF+4
+                CALL    wav_le32
+                MOVE    R10, R1
+                CMP     R7, WAV_DATA
+        ?Z      JMP     wav_data
+                CMP     R7, WAV_FMT
+        ?Z      JMP     wav_fmt
+:
+                AND     R1, R10, 1      ; another: passed over, with its pad byte
+                ADD     R10, R10, R1
+:
+                TST     R10
+        ?Z      JMP     wav_chunk
+                MOVE    R3, R10
+                CMP     R3, WBUF_SIZE
+        ?!C     MOVE    R3, WBUF_SIZE
+                SUB     R10, R10, R3
+                CALL    wav_rd
+                JMP     :-
+wav_fmt
+                CMP     R10, 16
+        ?C      JMP     wav_bad
+                CMP     R10, WBUF_SIZE+1
+        ?!C     JMP     wav_bad
+                MOVE    R3, R10
+                CALL    wav_rd
+                MOVE    R3, V_WBUF      ; PCM,
+                CALL    wav_le16
+                CMP     R1, 1
+        ?!Z     JMP     wav_bad
+                MOVE    R3, V_WBUF+2    ; 1 or 2 channels,
+                CALL    wav_le16
+                SUB     R9, R1, 1
+                CMP     R9, 2
+        ?!C     JMP     wav_bad
+                MOVE    R3, V_WBUF+4    ; the rate,
+                CALL    wav_le32
+                CMP     R1, PCM_MIN
+        ?C      JMP     wav_bad
+                CMP     R1, PCM_MAX+1
+        ?!C     JMP     wav_bad
+                MOVE    @V_WRATE, R1
+                MOVE    R3, V_WBUF+14   ; and 8 or 16 bits
+                CALL    wav_le16
+                CMP     R1, 16
+        ?Z      ADD     R9, R9, 2
+        ?Z      JMP     :+
+                CMP     R1, 8
+        ?!Z     JMP     wav_bad
+:
+                MOVE    @V_WFMT, R9
+                ADD     R9, R9, 1
+                AND     R10, R10, 1     ; its pad byte
+                JMP     :---
+wav_data
+                TST     R9
+        ?Z      JMP     wav_bad         ; no fmt before it
+                MOVE    R1, @V_WFMT     ; its samples
+                ADD     R1, R1, 1
+                SHR     R1, R1, 1       ; 4 bytes of 16-bit stereo, 2 of 16-bit or stereo, 1 else
+                SHR     R10, R10, R1
+                MOVE    @V_SLEFT, R10
+                MOVE    @V_SMODE, SMP_WAV
+                OR      @V_SON, @V_SON, SND_FEED
+                CALL    snd_feed
+                MOVE    @PCM_RATE, @V_WRATE
+                MOVE    @PCM_STATUS, 0  ; the underrun flag cleared
+                RET
+
+; wav_rd: R3 bytes of the WAV file into V_WBUF, else a failure, or Bad
+; WAV file at its end, with the file closed. Keeps R7-R12.
+wav_rd
+                MOVE    R1, @V_WHAND
+                MOVE    R2, V_WBUF
+                PUSH    R3
+                CALL    FS_READ
+                POP     R3
+                TST     R1
+        ?N      JMP     :+
+                CMP     R1, R3
+        ?Z      RET
+wav_bad
+                MOVE    R1, @V_WHAND
+                CALL    FS_CLOSE
+                MOVE    R1, S_NOWAV
+                JMP     err
+:
+                PUSH    R1
+                MOVE    R1, @V_WHAND
+                CALL    FS_CLOSE
+                POP     R1
+                JMP     io_fail
+
+; wav_le32 and wav_le16: R1 the number of 4 or 2 bytes at R3, the first
+; the lowest. Uses R1, R3, and R4.
+wav_le32
+                MOVE    R4, 4
+                JMP     :+
+wav_le16
+                MOVE    R4, 2
+:
+                ADD     R3, R3, R4
+                CLR     R1
+:
+                SUB     R3, R3, 1
+                SHL     R1, R1, 8
+                OR      R1, R1, @R3
+                SUB[M]  R4, R4, 1
+        ?!Z     JMP     :-
                 RET
 
 ; snd_feed: SAMPLE's words into the player's FIFO while it has room for
@@ -1134,6 +1319,8 @@ snd_feed
                 MOVE    R3, @V_SADDR
                 MOVE    R4, @V_SLEFT
                 MOVE    R5, @V_SMODE
+                CMP     R5, SMP_WAV
+        ?Z      JMP     wav_feed
                 CMP     R5, 1
         ?Z      JMP     smp_16
                 CMP     R5, 2
@@ -1193,6 +1380,97 @@ smp_save
                 MOVE    @V_SLEFT, R4
                 RET
 
+; wav_feed: the samples of a WAV file into the player's FIFO, read in
+; chunks of up to WBUF_SIZE bytes, each when the FIFO has room for all
+; of it, and the file closed at its end, at the end of its data, or at
+; a failure, after which the FIFO plays out. R7 is the format, R9 the
+; samples of a chunk, and R10 the shift from samples to bytes. Uses
+; R1-R6, as fs_read, entry 11, does.
+wav_feed
+                PUSH    R7
+                PUSH    R9
+                PUSH    R10
+                MOVE    R7, @V_WFMT
+                ADD     R10, R7, 1
+                SHR     R10, R10, 1
+wf_chunk
+                MOVE[M] R9, @V_SLEFT
+        ?Z      JMP     wf_end
+                MOVE    R1, WBUF_SIZE
+                SHR     R1, R1, R10
+                CMP     R9, R1
+        ?!C     MOVE    R9, R1          ; a whole chunk, or the rest
+                AND     R1, @PCM_STATUS, PCM_COUNT
+                MOVE    R2, PCM_DEPTH
+                SUB     R2, R2, R1
+                CMP     R2, R9
+        ?C      JMP     wf_done         ; no room for it yet
+                MOVE    R1, @V_WHAND
+                MOVE    R2, V_WBUF
+                SHL     R3, R9, R10
+                CALL    FS_READ
+                TST     R1
+        ?N      JMP     wf_end          ; a failure
+                SHR[M]  R9, R1, R10     ; the whole samples read
+        ?Z      JMP     wf_end          ; the file's end
+                SUB     @V_SLEFT, @V_SLEFT, R9
+                MOVE    R3, V_WBUF
+                CMP     R7, 1
+        ?Z      JMP     wf_8s
+                CMP     R7, 2
+        ?Z      JMP     wf_16m
+                CMP     R7, 3
+        ?Z      JMP     wf_16s
+:
+                MOVE    R1, @R3++       ; 8-bit mono
+                CALL    smp_byte
+                SUB[M]  R9, R9, 1
+        ?!Z     JMP     :-
+                JMP     wf_chunk
+wf_8s
+                MOVE    R5, @R3++       ; 8-bit stereo, left and right
+                XOR     R5, R5, 0x80
+                SHL     R5, R5, 24
+                MOVE    R6, @R3++
+                XOR     R6, R6, 0x80
+                SHL     R6, R6, 8
+                OR      @PCM_DATA, R5, R6
+                SUB[M]  R9, R9, 1
+        ?!Z     JMP     wf_8s
+                JMP     wf_chunk
+wf_16m
+                MOVE    R5, @1[R3]      ; 16-bit mono, the low byte first
+                SHL     R5, R5, 8
+                OR      R5, R5, @R3
+                ADD     R3, R3, 2
+                SHL     R6, R5, 16
+                OR      @PCM_DATA, R5, R6
+                SUB[M]  R9, R9, 1
+        ?!Z     JMP     wf_16m
+                JMP     wf_chunk
+wf_16s
+                MOVE    R5, @1[R3]      ; 16-bit stereo, left and right
+                SHL     R5, R5, 8
+                OR      R5, R5, @R3
+                SHL     R5, R5, 8
+                OR      R5, R5, @3[R3]
+                SHL     R5, R5, 8
+                OR      R5, R5, @2[R3]
+                ADD     R3, R3, 4
+                MOVE    @PCM_DATA, R5
+                SUB[M]  R9, R9, 1
+        ?!Z     JMP     wf_16s
+                JMP     wf_chunk
+wf_end
+                AND     @V_SON, @V_SON, 0xFFFFFEFF  ; no SND_FEED,
+                MOVE    R1, @V_WHAND    ; and the file closed
+                CALL    FS_CLOSE
+wf_done
+                POP     R10
+                POP     R9
+                POP     R7
+                RET
+
 ; RSAMPLE: the samples left to play, those in the FIFO and those of
 ; SAMPLE's words not yet in it, on the FPU's stack, for primary's p_fn.
 ; Uses R1-R3.
@@ -1201,6 +1479,8 @@ p_rsample
                 AND[M]  R0, @V_SON, SND_FEED
         ?Z      JMP     :+
                 MOVE    R3, @V_SMODE
+                CMP     R3, SMP_WAV
+        ?Z      CLR     R3              ; a WAV file's samples
                 SHL     R2, @V_SLEFT, R3
                 ADD     R1, R1, R2
 :
@@ -1360,6 +1640,20 @@ snd_reset
                 MOVE    @OPM_STATUS, OPM_RESET
                 MOVE    @PCM_STATUS, OPM_RESET
 snd_forget
+                AND[M]  R0, @V_SON, SND_FEED
+        ?Z      JMP     :+
+                PUSH    R1              ; a WAV file closed
+                PUSH    R3
+                PUSH    R4
+                PUSH    R5
+                PUSH    R6
+                CALL    smp_close
+                POP     R6
+                POP     R5
+                POP     R4
+                POP     R3
+                POP     R1
+:
                 CLR     @V_SON
                 CLR     @V_SLOAD
                 CLR     @V_PON          ; no music,
@@ -1380,4 +1674,9 @@ snd_forget
 S_NOSND         .ASCII_B 'No sound'
                 .DAT    0
 S_NOPCM         .ASCII_B 'No sample player'
+                .DAT    0
+S_NOWAV         .ASCII_B 'Bad WAV file'
+                .DAT    0
+S_DOTWAV
+                .ASCII_B '.WAV'
                 .DAT    0

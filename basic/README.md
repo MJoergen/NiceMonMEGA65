@@ -610,6 +610,7 @@ and from 100 on for the others:
 | 26 | `Can't continue` | 114 | `No program` |
 | 27 | `Undefined function` | 115 | `No sound` |
 | 31 | `Can't resume` | 116 | `No sample player` |
+| | | 117 | `Bad WAV file` |
 
 `Syntax error; HELP lists the statements` is 11 too. 109 to 111 come
 from `LOAD` of a program's text alone, which is no running program. `TRAP`, `RESUME`, `ER`, `EL`, `ERR$`, `DS`, and
@@ -889,11 +890,25 @@ each second, its rate. The Nexys4DDR has no sample player, and
 | Statement | What it does |
 |---|---|
 | `SAMPLE A, N, R [, M]` | Plays the `N` words from the address `A` at `R` samples a second, 1000 to 48000. `M` is how a word holds its samples: 0, the default, one sample with the left side in bits 31..16 and the right in bits 15..0; 1, two samples of 16 bits, the first in bits 15..0, each on both sides; and 2, four samples of 8 bits, the first in bits 7..0, each on both sides, unsigned, so 128 is silence, as in a WAV file. A new `SAMPLE` ends the one before it. |
+| `SAMPLE "NAME" [, SLOT]` | Plays the WAV file `NAME` of the card's folder `NICE`, with `.WAV` added when the name has no dot, from the card in `SLOT`, or the card mounted. It is read while it plays, so it may be longer than the memory. |
 | `SAMPLE` | Stops the sample player. |
 | `RSAMPLE` | The number of samples left to play, 0 at the end, with no parentheses, as `TI`. |
 
+A WAV file holds samples of 8 or 16 bits, mono or stereo, and its
+rate, from 1000 to 48000 Hz. A file in another format, such as one of
+24 bits or of floating point, is the error 117, `Bad WAV file`, and one
+that is not there is a file error, as for `LOAD`. A tool such as `sox`
+converts a file to a format that plays:
+
+```
+sox in.wav -b 16 -r 22050 TUNE.WAV
+```
+
 `SAMPLE` returns at once, and BASIC feeds the player while the program
-runs, as it plays the notes. `LOAD`, `SAVE`, `DIR`, `DHCP`, and a
+runs, as it plays the notes. A WAV file of 16-bit stereo at 44100 Hz
+reads 176400 bytes from the card each second, which may be more than
+BASIC reads while the program runs; a lower rate, or mono, plays
+surely. `LOAD`, `SAVE`, `DIR`, `DHCP`, and a
 routine that `SYS` or `USR` calls hold the feed, so a long sample may
 fall silent then, once the player's 4096 samples have run out. This
 plays a square wave of 1000 Hz for a second, 8000 samples of 8 bits:
@@ -905,7 +920,9 @@ plays a square wave of 1000 Hz for a second, 8000 samples of 8 bits:
 ```
 
 `RUN`, `NEW`, CTRL-C, and an error that no `TRAP` takes stop the
-player. `END` and `STOP` let it play on, and `SOUND` alone does not stop it.
+player, and close a WAV file. A WAV file keeps one of the two files
+that may be open, and `DIR` and `LOAD` use the other; `DIR SLOT` and
+`LOAD "NAME", SLOT` mount the card again, which ends the WAV file. `END` and `STOP` let it play on, and `SOUND` alone does not stop it.
 
 `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`,
 `RPLAY`, `SAMPLE`, and `RSAMPLE` are keywords, so they are no names of
@@ -1185,6 +1202,7 @@ the default. It runs these steps in order:
 | `inst` | The ROM, with `--step-time`, `--wav`, and `test/inst.bas` typed | The instruments: `ENVELOPE`, `INSTRUMENT`, and `SOUND`'s instrument, and their errors, with arrays too small, of two dimensions, and of strings; the voices that they make, with every field at its largest; `NEW`, which sets the program's instruments back; a note of each instrument of the ROM; and a note after an `ENVELOPE` of its instrument. |
 | `play` | The ROM, with `--step-time`, `--wav`, and `test/play.bas` typed | The music: `PLAY`, `TEMPO`, and `RPLAY`, and their errors, with letters that are no commands, numbers outside, a note outside the 8 octaves, and a ninth string; two voices that keep together at an `M`, in either case, timed; `U`, `X`, a dotted note, a sharp, a flat, and a rest, timed; `PLAY` alone; a `SOUND` that ends a voice's music, and one that sets its channel back to `U15`; an `M` that waits for a voice that `SOUND` alone ends; 200 notes, more than a queue holds, timed; and the lowest and the highest notes. |
 | `sample` | The ROM, with `--step-time`, `--pcm-wav`, and `test/sample.bas` typed | The sample player: `SAMPLE` and `RSAMPLE`, and their errors, with numbers outside and the wrong arguments; a square wave of 8-bit samples, longer than the player's FIFO, which BASIC feeds, timed, with no underrun until its end; squares of 16-bit and of stereo samples; `SAMPLE` alone; a `SAMPLE` that replaces another; and one that plays on after `END`, which `RUN` stops. |
+| `wav` | The ROM, with `--step-time`, `--pcm-wav`, and `test/wav.bas` typed, on a card with the files of `test/wav_card.py` | WAV files: one that is not there, one that is no WAV file, and ones of a rate below 1000, of floats, of 24 bits, and with no data, each an error; 8-bit mono longer than the FIFO, timed, with no underrun until its end; 8-bit stereo, 16-bit mono in a slot, and 16-bit stereo after another chunk, with `DIR` while it plays; a file shorter than its data says; `SAMPLE` alone; `SAMPLE`s that replace one another, with no handle left open; an error that `TRAP` takes; and a file that plays on after `END`. |
 | `snd_none` | The ROM alone, with `--no-sound` | The error `No sound` of `OPM`, `SOUND`, `VOL`, and `ENVELOPE`, typed and trapped. |
 | `int` | The ROM alone, with `test/int.bas` typed | The names with `%`: a value cut toward zero, the largest and smallest word, and a value past them; `%` in a function's and a procedure's name; arrays with `%` of one and two dimensions, and their errors; `INPUT`, with a value past a word and a subscript outside, `GET`, `FOR`, `RCURSOR`, `READ`, `LOCAL`, and the parameters into them; `A`, `A%`, and `A$` side by side, `LIST`, and the layout of an array with `%` in memory. |
 | `kw` | The ROM alone, with `test/kw.bas` typed | A keyword where a variable's name goes, named in its `Syntax error`, at the start of a statement, in a direct line and in a program, and in `FOR`, `NEXT`'s list, `READ`, `INPUT`, `DIM`, `GET`, `LET`, `RCURSOR`, a `DEF`'s parameters, and `LOCAL`; a number, a `+`, and an item of `DATA` that does not fit, which name none; and one trapped, as error 11. |
@@ -1237,7 +1255,7 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2572 | 1803 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2593 | 1823 |
 | `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1541 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1821 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1352 | 296 |
@@ -1248,12 +1266,12 @@ table, and `make romsize` writes it again.
 | `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1148 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 934 | 45 |
 | `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, and `RCURSOR` | 321 | 5 |
-| `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 548 | 20 |
-| `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 1708 | 8 |
+| `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 549 | 20 |
+| `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 2064 | 14 |
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 194 | 5 |
 | `monlib.nasm` | The routines that programs join | 212 | 0 |
 | `mon.nasm` | The stubs of the entries | 46 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 15815 | 2644 |
+| In all | | 16193 | 2670 |
 <!-- /romsize basic -->
