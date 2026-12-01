@@ -54,12 +54,21 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   and plays the sound. A display that rejects a VIC of 0 may show no
   picture, or play no sound: a core built with `G_HDMI_AUDIO` false in
   `synth/mega65/mega65.vhd` sends DVI, as before.
+- BASIC's own RAM is 4K words, where it was 2K
+  ([#178](https://github.com/MJoergen/NiceMonMEGA65/issues/178)), for
+  the sound's instruments and queues. So a program at `0x8000` has 2K
+  words less: 88K on the MEGA65, up to `0x1DFFF`, and 24K on the
+  Nexys4DDR, up to `0xDFFF`. The stack starts at `0xFFFFE000`, and
+  `LOAD` takes words below `0x1DC00` or `0xDC00`, BASIC's default
+  `HIMEM`. A program that used the 2K words below `0xFFFFE800` moves
+  down. `examples/sieve.bas` and `sieve.bin` moved from `0xC000` to
+  `0xB000` for it.
 - The monitor resets the sound at its start and when a program
   returns, as it clears the FPU, so a note that a program leaves
   sounding stops at the prompt.
 - `USR` is a new keyword of BASIC
   ([#179](https://github.com/MJoergen/NiceMonMEGA65/issues/179)), and
-  so are `OPM`, `SOUND`, and `VOL`
+  so are `OPM`, `SOUND`, `VOL`, `ENVELOPE`, and `INSTRUMENT`
   ([#178](https://github.com/MJoergen/NiceMonMEGA65/issues/178)), so a
   saved program with a variable of one of these names gets a `Syntax
   error`.
@@ -100,9 +109,14 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   `SOUND C, 0` and `SOUND` release it. `VOL N` sets the volume, 0 to
   15, and `OPM R, V` writes any register of the synthesizer. CTRL-C,
   an error, `RUN`, and `NEW` silence it. A board with no sound gives
-  the new error 115, `No sound`. Every channel plays a plain tone for
-  now. A program's statements take 1.5 to 2 percent longer, for the
-  check of a note's end. `basic/README.md`, "Sound", has the rules.
+  the new error 115, `No sound`. `SOUND C, F, D, I` plays the
+  instrument `I`: 0 to 9 are in the ROM, the piano, the accordion, the
+  calliope, the drum, the flute, the guitar, the harpsichord, the organ,
+  the trumpet, and the xylophone, and 10 to 15 are the program's, which
+  `ENVELOPE N, A, D, S, R [, CON, FB]` changes, or `INSTRUMENT N, P()`
+  sets from the 46 elements of an array. With no `I` the note is a
+  plain tone. A program's statements take 1.5 to 2 percent longer, for
+  the check of a note's end. `basic/README.md`, "Sound", has the rules.
 
 ## V3.0 (2026-11-26)
 

@@ -101,7 +101,7 @@
 ; kept but not shown.
 ;
 ; The monitor's variables are in the RAM at 0xFFFFF000 and up, BASIC's
-; at STACK, 2K words below them (../basic/basic.nasm), and the stack grows down
+; at STACK, 4K words below them (../basic/basic.nasm), and the stack grows down
 ; from STACK (common.nasm): a write to the ROM is dropped, so
 ; nothing of the monitor's is written below 0x8000. In niceemu, which has
 ; no ROM, the monitor is a program at 0 like any other, and cat

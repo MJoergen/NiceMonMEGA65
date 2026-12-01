@@ -10,6 +10,9 @@ READY.
 VOL 1
 No sound
 READY.
+ENVELOPE 10, 1, 2, 3, 4
+No sound
+READY.
 10 TRAP 100
 20 SOUND 0, 440, 1
 30 VOL 5: PRINT "ON"
@@ -33,6 +36,9 @@ Screen:
 |No sound
 |READY.
 |VOL 1
+|No sound
+|READY.
+|ENVELOPE 10, 1, 2, 3, 4
 |No sound
 |READY.
 |10 TRAP 100

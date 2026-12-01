@@ -274,8 +274,8 @@ assembled apart (#152): the monitor's from 0, and BASIC's from
 |---|---|---:|
 | The monitor | `0x0000`–`0x20FC` | 8445 |
 | Free | `0x20FD`–`0x2FFF` | 3843 |
-| BASIC | `0x3000`–`0x6803` | 14340 |
-| Free | `0x6804`–`0x7FFF` | 6140 |
+| BASIC | `0x3000`–`0x6A5A` | 14939 |
+| Free | `0x6A5B`–`0x7FFF` | 5541 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order
@@ -377,7 +377,7 @@ one in the other fails the assembly: BASIC calls the monitor through the
 entries of `mon.nasm` alone, and the monitor jumps to BASIC through its
 vectors, `BAS_COLD` and `BAS_WARM` of `common.nasm`, alone. Each side has a RAM
 of its own: the monitor's at `0xFFFFF000` (`monitor.nasm`), and
-BASIC's 2K words below it at `0xFFFFE800` (`basic.nasm`), where the
+BASIC's 4K words below it at `0xFFFFE000` (`basic.nasm`), where the
 stack starts (`STACK`, `common.nasm`). The conversions of dates in
 `common.nasm` work on a block of the caller's, whose address is in R8,
 so that each side has its own.
@@ -570,7 +570,7 @@ a sign, an underscore, or 9 digits, a line of 77 characters, three
 versions, the newest broken,
 all broken, the same version on both slots, a newer one on slot 1,
 slot 1 only, `SYS 0` with and without "keep" in the file, and BASIC's
-RAM at 4K words and 2K words, with `mon_exit`'s stack and `LOAD`'s end
+RAM at 8K words and 2K words, with `mon_exit`'s stack and `LOAD`'s end
 after each. Then it runs a program at `0x8000`, and a word at `0xCFFF`
 alone, which keep the ROM's BASIC, the program with a BASIC in the ROM
 that is not whole, with a card and without one, and `BL_BUSY` set with

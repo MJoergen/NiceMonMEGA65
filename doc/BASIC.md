@@ -313,7 +313,7 @@ a double, IEEE 754 binary64, on the FPU ([The FPU](#the-fpu)).
   its whole number as a double, so it is read as any other. An element
   of a `%` array is one word, which the FPU reads through `FPU_X_W`
   with no rounding, so an array of flags or of words is half as large,
-  which counts in the Nexys4DDR's 26K words. The arithmetic stays on
+  which counts in the Nexys4DDR's 24K words. The arithmetic stays on
   doubles: `%` is how a number is stored, not a second kind of number,
   and no operator has a second path. A `FOR` of a `%` variable rounds
   each value that `NEXT` stores, as `I% = I% + S` would, so a step
@@ -711,7 +711,7 @@ names of BASIC 65 where it has them. The issue has the whole design,
 in five stages: `OPM`, `SOUND`, `VOL`, the tick, the errors, and the
 resets; the instruments, `ENVELOPE`, and `INSTRUMENT`; `PLAY`,
 `TEMPO`, and `RPLAY`; `SAMPLE` from memory and `RSAMPLE`; and
-`SAMPLE` of a WAV file. Stage 1 is written.
+`SAMPLE` of a WAV file. Stages 1 and 2 are written.
 
 - **The tick, not waits** (decided on 2026-12-01). `SOUND`, `PLAY`,
   and `SAMPLE` return at once, and the sound goes on while the
@@ -738,8 +738,27 @@ resets; the instruments, `ENVELOPE`, and `INSTRUMENT`; `PLAY`,
   would not fit a line's 160 words of tokens.
 - **A voice** is 26 words, one for each of a channel's registers, which
   `snd_load` writes into the channel at its first note, so that a note
-  after it is four writes of the FIFO's 64. Until the instruments of
-  stage 2, every channel has the same voice, a sine on C2 alone.
+  after it is four writes of the FIFO's 64, and again when its next
+  note has another voice, or `ENVELOPE` or `INSTRUMENT` changed its
+  instrument. `SOUND` with no instrument plays the plain tone, a sine
+  on C2 alone, as stage 1 did.
+- **The instruments** are 16 voices. 0 to 9 are in the ROM, 260 words,
+  named after the envelopes of BASIC 7 and BASIC 65: piano, accordion,
+  calliope, drum, flute, guitar, harpsichord, organ, trumpet, and
+  xylophone. Their values are a first guess, made for the YM2151's
+  four operators, which BASIC 65's SID does not have, and are to be
+  tuned by ear on a board. 10 to 15 are the program's, in BASIC's RAM.
+  The cold start and `NEW` set them to the plain tone, and `RUN`
+  keeps them, as BASIC 65 keeps its envelopes.
+- **`ENVELOPE`** takes the fields of the chip as they are: `A` and `D`
+  are AR and D1R, 0 to 31, and `S` and `R` are D1L and RR, 0 to 15. So
+  a larger `S` is a lower level of the sustain, as D1L is an
+  attenuation, where BASIC 65's `S` is a level. It changes the
+  carriers of the connection, the one that `CON` gives when it is
+  there. Only 10 to 15 can change, as 0 to 9 are in the ROM.
+- **`INSTRUMENT`** checks every value against its field, and changes
+  the instrument only when all are right. A value is taken toward zero,
+  as `POKE` takes it, and an array with `%` is read as it is.
 - **The pitch.** `SOUND`'s frequency becomes KC and KF with the FPU:
   768 · log2(F / 440), rounded, in 64ths of a semitone from A4, so the
   notes are within a 128th of a semitone, from C#0, 17.32 Hz, to C8
@@ -754,10 +773,13 @@ resets; the instruments, `ENVELOPE`, and `INSTRUMENT`; `PLAY`,
   leave the notes to their ends. A board with no sound gives the error
   115, `No sound`.
 - **The memory.** Stage 1's state is 12 words of the 15 free at
-  `0xFFFFE911`–`0xFFFFE91F`, after NTP's server. The
-  queues of `PLAY` need more than BASIC's 2K words have free, so stage
-  3 grows BASIC's RAM, which the header of its image allows without a
-  new bitstream ([BASIC's size of RAM](#stage-3-the-size-of-basics-ram)).
+  `0xFFFFE911`–`0xFFFFE91F`, after NTP's server. The instruments of
+  stage 2 and the queues of `PLAY` need more than BASIC's 2K words had
+  free, so stage 2 grew BASIC's RAM to 4K words (decided on
+  2026-12-01), which the header of its image allows without a new
+  bitstream ([BASIC's size of RAM](#stage-3-the-size-of-basics-ram)).
+  The voice of each channel and the voices of the instruments 10 to
+  15 take the first 190 words of the new 2K, from `0xFFFFE000`.
 - **The tests** run with `niceemu --step-time --wav`, whose samples are
   the same in every run, and compare an envelope of them, the peak and
   the frequency of each 50 ms, rather than the samples themselves, so
@@ -937,7 +959,7 @@ Its questions, which the review of 2026-11-23 settled:
    `tcp_cbok` of `monitor_tcp.nasm` gives `MON_E_TSIZE` for a block
    below `0x8000` or past the first 64M words, as the ROM reaches the
    rings through the byte window, which ends there, and BASIC's own
-   RAM is at `0xFFFFE800`. The rings are 64 bytes or more each, where
+   RAM is at `0xFFFFE000`. The rings are 64 bytes or more each, where
    the proposal had words. A heap too full for the block is an `Out of
    memory`, which the program's next string would be too.
 
@@ -980,7 +1002,7 @@ The review of 2026-11-12, of nice_cpu#161, changed it again:
 
 ## The memory
 
-BASIC's own variables are 2K words of their own at `0xFFFFE800`–`EFFF`,
+BASIC's own variables are 4K words of their own at `0xFFFFE000`–`EFFF`,
 below the monitor's at `0xFFFFF000`, which BASIC reaches through the
 entries alone (#152). Its workspace is the program's RAM:
 
@@ -991,23 +1013,26 @@ entries alone (#152). Its workspace is the program's RAM:
 | | Free | |
 | below the frames | The strings | Down |
 | below the top | The frames of `FOR`, `GOSUB`, `PROC`, and `LOCAL`, a region of a fixed size | Within it |
-| the top | The stack of the processor, of BASIC and of a routine that `SYS` calls, down from `0xFFFFE800` | Down |
+| the top | The stack of the processor, of BASIC and of a routine that `SYS` calls, down from `0xFFFFE000` | Down |
 
 - The top is the size of the RAM, from `0xFFFFFF9E`, less the
-  variables and room for the stack: about 90K words on the
-  MEGA65 and 26K on the Nexys4DDR. In `niceemu`, where the word reads
+  variables and room for the stack: about 88K words on the
+  MEGA65 and 24K on the Nexys4DDR. In `niceemu`, where the word reads
   0, BASIC takes the MEGA65's size.
-- The variables are 6K words, `MON_VARS` and `BASIC_WORDS`: the
-  monitor's 4K and BASIC's 2K, of which its stage 3 uses 1585, and leaves 463
-  (measured 2026-11-18), and stage 4 uses 8 words more, and leaves 455.
+- The variables are 8K words, `MON_VARS` and `BASIC_WORDS`: the
+  monitor's 4K and BASIC's 4K. BASIC's were 2K, at
+  `0xFFFFE800`–`EFFF`, of which its stage 3 used 1585, and left 463
+  (measured 2026-11-18), and stage 4 used 8 words more, and left 455.
   Since stage 5 the two strings of a statement go up to
   `0xFFFFEFE1`, and since stage 9 the state of `TRAP` and the text of
   `DS$` fill the 30 words from there to its end. BASIC's state,
-  its line buffers, and the keys typed ahead go there. Its 4K would
-  leave no room for the stack above the RAM that nice_cpu's demo
-  tested on the Nexys4DDR, up to `0xDFFF`. From nice_cpu's `V2.4` on,
-  the demo tests up to `0xCFFF` (nice_cpu#195), so BASIC's RAM can
-  grow, and a program at `0x8000` then gets that much less.
+  its line buffers, and the keys typed ahead go there. The sound's
+  stage 2 (#178) grew BASIC's RAM to 4K words, down to `0xFFFFE000`,
+  on 2026-12-01, for the instruments and the queues of `PLAY`, so a
+  program at `0x8000` has 2K words less. 4K words would have left no
+  room for the stack above the RAM that nice_cpu's demo tested on the
+  Nexys4DDR, up to `0xDFFF`. From nice_cpu's `V2.4` on, the demo tests
+  up to `0xCFFF` (nice_cpu#195).
   The pointer to the end of the names and the variables is one of
   BASIC's own words there.
 - The monitor has the size of BASIC's RAM too, in SP at `mon_reset`
@@ -1422,7 +1447,7 @@ BASIC is NICE assembly from stage 2 on ([Decisions](#decisions)):
   `.ASCII_B`, and read through the byte window, a quarter of the ROM.
 - The workspace is words, and its formats are those of
   [Inside](#inside). BASIC's own state is in its own RAM at
-  `0xFFFFE800` ([The memory](#the-memory)).
+  `0xFFFFE000` ([The memory](#the-memory)).
 
 A new ROM needs no bitstream to be tried on a board: the tools load a
 monitor at 0 with the ROM hidden, as `make hwtest` does, and
@@ -1689,8 +1714,8 @@ final.
 
 Before `V2.3.1`, the monitor had the size of BASIC's own RAM in three
 places: `MOVE SP, STACK` in `mon_reset` and in `mon_exit`, and
-`VARS_WORDS` in `bin_line`, for the end of a program's RAM. That RAM is to grow from
-2K words to 4K ([The memory](#the-memory)). The monitor's pushes at
+`VARS_WORDS` in `bin_line`, for the end of a program's RAM. That RAM was to grow from
+2K words to 4K, as it did for the sound (#178, [The memory](#the-memory)). The monitor's pushes at
 `mon_exit` would then land in it, and `bin_line` would write a file's
 words there. So the growth would change the monitor, and need a
 bitstream.
@@ -1744,6 +1769,7 @@ in C that the note had before 2026-11-16:
 | 9. Errors, measured | 398 | 8993 |
 | 10. The machine, measured | 438 | 9431 |
 | 11. The sound's stage 1, measured | 511 | 9942 |
+| 12. The sound's stage 2, measured | 599 | 10541 |
 
 Stage 7 is BASIC's image 1021 words larger, from 9496 to 10517, with
 the old line input that it replaced, and the monitor's 50 of
@@ -1774,6 +1800,9 @@ help's text, and leave 2833 free (measured 2026-11-24).
 The sound's stage 1 (#178) is 511 words more, from 13829 to 14340, of
 which 74 are the keywords', the help's, and the message's text, and
 leaves 6140 free (measured 2026-12-01), where the issue guessed 400.
+The sound's stage 2 is 599 words more, to 14939, of which 260 are the
+ten instruments and about 40 the keywords' and the help's text, and
+leaves 5541 free (measured 2026-12-01), where the issue guessed 450.
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

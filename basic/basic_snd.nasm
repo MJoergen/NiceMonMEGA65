@@ -1,6 +1,6 @@
-; BASIC's sound (issue #178, doc/BASIC.md, "Sound"): OPM, SOUND, and
-; VOL, on the FM synthesizer of nice_cpu's DEVICES.md §12, a YM2151 with
-; a FIFO of 64 writes.
+; BASIC's sound (issue #178, doc/BASIC.md, "Sound"): OPM, SOUND, VOL,
+; ENVELOPE, and INSTRUMENT, on the FM synthesizer of nice_cpu's
+; DEVICES.md §12, a YM2151 with a FIFO of 64 writes.
 ;
 ; The tick. There are no interrupts, and the synthesizer has no timers,
 ; so BASIC ends a note itself. V_SON has a bit for each channel whose
@@ -25,6 +25,15 @@
 ; operators that the connection sums, and writes them again in each
 ; channel that has its voice.
 ;
+; The instruments. SOUND plays the plain tone, SND_TONE, or with its
+; fourth number one of the 16 instruments, whose voices SND_VOICES has:
+; 0 to 9 in the ROM, and 10 to 15, the program's, at V_INST, which
+; ENVELOPE and INSTRUMENT change, and the cold start and NEW set to the
+; plain tone. V_SVOICE has the voice of each channel. A note with
+; another voice loads it, and ENVELOPE and INSTRUMENT take the voice
+; from each channel that has the instrument, so that its next note
+; loads it again.
+;
 ; The resets. CTRL-C, an error that no TRAP takes, RUN, and NEW reset
 ; the synthesizer and the sample player with the two writes of
 ; DEVICES.md §12.1, so that no note goes on sounding, and forget the
@@ -47,7 +56,14 @@ V_SON           .EQU    0xFFFFE912      ; the channels whose note has an end, a 
 V_VOL           .EQU    0xFFFFE913      ; VOL, 0 to 15,
 V_SLOAD         .EQU    0xFFFFE914      ; the channels that have their voice, a bit each,
 V_SEND          .EQU    0xFFFFE918      ; and the end of each channel's note, 8 words, to 0xFFFFE91F
+V_SVOICE        .EQU    0xFFFFE000      ; the voice of each channel, 8 words,
+V_INST          .EQU    0xFFFFE008      ; the voices of the instruments 10 to 15, 6 of VOICE words,
+V_VOICE         .EQU    0xFFFFE0A4      ; and the voice that INSTRUMENT makes, VOICE words, to 0xFFFFE0BD
 SND_CHANNELS    .EQU    8
+SND_INSTS       .EQU    16              ; the instruments,
+SND_ROM         .EQU    10              ; of which the first 10 are in the ROM
+SND_VALUES      .EQU    46              ; the values of an instrument for INSTRUMENT
+VOICE           .EQU    26              ; the words of a voice
 SND_A4          .EQU    56*64           ; A4, 440 Hz, in 64ths of a semitone from C#0's KC
 SND_KCS         .EQU    8*12*64         ; the 64ths of a semitone of the 8 blocks
 SND_MAXEND      .EQU    0x80000000      ; the microseconds of a note's end, less than this
@@ -166,7 +182,22 @@ st_sound
         ?Z      ONE     R12             ; less than a microsecond, but not 0
 :
                 MOVE    @FPU_CMD, FPU_DROP
+                MOVE    R6, SND_TONE    ; I, or the plain tone
+                CMP     @R8, T_COMMA
+        ?!Z     JMP     :+
+                MOVE    R8++, R8
+                MOVE    R1, SND_INSTS
+                CALL    snd_upto
+                MOVE    R6, @SND_VOICES[R1]
+:
                 CALL    stmt_end
+                CMP     R6, @V_SVOICE[R10]
+        ?Z      JMP     snd_play        ; the channel has the voice
+                MOVE    @V_SVOICE[R10], R6
+                ONE     R1
+                SHL     R1, R1, R10
+                NOT     R1, R1
+                AND     @V_SLOAD, @V_SLOAD, R1  ; to load
 ; snd_play: the note R11 on the channel R10 for R12 microseconds, or
 ; held for 0. The key off first, so that the note starts again. Uses
 ; R1-R7.
@@ -306,11 +337,225 @@ key_con
                 POP     R2
                 RET
 
-; snd_voice: R6 the voice of the channel R7, the plain tone until the
-; instruments of stage 2 (issue #178)
+; snd_voice: R6 the voice of the channel R7
 snd_voice
-                MOVE    R6, SND_TONE
+                MOVE    R6, @V_SVOICE[R7]
                 RET
+
+; snd_upto: R1 a number at R8 from 0 to R1 - 1, else an Illegal
+; quantity. Uses R1-R7 and R9.
+snd_upto
+                PUSH    R1
+                CALL    eval_word
+                POP     R2
+                CMP     R1, R2
+        ?!C     JMP     err_quant
+                RET
+
+; snd_prog: R10 a number at R8 from 10 to 15, an instrument of the
+; program's, and R6 its voice, and the comma after it. Uses R1-R7 and
+; R9.
+snd_prog
+                CALL    snd_check
+                MOVE    R1, SND_INSTS
+                CALL    snd_upto
+                CMP     R1, SND_ROM
+        ?C      JMP     err_quant
+                MOVE    R10, R1
+                MOVE    R6, @SND_VOICES[R1]
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                RET
+
+; snd_drop: no voice in the channels that have the voice R6, so that
+; their next note loads it again. Uses R1-R3.
+snd_drop
+                CLR     R3
+:
+                CMP     R6, @V_SVOICE[R3]
+        ?!Z     JMP     :+
+                ONE     R1
+                SHL     R1, R1, R3
+                NOT     R1, R1
+                AND     @V_SLOAD, @V_SLOAD, R1
+:
+                ADD     R3, R3, 1
+                CMP     R3, SND_CHANNELS
+        ?!Z     JMP     :--
+                RET
+
+; ENVELOPE N, A, D, S, R [, CON, FB]: the instrument N, 10 to 15, with
+; A, D, S, and R, the AR, D1R, D1L, and RR of its carriers, and with CON
+; and FB, the connection and the feedback, which decide the carriers.
+; AR and D1R are 0 to 31, D1L and RR 0 to 15, and CON and FB 0 to 7.
+; R10 is the instrument, R6 its voice, and R11 CON and FB, or -1.
+st_env
+                CALL    snd_prog
+                MOVE    R1, 32          ; A
+                CALL    snd_upto
+                PUSH    R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                MOVE    R1, 32          ; D
+                CALL    snd_upto
+                PUSH    R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                MOVE    R1, 16          ; S
+                CALL    snd_upto
+                SHL     R1, R1, 4
+                PUSH    R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                MOVE    R1, 16          ; R
+                CALL    snd_upto
+                POP     R2
+                OR      R1, R1, R2      ; D1L and RR
+                PUSH    R1
+                MOVE    R11, -1
+                CMP     @R8, T_COMMA
+        ?!Z     JMP     :+
+                MOVE    R8++, R8
+                MOVE    R1, 8           ; CON
+                CALL    snd_upto
+                MOVE    R11, R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                MOVE    R1, 8           ; FB
+                CALL    snd_upto
+                SHL     R1, R1, 3
+                OR      R11, R11, R1
+:
+                CALL    stmt_end
+                MOVE    R6, @SND_VOICES[R10]
+                TST     R11
+        ?!N     MOVE    @R6, R11
+                POP     R5              ; D1L and RR,
+                POP     R4              ; D1R,
+                POP     R3              ; and AR
+                AND     R1, @R6, 7
+                MOVE    R2, @SND_CARRIERS[R1]
+                ADD     R7, R6, 2       ; M1's word of 0x40
+:
+                AND[M]  R0, R2, 1
+        ?Z      JMP     :+
+                AND     R1, @8[R7], 0xC0  ; KS kept
+                OR      @8[R7], R1, R3
+                AND     R1, @12[R7], 0x80  ; AMS-EN kept
+                OR      @12[R7], R1, R4
+                MOVE    @20[R7], R5
+:
+                ADD     R7, R7, 1
+                SHR[M]  R2, R2, 1
+        ?!Z     JMP     :--
+                JMP     snd_drop
+
+; INSTRUMENT N, P(): the instrument N, 10 to 15, from the first 46
+; elements of the array P, of one dimension, which a value outside its
+; field makes an Illegal quantity: for each operator, M1, M2, C1, and
+; C2, its DT1, MUL, TL, KS, AR, AMS-EN, D1R, DT2, D2R, D1L, and RR, as
+; SND_FIELDS has them, then CON and FB. The voice is made at V_VOICE,
+; and copied to the instrument's when all of it is right. R10 is the
+; instrument, R11 the next element, R12 its words, 1 or 2, R5 the
+; operator's word of 0x40, R6 the field, and R7 the operator.
+st_instr
+                CALL    snd_prog
+                MOVE    R1, @R8++
+                SHR     R2, R1, 24
+                CMP     R2, K_ARR
+        ?!Z     JMP     err_syntax
+                CMP     @R8++, T_LPAR
+        ?!Z     JMP     err_syntax
+                CMP     @R8++, T_RPAR
+        ?!Z     JMP     err_syntax
+                AND     R1, R1, 0xFFFFFF
+                CMP     R1, NO_VAR
+        ?Z      JMP     err_array
+                ADD     R1, R1, @V_PEND
+                CMP     @1[R1], 0xFFFFFFFF
+        ?Z      JMP     err_array
+                MOVE    R12, 2          ; a double's words,
+                AND[M]  R0, @2[R1], WHOLE
+        ?!Z     MOVE    R12, 1          ; or a whole number's
+                ADD     R11, @R1, @V_VEND  ; the data: the sizes,
+                CALL    stmt_end
+                TST     @1[R11]
+        ?!Z     JMP     err_subscript   ; two dimensions
+                CMP     @R11, SND_VALUES
+        ?C      JMP     err_subscript   ; too few
+                ADD     R11, R11, 2     ; and the elements
+                MOVE    R1, V_VOICE
+:
+                CLR     @R1++
+                CMP     R1, V_VOICE+VOICE
+        ?!Z     JMP     :-
+                CLR     R7
+:
+                ADD     R5, R7, V_VOICE+2
+                MOVE    R6, SND_FIELDS
+:
+                CALL    snd_elem
+                AND     R2, @R6, 0xFF
+                CMP     R1, R2          ; within the field,
+        ?!C     JMP     err_quant
+                SHR     R2, @R6, 16
+                SHL     R1, R1, R2      ; at its place,
+                SHR     R2, @R6, 8
+                AND     R2, R2, 0xFF
+                ADD     R2, R2, R5
+                OR      @R2, @R2, R1    ; in its register
+                ADD     R6, R6, 1
+                CMP     R6, SND_FIELDS+11
+        ?!Z     JMP     :-
+                ADD     R7, R7, 1
+                CMP     R7, 4
+        ?!Z     JMP     :--
+                CALL    snd_elem        ; CON
+                CMP     R1, 8
+        ?!C     JMP     err_quant
+                MOVE    @V_VOICE, R1
+                CALL    snd_elem        ; FB
+                CMP     R1, 8
+        ?!C     JMP     err_quant
+                SHL     R1, R1, 3
+                OR      @V_VOICE, @V_VOICE, R1
+                MOVE    R6, @SND_VOICES[R10]
+                MOVE    R1, V_VOICE
+                MOVE    R2, R6
+:
+                MOVE    @R2++, @R1++
+                CMP     R1, V_VOICE+VOICE
+        ?!Z     JMP     :-
+                JMP     snd_drop
+
+; snd_elem: R1 the element R11 of INSTRUMENT's array, a whole number,
+; and R11 the next, R12 words on. A negative number is an Illegal
+; quantity, as it is above every field. Uses R1.
+snd_elem
+                CMP     R12, 1
+        ?!Z     JMP     :+
+                MOVE    R1, @R11++
+                RET
+:
+                MOVE    @FPU_X_LO, @R11++
+                MOVE    @FPU_X_HI, @R11++
+                JMP     x_word
+
+; The fields of an operator for INSTRUMENT, in its order: the values
+; above the largest in bits 7..0, the register's word in the voice, from
+; 0x40's, in bits 15..8, and the field's lowest bit in bits 23..16
+SND_FIELDS
+                .DAT    8+256*0+65536*4  ; DT1, 0x40
+                .DAT    16+256*0+65536*0  ; MUL
+                .DAT    128+256*4+65536*0  ; TL, 0x60
+                .DAT    4+256*8+65536*6  ; KS, 0x80
+                .DAT    32+256*8+65536*0  ; AR
+                .DAT    2+256*12+65536*7  ; AMS-EN, 0xA0
+                .DAT    32+256*12+65536*0  ; D1R
+                .DAT    4+256*16+65536*6  ; DT2, 0xC0
+                .DAT    32+256*16+65536*0  ; D2R
+                .DAT    16+256*20+65536*4  ; D1L, 0xE0
+                .DAT    16+256*20+65536*0  ; RR
 
 ; snd_load: the voice R6 written into the channel R7, which then has it,
 ; and the TLs of its carriers with VOL. Uses R1-R6.
@@ -380,6 +625,114 @@ SND_TONE
                 .DAT    0, 0, 0, 0      ; D1R
                 .DAT    0, 0, 0, 0      ; D2R
                 .DAT    15, 15, 15, 10  ; RR
+
+; The voices of the instruments, 0 to 9 in the ROM and 10 to 15 the
+; program's
+SND_VOICES
+                .DAT    SND_PIANO, SND_PIANO+VOICE, SND_PIANO+2*VOICE
+                .DAT    SND_PIANO+3*VOICE, SND_PIANO+4*VOICE, SND_PIANO+5*VOICE
+                .DAT    SND_PIANO+6*VOICE, SND_PIANO+7*VOICE, SND_PIANO+8*VOICE
+                .DAT    SND_PIANO+9*VOICE, V_INST, V_INST+VOICE, V_INST+2*VOICE
+                .DAT    V_INST+3*VOICE, V_INST+4*VOICE, V_INST+5*VOICE
+
+; The instruments 0 to 9, after the envelopes of BASIC 7 and BASIC 65,
+; as voices: in each, FB * 8 + CON, PMS and AMS, then for each register
+; the operators M1, M2, C1, and C2: DT1 * 16 + MUL, TL, KS * 64 + AR,
+; AMS-EN * 128 + D1R, DT2 * 64 + D2R, and D1L * 16 + RR
+SND_PIANO                               ; 0, the piano: two pairs, struck
+                .DAT    3*8+4, 0
+                .DAT    1, 4, 1, 1
+                .DAT    35, 50, 0, 8
+                .DAT    64+31, 64+31, 64+31, 64+31
+                .DAT    8, 10, 6, 7
+                .DAT    4, 5, 3, 3
+                .DAT    3*16+8, 4*16+8, 4*16+7, 4*16+7
+                ; 1, the accordion: two pairs, held, the second detuned
+                .DAT    4*8+4, 0
+                .DAT    2, 3, 1, 3*16+1
+                .DAT    30, 40, 0, 6
+                .DAT    20, 20, 18, 18
+                .DAT    0, 0, 2, 2
+                .DAT    0, 0, 0, 0
+                .DAT    0*16+7, 0*16+7, 1*16+7, 1*16+7
+                ; 2, the calliope: soft pairs, a slow attack, a breath of feedback
+                .DAT    6*8+4, 0
+                .DAT    1, 2, 1, 2
+                .DAT    45, 60, 0, 10
+                .DAT    15, 15, 15, 15
+                .DAT    0, 0, 0, 0
+                .DAT    0, 0, 0, 0
+                .DAT    0*16+8, 0*16+8, 0*16+8, 0*16+8
+                ; 3, the drum: low and noisy, a fast decay
+                .DAT    7*8+4, 0
+                .DAT    0, 1, 0, 1
+                .DAT    20, 30, 0, 6
+                .DAT    31, 31, 31, 31
+                .DAT    18, 18, 14, 14
+                .DAT    0, 0, 14, 14
+                .DAT    15*16+15, 15*16+15, 2*16+15, 2*16+15
+                ; 4, the flute: near a sine, with an octave, held
+                .DAT    6*8+4, 0
+                .DAT    1, 1, 1, 2
+                .DAT    55, 127, 0, 25
+                .DAT    16, 16, 18, 18
+                .DAT    0, 0, 0, 0
+                .DAT    0, 0, 0, 0
+                .DAT    0*16+7, 0*16+7, 0*16+7, 0*16+7
+                ; 5, the guitar: plucked, bright at first
+                .DAT    5*8+4, 0
+                .DAT    3, 1, 1, 2
+                .DAT    28, 35, 0, 12
+                .DAT    31, 31, 31, 31
+                .DAT    12, 8, 5, 7
+                .DAT    6, 4, 3, 3
+                .DAT    5*16+8, 4*16+8, 3*16+7, 3*16+7
+                ; 6, the harpsichord: plucked, high partials, short
+                .DAT    6*8+4, 0
+                .DAT    5, 7, 1, 2
+                .DAT    30, 40, 0, 8
+                .DAT    31, 31, 31, 31
+                .DAT    10, 10, 6, 8
+                .DAT    6, 6, 5, 6
+                .DAT    4*16+9, 4*16+9, 2*16+9, 2*16+9
+                ; 7, the organ: four carriers, drawbars of 1, 2, 4, and a half
+                .DAT    7, 0
+                .DAT    1, 2, 4, 0
+                .DAT    10, 14, 20, 16
+                .DAT    31, 31, 31, 31
+                .DAT    0, 0, 0, 0
+                .DAT    0, 0, 0, 0
+                .DAT    0*16+9, 0*16+9, 0*16+9, 0*16+9
+                ; 8, the trumpet: brassy pairs, the modulators slower
+                .DAT    6*8+4, 0
+                .DAT    1, 1, 1, 3*16+1
+                .DAT    22, 30, 0, 6
+                .DAT    14, 14, 17, 17
+                .DAT    4, 4, 2, 2
+                .DAT    0, 0, 0, 0
+                .DAT    2*16+8, 2*16+8, 1*16+8, 1*16+8
+                ; 9, the xylophone: struck, high partials, short
+                .DAT    4, 0
+                .DAT    4, 10, 1, 3
+                .DAT    35, 45, 0, 15
+                .DAT    31, 31, 31, 31
+                .DAT    15, 18, 10, 12
+                .DAT    0, 0, 10, 12
+                .DAT    15*16+10, 15*16+10, 4*16+10, 4*16+10
+
+; snd_init: the program's instruments, 10 to 15, the plain tone. Uses R1
+; and R2.
+snd_init
+                MOVE    R1, V_INST
+:
+                MOVE    R2, SND_TONE
+:
+                MOVE    @R1++, @R2++
+                CMP     R2, SND_TONE+VOICE
+        ?!Z     JMP     :-
+                CMP     R1, V_INST+6*VOICE
+        ?!Z     JMP     :--
+                RET
 
 ; snd_reset: the synthesizer and the sample player reset, silent, and
 ; snd_forget. snd_forget: no channel with its voice, and no note with an

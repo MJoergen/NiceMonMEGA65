@@ -444,7 +444,7 @@ Screen:
 |halt
 |Halted
 exit 0
-== 4K words of BASIC's RAM: mon_exit's stack, and LOAD's end
+== 8K words of BASIC's RAM: mon_exit's stack, and LOAD's end
 BASIC-V10.ROM from card 0
 NiceMon V9.9, BASIC A
 HELP lists the statements
@@ -454,13 +454,13 @@ Returned 1234ABCD
 READY.
 load
 ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-Words loaded: 1, 0001DBFF to 0001DBFF
-Lines skipped: 1, first line 2; ADDR WORD in hex, ADDR 00008000 to 0001DBFF
+Words loaded: 1, 0001CBFF to 0001CBFF
+Lines skipped: 1, first line 2; ADDR WORD in hex, ADDR 00008000 to 0001CBFF
 READY.
 halt
 Halted
-ffffdfff: 1234abcd
-0001dbff: 00000005 00000000
+ffffcfff: 1234abcd
+0001cbff: 00000005 00000000
 Screen:
 |BASIC-V10.ROM from card 0
 |NiceMon V9.9, BASIC A
@@ -471,8 +471,8 @@ Screen:
 |READY.
 |load
 |ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-|Words loaded: 1, 0001DBFF to 0001DBFF
-|Lines skipped: 1, first line 2; ADDR WORD in hex, ADDR 00008000 to 0001DBFF
+|Words loaded: 1, 0001CBFF to 0001CBFF
+|Lines skipped: 1, first line 2; ADDR WORD in hex, ADDR 00008000 to 0001CBFF
 |READY.
 |halt
 |Halted
@@ -492,8 +492,8 @@ Lines skipped: 1, first line 2; ADDR WORD in hex, ADDR 00008000 to 0001E3FF
 READY.
 halt
 Halted
-ffffdfff: 00000000
-ffffe7ff: 000030df
+ffffdfff: 000030e0
+ffffe7ff: 1234abcd
 0001e3ff: 00000005 00000000
 Screen:
 |BASIC-V10.ROM from card 0

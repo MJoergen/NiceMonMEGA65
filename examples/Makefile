@@ -28,7 +28,7 @@
 # answers of test/*.http, and the whole program in niceemu by
 # tools/weathertest.py (make weathertest at the top).
 #
-# sieve.bin is no C: it is a routine of machine code at 0xC000, which the
+# sieve.bin is no C: it is a routine of machine code at 0xB000, which the
 # BASIC program sieve.bas loads above its HIMEM and calls with SYS. niceasm
 # assembles it, and sieve.bas is copied beside it, so that the release's
 # zip of build/ has both. The test runs sieve.bas in niceemu with the

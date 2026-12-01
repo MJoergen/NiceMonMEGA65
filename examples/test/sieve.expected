@@ -2,7 +2,7 @@ NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
 RUN "SIEVE"
-Words loaded: 42, 0000C000 to 0000C029
+Words loaded: 42, 0000B000 to 0000B029
 BASIC:
 1899 PRIMES IN 13338 MS
 MACHINE CODE:

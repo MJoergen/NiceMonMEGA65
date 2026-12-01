@@ -174,7 +174,7 @@ class Run(NamedTuple):
 
 # A program at 0xD000, above the staging area, 0x8000-0xCFFF, which mon_exit, entry 1,
 # leaves with R1 a word that it pushes at the top of its stack, below
-# BASIC's RAM: at 0xFFFFDFFF for 4K words of it, and 0xFFFFE7FF for 2K.
+# BASIC's RAM: at 0xFFFFCFFF for 8K words of it, and 0xFFFFE7FF for 2K.
 EXIT = """                .ORG    0xD000
                 MOVE    R1, 0x1234ABCD
                 JMP     2
@@ -321,11 +321,11 @@ def main() -> None:
             keys="sys 0\rhalt\r"),
         Run("a file with keep: taken, and SYS 0 keeps it",
             [File("BASIC-V10.ROM", v(10, 0, "A", keep=True))], keys="sys 0\rhalt\r"),
-        Run("4K words of BASIC's RAM: mon_exit's stack, and LOAD's end",
-            [File("BASIC-V10.ROM", v(10, 0, "A", ram=0x1000))],
-            keys="sys 0xD000\rload\r1DBFF 5\r1DC00 6\r\rhalt\r",
-            prog=EXIT, dump="-d 0xFFFFDFFF:1 -d 0x1DBFF:2"),
-        Run("2K words: the same", [File("BASIC-V10.ROM", v(10, 0, "A"))],
+        Run("8K words of BASIC's RAM: mon_exit's stack, and LOAD's end",
+            [File("BASIC-V10.ROM", v(10, 0, "A", ram=0x2000))],
+            keys="sys 0xD000\rload\r1CBFF 5\r1CC00 6\r\rhalt\r",
+            prog=EXIT, dump="-d 0xFFFFCFFF:1 -d 0x1CBFF:2"),
+        Run("2K words: the same", [File("BASIC-V10.ROM", v(10, 0, "A", ram=0x800))],
             keys="sys 0xD000\rload\r1E3FF 5\r1E400 6\r\rhalt\r",
             prog=EXIT, dump="-d 0xFFFFDFFF:1 -d 0xFFFFE7FF:1 -d 0x1E3FF:2"),
         Run("a program at 0x8000: it stays, and the ROM's BASIC runs it",

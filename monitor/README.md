@@ -33,8 +33,8 @@ host has already loaded a program at `0x8000`: the program stays, and
 the ROM's own BASIC runs it.
 
 The monitor's variables are in the RAM at `0xFFFFF000` and up, BASIC's
-below them, as many words as its image's header says, 2K words at
-`0xFFFFE800` for the build's BASIC, and the stack grows down from
+below them, as many words as its image's header says, 4K words at
+`0xFFFFE000` for the build's BASIC, and the stack grows down from
 there ([SYSTEM.md](../doc/SYSTEM.md#stack-heap-and-variables)).
 
 ## Hardware abstraction layer
@@ -104,7 +104,7 @@ its texts with the folder's name, and the version.
 `mon.h` has the entries' declarations for C, all but that of
 `mon_reset`, and is no part of the ROM.
 Each image has a RAM of its own: the monitor's at `0xFFFFF000`, and
-BASIC's below it, at `0xFFFFE800` for 2K words.
+BASIC's below it, at `0xFFFFE000` for 4K words.
 
 `make -C monitor` builds the monitor's image,
 `build/monitor_image.bin`, and `make rom` at the top joins it with
@@ -680,10 +680,10 @@ of Programs below.
   nice_cpu's own tests, does the same.
 - A program may use the RAM from `0x8000` up to, but not including, the
   SP it was called with, and must leave room below that for the stack it
-  shares with the monitor. That is `0x8000`–`0x1E7FF`, 90K words, on the
-  MEGA65, and `0x8000`–`0xE7FF`, 26K words, on the Nexys4DDR, as the
-  variables are the top 6K words of the RAM: the monitor's 4K, and
-  BASIC's 2K below them. A program learns
+  shares with the monitor. That is `0x8000`–`0x1DFFF`, 88K words, on the
+  MEGA65, and `0x8000`–`0xDFFF`, 24K words, on the Nexys4DDR, as the
+  variables are the top 8K words of the RAM: the monitor's 4K, and
+  BASIC's 4K below them. A program learns
   the size of the RAM from `0xFFFFFF9E`
   ([SYSTEM.md](../doc/SYSTEM.md#io-registers)), which reads 0 in
   `niceemu`, where the memory has no limit. The monitor's routines use
@@ -692,10 +692,10 @@ of Programs below.
   many for a name down a path, and so does `con_getline` when a TAB
   completes one. The stack is
   in use before the program runs: `SYS` takes the top 2 words, from
-  `0x1E7FF` or `0xE7FF` down, `LOAD` of typed lines reaches 7 words
+  `0x1DFFF` or `0xDFFF` down, `LOAD` of typed lines reaches 7 words
   below the top, and `LOAD` from a card 30. So a load, `LOAD` and
   `bin_line`, writes no word in the stack's first 1K words, from
-  `0x1E400` or `0xE400` up, which is BASIC's default `HIMEM` too, and
+  `0x1DC00` or `0xDC00` up, which is BASIC's default `HIMEM` too, and
   skips such a line, as it skips one outside the RAM.
   `nicemon.py load --monitor` writes there, and its word is then
   overwritten, as any word in the room the stack needs is.

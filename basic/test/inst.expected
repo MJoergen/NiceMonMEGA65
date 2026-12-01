@@ -1,0 +1,217 @@
+NiceMon V9.9, BASIC V9.9
+HELP lists the statements
+READY.
+ENVELOPE 9, 1, 2, 3, 4
+Illegal quantity
+READY.
+ENVELOPE 16, 1, 2, 3, 4
+Illegal quantity
+READY.
+ENVELOPE 10, 32, 0, 0, 0
+Illegal quantity
+READY.
+ENVELOPE 10, 0, 32, 0, 0
+Illegal quantity
+READY.
+ENVELOPE 10, 0, 0, 16, 0
+Illegal quantity
+READY.
+ENVELOPE 10, 0, 0, 0, 16
+Illegal quantity
+READY.
+ENVELOPE 10, 1, 2, 3, 4, 8, 0
+Illegal quantity
+READY.
+ENVELOPE 10, 1, 2, 3, 4, 0, 8
+Illegal quantity
+READY.
+ENVELOPE 10, 1, 2, 3
+Syntax error
+ENVELOPE N, A, D, S, R [, CON, FB]  instrument N, 10 to 15: carriers and CON
+READY.
+ENVELOPE 10, 1, 2, 3, 4, 5
+Syntax error
+ENVELOPE N, A, D, S, R [, CON, FB]  instrument N, 10 to 15: carriers and CON
+READY.
+ENVELOPE 10, 1, 2, 3, 4,
+Syntax error
+ENVELOPE N, A, D, S, R [, CON, FB]  instrument N, 10 to 15: carriers and CON
+READY.
+INSTRUMENT 10, P()
+Undefined array
+READY.
+DIM P(45), Q%(50), R(44), S(3, 50), T$(50)
+READY.
+INSTRUMENT 10, R()
+Bad subscript
+READY.
+INSTRUMENT 10, S()
+Bad subscript
+READY.
+INSTRUMENT 10, T$()
+Syntax error
+INSTRUMENT N, P()   instrument N, 10 to 15, from P(0) to P(45)
+READY.
+INSTRUMENT 10, P
+Syntax error
+INSTRUMENT N, P()   instrument N, 10 to 15, from P(0) to P(45)
+READY.
+INSTRUMENT 10, P(1)
+Syntax error
+INSTRUMENT N, P()   instrument N, 10 to 15, from P(0) to P(45)
+READY.
+INSTRUMENT 9, P()
+Illegal quantity
+READY.
+P(0) = 8: INSTRUMENT 10, P()
+Illegal quantity
+READY.
+P(0) = 0: P(2) = 128: INSTRUMENT 10, P()
+Illegal quantity
+READY.
+P(2) = 0: P(5) = -1: INSTRUMENT 10, P()
+Illegal quantity
+READY.
+P(5) = 0: P(44) = 8: INSTRUMENT 10, P()
+Illegal quantity
+READY.
+P(44) = 0: P(45) = 8: INSTRUMENT 10, P()
+Illegal quantity
+READY.
+P(45) = 0.5: INSTRUMENT 10, P()
+READY.
+SOUND 0, 440, 0.1, 16
+Illegal quantity
+READY.
+SOUND 0, 440, 0.1, -1
+Illegal quantity
+READY.
+SOUND 0, 440, 0.1,
+Syntax error
+SOUND C, F, D [, I] F Hz on channel C, 0-7, for D seconds, 0 held; instrument I
+SOUND [C, 0]        release channel C, or every channel
+READY.
+ENVELOPE 10, 1, 2, 3, 4: ? PEEK(0xFFFFE008), PEEK(0xFFFFE008 + 13), PEEK(0xFFFFE008 + 25)
+0       1       52
+READY.
+NEW
+READY.
+? PEEK(0xFFFFE008), PEEK(0xFFFFE008 + 13), PEEK(0xFFFFE008 + 25)
+7       31      10
+READY.
+10 DIM P(45), Q%(45)
+20 FOR I = 0 TO 45: READ Q%(I): NEXT: INSTRUMENT 15, Q%()
+30 GOSUB 300: ENVELOPE 15, 1, 2, 3, 4: GOSUB 300: ENVELOPE 15, 5, 6, 7, 8, 4, 1: GOSUB 300
+40 FOR I = 0 TO 9: SOUND 0, 440, 0.15, I: SLEEP 0.2: NEXT
+50 FOR I = 0 TO 45: READ P(I): NEXT: INSTRUMENT 11, P(): SOUND 1, 880, 0.15, 11: SLEEP 0.2
+60 SOUND 2, 660, 0.15, 12: SLEEP 0.2: ENVELOPE 12, 8, 0, 0, 15: SOUND 2, 660, 0.15, 12: SLEEP 0.2
+70 SOUND 2, 660, 0.15: SLEEP 0.2: END
+300 FOR I = 0 TO 25: PRINT PEEK(0xFFFFE008 + 5 * 26 + I); " ";: NEXT: PRINT: RETURN
+400 DATA 7, 15, 127, 3, 31, 1, 31, 3, 31, 15, 15
+410 DATA 7, 15, 127, 3, 31, 1, 31, 3, 31, 15, 15
+420 DATA 7, 15, 127, 3, 31, 1, 31, 3, 31, 15, 15
+430 DATA 7, 15, 127, 3, 31, 1, 31, 3, 31, 15, 15
+440 DATA 7, 7
+450 DATA 0, 1, 127, 0, 0, 0, 0, 0, 0, 0, 15
+460 DATA 0, 1, 127, 0, 0, 0, 0, 0, 0, 0, 15
+470 DATA 0, 1, 127, 0, 0, 0, 0, 0, 0, 0, 15
+480 DATA 7, 2, 0, 3, 31, 1, 0, 3, 0, 0, 10
+490 DATA 7, 0
+LIST 10-70
+ 10 DIM P(45), Q%(45)
+ 20 FOR I = 0 TO 45: READ Q%(I): NEXT: INSTRUMENT 15, Q%()
+ 30 GOSUB 300: ENVELOPE 15, 1, 2, 3, 4: GOSUB 300: ENVELOPE 15, 5, 6, 7, 8, 4, 1: GOSUB 300
+ 40 FOR I = 0 TO 9: SOUND 0, 440, 0.15, I: SLEEP 0.2: NEXT
+ 50 FOR I = 0 TO 45: READ P(I): NEXT: INSTRUMENT 11, P(): SOUND 1, 880, 0.15, 11: SLEEP 0.2
+ 60 SOUND 2, 660, 0.15, 12: SLEEP 0.2: ENVELOPE 12, 8, 0, 0, 15: SOUND 2, 660, 0.15, 12: SLEEP 0.2
+ 70 SOUND 2, 660, 0.15: SLEEP 0.2: END
+READY.
+RUN
+63 0 127 127 127 127 127 127 127 127 223 223 223 223 159 159 159 159 223 223 223 223 255 255 255 255 
+63 0 127 127 127 127 127 127 127 127 193 193 193 193 130 130 130 130 223 223 223 223 52 52 52 52 
+12 0 127 127 127 127 127 127 127 127 193 193 197 197 130 130 134 134 223 223 223 223 52 52 120 120 
+READY.
+HALT
+Halted
+Screen:
+|450 DATA 0, 1, 127, 0, 0, 0, 0, 0, 0, 0, 15
+|460 DATA 0, 1, 127, 0, 0, 0, 0, 0, 0, 0, 15
+|470 DATA 0, 1, 127, 0, 0, 0, 0, 0, 0, 0, 15
+|480 DATA 7, 2, 0, 3, 31, 1, 0, 3, 0, 0, 10
+|490 DATA 7, 0
+|LIST 10-70
+| 10 DIM P(45), Q%(45)
+| 20 FOR I = 0 TO 45: READ Q%(I): NEXT: INSTRUMENT 15, Q%()
+| 30 GOSUB 300: ENVELOPE 15, 1, 2, 3, 4: GOSUB 300: ENVELOPE 15, 5, 6, 7, 8, 4, 1
+|: GOSUB 300
+| 40 FOR I = 0 TO 9: SOUND 0, 440, 0.15, I: SLEEP 0.2: NEXT
+| 50 FOR I = 0 TO 45: READ P(I): NEXT: INSTRUMENT 11, P(): SOUND 1, 880, 0.15, 11
+|: SLEEP 0.2
+| 60 SOUND 2, 660, 0.15, 12: SLEEP 0.2: ENVELOPE 12, 8, 0, 0, 15: SOUND 2, 660, 0
+|.15, 12: SLEEP 0.2
+| 70 SOUND 2, 660, 0.15: SLEEP 0.2: END
+|READY.
+|RUN
+|63 0 127 127 127 127 127 127 127 127 223 223 223 223 159 159 159 159 223 223 223
+| 223 255 255 255 255
+|63 0 127 127 127 127 127 127 127 127 193 193 193 193 130 130 130 130 223 223 223
+| 223 52 52 52 52
+|12 0 127 127 127 127 127 127 127 127 193 193 197 197 130 130 134 134 223 223 223
+| 223 52 52 120 120
+|READY.
+|HALT
+|Halted
+U at the halt 000000
+exit 0
+wav: 55930 Hz, 328489 samples, the first sound at sample 168092
+     0 ms peak 11104,   420 Hz
+    50 ms peak 10560,   440 Hz
+   100 ms peak 10112,   440 Hz
+   150 ms peak  9664,   440 Hz
+   200 ms peak 12608,   440 Hz
+   250 ms peak 12704,   440 Hz
+   300 ms peak 12832,   440 Hz
+   350 ms peak 12800,   440 Hz
+   400 ms peak 11168,   860 Hz
+   450 ms peak 11168,   880 Hz x2
+   550 ms peak 11168,   900 Hz
+   600 ms peak 11104,   500 Hz
+   650 ms peak  8064,   440 Hz
+   700 ms peak  4576,   440 Hz
+   750 ms peak  2776,    80 Hz
+   800 ms peak  8704,   400 Hz
+   850 ms peak  8704,   440 Hz x3
+  1000 ms peak 10048,  1660 Hz
+  1050 ms peak 10272,  1760 Hz
+  1100 ms peak 10400,  1160 Hz
+  1150 ms peak 10304,   880 Hz
+  1200 ms peak 11712,  2060 Hz
+  1250 ms peak 11296,  1760 Hz
+  1300 ms peak 10976,  1760 Hz
+  1350 ms peak 10560,   900 Hz
+  1400 ms peak  5824,   500 Hz
+  1450 ms peak  5840,   440 Hz
+  1500 ms peak  5824,   440 Hz
+  1550 ms peak  5808,   440 Hz
+  1600 ms peak 11904,   700 Hz
+  1650 ms peak 12480,   880 Hz
+  1700 ms peak 12576,   880 Hz
+  1750 ms peak 12608,   680 Hz
+  1800 ms peak 10304,   600 Hz
+  1850 ms peak  8416,   440 Hz
+  1900 ms peak  6336,   440 Hz
+  1950 ms peak  5040,   440 Hz
+  2000 ms peak  8176,  1060 Hz
+  2050 ms peak  8176,  3040 Hz x2
+  2150 ms peak  8176,  2740 Hz
+  2200 ms peak  8176,   140 Hz
+  2250 ms peak  8176,   660 Hz x3
+  2400 ms peak  2920,   660 Hz
+  2450 ms peak   241,   660 Hz
+  2500 ms peak   770,   660 Hz
+  2550 ms peak  1340,   600 Hz
+  2600 ms peak  8176,   120 Hz
+  2650 ms peak  8176,   660 Hz
+  2700 ms peak  8176,   640 Hz
+  2750 ms peak  8176,   660 Hz
+  2800 ms peak  3392,   660 Hz

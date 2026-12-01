@@ -2,12 +2,12 @@
 ; machine code that a BASIC program calls with SYS, beside it in the
 ; RAM (sieve.bas, and basic/README.md, "Machine code beside a program").
 ;
-; The program sets HIMEM = 0xC000, so that BASIC keeps below 0xC000, and
-; loads this file, all of whose words are at 0xC000 or above, so the
-; program goes on after the LOAD. 0xC000 to 0xE3FF is the room between
+; The program sets HIMEM = 0xB000, so that BASIC keeps below 0xB000, and
+; loads this file, all of whose words are at 0xB000 or above, so the
+; program goes on after the LOAD. 0xB000 to 0xDBFF is the room between
 ; that HIMEM and the stack's room on both boards, the MEGA65 and the
-; Nexys4DDR. The program POKEs the size to 0xC000, calls SYS 0xC002, and
-; PEEKs the number of primes at 0xC001.
+; Nexys4DDR. The program POKEs the size to 0xB000, calls SYS 0xB002, and
+; PEEKs the number of primes at 0xB001.
 ;
 ; The flags are a word each, from FLAGS. Flag i stands for the odd
 ; number i + i + 3, and the sieve counts the primes among them, 1899 for
@@ -20,15 +20,15 @@
 ; struck out, R3 the flag of the number that is tested, R4 the last
 ; flag, and R6 the prime.
 
-FLAGS           .EQU    0xC100          ; the flags, up to 0xE3FF
-MAX_SIZE        .EQU    0xE3FF-FLAGS    ; 8959
+FLAGS           .EQU    0xB100          ; the flags, up to 0xDBFF
+MAX_SIZE        .EQU    0xDBFF-FLAGS    ; 11007
 
-                .ORG    0xC000
-                .DAT    8190            ; 0xC000: the size, which the program POKEs
-                .DAT    0               ; 0xC001: the count, which it PEEKs
-sieve                                   ; 0xC002, which SYS calls
+                .ORG    0xB000
+                .DAT    8190            ; 0xB000: the size, which the program POKEs
+                .DAT    0               ; 0xB001: the count, which it PEEKs
+sieve                                   ; 0xB002, which SYS calls
                 MOVE    R1, -1          ; the count of a size too big
-                MOVE    R4, @0xC000
+                MOVE    R4, @0xB000
                 CMP     R4, MAX_SIZE+1
         ?!C     JMP     sv_end          ; too big
                 ADD     R4, R4, FLAGS   ; the last flag
@@ -57,6 +57,6 @@ sv_next
                 CMP     R4, R3
         ?!C     JMP     sv_test
 sv_end
-                MOVE    @0xC001, R1
+                MOVE    @0xB001, R1
                 CLR     R1              ; the status
                 RET

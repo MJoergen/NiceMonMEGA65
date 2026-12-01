@@ -69,9 +69,9 @@ MASK = 0xFFFFFFFF
 # The words of BASIC's RAM that the monitor takes from the header, and
 # what it takes from an image without the magic word or out of the range
 # (monitor/common.nasm, BAS_RAM_MIN, BAS_RAM_MAX, and BASIC_WORDS)
-RAM_MIN = 0x400
-RAM_MAX = 0x2000
-RAM_DEFAULT = 0x800
+RAM_MIN = _equ("BAS_RAM_MIN")
+RAM_MAX = _equ("BAS_RAM_MAX")
+RAM_DEFAULT = _equ("BASIC_WORDS")
 # A line as the monitor's loader takes it from a card (bl_getline of
 # monitor/monitor_basic.nasm, and bin_parse of monitor/monitor.nasm): an
 # address and a word, each of 1 to 8 hex digits, with blanks or TABs

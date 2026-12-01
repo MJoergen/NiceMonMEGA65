@@ -136,14 +136,14 @@ A program under the monitor starts at `0x8000`, as the ROM is at
 `0x0000`–`0x7FFF`, with the monitor's image at `0x0000` and BASIC's at
 `0x3000`, and shares the monitor's stack. The monitor keeps the top 4K
 words for itself, and BASIC the words below them, as many as its image
-says, 2K for the core's own BASIC. So the stack grows down from
-`0xFFFFE800` ([monitor/README.md](../monitor/README.md)):
+says, 4K for the core's own BASIC. So the stack grows down from
+`0xFFFFE000` ([monitor/README.md](../monitor/README.md)):
 
 | RAM words, MEGA65 | Nexys4DDR | Address | What |
 |---|---|---|---|
-| `0x08000` and up | `0x8000` and up | `0x00008000` and up | The program and the stack: 90K words on the MEGA65, and 26K on the Nexys4DDR. |
-| below `0x1E800` | below `0xE800` | below `0xFFFFE800` | The stack of BASIC, the monitor, and the program, from SP = `0xFFFFE800` down. A load (`LOAD`, `bin_line`) writes no word in its first 1K words, `0x1E400`–`0x1E7FF` and `0xE400`–`0xE7FF`, which BASIC's `HIMEM` leaves free too. |
-| `0x1E800`–`0x1EFFF` | `0xE800`–`0xEFFF` | `0xFFFFE800`–`EFFF` | BASIC's variables ([basic/basic.nasm](../basic/basic.nasm)). |
+| `0x08000` and up | `0x8000` and up | `0x00008000` and up | The program and the stack: 88K words on the MEGA65, and 24K on the Nexys4DDR. |
+| below `0x1E000` | below `0xE000` | below `0xFFFFE000` | The stack of BASIC, the monitor, and the program, from SP = `0xFFFFE000` down. A load (`LOAD`, `bin_line`) writes no word in its first 1K words, `0x1DC00`–`0x1DFFF` and `0xDC00`–`0xDFFF`, which BASIC's `HIMEM` leaves free too. |
+| `0x1E000`–`0x1EFFF` | `0xE000`–`0xEFFF` | `0xFFFFE000`–`EFFF` | BASIC's variables ([basic/basic.nasm](../basic/basic.nasm)). |
 | `0x1F000`–`0x1F3FF` | `0xF000`–`0xF3FF` | `0xFFFFF000`–`F3FF` | The monitor's variables. |
 | `0x1F400`–`0x1F70D` | `0xF400`–`0xF70D` | `0xFFFFF400`–`F70D` | The state of the loader of BASIC's image from a card, at the cold start ([monitor/INTERNALS.md](../monitor/INTERNALS.md#the-loader-of-basic)). |
 | `0x1F70E`–`0x1F97F` | `0xF70E`–`0xF97F` | `0xFFFFF70E`–`F97F` | Kept for the monitor, and not used. |
@@ -162,13 +162,13 @@ program learns the size of the RAM from `0xFFFFFF9E`
 The stack has a second limit, the screen. On the MEGA65 the addresses
 below `0xFFFF8000` are the screen's, not the RAM's, so a stack from
 `0xFFFFFF00` has `0x7F00` words, nearly 32K, and one under the monitor,
-from `0xFFFFE800`, has 26K. A deeper stack writes into the screen's
+from `0xFFFFE000`, has 24K. A deeper stack writes into the screen's
 memory. On the Nexys4DDR the screen ends at `0xFFFF2000`, so a stack
 from `0xFFFFFF00` has `0xDF00` words, nearly 56K, while the ROM is
 hidden. While the ROM is shown, the words below `0xFFFF8000` are the
 ROM's there, which drops a write. Then a stack from `0xFFFFFF00` has
-`0x7F00` words, and one under the monitor, from `0xFFFFE800`, has the
-26K words that it shares with the program.
+`0x7F00` words, and one under the monitor, from `0xFFFFE000`, has the
+24K words that it shares with the program.
 
 In the emulator the memory has 2^32 words and does not repeat, so the
 same addresses work there, but each is a word of its own.

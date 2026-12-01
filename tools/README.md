@@ -375,8 +375,8 @@ The checks catch a program that would not survive the monitor's boot:
 - A word in the screen, as the monitor clears the screen when it boots.
   A program under the monitor writes the screen itself when it runs.
 - A word at the variables or above, the top of the RAM that the monitor
-  and BASIC keep for themselves: from `0x1E800` on the MEGA65 and from
-  `0xE800` on the Nexys4DDR. The variables are the monitor's 4K words, and
+  and BASIC keep for themselves: from `0x1E000` on the MEGA65 and from
+  `0xE000` on the Nexys4DDR. The variables are the monitor's 4K words, and
   BASIC's RAM below them, as many words as the header of BASIC's image
   says.
 - A bitstream without a ROM, which has no monitor to run the program.

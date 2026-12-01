@@ -126,7 +126,7 @@ the whole program in the emulator against a server of the test
 with the sieve of Eratosthenes, as BYTE's benchmark does, and the
 program prints how long each took:
 
-    Words loaded: 42, 0000C000 to 0000C029
+    Words loaded: 42, 0000B000 to 0000B029
     BASIC:
     1899 PRIMES IN 13135 MS
     MACHINE CODE:
@@ -161,18 +161,18 @@ from the card.
 ### How it works
 
 BASIC keeps its program, its variables, and its arrays below `HIMEM`,
-and never writes above it. Line 30, `HIMEM = 0xC000`, makes room above
-`0xC000`, and comes first, as it clears the variables. Line 40 loads
-`SIEVE.BIN`, which `sieve.nasm` assembles for `0xC000` with `.ORG`.
+and never writes above it. Line 30, `HIMEM = 0xB000`, makes room above
+`0xB000`, and comes first, as it clears the variables. Line 40 loads
+`SIEVE.BIN`, which `sieve.nasm` assembles for `0xB000` with `.ORG`.
 All of its words are at `HIMEM` or above, so the `LOAD` leaves the
 program alone, and it goes on with the next line. A `.bin` file built
 for `0x8000`, where BASIC's program starts, would end it instead
 ([basic/README.md](../basic/README.md#machine-code-beside-a-program)).
 
 The routine and BASIC share two words: the program `POKE`s the size to
-`0xC000`, calls `SYS 0xC002`, and reads the count with
-`PEEK(0xC001)`. The routine keeps its flags, a word each, from `0xC100`
-up to `0xE3FF`, below the stack's room, so the same file runs on both
+`0xB000`, calls `SYS 0xB002`, and reads the count with
+`PEEK(0xB001)`. The routine keeps its flags, a word each, from `0xB100`
+up to `0xDBFF`, below the stack's room, so the same file runs on both
 the MEGA65 and the Nexys4DDR. It returns with `RET`, which `SYS`
 reports with `Returned 00000000`, and keeps the registers R7 to R13,
 which BASIC uses.

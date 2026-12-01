@@ -3,26 +3,26 @@ HELP lists the statements
 READY.
 load
 ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-Words loaded: 1, 0000E3FF to 0000E3FF
-Lines skipped: 2, first line 2; ADDR WORD in hex, ADDR 00008000 to 0000E3FF
+Words loaded: 1, 0000DBFF to 0000DBFF
+Lines skipped: 2, first line 2; ADDR WORD in hex, ADDR 00008000 to 0000DBFF
 READY.
-dump 0xE3FF, 1
-0000E3FF 00000001
+dump 0xDBFF, 1
+0000DBFF 00000001
 READY.
 halt
 Halted
-ffffe816: 0000e400
+ffffe816: 0000dc00
 Screen:
 |NiceMon V9.9, BASIC V9.9
 |HELP lists the statements
 |READY.
 |load
 |ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-|Words loaded: 1, 0000E3FF to 0000E3FF
-|Lines skipped: 2, first line 2; ADDR WORD in hex, ADDR 00008000 to 0000E3FF
+|Words loaded: 1, 0000DBFF to 0000DBFF
+|Lines skipped: 2, first line 2; ADDR WORD in hex, ADDR 00008000 to 0000DBFF
 |READY.
-|dump 0xE3FF, 1
-|0000E3FF 00000001
+|dump 0xDBFF, 1
+|0000DBFF 00000001
 |READY.
 |halt
 |Halted

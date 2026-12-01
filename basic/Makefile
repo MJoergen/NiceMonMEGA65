@@ -163,7 +163,7 @@ BASIC = vEr\r   ver   \rver,\rver\351\r\351ver\rsys0x8000\rdumpx\rdum\rdis1\ri\r
 # word, here with no card, ends the line, and keeps the variables. After
 # a NEW, a table with a length of 99 at its start is cut there. Last, RAM_WORDS is set so that there
 # is room for four variables, B, E, F, and G, and H is Out of memory.
-EXPR = ? 1+2*3, (1+2)*3, 2*3+1, 10-2-3, 100/10/5\r? -2*3, - 3 + 4, +5, --5, 2*-3\r? 7 DIV 2, -7 DIV 2, 7 MOD -2, -7 MOD 2, 1 << 4, -1 >> 28, 1 << 32\r? 5 AND 3, 5 OR 3, 5 XOR 3, NOT 0, NOT 5 AND 3\r? 1 = 1, 1 <> 1, 1 < 2, 2 <= 1, 3 > 2, 2 >= 3\r? NOT 1 = 2, 1 + 1 = 2 AND 3 < 4, 1 OR 2 XOR 3, 1 << 2 + 1, 2 + 3 < 6\r? ABS(-2.5), SGN(0), SGN(-0.1), INT(2.9), INT(-2.1), SQR(16)\r? 0x1F, 0xFFFFFFFF, 0X7fffffff, 1E3, 1.5E-3, .5, 5., 1e+2\r? 1/3; 2/3; 1E15; 1E14; 123456789012345678; 0.0001; 0.00001; -1E-100\r? -0, 0.1 + 0.2, 4.9E-324, 4.9E-324 / 2, 1.79769313486231E308\r? "A";1;"B", "C"; ""\r? "X";\r? 1,\r? "AB";TAB(5);"C";SPC(3);"D"\r? TAB(0);"E";TAB(1);"F";SPC(0);"G"\r? SPC(256)\r? TAB(-1)\rTotalSum = 5: totalsum = totalsum + 1: ? TOTALSUM\ra1b2c3d4e5f6g7h8 = 16: ? A1B2C3D4E5F6G7H8\ra1b2c3d4e5f6g7h8i = 1\rFNA%% = 1\rA$$ = "X"\rLET B = 2: ? B\rLET 5 = 2\rLET\rC\rPRINTX\rprint = 1\rand = 1\r? D\rD =\r? D\rX=1:Y=X+1:?Y\r: : ? 1 : : ? 2 :\r? 1/0\r? 0/0\r? 5 MOD 0\r? 5 DIV 0\r? 1E308*10\r? SQR(-1)\r? 1E400\r? 2147483648 AND 1\r? 1 << -1\r? (1\r? 1)\r? 1 +\r? 1..2\r? 1.2.3\r? 1E\r? 0x\r? 0x123456789\r? 12ab\r? 1 + "A"\r? 1;2;3;4;5;6 / 0\r?--------------------------------------------------------------------------1\r?1+(2+(3+(4+(5+(6+(7+(8+(9+(1+(2+(3+(4+(5+(6+(7+(8+(9)))))))))))))))))\r?1+(2+(3+(4+(5+(6+(7+(8+(9+(1+(2+(3+(4+(5+(6+(7)))))))))))))))\rPOKE 0x9000, -1: ? PEEK(0x9000), PEEK(0x9000) AND 0xFF\rPOKE 0x9001, 3.9: ? PEEK(0x9001), PEEK(0x9000 + 1)\rPOKE 4294967040, 0\r? PEEK(0xFFFFFF9E)\rDUMP 0x9000 + 0, 1 + 1\rQ = 0x9000: DUMP Q, 2\rA = 1: LOAD "X.BIN": ? A\r? A\rNEW\rPOKE 0x8002, 99: ? B\rB = 7: ? B\rPOKE 0xFFFFFF9E, 0x9E10\rE = 1: F = 2: G = 3\rH = 4\r? B; E; F; G\rhalt\r
+EXPR = ? 1+2*3, (1+2)*3, 2*3+1, 10-2-3, 100/10/5\r? -2*3, - 3 + 4, +5, --5, 2*-3\r? 7 DIV 2, -7 DIV 2, 7 MOD -2, -7 MOD 2, 1 << 4, -1 >> 28, 1 << 32\r? 5 AND 3, 5 OR 3, 5 XOR 3, NOT 0, NOT 5 AND 3\r? 1 = 1, 1 <> 1, 1 < 2, 2 <= 1, 3 > 2, 2 >= 3\r? NOT 1 = 2, 1 + 1 = 2 AND 3 < 4, 1 OR 2 XOR 3, 1 << 2 + 1, 2 + 3 < 6\r? ABS(-2.5), SGN(0), SGN(-0.1), INT(2.9), INT(-2.1), SQR(16)\r? 0x1F, 0xFFFFFFFF, 0X7fffffff, 1E3, 1.5E-3, .5, 5., 1e+2\r? 1/3; 2/3; 1E15; 1E14; 123456789012345678; 0.0001; 0.00001; -1E-100\r? -0, 0.1 + 0.2, 4.9E-324, 4.9E-324 / 2, 1.79769313486231E308\r? "A";1;"B", "C"; ""\r? "X";\r? 1,\r? "AB";TAB(5);"C";SPC(3);"D"\r? TAB(0);"E";TAB(1);"F";SPC(0);"G"\r? SPC(256)\r? TAB(-1)\rTotalSum = 5: totalsum = totalsum + 1: ? TOTALSUM\ra1b2c3d4e5f6g7h8 = 16: ? A1B2C3D4E5F6G7H8\ra1b2c3d4e5f6g7h8i = 1\rFNA%% = 1\rA$$ = "X"\rLET B = 2: ? B\rLET 5 = 2\rLET\rC\rPRINTX\rprint = 1\rand = 1\r? D\rD =\r? D\rX=1:Y=X+1:?Y\r: : ? 1 : : ? 2 :\r? 1/0\r? 0/0\r? 5 MOD 0\r? 5 DIV 0\r? 1E308*10\r? SQR(-1)\r? 1E400\r? 2147483648 AND 1\r? 1 << -1\r? (1\r? 1)\r? 1 +\r? 1..2\r? 1.2.3\r? 1E\r? 0x\r? 0x123456789\r? 12ab\r? 1 + "A"\r? 1;2;3;4;5;6 / 0\r?--------------------------------------------------------------------------1\r?1+(2+(3+(4+(5+(6+(7+(8+(9+(1+(2+(3+(4+(5+(6+(7+(8+(9)))))))))))))))))\r?1+(2+(3+(4+(5+(6+(7+(8+(9+(1+(2+(3+(4+(5+(6+(7)))))))))))))))\rPOKE 0x9000, -1: ? PEEK(0x9000), PEEK(0x9000) AND 0xFF\rPOKE 0x9001, 3.9: ? PEEK(0x9001), PEEK(0x9000 + 1)\rPOKE 4294967040, 0\r? PEEK(0xFFFFFF9E)\rDUMP 0x9000 + 0, 1 + 1\rQ = 0x9000: DUMP Q, 2\rA = 1: LOAD "X.BIN": ? A\r? A\rNEW\rPOKE 0x8002, 99: ? B\rB = 7: ? B\rPOKE 0xFFFFFF9E, 0xA610\rE = 1: F = 2: G = 3\rH = 4\r? B; E; F; G\rhalt\r
 # funcs: the functions of stage 6 (issue #117), whose values
 # test/functions.py checks bit for bit. Each function, in upper and in
 # lower case, and PI. ^ binds more than the signs and groups to the
@@ -293,15 +293,15 @@ DUMP_redo = -d 0xFFFFFF81:2
 # as a terminal may end it, which is no empty line. The first line is typed
 # with edits: a DEL that takes back 2, the cursor key ESC [ A, which is
 # dropped, so it writes 134 at 9000. The RAM has 0x20000 words, as on the
-# MEGA65, which build/ram128k.bin writes to 0xFFFFFF9E, so 1E3FF takes a
-# word and 1E400, the stack's room below BASIC's variables, does not. A line
+# MEGA65, which build/ram128k.bin writes to 0xFFFFFF9E, so 1DBFF takes a
+# word and 1DC00, the stack's room below BASIC's variables, does not. A line
 # with TABs for blanks writes 7 at 9002, a line of blanks only is passed
 # over, and a second line for 9002 writes 8 over the 7. Six lines are
 # skipped: zz, an address in the ROM, one of the monitor's variables, a
-# third number, 1E400, and a line of 78 characters, 9003, 66 blanks, and
+# third number, 1DC00, and a line of 78 characters, 9003, 66 blanks, and
 # 12345678, which is longer than the 76 of a line, so it writes nothing,
 # not 123456. Pasted lines after it: one of 100 blanks, which is passed
-# over; 1E3FF A and 90 blanks, which writes A over the 9, as the blanks
+# over; 1DBFF A and 90 blanks, which writes A over the 9, as the blanks
 # after the 76 characters are dropped; and 9001, 71 blanks, 3, and z,
 # whose z past the 76 is taken back by a DEL, so it writes 3 at 9001.
 # Then build/hello.bin,
@@ -313,8 +313,8 @@ BLANKS66  = $(shell printf '%66s' '')
 BLANKS71  = $(shell printf '%71s' '')
 BLANKS90  = $(shell printf '%90s' '')
 BLANKS100 = $(shell printf '%100s' '')
-LOAD_HEAD = load\r\n9000 12\177\033[A34\rzz\r100 5\rFFFFF000 1\r9001 5 6\r1E3FF 9\r1E400 1\r\t9002\t7 \r   \r9002 8\r9003$(BLANKS66)12345678\r$(BLANKS100)\r1E3FF A$(BLANKS90)\r9001$(BLANKS71)3z\177\r
-LOAD_TAIL = \rload\r9001 7\003sys 0x8000\rdump 0x9000, 4\rdump 0x1E3FF, 1\rhalt\r
+LOAD_HEAD = load\r\n9000 12\177\033[A34\rzz\r100 5\rFFFFF000 1\r9001 5 6\r1DBFF 9\r1DC00 1\r\t9002\t7 \r   \r9002 8\r9003$(BLANKS66)12345678\r$(BLANKS100)\r1DBFF A$(BLANKS90)\r9001$(BLANKS71)3z\177\r
+LOAD_TAIL = \rload\r9001 7\003sys 0x8000\rdump 0x9000, 4\rdump 0x1DBFF, 1\rhalt\r
 # arr: the arrays and HIMEM of stage 3 (issue #114), test/arr.bas typed
 # line by line. An array that no DIM made, DIM of one and of two
 # dimensions, each element 0, assignments, and the Bad subscripts of an
@@ -465,9 +465,22 @@ MACH_TAIL = \003CONT\rNEW\r10 A = TI: SLEEP 0.25: B = TI: PRINT B - A >= 250000,
 # tick in the wait for a key gives, as the input has ended, so BASIC
 # waits until the step limit.
 SND_HEAD = 10 SOUND 7, 880, 0\r20 GOTO 20\rRUN\r\003NEW\r
-# snd_none: the No sound of OPM, SOUND, and VOL with niceemu --no-sound,
-# typed and in a program, whose TRAP takes it as error 115.
-SND_NONE = OPM 1, 2\rSOUND\rVOL 1\r10 TRAP 100\r20 SOUND 0, 440, 1\r30 VOL 5: PRINT "ON"\r40 END\r100 PRINT ER, EL, ERR$$(ER): RESUME NEXT\rRUN\rHALT\r
+# inst: the instruments of issue #178, test/inst.bas typed line by line,
+# with --step-time and --wav, as snd. ENVELOPE, INSTRUMENT, and SOUND's
+# instrument with numbers outside, too few, too many, and an array that
+# no DIM made, too small, of two dimensions, of strings, and with no ()
+# or an element, and a fraction, taken toward zero as POKE takes it; an
+# ENVELOPE's voice, which NEW sets back to the plain tone. A program:
+# INSTRUMENT of an array with % of each field's largest value, and two
+# ENVELOPEs, the second with CON and FB, whose voices it prints; a note
+# of each of the instruments 0 to 9; one of an instrument from DATA; a
+# note of 12, then 12 with a slow attack, which the ENVELOPE between
+# them gives, and the plain tone, on the same channel, so each loads its
+# voice. LIST of the tokens, with P(). Then HALT, which the SLEEPs take
+# into the ring of the keys typed ahead.
+# snd_none: the No sound of OPM, SOUND, VOL, and ENVELOPE with niceemu
+# --no-sound, typed and in a program, whose TRAP takes it as error 115.
+SND_NONE = OPM 1, 2\rSOUND\rVOL 1\rENVELOPE 10, 1, 2, 3, 4\r10 TRAP 100\r20 SOUND 0, 440, 1\r30 VOL 5: PRINT "ON"\r40 END\r100 PRINT ER, EL, ERR$$(ER): RESUME NEXT\rRUN\rHALT\r
 # trap: the errors in a program of stage 9 (issue #120), test/trap.bas
 # typed line by line. ER, EL, and ERR$ before any error; then a program
 # with a TRAP that makes each error that a program can come to once, and
@@ -501,9 +514,9 @@ TRAP_TAIL = \003? ER, EL\rCONT\r\003HALT\r
 # not.
 LOAD_EMU = load\r10000 7\rFFFEFFFF 8\rFFFF0000 1\r\rdump 0x10000, 1\rhalt\r
 # load_64k: LOAD with 0x10000 words of RAM, as on the Nexys4DDR, which
-# build/ram64k.bin writes to 0xFFFFFF9E: E3FF takes a word, and E400, the
+# build/ram64k.bin writes to 0xFFFFFF9E: DBFF takes a word, and DC00, the
 # stack's room below BASIC's variables, and 1EFFF, past the RAM, do not.
-LOAD_64K = load\rE3FF 1\rE400 2\r1EFFF 3\r\rdump 0xE3FF, 1\rhalt\r
+LOAD_64K = load\rDBFF 1\rDC00 2\r1EFFF 3\r\rdump 0xDBFF, 1\rhalt\r
 # time: with --step-time, so the clock starts at 0, not set, and counts a
 # microsecond a step, and a copy of super.img in slot 0, each date and
 # time in quotes. time shows that
@@ -535,7 +548,7 @@ DUMP_load_64k = -d 0xFFFFE816:1
 MAX_STEPS = 10000000
 # The header of the tests' image, as basic_rom.py check shows it, but for
 # its length, which changes with the code
-HEADER_TEST = version 9.9.0+0, layout 3, 42 entries, [0-9]* words, RAM 2048 words, flags 1
+HEADER_TEST = version 9.9.0+0, layout 3, 42 entries, [0-9]* words, RAM 4096 words, flags 1
 
 # The benchmarks (doc/BASIC.md, "Tests"): Rugg/Feldman 1 to 7 and the
 # sieve, as they are written, and since stage 6 Rugg/Feldman 8. make bench prints their steps in niceemu
@@ -569,7 +582,7 @@ ecma55: $(ROM_TEST)
 # the card holds that the image did not (fat_tool.py diff, the dates
 # masked) and the order of its sector writes, from a second run with -t
 # (fat_tool.py order).
-test: fmt $(ROM_TEST) test/snd.bas test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/trap.bas test/int.bas test/kw.bas test/listo.bas test/usr.bas test/files.in test/files_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img
+test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/trap.bas test/int.bas test/kw.bas test/listo.bas test/usr.bas test/files.in test/files_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img
 	@test '$(FOLDER_UC)' = NICE || { echo "make test needs FOLDER=NICE, not $(FOLDER)"; exit 1; }
 	@$(BAS_ROM) check $(BUILD)/basic_image_test.bin > $(BUILD)/header.out
 	@if grep -qx '$(BUILD)/basic_image_test.bin: $(HEADER_TEST)' $(BUILD)/header.out; \
@@ -603,6 +616,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/wav.py test/prog.bas test/arr.bas test/s
 	@{ tr '\n' '\r' < test/trap.bas; printf '$(TRAP_TAIL)'; } > $(BUILD)/trap.txt
 	@{ printf '$(SND_HEAD)'; tr '\n' '\r' < test/snd.bas; } > $(BUILD)/snd.txt
 	@printf '$(SND_NONE)' > $(BUILD)/snd_none.txt
+	@{ tr '\n' '\r' < test/inst.bas; printf 'HALT\r'; } > $(BUILD)/inst.txt
 	@tr '\n' '\r' < test/files.in > $(BUILD)/files.txt
 	@printf '$(KEYS)' > $(BUILD)/keys.txt
 	@printf '$(EDIT)' > $(BUILD)/edit.txt
@@ -612,7 +626,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/wav.py test/prog.bas test/arr.bas test/s
 	@{ printf '$(LOAD_HEAD)'; head -n 3 $(MON)/build/hello.bin | awk '{ printf "%s\r\n", $$0 }'; \
 	  tail -n +4 $(MON)/build/hello.bin; printf '$(LOAD_TAIL)'; } > $(BUILD)/load.txt
 	@fail=0; \
-	for t in cmds basic expr funcs prog keys edit long redo lines arr str struct proc mach snd snd_none trap int kw listo usr load load_emu load_64k time files; do \
+	for t in cmds basic expr funcs prog keys edit long redo lines arr str struct proc mach snd inst snd_none trap int kw listo usr load load_emu load_64k time files; do \
 	  opts=; sd=; base0=; \
 	  case $$t in \
 	    cmds) prog=; dump='$(DUMP_cmds)';; \
@@ -620,7 +634,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/wav.py test/prog.bas test/arr.bas test/s
 	    expr) prog=; dump='$(DUMP_expr)';; \
 	    funcs|prog|keys|edit|long|lines|arr|struct|proc|trap|int|kw|listo) prog=; dump=;; \
 	    str|mach) prog=; dump=; opts=--step-time;; \
-	    snd) prog=; dump=; opts="--step-time --wav $(BUILD)/snd.wav";; \
+	    snd|inst) prog=; dump=; opts="--step-time --wav $(BUILD)/$$t.wav";; \
 	    snd_none) prog=; dump=; opts=--no-sound;; \
 	    redo) prog=; dump='$(DUMP_redo)';; \
 	    usr) prog=$(BUILD)/usr.bin; dump=;; \
@@ -649,7 +663,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/wav.py test/prog.bas test/arr.bas test/s
 	      card; \
 	      $(EMU) -t -n $(MAX_STEPS) -i $(BUILD)/$$t.txt $$opts $$sd $(BUILD)/$$t.full.bin | \
 	        $(PYTHON) $(MON_TEST)/fat_tool.py order --sd0 $$base0; fi; \
-	    if [ $$t = snd ]; then $(PYTHON) test/wav.py $(BUILD)/snd.wav; fi; \
+	    if [ $$t = snd ] || [ $$t = inst ]; then $(PYTHON) test/wav.py $(BUILD)/$$t.wav; fi; \
 	    if [ $$t = files ]; then \
 	      $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/files0.img; \
 	      for f in PROG.BAS T.TXT EMPTY.BAS IND.BAS; do echo "$$f:"; \

@@ -2577,18 +2577,20 @@ def test_programs(link: Link, board: str) -> list[tuple[str, float]]:
 # BASIC's word of the channels whose note has an end, V_SON of
 # basic/basic_snd.nasm
 BASIC_V_SON = 0xFFFFE912
-SOUND_LINE = ('SOUND 0, 440, 0.2: VOL 7: SLEEP 0.3: VOL 15: OPM 8, 0: '
+SOUND_LINE = ('SOUND 0, 440, 0.2, 7: ENVELOPE 10, 31, 5, 3, 7: '
+              'SOUND 1, 659.26, 0.2, 10: VOL 7: SLEEP 0.3: VOL 15: OPM 8, 0: '
               f'PRINT "SOUND"; PEEK({BASIC_V_SON:#X})')
 
 
 def test_basic_sound(link: Link) -> None:
     """BASIC's sound (#178), with BASIC at READY. after test_programs:
     SOUND_LINE prints SOUND0, with no error, as the tick in SLEEP ended
-    the note of 0.2 seconds in real time. What the board plays is not
-    checked here."""
+    the notes of 0.2 seconds in real time, the organ's and an
+    instrument's of ENVELOPE. What the board plays is not checked
+    here."""
     said = basic_says(link, SOUND_LINE, 5.0)
     rows = [r for r in said.split("\r\n") if r]
-    check("BASIC's sound: SOUND, VOL, OPM, and the note's end in SLEEP",
+    check("BASIC's sound: SOUND, ENVELOPE, VOL, OPM, and the notes' ends in SLEEP",
           rows[:1] == ["SOUND0"], repr(said))
 
 

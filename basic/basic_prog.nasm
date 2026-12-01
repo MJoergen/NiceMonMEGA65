@@ -613,6 +613,7 @@ st_cont
 ; NEW: no program, no variables, and the sound reset
 st_new
                 CALL    snd_reset
+                CALL    snd_init
                 CALL    new_prog
                 JMP     main
 

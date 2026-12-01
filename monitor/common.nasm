@@ -26,8 +26,8 @@ TEXT_B          .EQU    0x20000000      ; the byte window: byte A of the memory 
 E_IP            .EQU    0xFFFFFFB0      ; the network station's IP address, NET_IP, the first byte in bits 31..24
 E_MACH          .EQU    0xFFFFFFB1      ; the first two bytes of its MAC address, in bits 15..0
 E_MACL          .EQU    0xFFFFFFB2      ; the last four bytes of its MAC address
-STACK           .EQU    0xFFFFE800      ; the variables, which end a program's RAM: BASIC's, BASIC_WORDS words, where SP starts, down,
-BASIC_WORDS     .EQU    0x800           ; as this BASIC's header has them, which the monitor takes SP from (bas_ram)
+STACK           .EQU    0xFFFFE000      ; the variables, which end a program's RAM: BASIC's, BASIC_WORDS words, where SP starts, down,
+BASIC_WORDS     .EQU    0x1000          ; as this BASIC's header has them, which the monitor takes SP from (bas_ram)
 MON_RAM         .EQU    0xFFFFF000      ; and the monitor's, to 0xFFFFFEFF, below the devices,
 MON_VARS        .EQU    0x1000          ; MON_VARS words, with the I/O page
 STACK_ROOM      .EQU    0x400           ; the stack's first words, down from SP's start, which no load writes, and HIMEM leaves
