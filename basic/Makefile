@@ -510,7 +510,8 @@ SND_HEAD = 10 SOUND 7, 880, 0\r20 GOTO 20\rRUN\r\003NEW\r
 # string for the slot. A program: 8-bit mono longer than the FIFO, with
 # the name alone, timed, with no underrun until its end; 8-bit stereo,
 # 16-bit mono in lower case in slot 0, and 16-bit stereo after a LIST
-# chunk, with DIR while it plays; a file shorter than its data chunk
+# chunk, with DIR while it plays; 8-bit mono whose fmt chunk has an odd
+# size, and so a pad byte; a file shorter than its data chunk
 # says; SAMPLE alone, which closes the file; SAMPLEs that replace one
 # another, so that a leak of the 2 handles would fail; a Bad WAV file
 # that TRAP takes; and a file that plays on after END, which RUN closes.

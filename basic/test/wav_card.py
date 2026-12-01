@@ -11,6 +11,8 @@ folder NICE. The script writes these files into NICE with mtools' mcopy:
 - M16.WAV: 16-bit mono, a square of 4000 Hz for 0.25 seconds.
 - S16.WAV: 16-bit stereo, a square of 1000 Hz for 0.25 seconds, with a
   LIST chunk of an odd size, and its pad byte, before its fmt chunk.
+- F17.WAV: 8-bit mono, a square of 500 Hz for 0.25 seconds, whose fmt
+  chunk has 17 bytes, an odd size, and its pad byte.
 - SHORT.WAV: 8-bit mono whose data chunk says 4000 bytes, and has 100.
 - RATE.WAV: 16-bit mono at 500 Hz, below the player's rates.
 - FLOAT.WAV: format 3, floating point, which is no PCM.
@@ -47,11 +49,12 @@ def chunk(name: bytes, data: bytes, size: int | None = None) -> bytes:
     return name + struct.pack("<I", len(data) if size is None else size) + data + pad
 
 
-def fmt(tag: int, channels: int, rate: int, bits: int) -> bytes:
-    """A fmt chunk of 16 bytes."""
+def fmt(tag: int, channels: int, rate: int, bits: int,
+        extra: bytes = b"") -> bytes:
+    """A fmt chunk of 16 bytes, and those of extra after them."""
     align = channels * bits // 8
     return chunk(b"fmt ", struct.pack("<HHIIHH", tag, channels, rate,
-                                      rate * align, align, bits))
+                                      rate * align, align, bits) + extra)
 
 
 def files() -> dict[str, bytes]:
@@ -62,12 +65,14 @@ def files() -> dict[str, bytes]:
                    for v in square(RATE // 4, 2, 0x4000, -0x4000))
     s16 = b"".join(struct.pack("<hh", v, -v)
                    for v in square(RATE // 4, 8, 0x2000, -0x2000))
+    f17 = bytes(square(RATE // 4, 16, 0xE0, 0x20))
     return {
         "M8.WAV": riff(fmt(1, 1, RATE, 8), chunk(b"data", m8)),
         "S8.WAV": riff(fmt(1, 2, RATE, 8), chunk(b"data", s8)),
         "M16.WAV": riff(fmt(1, 1, RATE, 16), chunk(b"data", m16)),
         "S16.WAV": riff(chunk(b"LIST", b"INFOISFTlavf"[:11]),
                         fmt(1, 2, RATE, 16), chunk(b"data", s16)),
+        "F17.WAV": riff(fmt(1, 1, RATE, 8, b"\0"), chunk(b"data", f17)),
         "SHORT.WAV": riff(fmt(1, 1, RATE, 8),
                           chunk(b"data", bytes(square(100, 8, 0xC0, 0x40)), 4000)),
         "RATE.WAV": riff(fmt(1, 1, 500, 16), chunk(b"data", bytes(100))),

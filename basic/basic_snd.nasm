@@ -1251,7 +1251,7 @@ wav_fmt
                 MOVE    @V_WFMT, R9
                 ADD     R9, R9, 1
                 AND     R10, R10, 1     ; its pad byte
-                JMP     :---
+                JMP     :--
 wav_data
                 TST     R9
         ?Z      JMP     wav_bad         ; no fmt before it
