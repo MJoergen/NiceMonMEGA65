@@ -1109,7 +1109,10 @@ types each benchmark of `basic/bench/` after a `NEW`, with a line that
 keeps the cycle counter and one that prints the cycles since, and
 `LIST` and `RUN` must print what niceemu prints, but for the cycles. It
 prints each one's seconds, less those of an empty program, as the rows
-of the table in [doc/BASIC.md](doc/BASIC.md#the-benchmarks).
+of the table in [doc/BASIC.md](doc/BASIC.md#the-benchmarks). Then it
+types a line with BASIC's `SOUND`, `VOL`, `SLEEP`, and `OPM` (#178),
+which must print no error, and whose note BASIC must have ended in real
+time.
 
 With `ETH=IP`, as in `make hwtest PORT=/dev/ttyUSB1 ETH=192.168.1.65`, and the board's
 Ethernet port on this computer's network, it tests the Ethernet station

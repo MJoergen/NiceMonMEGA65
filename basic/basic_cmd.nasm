@@ -1062,6 +1062,7 @@ sys_end
 ; which scr_getxy gives, is not in column 0, and the status printed.
 ; Uses R1-R6.
 sys_status
+                CALL    snd_forget      ; the sound that mon_restore reset
                 PUSH    R1
                 CALL    SCR_GETXY
                 TST     R1

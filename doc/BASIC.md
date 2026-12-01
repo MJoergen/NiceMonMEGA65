@@ -54,8 +54,9 @@ settle the three open questions of #54.
   assembly, #115, and every stage after it is written in assembly,
   as C would fill the ROM at stage 3
   ([The ROM's room](#the-roms-room)).
-- **Graphics, sprites, and sound** come much later, with hardware of
-  their own. They are not in this design.
+- **Graphics and sprites** come much later, with hardware of their
+  own. They are not in this design. The sound came with its hardware
+  in V3.1, and has a section of its own ([Sound](#sound)).
 - **The first stage** is only what keeps the board as usable as it is:
   `LOAD` and `SYS`, so that a program such as nice_chess still loads
   and runs, and the monitor's other commands under new names.
@@ -701,6 +702,69 @@ BASIC uses the FPU's.
   unused. The name is BASIC 65's and the C64's, whose `USR(X)` calls
   through a vector, with the address first here, as for `SYS`. It is
   a new keyword.
+
+### Sound
+
+The sound of nice_cpu's DEVICES.md §12, which the boards have since
+#176, gets statements in #178, in `basic/basic_snd.nasm`, with the
+names of BASIC 65 where it has them. The issue has the whole design,
+in five stages: `OPM`, `SOUND`, `VOL`, the tick, the errors, and the
+resets; the instruments, `ENVELOPE`, and `INSTRUMENT`; `PLAY`,
+`TEMPO`, and `RPLAY`; `SAMPLE` from memory and `RSAMPLE`; and
+`SAMPLE` of a WAV file. Stage 1 is written.
+
+- **The tick, not waits** (decided on 2026-12-01). `SOUND`, `PLAY`,
+  and `SAMPLE` return at once, and the sound goes on while the
+  program runs, as a game needs. There are no interrupts and no
+  timers, so BASIC keeps the time itself: `run` checks a word before
+  each statement, and when a note has an end, `snd_tick` compares the
+  microsecond counter with the earliest end, and gives the key off to
+  each note whose time is up. `poll` ticks too, so `SLEEP`, `LIST`,
+  and the waits of the network do, and `key` ticks between its polls
+  while it waits for a key, in the line editor and `INPUT`. A long
+  statement, such as `LOAD`, and a routine of `SYS` or `USR` hold the
+  tick. The ends are in the low word of the counter, so a note lasts
+  at most 2^31 microseconds, 2147 seconds.
+- **The cost.** The check is two steps in each statement, which make
+  the benchmarks 1.5 to 2 percent longer in `niceemu`: the sieve went
+  from 13459456 steps to 13663242, and Rugg/Feldman 1 from 98073 to
+  100036 (measured 2026-12-01).
+- **`INSTRUMENT N, P()`** (decided on 2026-12-01) takes the whole
+  array `P`, of one dimension and 46 elements or more, the 46 values
+  of an instrument. It is the first statement that takes an array by
+  its name, and it checks the array itself, so the rest of BASIC does
+  not change. An instrument's values in `DATA` go into the array with
+  `FOR I = 0 TO 45: READ P(I): NEXT`. 46 numbers in one statement
+  would not fit a line's 160 words of tokens.
+- **A voice** is 26 words, one for each of a channel's registers, which
+  `snd_load` writes into the channel at its first note, so that a note
+  after it is four writes of the FIFO's 64. Until the instruments of
+  stage 2, every channel has the same voice, a sine on C2 alone.
+- **The pitch.** `SOUND`'s frequency becomes KC and KF with the FPU:
+  768 · log2(F / 440), rounded, in 64ths of a semitone from A4, so the
+  notes are within a 128th of a semitone, from C#0, 17.32 Hz, to C8
+  and 63/64, some 4430 Hz.
+- **The volume.** `VOL` adds (15 − N) · 4 to the TL of the carriers of
+  each channel's voice, 3 dB a step, and 0 is silence. A mixer of
+  `0xFFFFFF0D`–`0F` would replace it.
+- **The resets.** CTRL-C, an error that no `TRAP` takes, `RUN`, and
+  `NEW` reset the synthesizer and the sample player with the two
+  writes of DEVICES.md §12.1. `SYS` and the warm start reset them in
+  the monitor, through `mon_restore` and `mon_exit`. `END` and `STOP`
+  leave the notes to their ends. A board with no sound gives the error
+  115, `No sound`.
+- **The memory.** Stage 1's state is 12 words of the 15 free at
+  `0xFFFFE911`–`0xFFFFE91F`, after NTP's server. The
+  queues of `PLAY` need more than BASIC's 2K words have free, so stage
+  3 grows BASIC's RAM, which the header of its image allows without a
+  new bitstream ([BASIC's size of RAM](#stage-3-the-size-of-basics-ram)).
+- **The tests** run with `niceemu --step-time --wav`, whose samples are
+  the same in every run, and compare an envelope of them, the peak and
+  the frequency of each 50 ms, rather than the samples themselves, so
+  that a change of a few steps in BASIC changes no line. An input
+  that `niceemu -i` pastes whole is read ahead by the polls of
+  `SLEEP` into the ring of 31 keys typed ahead, so the test keeps
+  its timed parts in a program and little input after its `RUN`.
 
 ### HTTP
 
@@ -1560,8 +1624,9 @@ Each has an issue, under #54.
     V2.6, as [HTTP](#http) has them; the indent and the colors of
     `LIST`, with `LISTO`, #174, written in V2.6, as
     [Listings](#listings) has them;
-    virtual screens, #163, `FIND` and `CHANGE`, #162; and graphics,
-    sprites, and sound, with their hardware.
+    virtual screens, #163, `FIND` and `CHANGE`, #162; graphics and
+    sprites, with their hardware; and the sound, #178, whose stage 1
+    is written in V3.1, as [Sound](#sound) has it.
 
 ## What the stages need of the monitor
 
@@ -1678,6 +1743,7 @@ in C that the note had before 2026-11-16:
 | 8. Structure, measured | 1626 | 8595 |
 | 9. Errors, measured | 398 | 8993 |
 | 10. The machine, measured | 438 | 9431 |
+| 11. The sound's stage 1, measured | 511 | 9942 |
 
 Stage 7 is BASIC's image 1021 words larger, from 9496 to 10517, with
 the old line input that it replaced, and the monitor's 50 of
@@ -1705,6 +1771,9 @@ the help's, and the message's text, and leaves 5071 free
 The indent and the colors of `LIST`, with `LISTO` (#174), are 749
 words more, from 16898 to 17647, of which 23 are the keyword's and the
 help's text, and leave 2833 free (measured 2026-11-24).
+The sound's stage 1 (#178) is 511 words more, from 13829 to 14340, of
+which 74 are the keywords', the help's, and the message's text, and
+leaves 6140 free (measured 2026-12-01), where the issue guessed 400.
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

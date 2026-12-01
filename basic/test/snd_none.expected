@@ -1,0 +1,51 @@
+NiceMon V9.9, BASIC V9.9
+HELP lists the statements
+READY.
+OPM 1, 2
+No sound
+READY.
+SOUND
+No sound
+READY.
+VOL 1
+No sound
+READY.
+10 TRAP 100
+20 SOUND 0, 440, 1
+30 VOL 5: PRINT "ON"
+40 END
+100 PRINT ER, EL, ERR$(ER): RESUME NEXT
+RUN
+115     20      No sound
+115     30      No sound
+ON
+READY.
+HALT
+Halted
+Screen:
+|NiceMon V9.9, BASIC V9.9
+|HELP lists the statements
+|READY.
+|OPM 1, 2
+|No sound
+|READY.
+|SOUND
+|No sound
+|READY.
+|VOL 1
+|No sound
+|READY.
+|10 TRAP 100
+|20 SOUND 0, 440, 1
+|30 VOL 5: PRINT "ON"
+|40 END
+|100 PRINT ER, EL, ERR$(ER): RESUME NEXT
+|RUN
+|115     20      No sound
+|115     30      No sound
+|ON
+|READY.
+|HALT
+|Halted
+U at the halt 000000
+exit 0

@@ -676,7 +676,8 @@ The sound runs while the core is held, paused, or halted, so a note
 goes on sounding. A start of the core resets it. The monitor resets it
 too, at its start and when a program returns, so a note that a program
 leaves sounding stops at the prompt
-([monitor/README.md](../monitor/README.md)).
+([monitor/README.md](../monitor/README.md)). BASIC plays it with
+`SOUND`, `VOL`, and `OPM` ([basic/README.md](../basic/README.md#sound)).
 
 A write to a full FIFO waits until a sample makes room: up to 18 µs for
 the synthesizer, and up to 1 ms for the player at its lowest rate. The

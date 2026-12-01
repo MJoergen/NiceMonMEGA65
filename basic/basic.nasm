@@ -5,9 +5,9 @@
 ; here joins the sources of ../rom.mk, BAS_SOURCES: this file first, then
 ; basic_expr.nasm, basic_prog.nasm, basic_cmd.nasm, basic_net.nasm,
 ; basic_time.nasm, basic_dis.nasm, basic_edit.nasm, basic_str.nasm,
-; basic_struct.nasm, basic_mach.nasm, and basic_trap.nasm, and the
-; monitor's common.nasm, monlib.nasm, and mon.nasm, of which BASIC has
-; copies of its own.
+; basic_struct.nasm, basic_mach.nasm, basic_trap.nasm, and
+; basic_snd.nasm, and the monitor's common.nasm, monlib.nasm, and
+; mon.nasm, of which BASIC has copies of its own.
 ;
 ; This file has the main loop, the scanner of a statement's items, and
 ; BASIC's keywords, messages, and help, packed with .ASCII_B and read
@@ -27,7 +27,8 @@
 ; block IF, in basic_struct.nasm, stage 9 (issue #120) the errors in a
 ; program, TRAP and RESUME, in basic_trap.nasm, and stage 10 (issue
 ; #121) the machine, TI, SLEEP, the colors, and the cursor, in
-; basic_mach.nasm.
+; basic_mach.nasm. The sound (issue #178), OPM, SOUND, and VOL, is in
+; basic_snd.nasm.
 ;
 ; The image starts with two vectors, which the monitor jumps to: at
 ; BAS_COLD, the end of its cold start, which goes to bas_start, and at
@@ -166,6 +167,8 @@ bas_start
                 CLR     @V_DS           ; and no failure, DS 0
                 CLR     @V_RTAIL
                 MOVE    @V_LISTO, 3     ; LIST indented and in colors
+                MOVE    @V_VOL, 15      ; the voices' own volume,
+                CALL    snd_reset       ; and no note
                 CLR     @V_LCOL
                 MOVE    @V_POLL, POLL_EVERY
                 MOVE    @V_NEXT, PROGRAM
@@ -249,6 +252,8 @@ run
         ?Z      JMP     run_else
                 SUB[M]  @V_POLL, @V_POLL, 1
         ?Z      CALL    poll            ; the break key
+                TST     @V_SON
+        ?!Z     CALL    snd_tick        ; the end of a note (basic_snd.nasm)
                 MOVE    @V_STMT, R8     ; for TRAP: the statement,
                 MOVE    @V_SFP, @V_FP   ; and its frames
                 MOVE    R1, @R8
@@ -799,7 +804,8 @@ ACTS
                 .DAT    st_def+65536*st_on, st_do+65536*st_loop
                 .DAT    st_exit+65536*st_endif, st_endproc+65536*st_local
                 .DAT    st_sleep+65536*st_fg, st_bg+65536*st_cursor, st_rcursor+65536*st_trap
-                .DAT    st_resume+65536*st_listo
+                .DAT    st_resume+65536*st_listo, st_opm+65536*st_sound
+                .DAT    st_vol
 I_DELETE        .EQU    4               ; the index of DELETE,
 I_PRINT         .EQU    25              ; the index of PRINT, the first statement without ops,
 I_LET           .EQU    26              ; of LET,
@@ -828,7 +834,7 @@ I_RCURSOR       .EQU    56              ; of RCURSOR,
 I_TRAP          .EQU    57              ; of TRAP,
 I_RESUME        .EQU    58              ; of RESUME,
 I_LISTO         .EQU    59              ; of LISTO,
-N_STMT          .EQU    60              ; and of AND, the first keyword that is no statement
+N_STMT          .EQU    63              ; and of AND, the first keyword that is no statement
 H_ACTS          .EQU    0x40000000+4*ACTS
 ; The routines of the items, by the kind of an op, which bas_op calls
 KINDS
@@ -875,7 +881,7 @@ OP_SKIP         .EQU    1
 OP_F            .EQU    8
 KEYWORDS        .EQU    40              ; the first keyword's byte in OPS
 OPS
-                .ASCII_B 'FJN@N@EHNHLHNFANFJEJNFJFLCNHNJLHLHFLCNHNSYS+LOAD5SAVE6BSAVE=DELETE6DIR-IP DHCP"MAC TIME NTP0BAUD#DUMP%DIS%CLS"VER"HELP"HALT"POKE)NEW"CLR"END"STOP"CONT"RETURN"PRINT"LET"RUN"LIST"GOTO"GOSUB"IF"FOR"NEXT"REM"INPUT"GET"DIM"HIMEM"AUTO"RENUMBER"DATA"READ"RESTORE"DEF"ON"DO"LOOP"EXIT"ENDIF"ENDPROC"LOCAL"SLEEP"FOREGROUND"BACKGROUND"CURSOR"RCURSOR"TRAP"RESUME"LISTO"AND"OR"XOR"NOT"DIV"MOD"ABS"SGN"INT"SQR"PEEK"SIN"COS"TAN"ASIN"ACOS"ATAN"LOG"LOG2"LOG10"EXP"RND"PI"TAB"SPC"THEN"ELSE"TO"STEP"WHILE"UNTIL"LEN"ASC"VAL"INSTR"CHR$"STR$"HEX$"LEFT$"MID$"RIGHT$"TIME$"TI"OFF"ER"EL"ERR$"DS"DS$"HTTP$"URL$"USR"'
+                .ASCII_B 'FJN@N@EHNHLHNFANFJEJNFJFLCNHNJLHLHFLCNHNSYS+LOAD5SAVE6BSAVE=DELETE6DIR-IP DHCP"MAC TIME NTP0BAUD#DUMP%DIS%CLS"VER"HELP"HALT"POKE)NEW"CLR"END"STOP"CONT"RETURN"PRINT"LET"RUN"LIST"GOTO"GOSUB"IF"FOR"NEXT"REM"INPUT"GET"DIM"HIMEM"AUTO"RENUMBER"DATA"READ"RESTORE"DEF"ON"DO"LOOP"EXIT"ENDIF"ENDPROC"LOCAL"SLEEP"FOREGROUND"BACKGROUND"CURSOR"RCURSOR"TRAP"RESUME"LISTO"OPM"SOUND"VOL"AND"OR"XOR"NOT"DIV"MOD"ABS"SGN"INT"SQR"PEEK"SIN"COS"TAN"ASIN"ACOS"ATAN"LOG"LOG2"LOG10"EXP"RND"PI"TAB"SPC"THEN"ELSE"TO"STEP"WHILE"UNTIL"LEN"ASC"VAL"INSTR"CHR$"STR$"HEX$"LEFT$"MID$"RIGHT$"TIME$"TI"OFF"ER"EL"ERR$"DS"DS$"HTTP$"URL$"USR"'
                 .DAT    0
 
 S_HINT          .ASCII_B 'HELP lists the statements'
@@ -902,7 +908,7 @@ HELP            .DAT    H_SYS, H_USR, H_L, H_LOAD, H_TFTP, H_SAVET, H_SAVE, H_TF
                 .DAT    H_FOR, H_NEXT, H_END, H_STOP, H_CONT, H_REM, H_INPUT, H_GET, H_DIM, H_HIMEM, H_AUTO, H_REN
                 .DAT    H_DATA, H_READ, H_REST, H_STR, H_HTTP, H_ON, H_DEF, H_DO, H_LOOP, H_EXIT
                 .DAT    H_BIF, H_ELSE, H_PROC, H_FNL, H_LOCAL, H_SLEEP, H_FG, H_BG, H_CUR, H_CURP, H_RCUR
-                .DAT    H_TRAP, H_RESUME, H_ER, H_DS
+                .DAT    H_TRAP, H_RESUME, H_ER, H_DS, H_OPM, H_SOUND, H_SOUNDR, H_VOL
                 .DAT    H_P, H_PU, H_PG, 0
 H_SYS           .ASCII_B 'SYS A               call the program at A, such as SYS 0x8000; SYS 0 restarts'
 H_USR           .ASCII_B 'USR(A, X, ...)      R1 of the routine at A, called quietly with up to 4 words X'
@@ -1007,6 +1013,13 @@ H_RESUME
                 .DAT    0
 H_ER            .ASCII_B "ER, EL, ERR$(N)     the last error's number and line, and the text of error N"
 H_DS            .ASCII_B "DS, DS$             the last file or network failure: its number and text"
+H_OPM           .ASCII_B 'OPM R, V            write V to the register R of the sound chip, a YM2151'
+H_SOUND         .ASCII_B 'SOUND C, F, D       play F Hz on channel C, 0 to 7, for D seconds; D 0 holds it'
+H_SOUNDR
+                .ASCII_B 'SOUND [C, 0]        release channel C, or every channel'
+                .DAT    0
+H_VOL           .ASCII_B 'VOL N               the volume of the sound, 0 to 15'
+                .DAT    0
 H_P             .ASCII_B 'CRSR keys, HOME     move the cursor; RETURN takes the line it is in'
 H_PU            .ASCII_B 'CRSR up at the top  scroll back a row; CRSR up and down then move it by a row'
 H_PG            .ASCII_B 'PgUp PgDn           scroll back; on the MEGA65 CTRL and MEGA with CRSR up, down'

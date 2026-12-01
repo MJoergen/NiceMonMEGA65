@@ -152,6 +152,10 @@ Checks, in this order:
       counter read in a line before and one after it, and LIST and RUN
       print what niceemu prints, but for the cycles. The seconds of each,
       less those of an empty program, are printed as rows of a table
+    - BASIC's sound (#178), on the same monitor: a line typed with a
+      note of 0.2 seconds, VOL, a SLEEP of 0.3 seconds, and OPM, prints
+      no error, and the tick has ended the note in real time, as the
+      word of BASIC's notes with an end reads 0
     - the C example examples/build/primes.bin runs, and after its halt the
       microsecond counter holds the cycle counter's count over the clock
       in MHz
@@ -2570,6 +2574,24 @@ def test_programs(link: Link, board: str) -> list[tuple[str, float]]:
     return results
 
 
+# BASIC's word of the channels whose note has an end, V_SON of
+# basic/basic_snd.nasm
+BASIC_V_SON = 0xFFFFE912
+SOUND_LINE = ('SOUND 0, 440, 0.2: VOL 7: SLEEP 0.3: VOL 15: OPM 8, 0: '
+              f'PRINT "SOUND"; PEEK({BASIC_V_SON:#X})')
+
+
+def test_basic_sound(link: Link) -> None:
+    """BASIC's sound (#178), with BASIC at READY. after test_programs:
+    SOUND_LINE prints SOUND0, with no error, as the tick in SLEEP ended
+    the note of 0.2 seconds in real time. What the board plays is not
+    checked here."""
+    said = basic_says(link, SOUND_LINE, 5.0)
+    rows = [r for r in said.split("\r\n") if r]
+    check("BASIC's sound: SOUND, VOL, OPM, and the note's end in SLEEP",
+          rows[:1] == ["SOUND0"], repr(said))
+
+
 def comparisons(tmp: str) -> list[tuple[str, list[str], bool]]:
     """The programs that test_run compares, assembled into tmp, with their
     options and input files."""
@@ -3532,6 +3554,7 @@ def main() -> None:
                 test_basic(link, fat, not args.no_program, tmp, board)
                 for name, secs in test_programs(link, board):
                     print(f"  | {name} | {secs:.4f} |")
+                test_basic_sound(link)
             finally:
                 link.close()
             serial = ["--port", args.port, "--baud", str(args.baud)]

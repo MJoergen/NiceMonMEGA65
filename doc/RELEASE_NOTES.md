@@ -58,8 +58,11 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   returns, as it clears the FPU, so a note that a program leaves
   sounding stops at the prompt.
 - `USR` is a new keyword of BASIC
-  ([#179](https://github.com/MJoergen/NiceMonMEGA65/issues/179)), so a
-  saved program with a variable named `USR` gets a `Syntax error`.
+  ([#179](https://github.com/MJoergen/NiceMonMEGA65/issues/179)), and
+  so are `OPM`, `SOUND`, and `VOL`
+  ([#178](https://github.com/MJoergen/NiceMonMEGA65/issues/178)), so a
+  saved program with a variable of one of these names gets a `Syntax
+  error`.
 - The tools' old names, `tools/load.py`, `run.py`, `mon.py`,
   `sdcard.py`, `sdnbd.py`, `flash.py`, and `tftpd.py`, are gone, and
   so are the old names of the options that V2.4.1 renamed
@@ -89,6 +92,17 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   times a second. A word of 0 at `A` is the error 114, `No program`,
   which a `TRAP` takes. `basic/README.md`, "Machine code beside a
   program", compares the two.
+- BASIC plays the sound
+  ([#178](https://github.com/MJoergen/NiceMonMEGA65/issues/178)):
+  `SOUND C, F, D` plays `F` Hz on channel `C`, 0 to 7, for `D`
+  seconds, and the program goes on at once, as BASIC ends the note
+  between statements and while it waits. `D` 0 holds the note, and
+  `SOUND C, 0` and `SOUND` release it. `VOL N` sets the volume, 0 to
+  15, and `OPM R, V` writes any register of the synthesizer. CTRL-C,
+  an error, `RUN`, and `NEW` silence it. A board with no sound gives
+  the new error 115, `No sound`. Every channel plays a plain tone for
+  now. A program's statements take 1.5 to 2 percent longer, for the
+  check of a note's end. `basic/README.md`, "Sound", has the rules.
 
 ## V3.0 (2026-11-26)
 

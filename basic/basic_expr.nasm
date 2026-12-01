@@ -1366,6 +1366,7 @@ err
                 CALL    hue_off         ; the user's color, after a listing's
                 CALL    trap            ; ER and EL, and the TRAP's line (basic_trap.nasm)
                 CALL    drop_run        ; no frames, and no CONT
+                CALL    snd_reset       ; and no note goes on sounding
                 MOVE    R1, R7
                 CALL    put_msg         ; with the line's number in a program
                 TST     @V_LBAS

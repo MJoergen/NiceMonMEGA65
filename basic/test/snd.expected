@@ -1,0 +1,201 @@
+NiceMon V9.9, BASIC V9.9
+HELP lists the statements
+READY.
+10 SOUND 7, 880, 0
+20 GOTO 20
+RUN
+Break in 20
+READY.
+NEW
+READY.
+OPM 300, 1
+Illegal quantity
+READY.
+OPM 1
+Syntax error
+OPM R, V            write V to the register R of the sound chip, a YM2151
+READY.
+OPM -1, 0
+Illegal quantity
+READY.
+OPM 1, 256
+Illegal quantity
+READY.
+VOL 16
+Illegal quantity
+READY.
+VOL -1
+Illegal quantity
+READY.
+VOL
+Syntax error
+VOL N               the volume of the sound, 0 to 15
+READY.
+SOUND 8, 440, 1
+Illegal quantity
+READY.
+SOUND -1, 440, 1
+Illegal quantity
+READY.
+SOUND 0, 17, 1
+Illegal quantity
+READY.
+SOUND 0, 4500, 1
+Illegal quantity
+READY.
+SOUND 0, -1, 1
+Illegal quantity
+READY.
+SOUND 0, 440, -1
+Illegal quantity
+READY.
+SOUND 0, 440, 2148
+Illegal quantity
+READY.
+SOUND 0
+Syntax error
+SOUND C, F, D       play F Hz on channel C, 0 to 7, for D seconds; D 0 holds it
+SOUND [C, 0]        release channel C, or every channel
+READY.
+SOUND 0, 440
+Syntax error
+SOUND C, F, D       play F Hz on channel C, 0 to 7, for D seconds; D 0 holds it
+SOUND [C, 0]        release channel C, or every channel
+READY.
+SOUND 0, 440, 1,
+Syntax error
+SOUND C, F, D       play F Hz on channel C, 0 to 7, for D seconds; D 0 holds it
+SOUND [C, 0]        release channel C, or every channel
+READY.
+SOUND 0, "A", 1
+Type mismatch
+READY.
+PRINT ERR$(115)
+No sound
+READY.
+SOUND 7, 440, 0: SLEEP 0.1: PRINT 1 / 0
+Division by zero
+READY.
+SLEEP 0.1
+READY.
+SOUND 7, 523.25, 0: SLEEP 0.1: NEW
+READY.
+SLEEP 0.1
+READY.
+SOUND 7, 659.26, 0: SLEEP 0.1: RUN
+READY.
+SLEEP 0.1
+READY.
+10 SOUND 0, 440, 0.1
+20 T = TI: DO WHILE TI - T < 300000: LOOP
+30 SOUND 1, 1000, 0: SLEEP 0.1: VOL 7: SLEEP 0.1: VOL 0: SLEEP 0.1: VOL 15
+40 SLEEP 0.1: SOUND 1, 0: SLEEP 0.2
+50 SOUND 2, 261.63, 0: SLEEP 0.1: SOUND 3, 329.63, 0: SLEEP 0.1: SOUND: SLEEP 0.2
+60 SOUND 4, 17.33, 0.1: SLEEP 0.2: SOUND 5, 4430, 0.1: SLEEP 0.2
+70 OPM 0x28, 0x4A: OPM 0x08, 0x78: SLEEP 0.1: OPM 0x08, 0: SLEEP 0.2
+80 SOUND 6, 880, 0.1: END
+LIST
+10 SOUND 0, 440, 0.1
+20 T = TI: DO WHILE TI - T < 300000: LOOP
+30 SOUND 1, 1000, 0: SLEEP 0.1: VOL 7: SLEEP 0.1: VOL 0: SLEEP 0.1: VOL 15
+40 SLEEP 0.1: SOUND 1, 0: SLEEP 0.2
+50 SOUND 2, 261.63, 0: SLEEP 0.1: SOUND 3, 329.63, 0: SLEEP 0.1: SOUND: SLEEP 0.2
+60 SOUND 4, 17.33, 0.1: SLEEP 0.2: SOUND 5, 4430, 0.1: SLEEP 0.2
+70 OPM 0x28, 0x4A: OPM 0x8, 0x78: SLEEP 0.1: OPM 0x8, 0: SLEEP 0.2
+80 SOUND 6, 880, 0.1: END
+READY.
+RUN
+READY.
+SLEEP 0.3: SOUND 0, 440, 0.2
+READY.
+Stopped at the step limit
+Screen:
+|READY.
+|SLEEP 0.1
+|READY.
+|10 SOUND 0, 440, 0.1
+|20 T = TI: DO WHILE TI - T < 300000: LOOP
+|30 SOUND 1, 1000, 0: SLEEP 0.1: VOL 7: SLEEP 0.1: VOL 0: SLEEP 0.1: VOL 15
+|40 SLEEP 0.1: SOUND 1, 0: SLEEP 0.2
+|50 SOUND 2, 261.63, 0: SLEEP 0.1: SOUND 3, 329.63, 0: SLEEP 0.1: SOUND: SLEEP 0.
+|2
+|60 SOUND 4, 17.33, 0.1: SLEEP 0.2: SOUND 5, 4430, 0.1: SLEEP 0.2
+|70 OPM 0x28, 0x4A: OPM 0x08, 0x78: SLEEP 0.1: OPM 0x08, 0: SLEEP 0.2
+|80 SOUND 6, 880, 0.1: END
+|LIST
+|10 SOUND 0, 440, 0.1
+|20 T = TI: DO WHILE TI - T < 300000: LOOP
+|30 SOUND 1, 1000, 0: SLEEP 0.1: VOL 7: SLEEP 0.1: VOL 0: SLEEP 0.1: VOL 15
+|40 SLEEP 0.1: SOUND 1, 0: SLEEP 0.2
+|50 SOUND 2, 261.63, 0: SLEEP 0.1: SOUND 3, 329.63, 0: SLEEP 0.1: SOUND: SLEEP 0.
+|2
+|60 SOUND 4, 17.33, 0.1: SLEEP 0.2: SOUND 5, 4430, 0.1: SLEEP 0.2
+|70 OPM 0x28, 0x4A: OPM 0x8, 0x78: SLEEP 0.1: OPM 0x8, 0: SLEEP 0.2
+|80 SOUND 6, 880, 0.1: END
+|READY.
+|RUN
+|READY.
+|SLEEP 0.3: SOUND 0, 440, 0.2
+|READY.
+U at the halt 000000
+exit 3
+wav: 55930 Hz, 559290 samples, the first sound at sample 2512
+     0 ms peak  8176,    60 Hz
+    50 ms silence x13
+   700 ms peak  8160,     0 Hz
+   750 ms peak  8176,   440 Hz x2
+   850 ms silence x3
+  1000 ms peak  8176,   200 Hz
+  1050 ms peak  8176,   520 Hz
+  1100 ms peak  8176,   320 Hz
+  1150 ms silence x3
+  1300 ms peak  8176,   600 Hz
+  1350 ms peak  8176,   660 Hz
+  1400 ms peak  8176,    60 Hz
+  1450 ms silence x14
+  2150 ms peak  8176,   120 Hz
+  2200 ms peak  8176,   440 Hz x2
+  2300 ms peak  1888,   440 Hz
+  2350 ms peak    12,   220 Hz
+  2400 ms silence
+  2450 ms peak  8176,   260 Hz
+  2500 ms peak  8176,  1000 Hz x2
+  2600 ms peak   510,  1000 Hz
+  2650 ms peak   510,   740 Hz
+  2700 ms silence
+  2750 ms peak  8176,   240 Hz
+  2800 ms peak  8176,  1000 Hz x2
+  2900 ms peak  2352,  1000 Hz
+  2950 ms peak    15,   560 Hz
+  3000 ms silence
+  3050 ms peak  8176,    40 Hz
+  3100 ms peak  8176,   260 Hz
+  3150 ms peak 16096,   280 Hz
+  3200 ms peak 16288,   300 Hz
+  3250 ms peak 16352,   340 Hz
+  3300 ms peak  4880,   260 Hz
+  3350 ms peak    37,   240 Hz
+  3400 ms silence
+  3450 ms peak  6960,     0 Hz
+  3500 ms peak  8176,    20 Hz
+  3550 ms peak  8160,     0 Hz
+  3600 ms peak  2632,    20 Hz
+  3650 ms peak  8176,   780 Hz
+  3700 ms peak  8176,  4440 Hz
+  3750 ms peak  8176,  4420 Hz
+  3800 ms peak  2832,  4420 Hz
+  3850 ms peak  8176,  1220 Hz
+  3900 ms peak  8176,   440 Hz x2
+  4000 ms peak  3384,   440 Hz
+  4050 ms peak    21,   280 Hz
+  4100 ms silence
+  4150 ms peak  8176,   120 Hz
+  4200 ms peak  8176,   880 Hz x2
+  4300 ms peak  4704,   880 Hz
+  4350 ms peak    30,   600 Hz
+  4400 ms silence x2
+  4500 ms peak  8176,   120 Hz
+  4550 ms peak  8176,   440 Hz x4
+  4750 ms peak  1744,   440 Hz
+  4800 ms peak    11,   220 Hz
+  4850 ms silence x102

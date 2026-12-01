@@ -335,8 +335,10 @@ find_for
 ; The statements. Each returns to run_next, with V_TP the token where it
 ; goes on.
 
-; RUN [N]: CLR, and the program from its first line, or from line N
+; RUN [N]: CLR, the sound reset, and the program from its first line,
+; or from line N
 st_run
+                CALL    snd_reset
                 SHR     R2, @R8, 24
                 CMP     R2, K_STR
         ?Z      JMP     run_file
@@ -608,8 +610,9 @@ st_cont
                 CLR     @V_CONTL        ; until the next STOP or END
                 RET
 
-; NEW: no program and no variables
+; NEW: no program, no variables, and the sound reset
 st_new
+                CALL    snd_reset
                 CALL    new_prog
                 JMP     main
 
@@ -1303,6 +1306,7 @@ brk
         ?!Z     MOVE    @V_CONT, R8
                 MOVE    @V_CONTL, R1
                 CALL    hue_off         ; the user's color, after a listing's
+                CALL    snd_reset       ; no note goes on sounding
                 MOVE    R1, S_BREAK
                 CALL    put_msg
                 JMP     main
@@ -1311,6 +1315,8 @@ brk
 ; the statement at R8, and another byte goes into the ring of the keys
 ; typed ahead, or is dropped when the ring is full. Uses R1-R6.
 poll
+                TST     @V_SON
+        ?!Z     CALL    snd_tick        ; the end of a note (basic_snd.nasm)
                 MOVE    @V_POLL, POLL_EVERY
                 CLR     R1
                 CALL    CON_KEY
@@ -1337,7 +1343,7 @@ ring_put
 key
                 MOVE    R2, @V_RTAIL
                 CMP     R2, @V_RHEAD
-        ?Z      JMP     CON_KEY         ; the ring is empty
+        ?Z      JMP     key_con         ; the ring is empty (basic_snd.nasm)
 key_ring
                 MOVE    R1, @V_RING[R2]
                 ADD     R2, R2, 1

@@ -43,7 +43,9 @@ screen editor (#118), and stage 8, the structure (#119), with `ON`,
 stage 9, the errors (#120), with `TRAP`, `RESUME`, `ER`, `EL`, and
 `ERR$`, and the failures of the files and the network as errors, with
 `DS` and `DS$` (#158), and stage 10, the machine (#121), with `TI`,
-`SLEEP`, the colors, and the cursor, and `USR` (#179).
+`SLEEP`, the colors, and the cursor, and `USR` (#179), and the sound
+(#178), whose stage 1, `OPM`, `SOUND`, `VOL`, and the tick, is
+written.
 `doc/BASIC_ROM.md` is the design of BASIC's image from a card's
 `BASIC*.ROM`, which replaces BASIC's part of the ROM at the first
 cold start (#153), of which all five stages are written.
@@ -250,7 +252,9 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `ER`, `EL`, and `ERR$` of stage 9 (#120), with `DS`, `DS$`, and the
   failures as errors (#158), in `basic_trap.nasm`, and
   `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, and `RCURSOR`
-  of stage 10 (#121), and `USR` (#179), in `basic_mach.nasm`), on the entries of the dispatch table alone, as a
+  of stage 10 (#121), and `USR` (#179), in `basic_mach.nasm`, and
+  `OPM`, `SOUND`, `VOL`, and the tick of the sound (#178), in
+  `basic_snd.nasm`), on the entries of the dispatch table alone, as a
   program is, with its tests of the statements in `basic/test/`, its
   benchmarks in `basic/bench/`, the ECMA-55 suite's runner,
   `basic/test/ecma55.py`, and

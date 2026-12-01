@@ -37,7 +37,8 @@ with expressions, variables, `PRINT`, `LET`, `POKE`, and `PEEK`
 (Numbers); the lines with numbers, which BASIC keeps and runs, with
 loops, functions, and procedures (Programs); the errors and `TRAP`
 (Errors in a program); the strings, with `HTTP$` (Strings); and the
-colors, the cursor, and the time (The screen and the time).
+colors, the cursor, and the time (The screen and the time); and the
+sound (Sound).
 
 At the cold start the ROM clears the screen, prints its banner,
 `NiceMon` and the version, then `HELP lists the statements` and
@@ -607,7 +608,7 @@ and from 100 on for the others:
 | 23 | `String too long` | 112 | `File error` |
 | 25 | `Formula too complex` | 113 | `Network error` |
 | 26 | `Can't continue` | 114 | `No program` |
-| 27 | `Undefined function` | | |
+| 27 | `Undefined function` | 115 | `No sound` |
 | 31 | `Can't resume` | | |
 
 `Syntax error; HELP lists the statements` is 11 too. 109 to 111 come
@@ -764,6 +765,46 @@ itself with it:
 
 `TI` and `OFF` are keywords, so they are no names of variables.
 `TIME$` is the time of day (Strings above).
+
+## Sound
+
+The board has an FM synthesizer with the registers of Yamaha's
+YM2151, the sound chip of many arcade games: 8 channels, numbered 0
+to 7, which each play one note at a time. These statements play it.
+They do not wait for a note to end: the program goes on at once, and
+BASIC ends the note at its time.
+
+| Statement | What it does |
+|---|---|
+| `SOUND C, F, D` | Plays `F` Hz on channel `C` for `D` seconds, such as `SOUND 0, 440, 0.5` for half a second of A. `F` is from 17.33 to 4430, and `D` up to 2147. `D` 0 holds the note until it is released. A new note on a channel ends the one before it. |
+| `SOUND C, 0` | Releases the note of channel `C`. |
+| `SOUND` | Releases the notes of every channel. |
+| `VOL N` | Sets the volume, from 0, silent, to 15, the loudest, in steps of 3 dB, for the notes that sound and those to come. It starts at 15. |
+| `OPM R, V` | Writes `V` to the register `R` of the synthesizer, each 0 to 255, as nice_cpu's DEVICES.md §12.2 lists them. It reaches all of the chip: the 4 operators of each channel, their connections, the LFO, and the noise. |
+
+A released note fades out in about 0.15 seconds. Until BASIC has its
+instruments, every channel plays a plain tone, a sine. A number
+outside its range is an `Illegal quantity`. On a board with no sound
+each of these statements is the error 115, `No sound`.
+
+BASIC ends a note between two statements, when it waits for a key, in
+`SLEEP`, and in `INPUT`. So a note sounds on while a program runs.
+`LOAD`, `SAVE`, `DIR`, `DHCP`, and a routine that `SYS` or `USR` calls
+hold the ends while they run, so a note may sound longer then:
+
+```
+10 FOR I = 0 TO 7
+20 SOUND I, 261.63 * 2 ^ (I / 12), 0.2
+30 SLEEP 0.25
+40 NEXT
+```
+
+CTRL-C, an error that no `TRAP` takes, `RUN`, and `NEW` silence the
+sound at once. `END` and `STOP` let the notes play to their ends. A
+program that `SYS` runs ends with the sound silent.
+
+`OPM`, `SOUND`, and `VOL` are keywords, so they are no names of
+variables.
 
 ## The disassembler
 
@@ -1035,6 +1076,8 @@ the default. It runs these steps in order:
 | `mach` | The ROM, with `--step-time` and `test/mach.bas` typed | `TI`; `FOREGROUND` and `BACKGROUND` by number and by red, green, and blue, read back from the screen's words; `CURSOR` to a place, its limits, `ON`, `OFF`, and the styles; `RCURSOR`; their errors and `LIST`; and `SLEEP`, timed with `TI`, broken by CTRL-C and gone on with `CONT`. |
 | `usr` | The ROM, with the routines of `test/usr.nasm` at `0x18000` and `test/usr.bas` typed | `USR` with two, one, and no words, rounded toward zero; a routine on all 16 values of the FPU's stack in an expression whose numbers wait, with a `USR` in its argument; -1 and the least word; a routine that breaks the rules of ABI.md, after which the expression, `PRINT`, and a `FOR` loop go on; the cursor that `CURSOR OFF` hid stays hidden; `No program`, a number that is no word, five numbers, a string, and no parentheses; 100 calls in a program, which print nothing, `USR` in a `DEF FN`, and `No program` trapped as 114. |
 | `trap` | The ROM alone, with `test/trap.bas` typed | `ER`, `EL`, and `ERR$` before any error; each error that a program can come to, trapped once, with its number, its line, and its message, and `RESUME NEXT` after it: after `THEN`, a block `IF`, and a `DO`, in a `FOR` loop, which goes on, in a subroutine, whose `GOSUB` to no line is dropped, in a `FN` over lines, after which its caller goes on with its parameter set again, and in a `PROC`; `RESUME` after a fix, `RESUME N`, `ERR$` of 0 to 113, an error in the handler, `TRAP` alone, `RENUMBER` and `LIST` of the lines; `DS` and `DS$` before any failure, the failures with no card and no IP address, of a server and an offset that are not, and of a slot that is not, trapped, with the dump of the program's tokens, with the 0 after each string, which `BSAVE` leaves as they were, a failure with no `TRAP`, and `LOAD` and `RUN` of a program's text with no card, trapped; the `Bad subscript` of `INPUT`'s element, trapped, and a `RESUME` to no line in the handler, which stops the program; a handler that goes on with `GOTO` and a `TRAP`, and CTRL-C, which a `TRAP` does not take. |
+| `snd` | The ROM, with `--step-time`, `--wav`, and `test/snd.bas` typed | The sound: `OPM`, `VOL`, and `SOUND` and their errors; a note's end by the statements of a loop, `SLEEP`, the wait for a key, and after `END`; `VOL` on a held note; `SOUND` alone; the lowest and highest notes; a note of `OPM`'s writes; and the silence of CTRL-C, an error, `NEW`, and `RUN`. `test/wav.py` shows the samples as the peak and frequency of each 50 ms. |
+| `snd_none` | The ROM alone, with `--no-sound` | The error `No sound` of `OPM`, `SOUND`, and `VOL`, typed and trapped. |
 | `int` | The ROM alone, with `test/int.bas` typed | The names with `%`: a value cut toward zero, the largest and smallest word, and a value past them; `%` in a function's and a procedure's name; arrays with `%` of one and two dimensions, and their errors; `INPUT`, with a value past a word and a subscript outside, `GET`, `FOR`, `RCURSOR`, `READ`, `LOCAL`, and the parameters into them; `A`, `A%`, and `A$` side by side, `LIST`, and the layout of an array with `%` in memory. |
 | `kw` | The ROM alone, with `test/kw.bas` typed | A keyword where a variable's name goes, named in its `Syntax error`, at the start of a statement, in a direct line and in a program, and in `FOR`, `NEXT`'s list, `READ`, `INPUT`, `DIM`, `GET`, `LET`, `RCURSOR`, a `DEF`'s parameters, and `LOCAL`; a number, a `+`, and an item of `DATA` that does not fit, which name none; and one trapped, as error 11. |
 | `arr` | The ROM alone, with `test/arr.bas` typed | `DIM`, the elements, their errors, `LET`, `INPUT`, and `GET` of an element, `INPUT` of an element outside, `CLR` and an edit with arrays, `HIMEM` read and set, too low and too high, and below the arrays, which its `CLR` frees, the layout of an array in memory, and `LOAD` below and above `HIMEM`, in a line and in a program. |
@@ -1086,10 +1129,10 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2313 | 1569 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1535 | 39 |
-| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1812 | 52 |
-| `basic_cmd.nasm` | The routines of the statements that were the commands | 1351 | 296 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2397 | 1640 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1536 | 39 |
+| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1818 | 52 |
+| `basic_cmd.nasm` | The routines of the statements that were the commands | 1352 | 296 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, and `URL$` | 1623 | 222 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 210 | 44 |
 | `basic_dis.nasm` | The disassembler of `DIS` | 721 | 78 |
@@ -1097,11 +1140,12 @@ table, and `make romsize` writes it again.
 | `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1147 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 934 | 45 |
 | `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, and `RCURSOR` | 321 | 5 |
-| `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 546 | 20 |
+| `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 547 | 20 |
+| `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, and the tick | 418 | 3 |
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 194 | 5 |
 | `monlib.nasm` | The routines that programs join | 212 | 0 |
 | `mon.nasm` | The stubs of the entries | 46 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 13829 | 2402 |
+| In all | | 14340 | 2476 |
 <!-- /romsize basic -->

@@ -80,6 +80,10 @@ TRAP N              on an error, go on at line N; TRAP alone, stop at errors
 RESUME [NEXT | N]   after TRAP: the statement again, the one after it, or line N
 ER, EL, ERR$(N)     the last error's number and line, and the text of error N
 DS, DS$             the last file or network failure: its number and text
+OPM R, V            write V to the register R of the sound chip, a YM2151
+SOUND C, F, D       play F Hz on channel C, 0 to 7, for D seconds; D 0 holds it
+SOUND [C, 0]        release channel C, or every channel
+VOL N               the volume of the sound, 0 to 15
 CRSR keys, HOME     move the cursor; RETURN takes the line it is in
 CRSR up at the top  scroll back a row; CRSR up and down then move it by a row
 PgUp PgDn           scroll back; on the MEGA65 CTRL and MEGA with CRSR up, down
