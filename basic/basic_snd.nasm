@@ -43,7 +43,13 @@
 
 OPM_WRITE       .EQU    0xFFFFFF08      ; the synthesizer: a write of a register, its number in bits 15..8,
 OPM_STATUS      .EQU    0xFFFFFF09      ; its status, 0x2151 in bits 31..16, and a write with bit 31 resets it
-PCM_STATUS      .EQU    0xFFFFFF0C      ; the sample player's, a write with bit 31 resets it
+PCM_DATA        .EQU    0xFFFFFF0A      ; the sample player's FIFO,
+PCM_RATE        .EQU    0xFFFFFF0B      ; its rate in Hz,
+PCM_STATUS      .EQU    0xFFFFFF0C      ; and its status, a write with bit 31 resets it
+PCM_COUNT       .EQU    0x1FFF          ; the status's samples in the FIFO,
+PCM_DEPTH       .EQU    4096            ; of at most 4096
+PCM_MIN         .EQU    1000            ; the rates of SAMPLE
+PCM_MAX         .EQU    48000
 OPM_ID          .EQU    0x2151          ; the synthesizer's bits 31..16
 OPM_RESET       .EQU    0x80000000
 OPM_KEY         .EQU    0x0800          ; the key's register, with the channel, and the operators for a key on
@@ -70,6 +76,9 @@ V_PHEAD         .EQU    0xFFFFE0D0      ; each voice's next event in its queue, 
 V_PTAIL         .EQU    0xFFFFE0D8      ; where its next event goes, 8 words,
 V_POCT          .EQU    0xFFFFE0E0      ; its octave, 8 words,
 V_PLEN          .EQU    0xFFFFE0E8      ; the length of its notes, in 32nds of a whole note, 8 words,
+V_SADDR         .EQU    0xFFFFE0F0      ; for SAMPLE: the next word to play,
+V_SLEFT         .EQU    0xFFFFE0F1      ; the words left after it,
+V_SMODE         .EQU    0xFFFFE0F2      ; and the format, 0 to 2, so 1 << M samples a word
 V_PQ            .EQU    0xFFFFE100      ; and the queues, PQ_SIZE words each, to 0xFFFFE4FF
 PQ_SIZE         .EQU    128
 EV_REST         .EQU    0x10000         ; the kinds of an event, in bits 18..16, 0 for a note,
@@ -79,6 +88,8 @@ EV_SYNC         .EQU    0x40000
 PLAY_LAG        .EQU    20000           ; the microseconds that a voice may lag before it starts from now
 TEMPO_UNIT      .EQU    600625          ; a 32nd of a whole note's microseconds at TEMPO 1, 19.22 s / 32
 SND_CHANNELS    .EQU    8
+SND_FEED        .EQU    0x100           ; in V_SON: SAMPLE has words left, which the tick feeds
+T_RSAMPLE       .EQU    K_FN*K+0x400001  ; RSAMPLE's token
 SND_INSTS       .EQU    16              ; the instruments,
 SND_ROM         .EQU    10              ; of which the first 10 are in the ROM
 SND_VALUES      .EQU    46              ; the values of an instrument for INSTRUMENT
@@ -347,7 +358,8 @@ snd_off
                 AND     @V_SON, @V_SON, R1
                 RET
 
-; snd_tick: when the counter has reached V_SNEXT, each note or rest
+; snd_tick: SAMPLE's next words into the player's FIFO, and when the
+; counter has reached V_SNEXT, each note or rest
 ; whose end it has reached ends: a SOUND's with the key off, and the
 ; event of a voice of PLAY with the voice's next event, from the end, or
 ; from now when the voice lags more than PLAY_LAG. Then the voices that
@@ -355,6 +367,8 @@ snd_off
 ; is the channel, R6 its bit, and R4 the microseconds to the earliest
 ; end. Uses R1-R6, and keeps the others.
 snd_tick
+                AND[M]  R0, @V_SON, SND_FEED
+        ?!Z     CALL    snd_feed        ; SAMPLE's words
                 MOVE    R1, @TIME_LO
                 SUB[M]  R2, R1, @V_SNEXT
         ?N      RET                     ; not yet
@@ -1050,6 +1064,149 @@ play_push
                 POP     R11
                 RET
 
+; SAMPLE A, N, R [, M]: the N words from the address A played at R Hz,
+; 1000 to 48000, in the format M: 0, a stereo sample in each word, as
+; the player takes it, the default; 1, two mono samples of 16 bits, the
+; first in bits 15..0; and 2, four mono samples of 8 bits, unsigned, the
+; first in bits 7..0, as a WAV file has them. The statement resets the
+; player, fills its FIFO, and sets the rate, and the tick feeds the rest.
+; SAMPLE alone stops the player. R10 is A, R11 N, and R12 R.
+st_sample
+                CALL    snd_check
+                TST     @PCM_STATUS
+        ?Z      JMP     :++
+                CALL    at_end
+        ?Z      JMP     smp_stop
+                CALL    eval_word       ; A
+                MOVE    R10, R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    eval_word       ; N, less than 2^29, so that 4N fits
+                SHR     R2, R1, 29
+                TST     R2
+        ?!Z     JMP     err_quant
+                MOVE    R11, R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    eval_word       ; R
+                CMP     R1, PCM_MIN
+        ?C      JMP     err_quant
+                CMP     R1, PCM_MAX+1
+        ?!C     JMP     err_quant
+                MOVE    R12, R1
+                CLR     R1              ; M
+                CMP     @R8, T_COMMA
+        ?!Z     JMP     :+
+                MOVE    R8++, R8
+                MOVE    R1, 3
+                CALL    snd_upto
+:
+                PUSH    R1
+                CALL    stmt_end
+                POP     R1
+                MOVE    @PCM_STATUS, OPM_RESET
+                MOVE    @V_SMODE, R1
+                MOVE    @V_SADDR, R10
+                MOVE    @V_SLEFT, R11
+                OR      @V_SON, @V_SON, SND_FEED
+                CALL    snd_feed
+                MOVE    @PCM_RATE, R12
+                MOVE    @PCM_STATUS, 0  ; the underrun flag cleared
+                RET
+:
+                MOVE    R1, S_NOPCM     ; No sample player
+                JMP     err
+
+; smp_stop: SAMPLE alone, the player reset, and no words to feed
+smp_stop
+                CALL    stmt_end
+                MOVE    @PCM_STATUS, OPM_RESET
+                AND     @V_SON, @V_SON, 0xFFFFFEFF  ; no SND_FEED
+                RET
+
+; snd_feed: SAMPLE's words into the player's FIFO while it has room for
+; a word's samples, and the end of SND_FEED after the last. R2 is the
+; room, R3 the address, and R4 the words left. Uses R1-R6.
+snd_feed
+                AND     R1, @PCM_STATUS, PCM_COUNT
+                MOVE    R2, PCM_DEPTH
+                SUB     R2, R2, R1
+                MOVE    R3, @V_SADDR
+                MOVE    R4, @V_SLEFT
+                MOVE    R5, @V_SMODE
+                CMP     R5, 1
+        ?Z      JMP     smp_16
+                CMP     R5, 2
+        ?Z      JMP     smp_8
+:
+                TST     R4              ; 0, stereo
+        ?Z      JMP     smp_end
+                TST     R2
+        ?Z      JMP     smp_save
+                MOVE    @PCM_DATA, @R3++
+                SUB     R4, R4, 1
+                SUB     R2, R2, 1
+                JMP     :-
+smp_16
+                TST     R4              ; 1, two of 16 bits
+        ?Z      JMP     smp_end
+                CMP     R2, 2
+        ?C      JMP     smp_save
+                MOVE    R1, @R3
+                SHL     R6, R1, 16      ; the first, on both sides,
+                SHR     R1, R6, 16
+                OR      @PCM_DATA, R6, R1
+                MOVE    R1, @R3++
+                SHR     R6, R1, 16      ; and the second
+                SHL     R1, R6, 16
+                OR      @PCM_DATA, R1, R6
+                SUB     R4, R4, 1
+                SUB     R2, R2, 2
+                JMP     smp_16
+smp_8
+                TST     R4              ; 2, four of 8 bits
+        ?Z      JMP     smp_end
+                CMP     R2, 4
+        ?C      JMP     smp_save
+                MOVE    R1, @R3++
+                CALL    smp_byte
+                CALL    smp_byte
+                CALL    smp_byte
+                CALL    smp_byte
+                SUB     R4, R4, 1
+                SUB     R2, R2, 4
+                JMP     smp_8
+; smp_byte: the sample of bits 7..0 of R1, unsigned, so that 128 is 0,
+; on both sides, and R1 shifted to the next. Uses R5 and R6.
+smp_byte
+                AND     R5, R1, 0xFF
+                XOR     R5, R5, 0x80
+                SHL     R5, R5, 8       ; in bits 15..8,
+                SHL     R6, R5, 16      ; and in bits 31..24
+                OR      @PCM_DATA, R5, R6
+                SHR     R1, R1, 8
+                RET
+smp_end
+                AND     @V_SON, @V_SON, 0xFFFFFEFF  ; no SND_FEED
+smp_save
+                MOVE    @V_SADDR, R3
+                MOVE    @V_SLEFT, R4
+                RET
+
+; RSAMPLE: the samples left to play, those in the FIFO and those of
+; SAMPLE's words not yet in it, on the FPU's stack, for primary's p_fn.
+; Uses R1-R3.
+p_rsample
+                AND     R1, @PCM_STATUS, PCM_COUNT
+                AND[M]  R0, @V_SON, SND_FEED
+        ?Z      JMP     :+
+                MOVE    R3, @V_SMODE
+                SHL     R2, @V_SLEFT, R3
+                ADD     R1, R1, R2
+:
+                MOVE    @FPU_X_W, R1
+                RET
+
 ; TEMPO N: the tempo, 1 to 255, 8 at the start, as in BASIC 7 and BASIC
 ; 65: a whole note lasts 19.22 / N seconds
 st_tempo
@@ -1221,4 +1378,6 @@ snd_forget
                 RET
 
 S_NOSND         .ASCII_B 'No sound'
+                .DAT    0
+S_NOPCM         .ASCII_B 'No sample player'
                 .DAT    0

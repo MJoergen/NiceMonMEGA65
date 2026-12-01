@@ -952,6 +952,7 @@ lt_go
         ?!Z     CMP     R1, T_HIMEM
         ?!Z     CMP     R1, T_PI
         ?!Z     CMP     R1, T_TI
+        ?!Z     CMP     R1, T_RSAMPLE
         ?!Z     CMP     R1, T_ER
         ?!Z     CMP     R1, T_EL
         ?!Z     CMP     R1, T_DS

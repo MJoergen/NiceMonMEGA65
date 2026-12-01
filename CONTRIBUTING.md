@@ -1110,9 +1110,12 @@ keeps the cycle counter and one that prints the cycles since, and
 `LIST` and `RUN` must print what niceemu prints, but for the cycles. It
 prints each one's seconds, less those of an empty program, as the rows
 of the table in [doc/BASIC.md](doc/BASIC.md#the-benchmarks). Then it
-types a line with BASIC's `SOUND`, `VOL`, `SLEEP`, and `OPM` (#178),
-which must print no error, and whose note BASIC must have ended in real
-time.
+types a line with BASIC's `SOUND`, `ENVELOPE`, `VOL`, `SLEEP`, and
+`OPM` (#178), which must print no error, and whose note BASIC must have
+ended in real time. A last line plays 12000 silent samples with
+`SAMPLE`, more than the player holds, and on the MEGA65 BASIC must feed
+them in real time with no underrun, while the Nexys4DDR must answer
+`No sample player`.
 
 With `ETH=IP`, as in `make hwtest PORT=/dev/ttyUSB1 ETH=192.168.1.65`, and the board's
 Ethernet port on this computer's network, it tests the Ethernet station

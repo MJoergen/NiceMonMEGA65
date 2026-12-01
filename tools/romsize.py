@@ -59,7 +59,10 @@ ROM_PARTS = {
     "basic_struct.nasm": "The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF`",
     "basic_mach.nasm": "The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, and `RCURSOR`",
     "basic_trap.nasm": "The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$`",
-    "basic_snd.nasm": "The sound: `OPM`, `SOUND`, `VOL`, and the tick",
+    "basic_snd.nasm": (
+        "The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, "
+        "`PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick"
+    ),
     "monitor_sd.nasm": "The sector routines",
     "monitor_fat.nasm": "FAT32, the file entries, and TAB",
     "monitor_eth.nasm": "The network, and its entries",

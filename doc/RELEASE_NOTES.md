@@ -69,7 +69,7 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - `USR` is a new keyword of BASIC
   ([#179](https://github.com/MJoergen/NiceMonMEGA65/issues/179)), and
   so are `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`,
-  `TEMPO`, and `RPLAY`
+  `TEMPO`, `RPLAY`, `SAMPLE`, and `RSAMPLE`
   ([#178](https://github.com/MJoergen/NiceMonMEGA65/issues/178)), so a
   saved program with a variable of one of these names gets a `Syntax
   error`.
@@ -120,9 +120,12 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   the language of BASIC 65 and BASIC 7, while the program goes on, such
   as `PLAY "O4 Q C D E F M H G G", "O3 H C E M W C"`. `TEMPO N` sets
   its tempo, `RPLAY(V)` tells whether a voice still plays, and `PLAY`
-  alone stops the music. A program's statements take 1.5 to 2 percent
-  longer, for the check of a note's end. `basic/README.md`, "Sound",
-  has the rules.
+  alone stops the music. On the MEGA65, `SAMPLE A, N, R [, M]` plays
+  `N` words of samples from the address `A` at `R` Hz, stereo, 16-bit,
+  or 8-bit mono, and `RSAMPLE` counts the samples left; the Nexys4DDR
+  gives the new error 116, `No sample player`. A program's statements
+  take 1.5 to 2 percent longer, for the check of a note's end.
+  `basic/README.md`, "Sound", has the rules.
 
 ## V3.0 (2026-11-26)
 

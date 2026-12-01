@@ -2582,16 +2582,37 @@ SOUND_LINE = ('SOUND 0, 440, 0.2, 7: ENVELOPE 10, 31, 5, 3, 7: '
               f'PRINT "SOUND"; PEEK({BASIC_V_SON:#X})')
 
 
-def test_basic_sound(link: Link) -> None:
+# 3000 words of four silent 8-bit samples at 0xB000, free below HIMEM on
+# both boards, 12000 samples at 24000 Hz, more than the player's FIFO of
+# 4096, and RSAMPLE and the underrun flag in the middle and at the end
+SAMPLE_LINE = ('FOR I = 0 TO 2999: POKE 0xB000 + I, 0x80808080: NEXT: '
+               'SAMPLE 0xB000, 3000, 24000, 2: SLEEP 0.25: '
+               'PRINT "SAMPLE"; RSAMPLE > 0; " "; PEEK(0xFFFFFF0C) AND 0x8000: '
+               'DO WHILE RSAMPLE: LOOP: '
+               'PRINT "END "; PEEK(0xFFFFFF0C) AND 0x8000')
+
+
+def test_basic_sound(link: Link, board: str) -> None:
     """BASIC's sound (#178), with BASIC at READY. after test_programs:
     SOUND_LINE prints SOUND0, with no error, as the tick in SLEEP ended
     the notes of 0.2 seconds in real time, the organ's and an
-    instrument's of ENVELOPE. What the board plays is not checked
-    here."""
+    instrument's of ENVELOPE. SAMPLE_LINE, on the MEGA65, prints that
+    the samples still play after 0.25 seconds, with no underrun, as the
+    tick fed the player in real time, and that it ran out at the end; on
+    the Nexys4DDR, which has no sample player, it gives that error.
+    What the board plays is not checked here."""
     said = basic_says(link, SOUND_LINE, 5.0)
     rows = [r for r in said.split("\r\n") if r]
     check("BASIC's sound: SOUND, ENVELOPE, VOL, OPM, and the notes' ends in SLEEP",
           rows[:1] == ["SOUND0"], repr(said))
+    said = basic_says(link, SAMPLE_LINE, 10.0)
+    rows = [r for r in said.split("\r\n") if r]
+    if board == "mega65":
+        check("BASIC's SAMPLE: the tick feeds the player, RSAMPLE, the underrun",
+              rows[:2] == ["SAMPLE-1 0", "END 32768"], repr(said))
+    else:
+        check("BASIC's SAMPLE: No sample player on the Nexys4DDR",
+              rows[:1] == ["No sample player"], repr(said))
 
 
 def comparisons(tmp: str) -> list[tuple[str, list[str], bool]]:
@@ -3556,7 +3577,7 @@ def main() -> None:
                 test_basic(link, fat, not args.no_program, tmp, board)
                 for name, secs in test_programs(link, board):
                     print(f"  | {name} | {secs:.4f} |")
-                test_basic_sound(link)
+                test_basic_sound(link, board)
             finally:
                 link.close()
             serial = ["--port", args.port, "--baud", str(args.baud)]

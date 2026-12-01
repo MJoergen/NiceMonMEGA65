@@ -491,10 +491,21 @@ SND_HEAD = 10 SOUND 7, 880, 0\r20 GOTO 20\rRUN\r\003NEW\r
 # notes; and a U, which a SOUND on its channel sets back to 15. LIST of
 # the tokens. Then HALT, which the SLEEPs take into the ring of the keys
 # typed ahead.
-# snd_none: the No sound of OPM, SOUND, VOL, ENVELOPE, PLAY, and TEMPO
-# with niceemu --no-sound, typed and in a program, whose TRAP takes it
-# as error 115.
-SND_NONE = OPM 1, 2\rSOUND\rVOL 1\rENVELOPE 10, 1, 2, 3, 4\rPLAY\rTEMPO 9\r10 TRAP 100\r20 SOUND 0, 440, 1\r30 VOL 5: PRINT "ON"\r40 END\r100 PRINT ER, EL, ERR$$(ER): RESUME NEXT\rRUN\rHALT\r
+# sample: the sample player of issue #178, test/sample.bas typed line
+# by line, with --step-time and --pcm-wav, whose samples test/wav.py
+# shows as snd's. SAMPLE and RSAMPLE with too few and too many
+# arguments, numbers outside, a string, and 0 words; RSAMPLE in an
+# expression. A program: 4000 words of four 8-bit samples, a square of
+# 1000 Hz longer than the FIFO, which the tick feeds, timed, with no
+# underrun until its end; a square of two 16-bit samples a word, and
+# one of a stereo sample a word; SAMPLE alone, which stops the player;
+# a SAMPLE that replaces another; and one that plays on after END,
+# which RUN stops. The No sample player of a board with the synthesizer
+# alone, the Nexys4DDR, niceemu cannot show.
+# snd_none: the No sound of OPM, SOUND, VOL, ENVELOPE, PLAY, TEMPO, and
+# SAMPLE with niceemu --no-sound, typed and in a program, whose TRAP
+# takes it as error 115.
+SND_NONE = OPM 1, 2\rSOUND\rVOL 1\rENVELOPE 10, 1, 2, 3, 4\rPLAY\rTEMPO 9\rSAMPLE\r10 TRAP 100\r20 SOUND 0, 440, 1\r30 VOL 5: PRINT "ON"\r40 END\r100 PRINT ER, EL, ERR$$(ER): RESUME NEXT\rRUN\rHALT\r
 # trap: the errors in a program of stage 9 (issue #120), test/trap.bas
 # typed line by line. ER, EL, and ERR$ before any error; then a program
 # with a TRAP that makes each error that a program can come to once, and
@@ -596,7 +607,7 @@ ecma55: $(ROM_TEST)
 # the card holds that the image did not (fat_tool.py diff, the dates
 # masked) and the order of its sector writes, from a second run with -t
 # (fat_tool.py order).
-test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/trap.bas test/int.bas test/kw.bas test/listo.bas test/usr.bas test/files.in test/files_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img
+test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/trap.bas test/int.bas test/kw.bas test/listo.bas test/usr.bas test/files.in test/files_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img
 	@test '$(FOLDER_UC)' = NICE || { echo "make test needs FOLDER=NICE, not $(FOLDER)"; exit 1; }
 	@$(BAS_ROM) check $(BUILD)/basic_image_test.bin > $(BUILD)/header.out
 	@if grep -qx '$(BUILD)/basic_image_test.bin: $(HEADER_TEST)' $(BUILD)/header.out; \
@@ -632,6 +643,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/wav.py test/
 	@printf '$(SND_NONE)' > $(BUILD)/snd_none.txt
 	@{ tr '\n' '\r' < test/inst.bas; printf 'HALT\r'; } > $(BUILD)/inst.txt
 	@{ tr '\n' '\r' < test/play.bas; printf 'HALT\r'; } > $(BUILD)/play.txt
+	@{ tr '\n' '\r' < test/sample.bas; printf 'HALT\r'; } > $(BUILD)/sample.txt
 	@tr '\n' '\r' < test/files.in > $(BUILD)/files.txt
 	@printf '$(KEYS)' > $(BUILD)/keys.txt
 	@printf '$(EDIT)' > $(BUILD)/edit.txt
@@ -641,7 +653,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/wav.py test/
 	@{ printf '$(LOAD_HEAD)'; head -n 3 $(MON)/build/hello.bin | awk '{ printf "%s\r\n", $$0 }'; \
 	  tail -n +4 $(MON)/build/hello.bin; printf '$(LOAD_TAIL)'; } > $(BUILD)/load.txt
 	@fail=0; \
-	for t in cmds basic expr funcs prog keys edit long redo lines arr str struct proc mach snd inst play snd_none trap int kw listo usr load load_emu load_64k time files; do \
+	for t in cmds basic expr funcs prog keys edit long redo lines arr str struct proc mach snd inst play sample snd_none trap int kw listo usr load load_emu load_64k time files; do \
 	  opts=; sd=; base0=; \
 	  case $$t in \
 	    cmds) prog=; dump='$(DUMP_cmds)';; \
@@ -649,6 +661,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/wav.py test/
 	    expr) prog=; dump='$(DUMP_expr)';; \
 	    funcs|prog|keys|edit|long|lines|arr|struct|proc|trap|int|kw|listo) prog=; dump=;; \
 	    str|mach) prog=; dump=; opts=--step-time;; \
+	    sample) prog=; dump=; opts="--step-time --pcm-wav $(BUILD)/$$t.wav";; \
 	    snd|inst|play) prog=; dump=; opts="--step-time --wav $(BUILD)/$$t.wav";; \
 	    snd_none) prog=; dump=; opts=--no-sound;; \
 	    redo) prog=; dump='$(DUMP_redo)';; \
@@ -678,7 +691,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/wav.py test/
 	      card; \
 	      $(EMU) -t -n $(MAX_STEPS) -i $(BUILD)/$$t.txt $$opts $$sd $(BUILD)/$$t.full.bin | \
 	        $(PYTHON) $(MON_TEST)/fat_tool.py order --sd0 $$base0; fi; \
-	    if [ $$t = snd ] || [ $$t = inst ] || [ $$t = play ]; then $(PYTHON) test/wav.py $(BUILD)/$$t.wav; fi; \
+	    if [ $$t = snd ] || [ $$t = inst ] || [ $$t = play ] || [ $$t = sample ]; then $(PYTHON) test/wav.py $(BUILD)/$$t.wav; fi; \
 	    if [ $$t = files ]; then \
 	      $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/files0.img; \
 	      for f in PROG.BAS T.TXT EMPTY.BAS IND.BAS; do echo "$$f:"; \

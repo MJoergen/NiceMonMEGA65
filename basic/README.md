@@ -609,7 +609,7 @@ and from 100 on for the others:
 | 25 | `Formula too complex` | 113 | `Network error` |
 | 26 | `Can't continue` | 114 | `No program` |
 | 27 | `Undefined function` | 115 | `No sound` |
-| 31 | `Can't resume` | | |
+| 31 | `Can't resume` | 116 | `No sample player` |
 
 `Syntax error; HELP lists the statements` is 11 too. 109 to 111 come
 from `LOAD` of a program's text alone, which is no running program. `TRAP`, `RESUME`, `ER`, `EL`, `ERR$`, `DS`, and
@@ -878,8 +878,38 @@ plays at the volume of `VOL` alone, with no `U`. `RUN`,
 `NEW`, CTRL-C, and an error that no `TRAP` takes stop the music, and
 set each voice back to its start. `END` and `STOP` let it play on.
 
-`OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, and
-`RPLAY` are keywords, so they are no names of variables.
+### Samples
+
+The MEGA65 also has a sample player, which plays recorded sound, such
+as a voice or a drum, from samples in memory. A sample is the level of
+the sound at one moment, and the player plays a given number of them
+each second, its rate. The Nexys4DDR has no sample player, and
+`SAMPLE` there is the error 116, `No sample player`.
+
+| Statement | What it does |
+|---|---|
+| `SAMPLE A, N, R [, M]` | Plays the `N` words from the address `A` at `R` samples a second, 1000 to 48000. `M` is how a word holds its samples: 0, the default, one sample with the left side in bits 31..16 and the right in bits 15..0; 1, two samples of 16 bits, the first in bits 15..0, each on both sides; and 2, four samples of 8 bits, the first in bits 7..0, each on both sides, unsigned, so 128 is silence, as in a WAV file. A new `SAMPLE` ends the one before it. |
+| `SAMPLE` | Stops the sample player. |
+| `RSAMPLE` | The number of samples left to play, 0 at the end, with no parentheses, as `TI`. |
+
+`SAMPLE` returns at once, and BASIC feeds the player while the program
+runs, as it plays the notes. `LOAD`, `SAVE`, `DIR`, `DHCP`, and a
+routine that `SYS` or `USR` calls hold the feed, so a long sample may
+fall silent then, once the player's 4096 samples have run out. This
+plays a square wave of 1000 Hz for a second, 8000 samples of 8 bits:
+
+```
+10 FOR I = 0 TO 1999 STEP 2: POKE 0xB000 + I, 0xFFFFFFFF: POKE 0xB001 + I, 0: NEXT
+20 SAMPLE 0xB000, 2000, 8000, 2
+30 DO WHILE RSAMPLE: LOOP
+```
+
+`RUN`, `NEW`, CTRL-C, and an error that no `TRAP` takes stop the
+player. `END` and `STOP` let it play on, and `SOUND` alone does not stop it.
+
+`OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`,
+`RPLAY`, `SAMPLE`, and `RSAMPLE` are keywords, so they are no names of
+variables.
 
 ## The disassembler
 
@@ -1154,6 +1184,7 @@ the default. It runs these steps in order:
 | `snd` | The ROM, with `--step-time`, `--wav`, and `test/snd.bas` typed | The sound: `OPM`, `VOL`, and `SOUND` and their errors; a note's end by the statements of a loop, `SLEEP`, the wait for a key, and after `END`; `VOL` on a held note; `SOUND` alone; the lowest and highest notes; a note of `OPM`'s writes; and the silence of CTRL-C, an error, `NEW`, and `RUN`. `test/wav.py` shows the samples as the peak and frequency of each 50 ms. |
 | `inst` | The ROM, with `--step-time`, `--wav`, and `test/inst.bas` typed | The instruments: `ENVELOPE`, `INSTRUMENT`, and `SOUND`'s instrument, and their errors, with arrays too small, of two dimensions, and of strings; the voices that they make, with every field at its largest; `NEW`, which sets the program's instruments back; a note of each instrument of the ROM; and a note after an `ENVELOPE` of its instrument. |
 | `play` | The ROM, with `--step-time`, `--wav`, and `test/play.bas` typed | The music: `PLAY`, `TEMPO`, and `RPLAY`, and their errors, with letters that are no commands, numbers outside, a note outside the 8 octaves, and a ninth string; two voices that keep together at an `M`, in either case, timed; `U`, `X`, a dotted note, a sharp, a flat, and a rest, timed; `PLAY` alone; a `SOUND` that ends a voice's music, and one that sets its channel back to `U15`; an `M` that waits for a voice that `SOUND` alone ends; 200 notes, more than a queue holds, timed; and the lowest and the highest notes. |
+| `sample` | The ROM, with `--step-time`, `--pcm-wav`, and `test/sample.bas` typed | The sample player: `SAMPLE` and `RSAMPLE`, and their errors, with numbers outside and the wrong arguments; a square wave of 8-bit samples, longer than the player's FIFO, which BASIC feeds, timed, with no underrun until its end; squares of 16-bit and of stereo samples; `SAMPLE` alone; a `SAMPLE` that replaces another; and one that plays on after `END`, which `RUN` stops. |
 | `snd_none` | The ROM alone, with `--no-sound` | The error `No sound` of `OPM`, `SOUND`, `VOL`, and `ENVELOPE`, typed and trapped. |
 | `int` | The ROM alone, with `test/int.bas` typed | The names with `%`: a value cut toward zero, the largest and smallest word, and a value past them; `%` in a function's and a procedure's name; arrays with `%` of one and two dimensions, and their errors; `INPUT`, with a value past a word and a subscript outside, `GET`, `FOR`, `RCURSOR`, `READ`, `LOCAL`, and the parameters into them; `A`, `A%`, and `A$` side by side, `LIST`, and the layout of an array with `%` in memory. |
 | `kw` | The ROM alone, with `test/kw.bas` typed | A keyword where a variable's name goes, named in its `Syntax error`, at the start of a statement, in a direct line and in a program, and in `FOR`, `NEXT`'s list, `READ`, `INPUT`, `DIM`, `GET`, `LET`, `RCURSOR`, a `DEF`'s parameters, and `LOCAL`; a number, a `+`, and an item of `DATA` that does not fit, which name none; and one trapped, as error 11. |
@@ -1206,9 +1237,9 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2518 | 1752 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1537 | 39 |
-| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1819 | 52 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2572 | 1803 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1541 | 39 |
+| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1821 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1352 | 296 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, and `URL$` | 1623 | 222 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 210 | 44 |
@@ -1217,12 +1248,12 @@ table, and `make romsize` writes it again.
 | `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1148 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 934 | 45 |
 | `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, and `RCURSOR` | 321 | 5 |
-| `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 547 | 20 |
-| `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, and the tick | 1523 | 3 |
+| `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 548 | 20 |
+| `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 1708 | 8 |
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 194 | 5 |
 | `monlib.nasm` | The routines that programs join | 212 | 0 |
 | `mon.nasm` | The stubs of the entries | 46 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 15569 | 2588 |
+| In all | | 15815 | 2644 |
 <!-- /romsize basic -->

@@ -19,6 +19,9 @@ READY.
 TEMPO 9
 No sound
 READY.
+SAMPLE
+No sound
+READY.
 10 TRAP 100
 20 SOUND 0, 440, 1
 30 VOL 5: PRINT "ON"
@@ -32,9 +35,6 @@ READY.
 HALT
 Halted
 Screen:
-|SOUND
-|No sound
-|READY.
 |VOL 1
 |No sound
 |READY.
@@ -45,6 +45,9 @@ Screen:
 |No sound
 |READY.
 |TEMPO 9
+|No sound
+|READY.
+|SAMPLE
 |No sound
 |READY.
 |10 TRAP 100

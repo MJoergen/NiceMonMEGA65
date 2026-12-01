@@ -23,8 +23,8 @@
 ;            bit 23 for one that divides, and its FPU command in 15..0
 ;   K_PUNCT  ( ) , ; and :, the character in bits 7..0
 ;   K_FN     a function: its FPU command, 0 for PEEK, 0x800000 for RND,
-;            0x400000 for TI, 0x200000 to 0x200002 for ER, EL, and DS, and
-;            CONST 3 for PI; TI, ER, EL, DS, and PI take no argument
+;            0x400000 for TI, 0x400001 for RSAMPLE, 0x200000 to 0x200002 for ER, EL, and DS, and
+;            CONST 3 for PI; TI, RSAMPLE, ER, EL, DS, and PI take no argument
 ;   K_NOT    NOT, with its FPU command
 ;   K_KW     a statement: its index in KEYWORDS in bits 15..8, and the
 ;            byte after its keyword, its program of ops, in bits 7..0
@@ -206,7 +206,7 @@ KW_TOK
                 .DAT    K_SNUM*K, K_SNUM*K+1, K_SNUM*K+2, K_SNUM*K+3
                 .DAT    K_SFN*K, K_SFN*K+1, K_SFN*K+2, K_SFN*K+3, K_SFN*K+4, K_SFN*K+5, T_TIMES
                 .DAT    T_TI, T_OFF, T_ER, T_EL, T_ERRS, T_DS, T_DSS, K_SFN*K+9, K_SFN*K+10
-                .DAT    K_SNUM*K+4, K_SNUM*K+5
+                .DAT    K_SNUM*K+4, K_SNUM*K+5, T_RSAMPLE
 KW_TOK_END
 
 ; The characters of one-character tokens, each with its token
@@ -990,6 +990,8 @@ p_fn
         ?Z      RET
                 CMP     R1, T_TI
         ?Z      JMP     p_ti            ; basic_mach.nasm
+                CMP     R1, T_RSAMPLE
+        ?Z      JMP     p_rsample       ; basic_snd.nasm
                 AND[M]  R0, R1, 0x200000
         ?!Z     JMP     p_er            ; ER and EL, basic_trap.nasm
                 PUSH    R1

@@ -711,7 +711,7 @@ names of BASIC 65 where it has them. The issue has the whole design,
 in five stages: `OPM`, `SOUND`, `VOL`, the tick, the errors, and the
 resets; the instruments, `ENVELOPE`, and `INSTRUMENT`; `PLAY`,
 `TEMPO`, and `RPLAY`; `SAMPLE` from memory and `RSAMPLE`; and
-`SAMPLE` of a WAV file. Stages 1 to 3 are written.
+`SAMPLE` of a WAV file. Stages 1 to 4 are written.
 
 - **The tick, not waits** (decided on 2026-12-01). `SOUND`, `PLAY`,
   and `SAMPLE` return at once, and the sound goes on while the
@@ -791,6 +791,19 @@ resets; the instruments, `ENVELOPE`, and `INSTRUMENT`; `PLAY`,
   BASIC 7's piano, and `U15`. `U` adds to the TL of the carriers, as
   `VOL` does, so the two add. A `SOUND` sets its channel back to `U15`,
   so that it does not depend on the music before it.
+- **`SAMPLE`** resets the player, fills its FIFO, sets the rate, and
+  clears the underrun flag, in the order of DEVICES.md §12.7. Then
+  bit 8 of `V_SON`, `SND_FEED`, is set while words are left, so that
+  the check of `run`, which tests `V_SON`, needs no second word, and
+  `snd_tick` feeds the FIFO first, whatever the time, as far as it has
+  room for a word's samples. So the feed costs nothing while no sample
+  plays. `RSAMPLE` is the FIFO's count and the samples of the words
+  left. `N` is below 2^29, so that its samples fit a word.
+- **The formats** are those of the issue. The 8-bit one is unsigned,
+  as a WAV file's is, and becomes `(b XOR 0x80) << 8` on both sides.
+  Without the player, as on the Nexys4DDR, `SAMPLE` gives the new
+  error 116, `No sample player`, which niceemu cannot show, as its
+  `--no-sound` takes both away; `make hwtest` checks it there.
 - **The resets.** CTRL-C, an error that no `TRAP` takes, `RUN`, and
   `NEW` reset the synthesizer and the sample player with the two
   writes of DEVICES.md §12.1. `SYS` and the warm start reset them in
@@ -805,7 +818,8 @@ resets; the instruments, `ENVELOPE`, and `INSTRUMENT`; `PLAY`,
   bitstream ([BASIC's size of RAM](#stage-3-the-size-of-basics-ram)).
   The voice of each channel and the voices of the instruments 10 to
   15 take the first 190 words of the new 2K, from `0xFFFFE000`,
-  `PLAY`'s state the 48 words from `0xFFFFE0C0`, and its 8 queues
+  `PLAY`'s state the 48 words from `0xFFFFE0C0`, `SAMPLE`'s the 3
+  from `0xFFFFE0F0`, and `PLAY`'s 8 queues
   the 1024 words from `0xFFFFE100` to `0xFFFFE4FF`.
 - **The tests** run with `niceemu --step-time --wav`, whose samples are
   the same in every run, and compare an envelope of them, the peak and
@@ -1798,6 +1812,7 @@ in C that the note had before 2026-11-16:
 | 11. The sound's stage 1, measured | 511 | 9942 |
 | 12. The sound's stage 2, measured | 599 | 10541 |
 | 13. The sound's stage 3, measured | 630 | 11171 |
+| 14. The sound's stage 4, measured | 246 | 11417 |
 
 Stage 7 is BASIC's image 1021 words larger, from 9496 to 10517, with
 the old line input that it replaced, and the monitor's 50 of
@@ -1834,6 +1849,9 @@ leaves 5541 free (measured 2026-12-01), where the issue guessed 450.
 The sound's stage 3 is 630 words more, to 15569, of which 72 are the
 keywords' and the help's text, and leaves 4911 free (measured
 2026-12-01), where the issue guessed 900.
+The sound's stage 4 is 246 words more, to 15815, of which 56 are the
+keywords', the help's, and the message's text, and leaves 4665 free
+(measured 2026-12-01), where the issue guessed 250.
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left
