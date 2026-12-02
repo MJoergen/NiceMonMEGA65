@@ -788,9 +788,11 @@ works, and goes on afterwards, so a BASIC program being typed, or a
 program at `0x8000`, stays in memory. The tool puts back `SD_LBA`,
 `SD_CHUNK`, `SD_SELECT`, and the buffer at the end.
 
-- `ls` and `get` use the paused program's card as it is: its slot,
-  which BASIC's `DIR` or `LOAD` must have started up. `--slot` of
-  another slot is refused.
+- `ls` and `get` use the paused program's card: its slot, which
+  BASIC's `DIR` or `LOAD` must have started up since the card was put
+  in. After a write of the tool, they start the card up themselves,
+  and leave it to the program as the write did. `--slot` of another
+  slot is refused.
 - `put`, `del`, and `mkdir` take the slot of `--slot`, or the
   program's when it has a card, or else slot 0, or slot 1 when slot 0
   is empty, and start the card up when it is not. After a write, the
@@ -806,14 +808,7 @@ does, and starts the card up. A held core stays held.
 
 `--hold` holds a running or paused core instead, and starts it again
 from reset afterwards, so that `ls` and `get` read any slot, whatever
-the program had; the program is lost. `format` always does so. After a
-write, the card is not started up for the program, so an `ls` right
-after a `put` needs a `DIR` on the board first, or `--hold`:
-
-```
-tools/nicemon.py sd --eth 192.168.1.65 --slot 1 put prog.bas
-tools/nicemon.py sd --eth 192.168.1.65 --slot 1 --hold get PROG.BAS
-```
+the program had; the program is lost. `format` always does so.
 
 ### The speed
 
@@ -880,8 +875,8 @@ leave the FAT damaged, which `fsck.fat` repairs.
 
 With `--read-only`, the server refuses writes, and the core is paused
 instead of held, and goes on at the end, as for `nicemon.py sd ls`. The
-card is then the paused program's, in its slot, which it must have
-started up; `--hold` holds the core all the same, to reach any slot.
+card is then the paused program's, in its slot, as for `ls`;
+`--hold` holds the core all the same, to reach any slot.
 Mount it with `-o ro`.
 
 ### The speed of a mount

@@ -78,6 +78,7 @@ On a running core, put pauses it, and lets it go on (#185): SD_LBA,
 SD_CHUNK, and its slot as they were, and the card not ready, as if
 taken out and put back, also after a second put, which starts the card
 up again, and when the card is in slot 1 while the program has slot 0.
+ls and get after a put start the card up, and leave it not ready.
 put --hold starts it again from reset, which sim/sdhold.nasm shows by
 reading sector 5 again. Last, the ROM of the tests, build/rom_test.bin,
 lists the card with DIR, a line of BASIC is typed, and the tool puts a
@@ -1102,9 +1103,22 @@ def test_write_running(imgs: dict[str, str], tmp: str) -> None:
         check("and leaves it not ready again", select == 0 and
               not csr & SD_READY, f"CSR {csr:08X}, slot {select}")
         r = emu.tool("ls")
-        check("ls refuses the card that the program has not started up "
-              "again", r.returncode == 1 and "does no Init" in
-              r.stderr.decode(), text(r))
+        check("ls after it starts the card up, and lists HOLD2.TXT",
+              r.returncode == 0 and "HOLD2.TXT" in r.stdout.decode(),
+              text(r))
+        r = emu.tool("get", "HOLD2.TXT", "-")
+        with open(HOLD_PROG, "rb") as f:
+            want = f.read()
+        check("get HOLD2.TXT after it", r.returncode == 0 and
+              r.stdout == want, text(r))
+        ctl, lba, chunk, _ = paused_state(emu)
+        csr, select = sd_state(emu)
+        check("the program runs on, with SD_LBA 9, SD_CHUNK 3, and slot 0, "
+              "and the card still not ready",
+              ctl & (HOLD | PAUSE) == 0 and lba == 9 and chunk == 3 and
+              select == 0 and bool(csr & SD_PRESENT) and not csr & SD_READY,
+              f"control {ctl:08X}, LBA {lba}, chunk {chunk}, "
+              f"CSR {csr:08X}, slot {select}")
         r = emu.tool("--hold", "put", HOLD_PROG, "HOLD3.TXT")
         check("put --hold, and the core started again",
               r.returncode == 0 and "started again from reset" in

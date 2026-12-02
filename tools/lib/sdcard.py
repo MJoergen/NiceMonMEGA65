@@ -82,7 +82,12 @@ DEVICES.md §5 for the card of a paused program: it waits for the
 program's command to end, and restores SD_CHUNK, SD_LBA, SD_SELECT,
 and the buffer before the program goes on. SD_ERROR and the error bit
 are the tool's afterwards. ls and get use only the program's slot,
-which must be started up, and do no Init. put, del, and mkdir take the
+which must have a card that is not "changed". When it is not ready
+either, as a write of the tool leaves it, they start it up with Init,
+and select another slot and the program's again at the end, so that
+"ready" is 0 again: the program sees the card as it was. A "changed"
+card they refuse, as an Init clears "changed", which no change of slot
+sets again. put, del, and mkdir take the
 slot of --slot, or the program's when it has a card, or else slot 0,
 or 1 when slot 0 has no card, and do an Init when the card is not
 ready. After they have written, they select another slot and the
@@ -365,12 +370,19 @@ class Card:
                         f"the paused program uses slot {home}, which has "
                         "no card; type dir SLOT on the board first, or give "
                         "--hold, which starts the core again from reset")
-                if not csr & READY or csr & CHANGED:
+                if csr & CHANGED:
                     raise SdError(
                         f"the card in slot {home} is not started up, and "
                         "the tool does no Init while a program is paused "
                         "to read; type dir on the board first, or give "
                         "--hold, which starts the core again from reset")
+                if not csr & READY:
+                    # Not ready, and not changed, as a write of the tool
+                    # leaves it: an Init, and at the end a change of slot
+                    # makes "ready" 0 again, so the program sees the card
+                    # as it was
+                    self.touched = True
+                    self._init()
                 self.last = link.read_word(SD_LAST)
                 return
             # A write: the program's state of the card goes stale anyway,
