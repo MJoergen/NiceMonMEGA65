@@ -10,6 +10,15 @@ READY.
 ? log10(100), Log2(0.5), sin(pi), cos(Pi / 3), atan(-1E300)
 2       -1      1.22464679914735E-16    0.5     -1.5707963267949
 READY.
+? HYPOT(3, 4), hypot(-5, 12), HYPOT(1E300, 1E300), HYPOT(0, 0)
+5       13      1.4142135623731E+300    0
+READY.
+? ATAN2(1, 1) * 4, ATAN2(1, -1), ATAN2(-1, -1), Atan2(-1, 1), ATAN2(0, 0), ATAN2(1, 0)
+3.14159265358979        2.35619449019234        -2.35619449019234       -0.785398163397448      0       1.5707963267949
+READY.
+? ATAN2(HYPOT(3, 4) - 5, -1), HYPOT(2 + 1, 2 * 2) * 2
+3.14159265358979        10
+READY.
 ? 2 ^ 10, -2 ^ 2, (-2) ^ 3, 2 ^ 3 ^ 2, 2 ^ -1, 2 * 3 ^ 2, 4 ^ 0.5, 0 ^ 0
 1024    -4      -8      64      0.5     18      2       1
 READY.
@@ -29,11 +38,13 @@ READY.
 20 B = LOG(2) + LOG2(2) + LOG10(2) - EXP(2) * RND(1) - PI -1 + 2 ^ -A
 30 PRINT TAB(2); SPC(1): IF A THEN 40 ELSE 40
 40 FOR I = 1 TO 2 STEP 1: NEXT
+50 C = HYPOT(A, B) + ATAN2(-B, A)
 LIST
 10 A = SIN(PI / 2) + COS(1) * TAN(1) - ATAN(1) ^ 2 + ASIN(0.5) / ACOS(0.5)
 20 B = LOG(2) + LOG2(2) + LOG10(2) - EXP(2) * RND(1) - PI - 1 + 2 ^ -A
 30 PRINT TAB(2); SPC(1): IF A THEN 40 ELSE 40
 40 FOR I = 1 TO 2 STEP 1: NEXT
+50 C = HYPOT(A, B) + ATAN2(-B, A)
 READY.
 RUN
    
@@ -90,8 +101,26 @@ Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
 PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 READY.
+? HYPOT(1)
+Syntax error
+PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+READY.
+? ATAN2(1, )
+Syntax error
+PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+READY.
+? HYPOT 1, 2
+Syntax error
+PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+READY.
 SIN = 1
 Syntax error; SIN is a keyword
+READY.
+ATAN2 = 1
+Syntax error; ATAN2 is a keyword
 READY.
 LOG10 = 1
 Syntax error; LOG10 is a keyword
@@ -102,24 +131,24 @@ READY.
 halt
 Halted
 Screen:
+|PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
 |PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 |READY.
-|A = PI(1)
-|Syntax error
-|LET V = X           set the variable V, or V$ to a string; LET may be left out
-|READY.
-|? RND
+|? ATAN2(1, )
 |Syntax error
 |PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
 |PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 |READY.
-|? 2 ^
+|? HYPOT 1, 2
 |Syntax error
 |PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
 |PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 |READY.
 |SIN = 1
 |Syntax error; SIN is a keyword
+|READY.
+|ATAN2 = 1
+|Syntax error; ATAN2 is a keyword
 |READY.
 |LOG10 = 1
 |Syntax error; LOG10 is a keyword

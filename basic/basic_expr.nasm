@@ -24,7 +24,8 @@
 ;   K_PUNCT  ( ) , ; : and #, the character in bits 7..0
 ;   K_FN     a function: its FPU command, 0 for PEEK, 0x800000 for RND,
 ;            0x400000 for TI, 0x400001 for RSAMPLE, 0x200000 to 0x200002 for ER, EL, and DS, and
-;            CONST 3 for PI; TI, RSAMPLE, ER, EL, DS, and PI take no argument
+;            CONST 3 for PI; TI, RSAMPLE, ER, EL, DS, and PI take no argument,
+;            and with FN_TWO, HYPOT and ATAN2 take two, Y and X (issue #197)
 ;   K_NOT    NOT, with its FPU command
 ;   K_KW     a statement: its index in KEYWORDS in bits 15..8, and the
 ;            byte after its keyword, its program of ops, in bits 7..0
@@ -183,6 +184,7 @@ PREC_SIGN       .EQU    8               ; the signs take what binds more than * 
 T_POW           .EQU    K_OP*K+9*P+0x4E  ; POW, which binds more than the signs
 T_RND           .EQU    K_FN*K+0x800000
 T_PI            .EQU    K_FN*K+FPU_PI
+FN_TWO          .EQU    0x100000        ; a function of two arguments
 T_TAB           .EQU    K_PRT*K
 T_SPC           .EQU    K_PRT*K+1
 T_PRINT         .EQU    K_KW*K+I_PRINT*0x100
@@ -209,6 +211,7 @@ KW_TOK
                 .DAT    T_TI, T_OFF, T_ER, T_EL, T_ERRS, T_DS, T_DSS, K_SFN*K+9, K_SFN*K+10
                 .DAT    K_SNUM*K+4, K_SNUM*K+5, T_RSAMPLE
                 .DAT    K_SNUM*K+6, K_SNUM*K+7, K_SNUM*K+8, T_DIRS
+                .DAT    K_FN*K+FN_TWO+0x4F, K_FN*K+FN_TWO+0x46
 KW_TOK_END
 
 ; The characters of one-character tokens, each with its token
@@ -999,6 +1002,8 @@ p_fn
                 AND[M]  R0, R1, 0x200000
         ?!Z     JMP     p_er            ; ER and EL, basic_trap.nasm
                 PUSH    R1
+                AND[M]  R0, R1, FN_TWO
+        ?!Z     JMP     p_two
                 CALL    paren
                 POP     R1
                 CMP     R1, T_RND
@@ -1008,6 +1013,22 @@ p_fn
         ?!Z     RET
                 CALL    x_word          ; PEEK
                 MOVE    @FPU_X_W, @R1
+                RET
+
+; p_two: HYPOT(Y, X) and ATAN2(Y, X), with the token on the stack: Y
+; and X pushed, and the FPU's command on both
+p_two
+                CMP     @R8++, T_LPAR
+        ?!Z     JMP     err_syntax
+                CLR     R9
+                CALL    expr
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CLR     R9
+                CALL    expr
+                CALL    rpar
+                POP     R1
+                AND     @FPU_CMD, R1, 0xFFFF
                 RET
 
 ; rnd: RND(X), with X on the FPU's stack. X < 0 seeds the generator with

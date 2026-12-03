@@ -237,7 +237,11 @@ exact.
   FPU's: `SIN(X)`, `COS(X)`, and `TAN(X)` of `X` in radians;
   `ASIN(X)` and `ACOS(X)` of `X`
   from -1 to 1, and `ATAN(X)`; `LOG(X)`, the natural logarithm, and
-  `LOG2(X)` and `LOG10(X)`; and `EXP(X)`, e to the power `X`. Each is
+  `LOG2(X)` and `LOG10(X)`; `EXP(X)`, e to the power `X`;
+  `HYPOT(Y, X)`, the square root of `Y * Y + X * X`, which does not
+  overflow on the way; and `ATAN2(Y, X)`, the angle of the point
+  (`X`, `Y`) from -π to π, as in C, so `ATAN2(1, -1)` is 3π/4 and
+  `ATAN2(0, 0)` is 0. Both take `Y` first. Each is
   within 1 unit of the last place of the double, and gives the same
   bits on the board as in `niceemu`. `PI` is π, with no parentheses.
 - **`RND(X)`** is a random number from 0 to below 1, with 32 random
@@ -1358,8 +1362,8 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2659 | 1846 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1553 | 39 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2662 | 1849 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1574 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1830 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1353 | 296 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, and `URL$` | 1623 | 222 |
@@ -1377,5 +1381,5 @@ table, and `make romsize` writes it again.
 | `mon.nasm` | The stubs of the entries | 48 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 16871 | 2712 |
+| In all | | 16895 | 2715 |
 <!-- /romsize basic -->

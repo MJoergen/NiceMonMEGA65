@@ -32,9 +32,17 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   V3.2 on, and a core of V3.2 passes over the files of V2.4 to V3.1
   and runs its own BASIC. `MON_HIDE_BASIC` now gives a program 22K
   words of RAM under the ROM, at `0x2800`–`0x7FFF`.
+- `HYPOT` and `ATAN2` are new keywords of BASIC
+  ([#197](https://github.com/MJoergen/NiceMonMEGA65/issues/197)), so a
+  saved program with a variable of one of these names gets a `Syntax
+  error`.
 
 **Changes.**
 
+- BASIC has `HYPOT(Y, X)`, the square root of `Y * Y + X * X`, and
+  `ATAN2(Y, X)`, the angle of the point (`X`, `Y`) from -π to π, as
+  C's `hypot` and `atan2`, each one command of the FPU
+  ([#197](https://github.com/MJoergen/NiceMonMEGA65/issues/197)).
 - `HELP` and the lines of `HELP` after a `Syntax error` show the
   line that explains `S`, a card's slot, at column 20, under the texts
   of the lines above it.

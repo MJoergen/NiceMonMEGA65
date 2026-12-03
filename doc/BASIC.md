@@ -325,7 +325,8 @@ a double, IEEE 754 binary64, on the FPU ([The FPU](#the-fpu)).
 - `ABS`, `SGN`, `INT`, and `SQR` are the FPU's arithmetic, and `INT`
   rounds down. `SIN`, `COS`, `TAN`, `ASIN`, `ACOS`, `ATAN`, `LOG`,
   `LOG2`, `LOG10`, `EXP`, and `^` are its functions, each one
-  command, and `PI` is its constant. `LOG` is the natural logarithm,
+  command, and so are `HYPOT(Y, X)` and `ATAN2(Y, X)` (#197), which
+  take Y first, as C and the FPU do, and `PI` is its constant. `LOG` is the natural logarithm,
   as in V2. `^` multiplies when the exponent is whole, so `10^2` is
   100 and `(-2)^3` is -8, and groups to the left, so `2^3^2` is 64,
   as in V2, BBC BASIC, and ECMA-55.

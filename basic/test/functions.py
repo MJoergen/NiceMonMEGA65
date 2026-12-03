@@ -14,7 +14,9 @@ PEEK. The cases (issue #117, stage 6), from a fixed seed:
   any size; ASIN and ACOS from -1 to 1; LOG, LOG2, and LOG10 of X from
   1E-300 to 1E300, and next to 1; EXP from -745 to 709; X ^ Y of a
   positive X, of a negative X to a whole Y, and whole powers, which are
-  exact. Each must be within 1 ulp of Python's, as nice_cpu's
+  exact; HYPOT(Y, X) and ATAN2(Y, X) (issue #197) in each quadrant,
+  at the zeros of either sign, and with exponents of either sign up to
+  300. Each must be within 1 ulp of Python's, as nice_cpu's
   DEVICES.md 11.3 bounds each function by 1 ulp of the exact value, and
   Python's math, the C library's, is within half an ulp of it but for
   rare arguments.
@@ -69,6 +71,10 @@ def fn_case(name: str, f: Callable[[float], float], x: float) -> Case:
 
 def pow_case(x: float, y: float, ulps: int = 1) -> Case:
     return (poke(0x8000, x) + poke(0x8004, y) + "A=X^Y:" + show(), bits(x ** y), ulps)
+
+
+def two_case(name: str, f: Callable[[float, float], float], y: float, x: float) -> Case:
+    return (poke(0x8004, y) + poke(0x8000, x) + f"A={name}(Y,X):" + show(), bits(f(y, x)), 1)
 
 
 def xorshift(w: int) -> int:
@@ -133,6 +139,15 @@ def cases() -> List[Case]:
         out.append(pow_case(-r.uniform(0.5, 20), float(r.randint(-60, 60))))
     for x, y in ((3.0, 4.0), (10.0, 22.0), (2.0, -1074.0), (-2.0, 3.0), (7.0, 0.0)):
         out.append(pow_case(x, y, 0))
+    for name, g in (("HYPOT", math.hypot), ("ATAN2", math.atan2)):
+        for _ in range(30):
+            y = r.choice((1.0, -1.0)) * log_uniform(r, 1e-300, 1e300)
+            x = r.choice((1.0, -1.0)) * log_uniform(r, 1e-300, 1e300)
+            out.append(two_case(name, g, y, x))
+            out.append(two_case(name, g, r.uniform(-10, 10), r.uniform(-10, 10)))
+        for y in (0.0, -0.0, 1.0, -1.0):
+            for x in (0.0, -0.0, 1.0, -1.0):
+                out.append(two_case(name, g, y, x))
     return out
 
 
