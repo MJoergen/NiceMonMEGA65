@@ -168,6 +168,8 @@ Checks, in this order:
     - BASIC's sprites (#192): MOVSPR, SPRITE N, ON, and SPRITE OFF write
       the sprites' words and bit 8 of the mode word on the MEGA65, and
       give No sprites on the Nexys4DDR
+    - BASIC's CHAR (#196) writes two characters in yellow on blue, which
+      SCRCHR and SCRCOL read back from the screen's words
     - BASIC's ON FRAME GOSUB (#193): a program's handler, which counts,
       is called once for each frame of the board's display, about 30 in
       half a second, while the program waits on FRAME, and while it
@@ -2746,6 +2748,21 @@ def test_basic_sprites(link: Link, board: str) -> None:
               rows[:1] == ["No sprites"], repr(said))
 
 
+# Two characters at column 70 of row 20, yellow on blue, read back (#196)
+CHAR_LINE = ('CHAR 70, 20, "HW", 7, 6: PRINT "CHAR "; SCRCHR(70, 20); " "; '
+             'SCRCHR(71, 20); " "; HEX$(SCRCOL(71, 20))')
+
+
+def test_basic_char(link: Link) -> None:
+    """BASIC's CHAR, SCRCHR, and SCRCOL (#196), with BASIC at READY.:
+    CHAR_LINE prints the codes of H and W and the colors of yellow on
+    blue, as the screen's words hold them."""
+    said = basic_says(link, CHAR_LINE, 5.0)
+    rows = [r for r in said.split("\r\n") if r]
+    check("BASIC's CHAR writes the screen's words, which SCRCHR and SCRCOL read",
+          rows[:1] == ["CHAR 72 87 0000FFF0"], repr(said))
+
+
 # A program whose handler counts the frames for 30 frames of FRAME, and
 # then for a SLEEP of 0.5 seconds, each with its time in 10 ms (#193)
 FRAME_PROGRAM = [
@@ -3748,6 +3765,7 @@ def main() -> None:
                 test_basic_sound(link, board)
                 test_basic_sprites(link, board)
                 test_basic_frame(link)
+                test_basic_char(link)
             finally:
                 link.close()
             serial = ["--port", args.port, "--baud", str(args.baud)]

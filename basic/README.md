@@ -838,10 +838,14 @@ names are those of BASIC 65, the MEGA65's own BASIC.
 | `CURSOR ON`, `CURSOR OFF` | Shows the cursor, or hides it. |
 | `CURSOR C, R [, S]` | Moves the cursor to column `C` and row `R`, both from 0, so that the next `PRINT` prints there. `CURSOR ON, C, R` and `CURSOR OFF, C, R` show or hide it too. A column past 79 is 79, and a row past 31 is 31. `S` is the cursor's style: 0 solid, 1 blinking, and 2 and 3 the same, but small. |
 | `RCURSOR C, R` | Sets the variables `C` and `R` to the cursor's column and row. |
+| `CHAR C, R, A$ [, F [, B]]` | Writes `A$` at column `C` and row `R`, in the foreground color `F` and the background `B`, each 0 to 15, by default those of `FOREGROUND` and `BACKGROUND`. The cursor stays where it is, and the screen does not scroll. Only the characters that land in columns 0 to 79 of a row 0 to 31 are written, so `C` and `R` may be off the screen. A control character, such as `CHR$(13)`, is written as its picture. |
+| `SCRCHR(C, R)` | The code of the character at column `C` and row `R`. |
+| `SCRCOL(C, R)` | Its colors: the background's red, green, and blue times 4096, plus the foreground's, so that `HEX$` shows `0000FFF0` for yellow on blue. |
 | `SLEEP S` | Waits `S` seconds, such as `SLEEP 0.5`. CTRL-C stops it, and `CONT` goes on after it. `ON FRAME`'s handler runs while it waits (Once a frame below). |
 
 A color's number, or the number past 15 of a part, or a negative
-column or row, is an `Illegal quantity`. The colors stay after a
+column or row of `CURSOR`, is an `Illegal quantity`, and so is a
+column or row off the screen of `SCRCHR` and `SCRCOL`. The colors stay after a
 program ends, and `CLS` clears the screen in them. `READY.` shows the
 cursor again, blinking, as a program may have hidden it.
 
@@ -869,7 +873,16 @@ itself with it:
 30 PRINT (TI - T) / 1000; " ms"
 ```
 
-`TI` and `OFF` are keywords, so they are no names of variables.
+`CHAR` suits a game that draws a score or the blocks of a court at
+fixed places, with no `CURSOR OFF` and no `;` at the end of a `PRINT`:
+
+```
+10 CLS: FOR X = 0 TO 79: CHAR X, 0, CHR$(0x88), 6: CHAR X, 27, CHR$(0x88), 6: NEXT
+20 FOR S = 0 TO 99: CHAR 35, 1, "SCORE " + STR$(S), 7: SLEEP 0.05: NEXT
+```
+
+`TI`, `OFF`, `CHAR`, `SCRCHR`, and `SCRCOL` are keywords, so they are
+no names of variables.
 `TIME$` is the time of day (Strings above).
 
 ### The keys held down
@@ -1435,6 +1448,7 @@ the default. It runs these steps in order:
 | `snd_none` | The ROM alone, with `--no-sound` | The error `No sound` of `OPM`, `SOUND`, `VOL`, and `ENVELOPE`, typed and trapped. |
 | `int` | The ROM alone, with `test/int.bas` typed | The names with `%`: a value cut toward zero, the largest and smallest word, and a value past them; `%` in a function's and a procedure's name; arrays with `%` of one and two dimensions, and their errors; `INPUT`, with a value past a word and a subscript outside, `GET`, `FOR`, `RCURSOR`, `READ`, `LOCAL`, and the parameters into them; `A`, `A%`, and `A$` side by side, `LIST`, and the layout of an array with `%` in memory. |
 | `spr` | The ROM alone, with `test/spr.bas` typed | `MOVSPR`, `SPRITE`, `SPRCOLOR`, `SPRDEF`, and `SPRITE OFF`, each read back from the words of the block for video and the mode word; their errors, which leave the words as they were; and a program whose `END` leaves its sprite shown. |
+| `char` | The ROM, with `test/char.bas` typed | `CHAR` with `CHR$(0)` and `CHR$(13)`, the cursor left where it was, its colors, the columns and rows off the screen, and the last row, which does not scroll; `SCRCHR` and `SCRCOL`; their errors and `LIST`. |
 | `kw` | The ROM alone, with `test/kw.bas` typed | A keyword where a variable's name goes, named in its `Syntax error`, at the start of a statement, in a direct line and in a program, and in `FOR`, `NEXT`'s list, `READ`, `INPUT`, `DIM`, `GET`, `LET`, `RCURSOR`, a `DEF`'s parameters, and `LOCAL`; a number, a `+`, and an item of `DATA` that does not fit, which name none; and one trapped, as error 11. |
 | `arr` | The ROM alone, with `test/arr.bas` typed | `DIM`, the elements, their errors, `LET`, `INPUT`, and `GET` of an element, `INPUT` of an element outside, `CLR` and an edit with arrays, `HIMEM` read and set, too low and too high, and below the arrays, which its `CLR` frees, the layout of an array in memory, and `LOAD` below and above `HIMEM`, in a line and in a program. |
 | `load` | The ROM, with 128K words of RAM, as on the MEGA65 | `LOAD` with the monitor's `build/hello.bin` pasted: CR LF and LF line ends, tabs, blank lines, skipped lines, a line too long, blanks after a line's 76 characters, a DEL that takes back the key after them, an address given twice, and CTRL-C. Then `SYS 0x8000` runs it. |
@@ -1486,8 +1500,8 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2837 | 2011 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1599 | 39 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2883 | 2054 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1603 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1916 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1353 | 296 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, and `URL$` | 1623 | 222 |
@@ -1496,7 +1510,7 @@ table, and `make romsize` writes it again.
 | `basic_edit.nasm` | The screen editor | 848 | 0 |
 | `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1152 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 973 | 45 |
-| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `USR`, and the sprites | 552 | 8 |
+| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 652 | 8 |
 | `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 555 | 20 |
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 2064 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `DCLOSE`, `PRINT#`, `LINE INPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 579 | 19 |
@@ -1505,5 +1519,5 @@ table, and `make romsize` writes it again.
 | `mon.nasm` | The stubs of the entries | 48 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 17452 | 2880 |
+| In all | | 17602 | 2923 |
 <!-- /romsize basic -->

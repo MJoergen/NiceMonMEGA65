@@ -27,7 +27,9 @@
 ;            CONST 3 for PI; TI, RSAMPLE, ER, EL, DS, and PI take no argument,
 ;            and with FN_TWO, HYPOT and ATAN2 take two, Y and X (issue #197);
 ;            0x10000 for KEY (issue #191), which takes one, as PEEK;
-;            0x400002 for FRAME (issue #193), which takes none
+;            0x400002 for FRAME (issue #193), which takes none; with FN_TWO
+;            and no FPU command, 0x10000 for SCRCHR and 0x20000 for SCRCOL
+;            (issue #196)
 ;   K_NOT    NOT, with its FPU command
 ;   K_KW     a statement: its index in KEYWORDS in bits 15..8, and the
 ;            byte after its keyword, its program of ops, in bits 7..0
@@ -188,6 +190,8 @@ T_RND           .EQU    K_FN*K+0x800000
 T_PI            .EQU    K_FN*K+FPU_PI
 T_KEY           .EQU    K_FN*K+0x10000
 T_FRAME         .EQU    K_FN*K+0x400002
+T_SCRCHR        .EQU    K_FN*K+FN_TWO+0x10000
+T_SCRCOL        .EQU    K_FN*K+FN_TWO+0x20000
 FN_TWO          .EQU    0x100000        ; a function of two arguments
 T_TAB           .EQU    K_PRT*K
 T_SPC           .EQU    K_PRT*K+1
@@ -215,7 +219,7 @@ KW_TOK
                 .DAT    T_TI, T_OFF, T_ER, T_EL, T_ERRS, T_DS, T_DSS, K_SFN*K+9, K_SFN*K+10
                 .DAT    K_SNUM*K+4, K_SNUM*K+5, T_RSAMPLE
                 .DAT    K_SNUM*K+6, K_SNUM*K+7, K_SNUM*K+8, T_DIRS
-                .DAT    K_FN*K+FN_TWO+0x4F, K_FN*K+FN_TWO+0x46, T_KEY, T_FRAME
+                .DAT    K_FN*K+FN_TWO+0x4F, K_FN*K+FN_TWO+0x46, T_KEY, T_FRAME, T_SCRCHR, T_SCRCOL
 KW_TOK_END
 
 ; The characters of one-character tokens, each with its token
@@ -1041,7 +1045,8 @@ p_key
                 RET
 
 ; p_two: HYPOT(Y, X) and ATAN2(Y, X), with the token on the stack: Y
-; and X pushed, and the FPU's command on both
+; and X pushed, and the FPU's command on both; or SCRCHR(C, R) and
+; SCRCOL(C, R), whose token has no command
 p_two
                 CMP     @R8++, T_LPAR
         ?!Z     JMP     err_syntax
@@ -1053,7 +1058,9 @@ p_two
                 CALL    expr
                 CALL    rpar
                 POP     R1
-                AND     @FPU_CMD, R1, 0xFFFF
+                AND[M]  R2, R1, 0xFFFF
+        ?Z      JMP     p_scr           ; SCRCHR and SCRCOL, basic_mach.nasm
+                MOVE    @FPU_CMD, R2
                 RET
 
 ; rnd: RND(X), with X on the FPU's stack. X < 0 seeds the generator with

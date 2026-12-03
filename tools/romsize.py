@@ -57,7 +57,7 @@ ROM_PARTS = {
     "basic_str.nasm": "The strings: the heap, its sweep, the functions of strings, `DATA`, "
                       "`READ`, and `TIME$`",
     "basic_struct.nasm": "The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF`",
-    "basic_mach.nasm": "The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `USR`, and the sprites",
+    "basic_mach.nasm": "The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites",
     "basic_trap.nasm": "The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$`",
     "basic_snd.nasm": (
         "The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, "

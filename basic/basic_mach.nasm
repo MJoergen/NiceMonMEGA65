@@ -1,5 +1,5 @@
 ; BASIC's machine (stage 10, issue #121, doc/BASIC.md, "The machine"):
-; TI, SLEEP, FOREGROUND, BACKGROUND, CURSOR, and RCURSOR, through the
+; TI, SLEEP, FOREGROUND, BACKGROUND, CURSOR, RCURSOR, and CHAR, through the
 ; microsecond counter, the screen's registers, and the entries scr_color,
 ; scr_moveto, and scr_getxy.
 ;
@@ -19,6 +19,9 @@
 ; and the background in bits 31..20, each of 4 bits of red, green, and
 ; blue. A color's number of 0 to 15 is one of BASIC 65's 16, PALETTE, and
 ; three numbers of 0 to 15 are the red, the green, and the blue.
+;
+; CHAR writes the screen's words itself, past scr_moveto and putc, and
+; SCRCHR and SCRCOL read them (issue #196).
 ;
 ; The cursor's style is bit 5 of SCR_CTL, which blinks it, and bit 4,
 ; which makes it small. main shows it again, blinking, at each READY.
@@ -175,6 +178,100 @@ color_part
 PALETTE
                 .DAT    0x000, 0xFFF, 0xF00, 0x0FF, 0xF0F, 0x0F0, 0x00F, 0xFF0
                 .DAT    0xF60, 0xA40, 0xF77, 0x555, 0x888, 0x9F9, 0x99F, 0xBBB
+
+; CHAR C, R, A$ [, F [, B]]: the characters of A$ written to the
+; screen's words from column C of row R on, in the foreground F and the
+; background B, colors 0 to 15, by default those of scr_color (issue
+; #196). The cursor stays, and nothing scrolls: only the characters in
+; columns 0 to 79 of a row 0 to 31 are written, so C and R may be off
+; the screen. A control character is written as its glyph, and CHR$(0)
+; too. R10 is the color, bits 31..8 of a screen word.
+st_char
+                CALL    eval_word       ; C
+                PUSH    R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    eval_word       ; R
+                PUSH    R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    sexpr           ; A$
+                CLR     R1
+                CALL    SCR_COLOR       ; the color now, which scr_color
+                MOVE    R10, R1         ; changes only in R1 and R2
+                CALL    SCR_COLOR
+                CMP     @R8, T_COMMA
+        ?!Z     JMP     ch_write
+                MOVE    R8++, R8
+                CALL    ch_color        ; F
+                AND     R10, R10, 0xFFF000FF
+                SHL     R1, R1, 8
+                OR      R10, R10, R1
+                CMP     @R8, T_COMMA
+        ?!Z     JMP     ch_write
+                MOVE    R8++, R8
+                CALL    ch_color        ; B
+                AND     R10, R10, 0x000FFFFF
+                SHL     R1, R1, 20
+                OR      R10, R10, R1
+ch_write
+                CALL    stmt_end
+                AND     R10, R10, 0xFFFFFF00
+                POP     R4              ; R
+                POP     R5              ; C
+                CALL    s_top           ; R1 the characters, R2 their count
+                CALL    s_drop
+                CMP     R4, ROWS
+        ?!C     RET                     ; off the screen
+                SHL     R3, R4, 6       ; 80 R
+                SHL     R4, R4, 4
+                ADD     R4, R4, R3
+                ADD     R4, R4, SCREEN
+:
+                SUB[M]  R2, R2, 1
+        ?N      RET
+                CMP     R5, 80
+        ?C      AND     R3, @R1, 0xFF   ; a column on the screen
+        ?C      ADD     R6, R4, R5
+        ?C      OR      @R6, R10, R3
+                MOVE    R1++, R1
+                ADD     R5, R5, 1
+                JMP     :-
+
+; ch_color: R1 the color 0 to 15 at R8, as a screen word's 12 bits, else
+; an Illegal quantity. Uses R1-R7 and R9.
+ch_color
+                CALL    eval_word
+                CMP     R1, 16
+        ?!C     JMP     err_quant
+                MOVE    R1, @PALETTE[R1]
+                RET
+
+; p_scr: SCRCHR(C, R) and SCRCOL(C, R), with C and R on the FPU's stack
+; and R1 the token: the character of the screen's word at column C of
+; row R, or its colors, bits 31..8, the background's red, green, and
+; blue times 4096 plus the foreground's. Off the screen is an Illegal
+; quantity.
+p_scr
+                PUSH    R1
+                CALL    x_word          ; R
+                MOVE    R3, R1
+                CALL    x_word          ; C
+                POP     R2
+                CMP     R1, 80
+        ?!C     JMP     err_quant
+                CMP     R3, ROWS
+        ?!C     JMP     err_quant
+                SHL     R4, R3, 6       ; 80 R
+                SHL     R3, R3, 4
+                ADD     R3, R3, R4
+                ADD     R3, R3, R1
+                MOVE    R1, @SCREEN[R3]
+                CMP     R2, T_SCRCOL
+        ?!Z     AND     R1, R1, 0xFF
+        ?Z      SHR     R1, R1, 8
+                MOVE    @FPU_X_W, R1
+                RET
 
 ; CURSOR ON, CURSOR OFF, and CURSOR [ON, | OFF,] C, R [, S]: the cursor
 ; shown or not, and at column C and row R, with the style S: 0 solid, 1

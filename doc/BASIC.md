@@ -759,6 +759,22 @@ BASIC uses the FPU's.
   makes it sleep, so a program with a handler runs slowly there
   (nice_cpu#236). It is one new keyword, in 191 words with its help
   (measured 2026-12-03).
+- **`CHAR C, R, A$ [, F [, B]]`** (#196, decided on 2026-12-03) writes
+  `A$` to the screen's words at column `C` of row `R`, for a game's
+  score and the blocks of its court, with no cursor to hide and no
+  scroll to avoid. The name is BASIC 65's, whose `CHAR` draws on a
+  bitmap. `F` and `B` are the 16 colors only, as R, G, B for each of
+  two optional colors would read badly; `FOREGROUND R, G, B` and no
+  `F` give any other. It clips: only the characters in columns 0 to 79
+  of a row 0 to 31 are written, so a text may slide in from a side. It
+  takes its string from the strings' stack, so `CHR$(0)` is written
+  too, and every code as its glyph. `SCRCHR(C, R)` gives a cell's
+  code and `SCRCOL(C, R)` its colors, bits 31..8 of its word, the
+  background's 12 bits times 4096 plus the foreground's, as the word
+  keeps no palette number; both are an `Illegal quantity` off the
+  screen. They are tokens of the functions of two arguments, `FN_TWO`
+  with no FPU command. Three new keywords, in 150 words with their
+  help (measured 2026-12-03).
 
 ### Sound
 
@@ -1812,8 +1828,9 @@ Each has an issue, under #54.
     [The machine](#the-machine), in 438 words (measured 2026-11-21).
     The display offset has no statement. `KEY(N)`, #191, followed in
     V3.2, in `basic/basic_expr.nasm`, the sprites' statements,
-    #192, in `basic/basic_mach.nasm`, and `ON FRAME`, #193, in
-    `basic/basic_prog.nasm`.
+    #192, in `basic/basic_mach.nasm`, `ON FRAME`, #193, in
+    `basic/basic_prog.nasm`, and `CHAR`, `SCRCHR`, and `SCRCOL`,
+    #196, in `basic/basic_mach.nasm`.
 11. Later, in no order: statements for the network, after #111,
     the first of which, `HTTP$` and `URL$`, #170, are written in
     V2.6, as [HTTP](#http) has them; the indent and the colors of

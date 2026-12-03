@@ -77,10 +77,16 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ([#191](https://github.com/MJoergen/NiceMonMEGA65/issues/191)), or
   `SPRITE`, `MOVSPR`, `SPRCOLOR`, or `SPRDEF`
   ([#192](https://github.com/MJoergen/NiceMonMEGA65/issues/192)), or
-  `FRAME` ([#193](https://github.com/MJoergen/NiceMonMEGA65/issues/193)).
+  `FRAME` ([#193](https://github.com/MJoergen/NiceMonMEGA65/issues/193)),
+  or `CHAR`, `SCRCHR`, or `SCRCOL`
+  ([#196](https://github.com/MJoergen/NiceMonMEGA65/issues/196)).
 
 **Changes.**
 
+- BASIC has `CHAR C, R, A$ [, F [, B]]`, which writes text at a place
+  in colors 0 to 15 without moving the cursor or scrolling, and
+  `SCRCHR(C, R)` and `SCRCOL(C, R)`, which read a cell's character and
+  colors ([#196](https://github.com/MJoergen/NiceMonMEGA65/issues/196)).
 - BASIC has `ON FRAME GOSUB N`, which calls line `N` once a frame,
   before a statement or during `SLEEP`, `ON FRAME OFF`, and `FRAME`,
   the frame counter

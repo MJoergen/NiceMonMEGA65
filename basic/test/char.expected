@@ -1,0 +1,96 @@
+NiceMon V9.9, BASIC V9.9
+HELP lists the statements
+READY.
+CLS
+READY.
+CURSOR 5, 3: RCURSOR X, Y: CHAR 10, 2, "HI" + CHR$(0) + CHR$(13): RCURSOR X2, Y2: PRINT X = X2, Y = Y2
+-1 -1
+READY.
+PRINT SCRCHR(10, 2), SCRCHR(11, 2), SCRCHR(12, 2), SCRCHR(13, 2), HEX$(SCRCOL(10, 2))
+72      73      0       13      00000FFF
+READY.
+CHAR 78, 4, "ABCD", 7, 6: PRINT SCRCHR(78, 4), SCRCHR(79, 4), SCRCHR(0, 5), HEX$(SCRCOL(79, 4))
+65      66      80      0000FFF0
+READY.
+CHAR -2, 6, "ABCD", 2: PRINT SCRCHR(0, 6), SCRCHR(1, 6), HEX$(SCRCOL(0, 6))
+67      68      00000F00
+READY.
+CHAR 0, 32, "X": CHAR 0, -1, "X": CHAR 100, 0, "X"
+READY.
+FOREGROUND 15, 8, 0: BACKGROUND 0, 0, 1: CHAR 20, 7, "Q": PRINT HEX$(SCRCOL(20, 7)): FOREGROUND 1: BACKGROUND 0
+00001F80
+READY.
+CHAR 30, 31, "BOTTOM": PRINT SCRCHR(30, 31)
+66
+READY.
+RCURSOR X, Y: CHAR 75, 31, "0123456789": RCURSOR X2, Y2: PRINT X = X2, Y = Y2, SCRCHR(79, 31), SCRCHR(0, 0)
+-1      -1      52      82
+READY.
+? SCRCHR(80, 0)
+Illegal quantity
+READY.
+? SCRCOL(0, 32)
+Illegal quantity
+READY.
+? SCRCHR(-1, 0)
+Illegal quantity
+READY.
+CHAR 1, 1, "A", 16
+Illegal quantity
+READY.
+CHAR 1, 1, "A", 1, -1
+Illegal quantity
+READY.
+CHAR 1, 1, 5
+Type mismatch
+READY.
+CHAR 1, 1
+Syntax error
+CHAR C, R, A$ [, F [, B]]  A$ at column C, row R, in colors 0 to 15; no cursor
+READY.
+CHAR "A", 1, "B"
+Type mismatch
+READY.
+SCRCHR = 1
+Syntax error; SCRCHR is a keyword
+READY.
+10 CHAR 1, 2, "A$", 3, 4: X = SCRCHR(1, 2) + SCRCOL(1, 2)
+LIST
+10 CHAR 1, 2, "A$", 3, 4: X = SCRCHR(1, 2) + SCRCOL(1, 2)
+READY.
+HALT
+Halted
+Screen:
+|? SCRCOL(0, 32)
+|Illegal quantity
+|READY.
+|? SCRCHR(-1, 0)
+|Illegal quantity
+|READY.
+|CHAR 1, 1, "A", 16
+|Illegal quantity
+|READY.
+|CHAR 1, 1, "A", 1, -1
+|Illegal quantity
+|READY.
+|CHAR 1, 1, 5
+|Type mismatch
+|READY.
+|CHAR 1, 1
+|Syntax error
+|CHAR C, R, A$ [, F [, B]]  A$ at column C, row R, in colors 0 to 15; no cursor
+|READY.
+|CHAR "A", 1, "B"
+|Type mismatch
+|READY.
+|SCRCHR = 1
+|Syntax error; SCRCHR is a keyword
+|READY.
+|10 CHAR 1, 2, "A$", 3, 4: X = SCRCHR(1, 2) + SCRCOL(1, 2)
+|LIST
+|10 CHAR 1, 2, "A$", 3, 4: X = SCRCHR(1, 2) + SCRCOL(1, 2)
+|READY.
+|HALT
+|Halted
+U at the halt 000000
+exit 0
