@@ -81,6 +81,7 @@ SRC += ../../src/video/font_pkg.vhd
 SRC += ../../src/video/pix.vhd
 SRC += ../../src/video/scr_ram.vhd
 SRC += ../../src/video/font_ram.vhd
+SRC += ../../src/video/pal_ram.vhd
 SRC += ../../src/video/font_rom.vhd
 SRC += ../../src/video/font.vhd
 SRC += ../../src/video/text.vhd

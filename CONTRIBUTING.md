@@ -1003,7 +1003,7 @@ bitstream has one. Then it hides the ROM and uses the link:
   128K words on the MEGA65 and 64K on the Nexys4DDR, and the top word of
   the RAM, sets each baud rate at `0xFFFFFF9F` and reads the link back
   at it, and returns to `--baud`, reads back what `sim/emu.nasm` leaves after its
-  halt, with the instruction and event counters as `niceemu` counts them, and checks that the cycle counter stops at the halt, and that `0xFFFFFF10` and `0xFFFFFF11` are memory, as in niceemu.
+  halt, with the instruction and event counters as `niceemu` counts them, and checks that the cycle counter stops at the halt, that the frame counter at `0xFFFFFF10` counts about 60 a second and drops a write, and that `0xFFFFFF11` is memory, as in niceemu.
   It sets the clock of the time of day to the host's time, and checks
   that it is set, and counts as the host's clock does over a start,
   which keeps it.
@@ -1012,8 +1012,10 @@ bitstream has one. Then it hides the ROM and uses the link:
   `sim/bytewin.nasm`, whose registers, words, and steps must be
   `niceemu`'s.
 - It writes and reads the screen's registers, and checks the mode word
-  at `0xFFFFFF87`, which keeps 1 on the MEGA65 and 0 on the Nexys4DDR,
-  and is 0 after a clear and for any other mode. It checks the fonts: the
+  at `0xFFFFFF87`, which keeps 1 and 2 on the MEGA65 and 0 on the
+  Nexys4DDR, and is 0 after a clear and for any other mode. On the
+  MEGA65 the palette at `0xFFFD2000` keeps bits 23..0, the other words
+  of its block read 0, and a clear makes the palette 0. It checks the fonts: the
   character ROM holds Spleen's `A`, has the blocks, as row 0 of `0x80`
   reads `0xFFFF`, and drops a write, the font RAM keeps
   bits 15..0 of a glyph's words, the font base is kept, and a clear

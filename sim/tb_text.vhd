@@ -32,8 +32,13 @@
 -- wrap at the end of the screen, and checks the whole fourth frame:
 -- 160x128 pixels of 8x8, each the background of its word, no cursor, and
 -- the strip over the top 4 rows. p_write fills the words from 2608 to the end of the screen
--- for it. It stops
--- there, for each frame takes about half a minute to simulate.
+-- for it. Last it selects the bitmap mode of §1.12 (issue #189), with the
+-- display offset at 20000 and the strip at the top, and checks the whole
+-- fifth frame: 320x256 pixels of 4x4, four to a word, each the color of
+-- the palette at its byte. p_write also fills the palette through the
+-- bus's port, which keeps 24 bits, and reads two words back. frame_o
+-- toggles once in each frame. It stops there, for each frame takes about
+-- half a minute to simulate.
 
 library ieee;
    use ieee.std_logic_1164.all;
@@ -58,6 +63,7 @@ architecture simulation of tb_text is
 
    type t_scr is array (0 to 2 ** C_SCR_BITS - 1) of std_logic_vector(31 downto 0);
    type t_ovl is array (0 to 4095) of std_logic_vector(31 downto 0);
+   type t_pal is array (0 to 255) of std_logic_vector(23 downto 0);
 
    signal clk     : std_logic := '1';
    signal vga_clk : std_logic := '1';
@@ -75,13 +81,20 @@ architecture simulation of tb_text is
    signal cur_mode : std_logic_vector(2 downto 0) := (others => '0');
    signal offs     : std_logic_vector(C_SCR_BITS - 1 downto 0) := (others => '0');
    signal fnt_ram  : std_logic := '0';
-   signal chunky   : std_logic := '0';
+   signal mode     : std_logic_vector(1 downto 0) := "00";
 
    signal fnt_we    : std_logic := '0';
    signal fnt_addr  : std_logic_vector(13 downto 0) := (others => '0');
    signal fnt_wdata : std_logic_vector(15 downto 0) := (others => '0');
    signal fnt_rdata : std_logic_vector(15 downto 0);
    signal fnt_model : t_font := (others => (others => '0'));
+
+   signal pal_we    : std_logic := '0';
+   signal pal_addr  : std_logic_vector(7 downto 0)  := (others => '0');
+   signal pal_wdata : std_logic_vector(23 downto 0) := (others => '0');
+   signal pal_rdata : std_logic_vector(23 downto 0);
+   signal pal_model : t_pal := (others => (others => '0'));
+   signal frame     : std_logic;
 
    signal ovl_we    : std_logic := '0';
    signal ovl_addr  : std_logic_vector(11 downto 0);
@@ -103,10 +116,12 @@ architecture simulation of tb_text is
    -- cursor at (cx, cy), and with the strip and the page of the overlay
    -- shown when shown and paged are true, the strip at the top when at_top
    -- is true, and the program's rows in the font RAM fnt when ram is true,
-   -- or in the chunky mode when chunk is true
+   -- or in the chunky mode when chunk is true, or in the bitmap mode with
+   -- the palette pal when bmp is true
    function expected(scr    : t_scr;
                      ovl    : t_ovl;
                      fnt    : t_font;
+                     pal    : t_pal;
                      ram    : boolean;
                      x, y   : natural;
                      disp   : natural;
@@ -115,7 +130,8 @@ architecture simulation of tb_text is
                      shown  : boolean;
                      paged  : boolean;
                      at_top : boolean;
-                     chunk  : boolean) return std_logic_vector is
+                     chunk  : boolean;
+                     bmp    : boolean) return std_logic_vector is
       -- The program's 32 rows, which fill the lines
       constant C_Y0  : natural := (C_MODE.v_visible - 32 * 32) / 2;
       constant C_X0  : natural := (C_MODE.h_visible - 1280) / 2;
@@ -128,6 +144,7 @@ architecture simulation of tb_text is
       variable fg    : std_logic_vector(11 downto 0);
       variable bg    : std_logic_vector(11 downto 0);
       variable c     : std_logic_vector(11 downto 0);
+      variable b     : natural;
    begin
       if x < C_X0 or x >= C_X0 + 1280 or y < C_Y0 or y >= C_Y0 + 32 * 32 then
          return X"000000";
@@ -149,6 +166,12 @@ architecture simulation of tb_text is
          c    := word(31 downto 20);
          return c(11 downto 8) & c(11 downto 8) & c(7 downto 4) & c(7 downto 4) &
                 c(3 downto 0) & c(3 downto 0);
+      elsif bmp then
+         -- A pixel of 4x4, four to a word, the leftmost in bits 7..0, the
+         -- color of the palette at its byte
+         word := scr((disp + (y - C_Y0) / 4 * 80 + (x - C_X0) / 16) mod 2 ** C_SCR_BITS);
+         b    := ((x - C_X0) / 4) mod 4;
+         return pal(to_integer(word(8 * b + 7 downto 8 * b)));
       else
          word := scr((disp + row * 80 + col) mod 2 ** C_SCR_BITS);
       end if;
@@ -185,7 +208,8 @@ begin
    i_text : entity work.text
       generic map (
          G_MODE          => C_MODE,
-         G_SCR_ADDR_BITS => C_SCR_BITS
+         G_SCR_ADDR_BITS => C_SCR_BITS,
+         G_BITMAP        => true
       )
       port map (
          clk_i       => clk,
@@ -198,11 +222,15 @@ begin
          cur_mode_i  => cur_mode,
          offs_i      => offs,
          fnt_ram_i   => fnt_ram,
-         chunky_i    => chunky,
+         mode_i      => mode,
          fnt_we_i    => fnt_we,
          fnt_addr_i  => fnt_addr,
          fnt_wdata_i => fnt_wdata,
          fnt_rdata_o => fnt_rdata,
+         pal_we_i    => pal_we,
+         pal_addr_i  => pal_addr,
+         pal_wdata_i => pal_wdata,
+         pal_rdata_o => pal_rdata,
          ovl_we_i    => ovl_we,
          ovl_addr_i  => ovl_addr,
          ovl_data_i  => ovl_data,
@@ -210,6 +238,7 @@ begin
          page_i      => page,
          top_i       => top,
          vga_clk_i   => vga_clk,
+         frame_o     => frame,
          vga_hs_o    => hs,
          vga_vs_o    => vs,
          vga_de_o    => de,
@@ -278,6 +307,28 @@ begin
             severity failure;
       end procedure check_fnt;
 
+      -- A color of the palette, of which the bus's port keeps 24 bits
+      procedure put_pal(addr : natural; data : std_logic_vector(31 downto 0)) is
+      begin
+         pal_we    <= '1';
+         pal_addr  <= to_slv(addr, 8);
+         pal_wdata <= data(23 downto 0);
+         pal_model(addr) <= data(23 downto 0);
+         wait until rising_edge(clk);
+         pal_we <= '0';
+      end procedure put_pal;
+
+      procedure check_pal(addr : natural; data : std_logic_vector(23 downto 0)) is
+      begin
+         pal_addr <= to_slv(addr, 8);
+         wait until rising_edge(clk);
+         wait until rising_edge(clk);
+         assert pal_rdata = data
+            report "The palette's word " & to_hstring(to_slv(addr, 8)) & " is " &
+                   to_hstring(pal_rdata) & ", not " & to_hstring(data)
+            severity failure;
+      end procedure check_pal;
+
       variable color_v : std_logic_vector(23 downto 0);
       variable code_v  : natural;
       variable row_v   : std_logic_vector(15 downto 0);
@@ -340,21 +391,28 @@ begin
       for i in 32 * 80 to 32 * 80 + 47 loop
          put_ovl(i, X"FFFFFF42");
       end loop;
+      -- The palette: colors from the index, with bits 31..24 that it drops
+      for i in 0 to 255 loop
+         put_pal(i, X"A5" & to_slv((i * 40503 + 777) mod 2 ** 24, 24));
+      end loop;
+      check_pal(16#41#, pal_model(16#41#));
+      check_pal(255, pal_model(255));
       written <= true;
       wait;
    end process p_write;
 
    p_check : process
-      file     ppm    : text;
-      variable l      : line;
-      variable errors : natural := 0;
+      file     ppm     : text;
+      variable l       : line;
+      variable errors  : natural := 0;
+      variable frame_v : std_logic;
 
       -- Checks the first n_lines lines of the frame that starts now, with
       -- the display offset disp and, when cursor is true, the cursor at (cx,
       -- cy), and the strip and the page shown when strip_on and page_on are
       -- true, the strip at the top when top_on is true, and the font RAM
       -- selected when ram_on is true, or the chunky
-      -- mode when chunk_on is true. With all the visible lines it also checks the vertical sync
+      -- mode when chunk_on is true, or the bitmap mode when bmp_on is true. With all the visible lines it also checks the vertical sync
       -- pulse after them, and returns at its end. The picture goes to the
       -- PPM file when ppm_out is true.
       procedure check_frame(n_lines  : natural;
@@ -366,6 +424,7 @@ begin
                             top_on   : boolean;
                             ram_on   : boolean;
                             chunk_on : boolean;
+                            bmp_on   : boolean;
                             ppm_out  : boolean) is
          variable x, y   : natural;
          variable rgb    : std_logic_vector(23 downto 0);
@@ -380,8 +439,8 @@ begin
             wait until rising_edge(vga_clk) and de = '1';
             while de = '1' loop
                rgb    := red & green & blue;
-               want_v := expected(model, ovl_model, fnt_model, ram_on, x, y, disp, cursor, cx, cy,
-                                  strip_on, page_on, top_on, chunk_on);
+               want_v := expected(model, ovl_model, fnt_model, pal_model, ram_on, x, y, disp,
+                                  cursor, cx, cy, strip_on, page_on, top_on, chunk_on, bmp_on);
                if y < n_lines and rgb /= want_v then
                   errors := errors + 1;
                   if errors <= 10 then
@@ -451,10 +510,15 @@ begin
          write(l, string'("P3 1280 1024 255"));
          writeline(ppm, l);
       end if;
-      check_frame(C_MODE.v_visible, 0, false, 0, 0, true, false, false, true, false, G_PPM_FILE /= "");
+      frame_v := frame;
+      check_frame(C_MODE.v_visible, 0, false, 0, 0, true, false, false, true, false, false,
+                  G_PPM_FILE /= "");
       if G_PPM_FILE /= "" then
          file_close(ppm);
       end if;
+      assert frame /= frame_v
+         report "frame_o did not toggle at the vertical blank"
+         severity failure;
 
       -- The registers: scrolled one row, with the cursor shown on row 30,
       -- the ROM selected, and the strip hidden, so that rows 28 to 31 are
@@ -471,7 +535,11 @@ begin
       strip    <= '0';
       wait until rising_edge(clk);
       ctl_we <= '0';
-      check_frame(C_MODE.v_visible, 80, true, 5, 30, false, false, false, false, false, false);
+      frame_v := frame;
+      check_frame(C_MODE.v_visible, 80, true, 5, 30, false, false, false, false, false, false, false);
+      assert frame /= frame_v
+         report "frame_o did not toggle at the second vertical blank"
+         severity failure;
 
       -- The page and the strip at the top, in the ROM while the font RAM
       -- is selected: the strip in rows 0 to 3, and the page's first row in
@@ -484,7 +552,7 @@ begin
       ctl_we  <= '1';
       wait until rising_edge(clk);
       ctl_we <= '0';
-      check_frame(5 * 32, 80, true, 5, 30, true, true, true, true, false, false);
+      check_frame(5 * 32, 80, true, 5, 30, true, true, true, true, false, false, false);
 
       -- The chunky mode, with the cursor still on, which it hides, and the
       -- strip at the top over the pixels. The third frame was checked only
@@ -493,11 +561,19 @@ begin
       wait until rising_edge(clk);
       page   <= '0';
       offs   <= to_slv(20000, C_SCR_BITS);
-      chunky <= '1';
+      mode   <= "01";
       ctl_we <= '1';
       wait until rising_edge(clk);
       ctl_we <= '0';
-      check_frame(C_MODE.v_visible, 20000, true, 5, 30, true, false, true, true, true, false);
+      check_frame(C_MODE.v_visible, 20000, true, 5, 30, true, false, true, true, true, false, false);
+
+      -- The bitmap mode, likewise, the frame after
+      wait until rising_edge(clk);
+      mode   <= "10";
+      ctl_we <= '1';
+      wait until rising_edge(clk);
+      ctl_we <= '0';
+      check_frame(C_MODE.v_visible, 20000, true, 5, 30, true, false, true, true, false, true, false);
 
       running <= false;
       wait;

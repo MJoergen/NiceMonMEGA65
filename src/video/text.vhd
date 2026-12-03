@@ -29,12 +29,25 @@
 -- So the display never sees a value half written, and the paths between
 -- the clocks need not be timed.
 --
--- In the chunky mode of nice_cpu's doc/DEVICES.md §1.10, which chunky_i
+-- In the chunky mode of nice_cpu's doc/DEVICES.md §1.10, which mode_i 1
 -- selects, the program's 32 rows show 160x128 pixels instead, one word of
 -- the screen each, row by row, from the display offset as the text does.
 -- A pixel is 8x8 pixels of the display, and its color is the background
--- of its word, bits 31..20; the font and the cursor are not shown. The
--- debugger's page and strip are drawn over it as over the text.
+-- of its word, bits 31..20; the font and the cursor are not shown. In the
+-- bitmap mode of §1.12, which mode_i 2 selects with G_BITMAP (issue #189),
+-- they show 320x256 pixels, four to a word, row by row, 80 words a row,
+-- from the display offset, the leftmost pixel of a word in bits 7..0. A
+-- pixel is 4x4 pixels of the display, so its word is that of the
+-- character under it with the row y / 4 for y / 32, and its byte is bits
+-- 3..2 of the column. Its byte is the number of a color of the palette,
+-- 256 words of 24 bits, 0x00RRGGBB, in a memory of its own (pal_ram.vhd),
+-- which the bus reads and writes through pal_*_i and pal_rdata_o, in the
+-- system clock domain, as the fonts. The debugger's page and strip are
+-- drawn over both modes as over the text.
+--
+-- frame_o toggles at the start of each vertical blank, in the VGA clock
+-- domain, for the frame counter of §1.11 at 0xFFFFFF10, which nicemon.vhd
+-- counts after a synchronizer.
 --
 -- The overlay is the on-board debugger's (src/dbg/dbg.vhd, doc/DEBUGGER.md):
 -- 32 rows of 80 words, in a memory of its own, 2^12 words written by the
@@ -79,7 +92,8 @@
 --   3: the row of the glyph, read from the font, for the word shown, and
 --      the colors, swapped for the cursor, or both the background in the
 --      chunky mode; the font's address is the code of stage 2's word and
---      the line
+--      the line. In the bitmap mode, the color of the pixel, read from the
+--      palette at the byte of stage 2's word.
 --   4: the color of the pixel, and the outputs
 -- The sync signals and the visible area go through the same stages, so the
 -- outputs all belong to the same pixel. The outputs are registers, with
@@ -87,9 +101,9 @@
 --
 -- RESET
 -- None. The copy of the screen starts as zeros, as the screen does, the
--- display offset is 0, the cursor is off, the text is shown, not the
--- chunky mode, and the ROM is shown. The overlay
--- and the font RAM start as zeros.
+-- display offset is 0, the cursor is off, the text is shown, not a mode
+-- of pixels, and the ROM is shown. The overlay, the font RAM, and the
+-- palette start as zeros.
 
 library ieee;
    use ieee.std_logic_1164.all;
@@ -101,7 +115,9 @@ library work;
 entity text is
    generic (
       G_MODE          : t_video_mode;
-      G_SCR_ADDR_BITS : natural := 15
+      G_SCR_ADDR_BITS : natural := 15;
+      -- The bitmap mode and its palette (scr_regs.vhd keeps mode 2 then)
+      G_BITMAP        : boolean := false
    );
    port (
       -- The writes to the screen, in the system clock domain
@@ -117,14 +133,20 @@ entity text is
       offs_i      : in  std_logic_vector(G_SCR_ADDR_BITS - 1 downto 0);
       -- '1' while the font base selects the font RAM
       fnt_ram_i   : in  std_logic;
-      -- '1' while the mode word selects the chunky mode
-      chunky_i    : in  std_logic;
+      -- The mode word: 0 the text, 1 the chunky mode, 2 the bitmap mode
+      mode_i      : in  std_logic_vector(1 downto 0);
       -- The bus's port of the fonts (font.vhd), in the system clock domain:
       -- the offset from 0xFFFE0000, a write, and the word read a cycle later
       fnt_we_i    : in  std_logic;
       fnt_addr_i  : in  std_logic_vector(13 downto 0);
       fnt_wdata_i : in  std_logic_vector(15 downto 0);
       fnt_rdata_o : out std_logic_vector(15 downto 0);
+      -- The bus's port of the palette (pal_ram.vhd), in the system clock
+      -- domain, likewise. Without G_BITMAP it reads 0.
+      pal_we_i    : in  std_logic := '0';
+      pal_addr_i  : in  std_logic_vector(7 downto 0) := (others => '0');
+      pal_wdata_i : in  std_logic_vector(23 downto 0) := (others => '0');
+      pal_rdata_o : out std_logic_vector(23 downto 0);
       -- The debugger's overlay, in the system clock domain
       ovl_we_i    : in  std_logic;
       ovl_addr_i  : in  std_logic_vector(11 downto 0);
@@ -134,8 +156,10 @@ entity text is
       -- '1' while the strip is at the top
       top_i       : in  std_logic;
 
-      -- The video output, in the VGA clock domain
+      -- The video output, in the VGA clock domain, and a toggle at the
+      -- start of each vertical blank
       vga_clk_i   : in  std_logic;
+      frame_o     : out std_logic;
       vga_hs_o    : out std_logic;
       vga_vs_o    : out std_logic;
       vga_de_o    : out std_logic;  -- '1' in the visible area
@@ -146,6 +170,13 @@ entity text is
 end entity text;
 
 architecture synthesis of text is
+
+   -- A color of 12 bits, 0xRGB, as 24 bits, 0xRRGGBB
+   function expand(c : std_logic_vector(11 downto 0)) return std_logic_vector is
+   begin
+      return c(11 downto 8) & c(11 downto 8) & c(7 downto 4) & c(7 downto 4) &
+             c(3 downto 0) & c(3 downto 0);
+   end function expand;
 
    constant C_COLS        : natural := 80;
    constant C_ROWS        : natural := 32;
@@ -172,7 +203,7 @@ architecture synthesis of text is
    signal cur_mode_r : std_logic_vector(2 downto 0) := (others => '0');
    signal offs_r     : std_logic_vector(G_SCR_ADDR_BITS - 1 downto 0) := (others => '0');
    signal fnt_ram_r  : std_logic := '0';
-   signal chunky_r   : std_logic := '0';
+   signal mode_r     : std_logic_vector(1 downto 0) := "00";
 
    -- The registers as the display uses them, in the VGA clock domain
    signal ctl_req_s    : std_logic_vector(1 downto 0) := "00";
@@ -182,7 +213,7 @@ architecture synthesis of text is
    signal cur_mode_vga : std_logic_vector(2 downto 0) := (others => '0');
    signal offs_vga     : std_logic_vector(G_SCR_ADDR_BITS - 1 downto 0) := (others => '0');
    signal fnt_ram_vga  : std_logic := '0';
-   signal chunky_vga   : std_logic := '0';
+   signal mode_vga     : std_logic_vector(1 downto 0) := "00";
 
    -- The overlay's mode bits, synchronized to the VGA clock
    signal strip_s : std_logic_vector(1 downto 0) := "00";
@@ -196,8 +227,10 @@ architecture synthesis of text is
    attribute async_reg of page_s    : signal is "TRUE";
    attribute async_reg of top_s     : signal is "TRUE";
 
-   -- The frames shown, for the blinking of the cursor
+   -- The frames shown, for the blinking of the cursor, and the toggle of
+   -- frame_o
    signal frame_cnt : std_logic_vector(4 downto 0) := (others => '0');
+   signal frame_tgl : std_logic                    := '0';
 
    -- Stage 0
    signal pix_x : std_logic_vector(10 downto 0);
@@ -206,8 +239,10 @@ architecture synthesis of text is
    -- Stage 1. text_1 is '1' when the pixel is in the text, addr_1 is the
    -- address of its character, ovl_addr_1 that in the overlay, ovl_1 is '1'
    -- when the overlay is shown there, cur_1 is '1' when the character is the
-   -- cursor's, chunky_1 is '1' when the pixel is the chunky mode's, and
-   -- line_1 and col_1 are its row and column in the glyph.
+   -- cursor's, chunky_1 and bmp_1 are '1' when the pixel is the chunky
+   -- mode's or the bitmap mode's, and line_1 and col_1 are its row and
+   -- column in the glyph; bits 3..2 of col_1 are the byte of the bitmap's
+   -- word.
    signal hs_1       : std_logic := not G_MODE.sync_active;
    signal vs_1       : std_logic := not G_MODE.sync_active;
    signal vis_1      : std_logic := '0';
@@ -217,6 +252,7 @@ architecture synthesis of text is
    signal ovl_1      : std_logic := '0';
    signal cur_1      : std_logic := '0';
    signal chunky_1   : std_logic := '0';
+   signal bmp_1      : std_logic := '0';
    signal line_1     : std_logic_vector(4 downto 0) := (others => '0');
    signal col_1      : std_logic_vector(3 downto 0) := (others => '0');
 
@@ -230,13 +266,18 @@ architecture synthesis of text is
    signal ovl_2      : std_logic := '0';
    signal cur_2      : std_logic := '0';
    signal chunky_2   : std_logic := '0';
+   signal bmp_2      : std_logic := '0';
    signal line_2     : std_logic_vector(4 downto 0) := (others => '0');
    signal col_2      : std_logic_vector(3 downto 0) := (others => '0');
 
    -- Stage 3. The font's address and its choice of the RAM are those of
-   -- stage 2, and glyph_3 is the row that font.vhd reads.
+   -- stage 2, and glyph_3 is the row that font.vhd reads; likewise the
+   -- palette's address, the byte of stage 2's word, and pal_3 its color.
    signal fnt_addr_2 : std_logic_vector(12 downto 0);
    signal fnt_ram_2  : std_logic;
+   signal pal_addr_2 : std_logic_vector(7 downto 0);
+   signal pal_3      : std_logic_vector(23 downto 0) := (others => '0');
+   signal bmp_3      : std_logic := '0';
    signal hs_3       : std_logic := not G_MODE.sync_active;
    signal vs_3       : std_logic := not G_MODE.sync_active;
    signal vis_3      : std_logic := '0';
@@ -250,7 +291,7 @@ architecture synthesis of text is
    signal hs_4    : std_logic := not G_MODE.sync_active;
    signal vs_4    : std_logic := not G_MODE.sync_active;
    signal de_4    : std_logic := '0';
-   signal color_4 : std_logic_vector(11 downto 0) := (others => '0');
+   signal color_4 : std_logic_vector(23 downto 0) := (others => '0');
 
 begin
 
@@ -261,6 +302,10 @@ begin
 
    assert G_SCR_ADDR_BITS >= 12 and G_SCR_ADDR_BITS <= 15
       report "text: the screen must hold its 2560 words, and at most 32768"
+      severity failure;
+
+   assert not G_BITMAP or G_SCR_ADDR_BITS = 15
+      report "text: the bitmap mode needs a screen of 32768 words"
       severity failure;
 
 
@@ -328,13 +373,44 @@ begin
 
 
    ---------------------------------------------------------------------------
+   -- The palette of the bitmap mode, read by the bus in the system clock
+   -- domain and by stage 3 in the VGA clock domain, at the byte of stage
+   -- 2's word that bits 3..2 of the column select
+   ---------------------------------------------------------------------------
+
+   with col_2(3 downto 2) select pal_addr_2 <=
+      word_2(7 downto 0) when "00",
+      word_2(15 downto 8) when "01",
+      word_2(23 downto 16) when "10",
+      word_2(31 downto 24) when others;
+
+   gen_pal : if G_BITMAP generate
+
+      i_pal_ram : entity work.pal_ram
+         port map (
+            a_clk_i   => clk_i,
+            a_we_i    => pal_we_i,
+            a_addr_i  => pal_addr_i,
+            a_wdata_i => pal_wdata_i,
+            a_rdata_o => pal_rdata_o,
+            b_clk_i   => vga_clk_i,
+            b_addr_i  => pal_addr_2,
+            b_rdata_o => pal_3
+         ); -- i_pal_ram
+
+   else generate
+      pal_rdata_o <= (others => '0');
+   end generate gen_pal;
+
+
+   ---------------------------------------------------------------------------
    -- The screen's registers, from the system clock to the VGA clock. The
    -- system side holds the values and raises the request; the VGA side
    -- takes them and raises the acknowledge, which the system side waits for
    -- before it lowers the request and takes the next write. It is a
    -- four-phase handshake: req rises, ack rises, req falls, ack falls.
    -- While req is high, cur_x_r, cur_y_r, cur_mode_r, offs_r,
-   -- fnt_ram_r, and chunky_r do not
+   -- fnt_ram_r, and mode_r do not
    -- change, because they are loaded only when req and the acknowledge
    -- seen by the system side are both low. So the VGA side reads them
    -- stable, and only the two request and acknowledge bits are
@@ -353,7 +429,7 @@ begin
             cur_mode_r <= cur_mode_i;
             offs_r     <= offs_i;
             fnt_ram_r  <= fnt_ram_i;
-            chunky_r   <= chunky_i;
+            mode_r     <= mode_i;
          elsif ctl_req = '1' and ctl_ack_s(1) = '1' then
             ctl_req <= '0';
          end if;
@@ -373,7 +449,7 @@ begin
             cur_mode_vga <= cur_mode_r;
             offs_vga     <= offs_r;
             fnt_ram_vga  <= fnt_ram_r;
-            chunky_vga   <= chunky_r;
+            mode_vga     <= mode_r;
             ctl_ack      <= '1';
          elsif ctl_req_s(1) = '0' then
             ctl_ack <= '0';
@@ -417,6 +493,9 @@ begin
       variable pcol_v : std_logic_vector(7 downto 0);
       variable pix_v  : std_logic_vector(14 downto 0);
       variable chk_v  : std_logic;
+      variable brow_v : std_logic_vector(7 downto 0);
+      variable bix_v  : std_logic_vector(14 downto 0);
+      variable bmp_v  : std_logic;
       variable word_v : std_logic_vector(31 downto 0);
       variable fg_v   : std_logic_vector(11 downto 0);
       variable bg_v   : std_logic_vector(11 downto 0);
@@ -427,6 +506,10 @@ begin
          -- and 16 off, which is about twice a second at 60 Hz.
          if pix_x = 0 and pix_y = 0 then
             frame_cnt <= frame_cnt + 1;
+         end if;
+         -- The vertical blank starts after the last visible line.
+         if pix_x = 0 and pix_y = G_MODE.v_visible then
+            frame_tgl <= not frame_tgl;
          end if;
 
          -- Stage 1. Outside the text the address is not used.
@@ -470,21 +553,37 @@ begin
          prow_v := y_v(9 downto 3);
          pcol_v := x_v(10 downto 3);
          pix_v  := (prow_v & "0000000") + ("00" & prow_v & "00000") + ("0000000" & pcol_v);
-         chk_v  := chunky_vga and not ovl_v;
+         chk_v  := '0';
+         if mode_vga = "01" and ovl_v = '0' then
+            chk_v := '1';
+         end if;
+         -- The bitmap mode's pixels are 4x4, so the pixel's row is y / 4,
+         -- and its word is row * 80 + x / 16, the column of the text. bix_v
+         -- is below 20480.
+         brow_v := y_v(9 downto 2);
+         bix_v  := ("0" & brow_v & "000000") + ("000" & brow_v & "0000") + ("00000000" & col_v);
+         bmp_v  := '0';
+         if G_BITMAP and mode_vga = "10" and ovl_v = '0' then
+            bmp_v := '1';
+         end if;
          -- addr_v is below 2560, so its 12 bits are the address in the
          -- screen. A
-         -- screen too small for the chunky mode never selects it
-         -- (scr_regs.vhd), so the bits of pix_v above it do not matter.
+         -- screen too small for the modes of pixels never selects them
+         -- (scr_regs.vhd), so the bits of pix_v and bix_v above it do not
+         -- matter.
          if chk_v = '1' then
             addr_1 <= offs_vga + pix_v(G_SCR_ADDR_BITS - 1 downto 0);
+         elsif bmp_v = '1' then
+            addr_1 <= offs_vga + bix_v(G_SCR_ADDR_BITS - 1 downto 0);
          else
             addr_1 <= offs_vga + addr_v;
          end if;
          ovl_addr_1 <= ('0' & orow_v & "000000") + ("000" & orow_v & "0000") + ("00000" & col_v);
          ovl_1      <= ovl_v;
          chunky_1   <= chk_v;
+         bmp_1      <= bmp_v;
          cur_1      <= '0';
-         if row_v = cur_y_vga and col_v = cur_x_vga and ovl_v = '0' and chunky_vga = '0' then
+         if row_v = cur_y_vga and col_v = cur_x_vga and ovl_v = '0' and mode_vga = "00" then
             cur_1 <= '1';
          end if;
          line_1 <= y_v(4 downto 0);
@@ -498,6 +597,7 @@ begin
          ovl_2  <= ovl_1;
          cur_2  <= cur_1;
          chunky_2 <= chunky_1;
+         bmp_2    <= bmp_1;
          line_2 <= line_1;
          col_2  <= col_1;
 
@@ -534,14 +634,20 @@ begin
          vis_3  <= vis_2;
          text_3 <= text_2;
          col_3  <= col_2;
+         bmp_3  <= bmp_2;
 
-         -- Stage 4. The leftmost pixel of the glyph is its bit 15.
+         -- Stage 4. The leftmost pixel of the glyph is its bit 15. Each
+         -- 4-bit component of a color of 12 bits is expanded to 8 bits by
+         -- repeating it, so that the full range is used (0xF is 0xFF); a
+         -- color of the palette has 8 bits already.
          color_4 <= (others => '0');
          if text_3 = '1' then
-            if glyph_3(C_CHAR_WIDTH - 1 - to_integer(col_3)) = '1' then
-               color_4 <= fg_3;
+            if bmp_3 = '1' then
+               color_4 <= pal_3;
+            elsif glyph_3(C_CHAR_WIDTH - 1 - to_integer(col_3)) = '1' then
+               color_4 <= expand(fg_3);
             else
-               color_4 <= bg_3;
+               color_4 <= expand(bg_3);
             end if;
          end if;
          de_4 <= vis_3;
@@ -550,13 +656,12 @@ begin
       end if;
    end process p_pipeline;
 
-   -- Each component is expanded to 8 bits by repeating its 4 bits, so that the
-   -- full range is used (0xF is 0xFF).
    vga_hs_o    <= hs_4;
    vga_vs_o    <= vs_4;
    vga_de_o    <= de_4;
-   vga_red_o   <= color_4(11 downto 8) & color_4(11 downto 8);
-   vga_green_o <= color_4(7 downto 4) & color_4(7 downto 4);
-   vga_blue_o  <= color_4(3 downto 0) & color_4(3 downto 0);
+   vga_red_o   <= color_4(23 downto 16);
+   vga_green_o <= color_4(15 downto 8);
+   vga_blue_o  <= color_4(7 downto 0);
+   frame_o     <= frame_tgl;
 
 end architecture synthesis;

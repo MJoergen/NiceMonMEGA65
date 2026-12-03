@@ -45,12 +45,17 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - BASIC's image has layout version 4, for the 32 rows, so a core of
   V3.2 passes over a card's `BASIC*.ROM` of an older version, as it does
   for the move below.
-- nice_cpu's bitmap mode, frame counter, sprites, and keys held down are
-  not on the board yet
-  ([#189](https://github.com/MJoergen/NiceMonMEGA65/issues/189),
-  [#190](https://github.com/MJoergen/NiceMonMEGA65/issues/190),
+- The MEGA65 has nice_cpu's bitmap mode, 320×256 pixels of a byte each,
+  with its palette of 256 colors at `0xFFFD2000`, and every board has
+  the frame counter at `0xFFFFFF10`, which counts the frames of the
+  display ([#189](https://github.com/MJoergen/NiceMonMEGA65/issues/189),
+  [SYSTEM.md](SYSTEM.md#the-bitmap-mode)). The other words of
+  `0xFFFD0000`–`7FFF` read 0 on the MEGA65. `0xFFFFFF10` is no longer
+  memory.
+- nice_cpu's sprites and keys held down are not on the board yet
+  ([#190](https://github.com/MJoergen/NiceMonMEGA65/issues/190),
   [#191](https://github.com/MJoergen/NiceMonMEGA65/issues/191)): their
-  words are RAM, and the mode word keeps 0 for them.
+  words are RAM, and the mode word keeps 0 for bit 8.
 - BASIC's part of the ROM starts at `0x2800`, where it started at
   `0x3000`, so BASIC has 2048 words more
   ([#198](https://github.com/MJoergen/NiceMonMEGA65/issues/198)). A

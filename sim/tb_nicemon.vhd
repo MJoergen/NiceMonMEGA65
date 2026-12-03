@@ -106,7 +106,11 @@
 --    ROM holds Spleen and the blocks and arrows at 0x80 to 0x99, which
 --    0xFFFF at 0xFFFE3000 tells, and drops a write, the font RAM keeps
 --    bits 15..0 of a word and leaves the RAM it aliases, and the font base
---    selects it.
+--    selects it. The mode word keeps 2, the bitmap mode, but no other
+--    mode on the small screen; the palette keeps bits 23..0 of a word and
+--    leaves the RAM it aliases, and the other words of the block for video
+--    read 0; and the frame counter counts the toggles of frame_i, one
+--    every 2 us here, and drops a write (issue #189).
 --    It writes and reads the board's registers (LEDs, RGB levels, display
 --    segments), which go out, and reads the buttons and switches; the
 --    read-only words and those that are not registers take no write.
@@ -119,8 +123,9 @@
 --    it writes and reads at once, a row of the ROM, which drops its write,
 --    and the font base, which selects the RAM. The start kept the screen's
 --    and the board's registers.
--- 10. Clear the memory: what the programs left is gone, the font RAM and
---    the font base included, and the core is held. The station keeps its
+-- 10. Clear the memory: what the programs left is gone, the font RAM, the
+--    font base, the mode word, and the palette included, and the core is
+--    held. The station keeps its
 --    addresses. The clear ends the halt, so bit 1 and the halt reason read 0
 --    (link version 5).
 -- 11. Load G_RESERVED_FILE, and run it. It halts on a reserved control
@@ -289,6 +294,15 @@ architecture simulation of tb_nicemon is
    signal scr_cur_mode : std_logic_vector(2 downto 0);
    signal scr_offs     : std_logic_vector(11 downto 0);
    signal scr_fnt_ram  : std_logic;
+   signal scr_mode     : std_logic_vector(1 downto 0);
+
+   -- The palette, as the display holds it (src/video/pal_ram.vhd), and the
+   -- display's toggle at each vertical blank, here every 2 us
+   signal pal_we    : std_logic;
+   signal pal_addr  : std_logic_vector(7 downto 0);
+   signal pal_wdata : std_logic_vector(23 downto 0);
+   signal pal_rdata : std_logic_vector(23 downto 0);
+   signal frame     : std_logic := '0';
 
    -- The fonts, as the display holds them (src/video/font.vhd)
    signal fnt_we    : std_logic;
@@ -386,6 +400,7 @@ begin
          G_ROM_BASIC        => 16#300#,
          G_CPU_RUN_AT_RESET => true,
          G_BOARD_IO         => true,
+         G_BITMAP           => true,
          G_LINK_WAIT_US     => C_LINK_WAIT_US,
          G_SD_SLOTS         => 2,
          G_SD_HOLD_ACK      => true,
@@ -411,10 +426,16 @@ begin
          scr_cur_mode_o    => scr_cur_mode,
          scr_offs_o        => scr_offs,
          scr_fnt_ram_o     => scr_fnt_ram,
+         scr_mode_o        => scr_mode,
          fnt_we_o          => fnt_we,
          fnt_addr_o        => fnt_addr,
          fnt_wdata_o       => fnt_wdata,
          fnt_rdata_i       => fnt_rdata,
+         pal_we_o          => pal_we,
+         pal_addr_o        => pal_addr,
+         pal_wdata_o       => pal_wdata,
+         pal_rdata_i       => pal_rdata,
+         frame_i           => frame,
          brd_led_o         => brd_led,
          brd_rgb0_o        => brd_rgb0,
          brd_rgb1_o        => brd_rgb1,
@@ -493,6 +514,21 @@ begin
          vga_ram_i  => '0',
          vga_row_o  => open
       ); -- i_font
+
+   -- The palette, with the display's port idle
+   i_pal_ram : entity work.pal_ram
+      port map (
+         a_clk_i   => clk,
+         a_we_i    => pal_we,
+         a_addr_i  => pal_addr,
+         a_wdata_i => pal_wdata,
+         a_rdata_o => pal_rdata,
+         b_clk_i   => clk,
+         b_addr_i  => (others => '0'),
+         b_rdata_o => open
+      ); -- i_pal_ram
+
+   frame <= not frame after 2 us;
 
    i_sd_card_model : entity work.sd_card_model
       generic map (
@@ -587,6 +623,8 @@ begin
       variable micros_v : std_logic_vector(31 downto 0);
       variable fs_v     : std_logic_vector(31 downto 0);
       variable alias_v  : std_logic_vector(31 downto 0);
+      variable alias2_v : std_logic_vector(31 downto 0);
+      variable frame_v  : std_logic_vector(31 downto 0);
       variable moved_v  : boolean;
       variable t0_v     : time;
 
@@ -1284,6 +1322,51 @@ begin
          severity failure;
       wr("FFFFFF86", "00000000");
 
+      report "tb_nicemon: the bitmap mode, its palette, and the frame counter";
+      wr("FFFFFF87", "00000001");            -- no chunky mode on a small screen
+      check("FFFFFF87", "00000000");
+      wr("FFFFFF87", "00000102");            -- no sprites
+      check("FFFFFF87", "00000000");
+      wr("FFFFFF87", "00000003");
+      check("FFFFFF87", "00000000");
+      wr("FFFFFF87", "00000002");            -- the bitmap mode, which the clear ends
+      check("FFFFFF87", "00000002");
+      assert scr_mode = "10"
+         report "tb_nicemon: the mode word does not select the bitmap mode"
+         severity failure;
+      -- The palette keeps bits 23..0, and leaves the RAM it aliases
+      read_word("00000000", alias_v);
+      read_word("00000100", alias2_v);
+      check("FFFD2000", "00000000");          -- 0 at power-up
+      wr("FFFD2000", "AB123456");
+      wr("FFFD20FF", "FFFFFFFF");
+      check("FFFD2000", "00123456");
+      check("FFFD20FF", "00FFFFFF");
+      wr("FFFD2100", "11111111");             -- the other words of the block
+      check("FFFD2100", "00000000");          -- read 0 and take no write
+      check("FFFD0000", "00000000");
+      check("FFFD7FFF", "00000000");
+      check("00000000", to_hstring(alias_v));
+      check("00000100", to_hstring(alias2_v));
+      check("FFFD8000", to_hstring(alias_v)); -- past the block, the RAM
+      -- The frame counter counts the toggles, one every 2 us, and drops a
+      -- write
+      -- (each read takes the link's bytes too, so the time is measured)
+      read_word("FFFFFF10", frame_v);
+      t0_v := now;
+      wait for 20 us;
+      read_word("FFFFFF10", alias2_v);
+      assert to_integer(alias2_v - frame_v) >= (now - t0_v) / 2 us - 3 and
+             to_integer(alias2_v - frame_v) <= (now - t0_v) / 2 us + 3
+         report "tb_nicemon: the frame counter counted " & to_hstring(alias2_v - frame_v) &
+                " in " & time'image(now - t0_v)
+         severity failure;
+      wr("FFFFFF10", "12345678");
+      read_word("FFFFFF10", frame_v);
+      assert frame_v - alias2_v <= 1000
+         report "tb_nicemon: the frame counter took a write: " & to_hstring(frame_v)
+         severity failure;
+
       report "tb_nicemon: the board's devices";
       check("FFFFFF90", "00000000");         -- all clear after reset
       wr("FFFFFF90", "0000A5C3");
@@ -1397,6 +1480,9 @@ begin
       check("FFFE1005", "00000000");
       check("FFFE1FFF", "00000000");
       check("FFFE2829", "0000" & to_hstring(C_FONT(16#41# * 32 + 9)));  -- the ROM stays
+      check("FFFFFF87", "00000000");                                    -- the text
+      check("FFFD2000", "00000000");                                    -- the palette
+      check("FFFD20FF", "00000000");
       check("FFFFFF93", "76543210");                                    -- the board's registers are kept
       check("FFFFFFB0", "C0A80141");                                    -- and the station's addresses
 

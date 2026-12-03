@@ -97,14 +97,19 @@ Checks, in this order:
       every rate the board takes once it is written there, then at --baud
       again
     - what sim/emu.nasm leaves after its halt is read back, and the cycle
-      counter stops there; 0xFFFFFF10, where the timer was before nice_cpu
-      V3.0, is memory, as in niceemu
+      counter stops there; the frame counter at 0xFFFFFF10 counts about 60
+      a second while the core is halted, and drops a write, and 0xFFFFFF11
+      is memory, as in niceemu (issue #189)
     - the clock of the time of day, set to the host's local time, counts as
       the host's clock does, over a start too, and is left at that time
     - the byte windows of nice_cpu's DEVICES.md §9: the link reads bytes
       and halfwords through them and writes them, and sim/bytewin.nasm
       leaves the registers and the words that niceemu leaves (issue #90)
     - the screen's registers are written and read
+    - the mode word keeps 1 and 2 on the MEGA65, and 0 on the Nexys4DDR,
+      the palette of the bitmap mode keeps bits 23..0 on the MEGA65, its
+      block's other words read 0, and a clear makes the mode word and the
+      palette 0 (issue #189)
     - the fonts (doc/SYSTEM.md, The font): the character ROM holds
       Spleen's A and drops a write, the font RAM keeps bits 15..0 of the
       words of a glyph and leaves the RAM it aliases, the font base is
@@ -1552,18 +1557,33 @@ def test_sound(link: Link, board: str) -> None:
           f"{status:08X}")
 
 
+# The frame counter of nice_cpu's DEVICES.md section 1.11
+FRAME_COUNT = 0xFFFFFF10
+
+
 def test_counters_stop(link: Link) -> None:
-    """After a halt the cycle counter does not change. 0xFFFFFF10 and
-    0xFFFFFF11, the timer's words before nice_cpu V3.0, are memory, as
-    in niceemu: a word written there reads back."""
+    """After a halt the cycle counter does not change, and the frame
+    counter counts with the display, about 60 a second, and drops a
+    write. 0xFFFFFF11, which the timer had before nice_cpu V3.0, is
+    memory, as in niceemu: a word written there reads back."""
     first = rd(link, 0xFFFFFF40)
-    time.sleep(0.5)
+    t0 = time.monotonic()
+    f0 = rd(link, FRAME_COUNT)
+    time.sleep(1.0)
+    f1 = rd(link, FRAME_COUNT)
+    secs = time.monotonic() - t0
     check("cycle counter stops at a halt", rd(link, 0xFFFFFF40) == first,
           f"{first:08X}")
-    ok = wr(link, 0xFFFFFF10, 0x00FFFFFF) and wr(link, 0xFFFFFF11, 0x12345678)
-    got = (rd(link, 0xFFFFFF10), rd(link, 0xFFFFFF11))
-    check("0xFFFFFF10-11 are memory", ok and got == (0x00FFFFFF, 0x12345678),
-          f"{got[0]:08X} {got[1]:08X}")
+    rate = ((f1 - f0) & 0xFFFFFFFF) / secs
+    check("the frame counter counts about 60 a second while halted",
+          50 <= rate <= 70, f"{rate:.1f} a second")
+    ok = wr(link, FRAME_COUNT, (f1 + 0x12345678) & 0xFFFFFFFF)
+    got = rd(link, FRAME_COUNT)
+    check("the frame counter drops a write",
+          ok and (got - f1) & 0xFFFFFFFF < 1000, f"{got:08X}")
+    ok = wr(link, 0xFFFFFF11, 0x12345678)
+    got = rd(link, 0xFFFFFF11)
+    check("0xFFFFFF11 is memory", ok and got == 0x12345678, f"{got:08X}")
 
 
 # The clock of the time of day of nice_cpu's DEVICES.md section 10
@@ -1781,24 +1801,46 @@ def test_screen_registers(link: Link) -> None:
 
 
 # The mode word of nice_cpu's DEVICES.md section 1.10: 1 is the chunky
-# mode, which the MEGA65 has and the Nexys4DDR, with 8192 words of the
-# screen, has not
+# mode, and 2 the bitmap mode of section 1.12, which the MEGA65 has and
+# the Nexys4DDR, with 8192 words of the screen, has not; and the palette
+# of the bitmap mode in the block for video
 SCR_MODE = 0xFFFFFF87
+VID_BLOCK = 0xFFFD0000
+PALETTE = 0xFFFD2000
 
 
 def test_screen_mode(link: Link, board: str) -> None:
-    """The mode word keeps 1 where the board has the chunky mode, and 0
-    for any other value, and the clear makes it 0. The display shows the
+    """The mode word keeps 1 and 2 where the board has the chunky and
+    the bitmap modes, and 0 for any other value, and the clear makes it
+    0. On the MEGA65 the palette keeps bits 23..0, the block's other words
+    read 0, and the clear makes the palette 0. The display shows the
     screen's words as pixels for a moment."""
-    want = 1 if board == "mega65" else 0
-    check(f"W {SCR_MODE:08X} 1", wr(link, SCR_MODE, 1))
-    got = rd(link, SCR_MODE)
-    check(f"the mode word keeps {want} for 1 on the {board}", got == want,
-          f"{got:08X}")
+    for mode in (1, 2):
+        want = mode if board == "mega65" else 0
+        check(f"W {SCR_MODE:08X} {mode}", wr(link, SCR_MODE, mode))
+        got = rd(link, SCR_MODE)
+        check(f"the mode word keeps {want} for {mode} on the {board}",
+              got == want, f"{got:08X}")
+    if board == "mega65":
+        colors = [(0xA5000000 | i * 0x010203) & 0xFFFFFFFF for i in range(256)]
+        check("W the palette", wr_words(link, PALETTE, colors))
+        pal = link.read(PALETTE, 256)
+        check("the palette keeps bits 23..0",
+              pal == [c & 0xFFFFFF for c in colors],
+              " ".join(f"{w:08X}" for w in pal[:4]))
+        ok = wr(link, PALETTE + 0x100, 0x12345678)
+        other = (rd(link, PALETTE + 0x100), rd(link, VID_BLOCK),
+                 rd(link, VID_BLOCK + 0x7FFF))
+        check("the block for video's other words read 0",
+              ok and other == (0, 0, 0), " ".join(f"{w:08X}" for w in other))
     check(f"W {SCR_MODE:08X} 1 again", wr(link, SCR_MODE, 1))
     link.control(HOLD | 4 | RAM)
     got = rd(link, SCR_MODE)
     check("the clear makes the mode word 0", got == 0, f"{got:08X}")
+    if board == "mega65":
+        pal = link.read(PALETTE, 256)
+        check("the clear makes the palette 0", not any(pal),
+              " ".join(f"{w:08X}" for w in pal[:4]))
     check(f"W {SCR_MODE:08X} 3", wr(link, SCR_MODE, 3))
     got = rd(link, SCR_MODE)
     check("the mode word keeps 0 for a mode that is missing", got == 0,

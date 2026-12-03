@@ -19,7 +19,9 @@
 -- output is that of text.vhd, in the VGA clock domain: 8 bits per color,
 -- the two sync signals with the polarity of G_VIDEO, and vga_de_o, which is
 -- '1' in the visible area. A board with fewer bits per color takes the top
--- ones. The keyboard input is a stream of ASCII bytes, as kbd_m65_ascii.vhd
+-- ones. The display also holds the palette of the bitmap mode on a screen
+-- of 32K words, and toggles a bit for the frame counter of the system at
+-- each vertical blank. The keyboard input is a stream of ASCII bytes, as kbd_m65_ascii.vhd
 -- sends them; a board without a keyboard holds kbd_valid_i at '0'. A board
 -- with LEDs, a seven-segment display, buttons, and switches sets G_BOARD_IO
 -- and connects the brd_* ports (board_io.vhd has their registers); the other
@@ -188,6 +190,11 @@ end entity system;
 
 architecture synthesis of system is
 
+   -- The bitmap mode and its palette (issue #189) need the screen of 32K
+   -- words, which only the MEGA65 has: the Nexys4DDR's 8192 words are too
+   -- few for it, as for the chunky mode.
+   constant C_BITMAP : boolean := G_SCR_ADDR_BITS = 15;
+
    signal rxd : std_logic_vector(1 downto 0) := "11";
    attribute async_reg : string;
    attribute async_reg of rxd : signal is "TRUE";
@@ -208,12 +215,19 @@ architecture synthesis of system is
    signal scr_cur_mode : std_logic_vector(2 downto 0);
    signal scr_offs     : std_logic_vector(G_SCR_ADDR_BITS - 1 downto 0);
    signal scr_fnt_ram  : std_logic;
-   signal scr_chunky   : std_logic;
+   signal scr_mode     : std_logic_vector(1 downto 0);
    -- The bus's port of the fonts, in the system clock domain
    signal fnt_we    : std_logic;
    signal fnt_addr  : std_logic_vector(13 downto 0);
    signal fnt_wdata : std_logic_vector(15 downto 0);
    signal fnt_rdata : std_logic_vector(15 downto 0);
+   -- The palette of the bitmap mode, on the MEGA65's screen of 32K words,
+   -- and the display's toggle for the frame counter
+   signal pal_we    : std_logic;
+   signal pal_addr  : std_logic_vector(7 downto 0);
+   signal pal_wdata : std_logic_vector(23 downto 0);
+   signal pal_rdata : std_logic_vector(23 downto 0);
+   signal frame     : std_logic;
 
    -- The Ethernet station's addresses and counts, in the system clock domain
    signal eth_mac    : std_logic_vector(47 downto 0);
@@ -298,6 +312,7 @@ begin
          G_UART_BAUDRATE    => C_UART_BAUDRATE,
          G_RAM_ADDR_BITS    => G_RAM_ADDR_BITS,
          G_SCR_ADDR_BITS    => G_SCR_ADDR_BITS,
+         G_BITMAP           => C_BITMAP,
          G_ROM_FILE         => G_ROM_FILE,
          G_ROM_WRITE        => G_ROM_WRITE,
          G_ROM_ADDR_BITS    => 15,
@@ -334,11 +349,16 @@ begin
          scr_cur_mode_o => scr_cur_mode,
          scr_offs_o     => scr_offs,
          scr_fnt_ram_o  => scr_fnt_ram,
-         scr_chunky_o   => scr_chunky,
+         scr_mode_o     => scr_mode,
          fnt_we_o       => fnt_we,
          fnt_addr_o     => fnt_addr,
          fnt_wdata_o    => fnt_wdata,
          fnt_rdata_i    => fnt_rdata,
+         pal_we_o       => pal_we,
+         pal_addr_o     => pal_addr,
+         pal_wdata_o    => pal_wdata,
+         pal_rdata_i    => pal_rdata,
+         frame_i        => frame,
          brd_led_o      => brd_led_o,
          brd_rgb0_o     => brd_rgb0_o,
          brd_rgb1_o     => brd_rgb1_o,
@@ -492,7 +512,8 @@ begin
    i_text : entity work.text
       generic map (
          G_MODE          => G_VIDEO,
-         G_SCR_ADDR_BITS => G_SCR_ADDR_BITS
+         G_SCR_ADDR_BITS => G_SCR_ADDR_BITS,
+         G_BITMAP        => C_BITMAP
       )
       port map (
          clk_i       => clk_i,
@@ -505,11 +526,15 @@ begin
          cur_mode_i  => scr_cur_mode,
          offs_i      => scr_offs,
          fnt_ram_i   => scr_fnt_ram,
-         chunky_i    => scr_chunky,
+         mode_i      => scr_mode,
          fnt_we_i    => fnt_we,
          fnt_addr_i  => fnt_addr,
          fnt_wdata_i => fnt_wdata,
          fnt_rdata_o => fnt_rdata,
+         pal_we_i    => pal_we,
+         pal_addr_i  => pal_addr,
+         pal_wdata_i => pal_wdata,
+         pal_rdata_o => pal_rdata,
          ovl_we_i    => ovl_we,
          ovl_addr_i  => ovl_addr,
          ovl_data_i  => ovl_data,
@@ -517,6 +542,7 @@ begin
          page_i      => ovl_page,
          top_i       => ovl_top,
          vga_clk_i   => vga_clk_i,
+         frame_o     => frame,
          vga_hs_o    => vga_hs_o,
          vga_vs_o    => vga_vs_o,
          vga_de_o    => vga_de_o,

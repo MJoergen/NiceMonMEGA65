@@ -19,22 +19,26 @@
 --      QNICE's VGA_FONT_OFFS: 0xFFFE0000 shows the font RAM, and any other
 --      value the character ROM, 0 among them.
 --   7  The mode word of nice_cpu's doc/DEVICES.md §1.10: 0 is the text,
---      and 1 the chunky mode, 160x128 pixels of one word each. A write of
---      1 keeps 1 where the screen holds the 20480 words of the mode,
---      G_SCR_ADDR_BITS 15 or more, and any other write keeps 0, so a
---      program that writes 1 and reads 0 knows that the mode is missing.
+--      1 the chunky mode, 160x128 pixels of one word each, and 2 the
+--      bitmap mode of §1.12, 320x256 pixels of a byte each (issue #189).
+--      A write of 1 keeps 1 where the screen holds the 20480 words of the
+--      chunky mode, G_SCR_ADDR_BITS 15 or more, a write of 2 keeps 2 with
+--      G_BITMAP, where the display has the mode and its palette, and any
+--      other write keeps 0, so a program that writes a mode and reads 0
+--      knows that the mode is missing. Bit 8, the sprites, is missing.
 -- The words 3, 4, and 8-F read 0 and take no write.
 --
 -- The registers go out on cur_x_o, cur_y_o, cur_mode_o (bit 0 shown, bit 1
 -- blinking, bit 2 small), offs_o, which is 0 while bit 10 of the state
 -- is 0, fnt_ram_o, which is '1' while the base is 0xFFFE0000, and
--- chunky_o, the mode word's bit 0. ctl_we_o is '1' for a cycle after any
+-- mode_o, the mode word. ctl_we_o is '1' for a cycle after any
 -- write to 0xFFFFFF80-87, and after clear_i or reset, which clear the
 -- registers, so that the display takes them.
 --
 -- With G_FORMAL, it states the properties that formal/scr_regs.sby proves:
 -- a write to a register's word sets it, the font base and the mode word
--- included, the registers change only so or by a clear or reset, each word
+-- included, the mode word only to a mode that the board has, the
+-- registers change only so or by a clear or reset, each word
 -- reads its register, or 0, and ctl_we_o follows each write, clear, and
 -- reset.
 --
@@ -48,6 +52,8 @@ library ieee;
 entity scr_regs is
    generic (
       G_SCR_ADDR_BITS : natural;
+      -- The display has the bitmap mode and its palette
+      G_BITMAP        : boolean := false;
       -- The properties for formal/scr_regs.sby
       G_FORMAL        : boolean := false
    );
@@ -69,7 +75,8 @@ entity scr_regs is
       cur_mode_o : out std_logic_vector(2 downto 0);
       offs_o     : out std_logic_vector(G_SCR_ADDR_BITS - 1 downto 0);
       fnt_ram_o  : out std_logic;
-      chunky_o   : out std_logic
+      -- The mode word: 0 the text, 1 the chunky mode, 2 the bitmap mode
+      mode_o     : out std_logic_vector(1 downto 0)
    );
 end entity scr_regs;
 
@@ -80,14 +87,18 @@ architecture synthesis of scr_regs is
    signal cur_y  : std_logic_vector(4 downto 0)             := (others => '0');
    signal offs   : std_logic_vector(G_SCR_ADDR_BITS - 1 downto 0) := (others => '0');
    signal base   : std_logic_vector(31 downto 0)            := (others => '0');
-   signal chunky : std_logic                                := '0';
+   signal mode   : std_logic_vector(1 downto 0)             := "00";
    signal ctl_we : std_logic                                := '0';
 
    -- The font base that shows the font RAM
    constant C_FONT_RAM : std_logic_vector(31 downto 0) := X"FFFE0000";
 
-   -- The chunky mode needs 160 * 128 = 20480 words of the screen
+   -- The chunky mode needs 160 * 128 = 20480 words of the screen. The
+   -- bitmap mode needs as many and the display's palette, which G_BITMAP
+   -- says the system has; system.vhd sets it only with the 20480 words,
+   -- and tb_nicemon with a small screen, to test the word.
    constant C_CHUNKY : boolean := G_SCR_ADDR_BITS >= 15;
+   constant C_BITMAP : boolean := G_BITMAP;
 
 begin
 
@@ -106,9 +117,12 @@ begin
                when X"5"   => offs  <= wdata_i(G_SCR_ADDR_BITS - 1 downto 0);
                when X"6"   => base  <= wdata_i;
                when X"7"   =>
-                  chunky <= '0';
+                  mode <= "00";
                   if C_CHUNKY and wdata_i = X"00000001" then
-                     chunky <= '1';
+                     mode <= "01";
+                  end if;
+                  if C_BITMAP and wdata_i = X"00000002" then
+                     mode <= "10";
                   end if;
                when others => null;
             end case;
@@ -121,7 +135,7 @@ begin
             cur_y  <= (others => '0');
             offs   <= (others => '0');
             base   <= (others => '0');
-            chunky <= '0';
+            mode   <= "00";
             ctl_we <= '1';
          end if;
       end if;
@@ -137,7 +151,7 @@ begin
          when X"2"   => rdata_o(4 downto 0) <= cur_y;
          when X"5"   => rdata_o(G_SCR_ADDR_BITS - 1 downto 0) <= offs;
          when X"6"   => rdata_o <= base;
-         when X"7"   => rdata_o(0) <= chunky;
+         when X"7"   => rdata_o(1 downto 0) <= mode;
          when others => null;
       end case;
    end process p_read;
@@ -150,17 +164,18 @@ begin
                  (others => '0');
    fnt_ram_o  <= '1' when base = C_FONT_RAM else
                  '0';
-   chunky_o   <= chunky;
+   mode_o     <= mode;
 
 
    gen_formal : if G_FORMAL generate
       -- A write to the word of register n in this cycle: the state, the
       -- column, the row, the offset, the font base, and the mode word
       signal f_wr : std_logic_vector(5 downto 0);
-      -- '1' when the screen has the chunky mode, and when the data written
-      -- is 1
+      -- '1' when the board has the chunky mode, and the bitmap mode, and
+      -- the mode that a write of the data keeps
       signal f_has : std_logic;
-      signal f_one : std_logic;
+      signal f_bmp : std_logic;
+      signal f_new : std_logic_vector(1 downto 0);
       -- A write, a clear, or a reset in this cycle
       signal f_any : std_logic;
    begin
@@ -172,7 +187,10 @@ begin
       f_wr(4) <= stb_i and we_i when addr_i = X"6" else '0';
       f_wr(5) <= stb_i and we_i when addr_i = X"7" else '0';
       f_has   <= '1' when C_CHUNKY else '0';
-      f_one   <= '1' when wdata_i = X"00000001" else '0';
+      f_bmp   <= '1' when C_BITMAP else '0';
+      f_new   <= "01" when f_has = '1' and wdata_i = X"00000001" else
+                 "10" when f_bmp = '1' and wdata_i = X"00000002" else
+                 "00";
       f_any   <= (stb_i and we_i) or clear_i or rst_i;
 
       -- psl default clock is rising_edge(clk_i);
@@ -195,14 +213,14 @@ begin
       -- psl f_cur_y_keep : assert always {not f_wr(2) and not clear_i and not rst_i} |=> {stable(cur_y)};
       -- psl f_offs_keep : assert always {not f_wr(3) and not clear_i and not rst_i} |=> {stable(offs)};
       -- psl f_base_keep : assert always {not f_wr(4) and not clear_i and not rst_i} |=> {stable(base)};
-      -- psl f_chunky_wr : assert always
-      --    {f_wr(5) and not clear_i and not rst_i} |=>
-      --    {chunky = (f_has and prev(f_one))};
-      -- psl f_chunky_keep : assert always {not f_wr(5) and not clear_i and not rst_i} |=> {stable(chunky)};
-      -- psl f_chunky_none : assert always f_has = '0' -> chunky = '0';
+      -- psl f_mode_wr : assert always
+      --    {f_wr(5) and not clear_i and not rst_i} |=> {mode = prev(f_new)};
+      -- psl f_mode_keep : assert always {not f_wr(5) and not clear_i and not rst_i} |=> {stable(mode)};
+      -- psl f_mode_none : assert always mode /= "11" and (f_has = '0' -> mode = "00") and
+      --                                (f_bmp = '0' -> mode /= "10");
       -- psl f_clear : assert always
       --    {clear_i or rst_i} |=>
-      --    {state = 0 and cur_x = 0 and cur_y = 0 and offs = 0 and base = 0 and chunky = '0'};
+      --    {state = 0 and cur_x = 0 and cur_y = 0 and offs = 0 and base = 0 and mode = "00"};
 
       -- The display hears of each write, clear, and reset, and of nothing
       -- else.
@@ -221,8 +239,8 @@ begin
       --    addr_i = X"5" -> rdata_o(31 downto G_SCR_ADDR_BITS) = 0 and
       --                     rdata_o(G_SCR_ADDR_BITS - 1 downto 0) = offs;
       -- psl f_rd_base : assert always addr_i = X"6" -> rdata_o = base;
-      -- psl f_rd_chunky : assert always
-      --    addr_i = X"7" -> rdata_o(31 downto 1) = 0 and rdata_o(0) = chunky;
+      -- psl f_rd_mode : assert always
+      --    addr_i = X"7" -> rdata_o(31 downto 2) = 0 and rdata_o(1 downto 0) = mode;
       -- psl f_rd_none : assert always
       --    (addr_i = X"3" or addr_i = X"4" or addr_i > X"7") -> rdata_o = 0;
 
@@ -234,7 +252,8 @@ begin
       -- psl f_fnt_ram : assert always (fnt_ram_o = '1') = (base = X"FFFE0000");
 
       -- psl c_fnt_ram : cover {f_wr(4) and not rst_i and not clear_i; fnt_ram_o};
-      -- psl c_mode : cover {f_wr(5) and not rst_i and not clear_i; chunky_o};
+      -- psl c_mode : cover {f_wr(5) and not rst_i and not clear_i; mode_o = "01"};
+      -- psl c_mode_bitmap : cover {f_wr(5) and not rst_i and not clear_i; mode_o = "10"};
       -- psl c_offs : cover {f_wr(0) and wdata_i(10) and not rst_i; f_wr(3) and not rst_i; offs_o /= 0};
    end generate gen_formal;
 

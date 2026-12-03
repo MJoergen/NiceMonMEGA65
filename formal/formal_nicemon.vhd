@@ -11,7 +11,9 @@
 -- is empty, and G_BOARD_IO gives it the board's registers at
 -- 0xFFFFFF90-9F, with free buttons and switches. G_SD_SLOTS gives it the
 -- SD card controller at 0xFFFFFFA0-AF, in the boards' configuration,
--- without G_SD_HOLD_ACK, with free card pins.
+-- without G_SD_HOLD_ACK, with free card pins. It always has the bitmap
+-- mode's palette and the block for video at 0xFFFD0000-7FFF, whose memory
+-- reads 0 here, and the frame counter, whose toggle is free.
 --
 -- THEORY OF OPERATION
 -- With G_CPU_RUN_AT_RESET the core runs the program in the RAM from reset,
@@ -43,7 +45,8 @@ entity formal_nicemon is
       brd_sw_i    : in  std_logic_vector(15 downto 0);
       sd_dat0_i   : in  std_logic_vector(1 downto 0);
       sd_cd_n_i   : in  std_logic_vector(1 downto 0);
-      sd_wp_i     : in  std_logic_vector(1 downto 0)
+      sd_wp_i     : in  std_logic_vector(1 downto 0);
+      frame_i     : in  std_logic
    );
 end entity formal_nicemon;
 
@@ -88,6 +91,7 @@ begin
          G_CPU_RUN_AT_RESET => G_CPU_RUN_AT_RESET,
          G_BOARD_IO         => G_BOARD_IO,
          G_SD_SLOTS         => G_SD_SLOTS,
+         G_BITMAP           => true,
          G_FORMAL           => true
       )
       port map (
@@ -119,7 +123,8 @@ begin
          sd_dat0_i      => sd_dat0_i,
          sd_cd_n_i      => sd_cd_n_i,
          sd_wp_i        => sd_wp_i,
-         sd_pwr_n_o     => sd_pwr_n
+         sd_pwr_n_o     => sd_pwr_n,
+         frame_i        => frame_i
       ); -- i_nicemon
 
 end architecture synthesis;

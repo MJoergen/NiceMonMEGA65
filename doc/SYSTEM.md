@@ -38,6 +38,7 @@ effect and does not write ([DEBUG.md §3](https://github.com/MJoergen/nice_cpu/b
 | `0x00000000`–`0xFFFFFFFF` | RAM, wherever nothing below is: 128K words on the MEGA65 and 64K on the Nexys4DDR, repeated through the address space (see [Stack, heap, and variables](#stack-heap-and-variables)). `0xFFFFFF9E` reads the number of words. |
 | `0x00000000`–`0x00007FFF` | The ROM, 32K words, in a bitstream built with one, in front of the RAM and repeating with it. The core boots from it at reset, instead of waiting held for a host. A write to it also writes the RAM under it, which a read sees once the ROM is hidden. Its lower part, `0x0000`–`0x27FF`, the monitor's, takes no write itself. Its upper part, `0x2800`–`0x7FFF`, BASIC's, takes the link's writes, and the core's until the core first writes to the lower part, which locks it until the FPGA is configured again; then the core's are dropped ([BASIC_ROM.md](BASIC_ROM.md#the-rom)). On the Nexys4DDR, whose block RAMs are too few for a ROM that takes writes, the upper part drops them too. A reset, a start, or a clear does not open the lock, and a clear does not touch the ROM. Bit 3 of the control register hides it, and the RAM under it keeps its words meanwhile ([DEBUG_LINK.md](DEBUG_LINK.md#the-control-register)). A program hides BASIC's part, or the whole ROM, with `0xFFFFFF9D` ([PROGRAMMING.md](PROGRAMMING.md#hiding-the-rom)). [PROGRAMMING.md](PROGRAMMING.md#programs-in-the-rom) has what a program in the ROM must do. |
 | `0x10000000`–`0x5FFFFFFF` | The byte windows of [nice_cpu's DEVICES.md §9](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#9-byte-windows): a word, a byte, or a halfword of the RAM, or of the ROM while it is shown, at a byte address, for the core's data accesses and the link (see [The byte windows](#the-byte-windows)). |
+| `0xFFFD0000`–`0xFFFD7FFF` | The block for video of [nice_cpu's DEVICES.md §1.12](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#112-bitmap-mode), on the MEGA65: the palette of the bitmap mode at `0xFFFD2000`–`20FF`, 256 colors that keep bits 23..0. The block's other words, which the emulator has for its sprites, read 0 and take no write. The palette is 0 at power-up and after a clear (see [The bitmap mode](#the-bitmap-mode)). On the Nexys4DDR the block is RAM. |
 | `0xFFFE0000`–`0xFFFE1FFF` | The font RAM of [nice_cpu's DEVICES.md §1.8](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#18-font): 256 glyphs of 32 rows, one word a row, read and written, with bits 31..16 reading 0. It is 0 at power-up and after a clear, and a start keeps it (see [The font](#the-font)). |
 | `0xFFFE2000`–`0xFFFE3FFF` | The character ROM: Spleen, in the layout of the font RAM. A write is dropped. |
 | `0xFFFF0000`–`0xFFFF7FFF` | The screen: 32768 words of memory of their own, the emulator's 80×32 screen and room for scrolling. The 2560 words from the display offset are shown on VGA and HDMI, or VGA only on the Nexys4DDR (see [The screen](#the-screen)), and the link reads them all. |
@@ -177,7 +178,7 @@ same addresses work there, but each is a word of its own.
 
 The words `0xFFFFFF00`–`FF` are the I/O page. Most of its devices are
 nice_cpu's, and the rows below say what differs on the board. The
-words `0xFFFFFF02`–`07` and `10`–`1F` are RAM, and so are
+words `0xFFFFFF02`–`07` and `11`–`1F` are RAM, and so are
 `0xFFFFFFD0`–`FF` for the core, where only the link has registers.
 
 | Address | What it is |
@@ -186,7 +187,8 @@ words `0xFFFFFF02`–`07` and `10`–`1F` are RAM, and so are
 | `0xFFFFFF01` | The read counter of [nice_cpu's DEVICES.md §1.7](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#17-read-counter), as in the emulator. A start keeps it. |
 | `0xFFFFFF02`–`0xFFFFFF07` | Memory, as in the emulator. nice_cpu's [DEVICES.md §8](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#8-systems-built-on-the-fpga-core) reserves them for I/O, and the board has no device there. |
 | `0xFFFFFF08`–`0xFFFFFF0F` | The sound of [nice_cpu's DEVICES.md §12](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#12-sound), as in the emulator: the FM synthesizer at `0xFFFFFF08`–`09`, and the sample player at `0A`–`0C`, which the Nexys4DDR does not have (see [The sound](#the-sound)). `0D`–`0F` are reserved: they read 0 and take no write. A start of the core resets both. |
-| `0xFFFFFF10`–`0xFFFFFF1F` | Memory, as in the emulator. nice_cpu's [DEVICES.md §8](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#8-systems-built-on-the-fpga-core) reserves them for I/O, and the board has no device there. |
+| `0xFFFFFF10` | The frame counter of [nice_cpu's DEVICES.md §1.11](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#111-frame-counter): the frames that the display has shown since the reset of the system, about 60 a second, counted at the start of each vertical blank. It counts on every board, while the core runs, is held, or is paused, and a write is dropped. Only a reset of the system resets it. |
+| `0xFFFFFF11`–`0xFFFFFF1F` | Memory, as in the emulator. nice_cpu's [DEVICES.md §8](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#8-systems-built-on-the-fpga-core) reserves them for I/O, and the board has no device there. |
 | `0xFFFFFF20`–`0xFFFFFF3F` | The math unit of [nice_cpu's DEVICES.md §2](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#2-math-unit), as in the emulator. |
 | `0xFFFFFF40`–`0xFFFFFF5F` | The performance counters of [nice_cpu's DEVICES.md §3](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#3-performance-counters). The cycles are those of the board's clock, at 100 MHz on the MEGA65 and 90 MHz on the Nexys4DDR, and the microseconds come from it, so they are real time. The instructions and the event counters count as the emulator's do. A read of a low word by the link takes the snapshot, as the core's does, where `niceemu --link` takes none. |
 | `0xFFFFFF46`–`0xFFFFFF49` | The clock of the time of day of [nice_cpu's DEVICES.md §10](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#10-clock), within the performance counters, counted from the board's clock. After a reset it is not set, until the ROM's monitor sets it from the MEGA65's real-time clock at its start (see [The I2C bus](#the-i2c-bus)), or a program sets it. It keeps local time, as the real-time clock does. Only a reset of the system resets it: a start keeps the time, and it runs while the core is held, paused, or halted. A read of `0xFFFFFF46` by the link takes the snapshot too. |
@@ -307,6 +309,30 @@ A program writes 1 to `0xFFFFFF87` and reads the word back: 1 means that
 the board has the mode, and 0 that it has not, as on the Nexys4DDR,
 whose 8192 words of the screen hold no picture. `niceemu --window` shows
 the mode too, but without the display offset.
+
+### The bitmap mode
+
+In the bitmap mode, mode 2 of `0xFFFFFF87`, the program's 32 rows show
+320×256 pixels, each a square of 4×4 pixels of the picture, as in
+[nice_cpu's DEVICES.md §1.12](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#112-bitmap-mode).
+A pixel is a byte, so a word holds four. The pixel in column `x`, 0 to
+319, and row `y`, 0 to 255, is byte `x mod 4` of word
+`80 * y + x / 4` from the display offset, where byte 0 is bits 7..0.
+The 20480 words of a picture fit once in the screen's 32768. The byte
+is an index into the palette at `0xFFFD2000`–`20FF`, whose word
+`0x00RRGGBB` is the pixel's color, with 8 bits for each of red, green,
+and blue. The cursor and the font are not shown, and the debugger's
+strip and page are drawn as in the text.
+
+The palette keeps bits 23..0 of a word, and bits 31..24 read 0. It is
+0 at power-up and after a clear, so a program fills it before it shows a
+picture, and a start keeps it. A program writes 2 to `0xFFFFFF87` and
+reads the word back: 2 means that the board has the mode, and 0 that it
+has not, as on the Nexys4DDR.
+
+The frame counter at `0xFFFFFF10` counts the frames that the display
+has shown, at the start of each vertical blank, so a program that waits
+for it to change draws its next picture while the display shows none.
 
 ### The font
 
