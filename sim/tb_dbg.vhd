@@ -35,16 +35,19 @@
 --    and Z among the flags. F3, F7, and F9 do nothing then.
 -- 7. r restarts, h holds: HELD, with the registers dimmed and no PC.
 --    Then g, p, and F3 do nothing, as they would start the held core.
--- 8. F12 sets the sticky setting, which row 31 shows. F4 restarts, F3
+-- 8. F12 sets the sticky setting, and F8 moves the strip to the top,
+--    which row 31 shows (issue #183). F4 restarts, F3
 --    pauses, and s steps, and the toggle comes before the step ends: the
 --    debugger is in Strip, still reading the core but without the
 --    keyboard, and the stop it caused itself does not take it back to
---    Focus.
+--    Focus. The strip stays at the top.
 -- 9. The catch: g goes on, and the halt that comes in Strip takes the
 --    debugger to Focus.
 -- 10. F12 clears the setting, and the toggle leaves Focus for Off, where
 --    the debugger asks the link nothing more once its request has ended.
--- 11. A reset in Focus leaves the debugger Off, and draws the strip again.
+--    The strip stays at the top.
+-- 11. A reset in Focus leaves the debugger Off, with the strip at the
+--    bottom, and draws the strip again.
 --    The core runs the ROM and halts, and the debugger stays Off and asks
 --    nothing: Off is not caught from.
 -- 12. F11 shows the page: the window at 0, the ROM's words in it, and the
@@ -120,7 +123,10 @@ architecture simulation of tb_dbg is
    constant C_LAST  : natural := 32 * 80 - 1;
 
    constant C_DASHES : string := "-------- -------- -------- -------- -------- -------- -------- -------- ";
-   constant C_KEYS   : string := " F1 step F3 pause/go F4 restart F5 link F11 page F12 keep strip: ";
+   constant C_KEYS1  : string := " F1 step F3 pause/go F4 restart F5 link F8 ";
+   constant C_KEYS2  : string := " F11 page F12 keep strip: ";
+   constant C_KEYS   : string := C_KEYS1 & "top" & C_KEYS2;
+   constant C_KEYS_T : string := C_KEYS1 & "bottom" & C_KEYS2;
    constant C_ROW31  : string := C_KEYS & "off" & (1 to 80 - C_KEYS'length - 3 => ' ');
    constant C_STRIP  : string := " The keys are the program's.  MEGA+HELP for the debugger";
    constant C_COLOR  : std_logic_vector(23 downto 0) := X"004FFF";
@@ -161,6 +167,7 @@ architecture simulation of tb_dbg is
    signal ovl_data : std_logic_vector(31 downto 0);
    signal strip    : std_logic;
    signal page     : std_logic;
+   signal top      : std_logic;
    signal focus    : std_logic;
    signal btn      : std_logic_vector(4 downto 0) := (others => '0');
    signal seg      : std_logic_vector(63 downto 0);
@@ -309,6 +316,7 @@ begin
          ovl_data_o  => ovl_data,
          strip_o     => strip,
          page_o      => page,
+         top_o       => top,
          focus_o     => focus,
          btn_i       => btn,
          seg_o       => seg
@@ -675,9 +683,17 @@ begin
       cycles(10000);
       expect_row30("HELD", "after g, p, and F3");
 
-      report "tb_dbg: 8. F12, and a step of the debugger's own in Strip";
+      report "tb_dbg: 8. F12, F8, and a step of the debugger's own in Strip";
+      assert top = '0'
+         report "tb_dbg: the strip is not at the bottom"
+         severity failure;
       key(C_ESC & "[24~");
       wait_text(31, 0, C_KEYS & "on ");
+      key(C_ESC & "[19~");
+      wait_text(31, 0, C_KEYS_T & "on ");
+      assert top = '1'
+         report "tb_dbg: F8 did not move the strip to the top"
+         severity failure;
       key(C_ESC & "OS");
       expect_row30("RUNNING", "after F4");
       key(C_ESC & "OR");
@@ -694,6 +710,9 @@ begin
          severity failure;
       expect('1', '0', '0', "after the step in Strip");
       expect_row30("PAUSED ", "after the step in Strip");
+      assert top = '1'
+         report "tb_dbg: the strip left the top in Strip"
+         severity failure;
 
       report "tb_dbg: 9. the catch of a halt in Strip";
       pulse;
@@ -708,9 +727,12 @@ begin
 
       report "tb_dbg: 10. F12 again, and the toggle leaves for Off";
       key(C_ESC & "[24~");
-      wait_text(31, 0, C_ROW31);
+      wait_text(31, 0, C_KEYS_T & "off");
       pulse;
       expect('0', '0', '0', "after the toggle to Off");
+      assert top = '1'
+         report "tb_dbg: the strip left the top in Off"
+         severity failure;
       cycles(2000);
       n_v := reqs;
       cycles(7000);
@@ -728,6 +750,9 @@ begin
       rst <= '0';
       cycles(400);
       expect('0', '0', '0', "after the reset");
+      assert top = '0'
+         report "tb_dbg: the reset left the strip at the top"
+         severity failure;
       assert writes - base_v >= C_LAST - C_FIRST + 1 and stray = 0 and
              row(30)(1 to 8) = " NO LINK" and row(28) = " R0-7   " & C_DASHES and row(31) = C_ROW31
          report "tb_dbg: the strip is not drawn again after the reset: '" & row(30) & "'"

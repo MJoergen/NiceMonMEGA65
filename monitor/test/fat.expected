@@ -128,6 +128,10 @@ halt
 Halted
 ffffe810: 00000307 00008000 00008306 00000000 00000000
 Screen:
+|load "a.bin" "b.bin"
+|Syntax error
+|LOAD                enter lines of ADDR WORD in hex, as a .bin file has them
+|LOAD "NAME" [, S]   load the program NAME.BAS, or NAME.BIN, from the SD card
 |LOAD "NAME", "IP"   load it from the TFTP server at IP
 |READY.
 |dirx
@@ -155,10 +159,5 @@ Screen:
 |READY.
 |halt
 |Halted
-|
-|                                                HELP lists the statements
-|                                                READY.
-|                                                dir
-|                                                Directory of NICE in slot 0
 U at the halt 000000
 exit 0

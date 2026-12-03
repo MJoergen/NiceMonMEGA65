@@ -99,6 +99,10 @@ READY.
 halt
 Halted
 Screen:
+|deletex
+|Syntax error; HELP lists the statements
+|READY.
+|dir 1
 |Directory of NICE in slot 1
 |HELLO.BIN                      13950
 |Files: 1, directories: 0
@@ -126,11 +130,6 @@ Screen:
 |READY.
 |halt
 |Halted
-|
-|                                                HELP lists the statements
-|                                                READY.
-|                                                load
-|                                                ADDR WORD in hex on each line, a
 U at the halt 000000
 exit 0
 fsck.fat -n:

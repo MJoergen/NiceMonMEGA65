@@ -22,11 +22,11 @@
 ;  9  the clock's "set", 1
 ; 10  net_servers, 0, with none at H16_SRV
 ; 11  mon_restore, 0, after the program stopped the cursor, set F1, F0,
-;     and U of the SR, and put the cursor at column 85 and row 30
+;     and U of the SR, and put the cursor at column 85 and row 40
 ; 12  F1, F0, and U after it, 0
 ; 13  the screen's control word after it, 0x60
 ; 14  scr_getxy after it, the column, 79
-; 15  and the row, 27
+; 15  and the row, 31
 ;
 ; The counts are 2 words written, from H16_WORDS to H16_WORDS+1, 2 lines
 ; skipped, the first the third, 5 lines, and the end of a program's RAM,
@@ -89,7 +89,7 @@ h16_main
                 MOVE    @H16_CTL, 0
                 MOVE    R14, H16_SOFT
                 MOVE    @H16_X, 85
-                MOVE    @H16_Y, 30
+                MOVE    @H16_Y, 40
                 CALL    _mon_restore
                 MOVE    @R7++, R1
                 AND     @R7++, R14, H16_SOFT

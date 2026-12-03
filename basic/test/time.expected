@@ -134,6 +134,10 @@ READY.
 halt
 Halted
 Screen:
+|Not a date and time: "YYYY-MM-DD HH:MM:SS", such as "2026-11-11 14:30:00"
+|READY.
+|time "2026-11-11 00.00.00"
+|Not a date and time: "YYYY-MM-DD HH:MM:SS", such as "2026-11-11 14:30:00"
 |READY.
 |time
 |2026-11-11 14:30:01
@@ -161,11 +165,6 @@ Screen:
 |READY.
 |halt
 |Halted
-|
-|                                                HELP lists the statements
-|                                                READY.
-|                                                time
-|                                                Clock not set
 U at the halt 000000
 exit 0
 fsck.fat -n:

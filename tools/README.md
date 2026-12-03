@@ -50,7 +50,7 @@ describes.
 | `cosimtest.py` | Checks `nicemon.py run` and the RTL on `make cosim` against plain `niceemu`, without a board. |
 | `romsize.py` | Measures the words of the ROM and of the demo, and writes or checks their tables in `monitor/INTERNALS.md`, `basic/README.md`, and `demo/README.md`. |
 | `basic_rom.py` | Fills in the header of BASIC's image after assembly, and checks an image, such as a `BASIC*.ROM` file for a card. |
-| `screenshot.py` | Runs a program in `niceemu` and draws its screen as a PNG picture, as the text display shows it, and with `--debugger` the on-board debugger's strip under it. |
+| `screenshot.py` | Runs a program in `niceemu` and draws its screen as a PNG picture, as the text display shows it, and with `--debugger` the on-board debugger's strip over its last rows. |
 | `bump.py` | Moves nice_cpu to a tag, builds the R6 and Nexys4DDR bitstreams, and writes the badge files and `verified.json`. |
 | `release.py` | Builds, tests, and publishes a release (see [RELEASE.md](../doc/RELEASE.md)). |
 
@@ -1048,5 +1048,5 @@ and niceemu first, and runs it.
   runs the program in niceemu, with the console input of `-i` and at
   most `-n` steps, as niceemu's options, and draws the screen as the
   display shows it into `-o`, `screen.png` by default, with the on-board
-  debugger's strip under it with `--debugger`. The README's pictures are
+  debugger's strip over its last 4 rows with `--debugger`. The README's pictures are
   drawn with it, as its docstring says.

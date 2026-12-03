@@ -87,7 +87,7 @@ READY.
 0
 READY.
 RCURSOR C%, F%(5): ? C%; F%(5)
-027
+031
 READY.
 NEW
 READY.
@@ -138,6 +138,10 @@ READY.
 HALT
 Halted
 Screen:
+|6
+|-24
+|9
+|173-8
 |123
 |READY.
 |CLR
@@ -165,10 +169,5 @@ Screen:
 |READY.
 |HALT
 |Halted
-|
-|                                                HELP lists the statements
-|                                                READY.
-|                                                A% = 2.7: A = 5: ? A%; A
-|                                                25
 U at the halt 000000
 exit 0

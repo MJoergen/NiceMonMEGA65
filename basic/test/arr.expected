@@ -184,6 +184,10 @@ READY.
 HALT
 Halted
 Screen:
+|ADDR WORD in hex on each line, as in a .bin file; an empty line ends
+|Words loaded: 1, 00009000 to 00009000
+|READY.
+|? PEEK(0x9000)
 |5
 |READY.
 |LIST
@@ -211,10 +215,5 @@ Screen:
 |READY.
 |HALT
 |Halted
-|
-|                                                HELP lists the statements
-|                                                READY.
-|                                                ? A(1)
-|                                                Undefined array
 U at the halt 000000
 exit 0

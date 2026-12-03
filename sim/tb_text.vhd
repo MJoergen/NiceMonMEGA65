@@ -3,7 +3,7 @@
 -- THEORY OF OPERATION
 -- p_write fills the screen through the write port, in the system clock
 -- domain: a line of text in white on black, a line in the color of
--- print.nasm (nice_cpu/assembler/test/print.nasm), the 256 codes in many colors, and the 48 words after the 2240
+-- print.nasm (nice_cpu/assembler/test/print.nasm), the 256 codes in many colors, and the 48 words after the 2560
 -- of the screen, which must not show at a display offset of 0. It also
 -- fills the debugger's overlay: the page, rows 0 to 27, with the 256 codes
 -- in other colors, the strip, rows 28 to 31, with text, and the words after
@@ -17,21 +17,22 @@
 -- the writes. p_check selects the font RAM, and checks that whole frame in the VGA clock
 -- domain: the number of visible pixels in each line and of visible lines,
 -- the widths of the sync pulses, and the color of every visible pixel, as
--- the models and the fonts give it: the program's 28 rows from line 0, in
--- the font RAM, and the strip under them, in the ROM (font_pkg.vhd). With
--- G_PPM_FILE it also writes the frame as a PPM picture. Then, in the
+-- the models and the fonts give it: the program's 32 rows from line 0, in
+-- the font RAM, and the strip over the last 4, in the ROM (font_pkg.vhd).
+-- With G_PPM_FILE it also writes the frame as a PPM picture. Then, in the
 -- vertical blanking after that frame, it hides the strip, sets the display
--- offset to one row, puts the cursor on row 3, and selects the ROM, and
--- checks the whole next frame: the rows show the words from 80 in Spleen,
--- the cursor swaps the colors of its character, and the strip's rows are
--- black. Then it shows the page and the strip, and selects the font RAM
--- again, and checks the first four rows of text of the third frame: they
--- show the page, in the ROM, with no cursor. Last it hides the page and
--- selects the chunky mode of nice_cpu's DEVICES.md §1.10, with the display
--- offset at 20000, so that the pixels wrap at the end of the screen, and
--- checks the whole fourth frame: 160x112 pixels of 8x8, each the
--- background of its word, no cursor, and the strip under them. p_write
--- fills the words from 2288 to the end of the screen for it. It stops
+-- offset to one row, puts the cursor on row 30, and selects the ROM, and
+-- checks the whole next frame: all 32 rows show the words from 80 in
+-- Spleen, and the cursor swaps the colors of its character. Then it shows
+-- the page and the strip at the top (issue #183), and selects the font
+-- RAM again, and checks the first five rows of text of the third frame:
+-- the strip in rows 0 to 3, and the page's first row in row 4, in the
+-- ROM. Last it hides the page and selects the chunky mode of nice_cpu's
+-- DEVICES.md §1.10, with the display offset at 20000, so that the pixels
+-- wrap at the end of the screen, and checks the whole fourth frame:
+-- 160x128 pixels of 8x8, each the background of its word, no cursor, and
+-- the strip over the top 4 rows. p_write fills the words from 2608 to the end of the screen
+-- for it. It stops
 -- there, for each frame takes about half a minute to simulate.
 
 library ieee;
@@ -88,6 +89,7 @@ architecture simulation of tb_text is
    signal ovl_model : t_ovl     := (others => (others => '0'));
    signal strip     : std_logic := '0';
    signal page      : std_logic := '0';
+   signal top       : std_logic := '0';
 
    signal hs    : std_logic;
    signal vs    : std_logic;
@@ -99,8 +101,9 @@ architecture simulation of tb_text is
    -- The color (RGB, 8 bits each) that the pixel (x, y) of the visible area
    -- must have, with the display offset disp and, when cursor is true, the
    -- cursor at (cx, cy), and with the strip and the page of the overlay
-   -- shown when shown and paged are true, and the program's rows in the font
-   -- RAM fnt when ram is true, or in the chunky mode when chunk is true
+   -- shown when shown and paged are true, the strip at the top when at_top
+   -- is true, and the program's rows in the font RAM fnt when ram is true,
+   -- or in the chunky mode when chunk is true
    function expected(scr    : t_scr;
                      ovl    : t_ovl;
                      fnt    : t_font;
@@ -111,12 +114,15 @@ architecture simulation of tb_text is
                      cx, cy : natural;
                      shown  : boolean;
                      paged  : boolean;
+                     at_top : boolean;
                      chunk  : boolean) return std_logic_vector is
-      -- The program's 28 rows and the strip's 4, which fill the lines
+      -- The program's 32 rows, which fill the lines
       constant C_Y0  : natural := (C_MODE.v_visible - 32 * 32) / 2;
       constant C_X0  : natural := (C_MODE.h_visible - 1280) / 2;
       variable row   : natural;
+      variable orow  : natural;
       variable col   : natural;
+      variable over  : boolean;
       variable word  : std_logic_vector(31 downto 0);
       variable glyph : std_logic_vector(15 downto 0);
       variable fg    : std_logic_vector(11 downto 0);
@@ -128,11 +134,15 @@ architecture simulation of tb_text is
       end if;
       row   := (y - C_Y0) / 32;
       col   := (x - C_X0) / 16;
-      if row >= 28 and not shown then
-         return X"000000";
+      -- The overlay's row, rotated by 4 with the strip at the top, and
+      -- whether the overlay is shown there
+      orow  := row;
+      if at_top then
+         orow := (row + 28) mod 32;
       end if;
-      if row >= 28 or paged then
-         word := ovl(row * 80 + col);
+      over  := (orow >= 28 and shown) or (orow < 28 and paged);
+      if over then
+         word := ovl(orow * 80 + col);
       elsif chunk then
          -- A pixel of 8x8, the background of its word, and no cursor
          word := scr((disp + (y - C_Y0) / 8 * 160 + (x - C_X0) / 8) mod 2 ** C_SCR_BITS);
@@ -143,14 +153,14 @@ architecture simulation of tb_text is
          word := scr((disp + row * 80 + col) mod 2 ** C_SCR_BITS);
       end if;
       -- The overlay is always in the ROM
-      if ram and row < 28 and not paged then
+      if ram and not over then
          glyph := fnt(to_integer(word(7 downto 0)) * 32 + (y - C_Y0) mod 32);
       else
          glyph := C_FONT(to_integer(word(7 downto 0)) * 32 + (y - C_Y0) mod 32);
       end if;
       fg    := word(19 downto 8);
       bg    := word(31 downto 20);
-      if cursor and row = cy and col = cx and row < 28 and not paged then
+      if cursor and row = cy and col = cx and not over then
          c  := fg;
          fg := bg;
          bg := c;
@@ -198,6 +208,7 @@ begin
          ovl_data_i  => ovl_data,
          strip_i     => strip,
          page_i      => page,
+         top_i       => top,
          vga_clk_i   => vga_clk,
          vga_hs_o    => hs,
          vga_vs_o    => vs,
@@ -294,23 +305,23 @@ begin
       check_fnt(16#41# * 32 + 9, C_FONT(16#41# * 32 + 9));
       check_fnt(16#80# * 32, X"FFFF");
       check_fnt(16#9F# * 32 + 12, X"9F9F");
-      print(0, "NiceMon on the MEGA65: 80x28 characters, white on black.", X"000FFF");
+      print(0, "NiceMon on the MEGA65: 80x32 characters, white on black.", X"000FFF");
       print(80, "Blue on orange, as in print.nasm", X"F8000F");
       -- The last column of a row, and the last word of the screen
       print(80 + 79, "!", X"000E00");
-      print(2239, "#", X"031C00");
+      print(2559, "#", X"031C00");
       -- The 256 codes, from row 4, in colors from the code and the row
-      for i in 0 to 20 * 80 - 1 loop
+      for i in 0 to 27 * 80 - 1 loop
          color_v := to_slv((i * 40503) mod 2 ** 24, 24);
          put(4 * 80 + i, color_v & to_slv(i mod 256, 8));
       end loop;
       -- Words beyond the screen
-      for i in 2240 to 2287 loop
+      for i in 2560 to 2607 loop
          put(i, X"FFFFFF41");
       end loop;
       -- The rest, for the chunky mode, in colors from the address, with
       -- a character and a foreground that it must not show
-      for i in 2288 to 2 ** C_SCR_BITS - 1 loop
+      for i in 2608 to 2 ** C_SCR_BITS - 1 loop
          put(i, to_slv((i * 40503) mod 2 ** 12, 12) & X"FFF41");
       end loop;
       -- The page of the overlay: the 256 codes in other colors
@@ -341,7 +352,8 @@ begin
       -- Checks the first n_lines lines of the frame that starts now, with
       -- the display offset disp and, when cursor is true, the cursor at (cx,
       -- cy), and the strip and the page shown when strip_on and page_on are
-      -- true, and the font RAM selected when ram_on is true, or the chunky
+      -- true, the strip at the top when top_on is true, and the font RAM
+      -- selected when ram_on is true, or the chunky
       -- mode when chunk_on is true. With all the visible lines it also checks the vertical sync
       -- pulse after them, and returns at its end. The picture goes to the
       -- PPM file when ppm_out is true.
@@ -351,6 +363,7 @@ begin
                             cx, cy   : natural;
                             strip_on : boolean;
                             page_on  : boolean;
+                            top_on   : boolean;
                             ram_on   : boolean;
                             chunk_on : boolean;
                             ppm_out  : boolean) is
@@ -368,7 +381,7 @@ begin
             while de = '1' loop
                rgb    := red & green & blue;
                want_v := expected(model, ovl_model, fnt_model, ram_on, x, y, disp, cursor, cx, cy,
-                                  strip_on, page_on, chunk_on);
+                                  strip_on, page_on, top_on, chunk_on);
                if y < n_lines and rgb /= want_v then
                   errors := errors + 1;
                   if errors <= 10 then
@@ -438,42 +451,44 @@ begin
          write(l, string'("P3 1280 1024 255"));
          writeline(ppm, l);
       end if;
-      check_frame(C_MODE.v_visible, 0, false, 0, 0, true, false, true, false, G_PPM_FILE /= "");
+      check_frame(C_MODE.v_visible, 0, false, 0, 0, true, false, false, true, false, G_PPM_FILE /= "");
       if G_PPM_FILE /= "" then
          file_close(ppm);
       end if;
 
-      -- The registers: scrolled one row, with the cursor shown on row 3,
-      -- the ROM selected, and the strip hidden. They cross to the VGA clock in a few cycles,
+      -- The registers: scrolled one row, with the cursor shown on row 30,
+      -- the ROM selected, and the strip hidden, so that rows 28 to 31 are
+      -- the program's. They cross to the VGA clock in a few cycles,
       -- well within the back porch of 38 lines, so the next frame shows
       -- them.
       wait until rising_edge(clk);
       offs     <= to_slv(80, C_SCR_BITS);
       cur_x    <= to_slv(5, 7);
-      cur_y    <= to_slv(3, 5);
+      cur_y    <= to_slv(30, 5);
       cur_mode <= "001";
       fnt_ram  <= '0';
       ctl_we   <= '1';
       strip    <= '0';
       wait until rising_edge(clk);
       ctl_we <= '0';
-      check_frame(C_MODE.v_visible, 80, true, 5, 3, false, false, false, false, false);
+      check_frame(C_MODE.v_visible, 80, true, 5, 30, false, false, false, false, false, false);
 
-      -- The page over the program's rows, which hides the cursor, in the
-      -- ROM while the font RAM is selected: the first four rows of text,
-      -- from line 0.
+      -- The page and the strip at the top, in the ROM while the font RAM
+      -- is selected: the strip in rows 0 to 3, and the page's first row in
+      -- row 4, from line 0.
       wait until rising_edge(clk);
       strip   <= '1';
       page    <= '1';
+      top     <= '1';
       fnt_ram <= '1';
       ctl_we  <= '1';
       wait until rising_edge(clk);
       ctl_we <= '0';
-      check_frame(4 * 32, 80, true, 5, 3, true, true, true, false, false);
+      check_frame(5 * 32, 80, true, 5, 30, true, true, true, true, false, false);
 
       -- The chunky mode, with the cursor still on, which it hides, and the
-      -- strip under the pixels. The third frame was checked only to its
-      -- fifth row, so the registers wait for its end first.
+      -- strip at the top over the pixels. The third frame was checked only
+      -- to its sixth row, so the registers wait for its end first.
       wait until rising_edge(vga_clk) and vs = C_MODE.sync_active;
       wait until rising_edge(clk);
       page   <= '0';
@@ -482,7 +497,7 @@ begin
       ctl_we <= '1';
       wait until rising_edge(clk);
       ctl_we <= '0';
-      check_frame(C_MODE.v_visible, 20000, true, 5, 3, true, false, true, true, false);
+      check_frame(C_MODE.v_visible, 20000, true, 5, 30, true, false, true, true, true, false);
 
       running <= false;
       wait;

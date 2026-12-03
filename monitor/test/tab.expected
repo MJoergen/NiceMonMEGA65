@@ -39,6 +39,10 @@ load my^C
 halt
 Halted
 Screen:
+|load "mandelbrot
+|mandelbrot1.txt
+|mandelbrot2.txt
+|load "mandelbrot1.txt"
 |Line without a number
 |mandelbr line 0
 |READY.
@@ -66,10 +70,5 @@ Screen:
 |load my^C
 |halt
 |Halted
-|
-|                                                HELP lists the statements
-|                                                READY.
-|                                                load "my prog.bin"
-|                                                Words loaded: 775, 00008000 to 0
 U at the halt 000000
 exit 0

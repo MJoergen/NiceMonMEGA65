@@ -276,6 +276,7 @@ architecture synthesis of system is
    signal ovl_data  : std_logic_vector(31 downto 0);
    signal ovl_strip : std_logic;
    signal ovl_page  : std_logic;
+   signal ovl_top   : std_logic;
 
 begin
 
@@ -481,6 +482,7 @@ begin
          ovl_data_o  => ovl_data,
          strip_o     => ovl_strip,
          page_o      => ovl_page,
+         top_o       => ovl_top,
          focus_o     => dbg_focus,
          btn_i       => brd_btn_i,
          seg_o       => dbg_seg
@@ -513,6 +515,7 @@ begin
          ovl_data_i  => ovl_data,
          strip_i     => ovl_strip,
          page_i      => ovl_page,
+         top_i       => ovl_top,
          vga_clk_i   => vga_clk_i,
          vga_hs_o    => vga_hs_o,
          vga_vs_o    => vga_vs_o,

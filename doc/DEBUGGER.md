@@ -2,11 +2,12 @@
 
 A debugger in the FPGA, with the MEGA65's own keyboard and screen and no
 host: what `nicemon.py mon` does over the debug link, in a strip of text
-under the program's screen, and a page over it. The README's
+over the bottom or the top of the program's screen, and a page over the
+rest. The README's
 [On its own](../README.md#the-on-board-debugger) says how to use it,
 with a picture. This note records the design and the decisions.
 
-**Stages 1 to 10 are written, and the rest is planned** (see
+**Stages 1 to 11 are written, and the rest is planned** (see
 [Stages](#stages)):
 
 - The toggle key, MEGA+HELP, enters Focus, where the keyboard is the
@@ -14,7 +15,7 @@ with a picture. This note records the design and the decisions.
   while it runs, and the word at the PC at a stop, and F1, F3, and F4
   run the core.
 - F12 keeps the strip up when Focus is left, and a stop in Strip comes
-  back to Focus.
+  back to Focus. F8 moves the strip between the bottom and the top.
 - F11 shows the page, a window on the memory, where a word is written
   and a breakpoint set at the cursor.
 - F5 shows the settings page, where the link's IP and MAC addresses and
@@ -54,7 +55,9 @@ state.
   key combination.
 - MEGA+HELP toggles Focus, Scroll Lock on the Nexys4DDR. Leaving Focus
   goes to Strip or Off, as a sticky setting says; F12 in Focus toggles
-  the setting, and it is Off after reset.
+  the setting, and it is Off after reset. F8 in Focus moves the strip
+  between the bottom and the top, where it stays when Focus is left,
+  and reset puts it at the bottom.
 - On the Nexys4DDR, Focus takes the board's buttons and its seven-segment
   display too (see [The Nexys4DDR](#the-nexys4ddr)).
 - In Strip, a halt, or a pause the debugger did not ask for, such as a
@@ -79,21 +82,26 @@ state.
 
 ## The display
 
-The text display (`src/video/text.vhd`) shows 28 rows of 80 characters
-of 16x32 pixels, 1280x896 pixels at the top of the 1280x1024 frame that
-both boards use. The debugger adds 4 rows under the text, so the 32 rows
-fill the frame, with no black lines around them, and nothing moves when
-the strip appears. The assert that the text fits counts 32 rows (#157).
+The text display (`src/video/text.vhd`) shows the program's 32 rows of
+80 characters of 16x32 pixels, which fill the 1280x1024 frame that both
+boards use, with no black lines around them (#183). The debugger is
+drawn over them, and the program's rows under it are hidden while it is
+shown. The program is not told, and its writes there go on as before.
 
-The strip, rows 28 to 31, is black in Off. In Strip and Focus it is white
-on dark blue, `0x004` and `0xFFF`:
+The strip covers the program's rows 28 to 31, or rows 0 to 3 while it
+is at the top, which F8 toggles. In Off it is not shown, and all 32 of
+the program's rows are. In Strip and Focus it is white on dark blue,
+`0x004` and `0xFFF`:
 
 ```
  R0-7   00000000 00000001 0000FFFF 00000010 00000000 00000000 00000000 00000000
  R8-15  00000000 00000000 00000000 00000000 00000000 FFFFFEF0 00000003 00001234
  PAUSED   00001234  xxxxxxxx  X C . . . . I   ADD[CM] R1, @0x40, R1
- F1 step F3 pause/go F4 restart F5 link F11 page F12 keep strip: off
+ F1 step F3 pause/go F4 restart F5 link F8 top F11 page F12 keep strip: off
 ```
+
+The strip's rows are named here by their place at the bottom; at the
+top, row 28 is row 0, and so on.
 
 - Rows 28 and 29: R0–R15 in hex, as the link returns them ([DEBUG.md
   §6](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEBUG.md#6-the-debug-registers)): live while the core runs, as `niceemu --link` returns them, and
@@ -119,11 +127,14 @@ on dark blue, `0x004` and `0xFFF`:
   memory is out of reach ([DEBUG.md §3](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEBUG.md#3-requests-and-answers)), so the row shows the state and
   the PC, dashes for the word, and no decode; while the core is held,
   dashes for the PC too.
-- Row 31: the keys, and the sticky setting, `keep strip: off` or `on`.
+- Row 31: the keys, where F8 moves the strip, `F8 top` or `F8 bottom`,
+  and the sticky setting, `keep strip: off` or `on`.
   In Strip, where the keys are the program's, it says so, and names the
   toggle key: `The keys are the program's.  MEGA+HELP for the debugger`.
 
-The page replaces the program's 28 rows while it is up, in Focus only:
+The page covers the program's 28 rows that the strip leaves, rows 0 to
+27 with the strip at the bottom and rows 4 to 31 with it at the top,
+while it is up, in Focus only. Its rows are named here from its top:
 row 0 has the window's address, the cursor's, and the addresses of
 breakpoints 0 to 3, in that order, dashes for one that is not enabled;
 rows 1 to 25 the memory from the window's address, a row's address and
@@ -199,11 +210,14 @@ The overlay is a memory of its own, like the copy of the screen
 word a character and its colors as a screen word is, written by the
 debugger in the system clock and read in the VGA clock. Rows 0 to 27 are
 the page and 28 to 31 the strip, addressed row * 80 + column as the
-screen is, without the display offset. Stage 2 of the pipeline reads it
-beside the screen's copy, and stage 3 takes the overlay's word in the
-strip's rows while the strip is on, and in the text's rows while the
-page is on. Two mode bits, strip and page, cross to the VGA clock
-through synchronizers: they change rarely, and a frame half changed does
+screen is, without the display offset, wherever they are shown. Stage 1
+of the pipeline maps the display's row to the overlay's: the same row
+with the strip at the bottom, and (row + 28) mod 32 at the top, a
+rotation by 4 rows, so the strip comes first and the page under it.
+Stage 2 reads the overlay beside the screen's copy, and stage 3 takes
+the overlay's word in the strip's rows while the strip is on, and in
+the page's rows while the page is on. Three mode bits, strip, page, and
+the strip's place, cross to the VGA clock through synchronizers: they change rarely, and a frame half changed does
 no harm. The debugger draws its own cursor by swapping the colors of the
 word it writes, so the display has no second cursor.
 
@@ -213,9 +227,9 @@ In Focus, the keyboard's bytes (`src/kbd_m65_ascii.vhd`: ASCII, and
 xterm's sequences for the cursor and function keys) go to the debugger
 instead of the console FIFO. One key is one action, and the letters are
 mon.py's. The keys used most need no SHIFT on the MEGA65, F1, F3, F5,
-and F11, and the restart and F12 are the shifted F4 and F12. On the
-Nexys4DDR's keyboard F4 is a key of its own, with no SHIFT before it.
-F7, F9, and F10 do nothing.
+and F11, and the restart, F8, and F12 are the shifted F3, F7, and F11.
+On the Nexys4DDR's keyboard F4 and F8 are keys of their own, with no
+SHIFT before them. F7, F9, and F10 do nothing.
 
 | Key | Action |
 |---|---|
@@ -227,6 +241,7 @@ F7, F9, and F10 do nothing.
 | F4, `r` | Restart: hold, then start at 0, with bit 3, the ROM, as it is |
 | F5, `n` | The settings page, on or off |
 | F11, `m` | The page, on or off |
+| F8 | Move the strip between the bottom and the top |
 | F12 | The sticky setting: Strip or Off when Focus is left |
 | MEGA+HELP, Scroll Lock | Leave Focus, for Off or Strip |
 
@@ -518,7 +533,11 @@ Each a commit that builds and passes the tests:
     the UART's baud rate as a register, `0xFFFFFF9F`, and F5 and `n`,
     with `dbg_set.vhd`. Tests: `tb_dbg`, `tb_nicemon`, the formal check
     of `board_io`, and `make hwtest`'s rates.
-11. Later, in no order: a console page, with a tap on the core's
+11. **The screen of 32 rows** (done, #183). The program's rows fill
+    the frame, the strip and the page are drawn over them, and F8
+    moves the strip between the bottom and the top. Tests: `tb_text`'s
+    frames with the strip at either place, and `tb_dbg`'s F8.
+12. Later, in no order: a console page, with a tap on the core's
     console output beside the line; the code page with a disassembler;
     a register edit on the strip or the page, with link version 6's
     write of R1–R15, the PC among them; the `board_io` register for

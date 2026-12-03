@@ -91,6 +91,10 @@ READY.
 HALT
 Halted
 Screen:
+|5 A = 0x18000: Z = 0x18080
+|10 S = 0: FOR I = 1 TO 100: S = S + USR(A, I, 0): NEXT: PRINT S
+|20 DEF FNU(X) = USR(A, X, 1)
+|30 PRINT FNU(41)
 |40 TRAP 100
 |50 PRINT USR(Z)
 |60 PRINT "ON"
@@ -118,10 +122,5 @@ Screen:
 |READY.
 |HALT
 |Halted
-|
-|                                                HELP lists the statements
-|                                                READY.
-|                                                HIMEM = 0x18000
-|                                                READY.
 U at the halt 000000
 exit 0

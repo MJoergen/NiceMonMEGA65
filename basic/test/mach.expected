@@ -36,7 +36,7 @@ RCURSOR C, R: CURSOR 100, R: RCURSOR X, Y: PRINT: PRINT X, Y - R
 79      0
 READY.
 CURSOR 0, 100: RCURSOR X, Y: PRINT X, Y
-0       27
+0       31
 READY.
 PRINT HEX$(PEEK(0xFFFFFF80))
 00000060
@@ -172,6 +172,10 @@ READY.
 HALT
 Halted
 Screen:
+|20 FOREGROUND 1, 2, 3: BACKGROUND 0
+|LIST
+|10 CURSOR ON, 1, 2, 3: CURSOR OFF: RCURSOR C, R: SLEEP 0.5: PRINT TI - 1
+|20 FOREGROUND 1, 2, 3: BACKGROUND 0
 |READY.
 |NEW
 |READY.
@@ -199,10 +203,5 @@ Screen:
 |READY.
 |HALT
 |Halted
-|
-|                                                HELP lists the statements
-|                                                READY.
-|                                                PRINT TI > 0, TI < 1E9
-|                                                -1      -1
 U at the halt 000000
 exit 0

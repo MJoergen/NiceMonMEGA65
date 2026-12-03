@@ -2,9 +2,9 @@
 """Draw a program's screen in niceemu as a PNG picture.
 
 The program runs in niceemu until it halts, with --step-time, so that
-its microseconds are the same each time, and the 80x28 words of the
+its microseconds are the same each time, and the 80x32 words of the
 screen at 0xFFFF0000 and the cursor's registers at 0xFFFFFF80-82 are drawn
-as the text display (src/video/text.vhd) shows them: 1280x896 pixels, each
+as the text display (src/video/text.vhd) shows them: 1280x1024 pixels, each
 character in 16x32 pixels, and the colors of 4 bits, each component n as
 the byte n * 0x11. The glyphs are those of the font that the font base at
 0xFFFFFF86 selects, the font RAM at 0xFFFE0000 or the character ROM at
@@ -14,7 +14,8 @@ shown is drawn on, in the inverted colors, as large as its character or,
 when small, its bottom 4 lines.
 
 With --debugger, the strip of the on-board debugger (doc/DEBUGGER.md) is
-drawn under the screen, 4 rows more, 1280x1024 in all, as MEGA+HELP shows it at the stop:
+drawn over the screen's last 4 rows, where it is after reset, and hides
+the cursor there, as MEGA+HELP shows it at the stop:
 R0-R15; the state, PAUSED at the step limit of -n, as after F3, or HALTED
 with its reason; the PC, the instruction word there, and the flags of
 R14; the instruction decoded, as nicedis writes it; and the keys. The
@@ -37,7 +38,7 @@ doc/images/ethernet.png, the demo's F11, with:
     tools/screenshot.py -i in.txt -n 3000000 -o doc/images/ethernet.png \\
         rom_demo.bin
 
-and doc/images/debugger.png, the typewriter paused under the strip once
+and doc/images/debugger.png, the typewriter paused with the strip once
 the line of the first in.txt is typed, with:
 
     tools/screenshot.py -i in.txt -n 80689 --debugger \\
@@ -66,7 +67,8 @@ sys.path.insert(0, f"{REPO}/nice_cpu/assembler")
 import nicedis  # noqa: E402
 
 COLS = 80
-ROWS = 28
+ROWS = 32
+STRIP_ROWS = 4  # the debugger's, over the screen's last rows
 W    = 16
 H    = 32
 
@@ -85,7 +87,7 @@ COL_STATE, COL_PC, COL_INSTR, COL_FLAGS, COL_DEC = 1, 10, 20, 30, 46
 STATE_LEN  = 9
 DEC_LEN    = COLS - COL_DEC
 FLAG_CHARS = "XCZNV01"  # F0 and F1 as 0 and 1, as dbg.vhd shows them
-KEYS_ROW   = (" F1 step F3 pause/go F4 restart F5 link F11 page"
+KEYS_ROW   = (" F1 step F3 pause/go F4 restart F5 link F8 top F11 page"
               " F12 keep strip: off")
 # niceemu's halt reasons, and their numbers in DEBUG.md section 6
 # A stop: ("PAUSED", 0) at the step limit, or ("HALTED", reason)
@@ -137,7 +139,7 @@ def run(args: argparse.Namespace, dumps: tuple[str, ...] | list[str] = ()
 
 
 def screen_rows(mem: dict[int, int]) -> list[list[int]]:
-    """The 28 rows of the screen, each the 80 words of its characters."""
+    """The 32 rows of the screen, each the 80 words of its characters."""
     return [[mem[0xFFFF0000 + row * COLS + col] for col in range(COLS)]
             for row in range(ROWS)]
 
@@ -182,10 +184,11 @@ def color(c: int) -> bytes:
 
 
 def draw(rows: list[list[int]], cursor: tuple[int, int, int],
-         font: list[int], rom: list[int]) -> list[bytes]:
+         font: list[int], rom: list[int], strip: int) -> list[bytes]:
     """Returns the rows of pixels, 3 bytes each, of the rows of words, with
     the cursor (state, x, y) of the screen's registers drawn on. The
-    screen's rows are drawn in font, and the strip's in rom."""
+    screen's rows are drawn in font, and the last strip rows, the
+    debugger's, in rom, with no cursor."""
     state, cx, cy = cursor
     lines: list[bytes] = []
     for y in range(len(rows) * H):
@@ -194,10 +197,11 @@ def draw(rows: list[list[int]], cursor: tuple[int, int, int],
         for col in range(COLS):
             word   = rows[row][col]
             fg, bg = color(word >> 8), color(word >> 20)
-            if (state & 0x40 and (col, row) == (cx, cy)
+            over   = row >= len(rows) - strip
+            if (state & 0x40 and (col, row) == (cx, cy) and not over
                     and (not state & 0x10 or r >= H - 4)):
                 fg, bg = bg, fg
-            glyph = (font if row < ROWS else rom)[(word & 0xFF) * H + r]
+            glyph = (rom if over else font)[(word & 0xFF) * H + r]
             for x in range(W):
                 line += fg if glyph >> (W - 1 - x) & 1 else bg
         lines.append(bytes(line))
@@ -224,7 +228,7 @@ def main() -> None:
     p.add_argument("-n", "--max-steps", type=int,
                    help="stop after N steps, as niceemu's --max-steps")
     p.add_argument("--debugger", action="store_true",
-                   help="draw the on-board debugger's strip under the screen")
+                   help="draw the on-board debugger's strip over the screen's last rows")
     p.add_argument("-o", "--output", default="screen.png",
                    help="the picture (default: screen.png)")
     p.add_argument("file", help="the program, a .bin file")
@@ -234,14 +238,16 @@ def main() -> None:
                  "make -C nice_cpu/emulator build")
     mem, regs, stop = run(args)
     rows = screen_rows(mem)
+    strip = 0
     if args.debugger:
         # The instruction at the PC and its constant words, in a second run
         mem, regs, stop = run(args, [f"0x{regs[15]:X}:4"])
-        rows += strip_rows(regs, stop, mem)
+        strip = STRIP_ROWS
+        rows = rows[:ROWS - strip] + strip_rows(regs, stop, mem)
     cursor = (mem[0xFFFFFF80], mem[0xFFFFFF81], mem[0xFFFFFF82])
     rom    = font_at(mem, FONT_ROM)
     font   = font_at(mem, FONT_RAM) if mem[FONT_BASE] == FONT_RAM else rom
-    write_png(args.output, draw(rows, cursor, font, rom))
+    write_png(args.output, draw(rows, cursor, font, rom, strip))
 
 
 if __name__ == "__main__":

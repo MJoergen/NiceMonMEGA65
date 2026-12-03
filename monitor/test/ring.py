@@ -40,7 +40,7 @@ SCR_CTL = 0xFFFFFF80
 SCR_Y = 0xFFFFFF82
 SCR_OFFS = 0xFFFFFF85
 CURSOR_ON = 0x40            # SCR_CTL's bit that shows the cursor
-ROWS, COLS = 28, 80
+ROWS, COLS = 32, 80
 PAGE = ROWS - 1             # the rows of a Page Up (monitor.nasm, PAGE)
 HIST_SHOWN = 0x400          # SCR_CTL while the history is shown
 PAGE_UP, PAGE_DOWN = b"\x1b[5~", b"\x1b[6~"
@@ -91,7 +91,7 @@ def run(emu: str, monitor: str, words: int, keys: bytes,
 
 
 def shown(mem: dict[int, int], words: int) -> list[str]:
-    """The rows a board shows: the 2240 words from the display offset, if
+    """The rows a board shows: the 2560 words from the display offset, if
     it is on, modulo the size of the memory, with a blank for a word that
     is no printable character."""
     offset = mem[SCR_OFFS] if mem[SCR_CTL] & HIST_SHOWN else 0

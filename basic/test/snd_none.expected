@@ -35,6 +35,10 @@ READY.
 HALT
 Halted
 Screen:
+|READY.
+|SOUND
+|No sound
+|READY.
 |VOL 1
 |No sound
 |READY.
@@ -62,10 +66,5 @@ Screen:
 |READY.
 |HALT
 |Halted
-|
-|                                                HELP lists the statements
-|                                                READY.
-|                                                OPM 1, 2
-|                                                No sound
 U at the halt 000000
 exit 0

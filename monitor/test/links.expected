@@ -23,6 +23,10 @@ READY.
 halt
 Halted
 Screen:
+|sys 0x8000
+|xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+|x
+|Returned 00000000
 |READY.
 |dump 0xFFFFF004, 1
 |FFFFF004 00000020
@@ -50,10 +54,5 @@ Screen:
 |READY.
 |halt
 |Halted
-|
-|                                                HELP lists the statements
-|                                                READY.
-|                                                sys 0x8000
-|                                                xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 U at the halt 000000
 exit 0

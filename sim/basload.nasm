@@ -13,7 +13,7 @@ MON_PUTC        .EQU    0x06            ; entry 3
                 MOVE    R15, t_cold     ; 0x2800, the cold start, two words
                 MOVE    R15, t_cold     ; 0x2802, the warm start
                 .DAT    0x5341424E      ; 0x2804, NBAS
-                .DAT    0x00030025      ; 0x2805, layout 3, 37 entries
+                .DAT    0x00040025      ; 0x2805, layout 4, 37 entries
                 .DAT    0               ; 0x2806, the length
                 .DAT    0               ; 0x2807, the checksum
                 .DAT    T_TEXT          ; 0x2808, the version's text

@@ -98,6 +98,10 @@ READY.
 halt
 Halted
 Screen:
+|PAD13.TXT                         14
+|PAD14.TXT                         14
+|PAD15.TXT                         14
+|PAD16.TXT                         14
 |PAD17.TXT                         14
 |PAD18.TXT                         14
 |PAD19.TXT                         14
@@ -125,11 +129,6 @@ Screen:
 |READY.
 |halt
 |Halted
-|
-|                                                HELP lists the statements
-|                                                READY.
-|                                                load
-|                                                ADDR WORD in hex on each line, a
 U at the halt 000000
 exit 0
 fsck.fat -n:

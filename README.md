@@ -13,7 +13,7 @@ This project runs the [NICE CPU](https://github.com/MJoergen/nice_cpu) on
 the [MEGA65](https://mega65.org/) (R3 and R6), a modern FPGA computer in
 the form of a Commodore 65. NICE is a 32-bit CPU with its own instruction
 set, assembler, C toolchain, and emulator, `niceemu`. On the MEGA65, the
-system shows a screen of 80×28 characters on HDMI and VGA, reads the
+system shows a screen of 80×32 characters on HDMI and VGA, reads the
 keyboard, and plays sound on the audio jack and over HDMI: an FM synthesizer and a
 player of samples
 ([doc/SYSTEM.md](doc/SYSTEM.md#the-sound)). A program written in NICE assembly
@@ -217,11 +217,11 @@ switched off ([tools/README.md](tools/README.md#loading-basic-into-the-rom)).
 
 MEGA+HELP brings up the debugger, with no cable and no PC. On the
 Nexys4DDR the key is Scroll Lock. The debugger shows a strip of four
-rows under the program's screen, and the keyboard is the debugger's
-until MEGA+HELP is pressed again. The program keeps running until F3
+rows over the bottom of the program's screen, or its top after F8, and
+the keyboard is the debugger's until MEGA+HELP is pressed again. The program keeps running until F3
 pauses it.
 
-![The demo's typewriter, paused under the debugger's strip](doc/images/debugger.png)
+![The demo's typewriter, paused, with the debugger's strip](doc/images/debugger.png)
 
 The demo, paused by F3 after a line was typed, drawn from the emulator
 by `tools/screenshot.py --debugger`, which lays the strip out as the

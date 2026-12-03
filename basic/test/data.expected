@@ -376,6 +376,10 @@ READY.
 HALT
 Halted
 Screen:
+|? EOF(1)
+|File not open
+|READY.
+|10 DOPEN#1, "BRK.TXT", W: DO: PRINT#1, "LINE": LOOP
 |RUN
 |Break in 10
 |READY.
@@ -403,11 +407,6 @@ Screen:
 |READY.
 |HALT
 |Halted
-|
-|                                                HELP lists the statements
-|                                                READY.
-|                                                DOPEN#1, "OUT.TXT", W
-|                                                READY.
 U at the halt 000000
 exit 0
 fsck.fat -n:

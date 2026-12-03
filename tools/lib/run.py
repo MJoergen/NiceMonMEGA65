@@ -140,7 +140,7 @@ INPUT_CHUNK = 256   # the most bytes of input sent at once
 SCREEN = 0xFFFF0000
 SCREEN_2004 = 0x400  # where niceemu -2004 has the screen, as the 2004 IDE
 SCREEN_WIDTH = 80
-SCREEN_HEIGHT = 28
+SCREEN_HEIGHT = 32
 SCREEN_HEIGHT_2004 = 25  # the rows of niceemu -2004, as the 2004 IDE
 
 # The halt reasons of the register at 0xFFFFFFF1, as the emulator describes
@@ -390,7 +390,7 @@ def add_options(parser: argparse.ArgumentParser) -> None:
                         help="after halting, print N memory words from ADDR; "
                         "decimal, or hex after 0x, up to %d words" % MAX_DUMP)
     parser.add_argument("--screen", action="store_true",
-                        help="after halting, print the 80x28 character screen, "
+                        help="after halting, print the 80x32 character screen, "
                         "or 80x25 with --ide2004")
     parser.add_argument("--ide2004", action="store_true",
                         help="like niceemu -2004: the screen is at 0x400, "

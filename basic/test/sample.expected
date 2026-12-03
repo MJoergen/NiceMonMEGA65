@@ -59,7 +59,7 @@ LIST 20
 READY.
 RUN
 15999
-79300
+79210
 204132768
 2000
 1000
@@ -75,6 +75,10 @@ READY.
 HALT
 Halted
 Screen:
+|00
+|50 SLEEP 0.1: FOR I = 0 TO 999: POKE A + I, 0x40004000 + 0x80008000 * (I AND 1):
+| NEXT
+|60 SAMPLE A, 1000, 8000, 1: PRINT RSAMPLE: DO WHILE RSAMPLE: LOOP
 |70 SLEEP 0.1: FOR I = 0 TO 999: POKE A + I, 0x20002000 + 0xC000C000 * (I AND 1):
 | NEXT
 |80 SAMPLE A, 1000, 8000: PRINT RSAMPLE: DO WHILE RSAMPLE: LOOP
@@ -87,7 +91,7 @@ Screen:
 |READY.
 |RUN
 |15999
-|79300
+|79210
 |204132768
 |2000
 |1000
@@ -102,25 +106,20 @@ Screen:
 |READY.
 |HALT
 |Halted
-|
-|                                                HELP lists the statements
-|                                                READY.
-|                                                SAMPLE 0x100000
-|                                                Syntax error
 U at the halt 000000
 exit 0
-wav: 8000 Hz, 40654 samples, the first sound at sample 9612
+wav: 8000 Hz, 40890 samples, the first sound at sample 9796
      0 ms peak 32768,   980 Hz x40
   2000 ms silence x11
-  2550 ms peak 16384,   180 Hz
+  2550 ms peak 16384,   140 Hz
   2600 ms peak 16384,  2000 Hz x4
-  2800 ms peak 16384,  1820 Hz
+  2800 ms peak 16384,  1860 Hz
   2850 ms silence x11
-  3400 ms peak  8192,  1380 Hz
-  3450 ms peak  8192,  4000 Hz x2
-  3550 ms peak  8192,   620 Hz
+  3400 ms peak  8192,  1300 Hz
+  3450 ms peak  8192,  3980 Hz x2
+  3550 ms peak  8192,   680 Hz
   3600 ms silence
-  3650 ms peak  8192,  3340 Hz
-  3700 ms peak  8192,   760 Hz
+  3650 ms peak  8192,  3260 Hz
+  3700 ms peak  8192,   820 Hz
   3750 ms silence
-  3800 ms peak  8192,  2700 Hz
+  3800 ms peak  8192,  2560 Hz

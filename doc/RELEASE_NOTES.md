@@ -30,6 +30,21 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   program that uses `NICE_SCREEN_ROWS` is built again with the runtime
   of `V3.2`. `examples/weather.c` and `weather.bas` put their keys on
   row 31.
+- The board shows all 32 rows, in the whole 1280×1024 picture
+  ([#183](https://github.com/MJoergen/NiceMonMEGA65/issues/183)), and
+  its chunky mode all 128 rows of pixels. The cursor's row goes to 31.
+  A program written for 28 rows runs unchanged, and leaves the last 4
+  blank.
+- The on-board debugger's strip is drawn over the program's last 4
+  rows, where it was under them, and F8 in Focus moves it to the top 4
+  rows and back. The page covers the other 28 rows. The program's rows
+  under the strip are hidden while it is shown.
+- The monitor's history has 377 rows on the MEGA65, and 70 on the
+  Nexys4DDR, where it had 381 and 74. Page Up and Page Down move 31
+  rows. `scr_links` keeps bits 1 to 31.
+- BASIC's image has layout version 4, for the 32 rows, so a core of
+  V3.2 passes over a card's `BASIC*.ROM` of an older version, as it does
+  for the move below.
 - nice_cpu's bitmap mode, frame counter, sprites, and keys held down are
   not on the board yet
   ([#189](https://github.com/MJoergen/NiceMonMEGA65/issues/189),

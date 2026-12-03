@@ -131,6 +131,10 @@ READY.
 halt
 Halted
 Screen:
+|PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+|READY.
+|? HYPOT(1)
+|Syntax error
 |PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
 |PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 |READY.
@@ -158,10 +162,5 @@ Screen:
 |READY.
 |halt
 |Halted
-|
-|                                                HELP lists the statements
-|                                                READY.
-|                                                ? SIN(0), COS(0), TAN(0), ATAN(1
-|) * 4, PI                                       0       1       0       3.141592
 U at the halt 000000
 exit 0

@@ -221,6 +221,10 @@ READY.
 HALT
 Halted
 Screen:
+|READY.
+|10 PRINT 1 +
+|RUN
+|Syntax error in 10
 |PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
 |PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
 |READY.
@@ -248,10 +252,5 @@ Screen:
 |READY.
 |HALT
 |Halted
-|
-|                                                HELP lists the statements
-|                                                READY.
-|                                                30 PRINT "C"
-|                                                10 PRINT "A"
 U at the halt 000000
 exit 0

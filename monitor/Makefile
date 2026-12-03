@@ -59,7 +59,7 @@ $(BUILD)/folder.nasm: FORCE | $(BUILD)
 # The ROMs of the ring test, test/ring.py: the ROM of the tests with the
 # size of the screen's memory that the display offset of a board would
 # give the monitor, 8192 words on the Nexys4DDR and 4096, the fewest a
-# board can have for the 2240 of the screen, in place of the bits that niceemu keeps, all of
+# board can have for the 2560 of the screen, in place of the bits that niceemu keeps, all of
 # them. cmp fails the build if sed changed nothing.
 MASK_8k = 0x1FFF
 MASK_4k = 0xFFF
@@ -201,8 +201,8 @@ LINKS = sys 0x8000\rdump 0xFFFFF004, 1\rsys 0x8020\rdump 0xFFFFF004, 1\rsys 0x80
 RESET = sys 0\rsys 0x8000\rhalt\r
 # scroll: Page Up and Page Down with no history, which do nothing; dump
 # 0x8000, 0x700, the zeros of the empty RAM, 448 rows, which fill the
-# history of 381 rows and go round its ring; two Page Ups and a Page
-# Down, which turn the ring and show 27 rows back; and ver, which shows
+# history of 377 rows and go round its ring; two Page Ups and a Page
+# Down, which turn the ring and show 31 rows back; and ver, which shows
 # the screen again.
 SCROLL = \033[5~\033[6~dump 0x8000, 0x700\r\033[5~\033[5~\033[6~ver\rhalt\r
 # fpu: sys 0x8000 runs test/fpu.nasm three times, which leaves values
@@ -301,12 +301,12 @@ DUMP_clock    = -d 0xFFFFFF46:4
 # the row of the glyph of 0x80 that hello drew.
 # For scroll the variables and the screen's registers, and the last four
 # digits of the address that starts a row of the history (the words 4 to
-# 7 of the row): the rows of 8694 and 8690 that Page Up turned to slots 0
-# and 1, the row of 8698 in slot 380, the first of the five rows that
+# 7 of the row): the rows of 8684 and 8680 that Page Up turned to slots 0
+# and 1, the row of 8688 in slot 376, the first of the five rows that
 # ver and halt added at the bottom of the ring, and the oldest, of 80B8,
-# in slot 375.
+# in slot 371.
 DUMP_scroll  = -d 0xFFFFF000:4 -d 0xFFFFF005:6 -d 0xFFFFFF80:6 -d 0xFFFF7FB4:4 -d 0xFFFF7F64:4 \
-               -d 0xFFFF08F4:4 -d 0xFFFF0A84:4
+               -d 0xFFFF0A34:4 -d 0xFFFF0BC4:4
 DUMP_hello   = -d 0xFFFF01B8:13 -d 0xFFFFFF80:1 -d 0xFFFFFF86:1 -d 0xFFFE1000:1
 DUMP_hello_c = -d 0xFFFF01B8:12
 # For sd_write the results of test/sd.nasm's calls

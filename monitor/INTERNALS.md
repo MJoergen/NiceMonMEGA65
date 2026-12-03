@@ -187,7 +187,7 @@ of [DEVICES.md §7](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.m
 
 ## The scrollback
 
-The history is a ring of rows in the screen's memory past its 2240
+The history is a ring of rows in the screen's memory past its 2560
 words, from the top of the memory down. Before `mon_putc` moves the rows
 up, it copies row 0 into the ring. The cold start finds the size of the
 memory from the display offset, which a board keeps only in the bits
@@ -198,7 +198,7 @@ cursor moves `k` rows down the display with its row, and is off when
 that row is below the screen (issue #173). The first key that scrolls
 back turns the ring so that its newest row is the last of the memory.
 In `niceemu` the display offset is plain memory, so all its bits are
-kept: the history has 381 rows there, which `DUMP` and `--dump` read.
+kept: the history has 377 rows there, which `DUMP` and `--dump` read.
 
 ## The loader of BASIC
 
@@ -540,7 +540,7 @@ The suites of `test/fat_runs.py`, step 7:
 |---|---|
 | `fatstate` | What `SYS 0` and a program's return keep: a handle across the cold start, both handles left open, so that `LOAD`, `SAVE`, and `DIR` give error 23 while TAB works, the mount of slot 1 forgotten, and `DIR 0`, which mounts again and closes a program's handle. |
 | `fatload` | `LOAD`'s lines (`lines.img`): CR LF, blank lines only, a chain cut after its second cluster, whose summary comes before the error, and lines of every kind, with bytes that are not printable ASCII and blanks and text after 76 characters, and the words of `V_LSTATS`. |
-| `fattab` | TAB: after a quote, in either case, an alias, words after blanks and strings, a list of 23 names; with slot 1 mounted (`tab1.img`), a directory, with a `/`, names that end at the line's end or past it, and a list of 30 names, more than the screen's 28 rows; and after `SAVE` and `DELETE` (issue #145). |
+| `fattab` | TAB: after a quote, in either case, an alias, words after blanks and strings, a list of 23 names; with slot 1 mounted (`tab1.img`), a directory, with a `/`, names that end at the line's end or past it, and a list of 36 names, more than the screen's 32 rows; and after `SAVE` and `DELETE` (issue #145). |
 | `fatdrop` | The mount dropped under open files when `SD_SELECT` changes, and `fs_mount` under a file open to write. |
 | `fatchain` | Damaged chains (`chains.img`): a chain cut, a size past the chain, cluster 0, the last cluster, one past it, a bad mark, a loop; their reads, deletes, and a `SAVE` over one. |
 | `fatlfn` | Long names of 13 and 26 characters; damaged entries (`lfnx.img`): 0x05, orphans, a label, a broken set, a name of 256 characters; and deletes of long names across a sector and a cluster. |

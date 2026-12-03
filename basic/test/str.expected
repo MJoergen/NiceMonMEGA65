@@ -200,6 +200,10 @@ READY.
 HALT
 Halted
 Screen:
+|B, C
+|READY.
+|RUN
+|NAME? "D" X, 1
 |Redo from start
 |NAME? D, "2"
 |Redo from start
@@ -227,10 +231,5 @@ Screen:
 |READY.
 |HALT
 |Halted
-|
-|                                                HELP lists the statements
-|                                                READY.
-|                                                A$ = "HELLO": B$ = "WORLD": ? A$
-|; " "; B$                                       HELLO WORLD
 U at the halt 000000
 exit 0

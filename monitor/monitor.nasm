@@ -91,8 +91,8 @@
 ; the history, a ring of rows in the rest of the screen's memory, from its
 ; top down. The cold start finds the size of the memory from the display
 ; offset, which keeps only the bits that address it on a board, and all of
-; them in niceemu, where it is plain memory: 32768 words at most, 381 rows
-; of history, 74 on the Nexys4DDR. Before a line is typed,
+; them in niceemu, where it is plain memory: 32768 words at most, 377 rows
+; of history, 70 on the Nexys4DDR. Before a line is typed,
 ; the cursor keys up and down, ESC [ A and ESC [ B, show the history a row
 ; further back or forward, and Page Up and Page Down a page, through the
 ; display offset: k rows back is the offset 32768 - 80 k, which wraps to
@@ -243,7 +243,7 @@ OUT_LINE        .EQU    1
 OUT_SCREEN      .EQU    2
 TABLE_VERSION   .EQU    0x00010009      ; what mon_version returns: 1.9
 PAGE            .EQU    ROWS-1          ; the rows of a Page Up or Page Down
-LINKS           .EQU    0x0FFFFFFE      ; scr_links's bits, 1 to ROWS-1
+LINKS           .EQU    0xFFFFFFFE      ; scr_links's bits, 1 to ROWS-1
 SCR_MAX         .EQU    0x7FFF          ; the largest display offset
 
 ; The dispatch table (README.md, "The dispatch table"). Entries are only

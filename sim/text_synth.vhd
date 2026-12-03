@@ -34,6 +34,7 @@ entity text_synth is
       ovl_data_i  : in  std_logic_vector(31 downto 0);
       strip_i     : in  std_logic;
       page_i      : in  std_logic;
+      top_i       : in  std_logic;
       vga_clk_i   : in  std_logic;
       vga_hs_o    : out std_logic;
       vga_vs_o    : out std_logic;
@@ -74,6 +75,7 @@ begin
          ovl_data_i  => ovl_data_i,
          strip_i     => strip_i,
          page_i      => page_i,
+         top_i       => top_i,
          vga_clk_i   => vga_clk_i,
          vga_hs_o    => vga_hs_o,
          vga_vs_o    => vga_vs_o,

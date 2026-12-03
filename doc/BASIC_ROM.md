@@ -214,13 +214,13 @@ the monitor's write of a word back to itself changes nothing in
 |---|---|
 | `0x2800` | `MOVE R15, label` to the cold start, two words |
 | `0x2802` | `MOVE R15, label` to the warm start, two words |
-| `0x3004` | The magic word, `NBAS` in packed ASCII |
-| `0x3005` | The interface: in bits 31..16 the version of the layout of the monitor's RAM, and in bits 15..0 the number of entries of the dispatch table that the image calls |
+| `0x2804` | The magic word, `NBAS` in packed ASCII |
+| `0x2805` | The interface: in bits 31..16 the version of the layout of the monitor's RAM, and in bits 15..0 the number of entries of the dispatch table that the image calls |
 | `0x2806` | The image's length in words, from `0x2800`, at most 22528 |
 | `0x2807` | The checksum: the 32-bit sum of the image's words, starting from `0x2800`, over the length at `0x2806`, this one included, is 0 |
-| `0x3008` | The address of the image's version, a packed text, as the banner shows it |
-| `0x3009` | The version as a number, which orders the files: the tag's major, minor, and patch numbers in bits 31..24, 23..16, and 15..8, and the commits since the tag, as `git describe` counts them, in bits 7..0, at most 255. `V2.3.2` is `0x02030200`, and the tests' `V9.9` is `0x09090000` |
-| `0x300A` | The flags: bit 0 is "keep", and the others are 0 |
+| `0x2808` | The address of the image's version, a packed text, as the banner shows it |
+| `0x2809` | The version as a number, which orders the files: the tag's major, minor, and patch numbers in bits 31..24, 23..16, and 15..8, and the commits since the tag, as `git describe` counts them, in bits 7..0, at most 255. `V2.3.2` is `0x02030200`, and the tests' `V9.9` is `0x09090000` |
+| `0x280A` | The flags: bit 0 is "keep", and the others are 0 |
 | `0x280B` | The words of BASIC's own RAM, below the monitor's at `0xFFFFF000`: 2048 now |
 
 - **The interface.** The monitor takes an image whose RAM layout version
@@ -229,8 +229,9 @@ the monitor's write of a word back to itself changes nothing in
   running. The layout is that of the monitor's own RAM, from
   `0xFFFFF000`, and the screen's rows, and a change of either refuses
   the older images: version 2 has the 28 rows of #157, where version
-  1 had 25, and version 3 the jumps and calls of one word of nice_cpu
-  V3.0 (#172), which a core before V3.0 halts at. Neither number shows what an entry does: `fs_open` and
+  1 had 25, version 3 the jumps and calls of one word of nice_cpu
+  V3.0 (#172), which a core before V3.0 halts at, and version 4 the 32
+  rows of #183. Neither number shows what an entry does: `fs_open` and
   `fs_delete` take paths from `V2.5.1` on (#168), so a BASIC from then
   on reaches the folders inside `NICE` only on a core from then on,
   and gets error 20 for a path on the core of `V2.5`.

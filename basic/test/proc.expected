@@ -120,6 +120,10 @@ HALT
 Halted
 Screen:
 |READY.
+|710 ENDPROC
+|PROCR: PRINT "AFTER PROCR"
+|AFTER PROCR
+|READY.
 |710 = 1
 |PROCR
 |= without FN in 710
@@ -146,10 +150,5 @@ Screen:
 |READY.
 |HALT
 |Halted
-|
-|                                                HELP lists the statements
-|                                                READY.
-|                                                10 A = 1: B$ = "OUT": PROCSHOW(5
-|, "HI"): PRINT A; B$                            20 PRINT FNFACT(10); FNFACT(20)
 U at the halt 000000
 exit 0

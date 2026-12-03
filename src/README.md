@@ -56,8 +56,8 @@ header of `nicemon.vhd` is the address map, and
   and carries the link over TCP. While a host is connected there, the
   link uses it instead of the UART.
 - **DEBUGGER** ([dbg/dbg.vhd](dbg/dbg.vhd),
-  [doc/DEBUGGER.md](../doc/DEBUGGER.md)) draws a strip under the
-  program's screen, in the text display's overlay. The board's toggle
+  [doc/DEBUGGER.md](../doc/DEBUGGER.md)) draws a strip over the bottom
+  or the top of the program's screen, in the text display's overlay. The board's toggle
   key shows it, and then the keyboard's bytes go to the debugger
   instead of the input FIFO, and the debugger reads the core through
   the debug link's side port, by its adapter,

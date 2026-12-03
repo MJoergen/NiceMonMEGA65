@@ -672,7 +672,7 @@ BASIC uses the FPU's.
   the display has no border.
 - **`CURSOR [ON | OFF] [, C, R [, S]]`** and **`RCURSOR C, R`** are
   BASIC 65's. The place goes through `scr_moveto`, which stops it at
-  the last column and row, so it follows #157's 28 rows. `ON`, `OFF`,
+  the last column and row, so it follows #183's 32 rows. `ON`, `OFF`,
   and the style write bits 6 to 4 of `0xFFFFFF80`: a style of 0 is
   solid and 1 blinking, as BASIC 65's, and 2 and 3 are the same,
   small. `READY.` shows the cursor again, blinking, as `mon_exit` does

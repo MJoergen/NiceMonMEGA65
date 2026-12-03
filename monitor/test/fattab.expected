@@ -78,7 +78,7 @@ halt
 Halted
 exit 0
 Slot 0: The card as lfn.img was
-== TAB with slot 1 mounted by DIR 1: its names, a directory with a / (issue #168), names that end at the 76th character, or past it, which the editor's line of 254 takes (issue #118), and a list of 30 names, more than the screen's 28 rows
+== TAB with slot 1 mounted by DIR 1: its names, a directory with a / (issue #168), names that end at the 76th character, or past it, which the editor's line of 254 takes (issue #118), and a list of 36 names, more than the screen's 32 rows
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
@@ -120,7 +120,13 @@ ROW27.TXT                          0
 ROW28.TXT                          0
 ROW29.TXT                          0
 ROW30.TXT                          0
-Files: 33, directories: 1
+ROW31.TXT                          0
+ROW32.TXT                          0
+ROW33.TXT                          0
+ROW34.TXT                          0
+ROW35.TXT                          0
+ROW36.TXT                          0
+Files: 39, directories: 1
 READY.
 load h
 HELLO.BIN
@@ -162,6 +168,12 @@ ROW27.TXT
 ROW28.TXT
 ROW29.TXT
 ROW30.TXT
+ROW31.TXT
+ROW32.TXT
+ROW33.TXT
+ROW34.TXT
+ROW35.TXT
+ROW36.TXT
 load "ROW^C
 halt
 Halted

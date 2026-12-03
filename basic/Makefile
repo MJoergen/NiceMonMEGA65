@@ -617,7 +617,7 @@ MAX_STEPS = 10000000
 MAX_STEPS_DATA = 20000000
 # The header of the tests' image, as basic_rom.py check shows it, but for
 # its length, which changes with the code
-HEADER_TEST = version 9.9.0+0, layout 3, 44 entries, [0-9]* words, RAM 4096 words, flags 1
+HEADER_TEST = version 9.9.0+0, layout 4, 44 entries, [0-9]* words, RAM 4096 words, flags 1
 
 # The benchmarks (doc/BASIC.md, "Tests"): Rugg/Feldman 1 to 7 and the
 # sieve, as they are written, and since stage 6 Rugg/Feldman 8. make bench prints their steps in niceemu

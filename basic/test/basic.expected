@@ -408,10 +408,14 @@ list
 READY.
 halt
 Halted
-fffff000: 00000000 0000001b 000fff00 00000003
+fffff000: 00000000 0000001f 000fff00 00000003
 ffffe800: 00008000 00008002
 ffffffb0: 01020304
 Screen:
+|READY.
+|ntp "", "bad"
+|Not an offset: "+HH:MM" or "-HH:MM", local time less UTC, such as "+01:00"
+|READY.
 |ntp ""
 |No IP address; IP or DHCP sets one
 |READY.
@@ -439,10 +443,5 @@ Screen:
 |READY.
 |halt
 |Halted
-|
-|                                                READY.
-|                                                READY.
-|                                                vEr
-|                                                NiceMon V9.9, BASIC V9.9, dispat
 U at the halt 000000
 exit 0

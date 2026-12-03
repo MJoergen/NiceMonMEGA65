@@ -243,6 +243,10 @@ Halted
 00008008: 00000000 40000000 00000001 00000046 00000000 40080000 00000001 00000047
 ffffed51: 00008010
 Screen:
+|00009000 FFFFFFFF 00000003
+|READY.
+|Q = 0x9000: DUMP Q, 2
+|00009000 FFFFFFFF 00000003
 |READY.
 |A = 1: LOAD "X.BIN": ? A
 |SD error 1 in slot 1, no card
@@ -270,10 +274,5 @@ Screen:
 |READY.
 |halt
 |Halted
-|
-|                                                HELP lists the statements
-|                                                READY.
-|                                                ? 1+2*3, (1+2)*3, 2*3+1, 10-2-3,
-| 100/10/5                                       7       9       7       5
 U at the halt 000000
 exit 0

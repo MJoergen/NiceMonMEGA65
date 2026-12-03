@@ -95,6 +95,10 @@ READY.
 halt
 Halted
 Screen:
+|load "across a sector.bin"
+|Words loaded: 0
+|Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00008000 to FFFEFFFF
+|READY.
 |load "ACROSS A CLUSTER.BIN"
 |Words loaded: 0
 |Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00008000 to FFFEFFFF
@@ -122,10 +126,5 @@ Screen:
 |READY.
 |halt
 |Halted
-|
-|                                                HELP lists the statements
-|                                                READY.
-|                                                dir
-|                                                Directory of NICE in slot 0
 U at the halt 000000
 exit 0

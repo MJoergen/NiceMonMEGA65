@@ -318,6 +318,10 @@ READY.
 HALT
 Halted
 Screen:
+|17      110
+|READY.
+|NEW
+|READY.
 |5 N = 0
 |10 TRAP 100
 |20 N = N + 1: IF N > 3 THEN END
@@ -345,10 +349,5 @@ Screen:
 |READY.
 |HALT
 |Halted
-|
-|                                                HELP lists the statements
-|                                                READY.
-|                                                ? ER, EL, "["; ERR$(ER); "]"
-|                                                0       -1      []
 U at the halt 000000
 exit 0

@@ -1,5 +1,5 @@
--- The on-board debugger (doc/DEBUGGER.md): a strip of 4 text rows under the
--- program's screen, shown and taking the keyboard when the board's toggle
+-- The on-board debugger (doc/DEBUGGER.md): a strip of 4 text rows over the
+-- bottom or the top of the program's screen, shown and taking the keyboard when the board's toggle
 -- key is pressed, which shows the core's state and registers and runs it
 -- with single keys.
 --
@@ -11,7 +11,9 @@
 -- after reset. The toggle pulse, toggle_i, takes it from Off or Strip to
 -- Focus, and from Focus to Off, or to Strip while the sticky setting is
 -- on, which F12 toggles in Focus. In Strip and Focus the strip is shown
--- (strip_o) and the debugger reads the core through the debug link's side
+-- (strip_o), over the program's rows 28 to 31, or over rows 0 to 3 while
+-- top_o is '1', which F8 toggles in Focus, and which stays when Focus is
+-- left, as the sticky setting does (issue #183); and the debugger reads the core through the debug link's side
 -- port (dbg_host.vhd, nicemon.vhd's dbg_* ports, DEBUG.md §3), a word at
 -- a time, beside the UART or TCP host, which keeps its line. In Focus the
 -- keyboard is the debugger's too (focus_o). A request that is out when
@@ -101,7 +103,7 @@
 -- buttons then.
 --
 -- The strip is rows 28 to 31 of the overlay of text.vhd, the words 2240 to
--- 2559, addressed row * 80 + column. C_CELLS says what each word shows: a
+-- 2559, addressed row * 80 + column, wherever text.vhd shows it. C_CELLS says what each word shows: a
 -- fixed character, a hex digit of a word that the debugger read, a
 -- character of the state's name, a flag of SR (R14), a character of the
 -- decode, or a character of row
@@ -120,7 +122,8 @@
 -- colors swapped and a > before it.
 --
 -- RESET
--- Synchronous to clk_i, by rst_i. The debugger is Off, knows nothing of
+-- Synchronous to clk_i, by rst_i. The debugger is Off, with the strip at
+-- the bottom and the sticky setting off, knows nothing of
 -- the core, and draws the strip again. The page is off, its window and
 -- cursor at 0, and its field empty, and so are the settings page and its
 -- field, with the IP address chosen.
@@ -184,6 +187,8 @@ entity dbg is
       ovl_data_o  : out std_logic_vector(31 downto 0);
       strip_o     : out std_logic;
       page_o      : out std_logic;
+      -- '1' while the strip is at the top, '0' while at the bottom
+      top_o       : out std_logic;
 
       -- '1' while the keyboard is the debugger's
       focus_o     : out std_logic;
@@ -254,7 +259,7 @@ architecture synthesis of dbg is
 
    type t_brk_addrs is array (0 to C_BRKS - 1) of t_word;
 
-   type t_act is (ACT_NONE, ACT_STEP, ACT_GO, ACT_PAUSE, ACT_TOGGLE, ACT_HOLD, ACT_RESTART, ACT_STICKY, ACT_POKE, ACT_BREAK, ACT_SET);
+   type t_act is (ACT_NONE, ACT_STEP, ACT_GO, ACT_PAUSE, ACT_TOGGLE, ACT_HOLD, ACT_RESTART, ACT_STICKY, ACT_TOP, ACT_POKE, ACT_BREAK, ACT_SET);
 
    -- The keys of the page
    type t_pkey is (PK_NONE, PK_PAGE, PK_SET, PK_UP, PK_DOWN, PK_LEFT, PK_RIGHT, PK_PGUP, PK_PGDN, PK_HOME, PK_DIGIT, PK_CHAR, PK_DEL, PK_RETURN, PK_ESC);
@@ -315,7 +320,7 @@ architecture synthesis of dbg is
       return std_logic_vector(to_unsigned(character'pos(c), 8));
    end function to_byte;
 
-   type t_strings3 is array (0 to 2) of string(1 to C_COLS);
+   type t_strings5 is array (0 to 4) of string(1 to C_COLS);
 
    -- s, cut or padded with spaces to a row
    function row(s : string) return string is
@@ -609,21 +614,25 @@ architecture synthesis of dbg is
    constant C_HALT_DIG  : natural := 7;
    constant C_FLAG_CHAR : string(1 to 7) := "XCZNV01"; -- F0 and F1 as 0 and 1
 
-   -- Row 31: the keys in Focus, with the sticky setting, and the note of
-   -- Strip, which names the toggle key
-   type t_keys is array (0 to 2, 0 to C_COLS - 1) of t_byte;
+   -- Row 31: the keys in Focus, with the sticky setting and where F8 moves
+   -- the strip, and the note of Strip, which names the toggle key. With the
+   -- strip at the top, C_KEYS_TOP is added to the keys in Focus.
+   type t_keys is array (0 to 4, 0 to C_COLS - 1) of t_byte;
 
    constant C_KEYS_OFF   : natural := 0;
    constant C_KEYS_STRIP : natural := 1;
-   constant C_KEYS_PROG  : natural := 2;
+   constant C_KEYS_TOP   : natural := 2;
+   constant C_KEYS_PROG  : natural := 4;
 
    function keys return t_keys is
-      constant C_F   : string := " F1 step F3 pause/go F4 restart F5 link F11 page F12 keep strip: ";
-      constant C_R   : t_strings3 := (row(C_F & "off"), row(C_F & "on"),
+      constant C_F1  : string := " F1 step F3 pause/go F4 restart F5 link F8 ";
+      constant C_F2  : string := " F11 page F12 keep strip: ";
+      constant C_R   : t_strings5 := (row(C_F1 & "top" & C_F2 & "off"), row(C_F1 & "top" & C_F2 & "on"),
+         row(C_F1 & "bottom" & C_F2 & "off"), row(C_F1 & "bottom" & C_F2 & "on"),
          row(" The keys are the program's.  " & G_TOGGLE_KEY & " for the debugger"));
       variable res_v : t_keys;
    begin
-      for k in 0 to 2 loop
+      for k in 0 to 4 loop
          for c in 0 to C_COLS - 1 loop
             res_v(k, c) := to_byte(C_R(k)(c + 1));
          end loop;
@@ -686,9 +695,10 @@ architecture synthesis of dbg is
    signal state  : t_state   := OFF_ST;
    signal enter  : std_logic;
    signal sticky : std_logic := '0';                     -- Leave Focus to Strip
+   signal top    : std_logic := '0';                     -- The strip at the top
    signal catch  : std_logic;                            -- A stop to catch in Strip
    signal own_r  : std_logic := '0';                     -- A stop of the debugger's own is due
-   signal keys_k : natural range 0 to 2;
+   signal keys_k : natural range 0 to 4;
    signal leave  : std_logic;                            -- BTNC in Focus
 
    -- The buttons: synchronized, sampled, and the presses
@@ -862,6 +872,7 @@ begin
    page_on <= (page_r or set_r) when state = FOCUS_ST else '0';
    mem_on  <= page_r when state = FOCUS_ST else '0';
    page_o  <= page_on;
+   top_o   <= top;
    focus_o <= '1' when state = FOCUS_ST else '0';
 
    enter <= '1' when toggle_i = '1' and state = OFF_ST else '0';
@@ -872,6 +883,9 @@ begin
       if rising_edge(clk_i) then
          if key_act = ACT_STICKY then
             sticky <= not sticky;
+         end if;
+         if key_act = ACT_TOP then
+            top <= not top;
          end if;
 
          if toggle_i = '1' or leave = '1' then
@@ -892,6 +906,7 @@ begin
          if rst_i = '1' then
             state  <= OFF_ST;
             sticky <= '0';
+            top    <= '0';
          end if;
       end if;
    end process p_state;
@@ -972,6 +987,7 @@ begin
                               when 5      => pkey    <= PK_PGUP;
                               when 6      => pkey    <= PK_PGDN;
                               when 15     => pkey    <= PK_SET;      -- F5
+                              when 19     => key_act <= ACT_TOP;     -- F8
                               when 23     => pkey    <= PK_PAGE;     -- F11
                               when 24     => key_act <= ACT_STICKY;  -- F12
                               when others => null;
@@ -1528,7 +1544,7 @@ begin
                         when ACT_POKE | ACT_SET =>
                            msg_r  <= '1';
                            msg_ok <= C_MSG_WRITTEN;
-                        when ACT_NONE | ACT_STICKY | ACT_BREAK =>
+                        when ACT_NONE | ACT_STICKY | ACT_TOP | ACT_BREAK =>
                            write_v := false;
                      end case;
                      act_r <= ACT_NONE;
@@ -1703,7 +1719,7 @@ begin
          -- A key waits for the next refresh. A stop, or the entry into
          -- Focus, refreshes at once, and the word at the PC and the window
          -- are read again; the end of a stop, by a host too, drops them.
-         if key_act /= ACT_NONE and key_act /= ACT_STICKY then
+         if key_act /= ACT_NONE and key_act /= ACT_STICKY and key_act /= ACT_TOP then
             act_r <= key_act;
          end if;
          if poke = '1' then
@@ -1736,9 +1752,10 @@ begin
          if stop = '1' then
             own_r <= '0';
          end if;
-         -- Row 31 changes with the state and the sticky setting, and the
-         -- page with its keys
-         if toggle_i = '1' or leave = '1' or key_act = ACT_STICKY or catch = '1' or pg_dirty = '1' then
+         -- Row 31 changes with the state, the sticky setting, and the
+         -- strip's place, and the page with its keys
+         if toggle_i = '1' or leave = '1' or key_act = ACT_STICKY or key_act = ACT_TOP or
+            catch = '1' or pg_dirty = '1' then
             dirty <= '1';
          end if;
          if enter = '1' then
@@ -1841,6 +1858,8 @@ begin
             C_LBL_WORD;
 
    keys_k <= C_KEYS_PROG when state = STRIP_ST else
+             C_KEYS_TOP + C_KEYS_STRIP when sticky = '1' and top = '1' else
+             C_KEYS_TOP when top = '1' else
              C_KEYS_STRIP when sticky = '1' else
              C_KEYS_OFF;
 

@@ -1,4 +1,4 @@
--- The text display: shows the screen of the NiceMon system, 80x28
+-- The text display: shows the screen of the NiceMon system, 80x32
 -- characters, on a video output in the video mode G_MODE (see video_pkg.vhd),
 -- with a cursor and a display offset for scrolling, as the VGA of QNICE-FPGA
 -- has.
@@ -6,7 +6,7 @@
 -- THEORY OF OPERATION
 -- The screen is the 2^G_SCR_ADDR_BITS words at 0xFFFF0000 (src/nicemon.vhd),
 -- 32768 on the MEGA65 boards and 8192 on the Nexys4DDR, of which the first
--- 2240 are the emulator's 80x28
+-- 2560 are the emulator's 80x32
 -- characters, row by row. Each word is a character in bits 7..0 and its
 -- color above (nice_cpu's runtime/ABI.md, nice_screen_put). This module keeps
 -- a copy of the screen in a memory of its own (scr_ram.vhd), with a write
@@ -14,7 +14,7 @@
 -- (scr_*_i), and a read port in the VGA clock domain. So the copy is a
 -- crossing of the clock domains, and the block RAM makes it.
 --
--- The display shows the 2240 words from the display offset, offs_i, so a
+-- The display shows the 2560 words from the display offset, offs_i, so a
 -- program scrolls by adding 80 to the offset and writing the next row after
 -- the words shown. The offset wraps at the end of the screen. The cursor is
 -- at column cur_x_i and row cur_y_i of the display, and cur_mode_i says how
@@ -30,7 +30,7 @@
 -- the clocks need not be timed.
 --
 -- In the chunky mode of nice_cpu's doc/DEVICES.md §1.10, which chunky_i
--- selects, the program's 28 rows show 160x112 pixels instead, one word of
+-- selects, the program's 32 rows show 160x128 pixels instead, one word of
 -- the screen each, row by row, from the display offset as the text does.
 -- A pixel is 8x8 pixels of the display, and its color is the background
 -- of its word, bits 31..20; the font and the cursor are not shown. The
@@ -39,11 +39,16 @@
 -- The overlay is the on-board debugger's (src/dbg/dbg.vhd, doc/DEBUGGER.md):
 -- 32 rows of 80 words, in a memory of its own, 2^12 words written by the
 -- debugger (ovl_*_i) in the system clock domain, and read in the VGA clock
--- domain, as the copy of the screen is. Its rows 0 to 27 are the page, which
--- replaces the program's 28 rows while page_i is '1', and hides the cursor;
--- its rows 28 to 31 are the strip, which is shown under them while strip_i
--- is '1', and is black otherwise. A word of the overlay is at row * 80 +
--- column, with no display offset. strip_i and page_i cross to the VGA clock
+-- domain, as the copy of the screen is. Its rows 0 to 27 are the page, and
+-- its rows 28 to 31 the strip. They are drawn over the program's rows: the
+-- strip while strip_i is '1', and the page while page_i is '1'. With top_i
+-- at '0' the overlay's rows are the display's, so the strip covers the
+-- program's rows 28 to 31; with top_i at '1' they are rotated by 4 rows,
+-- the display's row r showing the overlay's row (r + 28) mod 32, so the
+-- strip covers rows 0 to 3 and the page rows 4 to 31 (issue #183). The
+-- program's rows under the overlay are hidden while it is shown, its
+-- cursor among them. A word of the overlay is at row * 80 + column, with
+-- no display offset. strip_i, page_i, and top_i cross to the VGA clock
 -- through synchronizers of their own: they change rarely, and a frame half
 -- changed does no harm.
 --
@@ -55,9 +60,8 @@
 -- always drawn from the ROM, so that the debugger stays readable whatever a
 -- program did to its font. The bus reads and writes both fonts through
 -- fnt_*_i and fnt_rdata_o, in the system clock domain, as font.vhd says.
--- So the 32 rows are 1280x1024 pixels, the whole visible area. The
--- program's 28 rows are at their top, in every state of the debugger, so
--- that nothing moves when the strip appears. The color of a word is two
+-- So the 32 rows are 1280x1024 pixels, the whole visible area, and the
+-- program's rows stay in place in every state of the debugger. The color of a word is two
 -- colors of 12 bits, red, green, and blue with 4 bits each: the
 -- background in bits 31..20, and the foreground in bits 19..8 (nice_cpu's
 -- doc/DEVICES.md §1). Each 4-bit component n becomes the byte n * 0x11, so 0xF
@@ -127,6 +131,8 @@ entity text is
       ovl_data_i  : in  std_logic_vector(31 downto 0);
       strip_i     : in  std_logic;
       page_i      : in  std_logic;
+      -- '1' while the strip is at the top
+      top_i       : in  std_logic;
 
       -- The video output, in the VGA clock domain
       vga_clk_i   : in  std_logic;
@@ -142,8 +148,8 @@ end entity text;
 architecture synthesis of text is
 
    constant C_COLS        : natural := 80;
-   constant C_ROWS        : natural := 28;  -- The program's
-   constant C_ALL_ROWS    : natural := 32;  -- With the debugger's strip
+   constant C_ROWS        : natural := 32;
+   constant C_PAGE_ROWS   : natural := 28;  -- The overlay's page; the strip's rows follow
    constant C_CHAR_WIDTH  : natural := 16;
    constant C_CHAR_HEIGHT : natural := 32;
    -- The lines of the character that the small cursor covers
@@ -151,7 +157,7 @@ architecture synthesis of text is
 
    -- The top left pixel of the text
    constant C_X0 : natural := (G_MODE.h_visible - C_COLS * C_CHAR_WIDTH) / 2;
-   constant C_Y0 : natural := (G_MODE.v_visible - C_ALL_ROWS * C_CHAR_HEIGHT) / 2;
+   constant C_Y0 : natural := (G_MODE.v_visible - C_ROWS * C_CHAR_HEIGHT) / 2;
 
    constant C_HS_START : natural := G_MODE.h_visible + G_MODE.h_front;
    constant C_VS_START : natural := G_MODE.v_visible + G_MODE.v_front;
@@ -181,12 +187,14 @@ architecture synthesis of text is
    -- The overlay's mode bits, synchronized to the VGA clock
    signal strip_s : std_logic_vector(1 downto 0) := "00";
    signal page_s  : std_logic_vector(1 downto 0) := "00";
+   signal top_s   : std_logic_vector(1 downto 0) := "00";
 
    attribute async_reg : string;
    attribute async_reg of ctl_ack_s : signal is "TRUE";
    attribute async_reg of ctl_req_s : signal is "TRUE";
    attribute async_reg of strip_s   : signal is "TRUE";
    attribute async_reg of page_s    : signal is "TRUE";
+   attribute async_reg of top_s     : signal is "TRUE";
 
    -- The frames shown, for the blinking of the cursor
    signal frame_cnt : std_logic_vector(4 downto 0) := (others => '0');
@@ -247,12 +255,12 @@ architecture synthesis of text is
 begin
 
    assert C_COLS * C_CHAR_WIDTH <= G_MODE.h_visible and
-          C_ALL_ROWS * C_CHAR_HEIGHT <= G_MODE.v_visible
+          C_ROWS * C_CHAR_HEIGHT <= G_MODE.v_visible
       report "The text does not fit in the visible area"
       severity failure;
 
    assert G_SCR_ADDR_BITS >= 12 and G_SCR_ADDR_BITS <= 15
-      report "text: the screen must hold its 2240 words, and at most 32768"
+      report "text: the screen must hold its 2560 words, and at most 32768"
       severity failure;
 
 
@@ -378,6 +386,7 @@ begin
       if rising_edge(vga_clk_i) then
          strip_s <= strip_s(0) & strip_i;
          page_s  <= page_s(0) & page_i;
+         top_s   <= top_s(0) & top_i;
       end if;
    end process p_ovl_vga;
 
@@ -400,13 +409,14 @@ begin
       variable x_v    : std_logic_vector(10 downto 0);
       variable y_v    : std_logic_vector(10 downto 0);
       variable row_v  : std_logic_vector(4 downto 0);
+      variable orow_v : std_logic_vector(4 downto 0);
+      variable ovl_v  : std_logic;
       variable col_v  : std_logic_vector(6 downto 0);
       variable addr_v : std_logic_vector(11 downto 0);
       variable prow_v : std_logic_vector(6 downto 0);
       variable pcol_v : std_logic_vector(7 downto 0);
       variable pix_v  : std_logic_vector(14 downto 0);
       variable chk_v  : std_logic;
-      variable prog_v : std_logic;
       variable word_v : std_logic_vector(31 downto 0);
       variable fg_v   : std_logic_vector(11 downto 0);
       variable bg_v   : std_logic_vector(11 downto 0);
@@ -431,15 +441,9 @@ begin
             vs_1 <= G_MODE.sync_active;
          end if;
          vis_1 <= '1' when pix_x < G_MODE.h_visible and pix_y < G_MODE.v_visible else '0';
-         -- prog_v is '1' in the program's rows, and '0' in the strip's.
-         prog_v := '0';
-         if pix_y < C_Y0 + C_ROWS * C_CHAR_HEIGHT then
-            prog_v := '1';
-         end if;
          text_1 <= '0';
          if pix_x >= C_X0 and pix_x < C_X0 + C_COLS * C_CHAR_WIDTH and
-            pix_y >= C_Y0 and pix_y < C_Y0 + C_ALL_ROWS * C_CHAR_HEIGHT and
-            (prog_v = '1' or strip_s(1) = '1') then
+            pix_y >= C_Y0 and pix_y < C_Y0 + C_ROWS * C_CHAR_HEIGHT then
             text_1 <= '1';
          end if;
          -- The characters are 16x32 pixels, so the row is y / 32 and the
@@ -448,15 +452,27 @@ begin
          row_v  := y_v(9 downto 5);
          col_v  := x_v(10 downto 4);
          addr_v := ('0' & row_v & "000000") + ("000" & row_v & "0000") + ("00000" & col_v);
+         -- The overlay's row: the display's, or 28 rows on, with the strip
+         -- at the top. ovl_v is '1' where the overlay is shown: the strip
+         -- in its rows, and the page in the others.
+         orow_v := row_v;
+         if top_s(1) = '1' then
+            orow_v := row_v + C_PAGE_ROWS;
+         end if;
+         if orow_v >= C_PAGE_ROWS then
+            ovl_v := strip_s(1);
+         else
+            ovl_v := page_s(1);
+         end if;
          -- The chunky mode's pixels are 8x8, so the pixel's row is y / 8
          -- and its column x / 8, and pixel row * 160 = row * 128 + row * 32.
-         -- In the program's rows pix_v is below 17920.
+         -- pix_v is below 20480.
          prow_v := y_v(9 downto 3);
          pcol_v := x_v(10 downto 3);
          pix_v  := (prow_v & "0000000") + ("00" & prow_v & "00000") + ("0000000" & pcol_v);
-         chk_v  := chunky_vga and prog_v and not page_s(1);
-         -- In the program's rows addr_v is below 2240, and in all of them
-         -- below 2560, so its 12 bits are the address in the screen. A
+         chk_v  := chunky_vga and not ovl_v;
+         -- addr_v is below 2560, so its 12 bits are the address in the
+         -- screen. A
          -- screen too small for the chunky mode never selects it
          -- (scr_regs.vhd), so the bits of pix_v above it do not matter.
          if chk_v = '1' then
@@ -464,12 +480,11 @@ begin
          else
             addr_1 <= offs_vga + addr_v;
          end if;
-         ovl_addr_1 <= addr_v;
-         ovl_1      <= not prog_v or page_s(1);
+         ovl_addr_1 <= ('0' & orow_v & "000000") + ("000" & orow_v & "0000") + ("00000" & col_v);
+         ovl_1      <= ovl_v;
          chunky_1   <= chk_v;
          cur_1      <= '0';
-         if row_v = cur_y_vga and col_v = cur_x_vga and prog_v = '1' and page_s(1) = '0' and
-            chunky_vga = '0' then
+         if row_v = cur_y_vga and col_v = cur_x_vga and ovl_v = '0' and chunky_vga = '0' then
             cur_1 <= '1';
          end if;
          line_1 <= y_v(4 downto 0);

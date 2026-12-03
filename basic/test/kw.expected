@@ -133,6 +133,10 @@ READY.
 HALT
 Halted
 Screen:
+|READY.
+|10 PROCQ(1): END
+|20 DEF PROCQ(EL)
+|30 ENDPROC
 |RUN
 |Syntax error; EL is a keyword in 10
 |READY.
@@ -160,10 +164,5 @@ Screen:
 |READY.
 |HALT
 |Halted
-|
-|                                                HELP lists the statements
-|                                                READY.
-|                                                TI = 5
-|                                                Syntax error; TI is a keyword
 U at the halt 000000
 exit 0
