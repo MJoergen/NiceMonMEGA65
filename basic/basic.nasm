@@ -1075,11 +1075,11 @@ H_VOL           .ASCII_B 'VOL N  the volume of the sound, 0 to 15'
 H_ENV           .ASCII_B 'ENVELOPE N, A, D, S, R [, CON, FB]  instrument N, 10 to 15: carriers and CON'
                 .DAT    0
 H_INSTR         .ASCII_B 'INSTRUMENT N, P()  instrument N, 10 to 15, from P(0) to P(45)'
-H_PLAY          .ASCII_B 'PLAY "S1", ...  music on voices 1 to 8: V O T U, A-G # $, W H Q I S ., R M'
+H_PLAY          .ASCII_B 'PLAY "S1", ...  voices 1-8 play: V O T U, A-G # $, W H Q I S ., R M L'
 H_PLAYS         .ASCII_B 'PLAY  stop the music'
                 .DAT    0
 H_TEMPO         .ASCII_B "TEMPO N             PLAY's tempo, 1 to 255: a whole note is 19.22 / N seconds"
-H_RPLAY         .ASCII_B 'RPLAY(V)  1 while voice V of PLAY, 1 to 8, plays, and else 0'
+H_RPLAY         .ASCII_B 'RPLAY(V)  the notes and rests that voice V of PLAY, 1 to 8, has to play'
                 .DAT    0
 H_SAMPLE
                 .ASCII_B 'SAMPLE A, N, R [, M] N words at A at R Hz; M: 0 stereo, 1 16-bit, 2 8-bit mono'

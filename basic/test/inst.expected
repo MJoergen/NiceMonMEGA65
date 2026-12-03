@@ -80,7 +80,7 @@ Illegal quantity
 READY.
 P(45) = 0.5: INSTRUMENT 10, P()
 READY.
-SOUND 0, 440, 0.1, 16
+SOUND 0, 440, 0.1, 20
 Illegal quantity
 READY.
 SOUND 0, 440, 0.1, -1
@@ -167,7 +167,7 @@ Screen:
 |Halted
 U at the halt 000000
 exit 0
-wav: 55930 Hz, 340045 samples, the first sound at sample 179460
+wav: 55930 Hz, 340047 samples, the first sound at sample 179460
      0 ms peak 11104,   420 Hz
     50 ms peak 10656,   440 Hz
    100 ms peak 10176,   440 Hz
@@ -179,7 +179,7 @@ wav: 55930 Hz, 340045 samples, the first sound at sample 179460
    400 ms peak 11168,   860 Hz
    450 ms peak 11168,   880 Hz x2
    550 ms peak 11168,   900 Hz
-   600 ms peak 11264,   520 Hz
+   600 ms peak 11264,   500 Hz
    650 ms peak  7984,   440 Hz
    700 ms peak  4528,   440 Hz
    750 ms peak  2776,    80 Hz
@@ -197,7 +197,7 @@ wav: 55930 Hz, 340045 samples, the first sound at sample 179460
   1450 ms peak  5840,   440 Hz
   1500 ms peak  5824,   440 Hz
   1550 ms peak  5808,   440 Hz
-  1600 ms peak 11936,   760 Hz
+  1600 ms peak 11936,   720 Hz
   1650 ms peak 12480,   880 Hz
   1700 ms peak 12576,   880 Hz
   1750 ms peak 12576,   680 Hz
@@ -211,7 +211,7 @@ wav: 55930 Hz, 340045 samples, the first sound at sample 179460
   2150 ms peak  8176,  2760 Hz
   2200 ms peak  8176,   120 Hz
   2250 ms peak  8176,   660 Hz x3
-  2400 ms peak  2952,   680 Hz
+  2400 ms peak  2984,   680 Hz
   2450 ms peak   307,   660 Hz
   2500 ms peak   770,   660 Hz
   2550 ms peak  1508,   600 Hz

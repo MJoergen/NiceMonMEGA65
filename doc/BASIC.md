@@ -784,7 +784,9 @@ names of BASIC 65 where it has them. The issue has the whole design,
 in five stages: `OPM`, `SOUND`, `VOL`, the tick, the errors, and the
 resets; the instruments, `ENVELOPE`, and `INSTRUMENT`; `PLAY`,
 `TEMPO`, and `RPLAY`; `SAMPLE` from memory and `RSAMPLE`; and
-`SAMPLE` of a WAV file. All five stages are written.
+`SAMPLE` of a WAV file. All five stages are written. #195 adds what a
+game needs of them: `L` in `PLAY`, `RPLAY`'s count, and the effects 16
+to 19.
 
 - **The tick, not waits** (decided on 2026-12-01). `SOUND`, `PLAY`,
   and `SAMPLE` return at once, and the sound goes on while the
@@ -923,6 +925,21 @@ resets; the instruments, `ENVELOPE`, and `INSTRUMENT`; `PLAY`,
   that `niceemu -i` pastes whole is read ahead by the polls of
   `SLEEP` into the ring of 31 keys typed ahead, so the test keeps
   its timed parts in a program and little input after its `RUN`.
+- **Loops, counts, and effects** (#195, decided on 2026-12-03). `L`
+  is an event in the voice's queue with the index where the voice's
+  music of that `PLAY` starts; when it is the queue's last event the
+  tick goes back there, and music queued after it ends the loop at the
+  end of its pass, with no gap. An `L` with no note or rest before it
+  is an `Illegal quantity`, so a loop always takes time. `RPLAY(V)`
+  counts the notes and rests in the queue and the one that sounds,
+  and is at least 1 while the voice has music, so `IF RPLAY(1)` works
+  as before. The effects 16 to 19, a blip, a click, noise, and a
+  laser, are voices in the ROM that fade to silence with the key on.
+  A voice's first word has a noise flag, which `snd_load` writes to
+  the chip's register `0x0F` when it loads channel 7, the one channel
+  with noise; any other voice there turns the noise off. The laser is
+  a pair whose modulation decays fast, so its pitch seems to fall, with
+  no LFO, which all channels share.
 
 ### HTTP
 
@@ -2019,6 +2036,9 @@ so its texts keep two blanks alone: 147 words of text fewer, and 23 of
 code more. The image is 16871 words, and leaves 5657 free, and the
 monitor 1757 (measured 2026-12-03). After each release BASIC keeps
 about 1000 words free, so that its fixes do not wait for room.
+#195, the loops of `PLAY`, `RPLAY`'s count, and the four effects, is
+205 words more, of which 104 are the effects' voices, and leaves 4721
+free (measured 2026-12-03).
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

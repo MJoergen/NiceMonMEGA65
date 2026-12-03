@@ -26,10 +26,13 @@
 ; channel that has its voice.
 ;
 ; The instruments. SOUND plays the plain tone, SND_TONE, or with its
-; fourth number one of the 16 instruments, whose voices SND_VOICES has:
-; 0 to 9 in the ROM, and 10 to 15, the program's, at V_INST, which
+; fourth number one of the 20 instruments, whose voices SND_VOICES has:
+; 0 to 9 in the ROM, 10 to 15, the program's, at V_INST, which
 ; ENVELOPE and INSTRUMENT change, and the cold start and NEW set to the
-; plain tone. V_SVOICE has the voice of each channel. A note with
+; plain tone, and 16 to 19, the ROM's effects (issue #195). A voice with
+; SND_NOISE in its first word turns on the chip's noise when it is loaded
+; into channel 7, whose C2 then sounds noise, and any other voice there
+; turns it off. V_SVOICE has the voice of each channel. A note with
 ; another voice loads it, and ENVELOPE and INSTRUMENT take the voice
 ; from each channel that has the instrument, so that its next note
 ; loads it again.
@@ -71,6 +74,8 @@ V_UNIT          .EQU    0xFFFFE0C2      ; the microseconds of a 32nd of a whole 
 V_PCH           .EQU    0xFFFFE0C3      ; the voice that PLAY's notes go to,
 V_PACC          .EQU    0xFFFFE0C4      ; the sharp, 1, or the flat, -1, of its next note,
 V_PDOT          .EQU    0xFFFFE0C5      ; and 1 when its next note or rest is dotted,
+V_PNOTE         .EQU    0xFFFFE0C6      ; the voices with a note or a rest since their loop's start, a bit each,
+V_PLOOP         .EQU    0xFFFFE0F8      ; and the index in each voice's queue where an L goes back to, 8 words
 V_SVOL          .EQU    0xFFFFE0C8      ; the volume of each channel, U, 0 to 15, 8 words,
 V_PHEAD         .EQU    0xFFFFE0D0      ; each voice's next event in its queue, 8 words,
 V_PTAIL         .EQU    0xFFFFE0D8      ; where its next event goes, 8 words,
@@ -95,13 +100,17 @@ EV_REST         .EQU    0x10000         ; the kinds of an event, in bits 18..16,
 EV_INST         .EQU    0x20000         ; with the value in bits 15..8 and the length in 7..0
 EV_VOL          .EQU    0x30000
 EV_SYNC         .EQU    0x40000
+EV_LOOP         .EQU    0x50000         ; L, with the queue's index of the loop's start as its value
 PLAY_LAG        .EQU    20000           ; the microseconds that a voice may lag before it starts from now
 TEMPO_UNIT      .EQU    600625          ; a 32nd of a whole note's microseconds at TEMPO 1, 19.22 s / 32
 SND_CHANNELS    .EQU    8
 SND_FEED        .EQU    0x100           ; in V_SON: SAMPLE has words left, which the tick feeds
 T_RSAMPLE       .EQU    K_FN*K+0x400001  ; RSAMPLE's token
-SND_INSTS       .EQU    16              ; the instruments,
-SND_ROM         .EQU    10              ; of which the first 10 are in the ROM
+SND_INSTS       .EQU    20              ; the instruments,
+SND_ROM         .EQU    10              ; of which the first 10 are in the ROM,
+SND_PROGS       .EQU    16              ; 10 to 15 the program's, and 16 to 19 the ROM's effects
+SND_NOISE       .EQU    0x8000          ; in a voice's first word: the noise of channel 7, NFRQ in bits 12..8
+OPM_NOISE       .EQU    0x0F00          ; the register of the noise, NE and NFRQ
 SND_VALUES      .EQU    46              ; the values of an instrument for INSTRUMENT
 VOICE           .EQU    26              ; the words of a voice
 SND_A4          .EQU    56*64           ; A4, 440 Hz, in 64ths of a semitone from C#0's KC
@@ -442,9 +451,10 @@ snd_tch
                 RET
 
 ; snd_next: the next events of the voice R3 of PLAY, from the time R12:
-; an instrument and a volume at once, and then a note or a rest, whose
-; end the tick waits for, or an M, after which the voice waits, or none,
-; and the voice ends. R9 is the voice's bit. Uses R1-R7 and R9-R12.
+; an instrument, a volume, and an L at once, and then a note or a rest,
+; whose end the tick waits for, or an M, after which the voice waits, or
+; none, and the voice ends. An L that is the last event goes back to the
+; start of its loop. R9 is the voice's bit. Uses R1-R7 and R9-R12.
 snd_next
                 ONE     R9
                 SHL     R9, R9, R3
@@ -472,6 +482,8 @@ snd_nx
         ?Z      JMP     snd_nvol
                 CMP     R1, 4
         ?Z      JMP     snd_nsync
+                CMP     R1, 5
+        ?Z      JMP     snd_nloop
                 MOVE    @MPU_A, R5      ; a note or a rest: its end
                 MOVE    @MPU_B, @V_UNIT
                 ADD     R12, R12, @MPU_LO
@@ -513,6 +525,10 @@ snd_nsync
                 CALL    snd_off
                 OR      @V_PWAIT, @V_PWAIT, R9
                 RET
+snd_nloop
+                CMP     @V_PHEAD[R3], @V_PTAIL[R3]  ; the last event: back to the start
+        ?Z      MOVE    @V_PHEAD[R3], R2
+                JMP     snd_nx
 
 ; snd_sync: when every voice with music waits at an M, they all go on,
 ; from now, and again while they all come to an M at once. The voices
@@ -583,7 +599,7 @@ snd_upto
 ; R9.
 snd_prog
                 CALL    snd_check
-                MOVE    R1, SND_INSTS
+                MOVE    R1, SND_PROGS
                 CALL    snd_upto
                 CMP     R1, SND_ROM
         ?C      JMP     err_quant
@@ -789,7 +805,14 @@ snd_load
                 ONE     R1
                 SHL     R1, R1, R7
                 OR      @V_SLOAD, @V_SLOAD, R1
-                OR      R1, @R6, 0xC0   ; L and R, FB and CON
+                CMP     R7, 7
+        ?!Z     JMP     :+
+                AND     R1, @R6, SND_NOISE+0x1F00  ; channel 7: its noise, or none
+                SHR     R1, R1, 8
+                OR      @OPM_WRITE, R1, OPM_NOISE
+:
+                AND     R1, @R6, 0x3F
+                OR      R1, R1, 0xC0    ; L and R, FB and CON
                 ADD     R2, R7, 0x20
                 SHL     R2, R2, 8
                 OR      @OPM_WRITE, R2, R1
@@ -861,11 +884,23 @@ SND_TONE
 ; 2, and so on, up to 8. The statement makes each string's events, and
 ; puts them in their voices' queues; the tick plays them, while the
 ; program goes on. A voice whose queue is full waits, with the tick.
-; PLAY alone stops the music. R1 is the string's voice.
+; PLAY alone stops the music. R1 is the string's voice. L (issue #195)
+; is an event with the index in the queue where the voice's music of
+; this statement starts, V_PLOOP, which the tick goes back to while the
+; L is the last event of the queue; music after it, of a later PLAY,
+; ends the loop at the end of its pass. An L with no note or rest since
+; that start is an Illegal quantity, so a loop always takes time.
 st_play
                 CALL    snd_check
                 CALL    at_end
         ?Z      JMP     play_stop
+                CLR     @V_PNOTE
+                CLR     R1
+:
+                MOVE    @V_PLOOP[R1], @V_PTAIL[R1]  ; where each voice's L goes back to
+                ADD     R1, R1, 1
+                CMP     R1, SND_CHANNELS
+        ?!Z     JMP     :-
                 CLR     R1
 :
                 CMP     R1, SND_CHANNELS
@@ -933,10 +968,14 @@ play_str
         ?Z      JMP     play_o
                 CMP     R1, 0x54        ; T, the instrument
         ?Z      MOVE    R6, EV_INST
+        ?Z      MOVE    R1, SND_INSTS
         ?Z      JMP     play_tu
                 CMP     R1, 0x55        ; U, the volume
         ?Z      MOVE    R6, EV_VOL
+        ?Z      MOVE    R1, 16
         ?Z      JMP     play_tu
+                CMP     R1, 0x4C        ; L, the loop
+        ?Z      JMP     play_loop
                 CMP     R1, 0x58        ; X, the filter, which has no effect
         ?!Z     JMP     err_syntax
                 MOVE    R1, 2
@@ -979,7 +1018,23 @@ play_rest
                 OR      R1, R1, R2
                 CLR     @V_PACC
                 CLR     @V_PDOT
+                ONE     R2
+                SHL     R2, R2, R3
+                OR      @V_PNOTE, @V_PNOTE, R2  ; a note or a rest for the loop
                 JMP     play_ev
+play_loop
+                ONE     R2              ; L: back to the loop's start, after a note or a rest
+                SHL     R2, R2, R3
+                AND[M]  R0, R2, @V_PNOTE
+        ?Z      JMP     err_quant
+                NOT     R2, R2
+                AND     @V_PNOTE, @V_PNOTE, R2
+                SHL     R1, @V_PLOOP[R3], 8
+                OR      R1, R1, EV_LOOP
+                CALL    play_push
+                MOVE    R3, @V_PCH      ; the music after it starts a loop of its own
+                MOVE    @V_PLOOP[R3], @V_PTAIL[R3]
+                JMP     play_str
 play_v
                 MOVE    R1, SND_CHANNELS+1
                 CALL    play_num
@@ -995,8 +1050,7 @@ play_o
                 MOVE    @V_POCT[R3], R1
                 JMP     play_str
 play_tu
-                MOVE    R1, SND_INSTS   ; T and U, each 0 to 15
-                CALL    play_num
+                CALL    play_num        ; T, 0 to 19, and U, 0 to 15
                 SHL     R1, R1, 8
                 OR      R1, R1, R6
 play_ev
@@ -1506,21 +1560,45 @@ st_tempo
                 MOVE    @V_UNIT, R1
                 RET
 
-; RPLAY(V): 1 while the voice V, 1 to 8, has music, and else 0, on the
-; FPU's stack, for primary's p_snum
+; RPLAY(V): the notes and rests that the voice V, 1 to 8, has still to
+; play, the one that sounds among them, at least 1 while it has music,
+; as when it waits at an M, and 0 when it has none, on the FPU's stack,
+; for primary's p_snum (issue #195). R2 is the count,
+; R4 the next event's index, and R5 the voice's queue.
 f_rplay
                 CMP     @R8++, T_LPAR
         ?!Z     JMP     err_syntax
                 CALL    eval_word
                 PUSH    R1
                 CALL    rpar
-                POP     R1
-                SUB     R1, R1, 1
-                CMP     R1, SND_CHANNELS
+                POP     R3
+                SUB     R3, R3, 1
+                CMP     R3, SND_CHANNELS
         ?!C     JMP     err_quant
-                SHR     R1, @V_PON, R1
+                SHR     R1, @V_PON, R3
+                AND     R2, R1, 1       ; the one that sounds,
+                SHR     R1, @V_PWAIT, R3
                 AND     R1, R1, 1
-                MOVE    @FPU_X_W, R1
+                SUB     R2, R2, R1      ; unless the voice waits at an M
+                MOVE    R4, @V_PHEAD[R3]
+                SHL     R5, R3, 7
+                ADD     R5, R5, V_PQ
+:
+                CMP     R4, @V_PTAIL[R3]
+        ?Z      JMP     :+
+                ADD     R1, R5, R4
+                SHR     R1, @R1, 16
+                CMP     R1, 2           ; a note, 0, or a rest, 1
+        ?C      ADD     R2, R2, 1
+                ADD     R4, R4, 1
+                AND     R4, R4, PQ_SIZE-1
+                JMP     :-
+:
+                SHR     R1, @V_PON, R3
+                AND     R1, R1, 1
+                TST     R2
+        ?Z      MOVE    R2, R1          ; at least 1 while the voice has music
+                MOVE    @FPU_X_W, R2
                 RET
 
 ; The voices of the instruments, 0 to 9 in the ROM and 10 to 15 the
@@ -1531,6 +1609,7 @@ SND_VOICES
                 .DAT    SND_PIANO+6*VOICE, SND_PIANO+7*VOICE, SND_PIANO+8*VOICE
                 .DAT    SND_PIANO+9*VOICE, V_INST, V_INST+VOICE, V_INST+2*VOICE
                 .DAT    V_INST+3*VOICE, V_INST+4*VOICE, V_INST+5*VOICE
+                .DAT    SND_BLIP, SND_BLIP+VOICE, SND_BLIP+2*VOICE, SND_BLIP+3*VOICE
 
 ; The instruments 0 to 9, after the envelopes of BASIC 7 and BASIC 65,
 ; as voices: in each, FB * 8 + CON, PMS and AMS, then for each register
@@ -1616,6 +1695,44 @@ SND_PIANO                               ; 0, the piano: two pairs, struck
                 .DAT    15, 18, 10, 12
                 .DAT    0, 0, 10, 12
                 .DAT    15*16+10, 15*16+10, 4*16+10, 4*16+10
+
+; The effects 16 to 19 (issue #195), as the instruments above: each
+; decays to silence while the key is on, D1L 15, so a SOUND of any
+; length plays it whole and needs no release.
+SND_BLIP                                ; 16, a blip: a short, struck sine
+                .DAT    7, 0
+                .DAT    1, 1, 1, 1
+                .DAT    127, 127, 127, 0
+                .DAT    0, 0, 0, 31
+                .DAT    0, 0, 0, 20
+                .DAT    0, 0, 0, 0
+                .DAT    15, 15, 15, 15*16+15
+                ; 17, a click: a bright pair, gone in some 20 ms
+                .DAT    7*8+4, 0
+                .DAT    5, 1, 1, 1
+                .DAT    20, 127, 0, 127
+                .DAT    31, 0, 31, 0
+                .DAT    28, 0, 26, 0
+                .DAT    0, 0, 0, 0
+                .DAT    15*16+15, 15, 15*16+15, 15
+                ; 18, noise for an explosion: on channel 7 the chip's noise,
+                ; NFRQ 8, low, in C2, and elsewhere a rough pair, M1's feedback
+                .DAT    SND_NOISE+8*256+7*8+4, 0
+                .DAT    1, 1, 1, 1
+                .DAT    0, 127, 20, 0
+                .DAT    31, 0, 31, 31
+                .DAT    6, 0, 8, 8
+                .DAT    0, 0, 0, 0
+                .DAT    15*16+8, 15, 15*16+8, 15*16+8
+                ; 19, a laser: a pair whose modulation falls fast, which
+                ; sounds as a falling pitch, and its tone after it
+                .DAT    3*8+4, 0
+                .DAT    3, 1, 2, 1
+                .DAT    5, 127, 0, 127
+                .DAT    31, 0, 31, 0
+                .DAT    14, 0, 9, 0
+                .DAT    0, 0, 0, 0
+                .DAT    15*16+12, 15, 15*16+12, 15
 
 ; snd_init: the program's instruments, 10 to 15, the plain tone, and
 ; TEMPO 8, at the cold start and NEW. Uses R1 and R2.

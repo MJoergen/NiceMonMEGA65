@@ -555,6 +555,16 @@ SND_HEAD = 10 SOUND 7, 880, 0\r20 GOTO 20\rRUN\r\003NEW\r
 # notes; and a U, which a SOUND on its channel sets back to 15. LIST of
 # the tokens. Then HALT, which the SLEEPs take into the ring of the keys
 # typed ahead.
+# loop: the loops, the counts, and the effects of issue #195,
+# test/loop.bas typed line by line, with --step-time and --wav, as play.
+# An L with no note or rest before it, a second L right after one, a T
+# past 19, and a SOUND of instrument 20. A program: RPLAY's counts of
+# the notes and rests to play, the one that sounds among them; a loop,
+# which goes on until music after it ends it at the end of its pass,
+# timed; two voices that loop together at an M; PLAY alone, and a
+# SOUND, which end loops; the effects 16 to 19 on four channels, and 18,
+# the noise, on channel 7, and through PLAY's T there, before an
+# instrument that turns the noise off. LIST of the tokens.
 # sample: the sample player of issue #178, test/sample.bas typed line
 # by line, with --step-time and --pcm-wav, whose samples test/wav.py
 # shows as snd's. SAMPLE and RSAMPLE with too few and too many
@@ -686,7 +696,7 @@ ecma55: $(ROM_TEST)
 # the card holds that the image did not (fat_tool.py diff, the dates
 # masked) and the order of its sector writes, from a second run with -t
 # (fat_tool.py order).
-test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas test/wav.bas test/wav_card.py test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/frame.bas test/trap.bas test/int.bas test/kw.bas test/spr.bas test/char.bas test/listo.bas test/usr.bas test/files.in test/files_card.py test/data.in test/data_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img $(MON)/build/fat/full.img
+test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas test/sample.bas test/wav.bas test/wav_card.py test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/frame.bas test/trap.bas test/int.bas test/kw.bas test/spr.bas test/char.bas test/listo.bas test/usr.bas test/files.in test/files_card.py test/data.in test/data_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img $(MON)/build/fat/full.img
 	@test '$(FOLDER_UC)' = NICE || { echo "make test needs FOLDER=NICE, not $(FOLDER)"; exit 1; }
 	@$(BAS_ROM) check $(BUILD)/basic_image_test.bin > $(BUILD)/header.out
 	@if grep -qx '$(BUILD)/basic_image_test.bin: $(HEADER_TEST)' $(BUILD)/header.out; \
@@ -725,6 +735,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas t
 	@printf '$(SND_NONE)' > $(BUILD)/snd_none.txt
 	@{ tr '\n' '\r' < test/inst.bas; printf 'HALT\r'; } > $(BUILD)/inst.txt
 	@{ tr '\n' '\r' < test/play.bas; printf 'HALT\r'; } > $(BUILD)/play.txt
+	@{ tr '\n' '\r' < test/loop.bas; printf 'HALT\r'; } > $(BUILD)/loop.txt
 	@{ tr '\n' '\r' < test/sample.bas; printf 'HALT\r'; } > $(BUILD)/sample.txt
 	@{ tr '\n' '\r' < test/wav.bas; printf 'HALT\r'; } > $(BUILD)/wav.txt
 	@tr '\n' '\r' < test/files.in > $(BUILD)/files.txt
@@ -737,7 +748,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas t
 	@{ printf '$(LOAD_HEAD)'; head -n 3 $(MON)/build/hello.bin | awk '{ printf "%s\r\n", $$0 }'; \
 	  tail -n +4 $(MON)/build/hello.bin; printf '$(LOAD_TAIL)'; } > $(BUILD)/load.txt
 	@fail=0; \
-	for t in cmds basic expr funcs prog keys edit long redo lines arr str struct proc mach frame snd inst play sample wav snd_none trap int kw spr char listo usr load load_emu load_64k time files data; do \
+	for t in cmds basic expr funcs prog keys edit long redo lines arr str struct proc mach frame snd inst play loop sample wav snd_none trap int kw spr char listo usr load load_emu load_64k time files data; do \
 	  opts=; sd=; base0=; \
 	  steps=$(MAX_STEPS); case $$t in \
 	    cmds) prog=; dump='$(DUMP_cmds)';; \
@@ -747,7 +758,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas t
 	    str|mach|frame) prog=; dump=; opts=--step-time;; \
 	    sample) prog=; dump=; opts="--step-time --pcm-wav $(BUILD)/$$t.wav";; \
 	    wav) prog=; dump=; base0=$(MON)/build/fat/super.img; opts="--step-time --pcm-wav $(BUILD)/$$t.wav";; \
-	    snd|inst|play) prog=; dump=; opts="--step-time --wav $(BUILD)/$$t.wav";; \
+	    snd|inst|play|loop) prog=; dump=; opts="--step-time --wav $(BUILD)/$$t.wav";; \
 	    snd_none) prog=; dump=; opts=--no-sound;; \
 	    redo) prog=; dump='$(DUMP_redo)';; \
 	    usr) prog=$(BUILD)/usr.bin; dump=;; \
@@ -781,7 +792,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas t
 	      card; \
 	      $(EMU) -t -n $(MAX_STEPS) -i $(BUILD)/$$t.txt $$opts $$sd $(BUILD)/$$t.full.bin | \
 	        $(PYTHON) $(MON_TEST)/fat_tool.py order --sd0 $$base0; fi; \
-	    if [ $$t = snd ] || [ $$t = inst ] || [ $$t = play ] || [ $$t = sample ] || [ $$t = wav ]; then $(PYTHON) test/wav.py $(BUILD)/$$t.wav; fi; \
+	    if [ $$t = snd ] || [ $$t = inst ] || [ $$t = play ] || [ $$t = loop ] || [ $$t = sample ] || [ $$t = wav ]; then $(PYTHON) test/wav.py $(BUILD)/$$t.wav; fi; \
 	    if [ $$t = files ]; then \
 	      $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/files0.img; \
 	      for f in PROG.BAS T.TXT EMPTY.BAS IND.BAS; do echo "$$f:"; \

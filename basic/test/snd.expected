@@ -143,7 +143,7 @@ Screen:
 |READY.
 U at the halt 000000
 exit 3
-wav: 55930 Hz, 559289 samples, the first sound at sample 2605
+wav: 55930 Hz, 559288 samples, the first sound at sample 2606
      0 ms peak  8176,    60 Hz
     50 ms silence x14
    750 ms peak  8176,   140 Hz
@@ -160,7 +160,7 @@ wav: 55930 Hz, 559289 samples, the first sound at sample 2605
   1450 ms silence x16
   2250 ms peak  8176,   320 Hz
   2300 ms peak  8176,   440 Hz x2
-  2400 ms peak   168,   440 Hz
+  2400 ms peak   165,   440 Hz
   2450 ms peak     1,    20 Hz
   2500 ms silence
   2550 ms peak  8176,   740 Hz
@@ -171,15 +171,15 @@ wav: 55930 Hz, 559289 samples, the first sound at sample 2605
   2850 ms peak  8176,   740 Hz
   2900 ms peak  8176,  1000 Hz
   2950 ms peak  8176,   980 Hz
-  3000 ms peak   207,  1020 Hz
+  3000 ms peak   210,  1000 Hz
   3050 ms peak     1,    60 Hz
   3100 ms silence
   3150 ms peak  8176,   180 Hz
   3200 ms peak  8176,   260 Hz
   3250 ms peak 16320,   300 Hz
   3300 ms peak 16352,   320 Hz
-  3350 ms peak 16256,   300 Hz
-  3400 ms peak   552,   260 Hz
+  3350 ms peak 16224,   300 Hz
+  3400 ms peak   558,   300 Hz
   3450 ms peak     4,   100 Hz
   3500 ms silence
   3550 ms peak  8160,     0 Hz

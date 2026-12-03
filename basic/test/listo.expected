@@ -259,10 +259,10 @@ SOUND [C, 0]        release channel C, or every channel
 VOL N               the volume of the sound, 0 to 15
 ENVELOPE N, A, D, S, R [, CON, FB]  instrument N, 10 to 15: carriers and CON
 INSTRUMENT N, P()   instrument N, 10 to 15, from P(0) to P(45)
-PLAY "S1", ...      music on voices 1 to 8: V O T U, A-G # $, W H Q I S ., R M
+PLAY "S1", ...      voices 1-8 play: V O T U, A-G # $, W H Q I S ., R M L
 PLAY                stop the music
 TEMPO N             PLAY's tempo, 1 to 255: a whole note is 19.22 / N seconds
-RPLAY(V)            1 while voice V of PLAY, 1 to 8, plays, and else 0
+RPLAY(V)            the notes and rests that voice V of PLAY, 1 to 8, has to play
 SAMPLE A, N, R [, M] N words at A at R Hz; M: 0 stereo, 1 16-bit, 2 8-bit mono
 SAMPLE "NAME" [, S]  play the WAV file NAME.WAV of the card, PCM, 8 or 16 bits
 SAMPLE              stop the sample player
@@ -277,7 +277,7 @@ FRAME               the frames that the screen has shown, about 60 a second
 CRSR keys, HOME     move the cursor; RETURN takes the line it is in
 CRSR up at the top  scroll back a row; CRSR up and down then move it by a row
 PgUp PgDn           scroll back; on the MEGA65 CTRL and MEGA with CRSR up, down
-00099F50 000FFF73 000FFF44 00099F4E
+00099F50 000FFF73 000FFF4C 000FF022
 READY.
 RUN 985
  50 PRINT LEN(A$); HEX$(I); SIN(I); B

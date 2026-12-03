@@ -51,7 +51,8 @@ and the sound
 2, the instruments, `ENVELOPE`, and `INSTRUMENT`, stage 3, the
 music, `PLAY`, `TEMPO`, and `RPLAY`, stage 4, the samples from
 memory, `SAMPLE` and `RSAMPLE`, and stage 5, `SAMPLE` of a WAV file of
-the card, are written, and so is the first version of the data
+the card, are written, with `PLAY`'s loops, `RPLAY`'s count, and the
+effects 16 to 19 (#195), and so is the first version of the data
 files (#180), `DOPEN#`, `DCLOSE`, `PRINT#`, `LINE INPUT#`, `SEEK#`,
 `BGET`, `EOF`, `LOF`, and `DIR$`.
 `doc/BASIC_ROM.md` is the design of BASIC's image from a card's

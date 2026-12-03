@@ -1017,7 +1017,7 @@ BASIC ends the note at its time.
 
 | Statement | What it does |
 |---|---|
-| `SOUND C, F, D [, I]` | Plays `F` Hz on channel `C` for `D` seconds, such as `SOUND 0, 440, 0.5` for half a second of A. `F` is from 17.33 to 4430, and `D` up to 2147. `D` 0 holds the note until it is released. A new note on a channel ends the one before it. `I` is the instrument, 0 to 15; with no `I` the note is a plain tone, a sine. |
+| `SOUND C, F, D [, I]` | Plays `F` Hz on channel `C` for `D` seconds, such as `SOUND 0, 440, 0.5` for half a second of A. `F` is from 17.33 to 4430, and `D` up to 2147. `D` 0 holds the note until it is released. A new note on a channel ends the one before it. `I` is the instrument, 0 to 19; with no `I` the note is a plain tone, a sine. |
 | `SOUND C, 0` | Releases the note of channel `C`. |
 | `SOUND` | Releases the notes of every channel. |
 | `VOL N` | Sets the volume, from 0, silent, to 15, the loudest, in steps of 3 dB, for the notes that sound and those to come. It starts at 15. |
@@ -1051,7 +1051,12 @@ The instruments 0 to 9 are in the ROM: 0 piano, 1 accordion, 2
 calliope, 3 drum, 4 flute, 5 guitar, 6 harpsichord, 7 organ, 8
 trumpet, and 9 xylophone. 10 to 15 are the program's, which
 `ENVELOPE` and `INSTRUMENT` change. They start as the plain tone,
-and `NEW` sets them back to it; `RUN` keeps them. An instrument of
+and `NEW` sets them back to it; `RUN` keeps them. 16 to 19 are the
+ROM's effects for games: 16 a blip, 17 a click, 18 noise, and 19 a
+laser, which falls. Each fades to silence on its own, so a short
+`SOUND` plays it whole, such as `SOUND 7, 100, 0.5, 18` for an
+explosion. The chip has noise on channel 7 alone, so 18 is noise
+there, and a rough tone on the other channels. An instrument of
 the program's in `DATA`:
 
 ```
@@ -1084,7 +1089,7 @@ play together, voice 1 on channel 0, voice 2 on channel 1, and so on.
 | `PLAY "S1" [, "S2", ...]` | Plays the string `S1` on voice 1, `S2` on voice 2, and so on, after the music that each voice still has to play. |
 | `PLAY` | Stops the music of every voice. |
 | `TEMPO N` | Sets the tempo, 1 to 255, for the notes to come. A whole note lasts 19.22 / `N` seconds. It starts at 8, 2.4 seconds, and `NEW` sets it back. |
-| `RPLAY(V)` | 1 while the voice `V`, 1 to 8, has music to play, and else 0. |
+| `RPLAY(V)` | The notes and rests that the voice `V`, 1 to 8, has still to play, the one that sounds among them, and 0 when it has no music. It is at least 1 while the voice waits at an `M`. |
 
 These are the letters of a string, in either case. Blanks are passed
 over, and any other letter is a `Syntax error`:
@@ -1097,10 +1102,11 @@ over, and any other letter is a `Syntax error`:
 | `.` | Makes the next note or rest dotted, half as long again. |
 | `R` | A rest, with the current length. |
 | `O` | `O0` to `O7` set the octave. The lowest note is C#0, and the highest C8. |
-| `T` | `T0` to `T15` set the instrument. |
+| `T` | `T0` to `T19` set the instrument. |
 | `U` | `U0` to `U15` set the volume of the voice, 3 dB a step, with 0 silent. |
 | `V` | `V1` to `V8` send the letters that follow to another voice. |
 | `M` | Waits until every voice that plays has come to its `M`, so that the voices keep together. |
+| `L` | Plays the voice's music of this `PLAY` again from its start, over and over. A note or a rest must come before it. |
 | `X` | `X0` and `X1` are taken, and do nothing, as the chip has no filter. |
 
 Each voice starts at octave 4, quarter notes, instrument 0, and `U15`,
@@ -1118,6 +1124,23 @@ A `SOUND` on a channel that `PLAY` uses ends that voice's music, and
 plays at the volume of `VOL` alone, with no `U`. `RUN`,
 `NEW`, CTRL-C, and an error that no `TRAP` takes stop the music, and
 set each voice back to its start. `END` and `STOP` let it play on.
+
+`L` makes music that loops, such as a game's tune, which plays on
+while the program runs. `PLAY` alone, a `SOUND` on its channel, and
+the other ways above stop it. New music for a voice that loops plays
+when the loop comes to its end, so one tune follows another with no
+gap. With an `M` in each loop, the voices loop together:
+
+```
+10 TEMPO 24
+20 PLAY "O4 I C E G E M L", "O2 Q C G M L"
+30 GET K$: IF K$ = "" THEN 30
+40 PLAY "V1 W C", "V2 W C"
+```
+
+The loops play until a key is pressed, and then end with a C on each
+voice. A program may also queue the next phrase when `RPLAY` shows few
+notes left.
 
 ### Samples
 
@@ -1500,7 +1523,7 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2883 | 2054 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2885 | 2056 |
 | `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1603 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1916 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1353 | 296 |
@@ -1512,12 +1535,12 @@ table, and `make romsize` writes it again.
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 973 | 45 |
 | `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 652 | 8 |
 | `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 555 | 20 |
-| `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 2064 | 14 |
+| `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 2267 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `DCLOSE`, `PRINT#`, `LINE INPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 579 | 19 |
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 194 | 5 |
 | `monlib.nasm` | The routines that programs join | 212 | 0 |
 | `mon.nasm` | The stubs of the entries | 48 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 17602 | 2923 |
+| In all | | 17807 | 2925 |
 <!-- /romsize basic -->

@@ -2799,6 +2799,38 @@ def test_basic_frame(link: Link) -> None:
           ok, repr(said))
 
 
+LOOP_PROGRAM = [
+    '10 TEMPO 32: PLAY "O4 Q C D E F", "H C R": A = RPLAY(1): B = RPLAY(2)',
+    '20 T = TI: PLAY "V3 I C D E L": SLEEP 1: L = RPLAY(3) > 0',
+    '30 PLAY "V3 Q G": DO WHILE RPLAY(3): LOOP: D = INT((TI - T) / 1E4): PLAY',
+    '40 PRINT "PLAY "; A; " "; B; " "; L; " "; D',
+]
+
+
+def test_basic_loop(link: Link) -> None:
+    """BASIC's loops of PLAY and RPLAY's count (#195), with BASIC at
+    READY.: LOOP_PROGRAM typed after a NEW and run. RPLAY counts 4 notes
+    on voice 1 and a note and a rest on voice 2, voice 3 still loops
+    after a second, and the G after the loop ends the pass that sounds
+    then, at 1.125 seconds, and itself at 1.275, 127 hundredths."""
+    basic_says(link, "NEW", 5.0)
+    for line in LOOP_PROGRAM:
+        text = line.encode()
+        link.send_console(text + b"\r")
+        console_until(link, lambda t: text + b"\r\n" in t, 5.0)
+    said = basic_says(link, "RUN", 10.0)
+    basic_says(link, "NEW", 5.0)
+    rows = [r.split() for r in said.split("\r\n") if r]
+    try:
+        row = rows[0]
+        ok = (row[:4] == ["PLAY", "4", "2", "-1"] and
+              125 <= int(row[4]) <= 130)
+    except (IndexError, ValueError):
+        ok = False
+    check("BASIC's PLAY loops until new music, and RPLAY counts the notes",
+          ok, repr(said))
+
+
 def comparisons(tmp: str) -> list[tuple[str, list[str], bool]]:
     """The programs that test_run compares, assembled into tmp, with their
     options and input files."""
@@ -3766,6 +3798,7 @@ def main() -> None:
                 test_basic_sprites(link, board)
                 test_basic_frame(link)
                 test_basic_char(link)
+                test_basic_loop(link)
             finally:
                 link.close()
             serial = ["--port", args.port, "--baud", str(args.baud)]
