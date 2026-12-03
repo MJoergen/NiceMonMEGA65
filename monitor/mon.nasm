@@ -114,7 +114,7 @@ MON_BG_DARK_BLUE .EQU   0x03600000
 
 ; The hiding of the ROM, as in mon.h (issue #177, doc/PROGRAMMING.md,
 ; "Hiding the ROM"):
-; a write of MON_HIDE_BASIC to MON_ROM_HIDE puts the RAM at 0x3000-0x7FFF
+; a write of MON_HIDE_BASIC to MON_ROM_HIDE puts the RAM at 0x2800-0x7FFF
 ; instead of BASIC, one of MON_HIDE_ALL at 0x0000-0x7FFF instead of the
 ; whole ROM, and one of 0 shows it again, as the monitor does when a
 ; program returns

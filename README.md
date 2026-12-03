@@ -186,8 +186,9 @@ writes, so it always runs its bitstream's BASIC. A BASIC file fits
 only the cores of its own layout of the ROM and the screen: the files
 before V2.4 fit the cores before V2.4, those of V2.4 and V2.4.1 fit
 the cores of V2.4 and V2.4.1, those from V2.5 to V2.6 fit the cores
-from V2.5 to V2.6, those of V3.0 fit the cores from V3.0 on, and
-those from V3.1 on fit the cores from V3.1 on.
+from V2.5 to V2.6, those of V3.0 fit the cores of V3.0 and V3.1,
+those of V3.1 fit the cores of V3.1, and those from V3.2 on fit the
+cores from V3.2 on.
 The monitor passes over a file that does not fit, and runs the BASIC
 of its core. Each release has its BASIC as a file of its
 own, such as `BASIC-V3.1.ROM`. To use it:

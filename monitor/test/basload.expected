@@ -274,6 +274,21 @@ Screen:
 |halt
 |Halted
 exit 0
+== a file of the cores from V2.4 to V3.1, at 0x3000
+BASIC-V31.ROM on card 0: not a BASIC image
+NiceMon V9.9, BASIC V9.9
+HELP lists the statements
+READY.
+halt
+Halted
+Screen:
+|BASIC-V31.ROM on card 0: not a BASIC image
+|NiceMon V9.9, BASIC V9.9
+|HELP lists the statements
+|READY.
+|halt
+|Halted
+exit 0
 == no line for a word of the header that is 0
 BASIC-11.ROM on card 0: not a BASIC image
 NiceMon V9.9, BASIC V9.9
@@ -449,7 +464,7 @@ BASIC-V10.ROM from card 0
 NiceMon V9.9, BASIC A
 HELP lists the statements
 READY.
-sys 0xD000
+sys 0xD800
 Returned 1234ABCD
 READY.
 load
@@ -466,7 +481,7 @@ Screen:
 |NiceMon V9.9, BASIC A
 |HELP lists the statements
 |READY.
-|sys 0xD000
+|sys 0xD800
 |Returned 1234ABCD
 |READY.
 |load
@@ -482,7 +497,7 @@ BASIC-V10.ROM from card 0
 NiceMon V9.9, BASIC A
 HELP lists the statements
 READY.
-sys 0xD000
+sys 0xD800
 Returned 1234ABCD
 READY.
 load
@@ -492,7 +507,7 @@ Lines skipped: 1, first line 2; ADDR WORD in hex, ADDR 00008000 to 0001E3FF
 READY.
 halt
 Halted
-ffffdfff: 000030e8
+ffffdfff: 000028e8
 ffffe7ff: 1234abcd
 0001e3ff: 00000005 00000000
 Screen:
@@ -500,7 +515,7 @@ Screen:
 |NiceMon V9.9, BASIC A
 |HELP lists the statements
 |READY.
-|sys 0xD000
+|sys 0xD800
 |Returned 1234ABCD
 |READY.
 |load
@@ -537,7 +552,7 @@ HELP lists the statements
 READY.
 halt
 Halted
-0000cfff: 00000001
+0000d7ff: 00000001
 Screen:
 |NiceMon V9.9, BASIC V9.9
 |HELP lists the statements

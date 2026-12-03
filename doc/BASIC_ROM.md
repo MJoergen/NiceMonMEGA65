@@ -9,7 +9,8 @@ the Nexys4DDR. The decisions of 2026-11-18 are in
 [Decisions](#decisions), with those that a review against the code
 changed the same day, and [Open questions](#open-questions) has what
 is left, the R3. V2.4 moves BASIC's part from `0x4000` to `0x3000`
-([BASIC's part from 0x3000](#basics-part-from-0x3000)).**
+([BASIC's part from 0x3000](#basics-part-from-0x3000)), and V3.2 to
+`0x2800` ([BASIC's part from 0x2800](#basics-part-from-0x2800)).**
 
 - [Goals](#goals)
 - [What there is now](#what-there-is-now)
@@ -25,6 +26,7 @@ is left, the R3. V2.4 moves BASIC's part from `0x4000` to `0x3000`
 - [The tools](#the-tools)
 - [Releases](#releases)
 - [BASIC's part from 0x3000](#basics-part-from-0x3000)
+- [BASIC's part from 0x2800](#basics-part-from-0x2800)
 - [Not included](#not-included)
 - [Decisions](#decisions)
 - [Open questions](#open-questions)
@@ -48,12 +50,12 @@ is left, the R3. V2.4 moves BASIC's part from `0x4000` to `0x3000`
   from `build/rom.bin` at synthesis (`src/rom.vhd`, `src/mem.vhd`). A
   write to it is dropped.
 - Since #152 it holds two images, assembled apart: the monitor's at 0,
-  and BASIC's at `BASIC_BASE`, `0x3000` since V2.4. In V2.3, with
+  and BASIC's at `BASIC_BASE`, `0x2800` since V3.2. In V2.3, with
   BASIC at `0x4000`, they had 9590 and 5075 words;
   [monitor/INTERNALS.md](../monitor/INTERNALS.md#the-roms-words) has
   what they have now.
-- The monitor knows only BASIC's two vectors, `BAS_COLD` at `0x3000`
-  and `BAS_WARM` at `0x3002`. BASIC calls the monitor only through the
+- The monitor knows only BASIC's two vectors, `BAS_COLD` at `0x2800`
+  and `BAS_WARM` at `0x2802`. BASIC calls the monitor only through the
   entries of the dispatch table, as a program does: table 1.9, with
   44 entries, where it was 1.6, with 37, before this design. Both
   share the
@@ -67,7 +69,7 @@ is left, the R3. V2.4 moves BASIC's part from `0x4000` to `0x3000`
 
 ## The proposal in short
 
-- BASIC's part of the ROM, `0x3000`–`0x7FFF`, takes the core's writes
+- BASIC's part of the ROM, `0x2800`–`0x7FFF`, takes the core's writes
   from the FPGA's configuration until the monitor locks it, right
   before BASIC first runs. Then it is locked until the FPGA is
   configured again.
@@ -111,16 +113,16 @@ is left, the R3. V2.4 moves BASIC's part from `0x4000` to `0x3000`
   probe of [The cold start](#the-cold-start).
 - **The lock.** A flag, 0 at configuration, that nothing resets: not
   the system's reset, not a start of the core, not a clear. A write by
-  the core to the monitor's part, `0x0000`–`0x2FFF`, with the ROM
+  the core to the monitor's part, `0x0000`–`0x27FF`, with the ROM
   shown, sets it. The write itself is dropped, as now. The monitor
   makes that write right before it goes to BASIC
   ([The cold start](#the-cold-start)). A write through a byte window
   that reaches the monitor's part sets it too. A fetch sets nothing
   ([Why not the first fetch](#why-not-the-first-fetch)).
 - **The core's writes to BASIC's part.** While the flag is 0 and the
-  ROM is shown, a write by the core to `0x3000`–`0x7FFF` goes to the
+  ROM is shown, a write by the core to `0x2800`–`0x7FFF` goes to the
   ROM. Once it is 1, the write is dropped, as now.
-- **The link's writes** to `0x3000`–`0x7FFF` with the ROM shown go to
+- **The link's writes** to `0x2800`–`0x7FFF` with the ROM shown go to
   the ROM, whatever the flag says ([Over the link](#over-the-link)).
   A link's write to the monitor's part is dropped, as now, and does
   not set the flag.
@@ -133,10 +135,10 @@ is left, the R3. V2.4 moves BASIC's part from `0x4000` to `0x3000`
   or by the core with the flag set. `mem.vhd` does not know today
   whether a request is the link's or the core's, so it gets an input
   for that from `nicemon.vhd`. BASIC's part starts at the generic
-  `G_ROM_BASIC`, `BASIC_BASE`, `0x3000` on the boards, and `0x300` in
+  `G_ROM_BASIC`, `BASIC_BASE`, `0x2800` on the boards, and `0x300` in
   the ROM of `tb_nicemon`, which has 2K words. It was the upper half,
-  from `0x4000`, until V2.4
-  ([BASIC's part from 0x3000](#basics-part-from-0x3000)).
+  from `0x4000`, until V2.4, and from `0x3000` until V3.2
+  ([BASIC's part from 0x2800](#basics-part-from-0x2800)).
   The slack is small on every board, so the timing is to be checked
   after the change.
 
@@ -197,8 +199,8 @@ the monitor's write of a word back to itself changes nothing in
   beside the old ones, which need not be deleted.
 - Each is a `.bin` file as every other (nice_cpu's ISA.md §10.4): one
   line of an address and a word for each word. Its addresses must be in
-  `0x3000`–`0x7FFF`, and rise from line to line, so the header comes
-  first. Each of the header's 12 words, `0x3000` to `0x300B`, must
+  `0x2800`–`0x7FFF`, and rise from line to line, so the header comes
+  first. Each of the header's 12 words, `0x2800` to `0x280B`, must
   have its line, also one that is 0; after them, a word with no line
   is 0. A line is an address and a word of 1 to 8 hex digits each,
   with blanks or TABs around them, in at most 76 characters.
@@ -210,16 +212,16 @@ the monitor's write of a word back to itself changes nothing in
 
 | Address | What it holds |
 |---|---|
-| `0x3000` | `MOVE R15, label` to the cold start, two words |
-| `0x3002` | `MOVE R15, label` to the warm start, two words |
+| `0x2800` | `MOVE R15, label` to the cold start, two words |
+| `0x2802` | `MOVE R15, label` to the warm start, two words |
 | `0x3004` | The magic word, `NBAS` in packed ASCII |
 | `0x3005` | The interface: in bits 31..16 the version of the layout of the monitor's RAM, and in bits 15..0 the number of entries of the dispatch table that the image calls |
-| `0x3006` | The image's length in words, from `0x3000`, at most 20480 |
-| `0x3007` | The checksum: the 32-bit sum of the image's words, starting from `0x3000`, over the length at `0x3006`, this one included, is 0 |
+| `0x2806` | The image's length in words, from `0x2800`, at most 22528 |
+| `0x2807` | The checksum: the 32-bit sum of the image's words, starting from `0x2800`, over the length at `0x2806`, this one included, is 0 |
 | `0x3008` | The address of the image's version, a packed text, as the banner shows it |
 | `0x3009` | The version as a number, which orders the files: the tag's major, minor, and patch numbers in bits 31..24, 23..16, and 15..8, and the commits since the tag, as `git describe` counts them, in bits 7..0, at most 255. `V2.3.2` is `0x02030200`, and the tests' `V9.9` is `0x09090000` |
 | `0x300A` | The flags: bit 0 is "keep", and the others are 0 |
-| `0x300B` | The words of BASIC's own RAM, below the monitor's at `0xFFFFF000`: 2048 now |
+| `0x280B` | The words of BASIC's own RAM, below the monitor's at `0xFFFFF000`: 2048 now |
 
 - **The interface.** The monitor takes an image whose RAM layout version
   is its own, and whose number of dispatch entries is at most its own,
@@ -232,7 +234,7 @@ the monitor's write of a word back to itself changes nothing in
   `fs_delete` take paths from `V2.5.1` on (#168), so a BASIC from then
   on reaches the folders inside `NICE` only on a core from then on,
   and gets error 20 for a path on the core of `V2.5`.
-- **BASIC's RAM.** Its size is the image's own, the word at `0x300B`.
+- **BASIC's RAM.** Its size is the image's own, the word at `0x280B`.
   The monitor has it in three places today: SP at `mon_reset` and at
   `mon_exit`, and the end of a program's RAM in `bin_line`. It then
   takes them from the header of the BASIC that is in the ROM, or 2048
@@ -253,7 +255,7 @@ the monitor's write of a word back to itself changes nothing in
 ### Choosing the file
 
 - The loader lists the folder of slot 0, then of slot 1, and reads the
-  header of each `BASIC*.ROM`: its first twelve lines, up to `0x300B`.
+  header of each `BASIC*.ROM`: its first twelve lines, up to `0x280B`.
 - A file whose header has a wrong magic word, an interface that does
   not fit, a size of BASIC's RAM out of its range, or an address out
   of place is passed over, with its reason on one line.
@@ -280,7 +282,7 @@ the monitor's write of a word back to itself changes nothing in
 2. **Is the BASIC in the ROM to be kept?** If its header has the magic
    word and "keep", the monitor goes to step 9.
 3. **Is a program loaded?** The loader stages a file in the program's
-   RAM, the staging area, 20480 words from `0x8000`, which is all
+   RAM, the staging area, 22528 words from `0x8000`, which is all
    zeros after a configuration. If a word of it is not 0, a host has
    loaded a program while the ROM was open. The monitor then goes to
    step 9, when the BASIC in the ROM is whole: its header and its
@@ -289,8 +291,8 @@ the monitor's write of a word back to itself changes nothing in
 4. Choose a file ([Choosing the file](#choosing-the-file)). With none,
    the bitstream's BASIC runs, from step 9.
 5. **The read stages** the file in the staging area, which it zeroes
-   first. Each line's address must be in `0x3000`–`0x7FFF`, and above
-   the line's before, and its word goes to that address plus `0x5000`.
+   first. Each line's address must be in `0x2800`–`0x7FFF`, and above
+   the line's before, and its word goes to that address plus `0x5800`.
    So the ROM is not touched yet.
 6. **The check** reads the staged header: the magic word, the
    interface, the length, and the sum over the length must fit. If the
@@ -298,7 +300,7 @@ the monitor's write of a word back to itself changes nothing in
    `BASIC-V2.3.2.ROM on card 0: bad checksum`, zero the staging area,
    and try the next file.
 7. **The copy** writes the staged words over the length, and zeroes
-   the rest of `0x3000`–`0x7FFF` of the ROM. A loop from the RAM to
+   the rest of `0x2800`–`0x7FFF` of the ROM. A loop from the RAM to
    the ROM cannot fail as a card can, so the ROM always ends up with a
    whole, checked BASIC.
 8. Zero the staging area. Before the copy, the loader prints
@@ -401,7 +403,7 @@ dispatch table is 1.7, with four entries more, 41 in all:
 
 A host can put a BASIC into the ROM over the link, on the UART or over
 Ethernet, also after the lock: it holds the core, writes the image to
-`0x3000`–`0x7FFF` with the ROM shown, and starts the core. The monitor
+`0x2800`–`0x7FFF` with the ROM shown, and starts the core. The monitor
 finds the ROM locked, and runs that image.
 
 - This is the network load that #153 asks for, with the tools that
@@ -416,7 +418,7 @@ finds the ROM locked, and runs that image.
 
 ## The emulator and the tests
 
-- `niceemu` has no ROM, so `0x3000`–`0x7FFF` is RAM there, and a write
+- `niceemu` has no ROM, so `0x2800`–`0x7FFF` is RAM there, and a write
   always goes through. The monitor's probe of step 1 finds it open
   every time, and the loader works there as it does on the board. The
   lock's write puts a word back that is there. A
@@ -527,6 +529,28 @@ would not fit in the 6890 words that were free
   bitstream.
 - The staging area grows with BASIC's part, to 20480 words, from
   `0x8000` to `0xCFFF`.
+
+## BASIC's part from 0x2800
+
+V3.2 moves `BASIC_BASE` from `0x3000` to `0x2800`, as
+[#198](https://github.com/MJoergen/NiceMonMEGA65/issues/198) proposed
+(decided on 2026-12-03). BASIC had 3485 words free, and the BASIC issues
+of V3.2 were guessed at 2000 to 3100 words, with no room for the
+statements of the bitmap mode after them
+([BASIC.md](BASIC.md#the-roms-room)).
+
+- BASIC's part has 22528 words, `0x2800`–`0x7FFF`, and the monitor's
+  10240, of which it uses 8483, so 1757 are free.
+- The move is the same two constants as V2.4's: `BASIC_BASE` for the
+  assembly and the tools, and `G_ROM_BASIC` for the FPGA. So it needs
+  a bitstream, which V3.2 has anyway, for the screen of 80×32 and the
+  devices of nice_cpu's `V3.2`.
+- The staging area grows with BASIC's part, to 22528 words, from
+  `0x8000` to `0xD7FF`. On the Nexys4DDR, whose ROM takes no writes,
+  the loader stages nothing.
+- A file of V2.4 to V3.1 has its header at `0x3000`. A monitor from
+  V3.2 on passes over it, as its lines are out of place, and so does
+  an older monitor with a file from V3.2 on.
 - A file from before V2.4 has its header at `0x4000`. A monitor from
   V2.4 on passes over it, as its lines are out of place, and so does
   an older monitor with a file from V2.4 on. Each core then runs its

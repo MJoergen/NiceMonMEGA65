@@ -24,7 +24,7 @@
 ; the same, but the stack, and BASIC goes on.
 ;
 ; The ROM is two images, assembled apart (issue #152): the monitor, at
-; 0x0000, and BASIC, at BASIC_BASE, 0x3000, from the files of ../basic/.
+; 0x0000, and BASIC, at BASIC_BASE, 0x2800, from the files of ../basic/.
 ; ../rom.mk joins the two into ../build/rom.bin, the ROM, and the images
 ; of the tests into ../build/rom_test.bin. BASIC calls the
 ; monitor through the entries of the dispatch table alone, as a program

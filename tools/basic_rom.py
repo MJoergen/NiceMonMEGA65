@@ -2,7 +2,7 @@
 """Fill in and check the header of BASIC's image (issue #153).
 
 BASIC's image is a .bin file at BASE-0x7FFF (nice_cpu's ISA.md
-section 10.4), where BASE is BASIC_BASE of monitor/common.nasm, 0x3000.
+section 10.4), where BASE is BASIC_BASE of monitor/common.nasm, 0x2800.
 Its header follows its two vectors (doc/BASIC_ROM.md, "The image"):
 
   BASE+4  the magic word, NBAS in packed ASCII

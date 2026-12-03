@@ -494,7 +494,7 @@ no TAB and no blank line, `tr` makes them:
 
 ### Loading BASIC into the ROM
 
-BASIC's part of the ROM, `0x3000`–`0x7FFF`, takes the link's writes.
+BASIC's part of the ROM, `0x2800`–`0x7FFF`, takes the link's writes.
 `--basic` puts an image of BASIC there, such as `basic/build/basic.rom`
 or a release's `BASIC-V2.4.ROM`, and starts the monitor with it:
 

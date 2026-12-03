@@ -17,14 +17,14 @@ The ROM at `0x0000`–`0x7FFF`, which the core boots from, holds:
   table at the start of the ROM. It is not a library: what a program can
   do for itself stays in the program.
 - BASIC, whose stage 1 is the shell with the monitor's commands as
-  statements, an image of its own at `0x3000`, which
+  statements, an image of its own at `0x2800`, which
   [basic/README.md](../basic/README.md) describes.
 
 The rest of the ROM is free. The demo is not in the ROM: it is a
 program of its own (The demo below).
 
 At the first cold start after the FPGA's configuration, the monitor
-may put another BASIC into BASIC's part of the ROM, `0x3000`–`0x7FFF`: a file whose name
+may put another BASIC into BASIC's part of the ROM, `0x2800`–`0x7FFF`: a file whose name
 matches `BASIC*.ROM`, in the folder `NICE` of a card. It takes the one
 with the highest version that passes its checks, and prints its name.
 Then BASIC's part is locked until the next configuration
@@ -75,10 +75,10 @@ tests.
 
 The monitor and BASIC are in NICE assembly. The ROM is two images,
 assembled apart: the monitor's at `0x0000`, and BASIC's at
-`0x3000`, from the files of [../basic](../basic). BASIC calls the
+`0x2800`, from the files of [../basic](../basic). BASIC calls the
 monitor through the entries of the dispatch table alone, as a program
 does, and the monitor jumps to BASIC through two vectors alone, at
-`0x3000`, its cold start, and `0x3002`, its warm start. Neither image
+`0x2800`, its cold start, and `0x2802`, its warm start. Neither image
 has a label of the other. The monitor's image is its files in this
 order, and [INTERNALS.md](INTERNALS.md#the-roms-words) has the words of
 each, and the words that are free:
@@ -702,7 +702,7 @@ of Programs below.
   `nicemon.py load --monitor` writes there, and its word is then
   overwritten, as any word in the room the stack needs is.
 - A program in assembly that needs more RAM can hide BASIC's part of the
-  ROM, 20K words more, or all of it, 32K, with `MON_ROM_HIDE`
+  ROM, 22K words more, or all of it, 32K, with `MON_ROM_HIDE`
   ([PROGRAMMING.md](../doc/PROGRAMMING.md#hiding-the-rom)). The monitor
   shows the ROM again when the program returns, at `mon_exit`, and at
   `mon_reset`.

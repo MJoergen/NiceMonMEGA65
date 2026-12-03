@@ -1388,9 +1388,9 @@ err
                 SUB     R1, R1, 1
                 CALL    kw_addr         ; the statement's keyword
                 MOVE    R7, R3
-                MOVE    R10, HELP
+                MOVE    R8, HELP
 :
-                MOVE[M] R12, @R10++
+                MOVE[M] R12, @R8++
         ?Z      JMP     main
                 DBL     R5, R12
                 DBL     R5, R5
@@ -1399,7 +1399,7 @@ err
                 CALL    match
         ?!Z     JMP     :-
                 MOVE    R1, R12
-                CALL    puts_b_crlf
+                CALL    help_line       ; no colors, after hue_off
                 JMP     :-
 
 S_DIVZERO

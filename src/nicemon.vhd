@@ -59,7 +59,7 @@
 --                          write to it writes the RAM under it, which a
 --                          read sees once the ROM is hidden (issue #177).
 --                          A write to its lower part, the monitor's, below
---                          G_ROM_BASIC, 0x3000, does not reach the ROM;
+--                          G_ROM_BASIC, 0x2800, does not reach the ROM;
 --                          one by the core closes the lock of the upper
 --                          part, BASIC's, until the FPGA is configured
 --                          again. A write to BASIC's part also goes
@@ -70,7 +70,7 @@
 --                          control register hides it, so that the RAM is at
 --                          0 as in the emulator, and so does bit 1 of
 --                          0xFFFFFF9D, the core's; bit 0 of 0xFFFFFF9D
---                          hides BASIC's part alone, 0x3000-0x7FFF. A
+--                          hides BASIC's part alone, 0x2800-0x7FFF. A
 --                          build without G_ROM_FILE has no ROM.
 --   0x10000000-0x5FFFFFFF  The byte windows of DEVICES.md §9 (src/mem.vhd),
 --                          for the data bus and the link: an address A
@@ -226,7 +226,7 @@
 --     99-9C  Its data, 16 bytes, byte 0 in bits 7..0 of 99. Read and
 --         write.
 --     9D  The core's hiding of the ROM (issue #177): bit 0 hides BASIC's
---         part, 0x3000-0x7FFF, and bit 1 the whole ROM, so that the RAM
+--         part, 0x2800-0x7FFF, and bit 1 the whole ROM, so that the RAM
 --         under it is there instead, for the core, the link, and the byte
 --         windows. Bits 31..2 read 0. Read and write. It is 0 while the
 --         core is held, so reset, a start, and a clear leave the ROM
@@ -407,7 +407,7 @@ entity nicemon is
       G_ROM_WRITE        : boolean := true;
       -- The first word of BASIC's part of the ROM: BASIC_BASE of
       -- monitor/common.nasm
-      G_ROM_BASIC        : natural := 16#3000#;
+      G_ROM_BASIC        : natural := 16#2800#;
       G_CPU_RUN_AT_RESET : boolean := false;
       -- The board has LEDs, a seven-segment display, buttons, and switches
       -- in 0xFFFFFF90-9F

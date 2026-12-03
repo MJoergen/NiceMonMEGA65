@@ -49,7 +49,7 @@ the link opens, as LOAD would stop there, and so is a file with no line.
 
 With --basic, FILE is an image of BASIC, such as basic/build/basic.rom
 or a release's BASIC-V2.4.ROM, which goes into BASIC's part of the ROM,
-0x3000-0x7FFF, with "keep" set and every word of the part that it does
+0x2800-0x7FFF, with "keep" set and every word of the part that it does
 not fill zeroed, and is read back. The core is held, the memory
 cleared, and the ROM shown, and the core started, unless --hold is
 given, so the monitor boots cold with that BASIC. The ROM keeps it until

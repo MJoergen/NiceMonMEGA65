@@ -181,7 +181,7 @@ The emulator, `niceemu`, has all of them, with the differences that
 The program calls them through the dispatch table, a row of jumps at
 fixed addresses at the start of the ROM
 ([monitor/README.md](../monitor/README.md#the-dispatch-table)). BASIC,
-an image of its own in the ROM at `0x3000`, calls the monitor through
+an image of its own in the ROM at `0x2800`, calls the monitor through
 them alone, so a program can do all that BASIC does:
 
 - A terminal on the screen, with the cursor, the scrolling, and a copy
@@ -374,16 +374,16 @@ how deep the stack may grow.
 ### Hiding the ROM
 
 The ROM fills the first 32K words of the address space: the monitor at
-`0x0000`–`0x2FFF`, and BASIC at `0x3000`–`0x7FFF`. There is RAM under
+`0x0000`–`0x27FF`, and BASIC at `0x2800`–`0x7FFF`. There is RAM under
 it. A program that needs more RAM can hide the ROM, or BASIC's part of
 it, so that the RAM under it is at those addresses instead, for its
 data or its code. The word `0xFFFFFF9D` says what is hidden, and
 `mon.nasm` and `mon.h` name it `MON_ROM_HIDE`:
 
-| Value | `0x0000`–`0x2FFF` | `0x3000`–`0x7FFF` | RAM it adds |
+| Value | `0x0000`–`0x27FF` | `0x2800`–`0x7FFF` | RAM it adds |
 |---|---|---|---|
 | 0 | The monitor | BASIC | None |
-| 1, `MON_HIDE_BASIC` | The monitor | RAM | 20K words |
+| 1, `MON_HIDE_BASIC` | The monitor | RAM | 22K words |
 | 2, `MON_HIDE_ALL` | RAM | RAM | 32K words |
 
 A C program writes the word with `nice_poke`. The rules:
@@ -718,5 +718,5 @@ The layout is that of QNICE-FPGA, whose monitor is in the ROM at
 [`sim/rom.nasm`](../sim/rom.nasm) is a small example, a greeting, and
 the boards' ROM, `build/rom.bin`, is a larger one: two images,
 assembled apart, the monitor's at `0x0000`
-([monitor/](../monitor/README.md)) and BASIC's at `0x3000`
+([monitor/](../monitor/README.md)) and BASIC's at `0x2800`
 ([basic/](../basic/README.md)), which `rom.mk` joins.

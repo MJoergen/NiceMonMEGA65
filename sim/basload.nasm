@@ -6,20 +6,20 @@
 ; jumps to 0, the monitor's cold start again, which must find BASIC's
 ; part of the ROM locked and so load nothing; the second halts.
 
-                .ORG    0x3000
+                .ORG    0x2800
 T_COUNT         .EQU    0xE000
 MON_PUTC        .EQU    0x06            ; entry 3
 
-                MOVE    R15, t_cold     ; 0x3000, the cold start, two words
-                MOVE    R15, t_cold     ; 0x3002, the warm start
-                .DAT    0x5341424E      ; 0x3004, NBAS
-                .DAT    0x00030025      ; 0x3005, layout 3, 37 entries
-                .DAT    0               ; 0x3006, the length
-                .DAT    0               ; 0x3007, the checksum
-                .DAT    T_TEXT          ; 0x3008, the version's text
-                .DAT    0               ; 0x3009, the version
-                .DAT    0               ; 0x300A, the flags
-                .DAT    2048            ; 0x300B, the words of BASIC's RAM
+                MOVE    R15, t_cold     ; 0x2800, the cold start, two words
+                MOVE    R15, t_cold     ; 0x2802, the warm start
+                .DAT    0x5341424E      ; 0x2804, NBAS
+                .DAT    0x00030025      ; 0x2805, layout 3, 37 entries
+                .DAT    0               ; 0x2806, the length
+                .DAT    0               ; 0x2807, the checksum
+                .DAT    T_TEXT          ; 0x2808, the version's text
+                .DAT    0               ; 0x2809, the version
+                .DAT    0               ; 0x280A, the flags
+                .DAT    2048            ; 0x280B, the words of BASIC's RAM
 
 t_cold
                 ADD     R7, @T_COUNT, 1

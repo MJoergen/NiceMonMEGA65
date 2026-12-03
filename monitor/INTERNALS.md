@@ -212,7 +212,7 @@ from `0xFFFFF400` to `0xFFFFF70D`, which nothing else uses: a line of
 the file, the bytes of a read, an entry, the header, two names, the
 keys, and `BL_BUSY`. It reads a line as `LOAD` does, and parses it with
 `bin_parse`, which `bin_line` shares. The staging area is the
-program's RAM from `0x8000`, 20480 words, as many as BASIC's part, zeroed before each file and
+program's RAM from `0x8000`, 22528 words, as many as BASIC's part, zeroed before each file and
 after the last.
 
 The loader does not load over a program. When the staging area is not
@@ -266,7 +266,7 @@ the tests pin it (The tests, below).
 
 The ROM has 32768 words, at `0x0000`–`0x7FFF`, in two images,
 assembled apart (#152): the monitor's from 0, and BASIC's from
-`0x3000`, `BASIC_BASE` of `common.nasm`. The demo is not in it: it is a program,
+`0x2800`, `BASIC_BASE` of `common.nasm`. The demo is not in it: it is a program,
 `demo.bin`, whose words
 [demo/README.md](../demo/README.md#its-words) counts.
 
@@ -274,9 +274,9 @@ assembled apart (#152): the monitor's from 0, and BASIC's from
 | Part | Address | Words |
 |---|---|---:|
 | The monitor | `0x0000`–`0x2122` | 8483 |
-| Free | `0x2123`–`0x2FFF` | 3805 |
-| BASIC | `0x3000`–`0x7262` | 16995 |
-| Free | `0x7263`–`0x7FFF` | 3485 |
+| Free | `0x2123`–`0x27FF` | 1757 |
+| BASIC | `0x2800`–`0x69E6` | 16871 |
+| Free | `0x69E7`–`0x7FFF` | 5657 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order
@@ -343,7 +343,7 @@ The ROM is two images, assembled apart (#152), which `../rom.mk` joins
 into `build/rom.bin` at the top, with `make rom`: the monitor's,
 `build/monitor_image.bin`, which `make -C monitor` writes, at 0, and
 BASIC's, `../basic/build/basic_image.bin`, which `make -C ../basic`
-writes, at `0x3000`. `rom.mk` has the sources of both, `VERSION`, and
+writes, at `0x2800`. `rom.mk` has the sources of both, `VERSION`, and
 `FOLDER`, which the top Makefile passes on to the two. The assembler
 has no include, so each Makefile joins the sources of its image with
 `cat` and assembles the result with `niceasm`. The monitor's, in this
@@ -361,7 +361,7 @@ order:
 BASIC's, in this order:
 
 1. `../basic/basic.nasm`, which starts with the two vectors at
-   `0x3000`, `basic_expr.nasm`, `basic_prog.nasm`, `basic_cmd.nasm`,
+   `0x2800`, `basic_expr.nasm`, `basic_prog.nasm`, `basic_cmd.nasm`,
    `basic_net.nasm`, `basic_time.nasm`, `basic_dis.nasm`,
    `basic_edit.nasm`, `basic_str.nasm`, `basic_struct.nasm`,
    `basic_mach.nasm`, and `basic_trap.nasm`, then
@@ -372,7 +372,7 @@ BASIC's, in this order:
 
 The generated files are written only when they change, so that the
 ROM, and a bitstream with it, is not built again for nothing. The build
-fails if the monitor reaches `0x3000`, or BASIC `PROGRAM`, `0x8000`,
+fails if the monitor reaches `0x2800`, or BASIC `PROGRAM`, `0x8000`,
 the end of the ROM. Neither image has a label of the other, so a use of
 one in the other fails the assembly: BASIC calls the monitor through the
 entries of `mon.nasm` alone, and the monitor jumps to BASIC through its
@@ -573,7 +573,7 @@ versions, the newest broken,
 all broken, the same version on both slots, a newer one on slot 1,
 slot 1 only, `SYS 0` with and without "keep" in the file, and BASIC's
 RAM at 8K words and 2K words, with `mon_exit`'s stack and `LOAD`'s end
-after each. Then it runs a program at `0x8000`, and a word at `0xCFFF`
+after each. Then it runs a program at `0x8000`, and a word at `0xD7FF`
 alone, which keep the ROM's BASIC, the program with a BASIC in the ROM
 that is not whole, with a card and without one, and `BL_BUSY` set with
 words in the staging area, with a card and without one. Its output is

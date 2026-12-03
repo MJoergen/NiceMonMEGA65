@@ -929,12 +929,12 @@ def test_rom_hide(link: Link, prog: str) -> None:
     """The core's hiding of the ROM at FFFFFF9D (issue #177), through the
     link while sim/pause.nasm is paused in the RAM, as the link sees what
     the core sees then: with the ROM shown, bit 0 puts the RAM at BASIC's
-    part, 0x3000, also through byte window 1, and keeps the monitor's
+    part, 0x2800, also through byte window 1, and keeps the monitor's
     part, and bit 1 puts the RAM at 0, where the program is. A write to
     the shown ROM's monitor part writes the RAM under it, and the ROM
     keeps its word. A hold clears the register, and drops a write to it.
     A bitstream without a ROM is not covered."""
-    under, low = 0x3000, 0x2FFF
+    under, low = basic_rom.BASE, basic_rom.BASE - 1
     load(link, prog)
     n = link.pauses
     link.control(PAUSE | RAM)
@@ -2362,7 +2362,7 @@ def boot_basic(link: Link, image: dict[int, int]) -> bytes:
 
 def test_basic(link: Link, fat: dict[int, Folder], programmed: bool,
                tmp: str, board: str) -> None:
-    """BASIC's part of the ROM, 0x3000-0x7FFF (issue #153, doc/BASIC_ROM.md,
+    """BASIC's part of the ROM, 0x2800-0x7FFF (issue #153, doc/BASIC_ROM.md,
     "The tools"): it takes a link's write, and the monitor's part does not.
     The BASIC that the monitor started at the configuration is that of the
     card's BASIC*.ROM that its line names, word for word, with its version
@@ -2402,7 +2402,7 @@ def test_basic(link: Link, fat: dict[int, Folder], programmed: bool,
     ok = (wr(link, basic_rom.BASE, first ^ basic_rom.MASK) and
           rd(link, basic_rom.BASE) == first ^ basic_rom.MASK)
     check("the first word of BASIC's part takes a link's write", ok,
-          "" if ok else "a bitstream older than V2.4, with BASIC at 0x4000")
+          "" if ok else "a bitstream older than V3.2, with BASIC at 0x3000")
     wr(link, basic_rom.BASE, first)
     image = {basic_rom.BASE + i: w for i, w in enumerate(found) if w}
     if image.get(basic_rom.H_MAGIC) != basic_rom.MAGIC:

@@ -76,7 +76,7 @@ unsigned mon_scr_color(unsigned color);
 // The hiding of the ROM (issue #177, doc/PROGRAMMING.md, "Hiding the
 // ROM"): a write of
 // MON_HIDE_BASIC to the word MON_ROM_HIDE, with nice_poke, puts the RAM at
-// 0x3000-0x7FFF instead of BASIC, one of MON_HIDE_ALL at 0x0000-0x7FFF
+// 0x2800-0x7FFF instead of BASIC, one of MON_HIDE_ALL at 0x0000-0x7FFF
 // instead of the whole ROM, and one of 0 shows it again, as the monitor
 // does when the program returns. While the whole ROM is hidden, the
 // program calls no function of this header.

@@ -20,11 +20,11 @@ design is in [doc/BASIC.md](../doc/BASIC.md),
 and the monitor that it runs on, with the files, the network, and the
 programs at `0x8000`, in [monitor/README.md](../monitor/README.md).
 
-BASIC is an image of its own in the ROM, at `0x3000`, assembled apart
+BASIC is an image of its own in the ROM, at `0x2800`, assembled apart
 from the monitor's at `0x0000`. It calls the monitor through the
 entries of the dispatch table alone, as a program at `0x8000` does, so
 everything that BASIC does, a program can do too. The monitor knows of
-BASIC only its two vectors, at `0x3000`, the cold start, and `0x3002`,
+BASIC only its two vectors, at `0x2800`, the cold start, and `0x2802`,
 the warm start, after a program. BASIC's own state is in 4K words of
 its own at `0xFFFFE000`, below the monitor's, and the stack starts
 below them. BASIC's programs, their variables, and their arrays are in
@@ -1167,7 +1167,7 @@ and prints its header. It takes the file's lines as the monitor takes
 them from a card, so a file that passes is not refused there for its
 lines: each is an address and a word of 1 to 8 hex digits, with
 blanks or TABs around them, in at most 76 characters, and the
-header's 12 words, `0x3000` to `0x300B`, each have a line, also one
+header's 12 words, `0x2800` to `0x280B`, each have a line, also one
 that is 0. After the header, a word with no line is 0. Only the
 monitor knows whether the image's interface is its own.
 
@@ -1345,7 +1345,7 @@ the lines with `test/ecma55.expected`, and prints those that changed.
 
 ## Its words
 
-BASIC's image is at `0x3000`–`0x7FFF`, 20480 words, of which the
+BASIC's image is at `0x2800`–`0x7FFF`, 22528 words, of which the
 table of the ROM in [monitor/INTERNALS.md](../monitor/INTERNALS.md#the-roms-words)
 has those in use and those free. These are its words, by the source
 they come from, in the order that the Makefile joins them. The column
@@ -1358,7 +1358,7 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2783 | 1993 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2659 | 1846 |
 | `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1553 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1830 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1353 | 296 |
@@ -1377,5 +1377,5 @@ table, and `make romsize` writes it again.
 | `mon.nasm` | The stubs of the entries | 48 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 16995 | 2859 |
+| In all | | 16871 | 2712 |
 <!-- /romsize basic -->

@@ -21,6 +21,24 @@ The release candidates pinned these:
 
 nice_cpu's `RC01` and `RC03` have no tag here.
 
+## V3.2 (unreleased)
+
+**Upgrade notes.**
+
+- BASIC's part of the ROM starts at `0x2800`, where it started at
+  `0x3000`, so BASIC has 2048 words more
+  ([#198](https://github.com/MJoergen/NiceMonMEGA65/issues/198)). A
+  BASIC file for a card, `BASIC*.ROM`, of V3.2 fits only the cores from
+  V3.2 on, and a core of V3.2 passes over the files of V2.4 to V3.1
+  and runs its own BASIC. `MON_HIDE_BASIC` now gives a program 22K
+  words of RAM under the ROM, at `0x2800`–`0x7FFF`.
+
+**Changes.**
+
+- `HELP` and the lines of `HELP` after a `Syntax error` show the
+  line that explains `S`, a card's slot, at column 20, under the texts
+  of the lines above it.
+
 ## V3.1 (2026-12-01)
 
 **Upgrade notes.**

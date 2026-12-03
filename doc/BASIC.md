@@ -1550,7 +1550,7 @@ BASIC is NICE assembly from stage 2 on ([Decisions](#decisions)):
   as each one's comment says, and the statements' routines may use
   every register, as the main loop starts again after each. BASIC
   calls the monitor through the entries of the dispatch table alone,
-  as a program does (#152): it is an image of its own at `0x3000`,
+  as a program does (#152): it is an image of its own at `0x2800`,
   assembled apart from the monitor's, so it has none of the monitor's
   labels.
 - The table of keywords, the ops, and the messages are packed with
@@ -1935,6 +1935,13 @@ The data files of #180 are 714 words more, from 16195 to 16909, of
 which 520 are `basic_file.nasm`, and leave 3571 free (measured
 2026-12-01). `SEEK#` and `LOF(N)` are 80 more, to 16989, and leave
 3491 free (measured 2026-12-01).
+V3.2 moves BASIC's image to `0x2800`, 2048 words more
+([#198](https://github.com/MJoergen/NiceMonMEGA65/issues/198)). HELP
+then writes the blanks before a line's text itself, up to column 20,
+so its texts keep two blanks alone: 147 words of text fewer, and 23 of
+code more. The image is 16871 words, and leaves 5657 free, and the
+monitor 1757 (measured 2026-12-03). After each release BASIC keeps
+about 1000 words free, so that its fixes do not wait for room.
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left
@@ -1976,6 +1983,12 @@ The split is one constant, `BASIC_BASE` of `monitor/common.nasm`, and
 free after stage 4, and the monitor 1690 free (measured 2026-11-20).
 That changes the FPGA, so it needs a release with a bitstream
 ([BASIC_ROM.md](BASIC_ROM.md#basics-part-from-0x3000)).
+V3.2 moves it again, to `0x2800`
+([#198](https://github.com/MJoergen/NiceMonMEGA65/issues/198)), as
+the BASIC issues of V3.2 were guessed at 2000 to 3100 words, with
+3485 free: BASIC's image has 22528 words, and the monitor 1757 free
+(measured 2026-12-03)
+([BASIC_ROM.md](BASIC_ROM.md#basics-part-from-0x2800)).
 
 In assembly, the whole list is guessed at 9000 to 12000 words, which
 fits what is free:

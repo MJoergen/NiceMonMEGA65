@@ -129,7 +129,7 @@ READY.
 910 S = 0xFFFF0000: PRINT HEX$(PEEK(S + 1)); " "; HEX$(PEEK(S + 4)); " "; HEX$(PEEK(S + 84)); " "; HEX$(PEEK(S + 88))
 920 PRINT HEX$(PEEK(S + 92)); " "; HEX$(PEEK(S + 105)); " "; HEX$(PEEK(S + 165)); " "; HEX$(PEEK(S + 169)); " "; HEX$(PEEK(S + 320))
 930 END
-940 CLS: DUMP 0x3000, 1: DIS 0x3000, 1: S = 0xFFFF0000
+940 CLS: DUMP 0x2800, 1: DIS 0x2800, 1: S = 0xFFFF0000
 950 PRINT HEX$(PEEK(S)); " "; HEX$(PEEK(S + 9)); " "; HEX$(PEEK(S + 80)); " "; HEX$(PEEK(S + 89)); " "; HEX$(PEEK(S + 126)): END
 960 HELP: RCURSOR C, R: S = 0xFFFF0000 + 80 * R
 970 PRINT HEX$(PEEK(S - 80)); " "; HEX$(PEEK(S - 60)); " "; HEX$(PEEK(S - 2080)); " "; HEX$(PEEK(S - 2147))
@@ -159,8 +159,8 @@ READY.
 FOREGROUND 1: BACKGROUND 0
 READY.
 RUN 940
-00003000 0003D800
-00003000 0003d800 00003010                    MOVE R15, 0x3010
+00002800 0003D800
+00002800 0003d800 00002810                    MOVE R15, 0x2810
 00088830 0009F930 00088830 0009F930 000FFF4D
 READY.
 RUN 960
@@ -178,7 +178,7 @@ DELETE N [- M]      delete the lines from N to M
 DIR [S]             list the files of the card in slot S, or of the one mounted
 DIR "PATH"          list the files of the folder PATH, such as "GAMES/OLD"
 DIR "IP" [, "PAT"]  list the files of nicemon.py tftpd at IP, or those of PAT
-  S, a slot, mounts its card first, for the statements after it too
+                    S, a slot, mounts its card first, for the statements after it too
 DUMP [A] [, N]      show N words from A, in hex, or the next ones
 DIS [A] [, N]       disassemble N instructions from A, or the next ones
 IP ["A.B.C.D"]      show the IP address, or set it, such as "192.168.1.65"
@@ -285,8 +285,8 @@ Q
 000FFF31 000FFF22 000FFF42 000FFF30 000FFF51
 READY.
 RUN 940
-00003000 0003D800
-00003000 0003d800 00003010                    MOVE R15, 0x3010
+00002800 0003D800
+00002800 0003d800 00002810                    MOVE R15, 0x2810
 000FFF30 000FFF30 000FFF30 000FFF30 000FFF4D
 READY.
 LISTO 3
@@ -298,8 +298,8 @@ READY.
 HALT
 Halted
 Screen:
-|00003000 0003D800
-|00003000 0003d800 00003010                    MOVE R15, 0x3010
+|00002800 0003D800
+|00002800 0003d800 00002810                    MOVE R15, 0x2810
 |000FFF30 000FFF30 000FFF30 000FFF30 000FFF4D
 |READY.
 |LISTO 3
