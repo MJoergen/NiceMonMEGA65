@@ -49,13 +49,18 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   with its palette of 256 colors at `0xFFFD2000`, and every board has
   the frame counter at `0xFFFFFF10`, which counts the frames of the
   display ([#189](https://github.com/MJoergen/NiceMonMEGA65/issues/189),
-  [SYSTEM.md](SYSTEM.md#the-bitmap-mode)). The other words of
+  [SYSTEM.md](SYSTEM.md#the-bitmap-mode)). The reserved words of
   `0xFFFD0000`–`7FFF` read 0 on the MEGA65. `0xFFFFFF10` is no longer
   memory.
-- nice_cpu's sprites and keys held down are not on the board yet
+- The MEGA65 has nice_cpu's 128 sprites of 32×32 pixels, which bit 8 of
+  the mode word shows over each mode, with their positions, control
+  words, palettes, and bitmaps in `0xFFFD0000`–`7FFF`
   ([#190](https://github.com/MJoergen/NiceMonMEGA65/issues/190),
-  [#191](https://github.com/MJoergen/NiceMonMEGA65/issues/191)): their
-  words are RAM, and the mode word keeps 0 for bit 8.
+  [SYSTEM.md](SYSTEM.md#the-sprites)). The debugger's strip and page are
+  in front of them.
+- nice_cpu's keys held down are not on the board yet
+  ([#191](https://github.com/MJoergen/NiceMonMEGA65/issues/191)): their
+  words are RAM.
 - BASIC's part of the ROM starts at `0x2800`, where it started at
   `0x3000`, so BASIC has 2048 words more
   ([#198](https://github.com/MJoergen/NiceMonMEGA65/issues/198)). A

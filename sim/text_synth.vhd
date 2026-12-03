@@ -1,8 +1,8 @@
 -- A wrapper of the text display (src/video/text.vhd) in the video mode of
 -- the boards, for the GHDL synthesis check of the Makefile: GHDL cannot take
 -- the record generic G_MODE on the command line. The Makefile sets
--- G_SCR_ADDR_BITS to 15 (the MEGA65), with the bitmap mode as there, and
--- to 13 (the Nexys4DDR), without it.
+-- G_SCR_ADDR_BITS to 15 (the MEGA65), with the bitmap mode and the sprites
+-- as there, and to 13 (the Nexys4DDR), without them.
 
 library ieee;
    use ieee.std_logic_1164.all;
@@ -25,15 +25,15 @@ entity text_synth is
       cur_mode_i  : in  std_logic_vector(2 downto 0);
       offs_i      : in  std_logic_vector(G_SCR_ADDR_BITS - 1 downto 0);
       fnt_ram_i   : in  std_logic;
-      mode_i      : in  std_logic_vector(1 downto 0);
+      mode_i      : in  std_logic_vector(2 downto 0);
       fnt_we_i    : in  std_logic;
       fnt_addr_i  : in  std_logic_vector(13 downto 0);
       fnt_wdata_i : in  std_logic_vector(15 downto 0);
       fnt_rdata_o : out std_logic_vector(15 downto 0);
-      pal_we_i    : in  std_logic;
-      pal_addr_i  : in  std_logic_vector(7 downto 0);
-      pal_wdata_i : in  std_logic_vector(23 downto 0);
-      pal_rdata_o : out std_logic_vector(23 downto 0);
+      vid_we_i    : in  std_logic;
+      vid_addr_i  : in  std_logic_vector(14 downto 0);
+      vid_wdata_i : in  std_logic_vector(31 downto 0);
+      vid_rdata_o : out std_logic_vector(31 downto 0);
       ovl_we_i    : in  std_logic;
       ovl_addr_i  : in  std_logic_vector(11 downto 0);
       ovl_data_i  : in  std_logic_vector(31 downto 0);
@@ -59,7 +59,8 @@ begin
       generic map (
          G_MODE          => C_VIDEO_1280X1024,
          G_SCR_ADDR_BITS => G_SCR_ADDR_BITS,
-         G_BITMAP        => G_SCR_ADDR_BITS = 15
+         G_BITMAP        => G_SCR_ADDR_BITS = 15,
+         G_SPRITES       => G_SCR_ADDR_BITS = 15
       )
       port map (
          clk_i       => clk_i,
@@ -77,10 +78,10 @@ begin
          fnt_addr_i  => fnt_addr_i,
          fnt_wdata_i => fnt_wdata_i,
          fnt_rdata_o => fnt_rdata_o,
-         pal_we_i    => pal_we_i,
-         pal_addr_i  => pal_addr_i,
-         pal_wdata_i => pal_wdata_i,
-         pal_rdata_o => pal_rdata_o,
+         vid_we_i    => vid_we_i,
+         vid_addr_i  => vid_addr_i,
+         vid_wdata_i => vid_wdata_i,
+         vid_rdata_o => vid_rdata_o,
          ovl_we_i    => ovl_we_i,
          ovl_addr_i  => ovl_addr_i,
          ovl_data_i  => ovl_data_i,

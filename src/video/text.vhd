@@ -40,10 +40,15 @@
 -- pixel is 4x4 pixels of the display, so its word is that of the
 -- character under it with the row y / 4 for y / 32, and its byte is bits
 -- 3..2 of the column. Its byte is the number of a color of the palette,
--- 256 words of 24 bits, 0x00RRGGBB, in a memory of its own (pal_ram.vhd),
--- which the bus reads and writes through pal_*_i and pal_rdata_o, in the
--- system clock domain, as the fonts. The debugger's page and strip are
+-- 256 words of 24 bits, 0x00RRGGBB. The debugger's page and strip are
 -- drawn over both modes as over the text.
+--
+-- With G_SPRITES, bit 2 of mode_i, bit 8 of the mode word, shows the
+-- sprites of §13 (sprite.vhd, issue #190) over the text, the chunky mode,
+-- or the bitmap, and under the debugger's page and strip. The palette and
+-- the sprites' memories are the block for video at 0xFFFD0000-7FFF
+-- (vid_mem.vhd), which the bus reads and writes through vid_*_i and
+-- vid_rdata_o, in the system clock domain, as the fonts.
 --
 -- frame_o toggles at the start of each vertical blank, in the VGA clock
 -- domain, for the frame counter of §1.11 at 0xFFFFFF10, which nicemon.vhd
@@ -93,8 +98,10 @@
 --      the colors, swapped for the cursor, or both the background in the
 --      chunky mode; the font's address is the code of stage 2's word and
 --      the line. In the bitmap mode, the color of the pixel, read from the
---      palette at the byte of stage 2's word.
---   4: the color of the pixel, and the outputs
+--      palette at the byte of stage 2's word. The sprite's color, if one
+--      is there (sprite.vhd).
+--   4: the color of the pixel, the sprite's where it has one, and the
+--      outputs
 -- The sync signals and the visible area go through the same stages, so the
 -- outputs all belong to the same pixel. The outputs are registers, with
 -- the color 0 outside the visible area.
@@ -103,7 +110,7 @@
 -- None. The copy of the screen starts as zeros, as the screen does, the
 -- display offset is 0, the cursor is off, the text is shown, not a mode
 -- of pixels, and the ROM is shown. The overlay, the font RAM, and the
--- palette start as zeros.
+-- block for video start as zeros.
 
 library ieee;
    use ieee.std_logic_1164.all;
@@ -116,8 +123,10 @@ entity text is
    generic (
       G_MODE          : t_video_mode;
       G_SCR_ADDR_BITS : natural := 15;
-      -- The bitmap mode and its palette (scr_regs.vhd keeps mode 2 then)
-      G_BITMAP        : boolean := false
+      -- The bitmap mode and its palette (scr_regs.vhd keeps mode 2 then),
+      -- and the sprites (bit 8 of the mode word)
+      G_BITMAP        : boolean := false;
+      G_SPRITES       : boolean := false
    );
    port (
       -- The writes to the screen, in the system clock domain
@@ -133,20 +142,21 @@ entity text is
       offs_i      : in  std_logic_vector(G_SCR_ADDR_BITS - 1 downto 0);
       -- '1' while the font base selects the font RAM
       fnt_ram_i   : in  std_logic;
-      -- The mode word: 0 the text, 1 the chunky mode, 2 the bitmap mode
-      mode_i      : in  std_logic_vector(1 downto 0);
+      -- The mode word: bits 1..0 0 the text, 1 the chunky mode, 2 the
+      -- bitmap mode, and bit 2 the sprites
+      mode_i      : in  std_logic_vector(2 downto 0);
       -- The bus's port of the fonts (font.vhd), in the system clock domain:
       -- the offset from 0xFFFE0000, a write, and the word read a cycle later
       fnt_we_i    : in  std_logic;
       fnt_addr_i  : in  std_logic_vector(13 downto 0);
       fnt_wdata_i : in  std_logic_vector(15 downto 0);
       fnt_rdata_o : out std_logic_vector(15 downto 0);
-      -- The bus's port of the palette (pal_ram.vhd), in the system clock
-      -- domain, likewise. Without G_BITMAP it reads 0.
-      pal_we_i    : in  std_logic := '0';
-      pal_addr_i  : in  std_logic_vector(7 downto 0) := (others => '0');
-      pal_wdata_i : in  std_logic_vector(23 downto 0) := (others => '0');
-      pal_rdata_o : out std_logic_vector(23 downto 0);
+      -- The bus's port of the block for video (vid_mem.vhd), in the system
+      -- clock domain, likewise: the offset from 0xFFFD0000
+      vid_we_i    : in  std_logic := '0';
+      vid_addr_i  : in  std_logic_vector(14 downto 0) := (others => '0');
+      vid_wdata_i : in  std_logic_vector(31 downto 0) := (others => '0');
+      vid_rdata_o : out std_logic_vector(31 downto 0);
       -- The debugger's overlay, in the system clock domain
       ovl_we_i    : in  std_logic;
       ovl_addr_i  : in  std_logic_vector(11 downto 0);
@@ -203,7 +213,7 @@ architecture synthesis of text is
    signal cur_mode_r : std_logic_vector(2 downto 0) := (others => '0');
    signal offs_r     : std_logic_vector(G_SCR_ADDR_BITS - 1 downto 0) := (others => '0');
    signal fnt_ram_r  : std_logic := '0';
-   signal mode_r     : std_logic_vector(1 downto 0) := "00";
+   signal mode_r     : std_logic_vector(2 downto 0) := "000";
 
    -- The registers as the display uses them, in the VGA clock domain
    signal ctl_req_s    : std_logic_vector(1 downto 0) := "00";
@@ -213,7 +223,7 @@ architecture synthesis of text is
    signal cur_mode_vga : std_logic_vector(2 downto 0) := (others => '0');
    signal offs_vga     : std_logic_vector(G_SCR_ADDR_BITS - 1 downto 0) := (others => '0');
    signal fnt_ram_vga  : std_logic := '0';
-   signal mode_vga     : std_logic_vector(1 downto 0) := "00";
+   signal mode_vga     : std_logic_vector(2 downto 0) := "000";
 
    -- The overlay's mode bits, synchronized to the VGA clock
    signal strip_s : std_logic_vector(1 downto 0) := "00";
@@ -277,6 +287,7 @@ architecture synthesis of text is
    signal fnt_ram_2  : std_logic;
    signal pal_addr_2 : std_logic_vector(7 downto 0);
    signal pal_3      : std_logic_vector(23 downto 0) := (others => '0');
+   signal ovl_3      : std_logic := '0';
    signal bmp_3      : std_logic := '0';
    signal hs_3       : std_logic := not G_MODE.sync_active;
    signal vs_3       : std_logic := not G_MODE.sync_active;
@@ -286,6 +297,18 @@ architecture synthesis of text is
    signal fg_3       : std_logic_vector(11 downto 0) := (others => '0');
    signal bg_3       : std_logic_vector(11 downto 0) := (others => '0');
    signal col_3      : std_logic_vector(3 downto 0) := (others => '0');
+
+   -- The sprites (sprite.vhd): a sprite's pixel at stage 3, its color, and
+   -- the ports of the sprites' memories in vid_mem.vhd
+   signal spr_hit_3   : std_logic;
+   signal spr_color_3 : std_logic_vector(23 downto 0);
+   signal spr_addr    : std_logic_vector(6 downto 0);
+   signal spr_pos     : std_logic_vector(31 downto 0);
+   signal spr_ctl     : std_logic_vector(7 downto 0);
+   signal spal_addr   : std_logic_vector(10 downto 0);
+   signal spal_word   : std_logic_vector(23 downto 0);
+   signal bm_addr     : std_logic_vector(13 downto 0);
+   signal bm_word     : std_logic_vector(31 downto 0);
 
    -- Stage 4
    signal hs_4    : std_logic := not G_MODE.sync_active;
@@ -373,9 +396,11 @@ begin
 
 
    ---------------------------------------------------------------------------
-   -- The palette of the bitmap mode, read by the bus in the system clock
-   -- domain and by stage 3 in the VGA clock domain, at the byte of stage
-   -- 2's word that bits 3..2 of the column select
+   -- The block for video (vid_mem.vhd), read and written by the bus in
+   -- the system clock domain, and read by the display in the VGA clock
+   -- domain: the palette of the bitmap mode by stage 3, at the byte of
+   -- stage 2's word that bits 3..2 of the column select, and the sprites'
+   -- memories by sprite.vhd
    ---------------------------------------------------------------------------
 
    with col_2(3 downto 2) select pal_addr_2 <=
@@ -384,23 +409,63 @@ begin
       word_2(23 downto 16) when "10",
       word_2(31 downto 24) when others;
 
-   gen_pal : if G_BITMAP generate
+   i_vid_mem : entity work.vid_mem
+      generic map (
+         G_BITMAP  => G_BITMAP,
+         G_SPRITES => G_SPRITES
+      )
+      port map (
+         clk_i       => clk_i,
+         we_i        => vid_we_i,
+         addr_i      => vid_addr_i,
+         wdata_i     => vid_wdata_i,
+         rdata_o     => vid_rdata_o,
+         vga_clk_i   => vga_clk_i,
+         pal_addr_i  => pal_addr_2,
+         pal_o       => pal_3,
+         spr_addr_i  => spr_addr,
+         pos_o       => spr_pos,
+         ctl_o       => spr_ctl,
+         spal_addr_i => spal_addr,
+         spal_o      => spal_word,
+         bm_addr_i   => bm_addr,
+         bm_o        => bm_word
+      ); -- i_vid_mem
 
-      i_pal_ram : entity work.pal_ram
+
+   ---------------------------------------------------------------------------
+   -- The sprites, drawn into line buffers from the memories of vid_mem.vhd,
+   -- and read by stage 1, for stage 3
+   ---------------------------------------------------------------------------
+
+   gen_sprites : if G_SPRITES generate
+
+      i_sprite : entity work.sprite
+         generic map (
+            G_MODE => G_MODE
+         )
          port map (
-            a_clk_i   => clk_i,
-            a_we_i    => pal_we_i,
-            a_addr_i  => pal_addr_i,
-            a_wdata_i => pal_wdata_i,
-            a_rdata_o => pal_rdata_o,
-            b_clk_i   => vga_clk_i,
-            b_addr_i  => pal_addr_2,
-            b_rdata_o => pal_3
-         ); -- i_pal_ram
+            vga_clk_i   => vga_clk_i,
+            pix_x_i     => pix_x,
+            pix_y_i     => pix_y,
+            spr_addr_o  => spr_addr,
+            pos_i       => spr_pos,
+            ctl_i       => spr_ctl,
+            spal_addr_o => spal_addr,
+            spal_i      => spal_word,
+            bm_addr_o   => bm_addr,
+            bm_i        => bm_word,
+            hit_o       => spr_hit_3,
+            color_o     => spr_color_3
+         ); -- i_sprite
 
    else generate
-      pal_rdata_o <= (others => '0');
-   end generate gen_pal;
+      spr_addr    <= (others => '0');
+      spal_addr   <= (others => '0');
+      bm_addr     <= (others => '0');
+      spr_hit_3   <= '0';
+      spr_color_3 <= (others => '0');
+   end generate gen_sprites;
 
 
    ---------------------------------------------------------------------------
@@ -554,7 +619,7 @@ begin
          pcol_v := x_v(10 downto 3);
          pix_v  := (prow_v & "0000000") + ("00" & prow_v & "00000") + ("0000000" & pcol_v);
          chk_v  := '0';
-         if mode_vga = "01" and ovl_v = '0' then
+         if mode_vga(1 downto 0) = "01" and ovl_v = '0' then
             chk_v := '1';
          end if;
          -- The bitmap mode's pixels are 4x4, so the pixel's row is y / 4,
@@ -563,7 +628,7 @@ begin
          brow_v := y_v(9 downto 2);
          bix_v  := ("0" & brow_v & "000000") + ("000" & brow_v & "0000") + ("00000000" & col_v);
          bmp_v  := '0';
-         if G_BITMAP and mode_vga = "10" and ovl_v = '0' then
+         if G_BITMAP and mode_vga(1 downto 0) = "10" and ovl_v = '0' then
             bmp_v := '1';
          end if;
          -- addr_v is below 2560, so its 12 bits are the address in the
@@ -583,7 +648,7 @@ begin
          chunky_1   <= chk_v;
          bmp_1      <= bmp_v;
          cur_1      <= '0';
-         if row_v = cur_y_vga and col_v = cur_x_vga and ovl_v = '0' and mode_vga = "00" then
+         if row_v = cur_y_vga and col_v = cur_x_vga and ovl_v = '0' and mode_vga(1 downto 0) = "00" then
             cur_1 <= '1';
          end if;
          line_1 <= y_v(4 downto 0);
@@ -635,6 +700,7 @@ begin
          text_3 <= text_2;
          col_3  <= col_2;
          bmp_3  <= bmp_2;
+         ovl_3  <= ovl_2;
 
          -- Stage 4. The leftmost pixel of the glyph is its bit 15. Each
          -- 4-bit component of a color of 12 bits is expanded to 8 bits by
@@ -642,7 +708,9 @@ begin
          -- color of the palette has 8 bits already.
          color_4 <= (others => '0');
          if text_3 = '1' then
-            if bmp_3 = '1' then
+            if G_SPRITES and mode_vga(2) = '1' and spr_hit_3 = '1' and ovl_3 = '0' then
+               color_4 <= spr_color_3;
+            elsif bmp_3 = '1' then
                color_4 <= pal_3;
             elsif glyph_3(C_CHAR_WIDTH - 1 - to_integer(col_3)) = '1' then
                color_4 <= expand(fg_3);

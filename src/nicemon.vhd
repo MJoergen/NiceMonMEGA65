@@ -83,20 +83,21 @@
 --                          windows 2 to 5 takes a cycle more than one of
 --                          the memory, as one of the fonts does.
 --   0xFFFD0000-0xFFFD7FFF  With G_BITMAP, the block for video of DEVICES.md
---                          §1.12, decoded by bits 14..12 of the address
---                          (issue #189): the palette of the bitmap mode at
---                          0xFFFD2000-20FF, 256 colors of 24 bits,
---                          0x00RRGGBB, whose bits 31..24 read 0, and whose
---                          memory is the display's (pal_*_o, in
---                          src/video/text.vhd). A read of it takes a cycle
---                          more than one of the memory, as one of the fonts
---                          does. It is 0 at power-up and after the clear,
---                          and a start keeps it. The other words of the
---                          block, which DEVICES.md gives to the sprites
---                          (#190), read 0 and take no write. An
---                          instruction fetch in the block reads the memory
---                          that the address aliases. Without G_BITMAP, as on
---                          the Nexys4DDR, the block is memory.
+--                          §1.12 and §13, whose memories are the display's
+--                          (vid_*_o, in src/video/vid_mem.vhd): the palette
+--                          of the bitmap mode at 0xFFFD2000-20FF (issue
+--                          #189), and with G_SPRITES the sprites' positions
+--                          and control words at 0xFFFD0000-00FF, palettes
+--                          at 0xFFFD1000-17FF, and bitmaps at
+--                          0xFFFD4000-7FFF (#190). Each word keeps the bits
+--                          of DEVICES.md and reads them back; the reserved
+--                          words read 0 and take no write. A read takes a
+--                          cycle more than one of the memory, as one of the
+--                          fonts does. The block is 0 at power-up and after
+--                          the clear, and a start keeps it. An instruction
+--                          fetch in the block reads the memory that the
+--                          address aliases. Without G_BITMAP, as on the
+--                          Nexys4DDR, the block is memory.
 --   0xFFFE0000-0xFFFE1FFF  The font RAM of DEVICES.md §1.8: the word at
 --                          0xFFFE0000 + 32 * c + r is row r of the glyph
 --                          of code c, the top row first, in bits 15..0 with
@@ -207,7 +208,9 @@
 --                          87 is the mode word of DEVICES.md §1.10, 1 for
 --                          the chunky mode, which only a screen of 32768
 --                          words keeps, 2 for the bitmap mode of §1.12,
---                          which only G_BITMAP keeps, and 0 for the text.
+--                          which only G_BITMAP keeps, and 0 for the text;
+--                          and with G_SPRITES bit 8 with each of them, for
+--                          the sprites of §13.
 --                          Bits 11..4 of the state are kept and read back;
 --                          the other bits, and the words 83 and 84,
 --                          read 0 and take no write. The registers go out on
@@ -388,8 +391,8 @@
 -- 2^17 cycles in all on the MEGA65, 1.3 ms at 100 MHz, and 2^16 on the
 -- Nexys4DDR, and clears the screen's registers. Beside it, a word of the
 -- font RAM is written 0 in each cycle on the fnt_* port, 8192 cycles, and
--- of the palette on the pal_* port, so the clear lasts as long as the
--- longer of the two.
+-- of the block for video on the vid_* port, 32768 cycles, so the clear
+-- lasts as long as the longest of the three.
 -- The link holds the core meanwhile, and makes no access.
 --
 -- RESET
@@ -438,8 +441,10 @@ entity nicemon is
       G_BOARD_IO         : boolean := false;
       -- The display has the bitmap mode and its palette at 0xFFFD2000-20FF
       -- (DEVICES.md §1.12), which needs a screen of 2^15 words; tb_nicemon
-      -- sets it with a smaller one, to test the words
+      -- sets it with a smaller one, to test the words. With it, the display
+      -- has the sprites of §13 too with G_SPRITES.
       G_BITMAP           : boolean := false;
+      G_SPRITES          : boolean := false;
       -- The board has an I2C bus, whose master is at 0xFFFFFF97-9D
       G_I2C              : boolean := false;
       -- The sound at 0xFFFFFF08-0F: 0 none, 1 the synthesizer alone, 2 the
@@ -509,7 +514,7 @@ entity nicemon is
       scr_fnt_ram_o     : out std_logic;
       -- The mode word, 0xFFFFFF87: 0 the text, 1 the chunky mode, 2 the
       -- bitmap mode
-      scr_mode_o        : out std_logic_vector(1 downto 0);
+      scr_mode_o        : out std_logic_vector(2 downto 0);
       -- The fonts at 0xFFFE0000-3FFF (src/video/font.vhd): the word's offset
       -- from 0xFFFE0000, given in every cycle, a write, and the word read at
       -- the offset of the cycle before. Without a display, the fonts read 0.
@@ -517,13 +522,14 @@ entity nicemon is
       fnt_addr_o        : out std_logic_vector(13 downto 0);
       fnt_wdata_o       : out std_logic_vector(15 downto 0);
       fnt_rdata_i       : in  std_logic_vector(15 downto 0) := (others => '0');
-      -- The palette at 0xFFFD2000-20FF (src/video/pal_ram.vhd), with
-      -- G_BITMAP, likewise, and the display's toggle at the start of each
-      -- vertical blank, in its own clock domain, for the frame counter
-      pal_we_o          : out std_logic;
-      pal_addr_o        : out std_logic_vector(7 downto 0);
-      pal_wdata_o       : out std_logic_vector(23 downto 0);
-      pal_rdata_i       : in  std_logic_vector(23 downto 0) := (others => '0');
+      -- The block for video at 0xFFFD0000-7FFF (src/video/vid_mem.vhd),
+      -- with G_BITMAP, likewise, at the offset in the block, and the
+      -- display's toggle at the start of each vertical blank, in its own
+      -- clock domain, for the frame counter
+      vid_we_o          : out std_logic;
+      vid_addr_o        : out std_logic_vector(14 downto 0);
+      vid_wdata_o       : out std_logic_vector(31 downto 0);
+      vid_rdata_i       : in  std_logic_vector(31 downto 0) := (others => '0');
       frame_i           : in  std_logic                     := '0';
       -- The board's devices (G_BOARD_IO): the LEDs, the two RGB LEDs'
       -- levels, the display's segments, and the buttons and switches, which
@@ -618,10 +624,8 @@ architecture synthesis of nicemon is
    constant C_SCR_BITS : natural := G_SCR_ADDR_BITS;
    -- The fonts: 0xFFFE0000-3FFF, the RAM and then the ROM
    constant C_FNT_BASE : std_logic_vector(31 downto 14) := X"FFFE" & "00";
-   -- The block for video, 0xFFFD0000-7FFF, and in it the palette,
-   -- 0xFFFD2000-20FF, and the frame counter
+   -- The block for video, 0xFFFD0000-7FFF, and the frame counter
    constant C_VID_BASE : std_logic_vector(31 downto 15) := X"FFFD" & '0';
-   constant C_PAL_PART : std_logic_vector(14 downto 8)  := "010" & X"0";
    constant C_FRAME    : std_logic_vector(31 downto 0)  := X"FFFFFF10";
    -- The screen's registers: 0xFFFFFF80-87
    constant C_SCR_REGS_BASE : std_logic_vector(31 downto 3) := X"FFFFFF8" & '0';
@@ -674,16 +678,11 @@ architecture synthesis of nicemon is
    end function is_fnt;
 
    -- Whether an address is in the block for video, with G_BITMAP, which
-   -- is not memory, and in its palette
+   -- is not memory
    function is_vid(addr : std_logic_vector(31 downto 0)) return boolean is
    begin
       return G_BITMAP and addr(31 downto 15) = C_VID_BASE;
    end function is_vid;
-
-   function is_pal(addr : std_logic_vector(31 downto 0)) return boolean is
-   begin
-      return is_vid(addr) and addr(14 downto 8) = C_PAL_PART;
-   end function is_pal;
 
    -- Whether an address is one of a device's
    function is_dev(addr : std_logic_vector(31 downto 0)) return boolean is
@@ -745,23 +744,24 @@ architecture synthesis of nicemon is
    -- The halt reason, the code of nice_cpu's DEBUG.md §6
    signal halt_reason : std_logic_vector(2 downto 0);
 
-   -- Clearing the memory (src/mem.vhd) and the font RAM, and a pulse for
-   -- the link when both are done. clearing is a register, '1' from the
-   -- cycle after the start until the cycle after both are done, for the
+   -- Clearing the memory (src/mem.vhd), the font RAM, and the block for
+   -- video, and a pulse for the link when all are done. clearing is a
+   -- register, '1' from the cycle after the start until the cycle after
+   -- all are done, for the
    -- stalls, and clearing_d is clearing a cycle late.
    signal mem_clearing : std_logic;
    -- A read of the fonts or the block for video, or through a byte window,
-   -- that waits a cycle for its word, which goes to rd_io, what a read of
-   -- fnt_rd returns, the fonts' word, the palette's (late_pal), or 0 for
-   -- the other words of the block (late_zero), and whether it is the
+   -- that waits a cycle for its word, which goes to rd_io, whether it is
+   -- the block's word (late_vid) or the fonts', and whether it is the
    -- link's
    signal fnt_rd       : std_logic                     := '0';
-   signal late_pal     : std_logic                     := '0';
-   signal late_zero    : std_logic                     := '0';
+   signal late_vid     : std_logic                     := '0';
    signal win_rd       : std_logic                     := '0';
    signal late_link    : std_logic                     := '0';
    signal fnt_clearing : std_logic                     := '0';
    signal fnt_clr_addr : std_logic_vector(12 downto 0) := (others => '0');
+   signal vid_clearing : std_logic                     := '0';
+   signal vid_clr_addr : std_logic_vector(14 downto 0) := (others => '0');
    signal clearing     : std_logic                     := '0';
    signal clearing_d   : std_logic                     := '0';
    signal clr_done     : std_logic;
@@ -1074,16 +1074,13 @@ begin
          rd_src <= C_SRC_IO;
          rd_io  <= (others => '0');
          if (is_fnt(addr) or is_vid(addr)) and we = '0' then
-            -- The fonts and the palette return the word in the next cycle,
-            -- which goes to rd_io then, and is acknowledged in the cycle
-            -- after. The other words of the block for video read 0.
-            fnt_rd_v  := '1';
-            late_pal  <= '0';
-            late_zero <= '0';
-            if is_pal(addr) then
-               late_pal <= '1';
-            elsif is_vid(addr) then
-               late_zero <= '1';
+            -- The fonts and the block for video return the word in the next
+            -- cycle, which goes to rd_io then, and is acknowledged in the
+            -- cycle after.
+            fnt_rd_v := '1';
+            late_vid <= '0';
+            if is_vid(addr) then
+               late_vid <= '1';
             end if;
             late_link_v := '0';
             if link then
@@ -1102,8 +1099,8 @@ begin
             end if;
             return;
          elsif is_fnt(addr) or is_vid(addr) then
-            -- The fonts or the palette have taken the write (fnt_we_o,
-            -- pal_we_o), or it is dropped.
+            -- The fonts or the block for video have taken the write
+            -- (fnt_we_o, vid_we_o), or it is dropped.
             null;
          elsif not is_io(addr) then
             -- The memory has taken the request (mem_stb), and returns its
@@ -1196,10 +1193,8 @@ begin
             fnt_rd_v := '0';
             win_rd_v := '0';
             rd_src   <= C_SRC_IO;
-            if fnt_rd = '1' and late_zero = '1' then
-               rd_io <= (others => '0');
-            elsif fnt_rd = '1' and late_pal = '1' then
-               rd_io <= X"00" & pal_rdata_i;
+            if fnt_rd = '1' and late_vid = '1' then
+               rd_io <= vid_rdata_i;
             elsif fnt_rd = '1' then
                rd_io <= X"0000" & fnt_rdata_i;
             else
@@ -1470,15 +1465,15 @@ begin
    fnt_wdata_o <= (others => '0') when fnt_clearing = '1' else
                   bus_wdata(15 downto 0);
 
-   -- The palette likewise, cleared beside the font RAM, each of its words
-   -- 32 times
-   pal_we_o    <= '1' when fnt_clearing = '1' or
-                           (bus_take = '1' and bus_we = '1' and is_pal(bus_addr)) else
+   -- The block for video likewise, cleared beside the font RAM, a word in
+   -- each cycle, 32768 cycles; vid_mem.vhd drops a write to a reserved word
+   vid_we_o    <= '1' when vid_clearing = '1' or
+                           (bus_take = '1' and bus_we = '1' and is_vid(bus_addr)) else
                   '0';
-   pal_addr_o  <= fnt_clr_addr(7 downto 0) when fnt_clearing = '1' else
-                  bus_addr(7 downto 0);
-   pal_wdata_o <= (others => '0') when fnt_clearing = '1' else
-                  bus_wdata(23 downto 0);
+   vid_addr_o  <= vid_clr_addr when vid_clearing = '1' else
+                  bus_addr(14 downto 0);
+   vid_wdata_o <= (others => '0') when vid_clearing = '1' else
+                  bus_wdata;
 
    -- The frame counter counts each toggle of frame_i, after a synchronizer
    -- from the display's clock domain. The constraints of the boards bound
@@ -1504,8 +1499,17 @@ begin
          clearing_d <= clearing;
          if clr_start = '1' then
             clearing <= '1';
-         elsif mem_clearing = '0' and fnt_clearing = '0' then
+         elsif mem_clearing = '0' and fnt_clearing = '0' and vid_clearing = '0' then
             clearing <= '0';
+         end if;
+         if vid_clearing = '1' then
+            vid_clr_addr <= vid_clr_addr + 1;
+            if and(vid_clr_addr) = '1' then
+               vid_clearing <= '0';
+            end if;
+         elsif clr_start = '1' and G_BITMAP then
+            vid_clearing <= '1';
+            vid_clr_addr <= (others => '0');
          end if;
          if fnt_clearing = '1' then
             fnt_clr_addr <= fnt_clr_addr + 1;
@@ -1519,6 +1523,7 @@ begin
 
          if rst_i = '1' then
             fnt_clearing <= '0';
+            vid_clearing <= '0';
             clearing     <= '0';
             clearing_d   <= '0';
          end if;
@@ -1528,7 +1533,8 @@ begin
    i_scr_regs : entity work.scr_regs
       generic map (
          G_SCR_ADDR_BITS => C_SCR_BITS,
-         G_BITMAP        => G_BITMAP
+         G_BITMAP        => G_BITMAP,
+         G_SPRITES       => G_SPRITES
       )
       port map (
          clk_i      => clk_i,
@@ -1884,7 +1890,7 @@ begin
       -- psl f_frame_step : assert always
       --    {not rst_i} |=> {frame_cnt = prev(frame_cnt) or frame_cnt = prev(frame_cnt) + 1};
       -- psl c_frame_read : cover {f_frame and not bus_we and not rst_i; frame_cnt /= 0};
-      -- psl c_pal_read : cover {f_vid and not bus_we and not rst_i; true; link_ack or srv_ack};
+      -- psl c_vid_read : cover {f_vid and not bus_we and not rst_i; true; link_ack or srv_ack};
 
       -- psl c_console : cover {f_rx_byte and not rst_i};
       -- psl c_console_end : cover {f_rx_end and not rst_i};

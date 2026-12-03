@@ -75,10 +75,12 @@ header of `nicemon.vhd` is the address map, and
   ([video/font.vhd](video/font.vhd)), the font RAM and the character
   ROM, which the data bus reads and writes at `0xFFFE0000`–`3FFF`, and
   draws the screen from the one that the font base selects. On the
-  MEGA65 it also holds the palette of the bitmap mode
-  ([video/pal_ram.vhd](video/pal_ram.vhd)), at `0xFFFD2000`–`20FF`, and
-  it toggles a signal at each vertical blank, which the frame counter at
-  `0xFFFFFF10` counts.
+  MEGA65 it also holds the block for video at `0xFFFD0000`–`7FFF`
+  ([video/vid_mem.vhd](video/vid_mem.vhd)), the palette of the bitmap
+  mode and the sprites' memories, and draws the sprites over the screen
+  ([video/sprite.vhd](video/sprite.vhd)), a row at a time into line
+  buffers. It toggles a signal at each vertical blank, which the frame
+  counter at `0xFFFFFF10` counts.
 
 ## The data bus
 
@@ -92,8 +94,8 @@ held, halted, or paused, the bus is the link's.
 Most of the system runs on the system clock, 100 MHz on the MEGA65 and
 90 MHz on the Nexys4DDR. The text display runs on the pixel clock, and
 the Ethernet station's receiver and transmitter on the PHY's 50 MHz
-clock. The frames, the screen, the overlay, the fonts, and the palette
-cross between the clocks in dual-clock memories, and the few registers,
+clock. The frames, the screen, the overlay, the fonts, and the block
+for video cross between the clocks in dual-clock memories, and the few registers,
 and the toggle of the vertical blank, through synchronizers.
 
 ## On the board level

@@ -37,12 +37,18 @@
 -- fifth frame: 320x256 pixels of 4x4, four to a word, each the color of
 -- the palette at its byte. p_write also fills the palette through the
 -- bus's port, which keeps 24 bits, and reads two words back. frame_o
--- toggles once in each frame. It stops there, for each frame takes about
--- half a minute to simulate.
+-- toggles once in each frame. Last it shows the sprites of §13 over the
+-- bitmap (issue #190), and checks the whole sixth frame: the sprites that
+-- p_write sets, 38 of them, past each edge of the grid, in front of each
+-- other by their numbers, 31 on the same rows, and under the strip, with
+-- pixels of 2x2 in the colors of their palettes. p_write writes their
+-- memories, the bitmaps with transparent pixels, and reads words back. It
+-- stops there, for each frame takes about half a minute to simulate.
 
 library ieee;
    use ieee.std_logic_1164.all;
    use ieee.numeric_std_unsigned.all;
+   use ieee.numeric_std.all;
 
    use std.textio.all;
 
@@ -64,6 +70,21 @@ architecture simulation of tb_text is
    type t_scr is array (0 to 2 ** C_SCR_BITS - 1) of std_logic_vector(31 downto 0);
    type t_ovl is array (0 to 4095) of std_logic_vector(31 downto 0);
    type t_pal is array (0 to 255) of std_logic_vector(23 downto 0);
+   -- The sprites' memories: positions, control words, palettes, and
+   -- bitmaps (DEVICES.md §13.1)
+   type t_spos is array (0 to 127) of std_logic_vector(31 downto 0);
+   type t_spal is array (0 to 2047) of std_logic_vector(23 downto 0);
+   type t_sbm is array (0 to 16383) of std_logic_vector(31 downto 0);
+   type t_list is array (natural range <>) of natural;
+
+   -- The sprites that p_write sets, the rest hidden: sprite 0 past the
+   -- left and the top edges, 1 in front of 2, 3 hidden, 5 partly under
+   -- the strip at the top, 10 to 40 on the same rows, overlapping, 50 with
+   -- one pixel on the grid at the bottom left, and 127 past the right and
+   -- the bottom edges
+   constant C_SPRITES : t_list := (0, 1, 2, 3, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+      21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35,
+      36, 37, 38, 39, 40, 50, 127);
 
    signal clk     : std_logic := '1';
    signal vga_clk : std_logic := '1';
@@ -81,7 +102,7 @@ architecture simulation of tb_text is
    signal cur_mode : std_logic_vector(2 downto 0) := (others => '0');
    signal offs     : std_logic_vector(C_SCR_BITS - 1 downto 0) := (others => '0');
    signal fnt_ram  : std_logic := '0';
-   signal mode     : std_logic_vector(1 downto 0) := "00";
+   signal mode     : std_logic_vector(2 downto 0) := "000";
 
    signal fnt_we    : std_logic := '0';
    signal fnt_addr  : std_logic_vector(13 downto 0) := (others => '0');
@@ -89,12 +110,16 @@ architecture simulation of tb_text is
    signal fnt_rdata : std_logic_vector(15 downto 0);
    signal fnt_model : t_font := (others => (others => '0'));
 
-   signal pal_we    : std_logic := '0';
-   signal pal_addr  : std_logic_vector(7 downto 0)  := (others => '0');
-   signal pal_wdata : std_logic_vector(23 downto 0) := (others => '0');
-   signal pal_rdata : std_logic_vector(23 downto 0);
-   signal pal_model : t_pal := (others => (others => '0'));
-   signal frame     : std_logic;
+   signal vid_we     : std_logic := '0';
+   signal vid_addr   : std_logic_vector(14 downto 0) := (others => '0');
+   signal vid_wdata  : std_logic_vector(31 downto 0) := (others => '0');
+   signal vid_rdata  : std_logic_vector(31 downto 0);
+   signal pal_model  : t_pal  := (others => (others => '0'));
+   signal pos_model  : t_spos := (others => (others => '0'));
+   signal ctl_model  : t_spos := (others => (others => '0'));
+   signal spal_model : t_spal := (others => (others => '0'));
+   signal bm_model   : t_sbm  := (others => (others => '0'));
+   signal frame      : std_logic;
 
    signal ovl_we    : std_logic := '0';
    signal ovl_addr  : std_logic_vector(11 downto 0);
@@ -117,11 +142,17 @@ architecture simulation of tb_text is
    -- shown when shown and paged are true, the strip at the top when at_top
    -- is true, and the program's rows in the font RAM fnt when ram is true,
    -- or in the chunky mode when chunk is true, or in the bitmap mode with
-   -- the palette pal when bmp is true
+   -- the palette pal when bmp is true, and with the sprites of the memories
+   -- spos, sctl, spal, and sbm in front when spr is true
    function expected(scr    : t_scr;
                      ovl    : t_ovl;
                      fnt    : t_font;
                      pal    : t_pal;
+                     spos   : t_spos;
+                     sctl   : t_spos;
+                     spal   : t_spal;
+                     sbm    : t_sbm;
+                     spr    : boolean;
                      ram    : boolean;
                      x, y   : natural;
                      disp   : natural;
@@ -132,6 +163,36 @@ architecture simulation of tb_text is
                      at_top : boolean;
                      chunk  : boolean;
                      bmp    : boolean) return std_logic_vector is
+      -- The sprite pixel in front at the pixel of the grid (gx, gy), and
+      -- whether there is one
+      procedure sprite_at(gx, gy : integer; hit : out boolean; color : out std_logic_vector) is
+         variable n_v    : natural;
+         variable r_v    : integer;
+         variable c_v    : integer;
+         variable word_v : std_logic_vector(31 downto 0);
+         variable idx_v  : natural;
+      begin
+         hit := false;
+         for k in C_SPRITES'range loop
+            n_v := C_SPRITES(k);
+            if sctl(n_v)(31) = '1' then
+               r_v := gy - to_integer(signed(spos(n_v)(31 downto 16)));
+               c_v := gx - to_integer(signed(spos(n_v)(15 downto 0)));
+               if r_v >= 0 and r_v < 32 and c_v >= 0 and c_v < 32 then
+                  word_v := sbm(to_integer(sctl(n_v)(6 downto 0)) * 128 + r_v * 4 + c_v / 8);
+                  idx_v  := to_integer(word_v(31 - 4 * (c_v mod 8) downto 28 - 4 * (c_v mod 8)));
+                  if idx_v /= 0 then
+                     hit   := true;
+                     color := spal(n_v * 16 + idx_v);
+                     return;
+                  end if;
+               end if;
+            end if;
+         end loop;
+      end procedure sprite_at;
+
+      variable hit_v : boolean;
+      variable spc_v : std_logic_vector(23 downto 0);
       -- The program's 32 rows, which fill the lines
       constant C_Y0  : natural := (C_MODE.v_visible - 32 * 32) / 2;
       constant C_X0  : natural := (C_MODE.h_visible - 1280) / 2;
@@ -158,6 +219,13 @@ architecture simulation of tb_text is
          orow := (row + 28) mod 32;
       end if;
       over  := (orow >= 28 and shown) or (orow < 28 and paged);
+      if spr and not over then
+         -- A pixel of a sprite is 2x2, in front of the screen
+         sprite_at((x - C_X0) / 2, (y - C_Y0) / 2, hit_v, spc_v);
+         if hit_v then
+            return spc_v;
+         end if;
+      end if;
       if over then
          word := ovl(orow * 80 + col);
       elsif chunk then
@@ -209,7 +277,8 @@ begin
       generic map (
          G_MODE          => C_MODE,
          G_SCR_ADDR_BITS => C_SCR_BITS,
-         G_BITMAP        => true
+         G_BITMAP        => true,
+         G_SPRITES       => true
       )
       port map (
          clk_i       => clk,
@@ -227,10 +296,10 @@ begin
          fnt_addr_i  => fnt_addr,
          fnt_wdata_i => fnt_wdata,
          fnt_rdata_o => fnt_rdata,
-         pal_we_i    => pal_we,
-         pal_addr_i  => pal_addr,
-         pal_wdata_i => pal_wdata,
-         pal_rdata_o => pal_rdata,
+         vid_we_i    => vid_we,
+         vid_addr_i  => vid_addr,
+         vid_wdata_i => vid_wdata,
+         vid_rdata_o => vid_rdata,
          ovl_we_i    => ovl_we,
          ovl_addr_i  => ovl_addr,
          ovl_data_i  => ovl_data,
@@ -307,27 +376,67 @@ begin
             severity failure;
       end procedure check_fnt;
 
+      -- A word of the block for video, at the offset from 0xFFFD0000
+      procedure put_vid(addr : natural; data : std_logic_vector(31 downto 0)) is
+      begin
+         vid_we    <= '1';
+         vid_addr  <= to_slv(addr, 15);
+         vid_wdata <= data;
+         wait until rising_edge(clk);
+         vid_we <= '0';
+      end procedure put_vid;
+
       -- A color of the palette, of which the bus's port keeps 24 bits
       procedure put_pal(addr : natural; data : std_logic_vector(31 downto 0)) is
       begin
-         pal_we    <= '1';
-         pal_addr  <= to_slv(addr, 8);
-         pal_wdata <= data(23 downto 0);
          pal_model(addr) <= data(23 downto 0);
-         wait until rising_edge(clk);
-         pal_we <= '0';
+         put_vid(16#2000# + addr, data);
       end procedure put_pal;
 
-      procedure check_pal(addr : natural; data : std_logic_vector(23 downto 0)) is
+      -- Reads the word at the offset addr of the block, and checks it
+      procedure check_vid(addr : natural; data : std_logic_vector(31 downto 0)) is
       begin
-         pal_addr <= to_slv(addr, 8);
+         vid_addr <= to_slv(addr, 15);
          wait until rising_edge(clk);
          wait until rising_edge(clk);
-         assert pal_rdata = data
-            report "The palette's word " & to_hstring(to_slv(addr, 8)) & " is " &
-                   to_hstring(pal_rdata) & ", not " & to_hstring(data)
+         assert vid_rdata = data
+            report "The block for video's word " & to_hstring(to_slv(addr, 15)) & " is " &
+                   to_hstring(vid_rdata) & ", not " & to_hstring(data)
             severity failure;
-      end procedure check_pal;
+      end procedure check_vid;
+
+      -- Sprite n at (x, y) of the grid with the control word ctl, its
+      -- palette's colors from n, and the bitmap of ctl, if it is not yet
+      -- written, with its pixels from its number
+      procedure put_sprite(n : natural; x, y : integer; ctl : std_logic_vector(31 downto 0)) is
+         variable b_v    : natural;
+         variable word_v : std_logic_vector(31 downto 0);
+      begin
+         pos_model(n) <= std_logic_vector(to_signed(y, 16)) & std_logic_vector(to_signed(x, 16));
+         put_vid(2 * n, std_logic_vector(to_signed(y, 16)) & std_logic_vector(to_signed(x, 16)));
+         ctl_model(n) <= ctl(31) & (30 downto 7 => '0') & ctl(6 downto 0);
+         put_vid(2 * n + 1, ctl);
+         for i in 1 to 15 loop
+            spal_model(n * 16 + i) <= to_slv(((n * 16 + i) * 40503 + 99) mod 2 ** 24, 24);
+            put_vid(16#1000# + n * 16 + i, x"5A" & to_slv(((n * 16 + i) * 40503 + 99) mod 2 ** 24, 24));
+         end loop;
+         b_v := to_integer(ctl(6 downto 0));
+         if bm_model(b_v * 128) = X"00000000" then
+            -- Pixel k of word w of row r is (b + r + 8w + k) mod 5, so a
+            -- fifth of the pixels are transparent
+            for i in 0 to 127 loop
+               for k in 0 to 7 loop
+                  word_v(31 - 4 * k downto 28 - 4 * k) := to_slv((b_v + i / 4 + 8 * (i mod 4) + k) mod 5, 4);
+               end loop;
+               if i = 0 then
+                  word_v(31 downto 28) := X"1";  -- the mark of a bitmap written
+               end if;
+               bm_model(b_v * 128 + i) <= word_v;
+               put_vid(16#4000# + b_v * 128 + i, word_v);
+            end loop;
+         end if;
+         wait until rising_edge(clk);
+      end procedure put_sprite;
 
       variable color_v : std_logic_vector(23 downto 0);
       variable code_v  : natural;
@@ -395,8 +504,23 @@ begin
       for i in 0 to 255 loop
          put_pal(i, X"A5" & to_slv((i * 40503 + 777) mod 2 ** 24, 24));
       end loop;
-      check_pal(16#41#, pal_model(16#41#));
-      check_pal(255, pal_model(255));
+      check_vid(16#2041#, X"00" & pal_model(16#41#));
+      check_vid(16#20FF#, X"00" & pal_model(255));
+      -- The sprites
+      put_sprite(0, -8, -5, X"80000000");
+      put_sprite(1, 100, 60, X"FFFFFF81");
+      put_sprite(2, 110, 70, X"80000002");
+      put_sprite(3, 300, 300, X"00000001");
+      put_sprite(5, 200, 2, X"80000001");
+      for n in 10 to 40 loop
+         put_sprite(n, (n - 10) * 20, 200, X"80000000" or to_slv(n mod 3, 32));
+      end loop;
+      put_sprite(50, -31, 511, X"80000002");
+      put_sprite(127, 630, 500, X"80000001");
+      check_vid(16#0003#, X"80000001");
+      check_vid(16#0002#, pos_model(1));
+      check_vid(16#1011#, X"00" & spal_model(16#11#));
+      check_vid(16#4081#, bm_model(16#81#));
       written <= true;
       wait;
    end process p_write;
@@ -412,7 +536,8 @@ begin
       -- cy), and the strip and the page shown when strip_on and page_on are
       -- true, the strip at the top when top_on is true, and the font RAM
       -- selected when ram_on is true, or the chunky
-      -- mode when chunk_on is true, or the bitmap mode when bmp_on is true. With all the visible lines it also checks the vertical sync
+      -- mode when chunk_on is true, or the bitmap mode when bmp_on is true,
+      -- with the sprites in front when spr_on is true. With all the visible lines it also checks the vertical sync
       -- pulse after them, and returns at its end. The picture goes to the
       -- PPM file when ppm_out is true.
       procedure check_frame(n_lines  : natural;
@@ -425,7 +550,8 @@ begin
                             ram_on   : boolean;
                             chunk_on : boolean;
                             bmp_on   : boolean;
-                            ppm_out  : boolean) is
+                            ppm_out  : boolean;
+                            spr_on   : boolean := false) is
          variable x, y   : natural;
          variable rgb    : std_logic_vector(23 downto 0);
          variable want_v : std_logic_vector(23 downto 0);
@@ -439,7 +565,8 @@ begin
             wait until rising_edge(vga_clk) and de = '1';
             while de = '1' loop
                rgb    := red & green & blue;
-               want_v := expected(model, ovl_model, fnt_model, pal_model, ram_on, x, y, disp,
+               want_v := expected(model, ovl_model, fnt_model, pal_model, pos_model, ctl_model,
+                                  spal_model, bm_model, spr_on, ram_on, x, y, disp,
                                   cursor, cx, cy, strip_on, page_on, top_on, chunk_on, bmp_on);
                if y < n_lines and rgb /= want_v then
                   errors := errors + 1;
@@ -561,7 +688,7 @@ begin
       wait until rising_edge(clk);
       page   <= '0';
       offs   <= to_slv(20000, C_SCR_BITS);
-      mode   <= "01";
+      mode   <= "001";
       ctl_we <= '1';
       wait until rising_edge(clk);
       ctl_we <= '0';
@@ -569,11 +696,21 @@ begin
 
       -- The bitmap mode, likewise, the frame after
       wait until rising_edge(clk);
-      mode   <= "10";
+      mode   <= "010";
       ctl_we <= '1';
       wait until rising_edge(clk);
       ctl_we <= '0';
       check_frame(C_MODE.v_visible, 20000, true, 5, 30, true, false, true, true, false, true, false);
+
+      -- The sprites over the bitmap, under the strip at the top, the frame
+      -- after
+      wait until rising_edge(clk);
+      mode   <= "110";
+      ctl_we <= '1';
+      wait until rising_edge(clk);
+      ctl_we <= '0';
+      check_frame(C_MODE.v_visible, 20000, true, 5, 30, true, false, true, true, false, true, false,
+                  true);
 
       running <= false;
       wait;

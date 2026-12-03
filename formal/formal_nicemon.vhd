@@ -11,9 +11,9 @@
 -- is empty, and G_BOARD_IO gives it the board's registers at
 -- 0xFFFFFF90-9F, with free buttons and switches. G_SD_SLOTS gives it the
 -- SD card controller at 0xFFFFFFA0-AF, in the boards' configuration,
--- without G_SD_HOLD_ACK, with free card pins. It always has the bitmap
--- mode's palette and the block for video at 0xFFFD0000-7FFF, whose memory
--- reads 0 here, and the frame counter, whose toggle is free.
+-- without G_SD_HOLD_ACK, with free card pins. It always has the block for
+-- video at 0xFFFD0000-7FFF, with the bitmap mode and the sprites, whose
+-- memories read 0 here, and the frame counter, whose toggle is free.
 --
 -- THEORY OF OPERATION
 -- With G_CPU_RUN_AT_RESET the core runs the program in the RAM from reset,
@@ -92,6 +92,7 @@ begin
          G_BOARD_IO         => G_BOARD_IO,
          G_SD_SLOTS         => G_SD_SLOTS,
          G_BITMAP           => true,
+         G_SPRITES          => true,
          G_FORMAL           => true
       )
       port map (

@@ -1012,10 +1012,11 @@ bitstream has one. Then it hides the ROM and uses the link:
   `sim/bytewin.nasm`, whose registers, words, and steps must be
   `niceemu`'s.
 - It writes and reads the screen's registers, and checks the mode word
-  at `0xFFFFFF87`, which keeps 1 and 2 on the MEGA65 and 0 on the
-  Nexys4DDR, and is 0 after a clear and for any other mode. On the
-  MEGA65 the palette at `0xFFFD2000` keeps bits 23..0, the other words
-  of its block read 0, and a clear makes the palette 0. It checks the fonts: the
+  at `0xFFFFFF87`, which keeps 1, 2, and `0x100` to `0x102` on the
+  MEGA65 and 0 on the Nexys4DDR, and is 0 after a clear and for any
+  other mode. On the MEGA65 the palette at `0xFFFD2000` and the sprites'
+  words keep the bits of DEVICES.md, the reserved words of their block
+  read 0, and a clear makes the block 0. It checks the fonts: the
   character ROM holds Spleen's `A`, has the blocks, as row 0 of `0x80`
   reads `0xFFFF`, and drops a write, the font RAM keeps
   bits 15..0 of a glyph's words, the font base is kept, and a clear

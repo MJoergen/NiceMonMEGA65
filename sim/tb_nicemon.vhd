@@ -106,11 +106,13 @@
 --    ROM holds Spleen and the blocks and arrows at 0x80 to 0x99, which
 --    0xFFFF at 0xFFFE3000 tells, and drops a write, the font RAM keeps
 --    bits 15..0 of a word and leaves the RAM it aliases, and the font base
---    selects it. The mode word keeps 2, the bitmap mode, but no other
---    mode on the small screen; the palette keeps bits 23..0 of a word and
---    leaves the RAM it aliases, and the other words of the block for video
---    read 0; and the frame counter counts the toggles of frame_i, one
---    every 2 us here, and drops a write (issue #189).
+--    selects it. The mode word keeps 2, the bitmap mode, and 0x100 and
+--    0x102, with the sprites, but no other mode on the small screen; the
+--    palette keeps bits 23..0 of a word and leaves the RAM it aliases, the
+--    sprites' words keep the bits of DEVICES.md §13.1, and the reserved
+--    words of the block for video read 0; and the frame counter counts the
+--    toggles of frame_i, one every 2 us here, and drops a write (issues
+--    #189 and #190).
 --    It writes and reads the board's registers (LEDs, RGB levels, display
 --    segments), which go out, and reads the buttons and switches; the
 --    read-only words and those that are not registers take no write.
@@ -124,8 +126,8 @@
 --    and the font base, which selects the RAM. The start kept the screen's
 --    and the board's registers.
 -- 10. Clear the memory: what the programs left is gone, the font RAM, the
---    font base, the mode word, and the palette included, and the core is
---    held. The station keeps its
+--    font base, the mode word, the palette, and the sprites included, and
+--    the core is held. The station keeps its
 --    addresses. The clear ends the halt, so bit 1 and the halt reason read 0
 --    (link version 5).
 -- 11. Load G_RESERVED_FILE, and run it. It halts on a reserved control
@@ -294,14 +296,14 @@ architecture simulation of tb_nicemon is
    signal scr_cur_mode : std_logic_vector(2 downto 0);
    signal scr_offs     : std_logic_vector(11 downto 0);
    signal scr_fnt_ram  : std_logic;
-   signal scr_mode     : std_logic_vector(1 downto 0);
+   signal scr_mode     : std_logic_vector(2 downto 0);
 
-   -- The palette, as the display holds it (src/video/pal_ram.vhd), and the
-   -- display's toggle at each vertical blank, here every 2 us
-   signal pal_we    : std_logic;
-   signal pal_addr  : std_logic_vector(7 downto 0);
-   signal pal_wdata : std_logic_vector(23 downto 0);
-   signal pal_rdata : std_logic_vector(23 downto 0);
+   -- The block for video, as the display holds it (src/video/vid_mem.vhd),
+   -- and the display's toggle at each vertical blank, here every 2 us
+   signal vid_we    : std_logic;
+   signal vid_addr  : std_logic_vector(14 downto 0);
+   signal vid_wdata : std_logic_vector(31 downto 0);
+   signal vid_rdata : std_logic_vector(31 downto 0);
    signal frame     : std_logic := '0';
 
    -- The fonts, as the display holds them (src/video/font.vhd)
@@ -401,6 +403,7 @@ begin
          G_CPU_RUN_AT_RESET => true,
          G_BOARD_IO         => true,
          G_BITMAP           => true,
+         G_SPRITES          => true,
          G_LINK_WAIT_US     => C_LINK_WAIT_US,
          G_SD_SLOTS         => 2,
          G_SD_HOLD_ACK      => true,
@@ -431,10 +434,10 @@ begin
          fnt_addr_o        => fnt_addr,
          fnt_wdata_o       => fnt_wdata,
          fnt_rdata_i       => fnt_rdata,
-         pal_we_o          => pal_we,
-         pal_addr_o        => pal_addr,
-         pal_wdata_o       => pal_wdata,
-         pal_rdata_i       => pal_rdata,
+         vid_we_o          => vid_we,
+         vid_addr_o        => vid_addr,
+         vid_wdata_o       => vid_wdata,
+         vid_rdata_i       => vid_rdata,
          frame_i           => frame,
          brd_led_o         => brd_led,
          brd_rgb0_o        => brd_rgb0,
@@ -515,18 +518,29 @@ begin
          vga_row_o  => open
       ); -- i_font
 
-   -- The palette, with the display's port idle
-   i_pal_ram : entity work.pal_ram
+   -- The block for video, with the display's ports idle
+   i_vid_mem : entity work.vid_mem
+      generic map (
+         G_BITMAP  => true,
+         G_SPRITES => true
+      )
       port map (
-         a_clk_i   => clk,
-         a_we_i    => pal_we,
-         a_addr_i  => pal_addr,
-         a_wdata_i => pal_wdata,
-         a_rdata_o => pal_rdata,
-         b_clk_i   => clk,
-         b_addr_i  => (others => '0'),
-         b_rdata_o => open
-      ); -- i_pal_ram
+         clk_i       => clk,
+         we_i        => vid_we,
+         addr_i      => vid_addr,
+         wdata_i     => vid_wdata,
+         rdata_o     => vid_rdata,
+         vga_clk_i   => clk,
+         pal_addr_i  => (others => '0'),
+         pal_o       => open,
+         spr_addr_i  => (others => '0'),
+         pos_o       => open,
+         ctl_o       => open,
+         spal_addr_i => (others => '0'),
+         spal_o      => open,
+         bm_addr_i   => (others => '0'),
+         bm_o        => open
+      ); -- i_vid_mem
 
    frame <= not frame after 2 us;
 
@@ -1322,17 +1336,25 @@ begin
          severity failure;
       wr("FFFFFF86", "00000000");
 
-      report "tb_nicemon: the bitmap mode, its palette, and the frame counter";
+      report "tb_nicemon: the bitmap mode, the sprites, and the frame counter";
       wr("FFFFFF87", "00000001");            -- no chunky mode on a small screen
       check("FFFFFF87", "00000000");
-      wr("FFFFFF87", "00000102");            -- no sprites
+      wr("FFFFFF87", "00000101");
       check("FFFFFF87", "00000000");
       wr("FFFFFF87", "00000003");
       check("FFFFFF87", "00000000");
-      wr("FFFFFF87", "00000002");            -- the bitmap mode, which the clear ends
+      wr("FFFFFF87", "00000103");
+      check("FFFFFF87", "00000000");
+      wr("FFFFFF87", "00000300");
+      check("FFFFFF87", "00000000");
+      wr("FFFFFF87", "00000100");            -- the text with the sprites
+      check("FFFFFF87", "00000100");
+      wr("FFFFFF87", "00000002");            -- the bitmap mode
       check("FFFFFF87", "00000002");
-      assert scr_mode = "10"
-         report "tb_nicemon: the mode word does not select the bitmap mode"
+      wr("FFFFFF87", "00000102");            -- with the sprites, which the clear ends
+      check("FFFFFF87", "00000102");
+      assert scr_mode = "110"
+         report "tb_nicemon: the mode word does not select the bitmap mode and the sprites"
          severity failure;
       -- The palette keeps bits 23..0, and leaves the RAM it aliases
       read_word("00000000", alias_v);
@@ -1342,10 +1364,38 @@ begin
       wr("FFFD20FF", "FFFFFFFF");
       check("FFFD2000", "00123456");
       check("FFFD20FF", "00FFFFFF");
-      wr("FFFD2100", "11111111");             -- the other words of the block
-      check("FFFD2100", "00000000");          -- read 0 and take no write
-      check("FFFD0000", "00000000");
+      -- The sprites' words: a position keeps all its bits, a control word
+      -- bits 31 and 6..0, a color of a palette bits 23..0, and a word of a
+      -- bitmap all its bits
+      check("FFFD0000", "00000000");          -- 0 at power-up
       check("FFFD7FFF", "00000000");
+      wr("FFFD0000", "FFF80064");
+      wr("FFFD00FE", "12345678");
+      wr("FFFD0001", "FFFFFFFF");
+      wr("FFFD00FF", "7FFFFF85");
+      wr("FFFD1001", "AB123456");
+      wr("FFFD17FF", "FFFFFFFF");
+      wr("FFFD4000", "89ABCDEF");
+      wr("FFFD7FFF", "FEDCBA98");
+      check("FFFD0000", "FFF80064");
+      check("FFFD00FE", "12345678");
+      check("FFFD0001", "8000007F");
+      check("FFFD00FF", "00000005");
+      check("FFFD1001", "00123456");
+      check("FFFD17FF", "00FFFFFF");
+      check("FFFD4000", "89ABCDEF");
+      check("FFFD7FFF", "FEDCBA98");
+      -- The reserved words of the block read 0 and take no write
+      wr("FFFD0100", "11111111");
+      wr("FFFD0FFF", "11111111");
+      wr("FFFD1800", "11111111");
+      wr("FFFD2100", "11111111");
+      wr("FFFD3FFF", "11111111");
+      check("FFFD0100", "00000000");
+      check("FFFD0FFF", "00000000");
+      check("FFFD1800", "00000000");
+      check("FFFD2100", "00000000");
+      check("FFFD3FFF", "00000000");
       check("00000000", to_hstring(alias_v));
       check("00000100", to_hstring(alias2_v));
       check("FFFD8000", to_hstring(alias_v)); -- past the block, the RAM
@@ -1483,6 +1533,11 @@ begin
       check("FFFFFF87", "00000000");                                    -- the text
       check("FFFD2000", "00000000");                                    -- the palette
       check("FFFD20FF", "00000000");
+      check("FFFD0000", "00000000");                                    -- the sprites
+      check("FFFD00FF", "00000000");
+      check("FFFD1001", "00000000");
+      check("FFFD4000", "00000000");
+      check("FFFD7FFF", "00000000");
       check("FFFFFF93", "76543210");                                    -- the board's registers are kept
       check("FFFFFFB0", "C0A80141");                                    -- and the station's addresses
 

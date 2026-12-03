@@ -38,7 +38,7 @@ effect and does not write ([DEBUG.md §3](https://github.com/MJoergen/nice_cpu/b
 | `0x00000000`–`0xFFFFFFFF` | RAM, wherever nothing below is: 128K words on the MEGA65 and 64K on the Nexys4DDR, repeated through the address space (see [Stack, heap, and variables](#stack-heap-and-variables)). `0xFFFFFF9E` reads the number of words. |
 | `0x00000000`–`0x00007FFF` | The ROM, 32K words, in a bitstream built with one, in front of the RAM and repeating with it. The core boots from it at reset, instead of waiting held for a host. A write to it also writes the RAM under it, which a read sees once the ROM is hidden. Its lower part, `0x0000`–`0x27FF`, the monitor's, takes no write itself. Its upper part, `0x2800`–`0x7FFF`, BASIC's, takes the link's writes, and the core's until the core first writes to the lower part, which locks it until the FPGA is configured again; then the core's are dropped ([BASIC_ROM.md](BASIC_ROM.md#the-rom)). On the Nexys4DDR, whose block RAMs are too few for a ROM that takes writes, the upper part drops them too. A reset, a start, or a clear does not open the lock, and a clear does not touch the ROM. Bit 3 of the control register hides it, and the RAM under it keeps its words meanwhile ([DEBUG_LINK.md](DEBUG_LINK.md#the-control-register)). A program hides BASIC's part, or the whole ROM, with `0xFFFFFF9D` ([PROGRAMMING.md](PROGRAMMING.md#hiding-the-rom)). [PROGRAMMING.md](PROGRAMMING.md#programs-in-the-rom) has what a program in the ROM must do. |
 | `0x10000000`–`0x5FFFFFFF` | The byte windows of [nice_cpu's DEVICES.md §9](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#9-byte-windows): a word, a byte, or a halfword of the RAM, or of the ROM while it is shown, at a byte address, for the core's data accesses and the link (see [The byte windows](#the-byte-windows)). |
-| `0xFFFD0000`–`0xFFFD7FFF` | The block for video of [nice_cpu's DEVICES.md §1.12](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#112-bitmap-mode), on the MEGA65: the palette of the bitmap mode at `0xFFFD2000`–`20FF`, 256 colors that keep bits 23..0. The block's other words, which the emulator has for its sprites, read 0 and take no write. The palette is 0 at power-up and after a clear (see [The bitmap mode](#the-bitmap-mode)). On the Nexys4DDR the block is RAM. |
+| `0xFFFD0000`–`0xFFFD7FFF` | The block for video of [nice_cpu's DEVICES.md §1.12 and §13](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#112-bitmap-mode), on the MEGA65: the sprites' positions and control words at `0xFFFD0000`–`00FF`, their palettes at `0xFFFD1000`–`17FF`, the palette of the bitmap mode at `0xFFFD2000`–`20FF`, and the sprites' bitmaps at `0xFFFD4000`–`7FFF`. Each word keeps the bits that DEVICES.md says, and the reserved words between them read 0 and take no write. The block is 0 at power-up and after a clear (see [The bitmap mode](#the-bitmap-mode) and [The sprites](#the-sprites)). On the Nexys4DDR the block is RAM. |
 | `0xFFFE0000`–`0xFFFE1FFF` | The font RAM of [nice_cpu's DEVICES.md §1.8](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#18-font): 256 glyphs of 32 rows, one word a row, read and written, with bits 31..16 reading 0. It is 0 at power-up and after a clear, and a start keeps it (see [The font](#the-font)). |
 | `0xFFFE2000`–`0xFFFE3FFF` | The character ROM: Spleen, in the layout of the font RAM. A write is dropped. |
 | `0xFFFF0000`–`0xFFFF7FFF` | The screen: 32768 words of memory of their own, the emulator's 80×32 screen and room for scrolling. The 2560 words from the display offset are shown on VGA and HDMI, or VGA only on the Nexys4DDR (see [The screen](#the-screen)), and the link reads them all. |
@@ -333,6 +333,37 @@ has not, as on the Nexys4DDR.
 The frame counter at `0xFFFFFF10` counts the frames that the display
 has shown, at the start of each vertical blank, so a program that waits
 for it to change draws its next picture while the display shows none.
+
+### The sprites
+
+The MEGA65 has the 128 sprites of
+[nice_cpu's DEVICES.md §13](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#13-sprites):
+images of 32×32 pixels that move over the screen. Bit 8 of the mode word
+at `0xFFFFFF87` shows them over the text, the chunky mode, or the bitmap
+mode, so the word keeps `0x100`, `0x101`, and `0x102`. A program writes
+one of them and reads it back: the value means that the board has the
+sprites, and 0 that it has not, as on the Nexys4DDR.
+
+Each sprite has two words: its position at `0xFFFD0000 + 2n`, with x in
+bits 15..0 and y in bits 31..16, both signed, and its control word at
+`0xFFFD0001 + 2n`, whose bit 31 shows the sprite and whose bits 6..0
+are the number of its bitmap. The control word keeps only these bits.
+Each sprite has its own palette of 16 colors at `0xFFFD1000 + 16n`,
+`0x00RRGGBB` as in the bitmap mode, where color 0 is transparent. The
+128 bitmaps at `0xFFFD4000` are 128 words each: row r of bitmap b is the
+4 words from `0xFFFD4000 + 128b + 4r`, 8 pixels of 4 bits a word, the
+leftmost in bits 31..28. Sprites share the bitmaps, so one image needs
+one store.
+
+A pixel of a sprite is 2×2 pixels of the display, so the positions are
+on a grid of 640×512, and a sprite covers 64×64 pixels of the display,
+4×2 characters. The display offset does not move the sprites. A sprite
+partly off the grid shows the part on it. A sprite with a lower number
+is in front of one with a higher number, every sprite is in front of the
+screen, and the debugger's strip and page are in front of the sprites.
+All 128 may share the same rows. A program that changes its sprites
+right after the frame counter changes has the display show no frame
+half changed.
 
 ### The font
 

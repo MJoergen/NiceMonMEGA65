@@ -1,7 +1,7 @@
 -- The screen's registers (src/scr_regs.vhd), with their properties, for
 -- SymbiYosys. Every input is free, so the solver writes and reads any word,
 -- and clears the registers, at any time. The screen has 2^15 words, the
--- fewest with the chunky mode, and the bitmap mode is there; the other
+-- fewest with the chunky mode, and the bitmap mode and the sprites are there; the other
 -- properties do not depend on the size.
 --
 -- RESET
@@ -36,6 +36,7 @@ begin
       generic map (
          G_SCR_ADDR_BITS => 15,
          G_BITMAP        => true,
+         G_SPRITES       => true,
          G_FORMAL        => true
       )
       port map (
