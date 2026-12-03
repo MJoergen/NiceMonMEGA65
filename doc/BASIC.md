@@ -713,6 +713,25 @@ BASIC uses the FPU's.
   the signature, so on a system without the keys it gives 0. It is a
   token of the functions, `K_FN` with 0x10000, and a new keyword, in
   22 words (measured 2026-12-03).
+- **The sprites** (#192, decided on 2026-12-03) get BASIC 65's names,
+  with arguments of their own: `SPRITE N, ON [, B]`, `SPRITE N, OFF`,
+  and `SPRITE OFF`, `MOVSPR N, X, Y`, `SPRCOLOR N, I, R, G, B`, and
+  `SPRDEF B, R, A$`, which write the words of nice_cpu's DEVICES.md §13.
+  `MOVSPR` takes the top left corner, as the position word has it, not
+  the center, so that `PEEK` of the word shows what `MOVSPR` was given.
+  `SPRDEF` takes a row of 32 characters, a hex digit or `.` for 0 each,
+  so that a row of `DATA` reads as a picture, with any of the 16 colors;
+  it checks the whole row before it writes it. `SPRITE N, ON` sets bit 8
+  of the mode word, and `SPRITE OFF` clears it and bit 31 of each
+  control word; `SPRITE N, OFF` keeps the sprite's bitmap. Nothing else
+  of BASIC changes them, so a program that ends, stops, or fails leaves
+  them shown, and the return of `SYS` hides them, as `mon_restore`
+  writes 0 to the mode word. Each statement checks first that the board
+  has the sprites, with bit 8 of the mode word as DEVICES.md §13.3 says,
+  set or read back after a write that is undone, as the Nexys4DDR has
+  RAM in the block for video; else it is the error 119, `No sprites`.
+  They are four new keywords, in 344 words with their help (measured
+  2026-12-03).
 
 ### Sound
 
@@ -1765,7 +1784,8 @@ Each has an issue, under #54.
     Written in V2.5, in `basic/basic_mach.nasm`, with the language of
     [The machine](#the-machine), in 438 words (measured 2026-11-21).
     The display offset has no statement. `KEY(N)`, #191, followed in
-    V3.2, in `basic/basic_expr.nasm`.
+    V3.2, in `basic/basic_expr.nasm`, and the sprites' statements,
+    #192, in `basic/basic_mach.nasm`.
 11. Later, in no order: statements for the network, after #111,
     the first of which, `HTTP$` and `URL$`, #170, are written in
     V2.6, as [HTTP](#http) has them; the indent and the colors of

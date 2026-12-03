@@ -74,10 +74,18 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ([#197](https://github.com/MJoergen/NiceMonMEGA65/issues/197)), so a
   saved program with a variable of one of these names gets a `Syntax
   error`. So does one named `KEY`
-  ([#191](https://github.com/MJoergen/NiceMonMEGA65/issues/191)).
+  ([#191](https://github.com/MJoergen/NiceMonMEGA65/issues/191)), or
+  `SPRITE`, `MOVSPR`, `SPRCOLOR`, or `SPRDEF`
+  ([#192](https://github.com/MJoergen/NiceMonMEGA65/issues/192)).
 
 **Changes.**
 
+- BASIC has statements for the sprites: `SPRITE N, ON [, B]`,
+  `SPRITE N, OFF`, `SPRITE OFF`, `MOVSPR N, X, Y`, `SPRCOLOR N, I, R,
+  G, B`, and `SPRDEF B, R, A$`, whose row is 32 hex digits or dots
+  ([#192](https://github.com/MJoergen/NiceMonMEGA65/issues/192)). On
+  the Nexys4DDR they give the new error 119, `No sprites`.
+- BASIC's `HELP` has `KEY`.
 - BASIC has `KEY(N)`, -1 while the key with the HID ID `N` is held,
   and else 0, for games
   ([#191](https://github.com/MJoergen/NiceMonMEGA65/issues/191)).

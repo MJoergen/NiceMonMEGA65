@@ -165,6 +165,9 @@ Checks, in this order:
       note of 0.2 seconds, VOL, a SLEEP of 0.3 seconds, and OPM, prints
       no error, and the tick has ended the note in real time, as the
       word of BASIC's notes with an end reads 0
+    - BASIC's sprites (#192): MOVSPR, SPRITE N, ON, and SPRITE OFF write
+      the sprites' words and bit 8 of the mode word on the MEGA65, and
+      give No sprites on the Nexys4DDR
     - the C example examples/build/primes.bin runs, and after its halt the
       microsecond counter holds the cycle counter's count over the clock
       in MHz
@@ -2715,6 +2718,30 @@ def test_basic_sound(link: Link, board: str) -> None:
               rows[:1] == ["No sample player"], repr(said))
 
 
+# Sprite 5 moved, shown with bitmap 7, and all hidden again (#192)
+SPRITE_LINE = ('MOVSPR 5, 100, 50: SPRITE 5, ON, 7: PRINT "SPRITE "; '
+               'HEX$(PEEK(0xFFFD000B)); " "; HEX$(PEEK(0xFFFD000A)); " "; '
+               'PEEK(0xFFFFFF87) AND 256: SPRITE OFF: PRINT "OFF "; '
+               'HEX$(PEEK(0xFFFD000B)); " "; PEEK(0xFFFFFF87) AND 256')
+
+
+def test_basic_sprites(link: Link, board: str) -> None:
+    """BASIC's sprites (#192), with BASIC at READY.: on the MEGA65,
+    SPRITE_LINE prints the control word and the position that MOVSPR
+    and SPRITE wrote, with bit 8 of the mode word set, and then the
+    sprite hidden and bit 8 clear after SPRITE OFF; on the Nexys4DDR,
+    which has no sprites, MOVSPR gives the error No sprites."""
+    said = basic_says(link, SPRITE_LINE, 5.0)
+    rows = [r for r in said.split("\r\n") if r]
+    if board == "mega65":
+        check("BASIC's MOVSPR, SPRITE, and SPRITE OFF write the sprites' words",
+              rows[:2] == ["SPRITE 80000007 00320064 256", "OFF 00000007 0"],
+              repr(said))
+    else:
+        check("BASIC's sprites: No sprites on the Nexys4DDR",
+              rows[:1] == ["No sprites"], repr(said))
+
+
 def comparisons(tmp: str) -> list[tuple[str, list[str], bool]]:
     """The programs that test_run compares, assembled into tmp, with their
     options and input files."""
@@ -3679,6 +3706,7 @@ def main() -> None:
                 for name, secs in test_programs(link, board):
                     print(f"  | {name} | {secs:.4f} |")
                 test_basic_sound(link, board)
+                test_basic_sprites(link, board)
             finally:
                 link.close()
             serial = ["--port", args.port, "--baud", str(args.baud)]

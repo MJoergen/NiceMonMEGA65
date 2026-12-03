@@ -1,0 +1,164 @@
+NiceMon V9.9, BASIC V9.9
+HELP lists the statements
+READY.
+? HEX$(PEEK(0xFFFFFF87)), HEX$(PEEK(0xFFFD0001))
+00000000        00000000
+READY.
+MOVSPR 0, 100, 50: ? HEX$(PEEK(0xFFFD0000)), HEX$(PEEK(0xFFFFFF87))
+00320064        00000000
+READY.
+MOVSPR 1, -8, -32768: ? HEX$(PEEK(0xFFFD0002))
+8000FFF8
+READY.
+MOVSPR 127, 32767, 2.9: ? HEX$(PEEK(0xFFFD00FE))
+00027FFF
+READY.
+SPRITE 0, ON: ? HEX$(PEEK(0xFFFD0001)), HEX$(PEEK(0xFFFFFF87))
+80000000        00000100
+READY.
+SPRITE 1, ON, 5: SPRITE 127, ON, 127: ? HEX$(PEEK(0xFFFD0003)), HEX$(PEEK(0xFFFD00FF))
+80000005        8000007F
+READY.
+SPRITE 1, OFF: ? HEX$(PEEK(0xFFFD0003))
+00000005
+READY.
+SPRCOLOR 0, 1, 255, 128, 0: SPRCOLOR 127, 15, 1, 2, 3: ? HEX$(PEEK(0xFFFD1001)), HEX$(PEEK(0xFFFD17FF))
+00FF8000        00010203
+READY.
+SPRDEF 0, 0, "0123456789ABCDEFabcdef..........": DUMP 0xFFFD4000, 4
+FFFD4000 01234567 89ABCDEF ABCDEF00 00000000
+READY.
+SPRDEF 127, 31, "................................": DUMP 0xFFFD7FFC, 4
+FFFD7FFC 00000000 00000000 00000000 00000000
+READY.
+A$ = "1": SPRDEF 5, 1, A$ + "2345678.......................F": DUMP 0xFFFD4284, 4
+FFFD4284 12345678 00000000 00000000 0000000F
+READY.
+SPRITE OFF: ? HEX$(PEEK(0xFFFD0001)), HEX$(PEEK(0xFFFD00FF)), HEX$(PEEK(0xFFFFFF87))
+00000000        0000007F        00000000
+READY.
+SPRITE 128, ON
+Illegal quantity
+READY.
+SPRITE -1, ON
+Illegal quantity
+READY.
+SPRITE 0, ON, 128
+Illegal quantity
+READY.
+SPRITE 0
+Syntax error
+SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
+SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
+READY.
+SPRITE 0, 1
+Syntax error
+SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
+SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
+READY.
+SPRITE
+Syntax error
+SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
+SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
+READY.
+MOVSPR 0, 32768, 0
+Illegal quantity
+READY.
+MOVSPR 0, 0, -32769
+Illegal quantity
+READY.
+MOVSPR 0, 1
+Syntax error
+MOVSPR N, X, Y      the top left of sprite N to X, Y, on a grid of 640 by 512
+READY.
+SPRCOLOR 0, 0, 1, 2, 3
+Illegal quantity
+READY.
+SPRCOLOR 0, 16, 1, 2, 3
+Illegal quantity
+READY.
+SPRCOLOR 0, 1, 256, 2, 3
+Illegal quantity
+READY.
+SPRCOLOR 0, 1, 2, 3
+Syntax error
+SPRCOLOR N, I, R, G, B  color I, 1 to 15, of sprite N: R, G, B each 0 to 255
+READY.
+SPRDEF 0, 32, "................................"
+Illegal quantity
+READY.
+SPRDEF 0, 0, "..............................."
+Illegal quantity
+READY.
+SPRDEF 0, 0, "................................."
+Illegal quantity
+READY.
+SPRDEF 0, 0, "...............................G"
+Illegal quantity
+READY.
+SPRDEF 0, 0, 1
+Type mismatch
+READY.
+DUMP 0xFFFD4000, 4
+FFFD4000 01234567 89ABCDEF ABCDEF00 00000000
+READY.
+? ER, ERR$(119)
+22      No sprites
+READY.
+NEW
+READY.
+10 SPRITE 3, ON, 4: MOVSPR 3, 1, 2: SPRCOLOR 3, 1, 1, 1, 1: SPRITE OFF
+15 SPRDEF 4, 31, "F..............................F"
+20 SPRITE 2, ON: END
+LIST
+10 SPRITE 3, ON, 4: MOVSPR 3, 1, 2: SPRCOLOR 3, 1, 1, 1, 1: SPRITE OFF
+15 SPRDEF 4, 31, "F..............................F"
+20 SPRITE 2, ON: END
+READY.
+RUN
+READY.
+? HEX$(PEEK(0xFFFD0005)), HEX$(PEEK(0xFFFD0007)), HEX$(PEEK(0xFFFFFF87)): DUMP 0xFFFD427C, 4
+80000002        00000004        00000100
+FFFD427C F0000000 00000000 00000000 0000000F
+READY.
+SPRITE = 1
+Syntax error
+SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
+SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
+READY.
+HALT
+Halted
+Screen:
+|READY.
+|DUMP 0xFFFD4000, 4
+|FFFD4000 01234567 89ABCDEF ABCDEF00 00000000
+|READY.
+|? ER, ERR$(119)
+|22      No sprites
+|READY.
+|NEW
+|READY.
+|10 SPRITE 3, ON, 4: MOVSPR 3, 1, 2: SPRCOLOR 3, 1, 1, 1, 1: SPRITE OFF
+|15 SPRDEF 4, 31, "F..............................F"
+|20 SPRITE 2, ON: END
+|LIST
+|10 SPRITE 3, ON, 4: MOVSPR 3, 1, 2: SPRCOLOR 3, 1, 1, 1, 1: SPRITE OFF
+|15 SPRDEF 4, 31, "F..............................F"
+|20 SPRITE 2, ON: END
+|READY.
+|RUN
+|READY.
+|? HEX$(PEEK(0xFFFD0005)), HEX$(PEEK(0xFFFD0007)), HEX$(PEEK(0xFFFFFF87)): DUMP 0
+|xFFFD427C, 4
+|80000002        00000004        00000100
+|FFFD427C F0000000 00000000 00000000 0000000F
+|READY.
+|SPRITE = 1
+|Syntax error
+|SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
+|SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
+|READY.
+|HALT
+|Halted
+U at the halt 000000
+exit 0

@@ -44,7 +44,7 @@ stage 9, the errors (#120), with `TRAP`, `RESUME`, `ER`, `EL`, and
 `ERR$`, and the failures of the files and the network as errors, with
 `DS` and `DS$` (#158), and stage 10, the machine (#121), with `TI`,
 `SLEEP`, the colors, and the cursor, and `USR` (#179), and `KEY`
-(#191), and the sound
+(#191), and the sprites' statements (#192), and the sound
 (#178), whose stage 1, `OPM`, `SOUND`, `VOL`, and the tick, stage
 2, the instruments, `ENVELOPE`, and `INSTRUMENT`, stage 3, the
 music, `PLAY`, `TEMPO`, and `RPLAY`, stage 4, the samples from
@@ -265,7 +265,8 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `ER`, `EL`, and `ERR$` of stage 9 (#120), with `DS`, `DS$`, and the
   failures as errors (#158), in `basic_trap.nasm`, and
   `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, and `RCURSOR`
-  of stage 10 (#121), and `USR` (#179), in `basic_mach.nasm`, and
+  of stage 10 (#121), `USR` (#179), and `SPRITE`, `MOVSPR`,
+  `SPRCOLOR`, and `SPRDEF` (#192), in `basic_mach.nasm`, and
   `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`,
   `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick of the sound (#178), in `basic_snd.nasm`,
   and the data files of #180, `DOPEN#`, `DCLOSE`, `PRINT#`, `LINE

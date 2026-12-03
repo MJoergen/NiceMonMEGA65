@@ -838,6 +838,7 @@ ACTS
                 .DAT    st_resume+65536*st_listo, st_opm+65536*st_sound
                 .DAT    st_vol+65536*st_env, st_instr+65536*st_play, st_tempo+65536*st_sample
                 .DAT    st_dopen+65536*st_dclose, st_line+65536*st_seek
+                .DAT    st_sprite+65536*st_movspr, st_sprcolor+65536*st_sprdef
 I_DELETE        .EQU    4               ; the index of DELETE,
 I_PRINT         .EQU    25              ; the index of PRINT, the first statement without ops,
 I_LET           .EQU    26              ; of LET,
@@ -866,7 +867,7 @@ I_RCURSOR       .EQU    56              ; of RCURSOR,
 I_TRAP          .EQU    57              ; of TRAP,
 I_RESUME        .EQU    58              ; of RESUME,
 I_LISTO         .EQU    59              ; of LISTO,
-N_STMT          .EQU    72              ; and of AND, the first keyword that is no statement
+N_STMT          .EQU    76              ; and of AND, the first keyword that is no statement
 H_ACTS          .EQU    0x40000000+4*ACTS
 ; The routines of the items, by the kind of an op, which bas_op calls
 KINDS
@@ -913,7 +914,7 @@ OP_SKIP         .EQU    1
 OP_F            .EQU    8
 KEYWORDS        .EQU    40              ; the first keyword's byte in OPS
 OPS
-                .ASCII_B 'FJN@N@EHNHLHNFANFJEJNFJFLCNHNJLHLHFLCNHNSYS+LOAD5SAVE6BSAVE=DELETE6DIR-IP DHCP"MAC TIME NTP0BAUD#DUMP%DIS%CLS"VER"HELP"HALT"POKE)NEW"CLR"END"STOP"CONT"RETURN"PRINT"LET"RUN"LIST"GOTO"GOSUB"IF"FOR"NEXT"REM"INPUT"GET"DIM"HIMEM"AUTO"RENUMBER"DATA"READ"RESTORE"DEF"ON"DO"LOOP"EXIT"ENDIF"ENDPROC"LOCAL"SLEEP"FOREGROUND"BACKGROUND"CURSOR"RCURSOR"TRAP"RESUME"LISTO"OPM"SOUND"VOL"ENVELOPE"INSTRUMENT"PLAY"TEMPO"SAMPLE"DOPEN"DCLOSE"LINE"SEEK"AND"OR"XOR"NOT"DIV"MOD"ABS"SGN"INT"SQR"PEEK"SIN"COS"TAN"ASIN"ACOS"ATAN"LOG"LOG2"LOG10"EXP"RND"PI"TAB"SPC"THEN"ELSE"TO"STEP"WHILE"UNTIL"LEN"ASC"VAL"INSTR"CHR$"STR$"HEX$"LEFT$"MID$"RIGHT$"TIME$"TI"OFF"ER"EL"ERR$"DS"DS$"HTTP$"URL$"USR"RPLAY"RSAMPLE"BGET"EOF"LOF"DIR$"HYPOT"ATAN2"KEY"'
+                .ASCII_B 'FJN@N@EHNHLHNFANFJEJNFJFLCNHNJLHLHFLCNHNSYS+LOAD5SAVE6BSAVE=DELETE6DIR-IP DHCP"MAC TIME NTP0BAUD#DUMP%DIS%CLS"VER"HELP"HALT"POKE)NEW"CLR"END"STOP"CONT"RETURN"PRINT"LET"RUN"LIST"GOTO"GOSUB"IF"FOR"NEXT"REM"INPUT"GET"DIM"HIMEM"AUTO"RENUMBER"DATA"READ"RESTORE"DEF"ON"DO"LOOP"EXIT"ENDIF"ENDPROC"LOCAL"SLEEP"FOREGROUND"BACKGROUND"CURSOR"RCURSOR"TRAP"RESUME"LISTO"OPM"SOUND"VOL"ENVELOPE"INSTRUMENT"PLAY"TEMPO"SAMPLE"DOPEN"DCLOSE"LINE"SEEK"SPRITE"MOVSPR"SPRCOLOR"SPRDEF"AND"OR"XOR"NOT"DIV"MOD"ABS"SGN"INT"SQR"PEEK"SIN"COS"TAN"ASIN"ACOS"ATAN"LOG"LOG2"LOG10"EXP"RND"PI"TAB"SPC"THEN"ELSE"TO"STEP"WHILE"UNTIL"LEN"ASC"VAL"INSTR"CHR$"STR$"HEX$"LEFT$"MID$"RIGHT$"TIME$"TI"OFF"ER"EL"ERR$"DS"DS$"HTTP$"URL$"USR"RPLAY"RSAMPLE"BGET"EOF"LOF"DIR$"HYPOT"ATAN2"KEY"'
                 .DAT    0
 
 S_HINT          .ASCII_B 'HELP lists the statements'
@@ -942,6 +943,7 @@ HELP            .DAT    H_SYS, H_USR, H_L, H_LOAD, H_TFTP, H_SAVET, H_SAVE, H_TF
                 .DAT    H_BIF, H_ELSE, H_PROC, H_FNL, H_LOCAL, H_SLEEP, H_FG, H_BG, H_CUR, H_CURP, H_RCUR
                 .DAT    H_TRAP, H_RESUME, H_ER, H_DS
                 .DAT    H_DOPEN, H_DCLOSE, H_PRF, H_LINE, H_SEEK, H_BGET, H_DIRS, H_LOF, H_OPM, H_SOUND, H_SOUNDR, H_VOL, H_ENV, H_INSTR, H_PLAY, H_PLAYS, H_TEMPO, H_RPLAY, H_SAMPLE, H_SAMPLEW, H_SAMPLES, H_RSAMPLE
+                .DAT    H_SPRITE, H_SPROFF, H_MOVSPR, H_SPRCOL, H_SPRDEF, H_KEY
                 .DAT    H_P, H_PU, H_PG, 0
 H_SYS           .ASCII_B 'SYS A  call the program at A, such as SYS 0x8000; SYS 0 restarts'
                 .DAT    0
@@ -1080,6 +1082,19 @@ H_SAMPLES
 H_RSAMPLE
                 .ASCII_B 'RSAMPLE             the samples that SAMPLE has left to play'
                 .DAT    0
+H_SPRITE
+                .ASCII_B 'SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N'
+                .DAT    0
+H_SPROFF
+                .ASCII_B 'SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites'
+H_MOVSPR
+                .ASCII_B 'MOVSPR N, X, Y      the top left of sprite N to X, Y, on a grid of 640 by 512'
+H_SPRCOL
+                .ASCII_B 'SPRCOLOR N, I, R, G, B  color I, 1 to 15, of sprite N: R, G, B each 0 to 255'
+                .DAT    0
+H_SPRDEF
+                .ASCII_B 'SPRDEF B, R, A$     row R, 0 to 31, of bitmap B: 32 hex digits, . for 0, clear'
+H_KEY           .ASCII_B 'KEY(N)              -1 while the key with USB HID ID N is held, else 0'
 H_P             .ASCII_B 'CRSR keys, HOME  move the cursor; RETURN takes the line it is in'
                 .DAT    0
 H_PU            .ASCII_B 'CRSR up at the top  scroll back a row; CRSR up and down then move it by a row'

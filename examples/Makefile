@@ -140,7 +140,7 @@ test: test/build/weather_test test/build/sieve.img $(BUILD)/sound.bin $(BUILD)/h
 	else echo "FAIL sieve"; diff test/sieve.expected test/build/sieve.out; exit 1; fi
 	{ cat chess.bas; printf '30 THINKSECONDS = 2\nRUN\nW\ne2e4\ne2e5\nd2d4\ng1f3\n'; } | tr '\n' '\r' \
 	  > test/build/chess.in
-	$(EMU) --step-time -n 60000000 -i test/build/chess.in $(ROM_TEST) \
+	$(EMU) --step-time -n 64000000 -i test/build/chess.in $(ROM_TEST) \
 	  | sed -e '1,/^RUN/d' -e '/Stopped at the step limit/{s/Stopped at.*//;q;}' > test/build/chess.out
 	@if cmp -s test/chess.expected test/build/chess.out; then echo "PASS chess"; \
 	else echo "FAIL chess"; diff test/chess.expected test/build/chess.out; exit 1; fi

@@ -32,6 +32,16 @@
 ; that pend on the FPU's stack to the processor's stack meanwhile, so
 ; that the routine has the FPU's whole stack. A word of 0 at A is the
 ; error No program, with A in V_UADDR for its message.
+;
+; SPRITE, MOVSPR, SPRCOLOR, and SPRDEF (issue #192) write the sprites'
+; words of nice_cpu's DEVICES.md §13 in the block for video: a sprite's
+; position and control word, its palette, and the bitmaps. Bit 8 of the
+; mode word shows the sprites: SPRITE N, ON sets it, and SPRITE OFF
+; clears it. Nothing else of BASIC changes them, so a program that ends
+; or stops leaves its sprites on the screen, and the return to the
+; monitor after SYS hides them, as it writes 0 to the mode word. Each
+; statement first checks that the system has the sprites, as a board
+; without them, the Nexys4DDR, has RAM in the block for video.
 
 TIME_LO         .EQU    0xFFFFFF44      ; the microsecond counter, bits 31..0, which a read snaps
 TIME_HI         .EQU    0xFFFFFF45      ; and bits 63..32 of the snapshot
@@ -46,6 +56,13 @@ SLEEP_STEP      .EQU    10000           ; the microseconds skipped at a time
 T_TI            .EQU    K_FN*K+0x400000  ; TI's token
 T_OFF           .EQU    K_SEP*K+6       ; OFF's, after CURSOR
 V_UADDR         .EQU    0xFFFFED6C      ; the address of USR's No program
+SCR_MODE        .EQU    0xFFFFFF87      ; the mode word: bit 8 shows the sprites
+SPR_SHOW        .EQU    0x100
+SPR_POS         .EQU    0xFFFD0000      ; sprite N's position at 2N,
+SPR_CTL         .EQU    0xFFFD0001      ; its control word at 2N: bit 31 shows it, bits 6..0 its bitmap,
+SPR_PAL         .EQU    0xFFFD1000      ; its palette at 16N,
+SPR_BITMAP      .EQU    0xFFFD4000      ; and bitmap B at 128B, 4 words a row
+SPR_N           .EQU    128             ; the sprites, and the bitmaps
 USR_ARGS        .EQU    4               ; USR's words after A, in R1 to R4
 
 ; TI: the microsecond counter, on the FPU's stack, which primary's p_fn
@@ -335,3 +352,193 @@ usr_msg
 S_NOPRG         .ASCII_B 'No program'
 S_UAT           .ASCII_B ' at '
                 .DAT    0
+
+; spr_check: back when the system has the sprites, else the error No
+; sprites: bit 8 of the mode word is set, or reads back set after a write
+; of it, which is undone (DEVICES.md §13.3). Uses R1 and R2.
+spr_check
+                MOVE    R1, @SCR_MODE
+                AND[M]  R0, R1, SPR_SHOW
+        ?!Z     RET
+                OR      @SCR_MODE, R1, SPR_SHOW
+                MOVE    R2, @SCR_MODE
+                MOVE    @SCR_MODE, R1
+                AND[M]  R0, R2, SPR_SHOW
+        ?!Z     RET
+                MOVE    R1, S_NOSPR
+                JMP     err
+
+; spr_num: R1 a number at R8 of 0 to 127, a sprite's or a bitmap's, else
+; an Illegal quantity. Uses R1-R7 and R9.
+spr_num
+                CALL    eval_word
+                CMP     R1, SPR_N
+        ?!C     JMP     err_quant
+                RET
+
+; SPRITE N, ON [, B]: sprite N shown, with bitmap B, by default N, and
+; the sprites with it; SPRITE N, OFF: sprite N hidden, its bitmap kept;
+; SPRITE OFF: every sprite hidden, and the sprites with them. R10 is 2N,
+; and R11 the control word.
+st_sprite
+                CALL    spr_check
+                CMP     @R8, T_OFF
+        ?Z      JMP     spr_alloff
+                CALL    spr_num
+                DBL     R10, R1
+                MOVE    R11, R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                MOVE    R1, @R8++
+                CMP     R1, T_OFF
+        ?Z      JMP     spr_off
+                AND     R1, R1, 0xFFFFFF00
+                CMP     R1, K_KW*K+I_ON*0x100
+        ?!Z     JMP     err_syntax
+                CMP     @R8, T_COMMA
+        ?!Z     JMP     :+
+                MOVE    R8++, R8
+                CALL    spr_num         ; B
+                MOVE    R11, R1
+:
+                CALL    stmt_end
+                OR      @SPR_CTL[R10], R11, 0x80000000
+                OR      @SCR_MODE, @SCR_MODE, SPR_SHOW
+                RET
+spr_off
+                CALL    stmt_end
+                AND     @SPR_CTL[R10], @SPR_CTL[R10], 0x7F
+                RET
+spr_alloff
+                MOVE    R8++, R8
+                CALL    stmt_end
+                AND     @SCR_MODE, @SCR_MODE, 0xFFFFFEFF
+                MOVE    R1, 2*SPR_N
+:
+                SUB     R1, R1, 2
+                AND     @SPR_CTL[R1], @SPR_CTL[R1], 0x7F
+                TST     R1
+        ?!Z     JMP     :-
+                RET
+
+; MOVSPR N, X, Y: sprite N's top left at (X, Y) of the grid of 640 by
+; 512, each -32768 to 32767. R10 is 2N, and R11 the position word.
+st_movspr
+                CALL    spr_check
+                CALL    spr_num
+                DBL     R10, R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    spr_coord       ; X
+                AND     R11, R1, 0xFFFF
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    spr_coord       ; Y
+                SHL     R1, R1, 16
+                OR      R11, R11, R1
+                CALL    stmt_end
+                MOVE    @SPR_POS[R10], R11
+                RET
+
+; spr_coord: R1 a number at R8 of -32768 to 32767, else an Illegal
+; quantity. Uses R1-R7 and R9.
+spr_coord
+                CALL    eval_word
+                ADD     R2, R1, 0x8000
+                CMP     R2, 0x10000
+        ?!C     JMP     err_quant
+                RET
+
+; SPRCOLOR N, I, R, G, B: color I, 1 to 15, of sprite N's palette, its
+; red, green, and blue each 0 to 255. R10 is the color's word in the
+; palettes, R11 the color, and R12 the parts left.
+st_sprcolor
+                CALL    spr_check
+                CALL    spr_num
+                SHL     R10, R1, 4
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    eval_word       ; I
+                SUB     R2, R1, 1
+                CMP     R2, 15
+        ?!C     JMP     err_quant
+                ADD     R10, R10, R1
+                CLR     R11
+                MOVE    R12, 3
+:
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    eval_word
+                CMP     R1, 256
+        ?!C     JMP     err_quant
+                SHL     R11, R11, 8
+                OR      R11, R11, R1
+                SUB[M]  R12, R12, 1
+        ?!Z     JMP     :-
+                CALL    stmt_end
+                MOVE    @SPR_PAL[R10], R11
+                RET
+
+; SPRDEF B, R, A$: row R, 0 to 31, of bitmap B from the 32 characters of
+; A$, a pixel's color each, from the left: a hex digit, or . for 0,
+; which is transparent. Any other string is an Illegal quantity, and
+; the row is written only when all of it is right. R10 is the row's
+; first word, R11 the characters, and R12 the words to go, which are
+; pushed until the last.
+st_sprdef
+                CALL    spr_check
+                CALL    spr_num         ; B
+                SHL     R10, R1, 7
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    eval_word       ; R
+                CMP     R1, 32
+        ?!C     JMP     err_quant
+                SHL     R1, R1, 2
+                ADD     R10, R10, R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    k_string
+        ?!Z     JMP     err_type
+                MOVE    R11, R1
+                CALL    stmt_end
+                MOVE    R12, 4
+spr_word
+                CLR     R3
+                MOVE    R4, 8
+:
+                MOVE    R2, @R11++
+                CMP     R2, 0x2E        ; .
+        ?Z      CLR     R2
+        ?Z      JMP     :++
+                SUB     R1, R2, 0x30    ; 0
+                CMP     R1, 10
+        ?C      JMP     :+              ; 0 to 9
+                OR      R1, R2, 0x20    ; a to f, in either case
+                SUB     R1, R1, 0x57    ; a, less 10
+                CMP     R1, 10
+        ?C      JMP     err_quant
+                CMP     R1, 16
+        ?!C     JMP     err_quant
+:
+                MOVE    R2, R1
+:
+                SHL     R3, R3, 4
+                OR      R3, R3, R2
+                SUB[M]  R4, R4, 1
+        ?!Z     JMP     :---
+                PUSH    R3
+                SUB[M]  R12, R12, 1
+        ?!Z     JMP     spr_word
+                TST     @R11            ; 32 characters, no more
+        ?!Z     JMP     err_quant
+                MOVE    R12, 4
+:
+                SUB     R12, R12, 1
+                ADD     R1, R10, R12
+                POP     @SPR_BITMAP[R1]
+                TST     R12
+        ?!Z     JMP     :-
+                RET
+
+S_NOSPR         .ASCII_B 'No sprites'

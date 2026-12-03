@@ -496,7 +496,7 @@ ERRS
                 .DAT    S_LONG+65536*109, S_NONUM+65536*110, S_CHAR+65536*111
                 .DAT    S_FILE+65536*112, S_NET+65536*113, S_NOPRG+65536*114
                 .DAT    S_NOSND+65536*115, S_NOPCM+65536*116, S_NOWAV+65536*117
-                .DAT    S_PAST+65536*118
+                .DAT    S_PAST+65536*118, S_NOSPR+65536*119
                 .DAT    0
 
 S_NOFILE

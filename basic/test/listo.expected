@@ -132,7 +132,7 @@ READY.
 940 CLS: DUMP 0x2800, 1: DIS 0x2800, 1: S = 0xFFFF0000
 950 PRINT HEX$(PEEK(S)); " "; HEX$(PEEK(S + 9)); " "; HEX$(PEEK(S + 80)); " "; HEX$(PEEK(S + 89)); " "; HEX$(PEEK(S + 126)): END
 960 HELP: RCURSOR C, R: S = 0xFFFF0000 + 80 * R
-970 PRINT HEX$(PEEK(S - 80)); " "; HEX$(PEEK(S - 60)); " "; HEX$(PEEK(S - 2080)); " "; HEX$(PEEK(S - 2147))
+970 PRINT HEX$(PEEK(S - 80)); " "; HEX$(PEEK(S - 60)); " "; HEX$(PEEK(S - 2080)); " "; HEX$(PEEK(S - 2155))
 980 END
 985 CLS: LIST 50: S = 0xFFFF0000
 990 PRINT HEX$(PEEK(S + 10)); " "; HEX$(PEEK(S + 14)); " "; HEX$(PEEK(S + 19)); " "; HEX$(PEEK(S + 28)); " "; HEX$(PEEK(S + 36))
@@ -264,10 +264,16 @@ SAMPLE A, N, R [, M] N words at A at R Hz; M: 0 stereo, 1 16-bit, 2 8-bit mono
 SAMPLE "NAME" [, S]  play the WAV file NAME.WAV of the card, PCM, 8 or 16 bits
 SAMPLE              stop the sample player
 RSAMPLE             the samples that SAMPLE has left to play
+SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
+SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
+MOVSPR N, X, Y      the top left of sprite N to X, Y, on a grid of 640 by 512
+SPRCOLOR N, I, R, G, B  color I, 1 to 15, of sprite N: R, G, B each 0 to 255
+SPRDEF B, R, A$     row R, 0 to 31, of bitmap B: 32 hex digits, . for 0, clear
+KEY(N)              -1 while the key with USB HID ID N is held, else 0
 CRSR keys, HOME     move the cursor; RETURN takes the line it is in
 CRSR up at the top  scroll back a row; CRSR up and down then move it by a row
 PgUp PgDn           scroll back; on the MEGA65 CTRL and MEGA with CRSR up, down
-00099F50 000FFF73 000FFF44 00099F4E
+00099F50 000FFF73 000FFF42 00099F4E
 READY.
 RUN 985
  50 PRINT LEN(A$); HEX$(I); SIN(I); B

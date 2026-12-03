@@ -1127,7 +1127,9 @@ types a line with BASIC's `SOUND`, `ENVELOPE`, `VOL`, `SLEEP`, and
 ended in real time. A last line plays 12000 silent samples with
 `SAMPLE`, more than the player holds, and on the MEGA65 BASIC must feed
 them in real time with no underrun, while the Nexys4DDR must answer
-`No sample player`.
+`No sample player`. A line with `MOVSPR`, `SPRITE`, and `SPRITE OFF`
+(#192) must leave the sprites' words and bit 8 of the mode word as
+they say on the MEGA65, and answer `No sprites` on the Nexys4DDR.
 
 With `ETH=IP`, as in `make hwtest PORT=/dev/ttyUSB1 ETH=192.168.1.65`, and the board's
 Ethernet port on this computer's network, it tests the Ethernet station

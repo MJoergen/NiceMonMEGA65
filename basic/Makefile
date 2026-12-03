@@ -371,6 +371,17 @@ LOAD_TAIL = \rload\r9001 7\003sys 0x8000\rdump 0x9000, 4\rdump 0x1DBFF, 1\rhalt\
 # parameters, LOCAL, READ, and three variables of one name, LIST and RUN,
 # CLR. Last the layout: an array of doubles and one with %, whose data
 # is a word an element.
+# spr: the sprites' statements (issue #192), test/spr.bas typed line by
+# line, each followed by PEEK or DUMP of the words of the block for video
+# that it writes: MOVSPR at the limits of a position, which leaves the
+# mode word, SPRITE N, ON with a bitmap and without, which sets bit 8 of
+# the mode word, SPRITE N, OFF, which keeps the bitmap, SPRCOLOR,
+# SPRDEF with hex digits in both cases and dots, of a string expression
+# too, and SPRITE OFF, which hides all and clears bit 8. Then the
+# errors: numbers past their limits, a missing ON, a missing number, a
+# string of 31, of 33, and with a G, which leave the row as it was, and
+# a number for the string; and LIST and RUN of a program whose END
+# leaves its sprite shown. No sprites cannot happen in niceemu.
 # kw: a keyword where a variable's name goes (issue #164), test/kw.bas
 # typed line by line: the Syntax error that names it, at the start of a
 # statement, in a direct line and in a program, and in FOR, NEXT's
@@ -653,7 +664,7 @@ ecma55: $(ROM_TEST)
 # the card holds that the image did not (fat_tool.py diff, the dates
 # masked) and the order of its sector writes, from a second run with -t
 # (fat_tool.py order).
-test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas test/wav.bas test/wav_card.py test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/trap.bas test/int.bas test/kw.bas test/listo.bas test/usr.bas test/files.in test/files_card.py test/data.in test/data_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img $(MON)/build/fat/full.img
+test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas test/wav.bas test/wav_card.py test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/trap.bas test/int.bas test/kw.bas test/spr.bas test/listo.bas test/usr.bas test/files.in test/files_card.py test/data.in test/data_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img $(MON)/build/fat/full.img
 	@test '$(FOLDER_UC)' = NICE || { echo "make test needs FOLDER=NICE, not $(FOLDER)"; exit 1; }
 	@$(BAS_ROM) check $(BUILD)/basic_image_test.bin > $(BUILD)/header.out
 	@if grep -qx '$(BUILD)/basic_image_test.bin: $(HEADER_TEST)' $(BUILD)/header.out; \
@@ -681,6 +692,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas t
 	@tr '\n' '\r' < test/proc.bas > $(BUILD)/proc.txt
 	@tr '\n' '\r' < test/int.bas > $(BUILD)/int.txt
 	@tr '\n' '\r' < test/kw.bas > $(BUILD)/kw.txt
+	@tr '\n' '\r' < test/spr.bas > $(BUILD)/spr.txt
 	@{ tr '\n' '\r' < test/listo.bas; printf 'HALT\r'; } > $(BUILD)/listo.txt
 	@{ tr '\n' '\r' < test/usr.bas; printf 'HALT\r'; } > $(BUILD)/usr.txt
 	@{ tr '\n' '\r' < test/mach.bas; printf '$(MACH_TAIL)'; } > $(BUILD)/mach.txt
@@ -701,13 +713,13 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas t
 	@{ printf '$(LOAD_HEAD)'; head -n 3 $(MON)/build/hello.bin | awk '{ printf "%s\r\n", $$0 }'; \
 	  tail -n +4 $(MON)/build/hello.bin; printf '$(LOAD_TAIL)'; } > $(BUILD)/load.txt
 	@fail=0; \
-	for t in cmds basic expr funcs prog keys edit long redo lines arr str struct proc mach snd inst play sample wav snd_none trap int kw listo usr load load_emu load_64k time files data; do \
+	for t in cmds basic expr funcs prog keys edit long redo lines arr str struct proc mach snd inst play sample wav snd_none trap int kw spr listo usr load load_emu load_64k time files data; do \
 	  opts=; sd=; base0=; \
 	  steps=$(MAX_STEPS); case $$t in \
 	    cmds) prog=; dump='$(DUMP_cmds)';; \
 	    basic) prog=; dump='$(DUMP_basic)';; \
 	    expr) prog=; dump='$(DUMP_expr)';; \
-	    funcs|prog|keys|edit|long|lines|arr|struct|proc|trap|int|kw|listo) prog=; dump=;; \
+	    funcs|prog|keys|edit|long|lines|arr|struct|proc|trap|int|kw|spr|listo) prog=; dump=;; \
 	    str|mach) prog=; dump=; opts=--step-time;; \
 	    sample) prog=; dump=; opts="--step-time --pcm-wav $(BUILD)/$$t.wav";; \
 	    wav) prog=; dump=; base0=$(MON)/build/fat/super.img; opts="--step-time --pcm-wav $(BUILD)/$$t.wav";; \

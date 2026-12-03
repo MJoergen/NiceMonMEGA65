@@ -618,7 +618,7 @@ and from 100 on for the others:
 | 23 | `String too long` | 116 | `No sample player` |
 | 25 | `Formula too complex` | 117 | `Bad WAV file` |
 | 26 | `Can't continue` | 118 | `Input past end` |
-| 27 | `Undefined function` | | |
+| 27 | `Undefined function` | 119 | `No sprites` |
 | 31 | `Can't resume` | | |
 
 `Syntax error; HELP lists the statements` is 11 too. 109 to 111 come
@@ -906,6 +906,46 @@ The MEGA65's other keys are in
 [SYSTEM.md](../doc/SYSTEM.md#the-keys-held-down). In `niceemu`, the
 keys of its window are held, and without the window none is. `KEY` is
 a keyword, so it is no name of a variable.
+
+### Sprites
+
+A sprite is a small picture of 32 by 32 pixels that moves over the
+screen, in front of the text, without changing it. There are 128
+sprites, 0 to 127, and 128 bitmaps, the pictures they show, also 0 to
+127. A pixel has one of 15 colors of the sprite's own palette, or is
+clear. Only the MEGA65 has them: on the Nexys4DDR each of these
+statements is the error 119, `No sprites`.
+
+| Statement | What it does |
+|---|---|
+| `SPRITE N, ON [, B]` | Shows sprite `N` with bitmap `B`, by default bitmap `N`. |
+| `SPRITE N, OFF` | Hides sprite `N`. |
+| `SPRITE OFF` | Hides all the sprites. |
+| `MOVSPR N, X, Y` | Puts sprite `N`'s top left corner at `X`, `Y`, on a grid of 640 by 512 over the screen, two of its pixels to one of a sprite. `X` and `Y` are -32768 to 32767, so a sprite can be partly or wholly off the screen. |
+| `SPRCOLOR N, I, R, G, B` | Sets color `I`, 1 to 15, of sprite `N`'s palette, with red, green, and blue each 0 to 255. |
+| `SPRDEF B, R, A$` | Sets row `R`, 0 to 31 from the top, of bitmap `B`, from `A$`: 32 characters, one a pixel from the left, each a hex digit `0` to `F`, the pixel's color, or `.`, which is `0`, clear. |
+
+A number past its limits, or a string of `SPRDEF` that is not 32 such
+characters, is an `Illegal quantity`, and the row stays as it was. A
+sprite with a lower number is in front of one with a higher number.
+This draws a ball, and moves it across the screen:
+
+```
+10 FOR R = 0 TO 7: READ A$: SPRDEF 0, R + 12, A$: NEXT
+20 DATA "............1111111.............", "..........11111111111..........."
+30 DATA ".........1111111111111..........", ".........1111111111111.........."
+40 DATA ".........1111111111111..........", ".........1111111111111.........."
+50 DATA "..........11111111111...........", "............1111111............."
+60 SPRCOLOR 0, 1, 255, 128, 0: SPRITE 0, ON
+70 FOR X = -32 TO 640 STEP 2: MOVSPR 0, X, 240: SLEEP 0.01: NEXT
+80 SPRITE OFF
+```
+
+The sprites stay on the screen after a program ends, stops, or has an
+error, so that it can be looked at, until `SPRITE OFF`. A program that
+`SYS` runs, and its return to BASIC, hide them. The words of the
+sprites are in [SYSTEM.md](../doc/SYSTEM.md#the-sprites), for `POKE`.
+`SPRITE`, `MOVSPR`, `SPRCOLOR`, and `SPRDEF` are keywords.
 
 ## Sound
 
@@ -1346,6 +1386,7 @@ the default. It runs these steps in order:
 | `wav` | The ROM, with `--step-time`, `--pcm-wav`, and `test/wav.bas` typed, on a card with the files of `test/wav_card.py` | WAV files: one that is not there, one that is no WAV file, and ones of a rate below 1000, of floats, of 24 bits, and with no data, each an error; 8-bit mono longer than the FIFO, timed, with no underrun until its end; 8-bit stereo, 16-bit mono in a slot, and 16-bit stereo after another chunk, with `DIR` while it plays; 8-bit mono whose `fmt` chunk has an odd size, and so a pad byte; a file shorter than its data says; `SAMPLE` alone; `SAMPLE`s that replace one another, with no handle left open; an error that `TRAP` takes; and a file that plays on after `END`. |
 | `snd_none` | The ROM alone, with `--no-sound` | The error `No sound` of `OPM`, `SOUND`, `VOL`, and `ENVELOPE`, typed and trapped. |
 | `int` | The ROM alone, with `test/int.bas` typed | The names with `%`: a value cut toward zero, the largest and smallest word, and a value past them; `%` in a function's and a procedure's name; arrays with `%` of one and two dimensions, and their errors; `INPUT`, with a value past a word and a subscript outside, `GET`, `FOR`, `RCURSOR`, `READ`, `LOCAL`, and the parameters into them; `A`, `A%`, and `A$` side by side, `LIST`, and the layout of an array with `%` in memory. |
+| `spr` | The ROM alone, with `test/spr.bas` typed | `MOVSPR`, `SPRITE`, `SPRCOLOR`, `SPRDEF`, and `SPRITE OFF`, each read back from the words of the block for video and the mode word; their errors, which leave the words as they were; and a program whose `END` leaves its sprite shown. |
 | `kw` | The ROM alone, with `test/kw.bas` typed | A keyword where a variable's name goes, named in its `Syntax error`, at the start of a statement, in a direct line and in a program, and in `FOR`, `NEXT`'s list, `READ`, `INPUT`, `DIM`, `GET`, `LET`, `RCURSOR`, a `DEF`'s parameters, and `LOCAL`; a number, a `+`, and an item of `DATA` that does not fit, which name none; and one trapped, as error 11. |
 | `arr` | The ROM alone, with `test/arr.bas` typed | `DIM`, the elements, their errors, `LET`, `INPUT`, and `GET` of an element, `INPUT` of an element outside, `CLR` and an edit with arrays, `HIMEM` read and set, too low and too high, and below the arrays, which its `CLR` frees, the layout of an array in memory, and `LOAD` below and above `HIMEM`, in a line and in a program. |
 | `load` | The ROM, with 128K words of RAM, as on the MEGA65 | `LOAD` with the monitor's `build/hello.bin` pasted: CR LF and LF line ends, tabs, blank lines, skipped lines, a line too long, blanks after a line's 76 characters, a DEL that takes back the key after them, an address given twice, and CTRL-C. Then `SYS 0x8000` runs it. |
@@ -1397,7 +1438,7 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2663 | 1850 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2793 | 1972 |
 | `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1595 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1830 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1353 | 296 |
@@ -1407,8 +1448,8 @@ table, and `make romsize` writes it again.
 | `basic_edit.nasm` | The screen editor | 848 | 0 |
 | `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1152 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 934 | 45 |
-| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, and `RCURSOR` | 321 | 5 |
-| `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 554 | 20 |
+| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `USR`, and the sprites | 534 | 8 |
+| `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 555 | 20 |
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 2064 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `DCLOSE`, `PRINT#`, `LINE INPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 579 | 19 |
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 194 | 5 |
@@ -1416,5 +1457,5 @@ table, and `make romsize` writes it again.
 | `mon.nasm` | The stubs of the entries | 48 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 16917 | 2716 |
+| In all | | 17261 | 2841 |
 <!-- /romsize basic -->

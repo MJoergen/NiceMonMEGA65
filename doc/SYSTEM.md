@@ -364,7 +364,8 @@ is in front of one with a higher number, every sprite is in front of the
 screen, and the debugger's strip and page are in front of the sprites.
 All 128 may share the same rows. A program that changes its sprites
 right after the frame counter changes has the display show no frame
-half changed.
+half changed. BASIC's `SPRITE`, `MOVSPR`, `SPRCOLOR`, and `SPRDEF` write
+these words ([basic/README.md](../basic/README.md#sprites)).
 
 ### The font
 
