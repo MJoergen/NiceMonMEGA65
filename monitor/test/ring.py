@@ -12,13 +12,17 @@ rows fill part of the history and one whose rows go round its ring, and
 with Page Up more times than there are rows back, then the same and
 three Page Downs, then the same and one Page Up more, then the same and
 VER, which shows the screen again. The cursor keys up and down are
-BASIC's screen editor's (issue #118), and move a row of the history only
-when up is at the top row, or while the history is shown (issue #173):
-the monitor runs with DUMP 0x8000, N, HOME, and five ups, which keep the
-cursor shown five rows down the display, then more ups than there are
-rows back, which turn it off, then the same and three downs, then the same and a Page Up,
-then the same and as many downs as rows back, which show the screen
-again, and then the same and a down more, which moves the cursor.
+BASIC's screen editor's, as vim's (issue #187): up at the top line
+scrolls the history back a row, with the cursor on the display's top
+row, and while the history is shown the cursor moves a row, and the
+view scrolls with it. The monitor runs with DUMP 0x8000, N, HOME, and
+five ups, then more ups than there are rows back, which stop at the
+history's first row, then the same and three downs, which move the
+cursor alone, then the same and as many downs as take it to the
+screen's last row, which shows the screen again, then the same and a
+Page Up, with the cursor on the view's last row, or its first when the
+history has fewer rows, and then the same and a Page Down, back to the
+screen, with the cursor where it was.
 niceemu has no display offset, so the rows that a board would show are
 read from the dump of the screen's memory, at the offset the monitor
 set, modulo WORDS. They must be the rows of the console output, which
@@ -41,7 +45,7 @@ SCR_Y = 0xFFFFFF82
 SCR_OFFS = 0xFFFFFF85
 CURSOR_ON = 0x40            # SCR_CTL's bit that shows the cursor
 ROWS, COLS = 32, 80
-PAGE = ROWS - 1             # the rows of a Page Up (monitor.nasm, PAGE)
+PAGE = ROWS - 2             # the rows of a Page Up (basic_edit.nasm, PAGE)
 HIST_SHOWN = 0x400          # SCR_CTL while the history is shown
 PAGE_UP, PAGE_DOWN = b"\x1b[5~", b"\x1b[6~"
 UP, DOWN, HOME = b"\x1b[A", b"\x1b[B", b"\x1b[H"
@@ -71,7 +75,9 @@ def run(emu: str, monitor: str, words: int, keys: bytes,
     out = subprocess.run([emu, "-n", str(STEPS), "-i", path,
                           "-d", f"0x{VARS:X}:12", "-d", f"0x{SCR_CTL:X}:6",
                           "-d", f"0x{SCREEN:X}:{words}", monitor],
-                         capture_output=True, text=True).stdout
+                         capture_output=True).stdout.decode()
+    # Lines end at a LF alone: a CR, as BASIC sends before a line that it
+    # sends again after a move, is no row of the screen
     # niceemu's report of the step limit follows the line being typed,
     # and the registers follow it; the dumps come last
     text, mem, ended = [], {}, False
@@ -164,16 +170,18 @@ def test_rows(emu: str, monitor: str, words: int, tmp: str) -> None:
     most = min(max(0, len(text) - ROWS), hcap)
     ups = base + UP * (most + 5)
     downs = ups + DOWN * 3
-    page = downs + PAGE_UP
-    back = min(most - 3 + PAGE, most)
-    # The keys, the rows back, and the cursor's row on the screen
+    screen = downs + DOWN * (most + ROWS - 4)
+    page = screen + PAGE_UP
+    back = min(PAGE, most)
+    # The keys, the rows back, and the cursor's row on the display
     stages = [("HOME and 5 ups", base + UP * 5, min(5, most), 0),
               (f"HOME and {most + 5} ups", ups, most, 0),
-              ("then 3 downs", downs, most - 3, 0),
-              ("then a Page Up", page, back, 0),
-              (f"then {back} downs", page + DOWN * back, 0, 0),
-              ("then a down more", page + DOWN * (back + 1), 0, 1)]
-    for name, keys, want_back, row in stages:
+              ("then 3 downs", downs, most, 3),
+              (f"then {most + ROWS - 4} downs", screen, 0, ROWS - 1),
+              ("then a Page Up", page, back,
+               ROWS - 1 if back == PAGE else 0),
+              ("then a Page Down", page + PAGE_DOWN, 0, ROWS - 1)]
+    for name, keys, want_back, y in stages:
         text, mem = run(emu, monitor, words, keys, tmp)
         got_back = mem.get(VARS + 9, -1)
         what = f"{words} words, DUMP 0x8000, 0x{count:X}, {name}"
@@ -187,11 +195,9 @@ def test_rows(emu: str, monitor: str, words: int, tmp: str) -> None:
         diff = [f"row {r}: {g!r}, not {w!r}"
                 for r, (g, w) in enumerate(zip(got, want)) if g != w]
         check(f"{what}: the rows shown", not diff, "; ".join(diff[:3]))
-        # The cursor's row is got_back rows down the display
-        y = row + got_back
         cursor = bool(mem[SCR_CTL] & CURSOR_ON)
-        check(f"{what}: the cursor {f'at row {y}' if y < ROWS else 'off'}",
-              cursor == (y < ROWS) and (not cursor or mem[SCR_Y] == y),
+        check(f"{what}: the cursor at row {y} of the display",
+              cursor and mem[SCR_Y] == y,
               f"SCR_CTL {mem[SCR_CTL]:08X}, SCR_Y {mem[SCR_Y]}")
 
 

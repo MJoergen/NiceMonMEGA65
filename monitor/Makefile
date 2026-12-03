@@ -199,7 +199,9 @@ LINKS = sys 0x8000\rdump 0xFFFFF004, 1\rsys 0x8020\rdump 0xFFFFF004, 1\rsys 0x80
 # reset: sys 0, the cold start, which shows the banner again and leaves
 # the RAM from 0x8000 alone, so that sys 0x8000 then runs hello.
 RESET = sys 0\rsys 0x8000\rhalt\r
-# scroll: Page Up and Page Down with no history, which do nothing; dump
+# scroll: Page Up and Page Down with no history, which move the cursor
+# to the screen's first row and its last (issue #187), so that dump goes
+# there, and the line, after the move, again after a CR; dump
 # 0x8000, 0x700, the zeros of the empty RAM, 448 rows, which fill the
 # history of 377 rows and go round its ring; two Page Ups and a Page
 # Down, which turn the ring and show 31 rows back; and ver, which shows

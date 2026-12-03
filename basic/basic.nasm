@@ -92,6 +92,9 @@ V_ESR           .EQU    0xFFFFE841      ; the row where the line's first key cam
 V_ESC           .EQU    0xFFFFE842      ; and its column,
 V_EMOV          .EQU    0xFFFFE843      ; not 0 once a key did more than type at the end of the text,
 V_EKEY          .EQU    0xFFFFE844      ; and not 0 once the line's first key came
+V_EWANT         .EQU    0xFFFFE84D      ; the position in its line that the cursor keys up and down keep, or -1,
+V_ETR           .EQU    0xFFFFE84E      ; the cursor's row of the text while rows back are shown, below 0 in the scrollback,
+V_ETC           .EQU    0xFFFFE84F      ; and its column
 V_ETOK          .EQU    0xFFFFE845      ; not 0 while the line typed is tokenized,
 V_EPOS          .EQU    0xFFFFE846      ; and where in V_LINE its error was, for ed_redo, or 0
 V_AUTO          .EQU    0xFFFFE847      ; AUTO's step, or 0 when it is off, after the line V_LNUM

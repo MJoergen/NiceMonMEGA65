@@ -6,10 +6,31 @@
 ; above, as scr_links has them, up to EDIT_MAX characters. A position in
 ; a logical line is its offset from the line's first row, 80 a row, as
 ; the screen's words of the rows follow each other. Its variables,
-; V_ECOL, V_ESR, V_ESC, V_EMOV, and V_EKEY, are in basic.nasm.
+; V_ECOL, V_ESR, V_ESC, V_EMOV, V_EKEY, V_EWANT, V_ETR, and V_ETC, are
+; in basic.nasm.
 
-PAGE            .EQU    ROWS-1          ; the rows of Page Up and Page Down, as the monitor's
+PAGE            .EQU    ROWS-2          ; the rows of Page Up and Page Down, a page less two
 SCR_LAST        .EQU    SCREEN+SCR_WORDS-80  ; the screen's last row
+SCR_X           .EQU    0xFFFFFF81      ; the cursor's column on the display,
+SCR_Y           .EQU    0xFFFFFF82      ; its row,
+SCR_OFFS        .EQU    0xFFFFFF85      ; and the display offset, in words
+
+; The moves (issue #187). The scrollback and the screen are one text, as
+; vim's buffer, and the rows shown are its window: the screen's rows are
+; the text's rows 0 to ROWS-1, and the scrollback's -1, the newest, and
+; up. R7 is the rows shown back, and the text's row R2 is the display's
+; row R2 + R7. The cursor keys left and right move within the logical
+; line and stop at its ends; up and down move to the logical line above
+; or below, at the position V_EWANT, which a key other than these moves
+; sets back to -1, and the next of them takes from the cursor. While the
+; view shows rows back, R7 not 0, the scrollback keeps no links, so a
+; line is a row, on the screen's rows of the view too, and the cursor is
+; in V_ETR and V_ETC alone: the screen's cursor stays where it was. A key
+; other than the moves, and Page Down to the screen, go back to it; the
+; cursor key down that scrolls the view to the screen puts it on the
+; screen's last row. The display shows the cursor where it is (gl_show),
+; so the monitor's cursor registers are written here while rows back are
+; shown.
 
 ; getline: the line of BASIC at V_LINE, up to EDIT_MAX characters and a
 ; 0, from the screen, with the keys typed ahead first. RETURN takes the
@@ -17,15 +38,14 @@ SCR_LAST        .EQU    SCREEN+SCR_WORDS-80  ; the screen's last row
 ; when it is that line, as after INPUT's prompt, else from its start. A
 ; line of more than EDIT_MAX characters, as LIST may show one, is a Line
 ; too long, err_long, as it is for LOAD, and is not taken shortened.
-; The cursor keys and HOME, ESC [ H, move the cursor, and the cursor key
-; down scrolls at the last row; DEL and BS delete to the left within the
-; line; TAB completes the name of a file of the card (fs_complete) at
-; the end of the line's text or after it; and CTRL-C empties the line, or is a break
-; at INPUT when R1 is not 0. Page Up and Page Down show the scrollback a
-; page back or forward (scr_back), and the cursor key up at the top row
-; and the cursor keys up and down while it is shown a row (issue #173),
-; until another key; an ESC with
-; another sequence, or alone, is dropped. A key typed at the end of the
+; The cursor keys, HOME, ESC [ H, and Page Up and Page Down move the
+; cursor, as vim, through the screen and the scrollback (issue #187,
+; the moves above); DEL and BS delete to the left within the line; TAB
+; completes the name of a file of the card (fs_complete) at the end of
+; the line's text or after it; and CTRL-C empties the line, or is a
+; break at INPUT when R1 is not 0. A key other than the moves shows the
+; screen again, with the cursor where it was in it; an ESC with another
+; sequence, or alone, is dropped. A key typed at the end of the
 ; line's text goes to the line as well, as before; after any other key,
 ; or when the line had text after the cursor at the first key, the line
 ; is sent again at RETURN, and only the screen shows the moves. While it
@@ -42,6 +62,7 @@ getline
                 CLR     R7              ; the rows shown back
                 CLR     @V_EKEY
                 CLR     @V_EMOV
+                MOVE    @V_EWANT, -1    ; no position kept
                 CLR     R1              ; the color, from scr_color
                 CALL    SCR_COLOR
                 MOVE    @V_ECOL, R1
@@ -74,6 +95,7 @@ gl_have
                 PUSH    R1
                 CALL    gl_leave
                 POP     R1
+                MOVE    @V_EWANT, -1
                 CMP     R1, 0x0D
         ?Z      JMP     gl_end
                 CMP     R1, 0x7F
@@ -254,8 +276,8 @@ gl_end
                 RET
 ; An ESC: with [ or O within io.t_esc a sequence, else the byte after it
 ; on its own, or nothing. ESC [ A to D move the cursor, ESC [ H to the
-; top left, and ESC [ 5 ~ and 6 ~ show the scrollback; the bytes of any
-; other sequence, up to its final byte, are dropped.
+; top left, and ESC [ 5 ~ and 6 ~ are Page Up and Page Down; the bytes of
+; any other sequence, up to its final byte, are dropped.
 gl_esc
                 CALL    key_soon
         ?Z      JMP     gl_drop
@@ -286,87 +308,315 @@ gl_esc
                 CMP     R1, 0x7E        ; ~, after 5 or 6
         ?!Z     JMP     gl_drop
                 CMP     R8, 0x35        ; 5
-        ?Z      MOVE    R1, PAGE
-        ?Z      JMP     gl_back
+        ?Z      JMP     gl_pgup
                 CMP     R8, 0x36        ; 6
-        ?Z      MOVE    R1, -PAGE
-        ?Z      JMP     gl_back
+        ?Z      JMP     gl_pgdn
                 JMP     gl_drop
 gl_ss3
                 CALL    key_soon
 gl_drop
                 CALL    gl_leave
+                MOVE    @V_EWANT, -1
                 JMP     gl_key
-; R1 rows back, or -R1 forward
-gl_back
-                CALL    SCR_BACK
-                MOVE    R7, R1
-                JMP     gl_key
-; The cursor keys: up and down a row, the last row scrolled for down,
-; left and right a column, to the row before or after at the ends. Up at
-; the top row shows the scrollback a row back (issue #173), and while it
-; is shown, up and down move it a row back or forward, down to the screen
-; again, with the cursor where it was.
+
+; The cursor key up: the logical line above on the screen, or the row
+; above in the scrollback, which scrolls back a row at the top
 gl_up
+                CALL    gl_want
+                CALL    gl_cur
                 TST     R7
-        ?!Z     JMP     :+              ; shown back: a row further
-                CALL    SCR_GETXY
-                SUB[M]  R2, R2, 1
-        ?!C     JMP     gl_at
+        ?!Z     JMP     :+              ; rows back: a row up
+                CALL    ed_ext
+                SUB     R2, R3, 1       ; the row above the line's first
+                TST     R2
+        ?!N     JMP     gl_line
+                JMP     gl_row          ; the scrollback's newest
 :
-                MOVE    R1, 1           ; at the top: a row back
-                JMP     gl_back
+                SUB     R2, R2, 1
+                JMP     gl_row
+; The cursor key down: the logical line below on the screen, but nothing
+; at its last, or the row below in the scrollback, and from its last row
+; the screen's first line
 gl_down
+                CALL    gl_want
+                CALL    gl_cur
+                TST     R7
+        ?!Z     JMP     :+              ; rows back: a row down
+                CALL    ed_ext
+                ADD     R2, R4, 1       ; the row after the line's last
+                CMP     R2, ROWS
+        ?C      JMP     gl_line
+                JMP     gl_key          ; the screen's last line: nothing
+:
+                ADD     R2, R2, 1
+                JMP     gl_row
+; The cursor key left: a position back in the logical line, but not
+; before its start, or before INPUT's answer (ed_floor), and a column
+; back in the scrollback's row
+gl_left
+                MOVE    @V_EWANT, -1
+                CALL    gl_cur
                 TST     R7
         ?Z      JMP     :+
-                MOVE    R1, -1          ; shown back: a row forward
-                JMP     gl_back
-:
-                CALL    SCR_GETXY
-                ADD     R2, R2, 1
-                CMP     R2, ROWS
-        ?C      JMP     gl_at
-                PUSH    R1
-                CALL    ed_scroll
-                POP     R1
-                MOVE    R2, ROWS-1
-                JMP     gl_at
-gl_right
-                CALL    gl_leave
-                CALL    SCR_GETXY
-                ADD     R1, R1, 1
-                CMP     R1, 80
-        ?C      JMP     gl_at
-                CMP     R2, ROWS-1
-        ?Z      JMP     gl_key          ; at the bottom right
-                CLR     R1
-                ADD     R2, R2, 1
-                JMP     gl_at
-gl_left
-                CALL    gl_leave
-                CALL    SCR_GETXY
                 SUB[M]  R1, R1, 1
-        ?!C     JMP     gl_at
-                SUB[M]  R2, R2, 1
-        ?C      JMP     gl_key          ; at the top left
-                MOVE    R1, 79
-                JMP     gl_at
+        ?C      JMP     gl_key          ; at the row's start
+                JMP     gl_put
+:
+                CALL    ed_ext
+                CALL    ed_floor
+                CMP     R9, R5
+        ?!C     JMP     gl_key          ; at the line's start
+                SUB     R1, R5, 1
+                JMP     gl_pos
+; The cursor key right: a position on in the logical line, up to the end
+; of its text, but within its last row, and likewise in the scrollback's
+; row
+gl_right
+                MOVE    @V_EWANT, -1
+                CALL    gl_cur
+                TST     R7
+        ?Z      JMP     :+
+                PUSH    R1
+                PUSH    R2
+                CALL    gl_word
+                MOVE    R2, 80
+                CALL    gl_col          ; the row's last column for the cursor
+                POP     R2
+                POP     R3
+                CMP     R3, R1
+        ?!C     JMP     gl_key          ; at it
+                ADD     R1, R3, 1
+                JMP     gl_put
+:
+                CALL    ed_ext
+                SUB     R2, R4, R3
+                ADD     R2, R2, 1
+                CALL    ed_x80
+                SUB     R2, R2, 1       ; the line's last position,
+                CMP     R6, R2
+        ?C      MOVE    R2, R6          ; or the end of its text
+                CMP     R5, R2
+        ?!C     JMP     gl_key          ; at it, or past it
+                ADD     R1, R5, 1
+                JMP     gl_pos
+; HOME: the screen's top left
 gl_home
                 CALL    gl_leave
+                MOVE    @V_EWANT, -1
                 CLR     R1
                 CLR     R2
-gl_at
                 CALL    SCR_MOVETO
                 ONE     @V_EMOV
                 JMP     gl_key
+; Page Up: the view PAGE rows back, and the cursor on its last row, or on
+; the scrollback's first row when there are fewer
+gl_pgup
+                CALL    gl_want
+                MOVE    R8, R7
+                MOVE    R1, PAGE
+                CALL    SCR_BACK
+                MOVE    R7, R1
+                SUB     R2, R0, R7      ; the view's first row
+                SUB     R1, R7, R8
+                CMP     R1, PAGE
+        ?Z      ADD     R2, R2, ROWS-1  ; and its last
+                JMP     gl_row
+; Page Down: the view PAGE rows forward, and the cursor on its first row;
+; at the screen, the cursor where it was, and on the screen already, its
+; last row
+gl_pgdn
+                CALL    gl_want
+                TST     R7
+        ?!Z     JMP     :+
+                MOVE    R2, ROWS-1
+                JMP     gl_row
+:
+                MOVE    R1, -PAGE
+                CALL    SCR_BACK
+                MOVE    R7, R1
+                SUB     R2, R0, R7      ; the view's first row
+                TST     R7
+        ?!Z     JMP     gl_row
+                CALL    SCR_GETXY       ; the screen: the cursor where it was
+                MOVE    @SCR_X, R1
+                JMP     gl_key
 
-; gl_leave: the screen again, after the rows shown back. Uses R1-R6.
+; gl_line: the cursor to the logical line of the screen's row R2, at the
+; position V_EWANT in it, or the end of its text when that is less, but
+; within its last row; then gl_pos
+gl_line
+                CLR     R1
+                CALL    SCR_MOVETO
+                CALL    ed_ext
+                MOVE    R1, @V_EWANT
+                CMP     R6, R1
+        ?C      MOVE    R1, R6
+                SUB     R2, R4, R3
+                ADD     R2, R2, 1
+                CALL    ed_x80
+                SUB     R2, R2, 1       ; the line's last position
+                CMP     R2, R1
+        ?C      MOVE    R1, R2
+; gl_pos: the cursor to the position R1 of the logical line from the
+; screen's row R3, the view moved to show it, and gl_put
+gl_pos
+                MOVE    R2, R3
+:
+                CMP     R1, 80
+        ?C      JMP     :+
+                SUB     R1, R1, 80
+                ADD     R2, R2, 1
+                JMP     :-
+:
+                PUSH    R1
+                CALL    gl_view
+                POP     R1
+; gl_put: the cursor to the column R1 of the text's row R2, which the
+; view shows: on the screen with scr_moveto, and while rows back are
+; shown in V_ETR and V_ETC alone; then shown, and gl_key
+gl_put
+                TST     R7
+        ?!Z     JMP     :+
+                CALL    SCR_MOVETO
+                ONE     @V_EMOV
+                JMP     :++
+:
+                MOVE    @V_ETR, R2
+                MOVE    @V_ETC, R1
+:
+                CALL    gl_show
+                JMP     gl_key
+
+; gl_row: the cursor to the text's row R2, a row of its own, at the column
+; of V_EWANT in its row, or the end of the row's text when that is less,
+; and the view moved to show it; nothing, gl_key, above the scrollback's
+; first row
+gl_row
+                CALL    gl_view
+                TST     R1
+        ?!N     JMP     :+
+                CALL    gl_show         ; no such row: the cursor where it
+                JMP     gl_key          ; was, which scr_back moved
+:
+                PUSH    R2
+                CALL    gl_word
+                MOVE    R2, @V_EWANT    ; its column
+:
+                CMP     R2, 80
+        ?C      JMP     :+
+                SUB     R2, R2, 80
+                JMP     :-
+:
+                CALL    gl_col
+                POP     R2
+                JMP     gl_put
+
+; gl_want: V_EWANT, when it is -1, the cursor's position in its logical
+; line, or its column in the scrollback. Uses R1-R6.
+gl_want
+                CMP     @V_EWANT, -1
+        ?!Z     RET
+                TST     R7
+        ?Z      JMP     :+
+                MOVE    @V_EWANT, @V_ETC
+                RET
+:
+                CALL    ed_ext
+                MOVE    @V_EWANT, R5
+                RET
+
+; gl_cur: R1 the cursor's column, and R2 its row of the text: of the
+; screen, or below 0 in the scrollback. Uses R1 and R2.
+gl_cur
+                TST     R7
+        ?Z      JMP     SCR_GETXY
+                MOVE    R1, @V_ETC
+                MOVE    R2, @V_ETR
+                RET
+
+; gl_word: R1 the word of the first column of the text's row R2, which
+; the view shows: of the screen, or of the scrollback, below 0, from the
+; display offset. Uses R2.
+gl_word
+                TST     R2
+        ?N      JMP     :+
+                MOVE    R1, R2
+                JMP     ed_row
+:
+                ADD     R2, R2, R7      ; its row on the display
+                CALL    ed_x80
+                ADD     R1, R2, @SCR_OFFS
+                ADD     R1, R1, SCREEN
+                RET
+
+; gl_col: R1 = the column R2, or the end of the text of the row from the
+; word R1, the column after its last character that is no blank, when
+; that is less, and at most 79. Uses R1-R4.
+gl_col
+                ADD     R3, R1, 80
+:
+                CMP     R3, R1
+        ?Z      JMP     :+
+                SUB     R3, R3, 1
+                AND     R4, @R3, 0xFF
+                CMP     R4, 0x21
+        ?C      JMP     :-              ; a blank, or a control code's
+                ADD     R3, R3, 1
+:
+                SUB     R1, R3, R1
+                CMP     R1, 80
+        ?Z      MOVE    R1, 79
+                CMP     R2, R1
+        ?C      MOVE    R1, R2
+                RET
+
+; gl_view: the view moved so that it shows the text's row R2, as far as
+; the scrollback has rows. R1 = the row's row on the display, below 0
+; when it is above the scrollback's first. Keeps R2, and uses R1 and
+; R3-R6.
+gl_view
+                PUSH    R2
+                ADD     R1, R2, R7      ; its row on the display
+                TST     R1
+        ?N      JMP     gv_back
+                CMP     R1, ROWS
+        ?C      JMP     gv_end          ; shown
+                SUB     R1, R1, ROWS-1  ; below: that many rows forward
+                SUB     R1, R0, R1
+                JMP     gv_go
+gv_back
+                SUB     R1, R0, R1      ; above: that many rows back
+gv_go
+                CALL    SCR_BACK
+                MOVE    R7, R1
+gv_end
+                POP     R2
+                ADD     R1, R2, R7
+                RET
+
+; gl_show: the cursor shown where it is, also in the view of the
+; scrollback, where the monitor shows only the screen's (issue #173).
+; Uses R1 and R2.
+gl_show
+                TST     R7
+        ?Z      RET
+                CALL    gl_cur
+                MOVE    @SCR_X, R1
+                ADD     @SCR_Y, R2, R7
+                OR      @SCR_CTL, @SCR_CTL, 0x40
+                RET
+
+; gl_leave: the screen again, after the rows shown back, with the cursor
+; where it was in it. Uses R1-R6.
 gl_leave
                 TST     R7
         ?Z      RET
                 CLR     R1
                 CLR     R7
-                JMP     SCR_BACK
+                CALL    SCR_BACK
+                CALL    SCR_GETXY       ; its column, which the view moved
+                MOVE    @SCR_X, R1
+                RET
 
 ; ed_redo: the check at entry (issue #118, step 3): after an error of
 ; the tokenizer in the line typed, which stores no line, the line again

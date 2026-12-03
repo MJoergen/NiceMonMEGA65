@@ -1601,6 +1601,27 @@ The Commodore editor of #54, in assembly, in place of the monitor's
   Page Up and Page Down. The cursor key up at the top row scrolls the
   history back a row, and while it is shown, the cursor keys up and
   down move it a row (issue #173).
+- **The keys as vim's** (#187, decided on 2026-12-02 and 2026-12-03).
+  The history and the screen are one text, as vim's buffer, and the
+  rows shown are its window. CRSR← and CRSR→ stay within the logical
+  line, and stop at its start, or at `INPUT`'s answer, and at the end
+  of its text. CRSR↑ and CRSR↓ go to the logical line above or below,
+  at the position that CRSR← and CRSR→ set last, as vim's `curswant`,
+  or at the end of a shorter line's text. CRSR↑ at the top line
+  scrolls the view back a row; CRSR↓ at the screen's last line does
+  nothing. Page Up and Page Down move the view 30 rows, a page less
+  two, with the cursor on its last or its first row, at the column
+  kept. While rows back are shown, the cursor moves a row at a time,
+  on the screen's rows of the view too, as the history keeps no links,
+  and the screen's cursor stays where it was: any other key, RETURN
+  too, and Page Down back to the screen, go back to it, so that
+  Page Up and Page Down do not lose the line being typed. CRSR↓ that
+  scrolls the view back to the screen leaves the cursor on its last
+  row. A row of the history cannot be typed into or entered. The
+  display draws the cursor at its row of the display, so BASIC writes
+  the cursor's registers while rows back are shown, and the monitor
+  and the RTL stay as they were. `niceemu` shows no display offset,
+  so the test `view` dumps the registers at the step limit.
 - A line is checked when it is entered, as far as the tokenizer
   checks it. On an error the line is not stored, and after `READY.`
   it is shown again, with the cursor at the column where the tokenizer
@@ -2038,6 +2059,8 @@ monitor 1757 (measured 2026-12-03). After each release BASIC keeps
 about 1000 words free, so that its fixes do not wait for room.
 #195, the loops of `PLAY`, `RPLAY`'s count, and the four effects, is
 205 words more, of which 104 are the effects' voices, and leaves 4721
+free (measured 2026-12-03).
+#187, the cursor keys as vim's, is 204 words more, and leaves 4517
 free (measured 2026-12-03).
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431

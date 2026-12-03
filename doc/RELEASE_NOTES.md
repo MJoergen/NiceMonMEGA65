@@ -83,6 +83,11 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 **Changes.**
 
+- BASIC's cursor keys move as vim's: CRSR← and CRSR→ stay in the
+  line, CRSR↑ and CRSR↓ go a whole line and keep the column, CRSR↓ at
+  the last line no longer scrolls, and Page Up and Page Down move 30
+  rows with the cursor in the rows shown
+  ([#187](https://github.com/MJoergen/NiceMonMEGA65/issues/187)).
 - BASIC's `PLAY` has `L`, which loops a voice's music until new music
   or `PLAY` alone ends it, `RPLAY(V)` gives the notes and rests a
   voice has still to play, and the instruments 16 to 19 are effects for

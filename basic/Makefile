@@ -276,8 +276,9 @@ KEYS = 10 INPUT A, B: PRINT A + B\rRUN\r1, 2\rRUN\r1\r2\rRUN\r1, 2, 3\rRUN\rx\r1
 # RUN. INPUT takes the answer after its prompt: 21; 13 with a DEL left
 # of the 3; and 5, two DELs, of which the second is at the prompt and
 # does nothing, and 6. A DEL in the middle of PRINT 12345. A line of
-# two rows, entered again from its first row with RETURN. CTRL-C, and
-# the cursor key down at the last row, which scrolls. Before all that,
+# two rows, entered again with RETURN, three lines up: READY., the
+# output's two rows, and the line. CTRL-C, and the cursor key down at
+# the screen's last line, which does nothing (issue #187). Before all that,
 # an X that POKE leaves on the row of the next line, at its column 10,
 # is no part of PRINT 1, which the row after READY. takes blank; nor is
 # one after INPUT's prompt of its answer, nor one after AUTO's number of
@@ -290,7 +291,7 @@ RT = \033[C
 LT = \033[D
 X10 = XXXXXXXXXX
 Y10 = YYYYYYYYYY
-EDIT = cls\rPOKE 0xFFFF00FA, 88\rPRINT 1\rPOKE 0xFFFF0235, 88: INPUT A: PRINT A\r7\rPOKE 0xFFFF0384, 88: AUTO\rREM\r\rLIST\r10 FOR I = 1 TO 80: PRINT "X";: NEXT\rRUN\rDUMP 0xFFFFF004, 1\rNEW\rcls\r10 PRINT "HELLO"\r20 PRINT "WORLD"\rLIST\r$(UP)$(UP)$(UP)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)AB\r\r$(DN)RUN\r$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(Y10)$(Y10)$(Y10)$(Y10)$(Y10)$(Y10)$(Y10)\r$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)LIST\rRUN\rINPUT A: PRINT A * 2\r21\rINPUT B: PRINT B\r13$(LT)\177\rINPUT C: PRINT C\r5\177\1776\rPRINT 12345$(LT)$(LT)\177\rPRINT "$(X10)$(X10)$(X10)$(X10)$(X10)$(X10)$(X10)$(X10)$(X10)"\r$(UP)$(UP)$(UP)$(UP)$(UP)\rjunk\003$(DN)$(DN)$(DN)HALT\r
+EDIT = cls\rPOKE 0xFFFF00FA, 88\rPRINT 1\rPOKE 0xFFFF0235, 88: INPUT A: PRINT A\r7\rPOKE 0xFFFF0384, 88: AUTO\rREM\r\rLIST\r10 FOR I = 1 TO 80: PRINT "X";: NEXT\rRUN\rDUMP 0xFFFFF004, 1\rNEW\rcls\r10 PRINT "HELLO"\r20 PRINT "WORLD"\rLIST\r$(UP)$(UP)$(UP)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)AB\r\r$(DN)RUN\r$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(Y10)$(Y10)$(Y10)$(Y10)$(Y10)$(Y10)$(Y10)\r$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)LIST\rRUN\rINPUT A: PRINT A * 2\r21\rINPUT B: PRINT B\r13$(LT)\177\rINPUT C: PRINT C\r5\177\1776\rPRINT 12345$(LT)$(LT)\177\rPRINT "$(X10)$(X10)$(X10)$(X10)$(X10)$(X10)$(X10)$(X10)$(X10)"\r$(UP)$(UP)$(UP)\rjunk\003$(DN)$(DN)$(DN)HALT\r
 # lines: DELETE of lines, RENUMBER, and AUTO (issue #118, step 4). A
 # program whose GOTO, GOSUB, THEN, and GOTO after : jump forward and
 # back, RENUMBER 100, 5 of it, which RUN shows unchanged; DELETE of a
@@ -305,12 +306,47 @@ LINES = 10 PRINT "A"\r20 GOTO 40\r30 PRINT "C"\r40 GOSUB 60: IF 1 THEN 70\r50 EN
 # 28 times ?1, which LIST writes as PRINT 1, so that line 100 lists with
 # 254 characters and line 1000 with 255. Line 100 takes 255 columns, as
 # LISTO's bit 0 right-aligns its number, and the blank before it does
-# not count. LIST 100, the cursor up to the end of its text, a DEL, and
-# 2 for the last 1: RETURN stores the line, all 254 characters of it. LIST 1000, the cursor up into it, and RETURN:
-# a Line too long, which stores nothing, as the last LIST shows.
+# not count. LIST 100, the cursor up to its start, two lines up, and
+# right to the end of its text, which it stops at, a DEL, and 2 for the
+# last 1: RETURN stores the line, all 254 characters of it. LIST 1000,
+# the cursor up into it, and RETURN: a Line too long, which stores
+# nothing, as the last LIST shows.
 Q28 = ?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1
 RT15 = $(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)
-LONG = cls\r100 $(Q28)\r1000 $(Q28)\rLIST 100\r$(UP)$(UP)$(RT15)\1772\r$(DN)LIST 1000\r$(UP)$(UP)$(UP)\r$(DN)LIST\rHALT\r
+RT60 = $(RT15)$(RT15)$(RT15)$(RT15)
+LONG = cls\r100 $(Q28)\r1000 $(Q28)\rLIST 100\r$(UP)$(UP)$(RT60)$(RT60)$(RT60)$(RT60)$(RT60)\1772\r$(DN)LIST 1000\r$(UP)$(UP)\r$(DN)LIST\rHALT\r
+# move: the cursor keys as vim's (issue #187). CRSR left stops at the
+# line's start, where PRINT goes before 34, and CRSR right at the end of
+# its text, where 6 goes after PRINT 5; at INPUT, left stops at the
+# answer, before its 7. Line 10, 18 times ?1, lists in three rows, 20 is
+# short, and 30 a row: from 30's position 39, up to the end of 20's
+# text, up to 10's position 39, in its first row, down to 20, and up
+# again, where ?2: goes, before the fifth PRINT; RETURN stores it, and
+# the cursor goes down three lines, past 30 and READY. LIST 10, up to
+# its line, right to position 85, in its second row, and up, to
+# the end of LIST 10's text, where - goes: LIST 10-. The cursor key down
+# at the screen's last line does nothing, and RETURN makes the next row.
+A60 = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+Q18 = ?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1:?1
+RT39 = $(RT15)$(RT15)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)
+DN33 = $(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)
+MOVE = cls\r34$(LT)$(LT)$(LT)PRINT \rPRINT 5$(LT)$(LT)$(RT15)6\rINPUT A: PRINT A\r7$(LT)$(LT)$(LT)1\rNEW\r10 $(Q18)\r20 REM SHORT\r30 PRINT "$(A60)"\rLIST\r$(UP)$(UP)$(RT39)$(UP)$(UP)$(DN)$(UP)?2:\r$(DN)$(DN)$(DN)LIST 10\r$(UP)$(UP)$(RT60)$(RT15)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(UP)-\r$(DN33)PRINT 2\rHALT\r
+# view: the scrollback as vim's buffer (issue #187), after 60 rows of
+# PRINT. PRINT 7 typed, Page Up twice, Page Down twice, which goes back
+# to the screen with the cursor where it was, and 8: PRINT 78. PRINT 9,
+# Page Up, up twice, and 1, which goes back: PRINT 91. PRINT 5, Page
+# Up, and RETURN, which goes back too, and takes the line of the screen:
+# 5. PRINT 6, up 40 times, 31 lines of the screen and 9 rows into the
+# scrollback, and down 40 times, back to the screen's last row, where
+# RETURN takes it: 6. Then Page Up 20 times, to the scrollback's first
+# row, at the view's top, up, which does nothing, down twice, and right
+# 9 times, which stops at the end of the row's text, ROW1. The input
+# ends there, and BASIC waits at the step limit: the dump is the
+# cursor's state, shown, with the display offset on, its column, 4, its
+# row on the display, 2, and the display offset of the scrollback's
+# first row.
+VIEW = cls\rFOR I = 1 TO 60: PRINT "ROW"; I: NEXT\rPRINT 7\033[5~\033[5~\033[6~\033[6~8\rPRINT 9\033[5~$(UP)$(UP)1\rPRINT 5\033[5~\rPRINT 6$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(UP)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)$(DN)\r\033[5~\033[5~\033[5~\033[5~\033[5~\033[5~\033[5~\033[5~\033[5~\033[5~\033[5~\033[5~\033[5~\033[5~\033[5~\033[5~\033[5~\033[5~\033[5~\033[5~$(UP)$(DN)$(DN)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)$(RT)
+DUMP_view = -d 0xFFFFFF80:3 -d 0xFFFFFF85:1
 # redo: the check at entry (issue #118, step 3). A line of two rows
 # that the tokenizer refuses at its @ is not stored, and after READY. it
 # is shown again with the cursor at the @, as no key waits: the input
@@ -743,24 +779,27 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	@printf '$(KEYS)' > $(BUILD)/keys.txt
 	@printf '$(EDIT)' > $(BUILD)/edit.txt
 	@printf '$(LONG)' > $(BUILD)/long.txt
+	@printf '$(MOVE)' > $(BUILD)/move.txt
+	@printf '$(VIEW)' > $(BUILD)/view.txt
 	@printf '$(REDO)' > $(BUILD)/redo.txt
 	@printf '$(LINES)' > $(BUILD)/lines.txt
 	@{ printf '$(LOAD_HEAD)'; head -n 3 $(MON)/build/hello.bin | awk '{ printf "%s\r\n", $$0 }'; \
 	  tail -n +4 $(MON)/build/hello.bin; printf '$(LOAD_TAIL)'; } > $(BUILD)/load.txt
 	@fail=0; \
-	for t in cmds basic expr funcs prog keys edit long redo lines arr str struct proc mach frame snd inst play loop sample wav snd_none trap int kw spr char listo usr load load_emu load_64k time files data; do \
+	for t in cmds basic expr funcs prog keys edit long move view redo lines arr str struct proc mach frame snd inst play loop sample wav snd_none trap int kw spr char listo usr load load_emu load_64k time files data; do \
 	  opts=; sd=; base0=; \
 	  steps=$(MAX_STEPS); case $$t in \
 	    cmds) prog=; dump='$(DUMP_cmds)';; \
 	    basic) prog=; dump='$(DUMP_basic)';; \
 	    expr) prog=; dump='$(DUMP_expr)';; \
-	    funcs|prog|keys|edit|long|lines|arr|struct|proc|trap|int|kw|spr|char|listo) prog=; dump=;; \
+	    funcs|prog|keys|edit|long|move|lines|arr|struct|proc|trap|int|kw|spr|char|listo) prog=; dump=;; \
 	    str|mach|frame) prog=; dump=; opts=--step-time;; \
 	    sample) prog=; dump=; opts="--step-time --pcm-wav $(BUILD)/$$t.wav";; \
 	    wav) prog=; dump=; base0=$(MON)/build/fat/super.img; opts="--step-time --pcm-wav $(BUILD)/$$t.wav";; \
 	    snd|inst|play|loop) prog=; dump=; opts="--step-time --wav $(BUILD)/$$t.wav";; \
 	    snd_none) prog=; dump=; opts=--no-sound;; \
 	    redo) prog=; dump='$(DUMP_redo)';; \
+	    view) prog=; dump='$(DUMP_view)';; \
 	    usr) prog=$(BUILD)/usr.bin; dump=;; \
 	    load) prog=$(BUILD)/ram128k.bin; dump='$(DUMP_load)';; \
 	    load_emu) prog=; dump='$(DUMP_load_emu)';; \

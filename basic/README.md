@@ -82,9 +82,13 @@ The line is read from the left, and the first error decides:
 takes nothing after it, but `SYS 1/0` is a `Division by zero`. `0x`
 without digits is no number.
 
-The screen editor works as the C64's. The cursor keys
-move the cursor over the whole screen, and HOME moves it to the top
-left. The cursor key down at the last row scrolls the screen. A key
+The cursor keys move as they do in vim. CRSR← and CRSR→ move within
+the line that the cursor is in, over all its rows, and stop at its
+start and at the end of its text. CRSR↑ and CRSR↓ go to the line above
+or below, a line of several rows in one step. They keep the column
+that CRSR← and CRSR→ set last, and on a shorter line the cursor stops
+at the end of its text. CRSR↓ at the screen's last line does nothing;
+RETURN makes a new row. HOME moves the cursor to the top left. A key
 inserts its character at the cursor, and DEL and backspace delete the
 character before it, and close the gap. RETURN takes the line that the
 cursor is in, wherever the cursor is in it, so a line that `LIST`
@@ -104,7 +108,7 @@ character of a string or of `REM`'s text. So a line of short tokens
 with no blanks, such as `A=1+1+1+1`, is too long from 154 characters.
 When a line grows into a row that holds other text,
 that row and those below it move down. At `INPUT` the answer starts
-after the prompt. There is no INST key and no quote mode.
+after the prompt, and CRSR← stops there. There is no INST key and no quote mode.
 
 RETURN takes what the screen shows, so the row that a line starts on
 must not hold text from before. After `READY.`, after `INPUT`'s
@@ -127,13 +131,19 @@ a move of the cursor, or a RETURN on a line that was on
 the screen already, it gets the whole line again, after a CR, as BASIC
 takes it.
 
-Page Up and Page Down scroll back through the rows that left the top
-of the screen, 31 rows at a time. On the MEGA65 Page Up and Page Down
-are CTRL and MEGA with CRSR↑ and CRSR↓. CRSR↑ at the top row scrolls
-back one row. While the rows are shown, CRSR↑ goes one row
-further back, and CRSR↓ one row forward, up to the screen again, with
-the cursor where it was. Any other key shows the screen again, and goes
-on to the line. The history has 377 rows on
+The rows that left the top of the screen are the history, and the
+cursor keys move through it as vim moves through a file. CRSR↑ at the
+top line scrolls back one row, and the cursor stays on the top row.
+Page Up shows the rows 30 back, a page less two, so the eye keeps its
+place, with the cursor on the bottom row, and Page Down 30 forward,
+with the cursor on the top row. On the MEGA65 Page Up and Page Down
+are CTRL and MEGA with CRSR↑ and CRSR↓. While older rows are shown,
+the cursor moves a row at a time, and stays in the rows shown: the
+view scrolls with it. A row of the history cannot be changed or
+entered. Any key but these moves shows the screen again, with the
+cursor where it was, and goes on to the line, RETURN too. So does
+Page Down back to the screen. Page Down on the screen moves the cursor
+to its last row. The history has 377 rows on
 the MEGA65 and 70 on the Nexys4DDR. `CLS` leaves it, as `clear` in a
 terminal does, and the cold start empties it. `niceemu` has no display
 offset, so there the history is kept but not shown.
@@ -1450,8 +1460,10 @@ the default. It runs these steps in order:
 | `expr` | The ROM alone | The numbers: the operators and their order, the word operators, the comparisons, the functions, the constants, `PRINT`'s format and its items, the variables, `LET`, the colons, the errors, the depth of an expression, `PEEK` and `POKE`, a statement with expressions, a `LOAD` that writes no word, a broken table of variables, and `Out of memory`. |
 | `funcs` | The ROM alone | The functions: their values, in either case, `PI`, the order of `^` and the signs, `RND`'s range and its numbers again after a negative argument, names that start with a function's, `LIST` of each function and of the keywords after them, and the errors of an argument a function does not take, `LOG(0)`, an overflow, and a function without its parentheses. |
 | `prog` | The ROM alone, with `test/prog.bas` typed | The lines: their entry, edits, and deletion, the numbers at the limits, `LIST` and its blanks, `RUN`, `NEW`, the variables an edit keeps, the tokens in memory, `FOR` with steps, nested, and once, `GOSUB` in loops, `IF` with `ELSE`, nested, `STOP`, `END`, `CONT`, and the errors in a program, with its line's number. |
-| `edit` | The ROM alone | The screen editor: a character that `POKE` left on the row of the next line, after `READY.`, `INPUT`'s prompt, and `AUTO`'s number, which is no part of the line; `READY.` after a program whose output filled a row, which is a line of its own; a listed line changed and entered again, a line that grows into the row below, `INPUT`'s answer after its prompt, DEL in the middle and at the prompt, a line of two rows entered from its first row, CTRL-C, and the cursor key down at the last row. The screen at the end is compared too. |
+| `edit` | The ROM alone | The screen editor: a character that `POKE` left on the row of the next line, after `READY.`, `INPUT`'s prompt, and `AUTO`'s number, which is no part of the line; `READY.` after a program whose output filled a row, which is a line of its own; a listed line changed and entered again, a line that grows into the row below, `INPUT`'s answer after its prompt, DEL in the middle and at the prompt, a line of two rows entered from three lines below, CTRL-C, and the cursor key down at the last line, which does nothing. The screen at the end is compared too. |
 | `long` | The ROM alone | The editor's limit: a listed line of 254 characters, right-aligned in 255 columns, changed at its last character and entered again, and one of 255, which is `Line too long` and stays as it was. |
+| `move` | The ROM alone | The cursor keys as vim's: CRSR← at a line's start and after `INPUT`'s prompt, CRSR→ at the end of a line's text, CRSR↑ and CRSR↓ over a line of three rows and a short line with the column kept, CRSR↑ from a line's second row, and CRSR↓ at the screen's last line. |
+| `view` | The ROM alone | The history as vim's buffer: Page Up and Page Down back to the screen, a key and RETURN after Page Up, which go back to the cursor's place, CRSR↑ from the screen into the history and CRSR↓ back, and Page Up to the history's first row, where CRSR↑ does nothing. It ends at the step limit, with the cursor's registers and the display offset dumped. |
 | `listo` | The ROM alone, with `test/listo.bas` typed | `LISTO` 0 to 3 and its errors; the indent of `FOR`, `NEXT J, I`, `DO`, `LOOP`, block `IF`s with `ELSE`, `DEF PROC`, `ENDPROC`, and a `FN` over lines with its `=`, from the start and from a line in the middle; a `FOR` with two `NEXT`s; and the colors of `LIST`, `DUMP`, `DIS`, and `HELP`, read back from the screen's words, with `LEN`, `HEX$`, and `SIN` as keywords, not names, with a background of a syntax color, and with the colors off; and an answer of `INPUT` that keeps the blanks after its number. |
 | `lines` | The ROM alone | `DELETE` of a range, a line, and up to a line, `RENUMBER` with the jumps forward and back, a target that is no line, the overflow and a step of 0, and `AUTO`, ended by a number alone and by CTRL-C. |
 | `redo` | The ROM alone | The check at entry: a line of two rows that the tokenizer refuses is shown again after `READY.`, with the cursor at the error, as the input ends there and no key waits; it runs until the step limit. |
@@ -1530,7 +1542,7 @@ table, and `make romsize` writes it again.
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, and `URL$` | 1623 | 222 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 210 | 44 |
 | `basic_dis.nasm` | The disassembler of `DIS` | 721 | 78 |
-| `basic_edit.nasm` | The screen editor | 848 | 0 |
+| `basic_edit.nasm` | The screen editor | 1052 | 0 |
 | `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1152 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 973 | 45 |
 | `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 652 | 8 |
@@ -1542,5 +1554,5 @@ table, and `make romsize` writes it again.
 | `mon.nasm` | The stubs of the entries | 48 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 17807 | 2925 |
+| In all | | 18011 | 2925 |
 <!-- /romsize basic -->

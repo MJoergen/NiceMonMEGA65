@@ -2763,6 +2763,28 @@ def test_basic_char(link: Link) -> None:
           rows[:1] == ["CHAR 72 87 0000FFF0"], repr(said))
 
 
+# Lines typed with the cursor keys of a terminal (#187), the line that
+# BASIC sends again after the moves, and what it prints: CRSR left stops
+# at the line's start, and CRSR right at the end of its text
+LEFT, RIGHT = b"\x1b[D", b"\x1b[C"
+MOVE_LINES = [(b"34" + LEFT * 3 + b"PRINT \r", b"\rPRINT 34", "34"),
+              (b"PRINT 5" + LEFT * 2 + RIGHT * 15 + b"6\r", b"\rPRINT 56", "56")]
+
+
+def test_basic_move(link: Link) -> None:
+    """BASIC's cursor keys as vim's (#187), with BASIC at READY.: each of
+    MOVE_LINES typed over the UART, after which BASIC sends the line it
+    takes again, after a CR, and prints its number."""
+    for keys, line, want in MOVE_LINES:
+        link.send_console(keys)
+        got = console_until(link, lambda t: READY in t.partition(line)[2],
+                            5.0)
+        said = got.partition(line)[2].decode("latin-1")
+        rows = [r for r in said.split("\r\n") if r]
+        check(f"BASIC's cursor keys stop at the line's ends: {want}",
+              rows[:1] == [want], repr(got[-80:]))
+
+
 # A program whose handler counts the frames for 30 frames of FRAME, and
 # then for a SLEEP of 0.5 seconds, each with its time in 10 ms (#193)
 FRAME_PROGRAM = [
@@ -3799,6 +3821,7 @@ def main() -> None:
                 test_basic_frame(link)
                 test_basic_char(link)
                 test_basic_loop(link)
+                test_basic_move(link)
             finally:
                 link.close()
             serial = ["--port", args.port, "--baud", str(args.baud)]
