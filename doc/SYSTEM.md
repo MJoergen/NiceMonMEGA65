@@ -38,6 +38,7 @@ effect and does not write ([DEBUG.md §3](https://github.com/MJoergen/nice_cpu/b
 | `0x00000000`–`0xFFFFFFFF` | RAM, wherever nothing below is: 128K words on the MEGA65 and 64K on the Nexys4DDR, repeated through the address space (see [Stack, heap, and variables](#stack-heap-and-variables)). `0xFFFFFF9E` reads the number of words. |
 | `0x00000000`–`0x00007FFF` | The ROM, 32K words, in a bitstream built with one, in front of the RAM and repeating with it. The core boots from it at reset, instead of waiting held for a host. A write to it also writes the RAM under it, which a read sees once the ROM is hidden. Its lower part, `0x0000`–`0x27FF`, the monitor's, takes no write itself. Its upper part, `0x2800`–`0x7FFF`, BASIC's, takes the link's writes, and the core's until the core first writes to the lower part, which locks it until the FPGA is configured again; then the core's are dropped ([BASIC_ROM.md](BASIC_ROM.md#the-rom)). On the Nexys4DDR, whose block RAMs are too few for a ROM that takes writes, the upper part drops them too. A reset, a start, or a clear does not open the lock, and a clear does not touch the ROM. Bit 3 of the control register hides it, and the RAM under it keeps its words meanwhile ([DEBUG_LINK.md](DEBUG_LINK.md#the-control-register)). A program hides BASIC's part, or the whole ROM, with `0xFFFFFF9D` ([PROGRAMMING.md](PROGRAMMING.md#hiding-the-rom)). [PROGRAMMING.md](PROGRAMMING.md#programs-in-the-rom) has what a program in the ROM must do. |
 | `0x10000000`–`0x5FFFFFFF` | The byte windows of [nice_cpu's DEVICES.md §9](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#9-byte-windows): a word, a byte, or a halfword of the RAM, or of the ROM while it is shown, at a byte address, for the core's data accesses and the link (see [The byte windows](#the-byte-windows)). |
+| `0xFFFC0000`–`0xFFFC00FF` | The block for input of [nice_cpu's DEVICES.md §14](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#14-keys-held-down), on every board: the keys held down at `0xFFFC0000`–`07`, and their signature, `0x4B455953`, at `0xFFFC0008`. The other words read 0. The block takes no write, not even the link's (see [The keys held down](#the-keys-held-down)). |
 | `0xFFFD0000`–`0xFFFD7FFF` | The block for video of [nice_cpu's DEVICES.md §1.12 and §13](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#112-bitmap-mode), on the MEGA65: the sprites' positions and control words at `0xFFFD0000`–`00FF`, their palettes at `0xFFFD1000`–`17FF`, the palette of the bitmap mode at `0xFFFD2000`–`20FF`, and the sprites' bitmaps at `0xFFFD4000`–`7FFF`. Each word keeps the bits that DEVICES.md says, and the reserved words between them read 0 and take no write. The block is 0 at power-up and after a clear (see [The bitmap mode](#the-bitmap-mode) and [The sprites](#the-sprites)). On the Nexys4DDR the block is RAM. |
 | `0xFFFE0000`–`0xFFFE1FFF` | The font RAM of [nice_cpu's DEVICES.md §1.8](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#18-font): 256 glyphs of 32 rows, one word a row, read and written, with bits 31..16 reading 0. It is 0 at power-up and after a clear, and a start keeps it (see [The font](#the-font)). |
 | `0xFFFE2000`–`0xFFFE3FFF` | The character ROM: Spleen, in the layout of the font RAM. A write is dropped. |
@@ -455,6 +456,43 @@ LED is green while the core runs, like the user LED.
 The bytes of a key wait until the core's input has room for them, and
 the keyboard is not scanned meanwhile, so a key that is pressed and
 released while they wait is lost. A key held down until then is not.
+
+### The keys held down
+
+The keys also show which of them are held down, for a game that must
+know how long a key is held, or which keys are held at once. A program
+reads them at `0xFFFC0000`–`07`, a bit for each key: bit n mod 32 of the
+word at `0xFFFC0000 + n / 32` is set while key n is held. A key's number
+is its USB HID usage ID, the number that a USB keyboard sends for it,
+such as 0x04 for `A` and 0x50 for Left. The signature at `0xFFFC0008`
+reads `0x4B455953`, "KEYS", so a program knows that the keys are there
+([nice_cpu's DEVICES.md §14](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#14-keys-held-down)).
+BASIC's `KEY(N)` reads them ([basic/README.md](../basic/README.md)).
+
+The bits follow the keys within a millisecond, also while the program
+does not read its input, and also for the keys that type nothing, such
+as SHIFT, CTRL, and F13. While the on-board debugger has the focus, all
+of them read 0. On the MEGA65, a key gives the ID of the PC key with the
+same legend, or else of the PC key in its place:
+
+| MEGA65 key | ID |
+|---|---|
+| `A` to `Z`, `1` to `9`, `0` | 0x04 to 0x1D, 0x1E to 0x26, 0x27 |
+| RETURN, ESC, INST/DEL, TAB, SPACE | 0x28, 0x29, 0x2A, 0x2B, 0x2C |
+| CRSR→, CRSR←, CRSR↓, CRSR↑ | 0x4F, 0x50, 0x51, 0x52 |
+| `-`, `=`, `@`, ↑, £, `;`, `:`, ←, `,`, `.`, `/` | 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38 |
+| `+`, `*` | 0x57, 0x55, the keypad's |
+| F1, F3, F5, F7, F9, F11, F13 | 0x3A, 0x3C, 0x3E, 0x40, 0x42, 0x44, 0x68 |
+| CAPS LOCK, while it is locked | 0x39 |
+| RUN/STOP, NO SCROLL, CLR/HOME, HELP | 0x48 (Pause), 0x47 (Scroll Lock), 0x4A (Home), 0x75 |
+| CTRL, left SHIFT, ALT, MEGA, right SHIFT | 0xE0, 0xE1, 0xE2, 0xE3, 0xE5 |
+
+Each key sets its own bit alone: CRSR← is 0x50, not SHIFT with CRSR→.
+RESTORE has no bit. The Nexys4DDR's PS/2 keyboard gives the ID of each
+key of a PC keyboard, the keypad's and the right modifiers' too.
+
+A keyboard may not show every set of keys held at once: a matrix may
+show a key that is not held, and a PS/2 keyboard has limits of its own.
 
 ## The Nexys4DDR's devices
 

@@ -264,7 +264,9 @@ The testbenches are these:
   the keyboard, CLR/HOME and MEGA, with CTRL and without, with the
   cursor keys among the keys,
   and the debugger's MEGA+HELP detector, which pulses once while the
-  keys are held.
+  keys are held. It checks the keys held down by their HID IDs
+  (`src/kbd_m65_keys.vhd`): one key alone, three at once, CRSR← and
+  CRSR↑ as Left and Up alone, and a release that clears its bit alone.
 - `sim/tb_ps2.vhd` tests the PS/2 receiver and its ASCII, with a model of a
   PS/2 keyboard, `sim/ps2_kbd_model.vhd`, and checks that bad and broken
   frames are dropped, and
@@ -277,7 +279,10 @@ The testbenches are these:
   that does not answer gets three tries a change, and that the commands wait
   until no keys have come for 100 ms. It also tests the
   debugger's Scroll Lock detector: one pulse for a held key, and none in
-  Ctrl+Break.
+  Ctrl+Break. It checks the keys held down by their HID IDs
+  (`src/kbd_ps2_keys.vhd`): a key and its repeat, a key of E0 and its
+  release, the keypad's key with the same code, and the keyboard's AA,
+  which clears them.
 - `sim/tb_ps2_nicemon.vhd` types on that model into the system, wired as
   the Nexys4DDR wires it. Keys typed while the core is held in reset are
   dropped, `sim/fifo.nasm` echoes the keys typed, and `sim/switch.nasm`,
@@ -531,7 +536,10 @@ It also checks the error answers while the core runs, the `o` notice
 when the FIFO overflows, and that the link reads the console and the
 read counter as 0 and does not write them. Between the programs, the
 testbench writes and reads the board's registers, and checks that a
-clear of the memory and a start keep them. Then it types on the keyboard
+clear of the memory and a start keep them. It reads the keys held down
+that it gives the system, the signature `KEYS`, and the block's other
+words as 0, and checks that the block drops a write and leaves the RAM
+under it. Then it types on the keyboard
 input, which is dropped while the core is held in reset, and input for
 `sim/fifo.nasm` while it runs, and after a break on the UART, which ends
 the line's input and not the keyboard's. Then it drives the link over
@@ -1003,7 +1011,7 @@ bitstream has one. Then it hides the ROM and uses the link:
   128K words on the MEGA65 and 64K on the Nexys4DDR, and the top word of
   the RAM, sets each baud rate at `0xFFFFFF9F` and reads the link back
   at it, and returns to `--baud`, reads back what `sim/emu.nasm` leaves after its
-  halt, with the instruction and event counters as `niceemu` counts them, and checks that the cycle counter stops at the halt, that the frame counter at `0xFFFFFF10` counts about 60 a second and drops a write, and that `0xFFFFFF11` is memory, as in niceemu.
+  halt, with the instruction and event counters as `niceemu` counts them, and checks that the cycle counter stops at the halt, that the frame counter at `0xFFFFFF10` counts about 60 a second and drops a write, and that `0xFFFFFF11` is memory, as in niceemu. It checks that the block for input at `0xFFFC0000` holds no key, as no one types at the board meanwhile, has the signature `KEYS` at `0xFFFC0008`, reads 0 in its reserved words, and drops a write.
   It sets the clock of the time of day to the host's time, and checks
   that it is set, and counts as the host's clock does over a start,
   which keeps it.

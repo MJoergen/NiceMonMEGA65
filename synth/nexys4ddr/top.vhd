@@ -151,6 +151,7 @@ architecture synthesis of top is
    signal kbd_ready  : std_logic;
    signal kbd_data   : std_logic_vector(7 downto 0);
    signal dbg_toggle : std_logic;
+   signal kbd_keys   : std_logic_vector(255 downto 0);
 
    signal vga_clk   : std_logic;
    signal vga_hs    : std_logic;
@@ -312,6 +313,16 @@ begin
       ); -- i_kbd_ps2_toggle
 
 
+   i_kbd_ps2_keys : entity work.kbd_ps2_keys
+      port map (
+         clk_i        => clk,
+         rst_i        => rst,
+         code_valid_i => ps2_valid,
+         code_i       => ps2_code,
+         keys_o       => kbd_keys
+      ); -- i_kbd_ps2_keys
+
+
    i_system : entity work.system
       generic map (
          G_CLOCK_HZ      => C_CLOCK_HZ,
@@ -338,6 +349,7 @@ begin
          kbd_data_i   => kbd_data,
          running_o    => running,
          dbg_toggle_i => dbg_toggle,
+         kbd_keys_i   => kbd_keys,
          brd_led_o    => brd_led,
          brd_rgb0_o   => brd_rgb0,
          brd_rgb1_o   => brd_rgb1,

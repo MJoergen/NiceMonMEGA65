@@ -184,6 +184,7 @@ architecture synthesis of mega65 is
    signal kbd_ready  : std_logic;
    signal kbd_data   : std_logic_vector(7 downto 0);
    signal kbd_toggle : std_logic;
+   signal kbd_keys   : std_logic_vector(255 downto 0);
    signal drive_rgb  : std_logic_vector(23 downto 0);
 
    signal led_reg : std_logic := '0';
@@ -294,6 +295,14 @@ begin
          toggle_o => kbd_toggle
       ); -- i_kbd_m65_toggle
 
+   i_kbd_m65_keys : entity work.kbd_m65_keys
+      port map (
+         clk_i    => clk,
+         rst_i    => rst,
+         matrix_i => kbd_matrix,
+         keys_o   => kbd_keys
+      ); -- i_kbd_m65_keys
+
 
    i_video_clk : entity work.video_clk
       port map (
@@ -328,6 +337,7 @@ begin
          kbd_data_i   => kbd_data,
          running_o    => running,
          dbg_toggle_i => kbd_toggle,
+         kbd_keys_i   => kbd_keys,
          eth_clk_i    => eth_clk,
          eth_rst_i    => eth_rst,
          eth_rxd_i    => eth_rxd_i,

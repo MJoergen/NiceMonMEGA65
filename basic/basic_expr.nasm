@@ -25,7 +25,8 @@
 ;   K_FN     a function: its FPU command, 0 for PEEK, 0x800000 for RND,
 ;            0x400000 for TI, 0x400001 for RSAMPLE, 0x200000 to 0x200002 for ER, EL, and DS, and
 ;            CONST 3 for PI; TI, RSAMPLE, ER, EL, DS, and PI take no argument,
-;            and with FN_TWO, HYPOT and ATAN2 take two, Y and X (issue #197)
+;            and with FN_TWO, HYPOT and ATAN2 take two, Y and X (issue #197);
+;            0x10000 for KEY (issue #191), which takes one, as PEEK
 ;   K_NOT    NOT, with its FPU command
 ;   K_KW     a statement: its index in KEYWORDS in bits 15..8, and the
 ;            byte after its keyword, its program of ops, in bits 7..0
@@ -184,6 +185,7 @@ PREC_SIGN       .EQU    8               ; the signs take what binds more than * 
 T_POW           .EQU    K_OP*K+9*P+0x4E  ; POW, which binds more than the signs
 T_RND           .EQU    K_FN*K+0x800000
 T_PI            .EQU    K_FN*K+FPU_PI
+T_KEY           .EQU    K_FN*K+0x10000
 FN_TWO          .EQU    0x100000        ; a function of two arguments
 T_TAB           .EQU    K_PRT*K
 T_SPC           .EQU    K_PRT*K+1
@@ -211,7 +213,7 @@ KW_TOK
                 .DAT    T_TI, T_OFF, T_ER, T_EL, T_ERRS, T_DS, T_DSS, K_SFN*K+9, K_SFN*K+10
                 .DAT    K_SNUM*K+4, K_SNUM*K+5, T_RSAMPLE
                 .DAT    K_SNUM*K+6, K_SNUM*K+7, K_SNUM*K+8, T_DIRS
-                .DAT    K_FN*K+FN_TWO+0x4F, K_FN*K+FN_TWO+0x46
+                .DAT    K_FN*K+FN_TWO+0x4F, K_FN*K+FN_TWO+0x46, T_KEY
 KW_TOK_END
 
 ; The characters of one-character tokens, each with its token
@@ -1008,11 +1010,30 @@ p_fn
                 POP     R1
                 CMP     R1, T_RND
         ?Z      JMP     rnd
+                CMP     R1, T_KEY
+        ?Z      JMP     p_key
                 AND[M]  R1, R1, 0xFFFF
         ?!Z     MOVE    @FPU_CMD, R1
         ?!Z     RET
                 CALL    x_word          ; PEEK
                 MOVE    @FPU_X_W, @R1
+                RET
+
+; p_key: KEY(N), with N on the FPU's stack: -1 while the key with the HID
+; ID N is held, bit N mod 32 of the word at KEYS + N / 32 (DEVICES.md
+; §14), and else 0. N from 0 to 255; a system without the keys reads 0.
+KEYS            .EQU    0xFFFC0000
+p_key
+                CALL    x_word
+                AND[M]  R0, R1, 0xFFFFFF00
+        ?!Z     JMP     err_quant
+                SHR     R2, R1, 5
+                ADD     R2, R2, KEYS
+                AND     R1, R1, 31
+                SHR     R2, @R2, R1
+                AND     R2, R2, 1
+                CLR     R1
+                SUB     @FPU_X_W, R1, R2
                 RET
 
 ; p_two: HYPOT(Y, X) and ATAN2(Y, X), with the token on the stack: Y

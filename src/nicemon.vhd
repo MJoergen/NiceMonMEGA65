@@ -82,6 +82,15 @@
 --                          ROM that the address aliases. A read through
 --                          windows 2 to 5 takes a cycle more than one of
 --                          the memory, as one of the fonts does.
+--   0xFFFC0000-0xFFFC00FF  The block for input of DEVICES.md §14 (issue
+--                          #191): the keys held down at 0xFFFC0000-07,
+--                          kbd_keys_i, bit n mod 32 of word n / 32 for the
+--                          key with the HID ID n, and the signature
+--                          0x4B455953, "KEYS", at 0xFFFC0008. The other
+--                          words read 0. The block takes no write, also
+--                          none of the link's. An instruction fetch in
+--                          the block reads the memory that the address
+--                          aliases.
 --   0xFFFD0000-0xFFFD7FFF  With G_BITMAP, the block for video of DEVICES.md
 --                          §1.12 and §13, whose memories are the display's
 --                          (vid_*_o, in src/video/vid_mem.vhd): the palette
@@ -490,6 +499,9 @@ entity nicemon is
       kbd_valid_i       : in  std_logic := '0';
       kbd_ready_o       : out std_logic;
       kbd_data_i        : in  std_logic_vector(7 downto 0) := X"00";
+      -- The keys held down, bit n for the key with the HID ID n, read at
+      -- 0xFFFC0000-07
+      kbd_keys_i        : in  std_logic_vector(255 downto 0) := (others => '0');
       -- '1' while the core runs: not held, halted, or paused
       running_o         : out std_logic;
       -- The core's pause and halt, 0 while it is held, for the on-board
@@ -627,6 +639,10 @@ architecture synthesis of nicemon is
    -- The block for video, 0xFFFD0000-7FFF, and the frame counter
    constant C_VID_BASE : std_logic_vector(31 downto 15) := X"FFFD" & '0';
    constant C_FRAME    : std_logic_vector(31 downto 0)  := X"FFFFFF10";
+   -- The block for input, 0xFFFC0000-00FF, and in it the signature of the
+   -- keys held down, "KEYS"
+   constant C_KEY_BASE : std_logic_vector(31 downto 8)  := X"FFFC00";
+   constant C_KEY_SIG  : std_logic_vector(31 downto 0)  := X"4B455953";
    -- The screen's registers: 0xFFFFFF80-87
    constant C_SCR_REGS_BASE : std_logic_vector(31 downto 3) := X"FFFFFF8" & '0';
 
@@ -683,6 +699,12 @@ architecture synthesis of nicemon is
    begin
       return G_BITMAP and addr(31 downto 15) = C_VID_BASE;
    end function is_vid;
+
+   -- Whether an address is in the block for input, which is not memory
+   function is_key(addr : std_logic_vector(31 downto 0)) return boolean is
+   begin
+      return addr(31 downto 8) = C_KEY_BASE;
+   end function is_key;
 
    -- Whether an address is one of a device's
    function is_dev(addr : std_logic_vector(31 downto 0)) return boolean is
@@ -797,6 +819,25 @@ architecture synthesis of nicemon is
 
    attribute async_reg : string;
    attribute async_reg of frame_s : signal is "TRUE";
+
+   -- The keys held down, kbd_keys_i a cycle late
+   signal keys : std_logic_vector(255 downto 0) := (others => '0');
+
+   -- Word n of the keys held down, bits 32 * n + 31 .. 32 * n
+   function key_word(k : std_logic_vector(255 downto 0);
+                     n : std_logic_vector(2 downto 0)) return std_logic_vector is
+   begin
+      case n is
+         when "000"  => return k(31 downto 0);
+         when "001"  => return k(63 downto 32);
+         when "010"  => return k(95 downto 64);
+         when "011"  => return k(127 downto 96);
+         when "100"  => return k(159 downto 128);
+         when "101"  => return k(191 downto 160);
+         when "110"  => return k(223 downto 192);
+         when others => return k(255 downto 224);
+      end case;
+   end function key_word;
 
    signal ibus_cyc  : std_logic;
    signal ibus_stb  : std_logic;
@@ -1043,7 +1084,7 @@ begin
    bus_wdata <= link_wdata when link_owns = '1' else
                 dbus_wdata;
    mem_stb   <= '1' when bus_take = '1' and not is_io(bus_addr) and not is_fnt(bus_addr) and
-                         not is_vid(bus_addr) else
+                         not is_vid(bus_addr) and not is_key(bus_addr) else
                 '0';
 
    -- A console read returns the byte in bits 7..0 and bit 8 set (the header,
@@ -1102,6 +1143,14 @@ begin
             -- The fonts or the block for video have taken the write
             -- (fnt_we_o, vid_we_o), or it is dropped.
             null;
+         elsif is_key(addr) then
+            -- The keys held down, 32 to a word, and the signature; the
+            -- other words read 0, and a write is dropped.
+            if we = '0' and addr(7 downto 3) = "00000" then
+               rd_io <= key_word(keys, addr(2 downto 0));
+            elsif we = '0' and addr(7 downto 0) = X"08" then
+               rd_io <= C_KEY_SIG;
+            end if;
          elsif not is_io(addr) then
             -- The memory has taken the request (mem_stb), and returns its
             -- word in the next cycle, from the memory of mem_b_mem.
@@ -1477,10 +1526,12 @@ begin
 
    -- The frame counter counts each toggle of frame_i, after a synchronizer
    -- from the display's clock domain. The constraints of the boards bound
-   -- the path from the display's clock (synth/mega65/mega65.xdc).
+   -- the path from the display's clock (synth/mega65/mega65.xdc). The keys
+   -- held down, in the system clock domain already, are registered here.
    p_frame : process (clk_i)
    begin
       if rising_edge(clk_i) then
+         keys    <= kbd_keys_i;
          frame_s <= frame_s(1 downto 0) & frame_i;
          if frame_s(2) /= frame_s(1) then
             frame_cnt <= frame_cnt + 1;

@@ -703,6 +703,16 @@ BASIC uses the FPU's.
   unused. The name is BASIC 65's and the C64's, whose `USR(X)` calls
   through a vector, with the address first here, as for `SYS`. It is
   a new keyword.
+- **`KEY(N)`** (#191) is -1 while the key with the USB HID ID `N` is
+  held, and else 0, from the bitmap of nice_cpu's DEVICES.md §14 at
+  `0xFFFC0000`, for games, which `GET` cannot serve: it gives a key once
+  when pressed and again as it repeats, never how long it is held, nor
+  two keys at once. The numbers are HID's, not names, as DEVICES.md
+  has them, so a program works on each board and layout. `N` past 255
+  or below 0 is an `Illegal quantity`. `KEY` reads the bitmap and not
+  the signature, so on a system without the keys it gives 0. It is a
+  token of the functions, `K_FN` with 0x10000, and a new keyword, in
+  22 words (measured 2026-12-03).
 
 ### Sound
 
@@ -1754,7 +1764,8 @@ Each has an issue, under #54.
 10. **The machine**, #121. `TI`, `SLEEP`, the colors, and the cursor.
     Written in V2.5, in `basic/basic_mach.nasm`, with the language of
     [The machine](#the-machine), in 438 words (measured 2026-11-21).
-    The display offset has no statement.
+    The display offset has no statement. `KEY(N)`, #191, followed in
+    V3.2, in `basic/basic_expr.nasm`.
 11. Later, in no order: statements for the network, after #111,
     the first of which, `HTTP$` and `URL$`, #170, are written in
     V2.6, as [HTTP](#http) has them; the indent and the colors of

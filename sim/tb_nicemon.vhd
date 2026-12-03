@@ -113,6 +113,9 @@
 --    words of the block for video read 0; and the frame counter counts the
 --    toggles of frame_i, one every 2 us here, and drops a write (issues
 --    #189 and #190).
+--    The block for input reads the keys held down, 32 to a word, and the
+--    signature, and its other words 0; it takes no write, and leaves the
+--    RAM it aliases (issue #191).
 --    It writes and reads the board's registers (LEDs, RGB levels, display
 --    segments), which go out, and reads the buttons and switches; the
 --    read-only words and those that are not registers take no write.
@@ -289,6 +292,9 @@ architecture simulation of tb_nicemon is
    signal kbd_valid : std_logic := '0';
    signal kbd_ready : std_logic;
    signal kbd_data  : std_logic_vector(7 downto 0) := X"00";
+   -- The keys held down: HID 0x04, 0x50, and 0xFF
+   signal kbd_keys : std_logic_vector(255 downto 0) :=
+         (16#04# => '1', 16#50# => '1', 16#FF# => '1', others => '0');
 
    signal scr_ctl_we   : std_logic;
    signal scr_cur_x    : std_logic_vector(6 downto 0);
@@ -419,6 +425,7 @@ begin
          kbd_valid_i       => kbd_valid,
          kbd_ready_o       => kbd_ready,
          kbd_data_i        => kbd_data,
+         kbd_keys_i        => kbd_keys,
          running_o         => running,
          scr_we_o          => open,
          scr_addr_o        => open,
@@ -1416,6 +1423,23 @@ begin
       assert frame_v - alias2_v <= 1000
          report "tb_nicemon: the frame counter took a write: " & to_hstring(frame_v)
          severity failure;
+
+      report "tb_nicemon: the keys held down";
+      check("FFFC0000", "00000010");         -- 0x04
+      check("FFFC0001", "00000000");
+      check("FFFC0002", "00010000");         -- 0x50
+      check("FFFC0007", "80000000");         -- 0xFF
+      check("FFFC0008", "4B455953");         -- "KEYS"
+      check("FFFC0009", "00000000");
+      check("FFFC00FF", "00000000");
+      read_word("00000001", alias_v);
+      wr("FFFC0001", "FFFFFFFF");
+      wr("FFFC0008", "12345678");
+      wr("FFFC0009", "12345678");
+      check("FFFC0001", "00000000");
+      check("FFFC0008", "4B455953");
+      check("FFFC0009", "00000000");
+      check("00000001", to_hstring(alias_v));
 
       report "tb_nicemon: the board's devices";
       check("FFFFFF90", "00000000");         -- all clear after reset

@@ -58,9 +58,11 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ([#190](https://github.com/MJoergen/NiceMonMEGA65/issues/190),
   [SYSTEM.md](SYSTEM.md#the-sprites)). The debugger's strip and page are
   in front of them.
-- nice_cpu's keys held down are not on the board yet
-  ([#191](https://github.com/MJoergen/NiceMonMEGA65/issues/191)): their
-  words are RAM.
+- Every board has nice_cpu's keys held down at `0xFFFC0000`–`07`, by
+  their USB HID IDs, with their signature at `0xFFFC0008`
+  ([#191](https://github.com/MJoergen/NiceMonMEGA65/issues/191),
+  [SYSTEM.md](SYSTEM.md#the-keys-held-down)). `0xFFFC0000`–`00FF` are no
+  longer memory: the block takes no write, and its other words read 0.
 - BASIC's part of the ROM starts at `0x2800`, where it started at
   `0x3000`, so BASIC has 2048 words more
   ([#198](https://github.com/MJoergen/NiceMonMEGA65/issues/198)). A
@@ -71,9 +73,14 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - `HYPOT` and `ATAN2` are new keywords of BASIC
   ([#197](https://github.com/MJoergen/NiceMonMEGA65/issues/197)), so a
   saved program with a variable of one of these names gets a `Syntax
-  error`.
+  error`. So does one named `KEY`
+  ([#191](https://github.com/MJoergen/NiceMonMEGA65/issues/191)).
 
 **Changes.**
+
+- BASIC has `KEY(N)`, -1 while the key with the HID ID `N` is held,
+  and else 0, for games
+  ([#191](https://github.com/MJoergen/NiceMonMEGA65/issues/191)).
 
 - BASIC has `HYPOT(Y, X)`, the square root of `Y * Y + X * X`, and
   `ATAN2(Y, X)`, the angle of the point (`X`, `Y`) from -π to π, as

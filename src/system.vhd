@@ -58,7 +58,9 @@
 -- overlay of the text display. dbg_toggle_i is the board's toggle key, a
 -- pulse that the board makes from its keyboard, named by G_TOGGLE_KEY; a
 -- board without one leaves it at '0'. While the debugger has the focus, the
--- keyboard's bytes go to it instead of the core's console FIFO. It reads
+-- keyboard's bytes go to it instead of the core's console FIFO, and the
+-- keys held down, kbd_keys_i, which the system reads at 0xFFFC0000-07
+-- (issue #191), read 0. It reads
 -- the core through the debug link's side port, beside the UART and TCP
 -- host, which keeps its line (nicemon.vhd), and sees the core's pause and
 -- halt to catch a stop. With G_BOARD_IO, the buttons are the debugger's
@@ -136,6 +138,10 @@ entity system is
       running_o    : out std_logic;
       -- '1' for a cycle when the debugger's toggle key is pressed
       dbg_toggle_i : in  std_logic                     := '0';
+      -- The keys held down, bit n for the key with the HID ID n
+      -- (kbd_m65_keys.vhd, kbd_ps2_keys.vhd); 0 on a board without a
+      -- keyboard
+      kbd_keys_i   : in  std_logic_vector(255 downto 0) := (others => '0');
 
       -- The board's devices, in the system clock domain (G_BOARD_IO)
       brd_led_o    : out std_logic_vector(15 downto 0);
@@ -286,6 +292,7 @@ architecture synthesis of system is
    signal dbg_seg       : std_logic_vector(63 downto 0);
    signal sys_seg       : std_logic_vector(63 downto 0);
    signal sys_btn       : std_logic_vector(4 downto 0);
+   signal sys_keys      : std_logic_vector(255 downto 0);
 
    -- The debugger's overlay
    signal ovl_we    : std_logic;
@@ -341,6 +348,7 @@ begin
          kbd_valid_i    => sys_kbd_valid,
          kbd_ready_o    => sys_kbd_ready,
          kbd_data_i     => kbd_data_i,
+         kbd_keys_i     => sys_keys,
          running_o      => running_o,
          paused_o       => cpu_paused,
          halted_o       => cpu_halted,
@@ -471,6 +479,7 @@ begin
    -- So are the board's buttons, which the core reads as 0 meanwhile, and
    -- the display shows the debugger's segments.
    sys_btn   <= brd_btn_i when dbg_focus = '0' else (others => '0');
+   sys_keys  <= kbd_keys_i when dbg_focus = '0' else (others => '0');
    brd_seg_o <= dbg_seg when dbg_focus = '1' else sys_seg;
 
 

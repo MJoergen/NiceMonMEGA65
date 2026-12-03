@@ -76,6 +76,9 @@ architecture simulation of tb_ps2 is
    signal toggle  : std_logic;
    signal toggles : natural := 0;
 
+   -- The keys held down, by their HID IDs (kbd_ps2_keys.vhd)
+   signal keys : std_logic_vector(255 downto 0);
+
 begin
 
    p_clk : process
@@ -153,6 +156,15 @@ begin
          code_i       => code,
          toggle_o     => toggle
       ); -- i_kbd_ps2_toggle
+
+   i_kbd_ps2_keys : entity work.kbd_ps2_keys
+      port map (
+         clk_i        => clk,
+         rst_i        => rst,
+         code_valid_i => code_valid,
+         code_i       => code,
+         keys_o       => keys
+      ); -- i_kbd_ps2_keys
 
 
    p_rx : process (clk)
@@ -400,6 +412,47 @@ begin
       press(X"22");
       lift(X"22");
       expect("xxx");
+
+      report "tb_ps2: the keys held down, by their HID IDs";
+      assert keys = (keys'range => '0')
+         report "tb_ps2: keys held with none pressed"
+         severity failure;
+      press(X"1C");                  -- A
+      press(X"1C");                  -- its repeat
+      assert keys = (255 downto 5 => '0') & '1' & "0000"
+         report "tb_ps2: A is not HID 0x04 alone"
+         severity failure;
+      press(X"12");                  -- Left Shift
+      send(X"E0");
+      press(X"6B");                  -- Left, E0 6B
+      assert keys(16#04#) = '1' and keys(16#E1#) = '1' and keys(16#50#) = '1' and
+             keys(16#5C#) = '0'
+         report "tb_ps2: A, Left Shift, and Left are not 0x04, 0xE1, and 0x50"
+         severity failure;
+      lift(X"1C");
+      assert keys(16#04#) = '0' and keys(16#E1#) = '1' and keys(16#50#) = '1'
+         report "tb_ps2: A's release did not clear its bit alone"
+         severity failure;
+      send(X"E0");
+      lift(X"6B");
+      assert keys(16#50#) = '0' and keys(16#E1#) = '1'
+         report "tb_ps2: E0 F0 6B did not release Left"
+         severity failure;
+      press(X"6B");                  -- the keypad's 4, without E0
+      press(X"59");                  -- Right Shift
+      assert keys(16#5C#) = '1' and keys(16#E5#) = '1' and keys(16#50#) = '0'
+         report "tb_ps2: the keypad's 4 and Right Shift are not 0x5C and 0xE5"
+         severity failure;
+      send(X"AA");                   -- a keyboard plugged in releases all
+      send(X"FA");
+      assert keys = (keys'range => '0')
+         report "tb_ps2: AA did not clear the keys held"
+         severity failure;
+      lift(X"12");
+      lift(X"6B");
+      lift(X"59");
+      expect_cmds(X"ED00");          -- the LEDs again, after AA
+      expect("aa" & C_ESC & "[D" & C_ESC & "[D");
 
       report "tb_ps2: keys without a byte, and answers from the keyboard";
       tap(X"7E");                    -- Scroll Lock

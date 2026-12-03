@@ -100,6 +100,9 @@ Checks, in this order:
       counter stops there; the frame counter at 0xFFFFFF10 counts about 60
       a second while the core is halted, and drops a write, and 0xFFFFFF11
       is memory, as in niceemu (issue #189)
+    - the block for input at 0xFFFC0000 reads no key held, as no one types
+      at the board's keyboard during the test, and the signature "KEYS";
+      its other words read 0, and it drops a write (issue #191)
     - the clock of the time of day, set to the host's local time, counts as
       the host's clock does, over a start too, and is left at that time
     - the byte windows of nice_cpu's DEVICES.md §9: the link reads bytes
@@ -1585,6 +1588,32 @@ def test_counters_stop(link: Link) -> None:
     ok = wr(link, 0xFFFFFF11, 0x12345678)
     got = rd(link, 0xFFFFFF11)
     check("0xFFFFFF11 is memory", ok and got == 0x12345678, f"{got:08X}")
+
+
+# The block for input of nice_cpu's DEVICES.md section 14: the keys held
+# down, 32 to a word, and their signature, "KEYS"
+KEYS = 0xFFFC0000
+KEYS_SIG = 0xFFFC0008
+KEYS_SIGNATURE = 0x4B455953
+
+
+def test_keys(link: Link) -> None:
+    """The keys held down read 0, as no one types at the board during the
+    test, and the signature reads "KEYS". The words after it read 0, and
+    the block drops a write."""
+    words = [rd(link, KEYS + n) for n in range(8)]
+    check("no key held at 0xFFFC0000-07", words == [0] * 8,
+          " ".join(f"{w:08X}" for w in words))
+    sig = rd(link, KEYS_SIG)
+    check("the keys' signature at 0xFFFC0008 is KEYS",
+          sig == KEYS_SIGNATURE, f"{sig:08X}")
+    rest = [rd(link, KEYS + n) for n in (0x09, 0x80, 0xFF)]
+    check("the reserved words of the block for input read 0",
+          rest == [0] * 3, " ".join(f"{w:08X}" for w in rest))
+    ok = wr(link, KEYS, 0xFFFFFFFF) and wr(link, KEYS_SIG, 0x12345678)
+    got = (rd(link, KEYS), rd(link, KEYS_SIG))
+    check("the block for input drops a write",
+          ok and got == (0, KEYS_SIGNATURE), f"{got[0]:08X} {got[1]:08X}")
 
 
 # The clock of the time of day of nice_cpu's DEVICES.md section 10
@@ -3636,6 +3665,7 @@ def main() -> None:
                 test_readback(link, emu)
                 test_byte_windows(link, bytewin, board)
                 test_counters_stop(link)
+                test_keys(link)
                 test_clock(link)
                 test_screen_registers(link)
                 test_screen_mode(link, board)

@@ -469,8 +469,10 @@ LOAD_TAIL = \rload\r9001 7\003sys 0x8000\rdump 0x9000, 4\rdump 0x1DBFF, 1\rhalt\
 # errors: CURSOR with no place, a negative column and row, a style past
 # 3, ON without its comma, and no row; colors past 15, below 0, two
 # numbers, a string, and none; RCURSOR with one variable and a string's;
-# SLEEP below 0, with none, and two; and OFF and TI, which are no
-# variables. LIST of the tokens. A program of SLEEP 100, which the CTRL-C
+# SLEEP below 0, with none, and two; KEY (issue #191), which is 0 for
+# each key, as niceemu holds none here, beside the signature, and its
+# Illegal quantity past 255 and below 0; and OFF, TI, and KEY, which are
+# no variables. LIST of the tokens. A program of SLEEP 100, which the CTRL-C
 # of MACH_TAIL breaks, and CONT goes on after it. Last a program of
 # SLEEPs, timed with TI, of 0, -0, and fractions, whose run takes the
 # line after it into the ring of the keys typed ahead, so that it is

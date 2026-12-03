@@ -106,6 +106,8 @@ keyboards ([kbd_m65.vhd](kbd_m65.vhd) and
 [kbd_ps2.vhd](kbd_ps2.vhd) and [kbd_ps2_ascii.vhd](kbd_ps2_ascii.vhd)
 for the Nexys4DDR, with the debugger's toggle key in
 [kbd_m65_toggle.vhd](kbd_m65_toggle.vhd) and
-[kbd_ps2_toggle.vhd](kbd_ps2_toggle.vhd)), and the Nexys4DDR's display
+[kbd_ps2_toggle.vhd](kbd_ps2_toggle.vhd), and the keys held down, as
+nice_cpu's bitmap of USB HID IDs, in [kbd_m65_keys.vhd](kbd_m65_keys.vhd)
+and [kbd_ps2_keys.vhd](kbd_ps2_keys.vhd)), and the Nexys4DDR's display
 and RGB LED drivers ([seg7.vhd](seg7.vhd) and
 [rgb_pwm.vhd](rgb_pwm.vhd)).

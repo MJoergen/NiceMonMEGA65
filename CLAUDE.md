@@ -43,7 +43,8 @@ screen editor (#118), and stage 8, the structure (#119), with `ON`,
 stage 9, the errors (#120), with `TRAP`, `RESUME`, `ER`, `EL`, and
 `ERR$`, and the failures of the files and the network as errors, with
 `DS` and `DS$` (#158), and stage 10, the machine (#121), with `TI`,
-`SLEEP`, the colors, and the cursor, and `USR` (#179), and the sound
+`SLEEP`, the colors, and the cursor, and `USR` (#179), and `KEY`
+(#191), and the sound
 (#178), whose stage 1, `OPM`, `SOUND`, `VOL`, and the tick, stage
 2, the instruments, `ENVELOPE`, and `INSTRUMENT`, stage 3, the
 music, `PLAY`, `TEMPO`, and `RPLAY`, stage 4, the samples from
@@ -139,7 +140,8 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `board_io.vhd` and the debugger share), the keyboards (`kbd_m65.vhd` and
   `kbd_m65_ascii.vhd` for the MEGA65, `kbd_ps2.vhd` and `kbd_ps2_ascii.vhd` for
   the Nexys4DDR's PS/2, and the debugger's toggle keys, `kbd_m65_toggle.vhd`
-  and `kbd_ps2_toggle.vhd`), the on-board debugger (`dbg/dbg.vhd`,
+  and `kbd_ps2_toggle.vhd`, and the keys held down, the bitmap of USB HID
+  IDs at `0xFFFC0000` (#191), `kbd_m65_keys.vhd` and `kbd_ps2_keys.vhd`), the on-board debugger (`dbg/dbg.vhd`,
   `dbg/dbg_host.vhd`, its adapter to the link's side port, `nicemon`'s
   `dbg_*` ports, `dbg/dbg_decode.vhd`, the decode of an instruction, and
   `dbg/dbg_set.vhd`, the text and the parse of the settings page), the

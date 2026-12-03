@@ -57,6 +57,9 @@ architecture simulation of tb_kbd is
    signal toggle  : std_logic;
    signal toggles : natural := 0;
 
+   -- The keys held down, by their HID IDs (kbd_m65_keys.vhd)
+   signal keys : std_logic_vector(255 downto 0);
+
 begin
 
    p_clk : process
@@ -103,6 +106,14 @@ begin
          matrix_i => matrix,
          toggle_o => toggle
       ); -- i_kbd_m65_toggle
+
+   i_kbd_m65_keys : entity work.kbd_m65_keys
+      port map (
+         clk_i    => clk,
+         rst_i    => rst,
+         matrix_i => matrix,
+         keys_o   => keys
+      ); -- i_kbd_m65_keys
 
 
    p_keyboard : process
@@ -290,6 +301,41 @@ begin
       held(70) <= '0';
       wait for C_HOLD;
       expect("wq");
+
+      report "tb_kbd: the keys held down, by their HID IDs";
+      assert keys = (keys'range => '0')
+         report "tb_kbd: keys held with none pressed"
+         severity failure;
+      press(10);                     -- A
+      assert keys = (255 downto 5 => '0') & '1' & "0000"
+         report "tb_kbd: A is not HID 0x04 alone"
+         severity failure;
+      press(15);                     -- LSHIFT
+      press(74);                     -- CRSR left
+      assert keys(16#04#) = '1' and keys(16#E1#) = '1' and keys(16#50#) = '1' and
+             keys(16#4F#) = '0' and keys(16#E5#) = '0'
+         report "tb_kbd: A, LSHIFT, and CRSR left are not 0x04, 0xE1, and 0x50"
+         severity failure;
+      lift(10);
+      assert keys(16#04#) = '0' and keys(16#E1#) = '1' and keys(16#50#) = '1'
+         report "tb_kbd: A's release did not clear its bit alone"
+         severity failure;
+      lift(15);
+      lift(74);
+      press(73);                     -- CRSR up
+      press(52);                     -- RSHIFT
+      press(35);                     -- 0
+      assert keys(16#52#) = '1' and keys(16#E5#) = '1' and keys(16#27#) = '1' and
+             keys(16#51#) = '0' and keys(16#E1#) = '0'
+         report "tb_kbd: CRSR up, RSHIFT, and 0 are not 0x52, 0xE5, and 0x27"
+         severity failure;
+      lift(73);
+      lift(52);
+      lift(35);
+      assert keys = (keys'range => '0')
+         report "tb_kbd: keys held after their release"
+         severity failure;
+      pos_v := rx_len;
 
       report "tb_kbd: the bytes wait while they are not taken";
       ready <= '0';
