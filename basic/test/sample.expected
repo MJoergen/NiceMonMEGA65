@@ -59,7 +59,7 @@ LIST 20
 READY.
 RUN
 15999
-79210
+79220
 204132768
 2000
 1000
@@ -91,7 +91,7 @@ Screen:
 |READY.
 |RUN
 |15999
-|79210
+|79220
 |204132768
 |2000
 |1000
@@ -108,18 +108,18 @@ Screen:
 |Halted
 U at the halt 000000
 exit 0
-wav: 8000 Hz, 41064 samples, the first sound at sample 9967
+wav: 8000 Hz, 41143 samples, the first sound at sample 9982
      0 ms peak 32768,   980 Hz x40
-  2000 ms silence x11
-  2550 ms peak 16384,   140 Hz
-  2600 ms peak 16384,  2000 Hz x4
-  2800 ms peak 16384,  1860 Hz
-  2850 ms silence x11
-  3400 ms peak  8192,  1300 Hz
+  2000 ms silence x12
+  2600 ms peak 16384,  1980 Hz
+  2650 ms peak 16384,  2000 Hz x4
+  2850 ms peak 16384,    20 Hz
+  2900 ms silence x10
+  3400 ms peak  8192,   660 Hz
   3450 ms peak  8192,  3980 Hz x2
-  3550 ms peak  8192,   680 Hz
+  3550 ms peak  8192,  1320 Hz
   3600 ms silence
-  3650 ms peak  8192,  3260 Hz
-  3700 ms peak  8192,   820 Hz
+  3650 ms peak  8192,  2620 Hz
+  3700 ms peak  8192,  1460 Hz
   3750 ms silence
-  3800 ms peak  8192,  2560 Hz
+  3800 ms peak  8192,  1920 Hz

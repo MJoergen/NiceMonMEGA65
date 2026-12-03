@@ -61,6 +61,7 @@ RESTORE [N]         READ from the first DATA again, or from line N
 A$ + B$             LEN ASC VAL INSTR CHR$ STR$ HEX$ LEFT$ MID$ RIGHT$ TIME$
 HTTP$(H$, P$)       the body of http://H$P$; URL$(S$) S$ encoded for a path
 ON X GOTO N, M, ...  go on at the line of the X-th number, or GOSUB it
+ON FRAME GOSUB N    call line N before a statement once a frame; ON FRAME OFF
 DEF FNA(X) = E      the function FNA of X, as FNA(2); FNA$ gives a string
 DO [WHILE X]        the statements up to LOOP while X, or DO UNTIL X
 LOOP [UNTIL X]      back to DO, until X, or LOOP WHILE X
@@ -108,6 +109,7 @@ MOVSPR N, X, Y      the top left of sprite N to X, Y, on a grid of 640 by 512
 SPRCOLOR N, I, R, G, B  color I, 1 to 15, of sprite N: R, G, B each 0 to 255
 SPRDEF B, R, A$     row R, 0 to 31, of bitmap B: 32 hex digits, . for 0, clear
 KEY(N)              -1 while the key with USB HID ID N is held, else 0
+FRAME               the frames that the screen has shown, about 60 a second
 CRSR keys, HOME     move the cursor; RETURN takes the line it is in
 CRSR up at the top  scroll back a row; CRSR up and down then move it by a row
 PgUp PgDn           scroll back; on the MEGA65 CTRL and MEGA with CRSR up, down

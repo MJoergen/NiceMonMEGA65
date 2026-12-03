@@ -260,6 +260,9 @@ run
         ?Z      CALL    poll            ; the break key
                 TST     @V_SON
         ?!Z     CALL    snd_tick        ; the end of a note (basic_snd.nasm)
+                TST     @V_FLINE
+        ?!Z     JMP     frame_chk       ; ON FRAME's handler (basic_prog.nasm)
+run_stmt
                 MOVE    @V_STMT, R8     ; for TRAP: the statement,
                 MOVE    @V_SFP, @V_FP   ; and its frames
                 MOVE    R1, @R8
@@ -914,7 +917,7 @@ OP_SKIP         .EQU    1
 OP_F            .EQU    8
 KEYWORDS        .EQU    40              ; the first keyword's byte in OPS
 OPS
-                .ASCII_B 'FJN@N@EHNHLHNFANFJEJNFJFLCNHNJLHLHFLCNHNSYS+LOAD5SAVE6BSAVE=DELETE6DIR-IP DHCP"MAC TIME NTP0BAUD#DUMP%DIS%CLS"VER"HELP"HALT"POKE)NEW"CLR"END"STOP"CONT"RETURN"PRINT"LET"RUN"LIST"GOTO"GOSUB"IF"FOR"NEXT"REM"INPUT"GET"DIM"HIMEM"AUTO"RENUMBER"DATA"READ"RESTORE"DEF"ON"DO"LOOP"EXIT"ENDIF"ENDPROC"LOCAL"SLEEP"FOREGROUND"BACKGROUND"CURSOR"RCURSOR"TRAP"RESUME"LISTO"OPM"SOUND"VOL"ENVELOPE"INSTRUMENT"PLAY"TEMPO"SAMPLE"DOPEN"DCLOSE"LINE"SEEK"SPRITE"MOVSPR"SPRCOLOR"SPRDEF"AND"OR"XOR"NOT"DIV"MOD"ABS"SGN"INT"SQR"PEEK"SIN"COS"TAN"ASIN"ACOS"ATAN"LOG"LOG2"LOG10"EXP"RND"PI"TAB"SPC"THEN"ELSE"TO"STEP"WHILE"UNTIL"LEN"ASC"VAL"INSTR"CHR$"STR$"HEX$"LEFT$"MID$"RIGHT$"TIME$"TI"OFF"ER"EL"ERR$"DS"DS$"HTTP$"URL$"USR"RPLAY"RSAMPLE"BGET"EOF"LOF"DIR$"HYPOT"ATAN2"KEY"'
+                .ASCII_B 'FJN@N@EHNHLHNFANFJEJNFJFLCNHNJLHLHFLCNHNSYS+LOAD5SAVE6BSAVE=DELETE6DIR-IP DHCP"MAC TIME NTP0BAUD#DUMP%DIS%CLS"VER"HELP"HALT"POKE)NEW"CLR"END"STOP"CONT"RETURN"PRINT"LET"RUN"LIST"GOTO"GOSUB"IF"FOR"NEXT"REM"INPUT"GET"DIM"HIMEM"AUTO"RENUMBER"DATA"READ"RESTORE"DEF"ON"DO"LOOP"EXIT"ENDIF"ENDPROC"LOCAL"SLEEP"FOREGROUND"BACKGROUND"CURSOR"RCURSOR"TRAP"RESUME"LISTO"OPM"SOUND"VOL"ENVELOPE"INSTRUMENT"PLAY"TEMPO"SAMPLE"DOPEN"DCLOSE"LINE"SEEK"SPRITE"MOVSPR"SPRCOLOR"SPRDEF"AND"OR"XOR"NOT"DIV"MOD"ABS"SGN"INT"SQR"PEEK"SIN"COS"TAN"ASIN"ACOS"ATAN"LOG"LOG2"LOG10"EXP"RND"PI"TAB"SPC"THEN"ELSE"TO"STEP"WHILE"UNTIL"LEN"ASC"VAL"INSTR"CHR$"STR$"HEX$"LEFT$"MID$"RIGHT$"TIME$"TI"OFF"ER"EL"ERR$"DS"DS$"HTTP$"URL$"USR"RPLAY"RSAMPLE"BGET"EOF"LOF"DIR$"HYPOT"ATAN2"KEY"FRAME"'
                 .DAT    0
 
 S_HINT          .ASCII_B 'HELP lists the statements'
@@ -939,11 +942,11 @@ HELP            .DAT    H_SYS, H_USR, H_L, H_LOAD, H_TFTP, H_SAVET, H_SAVE, H_TF
                 .DAT    H_I, H_ID, H_M, H_B, H_T, H_TN, H_C, H_V, H_H, H_Q, H_PR, H_LET
                 .DAT    H_POKE, H_RUN, H_RUNF, H_RUNT, H_LIST, H_LISTO, H_NEW, H_CLR, H_GOTO, H_GOSUB, H_RET, H_IF
                 .DAT    H_FOR, H_NEXT, H_END, H_STOP, H_CONT, H_REM, H_INPUT, H_GET, H_DIM, H_HIMEM, H_AUTO, H_REN
-                .DAT    H_DATA, H_READ, H_REST, H_STR, H_HTTP, H_ON, H_DEF, H_DO, H_LOOP, H_EXIT
+                .DAT    H_DATA, H_READ, H_REST, H_STR, H_HTTP, H_ON, H_ONF, H_DEF, H_DO, H_LOOP, H_EXIT
                 .DAT    H_BIF, H_ELSE, H_PROC, H_FNL, H_LOCAL, H_SLEEP, H_FG, H_BG, H_CUR, H_CURP, H_RCUR
                 .DAT    H_TRAP, H_RESUME, H_ER, H_DS
                 .DAT    H_DOPEN, H_DCLOSE, H_PRF, H_LINE, H_SEEK, H_BGET, H_DIRS, H_LOF, H_OPM, H_SOUND, H_SOUNDR, H_VOL, H_ENV, H_INSTR, H_PLAY, H_PLAYS, H_TEMPO, H_RPLAY, H_SAMPLE, H_SAMPLEW, H_SAMPLES, H_RSAMPLE
-                .DAT    H_SPRITE, H_SPROFF, H_MOVSPR, H_SPRCOL, H_SPRDEF, H_KEY
+                .DAT    H_SPRITE, H_SPROFF, H_MOVSPR, H_SPRCOL, H_SPRDEF, H_KEY, H_FRAME
                 .DAT    H_P, H_PU, H_PG, 0
 H_SYS           .ASCII_B 'SYS A  call the program at A, such as SYS 0x8000; SYS 0 restarts'
                 .DAT    0
@@ -1021,6 +1024,7 @@ H_REST          .ASCII_B 'RESTORE [N]  READ from the first DATA again, or from l
 H_STR           .ASCII_B 'A$ + B$  LEN ASC VAL INSTR CHR$ STR$ HEX$ LEFT$ MID$ RIGHT$ TIME$'
 H_HTTP          .ASCII_B 'HTTP$(H$, P$)  the body of http://H$P$; URL$(S$) S$ encoded for a path'
 H_ON            .ASCII_B 'ON X GOTO N, M, ...  go on at the line of the X-th number, or GOSUB it'
+H_ONF           .ASCII_B 'ON FRAME GOSUB N  call line N before a statement once a frame; ON FRAME OFF'
 H_DEF           .ASCII_B 'DEF FNA(X) = E  the function FNA of X, as FNA(2); FNA$ gives a string'
 H_DO            .ASCII_B 'DO [WHILE X]  the statements up to LOOP while X, or DO UNTIL X'
 H_LOOP          .ASCII_B 'LOOP [UNTIL X]  back to DO, until X, or LOOP WHILE X'
@@ -1095,6 +1099,7 @@ H_SPRCOL
 H_SPRDEF
                 .ASCII_B 'SPRDEF B, R, A$     row R, 0 to 31, of bitmap B: 32 hex digits, . for 0, clear'
 H_KEY           .ASCII_B 'KEY(N)              -1 while the key with USB HID ID N is held, else 0'
+H_FRAME         .ASCII_B 'FRAME               the frames that the screen has shown, about 60 a second'
 H_P             .ASCII_B 'CRSR keys, HOME  move the cursor; RETURN takes the line it is in'
                 .DAT    0
 H_PU            .ASCII_B 'CRSR up at the top  scroll back a row; CRSR up and down then move it by a row'

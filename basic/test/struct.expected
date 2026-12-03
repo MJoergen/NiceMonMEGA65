@@ -107,14 +107,17 @@ READY.
 ON 1 GOTO
 Syntax error
 ON X GOTO N, M, ...  go on at the line of the X-th number, or GOSUB it
+ON FRAME GOSUB N    call line N before a statement once a frame; ON FRAME OFF
 READY.
 ON 1 GOSUB 10, X
 Syntax error
 ON X GOTO N, M, ...  go on at the line of the X-th number, or GOSUB it
+ON FRAME GOSUB N    call line N before a statement once a frame; ON FRAME OFF
 READY.
 ON 1 PRINT 10
 Syntax error
 ON X GOTO N, M, ...  go on at the line of the X-th number, or GOSUB it
+ON FRAME GOSUB N    call line N before a statement once a frame; ON FRAME OFF
 READY.
 ON 1 GOTO 999
 Undefined line

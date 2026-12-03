@@ -334,7 +334,7 @@ program's text into BASIC and runs it, with no card
 | `INPUT ["P";] V [, W$]` | Prints `? `, or `P` and `? `, and reads a number into `V` and a string into `W$`, with commas between them. A string is the text up to a comma or the end, without the blanks around it, or one in quotes, which may have commas. A line that has no number where one goes, a number in quotes, or text after a closing quote, is `Redo from start`, and `INPUT` asks again, as it does for a number too large, or one past a whole number's range for a name with `%`. An error in the subscripts of an array's element, such as a `Bad subscript`, is an error as in any statement, after the line is typed. Too few ask for the rest with `?? `, and too many print `Extra ignored`. A number may have a sign; an expression is not taken. CTRL-C is the break key. |
 | `GET V`, `GET V$` | Sets `V` to the code of the next key typed, or 0 when there is none, and `V$` to the key, or `""`. It does not wait. |
 | `DIM A(N) [, B(N, M)]` | Makes the array `A` of `N + 1` elements, `A(0)` to `A(N)`, and `B` of `N + 1` rows of `M + 1`, each element 0. `DIM A$(N)` makes an array of strings, each element `""`, and `DIM A%(N)` one of whole numbers, a word each. `A` and `A(` are two names. An array that no `DIM` made is `Undefined array`, a subscript outside or one too many or too few `Bad subscript`, and a second `DIM` `Redimensioned array`. |
-| `ON X GOTO N, M`, `ON X GOSUB N, M` | Goes to the line of the X-th number, as `GOTO` and `GOSUB` do: `ON 2 GOTO 100, 200` goes to 200. `X` is rounded toward zero. An `X` of 0 or past the list goes on after the statement, and below 0 it is an `Illegal quantity`. A `GOSUB` comes back after the statement. |
+| `ON X GOTO N, M`, `ON X GOSUB N, M` | Goes to the line of the X-th number, as `GOTO` and `GOSUB` do: `ON 2 GOTO 100, 200` goes to 200. `X` is rounded toward zero. An `X` of 0 or past the list goes on after the statement, and below 0 it is an `Illegal quantity`. A `GOSUB` comes back after the statement. `ON FRAME GOSUB N` is a handler of the frames (The screen and the time below). |
 | `DEF FNA(X, Y$) = E` | Defines the function `FNA` of the parameters `X` and `Y$`, with the value of the expression `E`, which `FNA(1, "S")` gives, `E` with `X` 1 and `Y$` `"S"`. `DEF FNP = 3.14` has no parameters, and `FNP` calls it. `DEF FNA$(X) = ...` gives a string. The parameters are variables of numbers or strings, which have their own values again after the call, and the other variables are the program's. A name that starts with `FN` is a function's, and a call finds its `DEF` anywhere in the program; with none it is an `Undefined function`, with another count of arguments a `Syntax error`, and with an argument of the other kind a `Type mismatch`. A `DEF` that runs does nothing, as `REM`. |
 | `DEF FNA(X)`, `= E` | A function over lines: with no `=` after its parameters, a call runs the statements after them up to a statement `= E`, whose `E` is its value, as `IF N < 2 THEN = 1`. A function calls itself about 30 deep, as its calls have 512 words of the processor's stack, past which it is `Formula too complex`. A `DEF` that runs does nothing, so a program that reaches one runs on into the function's lines: they go after the program's `END`. The program's end in one is `FN without =`, and `=` with no function running is `= without FN`. |
 | `DEF PROCA(X, Y$)`, `ENDPROC` | Defines the procedure `PROCA`, a statement, which `PROCA(1, "S")` calls: it runs the statements after the parameters up to `ENDPROC`, which goes on after the call. Its parameters are as a function's, and it calls itself as deep as the frames have room, 73 deep with one parameter. A procedure's lines go after the program's `END` too, as a `DEF` that runs does nothing. With no `DEF` it is an `Undefined procedure`, and `ENDPROC` with no procedure running is `ENDPROC without PROC`. |
@@ -838,7 +838,7 @@ names are those of BASIC 65, the MEGA65's own BASIC.
 | `CURSOR ON`, `CURSOR OFF` | Shows the cursor, or hides it. |
 | `CURSOR C, R [, S]` | Moves the cursor to column `C` and row `R`, both from 0, so that the next `PRINT` prints there. `CURSOR ON, C, R` and `CURSOR OFF, C, R` show or hide it too. A column past 79 is 79, and a row past 31 is 31. `S` is the cursor's style: 0 solid, 1 blinking, and 2 and 3 the same, but small. |
 | `RCURSOR C, R` | Sets the variables `C` and `R` to the cursor's column and row. |
-| `SLEEP S` | Waits `S` seconds, such as `SLEEP 0.5`. CTRL-C stops it, and `CONT` goes on after it. |
+| `SLEEP S` | Waits `S` seconds, such as `SLEEP 0.5`. CTRL-C stops it, and `CONT` goes on after it. `ON FRAME`'s handler runs while it waits (Once a frame below). |
 
 A color's number, or the number past 15 of a part, or a negative
 column or row, is an `Illegal quantity`. The colors stay after a
@@ -946,6 +946,53 @@ error, so that it can be looked at, until `SPRITE OFF`. A program that
 `SYS` runs, and its return to BASIC, hide them. The words of the
 sprites are in [SYSTEM.md](../doc/SYSTEM.md#the-sprites), for `POKE`.
 `SPRITE`, `MOVSPR`, `SPRCOLOR`, and `SPRDEF` are keywords.
+
+### Once a frame
+
+The screen shows about 60 frames a second. A game moves its sprites
+once a frame, so that they move smoothly, while the rest of the
+program does work that may take longer than a frame.
+
+| Statement | What it does |
+|---|---|
+| `ON FRAME GOSUB N` | Makes line `N` the handler. Before each statement of the program, BASIC checks whether a new frame has begun since it last called the handler. If one has, it calls line `N`, as `GOSUB N` would, before that statement. The handler ends with `RETURN`. |
+| `ON FRAME OFF` | No handler. |
+| `FRAME` | The number of frames that the screen has shown since the board started, a number in an expression with no parentheses, as `TI` is. |
+
+The handler is not called again while it runs. When it takes longer
+than a frame, it is called once more after its `RETURN`, once the
+statement it came before has run, and the frames in between are
+missed: `FRAME` tells how many. While `SLEEP` waits, the handler is
+called too, and the wait goes on after its `RETURN`. While `INPUT`,
+`GET`, or `PLAY` waits, it is not.
+
+An error in the handler goes to `TRAP`, as any other error does, with
+`EL` the handler's line. `ON FRAME OFF`, `END`, `RUN`, `CLR`, `NEW`,
+an edit of the program, and an error that no `TRAP` takes, turn the
+handler off. `STOP` and the break key keep it, and `CONT` goes on with
+it. A line typed without a number has no handler, and `ON FRAME GOSUB`
+in it does nothing.
+
+This moves the ball of the sprites above in its handler, at 60 steps a
+second, while line 80 counts:
+
+```
+10 FOR R = 0 TO 7: READ A$: SPRDEF 0, R + 12, A$: NEXT
+20 DATA "............1111111.............", "..........11111111111..........."
+30 DATA ".........1111111111111..........", ".........1111111111111.........."
+40 DATA ".........1111111111111..........", ".........1111111111111.........."
+50 DATA "..........11111111111...........", "............1111111............."
+60 SPRCOLOR 0, 1, 255, 128, 0: SPRITE 0, ON
+70 X = -32: ON FRAME GOSUB 100
+80 FOR I = 1 TO 100000: NEXT: ON FRAME OFF: SPRITE OFF: END
+100 X = X + 4: IF X > 640 THEN X = -32
+110 MOVSPR 0, X, 240: RETURN
+```
+
+Without a handler, a program waits for the next frame with
+`F = FRAME: DO WHILE FRAME = F: LOOP`. `FRAME` is a keyword, so it is
+no name of a variable. The check before each statement makes a
+program about 1.5 percent slower, and with a handler some 7 percent.
 
 ## Sound
 
@@ -1377,6 +1424,7 @@ the default. It runs these steps in order:
 | `proc` | The ROM alone, with `test/proc.bas` typed | `PROC` with parameters of numbers and strings and `LOCAL`s, the program's variables of their names kept; `FN` over lines calling itself, with `LOCAL`s and a `FOR` loop, and one on one line with `IF` and `ELSE`; `FN`s in expressions with numbers and strings pending; a `PROC` calling itself, `ENDPROC` in an `IF`, and a `GOSUB` in a `PROC`; strings that frames keep over sweeps of a small heap; the errors of `ENDPROC`, `=`, and `LOCAL`, of the calls, and of a `FN` with no `=`, after which `CONT` cannot go on; `ENDPROC` and `=` in a subroutine; and a `FN` 30 and 31 deep. |
 | `str` | The ROM, with `--step-time` and `test/str.bas` typed | The strings: variables, `+`, each function and the edges of its arguments, the comparisons, alone and in `IF`, the errors, arrays of strings, `IP` with a string expression, `TIME$`, `GET`, `READ`, `DATA`, and `RESTORE`, with a quoted comma and empty items, `LIST` of their tokens, `INPUT` of strings, and a program that fills a small heap until it is swept, again and again. |
 | `mach` | The ROM, with `--step-time` and `test/mach.bas` typed | `TI`; `FOREGROUND` and `BACKGROUND` by number and by red, green, and blue, read back from the screen's words; `CURSOR` to a place, its limits, `ON`, `OFF`, and the styles; `RCURSOR`; their errors and `LIST`; `KEY`, its errors, and the signature of the keys; and `SLEEP`, timed with `TI`, broken by CTRL-C and gone on with `CONT`. |
+| `frame` | The ROM, with `--step-time` and `test/frame.bas` typed | `FRAME`; `ON FRAME GOSUB`'s handler, counted per frame, `ON FRAME OFF`, in `SLEEP`, past a program's `GOSUB`, slower than a frame, and after `STOP` and `CONT`; an error in it, with `TRAP` and without; its errors. |
 | `usr` | The ROM, with the routines of `test/usr.nasm` at `0x18000` and `test/usr.bas` typed | `USR` with two, one, and no words, rounded toward zero; a routine on all 16 values of the FPU's stack in an expression whose numbers wait, with a `USR` in its argument; -1 and the least word; a routine that breaks the rules of ABI.md, after which the expression, `PRINT`, and a `FOR` loop go on; the cursor that `CURSOR OFF` hid stays hidden; `No program`, a number that is no word, five numbers, a string, and no parentheses; 100 calls in a program, which print nothing, `USR` in a `DEF FN`, and `No program` trapped as 114. |
 | `trap` | The ROM alone, with `test/trap.bas` typed | `ER`, `EL`, and `ERR$` before any error; each error that a program can come to, trapped once, with its number, its line, and its message, and `RESUME NEXT` after it: after `THEN`, a block `IF`, and a `DO`, in a `FOR` loop, which goes on, in a subroutine, whose `GOSUB` to no line is dropped, in a `FN` over lines, after which its caller goes on with its parameter set again, and in a `PROC`; `RESUME` after a fix, `RESUME N`, `ERR$` of 0 to 113, an error in the handler, `TRAP` alone, `RENUMBER` and `LIST` of the lines; `DS` and `DS$` before any failure, the failures with no card and no IP address, of a server and an offset that are not, and of a slot that is not, trapped, with the dump of the program's tokens, with the 0 after each string, which `BSAVE` leaves as they were, a failure with no `TRAP`, and `LOAD` and `RUN` of a program's text with no card, trapped; the `Bad subscript` of `INPUT`'s element, trapped, and a `RESUME` to no line in the handler, which stops the program; a handler that goes on with `GOTO` and a `TRAP`, and CTRL-C, which a `TRAP` does not take. |
 | `snd` | The ROM, with `--step-time`, `--wav`, and `test/snd.bas` typed | The sound: `OPM`, `VOL`, and `SOUND` and their errors; a note's end by the statements of a loop, `SLEEP`, the wait for a key, and after `END`; `VOL` on a held note; `SOUND` alone; the lowest and highest notes; a note of `OPM`'s writes; and the silence of CTRL-C, an error, `NEW`, and `RUN`. `test/wav.py` shows the samples as the peak and frequency of each 50 ms. |
@@ -1438,17 +1486,17 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2793 | 1972 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1595 | 39 |
-| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1830 | 52 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2837 | 2011 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1599 | 39 |
+| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1916 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1353 | 296 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, and `URL$` | 1623 | 222 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 210 | 44 |
 | `basic_dis.nasm` | The disassembler of `DIS` | 721 | 78 |
 | `basic_edit.nasm` | The screen editor | 848 | 0 |
 | `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1152 | 11 |
-| `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 934 | 45 |
-| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `USR`, and the sprites | 534 | 8 |
+| `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 973 | 45 |
+| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `USR`, and the sprites | 552 | 8 |
 | `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 555 | 20 |
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 2064 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `DCLOSE`, `PRINT#`, `LINE INPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 579 | 19 |
@@ -1457,5 +1505,5 @@ table, and `make romsize` writes it again.
 | `mon.nasm` | The stubs of the entries | 48 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 17261 | 2841 |
+| In all | | 17452 | 2880 |
 <!-- /romsize basic -->

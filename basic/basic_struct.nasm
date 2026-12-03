@@ -66,6 +66,9 @@ FN_ROOM         .EQU    0x200           ; the words of the processor's stack tha
 ; or past the list, goes on after the statement, as in V2, and one below
 ; 0 is Illegal quantity.
 st_on
+                CMP     @R8, T_FRAME
+        ?Z      JMP     on_frame
+on_x
                 CALL    eval_word
                 TST     R1
         ?N      JMP     err_quant
@@ -98,6 +101,35 @@ st_on
 :
                 MOVE    R8, R10
                 JMP     go_line
+
+; ON FRAME GOSUB N: line N is the handler, which run calls as GOSUB
+; does before a statement when the frame counter has changed (f_due,
+; basic_prog.nasm); in direct mode there is none. ON FRAME OFF: no
+; handler. ON FRAME + X GOTO ... is ON X's.
+on_frame
+                MOVE    R2, @1[R8]
+                CMP     R2, T_OFF
+        ?Z      JMP     :+
+                AND     R2, R2, 0xFFFFFF00
+                CMP     R2, K_KW*K+I_GOSUB*0x100
+        ?!Z     JMP     on_x
+                ADD     R8, R8, 2
+                SHR     R2, @R8, 24
+                CMP     R2, K_LINE
+        ?!Z     JMP     err_syntax
+                MOVE    R10, R8
+                ADD     R8, R8, 2
+                CALL    stmt_end
+                TST     @V_CUR
+        ?Z      RET                     ; direct mode
+                MOVE    @V_FLAST, @FRAME_CNT
+                MOVE    @V_FLINE, R10
+                RET
+:
+                ADD     R8, R8, 2
+                CALL    stmt_end
+                CLR     @V_FLINE
+                RET
 
 ; DEF FNNAME[(P, ...)] = X: a function, which its first call finds in
 ; the program. When it runs, DEF passes over the rest of its line, as REM

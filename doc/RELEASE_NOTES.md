@@ -76,10 +76,17 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   error`. So does one named `KEY`
   ([#191](https://github.com/MJoergen/NiceMonMEGA65/issues/191)), or
   `SPRITE`, `MOVSPR`, `SPRCOLOR`, or `SPRDEF`
-  ([#192](https://github.com/MJoergen/NiceMonMEGA65/issues/192)).
+  ([#192](https://github.com/MJoergen/NiceMonMEGA65/issues/192)), or
+  `FRAME` ([#193](https://github.com/MJoergen/NiceMonMEGA65/issues/193)).
 
 **Changes.**
 
+- BASIC has `ON FRAME GOSUB N`, which calls line `N` once a frame,
+  before a statement or during `SLEEP`, `ON FRAME OFF`, and `FRAME`,
+  the frame counter
+  ([#193](https://github.com/MJoergen/NiceMonMEGA65/issues/193)). The
+  check before each statement makes BASIC's programs some 1.5 percent
+  slower.
 - BASIC has statements for the sprites: `SPRITE N, ON [, B]`,
   `SPRITE N, OFF`, `SPRITE OFF`, `MOVSPR N, X, Y`, `SPRCOLOR N, I, R,
   G, B`, and `SPRDEF B, R, A$`, whose row is 32 hex digits or dots

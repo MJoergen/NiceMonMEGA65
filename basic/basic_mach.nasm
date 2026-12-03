@@ -75,7 +75,8 @@ p_ti
 
 ; SLEEP S: S seconds, of which a fraction counts to the microsecond. A
 ; negative S is an Illegal quantity. R9 and R10 hold the counter's value
-; at the end, which poll and con_key keep.
+; at the end, which poll and con_key keep. ON FRAME's handler runs in
+; the wait, from a frame that keeps the end, and its RETURN waits on.
 st_sleep
                 CALL    eval_num
                 CALL    stmt_end
@@ -99,6 +100,10 @@ sleep_wait
                 SUB[M]  R1, R9, @TIME_LO
                 SUB[MC] R2, R10, @TIME_HI
         ?N      RET                     ; past the end
+                CALL    f_due           ; ON FRAME's handler, before the rest
+        ?!Z     JMP     sleep_frame
+                SUB[M]  R1, R9, @TIME_LO
+                SUB[MC] R2, R10, @TIME_HI
                 TST     R2
         ?!Z     MOVE    R1, SLEEP_STEP
                 CMP     R1, SLEEP_STEP
@@ -107,6 +112,17 @@ sleep_wait
         ?Z      RET                     ; at the end
                 MOVE    @TIME_SKIP, R1
                 JMP     sleep_wait
+sleep_frame
+                MOVE    R11, GOSUB_TAG+FH_WORDS*SIZE1+FH_MARK+FH_SLEEP
+                JMP     f_call          ; whose RETURN goes on at sleep_wait
+
+; FRAME: the frame counter, unsigned, on the FPU's stack, which
+; primary's p_fn comes to
+p_frame
+                MOVE    @FPU_X_LO, @FRAME_CNT
+                CLR     @FPU_X_HI
+                MOVE    @FPU_CMD, FPU_UTOF
+                RET
 
 ; FOREGROUND N and FOREGROUND R, G, B: the color of the characters put
 ; from now on; BACKGROUND likewise their background. R11 is the color's

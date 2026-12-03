@@ -28,6 +28,9 @@
 ; frame's first word has its kind in bits 31..24, a letter, and its words
 ; in bits 23..16, SIZE1 each, so that a walk passes over any frame. A
 ; GOSUB frame is GOSUB_TAG, the token after its statement, and its line.
+; The frame of ON FRAME's handler is a GOSUB frame with FH_MARK in its
+; first word, and with FH_SLEEP too, two more words, the end of the SLEEP
+; that the handler came in, where its RETURN goes on waiting.
 ; A FOR frame is FOR_TAG with the FPU's command that compares the
 ; variable with the limit, the variable's offset, the limit, the step,
 ; the token after the FOR statement, the body's start, and its line.
@@ -55,6 +58,9 @@ V_RTAIL         .EQU    0xFFFFED62      ; and the next to read, the same when it
 V_POLL          .EQU    0xFFFFED63      ; the statements until the next poll
 V_REDO          .EQU    0xFFFFED64      ; the token after INPUT while INPUT reads, else 0
 V_RING          .EQU    0xFFFFED70      ; the ring, RING words
+V_FLINE         .EQU    0xFFFFED6D      ; the K_LINE token of ON FRAME's handler, or 0 for none,
+V_FLAST         .EQU    0xFFFFED6E      ; the frame counter when the handler was called last,
+V_FIN           .EQU    0xFFFFED6F      ; and the handler's frame, while it runs
 V_LISTO         .EQU    0xFFFFE890      ; LISTO's bits: 1 indents LIST, 2 colors LIST, DIS, DUMP, and HELP
 V_LCOL          .EQU    0xFFFFE891      ; while they color: the user's color, with bit 0 set, else 0,
 V_LHUE          .EQU    0xFFFFE892      ; and the color set now
@@ -81,6 +87,10 @@ LINE_LAST       .EQU    65535           ; the largest line number
 SIZE1           .EQU    0x10000         ; a word of a frame, in its first word
 GOSUB_TAG       .EQU    0x47000000      ; G
 GOSUB_WORDS     .EQU    3
+FH_MARK         .EQU    0x8000          ; in a GOSUB frame's first word: ON FRAME's handler's,
+FH_SLEEP        .EQU    0x4000          ; and called in a SLEEP, whose end follows,
+FH_WORDS        .EQU    5               ; in a frame of FH_WORDS words
+FRAME_CNT       .EQU    0xFFFFFF10      ; the frame counter (DEVICES.md §1.11)
 FOR_TAG         .EQU    0x46000000      ; F, with the FPU's command in bits 15..0
 FOR_WORDS       .EQU    8
 CMD_LE          .EQU    0x031C          ; CMP 3, Y <= X
@@ -253,14 +263,16 @@ mem_top
                 SUB     R2, R2, FRAMES
                 RET
 
-; drop_run: no frames, no CONT, no TRAP and no error that waits for its
-; RESUME, READ from the first DATA, and no channel open (basic_file.nasm).
-; Uses R2.
+; drop_run: no frames, no CONT, no ON FRAME handler, no TRAP and no
+; error that waits for its RESUME, READ from the first DATA, and no
+; channel open (basic_file.nasm). Uses R2.
 drop_run
                 CALL    ch_drop
                 CALL    himem
                 MOVE    @V_FP, R2
                 CLR     @V_CONTL
+                CLR     @V_FLINE        ; no ON FRAME handler
+                CLR     @V_FIN
                 CLR     @V_TRAP
                 CLR     @V_RTOK
                 CLR     @V_DPTR
@@ -431,7 +443,9 @@ st_gosub
 
 ; RETURN: back after the last GOSUB, whose frame goes, with the frames
 ; after it, each LOCAL's variables set back; RETURN without GOSUB when
-; there is none after the last PROC's or FN's
+; there is none after the last PROC's or FN's. After ON FRAME's handler,
+; the statement it came before runs before the handler can be called
+; again, or the SLEEP it came in waits on.
 st_return
                 CALL    himem
                 MOVE    R1, @V_FP
@@ -448,7 +462,69 @@ st_return
 :
                 MOVE    @V_TP, @1[R1]
                 MOVE    @V_CUR, @2[R1]
-                ADD     @V_FP, R1, GOSUB_WORDS
+                MOVE    R2, @R1
+                SHR     R3, R2, 16
+                AND     R3, R3, 0xFF
+                ADD     @V_FP, R1, R3
+                AND[M]  R0, R2, FH_MARK
+        ?Z      RET
+                CLR     @V_FIN          ; the handler's end
+                MOVE    R8, @V_TP
+                AND[M]  R0, R2, FH_SLEEP
+        ?!Z     MOVE    R9, @3[R1]      ; the rest of the SLEEP
+        ?!Z     MOVE    R10, @4[R1]
+        ?!Z     JMP     sleep_wait      ; basic_mach.nasm
+                POP     R1              ; not to run_next: the statement
+                JMP     run_stmt        ; runs before the next call
+
+; frame_chk: for run, while ON FRAME has a handler: the handler called
+; before the statement at R8, as GOSUB calls a line, when f_due finds it
+; due; else the statement. f_call: the handler called, with R8 where its
+; RETURN goes on, and R11 the first word of its frame, with R9 and R10
+; the end of a SLEEP for FH_SLEEP. Uses R1-R3.
+frame_chk
+                CALL    f_due
+        ?Z      JMP     run_stmt
+                PUSH    run_next
+                MOVE    R11, GOSUB_TAG+GOSUB_WORDS*SIZE1+FH_MARK
+f_call
+                MOVE    @V_STMT, R8     ; an error in finding the line is the statement's
+                MOVE    @V_SFP, @V_FP
+                SHR     R1, R11, 16
+                AND     R1, R1, 0xFF
+                CALL    frame_new
+                MOVE    @R1, R11
+                MOVE    @1[R1], R8
+                MOVE    @2[R1], @V_CUR
+                AND[M]  R0, R11, FH_SLEEP
+        ?!Z     MOVE    @3[R1], R9      ; the end of the SLEEP
+        ?!Z     MOVE    @4[R1], R10
+                MOVE    @V_FIN, R1
+                MOVE    R8, @V_FLINE
+                JMP     go_line
+
+; f_due: not Z when ON FRAME's handler is due: the program runs, it has a
+; handler, which does not run, and the frame counter is not what it was
+; at its last call, which it then becomes; else Z. The handler runs
+; while V_FIN is a frame that has not gone, and that has FH_MARK. Uses
+; R1-R3.
+f_due
+                TST     @V_FLINE
+        ?Z      RET                     ; no handler
+                MOVE    R1, @FRAME_CNT
+                CMP     R1, @V_FLAST
+        ?Z      RET                     ; no new frame
+                TST     @V_CUR
+        ?Z      RET                     ; direct mode
+                MOVE    R2, @V_FIN
+                CMP     R2, @V_FP
+        ?C      JMP     :+              ; its frame went
+                AND     R3, @R2, 0xFF008000
+                CMP     R3, GOSUB_TAG+FH_MARK
+        ?Z      RET                     ; it runs
+:
+                MOVE    @V_FLAST, R1
+                CMP     R0, 1           ; not Z
                 RET
 
 ; IF X THEN N or statements, or IF X GOTO N, each with ELSE and N or
@@ -584,13 +660,14 @@ st_next
                 MOVE    @V_CUR, @7[R9]
                 RET
 
-; END: the end, which CONT goes on after, with the channels closed;
-; nothing in direct mode
+; END: the end, which CONT goes on after, with the channels closed and
+; no ON FRAME handler; nothing in direct mode
 st_end
                 TST     @V_CUR
         ?Z      RET
                 MOVE    @V_CONT, @V_TP
                 MOVE    @V_CONTL, @V_CUR
+                CLR     @V_FLINE        ; no ON FRAME handler
                 CALL    ch_drop
                 JMP     main
 
@@ -958,6 +1035,7 @@ lt_go
         ?!Z     CMP     R1, T_HIMEM
         ?!Z     CMP     R1, T_PI
         ?!Z     CMP     R1, T_TI
+        ?!Z     CMP     R1, T_FRAME
         ?!Z     CMP     R1, T_RSAMPLE
         ?!Z     CMP     R1, T_ER
         ?!Z     CMP     R1, T_EL

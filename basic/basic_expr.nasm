@@ -26,7 +26,8 @@
 ;            0x400000 for TI, 0x400001 for RSAMPLE, 0x200000 to 0x200002 for ER, EL, and DS, and
 ;            CONST 3 for PI; TI, RSAMPLE, ER, EL, DS, and PI take no argument,
 ;            and with FN_TWO, HYPOT and ATAN2 take two, Y and X (issue #197);
-;            0x10000 for KEY (issue #191), which takes one, as PEEK
+;            0x10000 for KEY (issue #191), which takes one, as PEEK;
+;            0x400002 for FRAME (issue #193), which takes none
 ;   K_NOT    NOT, with its FPU command
 ;   K_KW     a statement: its index in KEYWORDS in bits 15..8, and the
 ;            byte after its keyword, its program of ops, in bits 7..0
@@ -186,6 +187,7 @@ T_POW           .EQU    K_OP*K+9*P+0x4E  ; POW, which binds more than the signs
 T_RND           .EQU    K_FN*K+0x800000
 T_PI            .EQU    K_FN*K+FPU_PI
 T_KEY           .EQU    K_FN*K+0x10000
+T_FRAME         .EQU    K_FN*K+0x400002
 FN_TWO          .EQU    0x100000        ; a function of two arguments
 T_TAB           .EQU    K_PRT*K
 T_SPC           .EQU    K_PRT*K+1
@@ -213,7 +215,7 @@ KW_TOK
                 .DAT    T_TI, T_OFF, T_ER, T_EL, T_ERRS, T_DS, T_DSS, K_SFN*K+9, K_SFN*K+10
                 .DAT    K_SNUM*K+4, K_SNUM*K+5, T_RSAMPLE
                 .DAT    K_SNUM*K+6, K_SNUM*K+7, K_SNUM*K+8, T_DIRS
-                .DAT    K_FN*K+FN_TWO+0x4F, K_FN*K+FN_TWO+0x46, T_KEY
+                .DAT    K_FN*K+FN_TWO+0x4F, K_FN*K+FN_TWO+0x46, T_KEY, T_FRAME
 KW_TOK_END
 
 ; The characters of one-character tokens, each with its token
@@ -999,6 +1001,8 @@ p_fn
         ?Z      RET
                 CMP     R1, T_TI
         ?Z      JMP     p_ti            ; basic_mach.nasm
+                CMP     R1, T_FRAME
+        ?Z      JMP     p_frame         ; basic_mach.nasm
                 CMP     R1, T_RSAMPLE
         ?Z      JMP     p_rsample       ; basic_snd.nasm
                 AND[M]  R0, R1, 0x200000

@@ -732,6 +732,33 @@ BASIC uses the FPU's.
   RAM in the block for video; else it is the error 119, `No sprites`.
   They are four new keywords, in 344 words with their help (measured
   2026-12-03).
+- **`ON FRAME GOSUB N`** (#193, decided on 2026-12-03) calls line `N`
+  once a frame, as `GOSUB` does, for a game that moves its sprites
+  each frame while its other work takes longer. nice_cpu has no
+  interrupts (nice_cpu#162), so `run` checks the frame counter at
+  `0xFFFFFF10` before each statement, not only at each poll of the
+  break key, so that the latency is one statement. The handler's frame
+  is a `GOSUB` frame with a mark, and `V_FIN` points to it while the
+  handler runs, so it is not called again until its `RETURN`, which
+  runs the statement it came before first; so a handler slower than a
+  frame runs once a frame at most, and the program still goes on.
+  `SLEEP` calls it too, from a frame that keeps the end of the wait,
+  where its `RETURN` waits on. `INPUT`, `GET`, and `PLAY`'s wait for
+  room do not, as the handler may move the cursor, and as `PLAY` would
+  have to resume in its string. An error in the handler goes to
+  `TRAP`, with `EL` the handler's line. `ON FRAME OFF`, `END`, and
+  `drop_run`, so `RUN`, `CLR`, `NEW`, an edit, and an error that no
+  `TRAP` takes, turn it off; `STOP` and the break key keep it for
+  `CONT`, and direct mode never calls it. `FRAME` is the counter, a
+  token of the functions, `K_FN` with 0x400002, as `TI` is. The check
+  is two steps in each statement without a handler, which make the
+  benchmarks 1.5 to 2 percent longer in `niceemu` (the sieve 13635378
+  steps to 13836104), and some 9 with one, which with a handler that
+  counts makes the sieve 7 percent longer (measured 2026-12-03). In
+  `niceemu --window`, a read of the counter is an idle read, which
+  makes it sleep, so a program with a handler runs slowly there
+  (nice_cpu#236). It is one new keyword, in 191 words with its help
+  (measured 2026-12-03).
 
 ### Sound
 
@@ -1784,8 +1811,9 @@ Each has an issue, under #54.
     Written in V2.5, in `basic/basic_mach.nasm`, with the language of
     [The machine](#the-machine), in 438 words (measured 2026-11-21).
     The display offset has no statement. `KEY(N)`, #191, followed in
-    V3.2, in `basic/basic_expr.nasm`, and the sprites' statements,
-    #192, in `basic/basic_mach.nasm`.
+    V3.2, in `basic/basic_expr.nasm`, the sprites' statements,
+    #192, in `basic/basic_mach.nasm`, and `ON FRAME`, #193, in
+    `basic/basic_prog.nasm`.
 11. Later, in no order: statements for the network, after #111,
     the first of which, `HTTP$` and `URL$`, #170, are written in
     V2.6, as [HTTP](#http) has them; the indent and the colors of

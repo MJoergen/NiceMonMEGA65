@@ -489,6 +489,18 @@ LOAD_TAIL = \rload\r9001 7\003sys 0x8000\rdump 0x9000, 4\rdump 0x1DBFF, 1\rhalt\
 # line after it into the ring of the keys typed ahead, so that it is
 # short; it shows the cursor, which the program hid, again.
 MACH_TAIL = \003CONT\rNEW\r10 A = TI: SLEEP 0.25: B = TI: PRINT B - A >= 250000, B - A < 251000\r20 A = TI: SLEEP 0: SLEEP -0: B = TI: PRINT B - A < 1000\r30 A = TI: SLEEP 1.5: B = TI: PRINT B - A >= 1.5E6, B - A < 1501000\r40 CURSOR OFF: SLEEP 0.01: PRINT PEEK(-128)\rRUN\r? PEEK(-128)\rHALT\r
+# frame: ON FRAME GOSUB and FRAME (issue #193), test/frame.bas typed
+# line by line, with --step-time, so that FRAME counts once in 16667
+# steps. FRAME, which counts; a handler that counts the frames, ON FRAME
+# OFF, after which it counts no more, SLEEP, in which it runs, and the
+# program's GOSUB, which RETURN still finds past it; a direct SLEEP, in
+# which it does not run. A handler slower than a frame, which runs once
+# a frame at most and misses frames. STOP, CONT, and GOTO after END. An
+# error in the handler, which TRAP takes, with EL its line, and one that
+# no TRAP takes, after which there is no handler; a handler's line that
+# is not there; ON X with FRAME in X; ON FRAME GOSUB in direct mode,
+# which makes none. Then the errors: ON FRAME with no line, OFF with
+# more, and nothing; and FRAME, which is no variable and takes no ( ).
 # snd: the sound of issue #178, SND_HEAD and then test/snd.bas typed
 # line by line, with --step-time and --wav, whose samples test/wav.py
 # shows as an envelope of 50 ms windows from the first sound: each
@@ -664,7 +676,7 @@ ecma55: $(ROM_TEST)
 # the card holds that the image did not (fat_tool.py diff, the dates
 # masked) and the order of its sector writes, from a second run with -t
 # (fat_tool.py order).
-test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas test/wav.bas test/wav_card.py test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/trap.bas test/int.bas test/kw.bas test/spr.bas test/listo.bas test/usr.bas test/files.in test/files_card.py test/data.in test/data_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img $(MON)/build/fat/full.img
+test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas test/wav.bas test/wav_card.py test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/frame.bas test/trap.bas test/int.bas test/kw.bas test/spr.bas test/listo.bas test/usr.bas test/files.in test/files_card.py test/data.in test/data_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img $(MON)/build/fat/full.img
 	@test '$(FOLDER_UC)' = NICE || { echo "make test needs FOLDER=NICE, not $(FOLDER)"; exit 1; }
 	@$(BAS_ROM) check $(BUILD)/basic_image_test.bin > $(BUILD)/header.out
 	@if grep -qx '$(BUILD)/basic_image_test.bin: $(HEADER_TEST)' $(BUILD)/header.out; \
@@ -695,6 +707,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas t
 	@tr '\n' '\r' < test/spr.bas > $(BUILD)/spr.txt
 	@{ tr '\n' '\r' < test/listo.bas; printf 'HALT\r'; } > $(BUILD)/listo.txt
 	@{ tr '\n' '\r' < test/usr.bas; printf 'HALT\r'; } > $(BUILD)/usr.txt
+	@{ tr '\n' '\r' < test/frame.bas; printf 'HALT\r'; } > $(BUILD)/frame.txt
 	@{ tr '\n' '\r' < test/mach.bas; printf '$(MACH_TAIL)'; } > $(BUILD)/mach.txt
 	@{ tr '\n' '\r' < test/trap.bas; printf '$(TRAP_TAIL)'; } > $(BUILD)/trap.txt
 	@{ printf '$(SND_HEAD)'; tr '\n' '\r' < test/snd.bas; } > $(BUILD)/snd.txt
@@ -713,14 +726,14 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/sample.bas t
 	@{ printf '$(LOAD_HEAD)'; head -n 3 $(MON)/build/hello.bin | awk '{ printf "%s\r\n", $$0 }'; \
 	  tail -n +4 $(MON)/build/hello.bin; printf '$(LOAD_TAIL)'; } > $(BUILD)/load.txt
 	@fail=0; \
-	for t in cmds basic expr funcs prog keys edit long redo lines arr str struct proc mach snd inst play sample wav snd_none trap int kw spr listo usr load load_emu load_64k time files data; do \
+	for t in cmds basic expr funcs prog keys edit long redo lines arr str struct proc mach frame snd inst play sample wav snd_none trap int kw spr listo usr load load_emu load_64k time files data; do \
 	  opts=; sd=; base0=; \
 	  steps=$(MAX_STEPS); case $$t in \
 	    cmds) prog=; dump='$(DUMP_cmds)';; \
 	    basic) prog=; dump='$(DUMP_basic)';; \
 	    expr) prog=; dump='$(DUMP_expr)';; \
 	    funcs|prog|keys|edit|long|lines|arr|struct|proc|trap|int|kw|spr|listo) prog=; dump=;; \
-	    str|mach) prog=; dump=; opts=--step-time;; \
+	    str|mach|frame) prog=; dump=; opts=--step-time;; \
 	    sample) prog=; dump=; opts="--step-time --pcm-wav $(BUILD)/$$t.wav";; \
 	    wav) prog=; dump=; base0=$(MON)/build/fat/super.img; opts="--step-time --pcm-wav $(BUILD)/$$t.wav";; \
 	    snd|inst|play) prog=; dump=; opts="--step-time --wav $(BUILD)/$$t.wav";; \

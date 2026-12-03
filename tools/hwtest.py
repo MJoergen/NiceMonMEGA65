@@ -168,6 +168,10 @@ Checks, in this order:
     - BASIC's sprites (#192): MOVSPR, SPRITE N, ON, and SPRITE OFF write
       the sprites' words and bit 8 of the mode word on the MEGA65, and
       give No sprites on the Nexys4DDR
+    - BASIC's ON FRAME GOSUB (#193): a program's handler, which counts,
+      is called once for each frame of the board's display, about 30 in
+      half a second, while the program waits on FRAME, and while it
+      sleeps
     - the C example examples/build/primes.bin runs, and after its halt the
       microsecond counter holds the cycle counter's count over the clock
       in MHz
@@ -2742,6 +2746,42 @@ def test_basic_sprites(link: Link, board: str) -> None:
               rows[:1] == ["No sprites"], repr(said))
 
 
+# A program whose handler counts the frames for 30 frames of FRAME, and
+# then for a SLEEP of 0.5 seconds, each with its time in 10 ms (#193)
+FRAME_PROGRAM = [
+    "10 N = 0: ON FRAME GOSUB 100: F = FRAME: T = TI",
+    "20 IF FRAME - F < 30 THEN 20",
+    '30 ON FRAME OFF: PRINT "FRAME "; N; " "; INT((TI - T) / 1E4)',
+    "40 N = 0: ON FRAME GOSUB 100: SLEEP 0.5: ON FRAME OFF",
+    '50 PRINT "SLEEP "; N: END',
+    "100 N = N + 1: RETURN",
+]
+
+
+def test_basic_frame(link: Link) -> None:
+    """BASIC's ON FRAME GOSUB (#193), with BASIC at READY.: FRAME_PROGRAM
+    typed after a NEW and run. Its handler is called 29 or 30 times while
+    FRAME counts 30, which the display shows in some 0.5 seconds at its
+    60 frames a second, and 29 to 31 times in a SLEEP of 0.5 seconds."""
+    basic_says(link, "NEW", 5.0)
+    for line in FRAME_PROGRAM:
+        text = line.encode()
+        link.send_console(text + b"\r")
+        console_until(link, lambda t: text + b"\r\n" in t, 5.0)
+    said = basic_says(link, "RUN", 10.0)
+    basic_says(link, "NEW", 5.0)
+    rows = [r.split() for r in said.split("\r\n") if r]
+    try:
+        n, ms10 = int(rows[0][1]), int(rows[0][2])
+        sleep_n = int(rows[1][1])
+        ok = (rows[0][0] == "FRAME" and rows[1][0] == "SLEEP" and
+              29 <= n <= 30 and 45 <= ms10 <= 55 and 29 <= sleep_n <= 31)
+    except (IndexError, ValueError):
+        ok = False
+    check("BASIC's ON FRAME GOSUB: the handler runs once a frame, and in SLEEP",
+          ok, repr(said))
+
+
 def comparisons(tmp: str) -> list[tuple[str, list[str], bool]]:
     """The programs that test_run compares, assembled into tmp, with their
     options and input files."""
@@ -3707,6 +3747,7 @@ def main() -> None:
                     print(f"  | {name} | {secs:.4f} |")
                 test_basic_sound(link, board)
                 test_basic_sprites(link, board)
+                test_basic_frame(link)
             finally:
                 link.close()
             serial = ["--port", args.port, "--baud", str(args.baud)]

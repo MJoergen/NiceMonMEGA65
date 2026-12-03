@@ -50,7 +50,7 @@ LIST 10
  10 T = TI: SAMPLE "M8": PRINT RSAMPLE
 READY.
 RUN
-7999
+7998
 124032768
 2000
 2000
@@ -123,8 +123,8 @@ wav: 8000 Hz, 18162 samples, the first sound at sample 0
   1000 ms peak 28672,  1620 Hz
   1050 ms peak 28672,  2000 Hz x4
   1250 ms peak 28672,  3620 Hz
-  1300 ms peak 16384,  3980 Hz x4
-  1500 ms peak 16384,  1540 Hz
+  1300 ms peak 16384,  4000 Hz x4
+  1500 ms peak 16384,  1560 Hz
   1550 ms peak  8192,  1000 Hz x4
   1750 ms peak 24576,   600 Hz
   1800 ms peak 24576,   500 Hz x4

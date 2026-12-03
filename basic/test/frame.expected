@@ -1,0 +1,173 @@
+NiceMon V9.9, BASIC V9.9
+HELP lists the statements
+READY.
+PRINT FRAME >= 0, FRAME < 1E6
+-1      -1
+READY.
+F = FRAME: DO WHILE FRAME = F: LOOP: PRINT FRAME - F
+1
+READY.
+10 N = 0: ON FRAME GOSUB 100
+20 F = FRAME: DO WHILE FRAME - F < 5: LOOP
+30 ON FRAME OFF: PRINT "CALLS"; N; "IN"; FRAME - F
+40 M = N: FOR I = 1 TO 300: NEXT: PRINT "OFF"; N = M
+50 ON FRAME GOSUB 100: N = 0: S = TI: SLEEP 0.1: PRINT "SLEPT"; INT((TI - S) / 1E4); N >= 5
+60 GOSUB 200: PRINT "BACK": END
+100 N = N + 1: RETURN
+200 F = FRAME: DO WHILE FRAME - F < 2: LOOP: RETURN
+LIST
+ 10 N = 0: ON FRAME GOSUB 100
+ 20 F = FRAME: DO WHILE FRAME - F < 5: LOOP
+ 30 ON FRAME OFF: PRINT "CALLS"; N; "IN"; FRAME - F
+ 40 M = N: FOR I = 1 TO 300: NEXT: PRINT "OFF"; N = M
+ 50 ON FRAME GOSUB 100: N = 0: S = TI: SLEEP 0.1: PRINT "SLEPT"; INT((TI - S) / 10000); N >= 5
+ 60 GOSUB 200: PRINT "BACK": END
+100 N = N + 1: RETURN
+200 F = FRAME: DO WHILE FRAME - F < 2: LOOP: RETURN
+READY.
+RUN
+CALLS5IN5
+OFF-1
+SLEPT10-1
+BACK
+READY.
+PRINT N: SLEEP 0.1: PRINT N
+8
+8
+READY.
+NEW
+READY.
+10 N = 0: P = 0: MS = 0: ON FRAME GOSUB 100
+20 F = FRAME: DO WHILE FRAME - F < 12: LOOP
+30 PRINT "SLOW"; N > 4 AND N < 8; "MISSED"; MS = N - 1: END
+100 N = N + 1: G = FRAME: IF N > 1 AND G - P = 2 THEN MS = MS + 1
+110 P = G: DO WHILE FRAME - G < 2: LOOP: RETURN
+RUN
+SLOW-1MISSED-1
+READY.
+NEW
+READY.
+10 N = 0: ON FRAME GOSUB 100
+20 F = FRAME: DO WHILE FRAME - F < 3: LOOP
+30 STOP
+40 F = FRAME: DO WHILE FRAME - F < 3: LOOP
+50 PRINT "CONT"; N - M: END
+100 N = N + 1: RETURN
+RUN
+Break in 30
+READY.
+M = N: SLEEP 0.1: PRINT N = M
+-1
+READY.
+CONT
+CONT4
+READY.
+GOTO 40
+CONT4
+READY.
+NEW
+READY.
+10 T = 0: TRAP 900: N = 0: ON FRAME GOSUB 100
+20 F = FRAME: DO WHILE FRAME - F < 4: LOOP
+30 PRINT "TRAPPED"; T; "CALLS"; N: END
+100 N = N + 1: IF N = 2 THEN X = 1 / 0
+110 RETURN
+900 T = T + 1: PRINT "ER"; ER; "EL"; EL: RESUME NEXT
+RUN
+ER20EL100
+TRAPPED1CALLS4
+READY.
+NEW
+READY.
+10 N = 0: ON FRAME GOSUB 100
+20 F = FRAME: DO WHILE FRAME - F < 3: LOOP
+30 PRINT "NOT HERE": END
+100 N = N + 1: IF N = 2 THEN X = 1 / 0
+110 RETURN
+RUN
+Division by zero in 100
+READY.
+N = 0: GOTO 20
+NOT HERE
+READY.
+NEW
+READY.
+10 ON FRAME GOSUB 60
+20 F = FRAME: DO WHILE FRAME - F < 2: LOOP
+RUN
+Undefined line in 20
+READY.
+NEW
+READY.
+10 ON FRAME GOSUB 100: N = 0
+20 F = FRAME: DO WHILE FRAME - F < 2: LOOP
+30 ON FRAME - FRAME + 1 GOTO 40, 50
+40 PRINT "ON X"; N > 0; N: END
+50 PRINT "WRONG": END
+90 RETURN
+100 N = N + 1: RETURN
+RUN
+ON X-12
+READY.
+ON FRAME GOSUB 90
+READY.
+N = 5: GOTO 20
+ON X-15
+READY.
+ON FRAME GOSUB
+Syntax error
+ON X GOTO N, M, ...  go on at the line of the X-th number, or GOSUB it
+ON FRAME GOSUB N    call line N before a statement once a frame; ON FRAME OFF
+READY.
+ON FRAME OFF 1
+Syntax error
+ON X GOTO N, M, ...  go on at the line of the X-th number, or GOSUB it
+ON FRAME GOSUB N    call line N before a statement once a frame; ON FRAME OFF
+READY.
+ON FRAME
+Syntax error
+ON X GOTO N, M, ...  go on at the line of the X-th number, or GOSUB it
+ON FRAME GOSUB N    call line N before a statement once a frame; ON FRAME OFF
+READY.
+FRAME = 1
+Syntax error; FRAME is a keyword
+READY.
+FRAME(1)
+Syntax error; HELP lists the statements
+READY.
+HALT
+Halted
+Screen:
+|RUN
+|ON X-12
+|READY.
+|ON FRAME GOSUB 90
+|READY.
+|N = 5: GOTO 20
+|ON X-15
+|READY.
+|ON FRAME GOSUB
+|Syntax error
+|ON X GOTO N, M, ...  go on at the line of the X-th number, or GOSUB it
+|ON FRAME GOSUB N    call line N before a statement once a frame; ON FRAME OFF
+|READY.
+|ON FRAME OFF 1
+|Syntax error
+|ON X GOTO N, M, ...  go on at the line of the X-th number, or GOSUB it
+|ON FRAME GOSUB N    call line N before a statement once a frame; ON FRAME OFF
+|READY.
+|ON FRAME
+|Syntax error
+|ON X GOTO N, M, ...  go on at the line of the X-th number, or GOSUB it
+|ON FRAME GOSUB N    call line N before a statement once a frame; ON FRAME OFF
+|READY.
+|FRAME = 1
+|Syntax error; FRAME is a keyword
+|READY.
+|FRAME(1)
+|Syntax error; HELP lists the statements
+|READY.
+|HALT
+|Halted
+U at the halt 000000
+exit 0
