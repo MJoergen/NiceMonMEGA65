@@ -16,8 +16,10 @@
 ;
 ; Each write to the ROM also wrote the RAM under it (issue #177), which
 ; the program shows next: it copies UNDER to 0x780, in the RAM under
-; BASIC's part, hides that part with bit 0 of ROM_HIDE, and calls the copy,
-; which runs from the RAM. It writes 0x77 to RESULT+3, hides the whole
+; BASIC's part, hides that part with bit 0 of ROM_HIDE, and calls the copy
+; in the next instruction, which runs from the RAM: the write names a word
+; of the core's memory map, G_MAP_BASE, so the core fetches again after it
+; (issue #188). It writes 0x77 to RESULT+3, hides the whole
 ; ROM with bit 1, writes 0x1234 to the RAM under word 0x10 and reads it
 ; back to RESULT+4, shows the monitor's part again, and reads the ROM's
 ; word 0x10 to RESULT+5. Back in the ROM, the program reads the RAM under
@@ -49,13 +51,7 @@ COPY            .EQU    0x780           ; UNDER's copy, in the RAM under BASIC's
                 CMP     R1, UNDER_END
         ?!Z     JMP     :-
                 MOVE    @ROM_HIDE, 1    ; BASIC's part hidden, the RAM there
-                NOP                     ; six before the call, as the core fetches ahead (nice_cpu#228)
-                NOP
-                NOP
-                NOP
-                NOP
-                NOP
-                CALL    COPY
+                CALL    COPY            ; at once, as the core fetches again (#188)
                 MOVE    @RESULT+2, @0x7FE  ; the RAM under 0x7FE
                 HALT
 

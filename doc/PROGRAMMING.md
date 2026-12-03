@@ -391,12 +391,11 @@ A C program writes the word with `nice_poke`. The rules:
 - **A write to the ROM's addresses always writes the RAM under it**, also
   while the ROM is shown. So a program can fill that RAM before it hides
   the ROM, and it cannot harm the ROM.
-- **Data reads and writes see the change at once.** Instructions do not
-  always: the core fetches ahead, and the words it holds were read
-  before the change. So a program reaches the words whose memory
-  changed with a jump, a call, or a return, at least six instructions
-  after the write to `0xFFFFFF9D`. Six `NOP`s will do
-  ([nice_cpu#228](https://github.com/MJoergen/nice_cpu/issues/228)).
+- **The change takes effect at once**, for data and for instructions.
+  The core fetches its next instructions again after a write to
+  `0xFFFFFF9D`, so the next instruction may already jump or call into
+  the words whose memory changed, or run on into them
+  ([#188](https://github.com/MJoergen/NiceMonMEGA65/issues/188)).
 - **With BASIC's part hidden**, the program still calls the monitor's
   entries. It writes 0 before it returns to BASIC with `RET`, from
   `SYS` or `USR`, as BASIC's code is not there until then. `mon_exit`

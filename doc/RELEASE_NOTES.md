@@ -72,6 +72,10 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - `HELP` and the lines of `HELP` after a `Syntax error` show the
   line that explains `S`, a card's slot, at column 20, under the texts
   of the lines above it.
+- A write to `0xFFFFFF9D`, which hides or shows the ROM, takes effect
+  for the next instruction, which may jump or call into the RAM under
+  the ROM at once. Before, a program waited six instructions
+  ([#188](https://github.com/MJoergen/NiceMonMEGA65/issues/188)).
 
 ## V3.1 (2026-12-01)
 

@@ -878,10 +878,16 @@ begin
 
    cpu_rst <= rst_i or cpu_hold;
 
+   -- A write to the core's hiding of the ROM, 0xFFFFFF9D, changes the
+   -- memory map, so the core fetches again from the next instruction
+   -- (ISA.md §8.2, issue #188). board_io.vhd takes the write in the cycle
+   -- the bus takes it, and mem.vhd's fetches see it from the next cycle.
    i_core : entity work.nice_core
       generic map (
-         G_BREAKS  => G_BREAKS,
-         G_WATCHES => G_WATCHES
+         G_BREAKS   => G_BREAKS,
+         G_WATCHES  => G_WATCHES,
+         G_MAP_BASE => C_BRD_BASE & X"D",
+         G_MAP_MASK => X"FFFFFFFF"
       )
       port map (
          clk_i         => clk_i,
@@ -1759,6 +1765,17 @@ begin
       -- psl c_link_paused : cover
       --    {link_take and cpu_paused and not cpu_hold and not cpu_halted and not rst_i; link_ack};
       -- psl c_clear : cover {clearing and not rst_i};
+
+      -- A write of the core to 0xFFFFFF9D, the word that G_MAP_BASE names,
+      -- changes mem.vhd's map for every fetch that the bus takes from the
+      -- next cycle on, as nice_cpu's pipeline.vhd needs (its contract a,
+      -- issue #188): board_io.vhd takes it in the cycle the bus does.
+      -- psl f_map_write : assert always
+      --    {core_take = '1' and dbus_we = '1' and dbus_addr = X"FFFFFF9D"} |=>
+      --    {rom_hide = prev(dbus_wdata(1 downto 0))};
+      -- psl c_map_write : cover
+      --    {core_take = '1' and dbus_we = '1' and dbus_addr = X"FFFFFF9D" and
+      --     dbus_wdata(1 downto 0) = "11"};
 
       gen_formal_rom : if G_ROM_FILE /= "" generate
       begin

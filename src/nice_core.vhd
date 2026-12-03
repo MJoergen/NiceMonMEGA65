@@ -5,7 +5,11 @@
 -- analyzed, and no generic has to reach it from the top level. G_BREAKS
 -- and G_WATCHES are generics of both, the numbers of breakpoints and
 -- watchpoints (DEBUG.md §6). Their defaults are 0; nicemon.vhd and
--- system.vhd default to 4, and pass them on.
+-- system.vhd default to 4, and pass them on. G_MAP_BASE and G_MAP_MASK
+-- name the words whose write changes the memory map (ISA.md §8.2): a
+-- store to an address A with A and G_MAP_MASK = G_MAP_BASE. The pipelined
+-- core fetches again after one, and the multi-cycle core ignores them.
+-- Their defaults, 0, name no word; nicemon.vhd names 0xFFFFFF9D (#188).
 
 library ieee;
    use ieee.std_logic_1164.all;
@@ -15,8 +19,10 @@ library ieee;
 
 entity nice_core is
    generic (
-      G_BREAKS  : natural range 0 to C_BREAKS_MAX  := 0;
-      G_WATCHES : natural range 0 to C_WATCHES_MAX := 0
+      G_BREAKS   : natural range 0 to C_BREAKS_MAX  := 0;
+      G_WATCHES  : natural range 0 to C_WATCHES_MAX := 0;
+      G_MAP_BASE : std_logic_vector(31 downto 0)  := (others => '0');
+      G_MAP_MASK : std_logic_vector(31 downto 0)  := (others => '0')
    );
    port (
       clk_i         : in  std_logic;

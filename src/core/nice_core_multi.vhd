@@ -6,8 +6,10 @@ begin
 
    i_core : entity work.multicycle
       generic map (
-         G_BREAKS  => G_BREAKS,
-         G_WATCHES => G_WATCHES
+         G_BREAKS   => G_BREAKS,
+         G_WATCHES  => G_WATCHES,
+         G_MAP_BASE => G_MAP_BASE,
+         G_MAP_MASK => G_MAP_MASK
       )
       port map (
          clk_i         => clk_i,

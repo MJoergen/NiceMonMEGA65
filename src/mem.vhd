@@ -11,7 +11,11 @@
 -- rom_hide_i hides BASIC's part, the words of the ROM from G_ROM_BASIC
 -- up, so that the RAM is there instead and the monitor's part stays
 -- (issue #177). A hidden word is RAM on port A, on port B, and through
--- the byte windows, at every alias. The screen is the
+-- the byte windows, at every alias. A fetch takes its memory from
+-- rom_hide_i in the cycle that it is taken, and a write of the core to
+-- 0xFFFFFF9D changes rom_hide_i at the end of the cycle that the bus takes
+-- it, so a fetch taken in the next cycle sees the new map, as nice_cpu's
+-- pipeline needs for a word that G_MAP_BASE names (issue #188). The screen is the
 -- 2^G_SCR_ADDR_BITS words from 0xFFFF0000, memory of its own. Each is read
 -- in the cycle after the address is given, as block RAM does.
 --
