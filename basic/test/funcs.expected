@@ -158,5 +158,10 @@ Screen:
 |READY.
 |halt
 |Halted
+|
+|                                                HELP lists the statements
+|                                                READY.
+|                                                ? SIN(0), COS(0), TAN(0), ATAN(1
+|) * 4, PI                                       0       1       0       3.141592
 U at the halt 000000
 exit 0

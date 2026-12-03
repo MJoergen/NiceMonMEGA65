@@ -165,5 +165,10 @@ Screen:
 |READY.
 |HALT
 |Halted
+|
+|                                                HELP lists the statements
+|                                                READY.
+|                                                A% = 2.7: A = 5: ? A%; A
+|                                                25
 U at the halt 000000
 exit 0

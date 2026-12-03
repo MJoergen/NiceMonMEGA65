@@ -137,6 +137,11 @@ Screen:
 |READY.
 |SLEEP 0.3: SOUND 0, 440, 0.2
 |READY.
+|
+|                                                HELP lists the statements
+|                                                READY.
+|                                                10 SOUND 7, 880, 0
+|                                                20 GOTO 20
 U at the halt 000000
 exit 3
 wav: 55930 Hz, 559290 samples, the first sound at sample 2551

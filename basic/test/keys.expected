@@ -125,5 +125,10 @@ Screen:
 |30 HALT
 |RUN
 |65666768697071727374757677787980818283848586878889904849505152Halted
+|
+|                                                HELP lists the statements
+|                                                READY.
+|                                                10 INPUT A, B: PRINT A + B
+|                                                RUN
 U at the halt 000000
 exit 0

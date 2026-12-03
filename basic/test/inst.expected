@@ -161,6 +161,11 @@ Screen:
 |READY.
 |HALT
 |Halted
+|
+|                                                HELP lists the statements
+|                                                READY.
+|                                                ENVELOPE 9, 1, 2, 3, 4
+|                                                Illegal quantity
 U at the halt 000000
 exit 0
 wav: 55930 Hz, 332719 samples, the first sound at sample 172309

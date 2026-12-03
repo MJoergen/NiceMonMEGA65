@@ -118,5 +118,10 @@ Screen:
 |READY.
 |HALT
 |Halted
+|
+|                                                HELP lists the statements
+|                                                READY.
+|                                                HIMEM = 0x18000
+|                                                READY.
 U at the halt 000000
 exit 0

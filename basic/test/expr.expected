@@ -270,5 +270,10 @@ Screen:
 |READY.
 |halt
 |Halted
+|
+|                                                HELP lists the statements
+|                                                READY.
+|                                                ? 1+2*3, (1+2)*3, 2*3+1, 10-2-3,
+| 100/10/5                                       7       9       7       5
 U at the halt 000000
 exit 0

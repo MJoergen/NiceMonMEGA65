@@ -56,7 +56,7 @@ RUN
 2000
 2000
 Directory of NICE in slot 0
-HELLO.BIN                      11160
+HELLO.BIN                      13950
 M8.WAV                          8044
 S8.WAV                          4044
 M16.WAV                         4044
@@ -112,6 +112,11 @@ Screen:
 |READY.
 |HALT
 |Halted
+|
+|                                                HELP lists the statements
+|                                                READY.
+|                                                SAMPLE "NOPE"
+|                                                File error 21, no such file
 U at the halt 000000
 exit 0
 wav: 8000 Hz, 18074 samples, the first sound at sample 0

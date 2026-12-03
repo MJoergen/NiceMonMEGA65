@@ -345,5 +345,10 @@ Screen:
 |READY.
 |HALT
 |Halted
+|
+|                                                HELP lists the statements
+|                                                READY.
+|                                                ? ER, EL, "["; ERR$(ER); "]"
+|                                                0       -1      []
 U at the halt 000000
 exit 0

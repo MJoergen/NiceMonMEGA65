@@ -310,5 +310,25 @@ Screen:
 |READY.
 |HALT
 |Halted
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|                                                HELP lists the statements
+|                                                READY.
+|                                                10 REM X
+|                                                20 FOR I = 1 TO 2: A$ = "S"
 U at the halt 000000
 exit 0

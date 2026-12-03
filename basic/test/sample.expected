@@ -102,6 +102,11 @@ Screen:
 |READY.
 |HALT
 |Halted
+|
+|                                                HELP lists the statements
+|                                                READY.
+|                                                SAMPLE 0x100000
+|                                                Syntax error
 U at the halt 000000
 exit 0
 wav: 8000 Hz, 40654 samples, the first sound at sample 9612

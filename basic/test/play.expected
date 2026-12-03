@@ -135,6 +135,11 @@ Screen:
 |READY.
 |HALT
 |Halted
+|
+|                                                HELP lists the statements
+|                                                READY.
+|                                                PLAY "Z"
+|                                                Syntax error
 U at the halt 000000
 exit 0
 wav: 55930 Hz, 251356 samples, the first sound at sample 11254

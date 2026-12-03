@@ -199,5 +199,10 @@ Screen:
 |READY.
 |HALT
 |Halted
+|
+|                                                HELP lists the statements
+|                                                READY.
+|                                                PRINT TI > 0, TI < 1E9
+|                                                -1      -1
 U at the halt 000000
 exit 0

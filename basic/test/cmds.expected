@@ -383,5 +383,10 @@ Screen:
 |READY.
 |halt
 |Halted
+|
+|                                                HELP lists the statements
+|                                                READY.
+|                                                help
+|                                                SYS A               call the pro
 U at the halt 000000
 exit 0

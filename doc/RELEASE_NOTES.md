@@ -25,6 +25,17 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 **Upgrade notes.**
 
+- nice_cpu is at `V3.2`. Its screen has 32 rows, 2560 words,
+  `0xFFFF0000`–`0xFFFF09FF`, and its chunky mode 160×128 pixels. A C
+  program that uses `NICE_SCREEN_ROWS` is built again with the runtime
+  of `V3.2`. `examples/weather.c` and `weather.bas` put their keys on
+  row 31.
+- nice_cpu's bitmap mode, frame counter, sprites, and keys held down are
+  not on the board yet
+  ([#189](https://github.com/MJoergen/NiceMonMEGA65/issues/189),
+  [#190](https://github.com/MJoergen/NiceMonMEGA65/issues/190),
+  [#191](https://github.com/MJoergen/NiceMonMEGA65/issues/191)): their
+  words are RAM, and the mode word keeps 0 for them.
 - BASIC's part of the ROM starts at `0x2800`, where it started at
   `0x3000`, so BASIC has 2048 words more
   ([#198](https://github.com/MJoergen/NiceMonMEGA65/issues/198)). A

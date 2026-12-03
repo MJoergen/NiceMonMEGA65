@@ -47,7 +47,7 @@ PROGRAM = os.path.join(REPO, "examples", "build", "weather.bin")
 BASIC = os.path.join(REPO, "examples", "weather.bas")
 ANSWERS = os.path.join(REPO, "examples", "test")
 SCREEN = 0xFFFF0000
-ROWS = 28  # the screen's, as nice.h's NICE_SCREEN_ROWS
+ROWS = 32  # the screen's, as nice.h's NICE_SCREEN_ROWS
 FONT_RAM = 0xFFFE0000
 FONT_BASE = 0xFFFFFF86  # 0 shows the character ROM
 # The steps of a case: about 3 seconds of the host, far more than a fetch

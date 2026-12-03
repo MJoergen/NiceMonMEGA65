@@ -43,5 +43,10 @@ Screen:
 |READY.
 |halt
 |Halted
+|
+|                                                HELP lists the statements
+|                                                READY.
+|                                                sys 0x8000
+|                                                1345678x
 U at the halt 000000
 exit 0

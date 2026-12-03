@@ -102,5 +102,10 @@ Screen:
 |
 |HALT
 |Halted
+|
+|                                                10 PRINT "HELLO"
+|                                                20 PRINT "WORLD"
+|                                                LIST
+|                                                10 PRINT "ABHELLOYYYYYYYYYYYYYYY
 U at the halt 000000
 exit 0

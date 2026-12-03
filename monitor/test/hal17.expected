@@ -79,6 +79,8 @@ Screen:
 |x
 |x
 |HELLO.BIN"HELLO.BIN"
+|
+|                                                x
 U at the halt 000000
 exit 0
 The card as super.img was

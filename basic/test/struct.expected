@@ -382,5 +382,10 @@ Screen:
 |READY.
 |HALT
 |Halted
+|
+|                                                HELP lists the statements
+|                                                READY.
+|                                                10 DEF FNA(X) = X * X + 1
+|                                                20 DEF FNP = 3.5
 U at the halt 000000
 exit 0

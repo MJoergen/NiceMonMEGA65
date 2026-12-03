@@ -227,5 +227,10 @@ Screen:
 |READY.
 |HALT
 |Halted
+|
+|                                                HELP lists the statements
+|                                                READY.
+|                                                A$ = "HELLO": B$ = "WORLD": ? A$
+|; " "; B$                                       HELLO WORLD
 U at the halt 000000
 exit 0
