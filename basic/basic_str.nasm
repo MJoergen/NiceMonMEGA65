@@ -571,7 +571,7 @@ s_num_arg
 ; of their string, which they do not copy.
 SFNS
                 .DAT    f_chr, f_str, f_hex, f_left, f_mid, f_right, f_time, f_err, f_ds, f_http, f_url
-                .DAT    f_dirs
+                .DAT    f_dirs, f_udps, f_udpip
 
 ; CHR$(N): the character of code N, 0 to 255
 f_chr

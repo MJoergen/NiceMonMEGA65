@@ -160,7 +160,7 @@ FOREGROUND 1: BACKGROUND 0
 READY.
 RUN 940
 00002800 0003D800
-00002800 0003d800 00002810                    MOVE R15, 0x2810
+00002800 0003d800 00002812                    MOVE R15, 0x2812
 00088830 0009F930 00088830 0009F930 000FFF4D
 READY.
 RUN 960
@@ -222,6 +222,10 @@ READ V, W$, ...     V and W$ the next items of DATA
 RESTORE [N]         READ from the first DATA again, or from line N
 A$ + B$             LEN ASC VAL INSTR CHR$ STR$ HEX$ LEFT$ MID$ RIGHT$ TIME$
 HTTP$(H$, P$)       the body of http://H$P$; URL$(S$) S$ encoded for a path
+UDP OPEN [P]        open UDP on port P, or on a free one; UDP shows the port
+UDP SEND A$, P, D$  the bytes of D$, a datagram to port P of the address A$
+UDP$                the next datagram, or ""; UDPIP$ and UDPPORT its source
+UDP CLOSE           close UDP, as RUN, NEW, END, and SYS do
 ON X GOTO N, M, ...  go on at the line of the X-th number, or GOSUB it
 ON FRAME GOSUB N    call line N before a statement once a frame; ON FRAME OFF
 DEF FNA(X) = E      the function FNA of X, as FNA(2); FNA$ gives a string
@@ -296,7 +300,7 @@ Q
 READY.
 RUN 940
 00002800 0003D800
-00002800 0003d800 00002810                    MOVE R15, 0x2810
+00002800 0003d800 00002812                    MOVE R15, 0x2812
 000FFF30 000FFF30 000FFF30 000FFF30 000FFF4D
 READY.
 LISTO 3
@@ -309,7 +313,7 @@ HALT
 Halted
 Screen:
 |00002800 0003D800
-|00002800 0003d800 00002810                    MOVE R15, 0x2810
+|00002800 0003d800 00002812                    MOVE R15, 0x2812
 |000FFF30 000FFF30 000FFF30 000FFF30 000FFF4D
 |READY.
 |LISTO 3

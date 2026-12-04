@@ -980,7 +980,7 @@ files_end
                 CMP     R1, HTTP_OPEN
         ?Z      JMP     h_close         ; which returns to the caller
                 TST     R1
-        ?N      JMP     UDP_CLOSE       ; which returns to the caller
+        ?N      JMP     udp_end         ; which returns to the caller, basic_net.nasm
                 SUB     R1, R1, 1
                 JMP     FS_CLOSE        ; which returns to the caller
 

@@ -265,9 +265,10 @@ mem_top
 
 ; drop_run: no frames, no CONT, no ON FRAME handler, no TRAP and no
 ; error that waits for its RESUME, READ from the first DATA, and no
-; channel open (basic_file.nasm). Uses R2.
+; channel open (basic_file.nasm), and no endpoint of UDP (basic_net.nasm).
+; Uses R2.
 drop_run
-                CALL    ch_drop
+                CALL    prog_drop
                 CALL    himem
                 MOVE    @V_FP, R2
                 CLR     @V_CONTL
@@ -660,15 +661,15 @@ st_next
                 MOVE    @V_CUR, @7[R9]
                 RET
 
-; END: the end, which CONT goes on after, with the channels closed and
-; no ON FRAME handler; nothing in direct mode
+; END: the end, which CONT goes on after, with the channels and UDP's
+; endpoint closed and no ON FRAME handler; nothing in direct mode
 st_end
                 TST     @V_CUR
         ?Z      RET
                 MOVE    @V_CONT, @V_TP
                 MOVE    @V_CONTL, @V_CUR
                 CLR     @V_FLINE        ; no ON FRAME handler
-                CALL    ch_drop
+                CALL    prog_drop
                 JMP     main
 
 ; STOP: Break in N, which CONT goes on after; nothing in direct mode
@@ -1043,6 +1044,9 @@ lt_go
         ?!Z     CMP     R1, T_DSS
         ?!Z     CMP     R1, T_TIMES
         ?!Z     CMP     R1, T_DIRS
+        ?!Z     CMP     R1, T_UDPS
+        ?!Z     CMP     R1, T_UDPIPS
+        ?!Z     CMP     R1, T_UDPPORT
         ?Z      JMP     :+
                 SHR     R1, R1, 24
                 SHR     R1, OPERANDS, R1
@@ -1388,12 +1392,12 @@ in_break
 
 ; brk: the break key, before the statement at R8, which CONT goes on
 ; with, while a program runs: Break, with the line's number, and main,
-; with the channels closed
+; with the channels and UDP's endpoint closed
 brk
                 MOVE[M] R1, @V_CUR
         ?!Z     MOVE    @V_CONT, R8
                 MOVE    @V_CONTL, R1
-                CALL    ch_drop
+                CALL    prog_drop
                 CALL    hue_off         ; the user's color, after a listing's
                 CALL    snd_reset       ; no note goes on sounding
                 MOVE    R1, S_BREAK

@@ -1116,6 +1116,41 @@ Its questions, which the review of 2026-11-23 settled:
    the proposal had words. A heap too full for the block is an `Out of
    memory`, which the program's next string would be too.
 
+### UDP
+
+Proposed in [#194](https://github.com/MJoergen/NiceMonMEGA65/issues/194)
+for a game of two boards, such as a later nice_tennis, which sends a
+few bytes each frame and takes the other board's without waiting, and
+written in V3.2 as proposed, in `basic/basic_net.nasm`, in 251 words
+with the keywords', the help's, and the messages' text (measured
+2026-12-04). `basic/README.md`, "UDP", has the language. The monitor
+had the entries, 16 to 19, `udp_open`, `udp_send`, `udp_recv`, and
+`udp_close`, since #111.
+
+- **`OPEN`, `SEND`, and `CLOSE` are keywords**, as `OFF` is after
+  `CURSOR`, of the kind `K_SEP`, which only `UDP` takes. The tokenizer
+  makes a name a keyword only as a whole name, so `DOPEN` and
+  `DCLOSE` stay, but a variable named `OPEN`, `SEND`, or `CLOSE` is a
+  keyword now (#160). `UDP$` and `UDPIP$` are functions of strings,
+  `K_SFN`, and `UDPPORT` a number, as `DS` is, `K_FN` `0x200003`.
+- **The address** of `UDP SEND` goes through `dns_lookup`, which
+  takes an IP address with no query, so a name works too.
+- **One endpoint.** The monitor has one, which `NTP` and TFTP open on a
+  port of their own. They close it with `udp_end`, which opens it
+  again on the program's port, `V_UDP`, so a program that sets the
+  clock or loads a file between its datagrams keeps its port.
+- **The closes** are those of the data files, in `prog_drop`, which
+  `drop_run`, `END`, the end of a program, and the break key call,
+  but for a mount. `SYS`'s program returns through `mon_exit`, whose
+  `net_close` closes the endpoint, so `bas_warm` forgets the port.
+- **`UDP$`** takes up to 255 bytes, a string's most, into `V_TBUF`,
+  TFTP's packet, and copies them to the heap; no datagram takes no
+  block, so a loop that polls makes no garbage. The source goes to
+  `V_USRC` only with a datagram, so `UDPIP$` and `UDPPORT` keep the
+  last one's.
+- **The RAM**: `V_UDP`, `V_USRC`, and `V_UDST`, 4 words at
+  `0xFFFFE895`–`E898`, after the words of `LISTO`.
+
 ### Data files
 
 Proposed in #180, and its first version written in V3.1, as its
@@ -1235,6 +1270,8 @@ entries alone (#152). Its workspace is the program's RAM:
 - The data files of #180 take `0xFFFFE700`–`E7F1`: the two buffers of
   the channels, 112 words each, their state, 8 words each, and the
   handle of `DIR$`'s listing and the size of its last entry.
+- UDP's statements of #194 take `0xFFFFE895`–`E898`: the program's
+  port, the last datagram's source, and the address of `UDP SEND`.
 - The monitor has the size of BASIC's RAM too, in SP at `mon_reset`
   and at `mon_exit`, and in `bin_line`'s end of a program's RAM. So
   `V2.3.1` puts the size in a word of the header of BASIC's image,

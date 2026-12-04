@@ -23,8 +23,9 @@
 ;            bit 23 for one that divides, and its FPU command in 15..0
 ;   K_PUNCT  ( ) , ; : and #, the character in bits 7..0
 ;   K_FN     a function: its FPU command, 0 for PEEK, 0x800000 for RND,
-;            0x400000 for TI, 0x400001 for RSAMPLE, 0x200000 to 0x200002 for ER, EL, and DS, and
-;            CONST 3 for PI; TI, RSAMPLE, ER, EL, DS, and PI take no argument,
+;            0x400000 for TI, 0x400001 for RSAMPLE, 0x200000 to 0x200003 for ER, EL, DS,
+;            and UDPPORT (issue #194), and CONST 3 for PI; TI, RSAMPLE, ER, EL,
+;            DS, UDPPORT, and PI take no argument,
 ;            and with FN_TWO, HYPOT and ATAN2 take two, Y and X (issue #197);
 ;            0x10000 for KEY (issue #191), which takes one, as PEEK;
 ;            0x400002 for FRAME (issue #193), which takes none; with FN_TWO
@@ -34,7 +35,8 @@
 ;   K_KW     a statement: its index in KEYWORDS in bits 15..8, and the
 ;            byte after its keyword, its program of ops, in bits 7..0
 ;   K_PRT    TAB and SPC, which only PRINT takes
-;   K_SEP    THEN, ELSE, TO, STEP, WHILE, UNTIL, and OFF
+;   K_SEP    THEN, ELSE, TO, STEP, WHILE, UNTIL, OFF, and UDP's OPEN, SEND,
+;            and CLOSE
 ;   K_LINE   a line number after GOTO, GOSUB, RUN, RESTORE, THEN, ELSE,
 ;            TRAP, or RESUME, or in ON's list, in
 ;            bits 23..0, and the address of its line in the word after,
@@ -45,7 +47,7 @@
 ;   K_SARR   an array of strings, as K_ARR
 ;   K_SFN    a function that gives a string, its index in SFNS
 ;            (basic_str.nasm) in bits 7..0: CHR$, STR$, HEX$, LEFT$, MID$,
-;            RIGHT$, TIME$, ERR$, DS$, HTTP$, URL$, and DIR$
+;            RIGHT$, TIME$, ERR$, DS$, HTTP$, URL$, DIR$, UDP$, and UDPIP$
 ;   K_SNUM   a function of strings that gives a number, its index in
 ;            SNUMS: LEN, ASC, VAL, and INSTR, and USR, which calls a
 ;            routine with words (basic_mach.nasm), RPLAY, and BGET, EOF,
@@ -220,6 +222,7 @@ KW_TOK
                 .DAT    K_SNUM*K+4, K_SNUM*K+5, T_RSAMPLE
                 .DAT    K_SNUM*K+6, K_SNUM*K+7, K_SNUM*K+8, T_DIRS
                 .DAT    K_FN*K+FN_TWO+0x4F, K_FN*K+FN_TWO+0x46, T_KEY, T_FRAME, T_SCRCHR, T_SCRCOL
+                .DAT    T_OPEN, T_SEND, T_CLOSE, T_UDPS, T_UDPIPS, T_UDPPORT
 KW_TOK_END
 
 ; The characters of one-character tokens, each with its token

@@ -152,9 +152,11 @@ V_NTPA          .EQU    0xFFFFEAD4      ; and the answer, 48 words
                 .DAT    BASIC_WORDS     ; +11: the words of BASIC's RAM, from STACK
 
 ; bas_warm: where mon_exit goes, with R1 the status of the program that
-; left: the status shown, as SYS shows it, and then the main loop
+; left: the endpoint of UDP forgotten, which mon_exit closed, the status
+; shown, as SYS shows it, and then the main loop
 bas_warm
                 MOVE    SP, STACK
+                CLR     @V_UDP          ; mon_exit closed the endpoint of UDP
                 CALL    sys_status
                 JMP     main
 
@@ -166,6 +168,9 @@ bas_start
                 CLR     @V_CH+CH_WORDS  ; as the monitor's cold start closed them,
                 CLR     @V_DHAND
                 CLR     @V_DSIZE        ; and no entry of DIR$, so LOF(0) is 0
+                CLR     @V_UDP          ; no endpoint of UDP, as the cold start closed it,
+                CLR     @V_USRC         ; and no datagram yet
+                CLR     @V_USRC+1
                 MOVE    @V_RND, RND_SEED  ; the same numbers of RND at each cold start
                 CALL    new_prog        ; no program, and no variables
                 CLR     @V_RHEAD        ; no keys typed ahead
@@ -345,11 +350,11 @@ run_eol
                 JMP     run
 
 ; run_end: the program's end, which is FN without = in a FN over lines,
-; and closes the channels, as END does
+; and closes the channels and UDP's endpoint, as END does
 run_end
                 CMP     @V_SBASE, STACK
         ?!Z     JMP     err_noeq
-                CALL    ch_drop
+                CALL    prog_drop
                 JMP     main
 
 ; match: Z when the text at R5 starts with the keyword at R3, in either
@@ -845,7 +850,7 @@ ACTS
                 .DAT    st_vol+65536*st_env, st_instr+65536*st_play, st_tempo+65536*st_sample
                 .DAT    st_dopen+65536*st_dclose, st_line+65536*st_seek
                 .DAT    st_sprite+65536*st_movspr, st_sprcolor+65536*st_sprdef
-                .DAT    st_char
+                .DAT    st_char+65536*st_udp
 I_DELETE        .EQU    4               ; the index of DELETE,
 I_PRINT         .EQU    25              ; the index of PRINT, the first statement without ops,
 I_LET           .EQU    26              ; of LET,
@@ -874,7 +879,7 @@ I_RCURSOR       .EQU    56              ; of RCURSOR,
 I_TRAP          .EQU    57              ; of TRAP,
 I_RESUME        .EQU    58              ; of RESUME,
 I_LISTO         .EQU    59              ; of LISTO,
-N_STMT          .EQU    77              ; and of AND, the first keyword that is no statement
+N_STMT          .EQU    78              ; and of AND, the first keyword that is no statement
 H_ACTS          .EQU    0x40000000+4*ACTS
 ; The routines of the items, by the kind of an op, which bas_op calls
 KINDS
@@ -921,7 +926,7 @@ OP_SKIP         .EQU    1
 OP_F            .EQU    8
 KEYWORDS        .EQU    40              ; the first keyword's byte in OPS
 OPS
-                .ASCII_B 'FJN@N@EHNHLHNFANFJEJNFJFLCNHNJLHLHFLCNHNSYS+LOAD5SAVE6BSAVE=DELETE6DIR-IP DHCP"MAC TIME NTP0BAUD#DUMP%DIS%CLS"VER"HELP"HALT"POKE)NEW"CLR"END"STOP"CONT"RETURN"PRINT"LET"RUN"LIST"GOTO"GOSUB"IF"FOR"NEXT"REM"INPUT"GET"DIM"HIMEM"AUTO"RENUMBER"DATA"READ"RESTORE"DEF"ON"DO"LOOP"EXIT"ENDIF"ENDPROC"LOCAL"SLEEP"FOREGROUND"BACKGROUND"CURSOR"RCURSOR"TRAP"RESUME"LISTO"OPM"SOUND"VOL"ENVELOPE"INSTRUMENT"PLAY"TEMPO"SAMPLE"DOPEN"DCLOSE"LINE"SEEK"SPRITE"MOVSPR"SPRCOLOR"SPRDEF"CHAR"AND"OR"XOR"NOT"DIV"MOD"ABS"SGN"INT"SQR"PEEK"SIN"COS"TAN"ASIN"ACOS"ATAN"LOG"LOG2"LOG10"EXP"RND"PI"TAB"SPC"THEN"ELSE"TO"STEP"WHILE"UNTIL"LEN"ASC"VAL"INSTR"CHR$"STR$"HEX$"LEFT$"MID$"RIGHT$"TIME$"TI"OFF"ER"EL"ERR$"DS"DS$"HTTP$"URL$"USR"RPLAY"RSAMPLE"BGET"EOF"LOF"DIR$"HYPOT"ATAN2"KEY"FRAME"SCRCHR"SCRCOL"'
+                .ASCII_B 'FJN@N@EHNHLHNFANFJEJNFJFLCNHNJLHLHFLCNHNSYS+LOAD5SAVE6BSAVE=DELETE6DIR-IP DHCP"MAC TIME NTP0BAUD#DUMP%DIS%CLS"VER"HELP"HALT"POKE)NEW"CLR"END"STOP"CONT"RETURN"PRINT"LET"RUN"LIST"GOTO"GOSUB"IF"FOR"NEXT"REM"INPUT"GET"DIM"HIMEM"AUTO"RENUMBER"DATA"READ"RESTORE"DEF"ON"DO"LOOP"EXIT"ENDIF"ENDPROC"LOCAL"SLEEP"FOREGROUND"BACKGROUND"CURSOR"RCURSOR"TRAP"RESUME"LISTO"OPM"SOUND"VOL"ENVELOPE"INSTRUMENT"PLAY"TEMPO"SAMPLE"DOPEN"DCLOSE"LINE"SEEK"SPRITE"MOVSPR"SPRCOLOR"SPRDEF"CHAR"UDP"AND"OR"XOR"NOT"DIV"MOD"ABS"SGN"INT"SQR"PEEK"SIN"COS"TAN"ASIN"ACOS"ATAN"LOG"LOG2"LOG10"EXP"RND"PI"TAB"SPC"THEN"ELSE"TO"STEP"WHILE"UNTIL"LEN"ASC"VAL"INSTR"CHR$"STR$"HEX$"LEFT$"MID$"RIGHT$"TIME$"TI"OFF"ER"EL"ERR$"DS"DS$"HTTP$"URL$"USR"RPLAY"RSAMPLE"BGET"EOF"LOF"DIR$"HYPOT"ATAN2"KEY"FRAME"SCRCHR"SCRCOL"OPEN"SEND"CLOSE"UDP$"UDPIP$"UDPPORT"'
                 .DAT    0
 
 S_HINT          .ASCII_B 'HELP lists the statements'
@@ -946,7 +951,7 @@ HELP            .DAT    H_SYS, H_USR, H_L, H_LOAD, H_TFTP, H_SAVET, H_SAVE, H_TF
                 .DAT    H_I, H_ID, H_M, H_B, H_T, H_TN, H_C, H_V, H_H, H_Q, H_PR, H_LET
                 .DAT    H_POKE, H_RUN, H_RUNF, H_RUNT, H_LIST, H_LISTO, H_NEW, H_CLR, H_GOTO, H_GOSUB, H_RET, H_IF
                 .DAT    H_FOR, H_NEXT, H_END, H_STOP, H_CONT, H_REM, H_INPUT, H_GET, H_DIM, H_HIMEM, H_AUTO, H_REN
-                .DAT    H_DATA, H_READ, H_REST, H_STR, H_HTTP, H_ON, H_ONF, H_DEF, H_DO, H_LOOP, H_EXIT
+                .DAT    H_DATA, H_READ, H_REST, H_STR, H_HTTP, H_UDP, H_UDPS, H_UDPR, H_UDPC, H_ON, H_ONF, H_DEF, H_DO, H_LOOP, H_EXIT
                 .DAT    H_BIF, H_ELSE, H_PROC, H_FNL, H_LOCAL, H_SLEEP, H_FG, H_BG, H_CUR, H_CURP, H_RCUR, H_CHAR, H_SCRCHR
                 .DAT    H_TRAP, H_RESUME, H_ER, H_DS
                 .DAT    H_DOPEN, H_DCLOSE, H_PRF, H_LINE, H_SEEK, H_BGET, H_DIRS, H_LOF, H_OPM, H_SOUND, H_SOUNDR, H_VOL, H_ENV, H_INSTR, H_PLAY, H_PLAYS, H_TEMPO, H_RPLAY, H_SAMPLE, H_SAMPLEW, H_SAMPLES, H_RSAMPLE
@@ -1027,6 +1032,10 @@ H_READ          .ASCII_B 'READ V, W$, ...  V and W$ the next items of DATA'
 H_REST          .ASCII_B 'RESTORE [N]  READ from the first DATA again, or from line N'
 H_STR           .ASCII_B 'A$ + B$  LEN ASC VAL INSTR CHR$ STR$ HEX$ LEFT$ MID$ RIGHT$ TIME$'
 H_HTTP          .ASCII_B 'HTTP$(H$, P$)  the body of http://H$P$; URL$(S$) S$ encoded for a path'
+H_UDP           .ASCII_B 'UDP OPEN [P]  open UDP on port P, or on a free one; UDP shows the port'
+H_UDPS          .ASCII_B 'UDP SEND A$, P, D$  the bytes of D$, a datagram to port P of the address A$'
+H_UDPR          .ASCII_B 'UDP$  the next datagram, or ""; UDPIP$ and UDPPORT its source'
+H_UDPC          .ASCII_B 'UDP CLOSE  close UDP, as RUN, NEW, END, and SYS do'
 H_ON            .ASCII_B 'ON X GOTO N, M, ...  go on at the line of the X-th number, or GOSUB it'
 H_ONF           .ASCII_B 'ON FRAME GOSUB N  call line N before a statement once a frame; ON FRAME OFF'
 H_DEF           .ASCII_B 'DEF FNA(X) = E  the function FNA of X, as FNA(2); FNA$ gives a string'

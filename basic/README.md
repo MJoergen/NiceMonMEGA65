@@ -38,7 +38,7 @@ network, and the clock. The sections below have the rest: the numbers,
 with expressions, variables, `PRINT`, `LET`, `POKE`, and `PEEK`
 (Numbers); the lines with numbers, which BASIC keeps and runs, with
 loops, functions, and procedures (Programs); the errors and `TRAP`
-(Errors in a program); the strings, with `HTTP$` (Strings); the files
+(Errors in a program); the strings, with `HTTP$` and UDP (Strings); the files
 that a program reads and writes (Data files); the colors, the cursor,
 and the time (The screen and the time); and the sound (Sound).
 
@@ -738,6 +738,50 @@ there, and draws them in the font RAM.
 a character from 128 on becomes the two bytes of its UTF-8, each as
 `%XX`, and any other character `%XX`, so a blank is `%20`, and `ü` is
 `%C3%BC`.
+
+### UDP
+
+A program sends and takes UDP datagrams, small messages that need no
+connection, such as the keys of a game of two boards, each frame:
+
+```
+10 UDP OPEN 6510
+20 UDP SEND "192.168.1.66", 6510, CHR$(N) + CHR$(KEYS)
+30 DO: M$ = UDP$: LOOP UNTIL M$ <> ""
+40 PRINT ASC(M$); " from "; UDPIP$; " "; UDPPORT
+```
+
+| Statement or function | What it does |
+|---|---|
+| `UDP OPEN [P]` | Opens the endpoint on the local port `P`, or on a free one from 49152 without it. A second `UDP OPEN` opens it on the new port. |
+| `UDP` | Shows the port, or 0 while the endpoint is closed. |
+| `UDP SEND A$, P, D$` | Sends the characters of `D$`, a byte each, as one datagram to port `P` of `A$`: an IP address, such as `"192.168.1.66"`, or a name, which needs a DNS server. |
+| `UDP$` | The next datagram that came, as a string, or `""` when none waits. It does not wait. A datagram of more than 255 bytes is cut to 255. |
+| `UDPIP$`, `UDPPORT` | The source of the datagram that `UDP$` gave last, its IP address and its port, so a program answers it. Before the first, `0.0.0.0` and 0. |
+| `UDP CLOSE` | Closes the endpoint. |
+
+- There is one endpoint, the monitor's. `RUN`, `CLR`, `NEW`, `END`,
+  the end of a program, CTRL-C, an error that no `TRAP` takes, and an
+  edit of the program close it, as they close the files, and so does
+  `SYS`, whose program's return closes it.
+- `NTP`, and `LOAD`, `SAVE`, and `DIR` with a TFTP server, use the
+  same endpoint, on a port of their own, and open it again on the
+  program's port after. A datagram that comes for the program
+  meanwhile is lost.
+- The datagrams that came wait in the queue of the Ethernet port,
+  which holds a few frames, so a program reads `UDP$` often, or loses
+  some. `HTTP$` and the other statements of the network drop the one
+  that `UDP$` would give next.
+
+A failure is an error, with `DS` and `DS$`
+([Failures](#failures-of-the-files-and-the-network)):
+
+| `DS` | `DS$` | When |
+|---:|---|---|
+| 40 | `No IP address; IP or DHCP sets one` | `UDP OPEN` before `IP` or `DHCP`. |
+| 41 | `Not a port: 1 to 65535` | `UDP OPEN` past 65535, or `UDP SEND` to port 0 or past 65535. |
+| 42 | `UDP is not open; UDP OPEN opens it` | `UDP SEND` or `UDP$` while the endpoint is closed. |
+| 44 | `No answer to ARP from the server, or from the gateway` | The host, or the gateway for an address of another network, did not answer. |
 
 ## Data files
 
@@ -1448,7 +1492,18 @@ the default. It runs these steps in order:
    and a port that are an `Illegal quantity`, each through a `TRAP`,
    and the request that the server got. Its 18 connections, more than
    the 4 handles of TCP, show that each frees its handle.
-10. **The runs.** The ROM runs once for each test below, with its
+10. **UDP.** `test/udp.py` runs `UDP OPEN`, `UDP SEND`, `UDP CLOSE`,
+    `UDP$`, `UDPIP$`, and `UDPPORT` against the peer of
+    `tools/lib/tcppeer.py`, which echoes the datagrams, in real time. A
+    program typed before its `RUN` sends a text, every byte from 0 to
+    254, an empty datagram, and one that comes back with 300 bytes,
+    which `UDP$` cuts to 255. It sends to a host that does not answer
+    ARP, to port 0, and to a name with no DNS server, opens port
+    70000, and loads over TFTP, after which the endpoint is on its
+    port again. It opens a free port, and takes and sends with the
+    endpoint closed. `END` and `NEW` close it. The checks read what it
+    prints, and the ports that the datagrams came from.
+11. **The runs.** The ROM runs once for each test below, with its
     keystrokes from an input file that ends with `HALT`, so that the run
     halts. Each run's console output, a few memory words, and the screen
     are compared with `test/NAME.expected`:
@@ -1535,18 +1590,18 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2885 | 2056 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1603 | 39 |
-| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1916 | 52 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 2973 | 2132 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1609 | 39 |
+| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1922 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1353 | 296 |
-| `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, and `URL$` | 1623 | 222 |
+| `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, and UDP | 1768 | 237 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 210 | 44 |
 | `basic_dis.nasm` | The disassembler of `DIS` | 721 | 78 |
 | `basic_edit.nasm` | The screen editor | 1052 | 0 |
-| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1152 | 11 |
+| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1154 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 973 | 45 |
 | `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 652 | 8 |
-| `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 555 | 20 |
+| `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 559 | 20 |
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 2267 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `DCLOSE`, `PRINT#`, `LINE INPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 579 | 19 |
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 194 | 5 |
@@ -1554,5 +1609,5 @@ table, and `make romsize` writes it again.
 | `mon.nasm` | The stubs of the entries | 48 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 18011 | 2925 |
+| In all | | 18262 | 3016 |
 <!-- /romsize basic -->

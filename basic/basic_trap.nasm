@@ -174,9 +174,12 @@ rs_go
                 MOVE    @V_TP, R8
                 RET
 
-; ER, EL, and DS, which primary's p_fn comes to with R1 the token
+; ER, EL, DS, and UDPPORT (basic_net.nasm), which primary's p_fn comes
+; to with R1 the token
 p_er
                 MOVE    R2, @V_DS
+                CMP     R1, T_UDPPORT
+        ?Z      MOVE    R2, @V_USRC+1
                 CMP     R1, T_EL
         ?Z      MOVE    R2, @V_EL
                 CMP     R1, T_ER

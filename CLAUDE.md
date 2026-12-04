@@ -54,7 +54,8 @@ memory, `SAMPLE` and `RSAMPLE`, and stage 5, `SAMPLE` of a WAV file of
 the card, are written, with `PLAY`'s loops, `RPLAY`'s count, and the
 effects 16 to 19 (#195), and so is the first version of the data
 files (#180), `DOPEN#`, `DCLOSE`, `PRINT#`, `LINE INPUT#`, `SEEK#`,
-`BGET`, `EOF`, `LOF`, and `DIR$`.
+`BGET`, `EOF`, `LOF`, and `DIR$`, and UDP for programs, `UDP OPEN`,
+`UDP SEND`, `UDP CLOSE`, `UDP$`, `UDPIP$`, and `UDPPORT` (#194).
 `doc/BASIC_ROM.md` is the design of BASIC's image from a card's
 `BASIC*.ROM`, which replaces BASIC's part of the ROM at the first
 cold start (#153), of which all five stages are written.
@@ -258,7 +259,8 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   typed ahead, `INPUT`, `GET`, the arrays, `HIMEM`, and the indent and
   the colors of `LISTO` (#174), `basic_cmd.nasm`, the routines of the statements
   that were the monitor's commands, and `SAVE` and `LOAD` of a
-  program's text (#60), `DHCP`, `NTP`, TFTP, and `HTTP$` and `URL$` (#170) in
+  program's text (#60), `DHCP`, `NTP`, TFTP, `HTTP$` and `URL$` (#170), and
+  UDP's statements (#194) in
   `basic_net.nasm`, `TIME` in `basic_time.nasm`, `DIS` in
   `basic_dis.nasm`, and the screen editor of stage 7 (#118) in
   `basic_edit.nasm`, and the strings of stage 5 (#116), with

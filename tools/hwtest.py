@@ -232,6 +232,10 @@ Checks, in this order:
       must show; BSAVE writes 300 words that a pause
       wrote, whose file must be their lines, and LOAD reads them back
       over the words cleared, which a pause must read (issue #155)
+    - BASIC's UDP OPEN and UDP SEND, typed over the UART, send a
+      datagram from port 6510 to this computer, which answers it, and
+      UDP$, UDPIP$, and UDPPORT show the answer and its source
+      (issue #194)
     - the link over TCP to that address pauses the monitor and reads the
       address, while the monitor still has it
     - sim/udp.nasm, loaded over TCP, answers a UDP datagram to port 4511
@@ -331,6 +335,7 @@ TFTP_LINES = 10
 TFTP_ADDR = 0x9000
 TFTP_WORDS = 300
 TFTP_TIME = 30.0
+BAS_UDP_PORT = 6510                     # the port of BASIC's UDP OPEN (#194)
 # The port's status, 0 while it is disabled
 ETH_CSR = 0xFFFFFFC0
 # The longest that BASIC's NTP takes: ARP and DNS, 3 sends of
@@ -3385,6 +3390,40 @@ def test_eth_tftp(link: Link, ip: str, tmp: str) -> None:
         server.wait()
 
 
+def test_eth_udp(link: Link, ip: str) -> None:
+    """BASIC's UDP statements (issue #194), typed over the UART: UDP OPEN
+    on BAS_UDP_PORT and UDP SEND of a datagram to a socket of this
+    computer, which answers it, and UDP$, UDPIP$, and UDPPORT of the
+    answer, then UDP CLOSE."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.connect((ip, 9))
+        mine = probe.getsockname()[0]
+    hint = f"; a firewall of this computer may block UDP from {ip}"
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.bind((mine, 0))
+        sock.settimeout(5.0)
+        port = sock.getsockname()[1]
+        said = basic_says(link, f'UDP OPEN {BAS_UDP_PORT}: UDP SEND "{mine}", {port}, "HWTEST"',
+                          TFTP_TIME)
+        try:
+            data, addr = sock.recvfrom(2048)
+        except socket.timeout:
+            check("eth: BASIC's UDP SEND sends a datagram to this computer", False,
+                  f"{said!r}{hint}")
+            basic_says(link, "UDP CLOSE", TFTP_TIME)
+            return
+        check("eth: BASIC's UDP SEND sends a datagram to this computer, "
+              f"from port {BAS_UDP_PORT}",
+              data == b"HWTEST" and addr == (ip, BAS_UDP_PORT), f"{data!r} {addr}")
+        sock.sendto(b"BACK", (ip, BAS_UDP_PORT))
+    said = basic_says(link, 'N = 0: DO: M$ = UDP$: N = N + 1: LOOP UNTIL M$ <> "" OR '
+                      'N > 100000: PRINT "UDP "; M$; " "; UDPIP$; " "; UDPPORT: UDP CLOSE',
+                      TFTP_TIME)
+    rows = [r for r in said.split("\r\n") if r]
+    check("eth: BASIC's UDP$ takes the answer, and UDPIP$ and UDPPORT its "
+          "source", rows[:1] == [f"UDP BACK {mine} {port}"], repr(said))
+
+
 def test_eth_frames(link: Link, udp: str, ip: str) -> None:
     """Loads sim/udp.nasm, which answers one UDP datagram to UDP_PORT
     through the port for Ethernet frames, sends it one, up to three times
@@ -3674,6 +3713,7 @@ def test_eth(port: str, baud: int, eth: str,
             check("eth: the replies counted", replies >= 3, str(replies))
             check("eth: the requests counted", frames >= 3, str(frames))
             test_eth_tftp(link, ip, tmp)
+            test_eth_udp(link, ip)
         finally:
             link.close()
         # The UART's link bytes are dropped while this connection is open

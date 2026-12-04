@@ -6,8 +6,9 @@
 ; .bin file from a TFTP server on the UDP entries as LOAD "NAME.BIN"
 ; reads one from the card, and DIR "IP", its listing (issue #84); and
 ; SAVE "NAME", "IP" and BSAVE "NAME", A, N, "IP", which write a file to
-; the server (issue #155). They reach the monitor through the entries of
-; the dispatch table alone (issue #152).
+; the server (issue #155); and UDP OPEN, UDP SEND, UDP CLOSE, UDP$,
+; UDPIP$, and UDPPORT, a program's datagrams (issue #194). They reach the
+; monitor through the entries of the dispatch table alone (issue #152).
 ;
 ; The statements are routines as those of basic_cmd.nasm are, which
 ; basic.nasm calls with their arguments in R1-R3. IP, which shows and
@@ -28,6 +29,154 @@ TFTP_PKT        .EQU    96              ; the words of V_TPKT
 TFTP_MAX        .EQU    516             ; the bytes of a packet received at most, the words of V_TBUF
 E_TNOANS        .EQU    -63             ; the errors of TFTP, which no entry returns: no answer,
 E_TERROR        .EQU    -64             ; and an ERROR of the server
+
+; UDP's endpoint for a program (issue #194, doc/BASIC.md, "UDP"): the
+; monitor's one endpoint, entries 16 to 19. V_UDP is the port that UDP
+; OPEN opened it on, or 0 while it is closed. NTP and TFTP open the same
+; endpoint on a port of their own, and close it with udp_end, which opens
+; the program's port again; a datagram that comes for it meanwhile is
+; lost. V_USRC is the source of the datagram that UDP$ gave last, its IP
+; address and its port, for UDPIP$ and UDPPORT, and V_UDST the address
+; of UDP SEND's A$.
+V_UDP           .EQU    0xFFFFE895      ; the program's port, or 0
+V_USRC          .EQU    0xFFFFE896      ; the last datagram's source, 2 words
+V_UDST          .EQU    0xFFFFE898      ; UDP SEND's address
+UDP_MAX_STR     .EQU    255             ; the bytes of a datagram that UDP$ takes, a string's most
+T_OPEN          .EQU    K_SEP*K+7       ; the tokens of UDP's OPEN,
+T_SEND          .EQU    K_SEP*K+8       ; SEND,
+T_CLOSE         .EQU    K_SEP*K+9       ; and CLOSE,
+T_UDPS          .EQU    K_SFN*K+12      ; of UDP$,
+T_UDPIPS        .EQU    K_SFN*K+13      ; of UDPIP$,
+T_UDPPORT       .EQU    K_FN*K+0x200003  ; and of UDPPORT
+
+; UDP OPEN [P], UDP SEND A$, P, D$, UDP CLOSE, and UDP alone, which
+; shows the port, or 0 while the endpoint is closed. OPEN opens it with
+; udp_open, entry 16, on port P, or with no P on a free one from 49152,
+; and opens it again on another port. SEND looks up A$, a name or an IP
+; address, with dns_lookup, entry 25, and sends the characters of D$, a
+; byte each, with udp_send, entry 17. A failure is raised with io_fail.
+st_udp
+                CALL    at_end
+        ?Z      JMP     udp_show
+                MOVE    R8++, R8
+                CMP     R1, T_OPEN
+        ?Z      JMP     udp_open
+                CMP     R1, T_CLOSE
+        ?Z      JMP     udp_close
+                CMP     R1, T_SEND
+        ?!Z     JMP     err_syntax
+                ONE     R12
+                CALL    k_string        ; R1 A$, and a 0 after it
+        ?!Z     JMP     err_syntax
+                PUSH    R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    eval_word       ; P
+                PUSH    R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    sexpr           ; D$
+                CALL    stmt_end
+                POP     R9              ; P, which dns_lookup keeps
+                POP     R1
+                MOVE    R2, V_UDST
+                CALL    DNS_LOOKUP
+                TST     R1
+        ?!Z     JMP     io_fail
+                CALL    s_top           ; R1 D$, and R2 its length
+                SUB     @V_SSP, @V_SSP, 1
+                MOVE    R3, R1
+                MOVE    R4, R2
+                MOVE    R1, @V_UDST
+                MOVE    R2, R9
+                CALL    UDP_SEND
+                TST     R1
+        ?N      JMP     io_fail
+                RET
+udp_open
+                CALL    at_end
+        ?Z      CLR     R1              ; no P, which sets Z
+        ?!Z     CALL    eval_word       ; P
+                PUSH    R1
+                CALL    stmt_end
+                POP     R1
+                CALL    UDP_OPEN
+                TST     R1
+        ?N      JMP     io_fail
+                MOVE    @V_UDP, R1
+                RET
+udp_close
+                CALL    stmt_end
+                CLR     @V_UDP
+                JMP     UDP_CLOSE       ; which returns to the caller
+udp_show
+                CALL    stmt_end
+                MOVE    R1, @V_UDP
+                CALL    putdec
+                JMP     _io_crlf        ; which returns to the caller
+
+; UDP$: the next datagram, up to UDP_MAX_STR bytes, a character each, by
+; udp_recv, entry 18, which does not wait, or "" when none waits, with
+; its source at V_USRC; a closed endpoint is raised with io_fail
+f_udps
+                MOVE    R1, V_TBUF
+                MOVE    R2, UDP_MAX_STR
+                MOVE    R3, V_USRC
+                CALL    UDP_RECV
+                TST     R1
+        ?N      JMP     io_fail
+                MOVE[M] R2, R1
+        ?Z      JMP     s_push          ; "", with no block of the heap
+                MOVE    R1, V_TBUF
+                JMP     s_text
+
+; UDPIP$: the IP address of the last datagram's source, with dots, through
+; putc into V_SCR, or 0.0.0.0 before the first
+f_udpip
+                MOVE    @V_SPOS, V_SCR
+                MOVE    R5, @V_USRC
+                MOVE    R6, 4           ; the bytes left
+:
+                ROL     R5, R5, 8       ; the top byte to the bottom
+                AND     R1, R5, 0xFF
+                CALL    putdec
+                SUB[M]  R6, R6, 1
+        ?Z      JMP     s_scr
+                MOVE    R1, 0x2E        ; .
+                CALL    putc
+                JMP     :-
+
+; udp_end: the endpoint closed with udp_close, entry 19, for NTP and
+; TFTP, and opened again on the program's port, V_UDP, if it had one.
+; R1 = 0. Uses R1-R6.
+udp_end
+                CALL    UDP_CLOSE
+                MOVE[M] R1, @V_UDP
+        ?!Z     CALL    UDP_OPEN
+                CLR     R1
+                RET
+
+; prog_drop: UDP's endpoint closed, and then the channels with ch_drop
+; (basic_file.nasm), for drop_run, END, the end of a program, and the
+; break key. Keeps every register, as ch_drop does.
+prog_drop
+                TST     @V_UDP
+        ?Z      JMP     ch_drop
+                CLR     @V_UDP
+                PUSH    R1
+                PUSH    R2
+                PUSH    R3
+                PUSH    R4
+                PUSH    R5
+                PUSH    R6
+                CALL    UDP_CLOSE
+                POP     R6
+                POP     R5
+                POP     R4
+                POP     R3
+                POP     R2
+                POP     R1
+                JMP     ch_drop
 
 ; DHCP: net_dhcp, entry 23, and the address, the mask, the gateway, and
 ; the DNS server of net_config, entry 21, and the DHCP server and the
@@ -161,7 +310,7 @@ ntp_wait
                 MOVE    R1, E_NTPTIME
 ntp_off
                 MOVE    R7, R1
-                CALL    UDP_CLOSE
+                CALL    udp_end
                 MOVE[M] R1, R7
         ?!Z     JMP     io_fail
                 MOVE    R1, V_NTPA+40   ; the transmit timestamp
@@ -355,7 +504,7 @@ tftp_wait
                 CALL    UDP_SEND
                 CALL    bin_last
                 CLR     @V_OPEN
-                CALL    UDP_CLOSE
+                CALL    udp_end
                 TST     @V_TLIST
         ?!Z     RET                     ; a listing, shown
                 JMP     load_summary
@@ -451,7 +600,7 @@ tftp_bad
 tftp_end
                 PUSH    R1
                 CLR     @V_OPEN
-                CALL    UDP_CLOSE
+                CALL    udp_end
                 POP     R1
                 CALL    load_part
                 JMP     io_fail
@@ -607,7 +756,7 @@ tput_close
                 TST     R1
         ?!Z     JMP     tftp_end        ; which raises the error, and does not return
                 CLR     @V_OPEN
-                CALL    UDP_CLOSE
+                CALL    udp_end
                 CLR     R1
                 RET
 
@@ -629,7 +778,7 @@ tput_abort
                 MOVE    R2, @V_TTID
                 MOVE    R3, V_TPKT
                 CALL    UDP_SEND
-                JMP     UDP_CLOSE       ; which returns to the caller
+                JMP     udp_end         ; which returns to the caller
 
 ; HTTP$(H$, P$) and URL$(S$), the functions of strings of HTTP (issue
 ; #170, doc/BASIC.md, "HTTP"), which sprimary calls through SFNS with R8
@@ -1287,6 +1436,9 @@ S_TREF          .ASCII_B 'The server refused the connection'
 S_TRESET
                 .ASCII_B 'The server reset the connection'
 S_TTIME         .ASCII_B 'No answer from the server'
+S_UPORT         .ASCII_B 'Not a port: 1 to 65535'
+S_UCLOSED
+                .ASCII_B 'UDP is not open; UDP OPEN opens it'
 ; The failures of the network, and their texts, which io_fail's
 ; io_text shows (basic_trap.nasm), and a 0
 IO_TEXTS
@@ -1296,4 +1448,5 @@ IO_TEXTS
                 .DAT    E_NTPKOD, S_NTPKOD, E_TNOANS, S_NOTFTP, E_TERROR, S_TFTPERR
                 .DAT    E_TBAD, S_BADTFTP, E_NTPOFF, S_BADNTP, E_HNOTHTTP, S_HNOT
                 .DAT    E_HSHORT, S_HSHORT, E_HSTATUS, S_HSTAT, MON_E_TREFUSED, S_TREF
-                .DAT    MON_E_TRESET, S_TRESET, MON_E_TTIMEOUT, S_TTIME, 0
+                .DAT    MON_E_TRESET, S_TRESET, MON_E_TTIMEOUT, S_TTIME
+                .DAT    MON_E_PORT, S_UPORT, MON_E_UCLOSED, S_UCLOSED, 0

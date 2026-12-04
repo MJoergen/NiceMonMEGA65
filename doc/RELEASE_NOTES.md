@@ -79,10 +79,17 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ([#192](https://github.com/MJoergen/NiceMonMEGA65/issues/192)), or
   `FRAME` ([#193](https://github.com/MJoergen/NiceMonMEGA65/issues/193)),
   or `CHAR`, `SCRCHR`, or `SCRCOL`
-  ([#196](https://github.com/MJoergen/NiceMonMEGA65/issues/196)).
+  ([#196](https://github.com/MJoergen/NiceMonMEGA65/issues/196)), or
+  `UDP`, `OPEN`, `SEND`, `CLOSE`, or `UDPPORT`
+  ([#194](https://github.com/MJoergen/NiceMonMEGA65/issues/194)).
 
 **Changes.**
 
+- BASIC has UDP for programs, such as a game of two boards:
+  `UDP OPEN [P]`, `UDP SEND A$, P, D$`, `UDP CLOSE`, and `UDP` alone,
+  which shows the port, and `UDP$`, the next datagram or `""`, which
+  does not wait, with its source in `UDPIP$` and `UDPPORT`
+  ([#194](https://github.com/MJoergen/NiceMonMEGA65/issues/194)).
 - BASIC's cursor keys move as vim's: CRSR← and CRSR→ stay in the
   line, CRSR↑ and CRSR↓ go a whole line and keep the column, CRSR↓ at
   the last line no longer scrolls, and Page Up and Page Down move 30
