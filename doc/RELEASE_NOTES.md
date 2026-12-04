@@ -21,7 +21,7 @@ The release candidates pinned these:
 
 nice_cpu's `RC01` and `RC03` have no tag here.
 
-## V3.2 (unreleased)
+## V3.2 (2026-12-04)
 
 **Upgrade notes.**
 
@@ -134,7 +134,6 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - BASIC has `KEY(N)`, -1 while the key with the HID ID `N` is held,
   and else 0, for games
   ([#191](https://github.com/MJoergen/NiceMonMEGA65/issues/191)).
-
 - BASIC has `HYPOT(Y, X)`, the square root of `Y * Y + X * X`, and
   `ATAN2(Y, X)`, the angle of the point (`X`, `Y`) from -π to π, as
   C's `hypot` and `atan2`, each one command of the FPU
@@ -146,6 +145,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   for the next instruction, which may jump or call into the RAM under
   the ROM at once. Before, a program waited six instructions
   ([#188](https://github.com/MJoergen/NiceMonMEGA65/issues/188)).
+- `nicemon.py sd ls` and `get` read the card after a `put`, `del`, or
+  `mkdir` on a running core, where they refused it as not ready until
+  a `DIR` on the board or `--hold`.
 
 ## V3.1 (2026-12-01)
 
