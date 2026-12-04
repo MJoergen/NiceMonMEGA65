@@ -1224,7 +1224,7 @@ open_append
                 MOVE    @F_ELBA[R12], @DIRF+F_LBA
                 SUB     @F_EOFF[R12], R10, DIRF+F_BUF
                 SUB[M]  R1, R6, 1
-        ?N      JMP     :+              ; an empty file
+        ?C      JMP     :+              ; an empty file: the borrow, as a size has 32 bits
                 MOVE    @R12, R1        ; its last byte
                 CALL    seekx
                 MOVE    @R12, R6
