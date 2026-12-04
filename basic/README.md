@@ -1182,7 +1182,7 @@ over, and any other letter is a `Syntax error`:
 | `U` | `U0` to `U15` set the volume of the voice, 3 dB a step, with 0 silent. |
 | `V` | `V1` to `V8` send the letters that follow to another voice. |
 | `M` | Waits until every voice that plays has come to its `M`, so that the voices keep together. |
-| `L` | Plays the voice's music of this `PLAY` again from its start, over and over. A note or a rest must come before it. |
+| `L` | Plays the voice's music of this `PLAY` again from its start, over and over. A note or a rest must come before it, and at most 126 notes, rests, `T`s, `U`s, and `M`s, so that the voice holds the whole loop; else it is an `Illegal quantity`. |
 | `X` | `X0` and `X1` are taken, and do nothing, as the chip has no filter. |
 
 Each voice starts at octave 4, quarter notes, instrument 0, and `U15`,
@@ -1205,7 +1205,9 @@ set each voice back to its start. `END` and `STOP` let it play on.
 while the program runs. `PLAY` alone, a `SOUND` on its channel, and
 the other ways above stop it. New music for a voice that loops plays
 when the loop comes to its end, so one tune follows another with no
-gap. With an `M` in each loop, the voices loop together:
+gap. A voice holds 127 notes and changes, the `L` among them, so a
+loop has at most 126 before its `L`. With an `M` in each loop, the
+voices loop together:
 
 ```
 10 TEMPO 24
@@ -1555,6 +1557,7 @@ the default. It runs these steps in order:
 | `snd` | The ROM, with `--step-time`, `--wav`, and `test/snd.bas` typed | The sound: `OPM`, `VOL`, and `SOUND` and their errors; a note's end by the statements of a loop, `SLEEP`, the wait for a key, and after `END`; `VOL` on a held note; `SOUND` alone; the lowest and highest notes; a note of `OPM`'s writes; and the silence of CTRL-C, an error, `NEW`, and `RUN`. `test/wav.py` shows the samples as the peak and frequency of each 50 ms. |
 | `inst` | The ROM, with `--step-time`, `--wav`, and `test/inst.bas` typed | The instruments: `ENVELOPE`, `INSTRUMENT`, and `SOUND`'s instrument, and their errors, with arrays too small, of two dimensions, and of strings; the voices that they make, with every field at its largest; `NEW`, which sets the program's instruments back; a note of each instrument of the ROM; and a note after an `ENVELOPE` of its instrument. |
 | `play` | The ROM, with `--step-time`, `--wav`, and `test/play.bas` typed | The music: `PLAY`, `TEMPO`, and `RPLAY`, and their errors, with letters that are no commands, numbers outside, a note outside the 8 octaves, and a ninth string; two voices that keep together at an `M`, in either case, timed; `U`, `X`, a dotted note, a sharp, a flat, and a rest, timed; `PLAY` alone; a `SOUND` that ends a voice's music, and one that sets its channel back to `U15`; an `M` that waits for a voice that `SOUND` alone ends; 200 notes, more than a queue holds, timed; and the lowest and the highest notes. |
+| `loop` | The ROM, with `--step-time`, `--wav`, and `test/loop.bas` typed | The loops, the counts, and the effects: an `L` with no note or rest before it, a second `L` right after one, a `T` past 19, and a `SOUND` of instrument 20; `RPLAY`'s counts of the notes and rests to play; a loop, which goes on until music after it ends it at the end of its pass, timed; two voices that loop together at an `M`; `PLAY` alone and a `SOUND`, which end loops; the effects 16 to 19, and the noise on channel 7; a loop of 126 notes, which fills a voice and goes on, and loops of 127 and 200 notes, which are an `Illegal quantity`, trapped, and play once. |
 | `sample` | The ROM, with `--step-time`, `--pcm-wav`, and `test/sample.bas` typed | The sample player: `SAMPLE` and `RSAMPLE`, and their errors, with numbers outside and the wrong arguments; a square wave of 8-bit samples, longer than the player's FIFO, which BASIC feeds, timed, with no underrun until its end; squares of 16-bit and of stereo samples; `SAMPLE` alone; a `SAMPLE` that replaces another; and one that plays on after `END`, which `RUN` stops. |
 | `wav` | The ROM, with `--step-time`, `--pcm-wav`, and `test/wav.bas` typed, on a card with the files of `test/wav_card.py` | WAV files: one that is not there, one that is no WAV file, and ones of a rate below 1000, of floats, of 24 bits, and with no data, each an error; 8-bit mono longer than the FIFO, timed, with no underrun until its end; 8-bit stereo, 16-bit mono in a slot, and 16-bit stereo after another chunk, with `DIR` while it plays; 8-bit mono whose `fmt` chunk has an odd size, and so a pad byte; a file shorter than its data says; `SAMPLE` alone; `SAMPLE`s that replace one another, with no handle left open; an error that `TRAP` takes; and a file that plays on after `END`. |
 | `snd_none` | The ROM alone, with `--no-sound` | The error `No sound` of `OPM`, `SOUND`, `VOL`, and `ENVELOPE`, typed and trapped. |
@@ -1624,12 +1627,12 @@ table, and `make romsize` writes it again.
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 973 | 45 |
 | `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 652 | 8 |
 | `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 560 | 20 |
-| `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 2267 | 14 |
+| `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 2280 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 840 | 22 |
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 194 | 5 |
 | `monlib.nasm` | The routines that programs join | 212 | 0 |
 | `mon.nasm` | The stubs of the entries | 48 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 18619 | 3092 |
+| In all | | 18632 | 3092 |
 <!-- /romsize basic -->

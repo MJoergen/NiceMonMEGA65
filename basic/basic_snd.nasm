@@ -889,7 +889,10 @@ SND_TONE
 ; this statement starts, V_PLOOP, which the tick goes back to while the
 ; L is the last event of the queue; music after it, of a later PLAY,
 ; ends the loop at the end of its pass. An L with no note or rest since
-; that start is an Illegal quantity, so a loop always takes time.
+; that start is an Illegal quantity, so a loop always takes time. So is
+; an L after more events than the queue holds with it, PQ_SIZE - 2: the
+; queue no longer has the loop's start. play_push makes V_PLOOP -1 when
+; the events since the start fill the queue's whole ring.
 st_play
                 CALL    snd_check
                 CALL    at_end
@@ -1029,7 +1032,13 @@ play_loop
         ?Z      JMP     err_quant
                 NOT     R2, R2
                 AND     @V_PNOTE, @V_PNOTE, R2
-                SHL     R1, @V_PLOOP[R3], 8
+                MOVE[M] R1, @V_PLOOP[R3]  ; the loop's start, which the queue must
+        ?N      JMP     err_quant       ; still hold, and after the L too
+                ADD     R2, @V_PTAIL[R3], 1
+                AND     R2, R2, PQ_SIZE-1
+                CMP     R2, R1
+        ?Z      JMP     err_quant
+                SHL     R1, R1, 8
                 OR      R1, R1, EV_LOOP
                 CALL    play_push
                 MOVE    R3, @V_PCH      ; the music after it starts a loop of its own
@@ -1115,6 +1124,8 @@ play_push
                 POP     R1
                 MOVE    @V_PQ[R6], R1
                 MOVE    @V_PTAIL[R3], R5
+                CMP     R5, @V_PLOOP[R3]  ; the whole ring since the loop's start:
+        ?Z      NOT     @V_PLOOP[R3], R0  ; no L can go back there
                 ONE     R9
                 SHL     R9, R9, R3
                 AND[M]  R0, R9, @V_PON

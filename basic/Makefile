@@ -604,7 +604,11 @@ SND_HEAD = 10 SOUND 7, 880, 0\r20 GOTO 20\rRUN\r\003NEW\r
 # timed; two voices that loop together at an M; PLAY alone, and a
 # SOUND, which end loops; the effects 16 to 19 on four channels, and 18,
 # the noise, on channel 7, and through PLAY's T there, before an
-# instrument that turns the noise off. LIST of the tokens.
+# instrument that turns the noise off. A loop of 126 notes, which fills
+# the voice's queue with its L, and goes on; loops of 127 and of 200
+# notes, which the queue cannot hold, each an Illegal quantity,
+# trapped, whose notes play once; and a loop after them. LIST of the
+# tokens.
 # sample: the sample player of issue #178, test/sample.bas typed line
 # by line, with --step-time and --pcm-wav, whose samples test/wav.py
 # shows as snd's. SAMPLE and RSAMPLE with too few and too many

@@ -930,10 +930,15 @@ to 19.
   music of that `PLAY` starts; when it is the queue's last event the
   tick goes back there, and music queued after it ends the loop at the
   end of its pass, with no gap. An `L` with no note or rest before it
-  is an `Illegal quantity`, so a loop always takes time. `RPLAY(V)`
-  counts the notes and rests in the queue and the one that sounds,
-  and is at least 1 while the voice has music, so `IF RPLAY(1)` works
-  as before. The effects 16 to 19, a blip, a click, noise, and a
+  is an `Illegal quantity`, so a loop always takes time. So is an `L`
+  with more than 126 events before it (the review of 2026-12-04): the
+  queue's 128 words hold 127 events, the `L` among them, and a longer
+  loop has lost its start, so the voice would play its end alone, or
+  stop. `play_push` makes the index of the start -1 when the events
+  since it fill the ring, and `L` checks that it comes one before
+  that. `RPLAY(V)` counts the notes and rests in the queue and the one
+  that sounds, and is at least 1 while the voice has music, so
+  `IF RPLAY(1)` works as before. The effects 16 to 19, a blip, a click, noise, and a
   laser, are voices in the ROM that fade to silence with the key on.
   A voice's first word has a noise flag, which `snd_load` writes to
   the chip's register `0x0F` when it loads channel 7, the one channel
