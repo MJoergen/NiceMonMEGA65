@@ -362,8 +362,11 @@ on a grid of 640×512, and a sprite covers 64×64 pixels of the display,
 partly off the grid shows the part on it. A sprite with a lower number
 is in front of one with a higher number, every sprite is in front of the
 screen, and the debugger's strip and page are in front of the sprites.
-All 128 may share the same rows. A program that changes its sprites
-right after the frame counter changes has the display show no frame
+All 128 may share the same rows. The display reads the sprites' words
+for a row of the grid just before it shows the row, and for the first
+row at the end of the vertical blank, some 0.6 ms after the frame
+counter counts. So a program that changes its sprites right after the
+frame counter changes, within that time, has the display show no frame
 half changed. BASIC's `SPRITE`, `MOVSPR`, `SPRCOLOR`, and `SPRDEF` write
 these words ([basic/README.md](../basic/README.md#sprites)).
 

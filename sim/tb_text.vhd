@@ -42,8 +42,14 @@
 -- p_write sets, 38 of them, past each edge of the grid, in front of each
 -- other by their numbers, 31 on the same rows, and under the strip, with
 -- pixels of 2x2 in the colors of their palettes. p_write writes their
--- memories, the bitmaps with transparent pixels, and reads words back. It
--- stops there, for each frame takes about half a minute to simulate.
+-- memories, the bitmaps with transparent pixels, and reads words back.
+-- Then, in the vertical blank after that frame, after frame_o's toggle, it
+-- hides the strip, and p_write moves sprites 0 and 5 on row 0 of the
+-- grid, as a program does that waits for the frame counter, and it checks
+-- the first 32 lines of the seventh frame: they show the sprites moved
+-- from the first line on, as the drawing of row 0 waits for the end of
+-- the blank. It stops there, for each frame takes over a minute to
+-- simulate.
 
 library ieee;
    use ieee.std_logic_1164.all;
@@ -95,6 +101,9 @@ architecture simulation of tb_text is
    signal scr_data : std_logic_vector(31 downto 0);
    signal model    : t_scr := (others => (others => '0'));
    signal written  : boolean := false;
+   -- p_check asks p_write to move the sprites, and p_write has moved them
+   signal move  : boolean := false;
+   signal moved : boolean := false;
 
    signal ctl_we   : std_logic := '0';
    signal cur_x    : std_logic_vector(6 downto 0) := (others => '0');
@@ -522,6 +531,13 @@ begin
       check_vid(16#1011#, X"00" & spal_model(16#11#));
       check_vid(16#4081#, bm_model(16#81#));
       written <= true;
+      -- The sprites moved when p_check asks, in a vertical blank: 0 and 5
+      -- to other places on row 0 of the grid
+      wait until move;
+      wait until rising_edge(clk);
+      put_sprite(0, 3, -20, X"80000000");
+      put_sprite(5, 200, -2, X"80000001");
+      moved <= true;
       wait;
    end process p_write;
 
@@ -709,8 +725,25 @@ begin
       ctl_we <= '1';
       wait until rising_edge(clk);
       ctl_we <= '0';
+      frame_v := frame;
       check_frame(C_MODE.v_visible, 20000, true, 5, 30, true, false, true, true, false, true, false,
                   true);
+      assert frame /= frame_v
+         report "frame_o did not toggle at the sixth vertical blank"
+         severity failure;
+
+      -- The sprites moved right after that toggle, as by a program that
+      -- waits for the frame counter, and the strip hidden, which covered
+      -- row 0 of the grid: the first 32 lines of the next frame show the
+      -- sprites where they now are, from the first line on.
+      wait until rising_edge(clk);
+      strip  <= '0';
+      ctl_we <= '1';
+      move   <= true;
+      wait until rising_edge(clk);
+      ctl_we <= '0';
+      wait until moved;
+      check_frame(32, 20000, true, 5, 30, false, false, true, true, false, true, false, true);
 
       running <= false;
       wait;

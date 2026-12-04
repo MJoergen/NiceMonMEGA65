@@ -297,7 +297,14 @@ The testbenches are these:
   shows the cursor, selects the character ROM, and checks every pixel of
   the next frame; then it shows the page over the font RAM, which is in
   the character ROM,
-  and checks the first four rows of the third. It takes about a minute and a half.
+  and checks the first five rows of the third. Then it checks a whole
+  frame of the chunky mode, one of the bitmap mode with its palette,
+  and one with the sprites over the bitmap, 38 of them, past the edges
+  of the grid, in front of each other, and under the strip. Last it
+  moves two sprites right after the toggle of the vertical blank, as a
+  program does that waits for the frame counter, and checks that the
+  first lines of the next frame show them moved. It takes about nine
+  minutes.
 - `sim/tb_dbg.vhd` tests the on-board debugger on the system, with
   `sim/dbg.nasm` in the ROM, a count to 0x800 and a halt. The strip
   after reset has no registers and NO LINK, and the debugger is Off,

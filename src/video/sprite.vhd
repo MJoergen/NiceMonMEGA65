@@ -16,10 +16,17 @@
 -- of the sprite in front, 7 bits, and the index of its color, 4 bits, 0
 -- where no sprite is. While the display shows the row of one, the drawing
 -- fills the other with the next row. It starts at the first line of each
--- row of the grid, pix_y_i - C_Y0 even, with the next row, and at the
--- first line after the text with row 0, in the vertical blank. Each
--- buffer is two memories, one of the even and one of the odd entries, so
--- the drawing writes two pixels a clock, one into each.
+-- row of the grid, pix_y_i - C_Y0 even, with the next row, and two lines
+-- before the grid's first line with row 0, the last two lines of the
+-- vertical blank at 1280x1024. Each buffer is two memories, one of the
+-- even and one of the odd entries, so the drawing writes two pixels a
+-- clock, one into each.
+--
+-- Row 0 waits for the end of the blank for the programs. The frame
+-- counter counts at the blank's start (text.vhd), 40 lines before the
+-- drawing reads the first word of a sprite, some 0.6 ms. So a program
+-- that changes its sprites right after a count has them all changed by
+-- then, and the display shows no frame half changed (DEVICES.md §13.2).
 --
 -- The drawing first clears its buffer, 320 clocks, then walks the sprites
 -- from 127 down to 0, so that a lower number, written later, ends in front.
@@ -83,6 +90,12 @@ architecture synthesis of sprite is
 
    constant C_H_TOTAL : natural := G_MODE.h_visible + G_MODE.h_front + G_MODE.h_sync +
                                    G_MODE.h_back;
+   constant C_V_TOTAL : natural := G_MODE.v_visible + G_MODE.v_front + G_MODE.v_sync +
+                                   G_MODE.v_back;
+
+   -- The line where the drawing of row 0 starts, two before the grid's
+   -- first: the drawing takes up to two lines.
+   constant C_ROW0_LINE : natural := (C_Y0 + C_V_TOTAL - 2) mod C_V_TOTAL;
 
    -- A buffer's entries: the even or the odd ones of both buffers, at the
    -- buffer and the column / 2
@@ -247,14 +260,15 @@ begin
          end case;
 
          -- The next row, at the start of the first line of a row of the
-         -- grid, and row 0 at the first line after the text
+         -- grid, and row 0 two lines before the grid's first, at the end
+         -- of the vertical blank, after a program's changes
          y_v := unsigned(pix_y_i) - C_Y0;
          if unsigned(pix_x_i) = 0 then
             if y_v < 1022 and y_v(0) = '0' then
                row   <= y_v(9 downto 1) + 1;
                clr   <= (others => '0');
                state <= S_CLEAR;
-            elsif y_v = 1024 then
+            elsif unsigned(pix_y_i) = C_ROW0_LINE then
                row   <= (others => '0');
                clr   <= (others => '0');
                state <= S_CLEAR;

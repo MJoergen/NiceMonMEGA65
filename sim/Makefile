@@ -16,11 +16,13 @@
 #                         the Scroll Lock detector.
 #             tb_ps2_nicemon  the PS/2 keyboard into the system, as the
 #                         Nexys4DDR has it, with fifo.nasm and switch.nasm.
-#             tb_text     the text display: two frames of 1280x1024, every
+#             tb_text     the text display: frames of 1280x1024, every
 #                         pixel checked, with the debugger's strip shown in
 #                         the first, and its page over the third, and the
 #                         fonts: the first in the font RAM, the second in
-#                         the character ROM.
+#                         the character ROM; then the chunky mode, the
+#                         bitmap mode, and the sprites, and the sprites
+#                         moved right after the frame's toggle.
 #             tb_dbg      the on-board debugger on the system, with
 #                         dbg.nasm in its ROM: the strip it draws, the
 #                         toggle, the core's keys, the page, and the
