@@ -273,10 +273,10 @@ assembled apart (#152): the monitor's from 0, and BASIC's from
 <!-- romsize layout -->
 | Part | Address | Words |
 |---|---|---:|
-| The monitor | `0x0000`–`0x2122` | 8483 |
-| Free | `0x2123`–`0x27FF` | 1757 |
-| BASIC | `0x2800`–`0x6F55` | 18262 |
-| Free | `0x6F56`–`0x7FFF` | 4266 |
+| The monitor | `0x0000`–`0x2155` | 8534 |
+| Free | `0x2156`–`0x27FF` | 1706 |
+| BASIC | `0x2800`–`0x70BA` | 18619 |
+| Free | `0x70BB`–`0x7FFF` | 3909 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order
@@ -291,7 +291,7 @@ ROM is built:
 |---|---|---:|---:|
 | `monitor.nasm` | The dispatch table, the HAL, and the cold start | 919 | 0 |
 | `monitor_sd.nasm` | The sector routines | 63 | 0 |
-| `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2350 | 0 |
+| `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2401 | 0 |
 | `monitor_eth.nasm` | The network, and its entries | 1885 | 10 |
 | `monitor_tcp.nasm` | TCP | 1939 | 0 |
 | `monitor_clock.nasm` | The clock: `clock_set`, the dates of files, and the real-time clock | 264 | 0 |
@@ -301,7 +301,7 @@ ROM is built:
 | `mon.nasm` | The stubs of the entries | 48 | 0 |
 | `build/folder.nasm` | The folder's name | 3 | 3 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 8483 | 71 |
+| In all | | 8534 | 71 |
 <!-- /romsize monitor -->
 
 

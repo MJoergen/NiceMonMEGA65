@@ -136,6 +136,7 @@ AT ITS LINE
 20      Division by zero
 22      Type mismatch
 23      String too long
+24      File data
 25      Formula too complex
 26      Can't continue
 27      Undefined function

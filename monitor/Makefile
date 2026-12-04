@@ -346,7 +346,7 @@ MAX_STEPS = 10000000
 # test/fat_image.py, compared with test/SUITE.expected: make test
 # FAT_SUITES=fatapi runs one
 FAT_SUITES = fatstate fatload fattab fatdrop fatchain fatlfn fatmount fatgeo fatinfo \
-             fatfull fatrows fatapi fatpath fatseek
+             fatfull fatrows fatapi fatpath fatseek fatappend
 # The first sector of fat32.img's FAT32 partition (test/fat_image.py), and
 # its byte offset, for mtools
 FAT32_START = 34816

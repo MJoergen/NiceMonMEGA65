@@ -43,11 +43,13 @@ READY.
 RUN
 Syntax error in 10
 INPUT ["P";] V, ...  the items of a line typed into V, ..., after the prompt P
+INPUT#N, V, W$, ...  the items of the next line of channel N, as INPUT
 READY.
 10 INPUT A,
 RUN
 Syntax error in 10
 INPUT ["P";] V, ...  the items of a line typed into V, ..., after the prompt P
+INPUT#N, V, W$, ...  the items of the next line of channel N, as INPUT
 READY.
 10 INPUT A: ? A
 RUN

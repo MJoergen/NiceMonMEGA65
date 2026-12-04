@@ -4,7 +4,7 @@ READY.
 10 PRINT 1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1 @ 2
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
-PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
 READY.
 10 PRINT 1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1 @ 2Stopped at the step limit
 ffffff81: 0000000b 0000000a
@@ -16,7 +16,7 @@ Screen:
 |+1+1+1+1+1 @ 2
 |Syntax error
 |PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
-|PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+|PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
 |READY.
 |10 PRINT 1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1
 |+1+1+1+1+1 @ 2

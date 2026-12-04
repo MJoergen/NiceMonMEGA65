@@ -1107,12 +1107,13 @@ busy
         ?!Z     JMP     :--
                 RET
 
-; fs_open: R1 the name, R2 the mode. The handle's lack, E_TOOMANY, is
+; fs_open: R1 the name, R2 the mode: 0 to read, 1 to write, 2 for a
+; folder, and 3 to append. The handle's lack, E_TOOMANY, is
 ; given after the errors of the name and the file, and before the entry
 ; is changed, so that a full table leaves the file as it was; the handle
 ; is on the stack, or -23.
 open_b
-                CMP     R2, 3
+                CMP     R2, 4
         ?!C     MOVE    R1, -25
         ?!C     JMP     fat_fail
                 PUSH    R1
@@ -1172,11 +1173,15 @@ open_file
                 MOVE    R1, @SP
                 JMP     fat_fail        ; the handle
 open_write
+                PUSH    R8
                 CALL    lookup
+                POP     R8
         ?Z      JMP     open_new
                 CALL    writable
                 MOVE[M] R1, @SP
         ?N      JMP     fat_fail
+                CMP     R8, 3
+        ?Z      JMP     open_append
 ; Truncated: the entry emptied, then its clusters freed
                 CALL    cluster
                 MOVE    R7, R1
@@ -1197,6 +1202,37 @@ open_new
                 CLR     R6
                 MOVE    R8, K_WRITE
                 JMP     open_file
+
+; To append (issue #186): the file as it is, open to write at its end.
+; seek reads the sector of its last byte, from which put goes on; when
+; that byte ends a sector, put starts the next, so the sector is
+; dropped. The entry is written only at fs_close, so the file keeps its
+; old size until then. A chain that ends before the size fails 26.
+open_append
+                CALL    cluster
+                MOVE    R7, R1          ; the first cluster
+                MOVE[M] R6, @7[R10]     ; the size
+        ?Z      JMP     :+
+                CALL    clok
+        ?!C     JMP     fail26
+:               MOVE    R1, @SP
+                CALL    fileh
+                MOVE    R1, R7
+                CLR     R2              ; closed while seekx may fail
+                MOVE    R3, R6
+                CALL    start
+                MOVE    @F_ELBA[R12], @DIRF+F_LBA
+                SUB     @F_EOFF[R12], R10, DIRF+F_BUF
+                SUB[M]  R1, R6, 1
+        ?N      JMP     :+              ; an empty file
+                MOVE    @R12, R1        ; its last byte
+                CALL    seekx
+                MOVE    @R12, R6
+                AND[M]  R0, R6, 511
+        ?Z      NOT     @F_LBA[R12], R0  ; a whole sector: the next
+:               MOVE    @F_KIND[R12], K_WRITE
+                MOVE    R1, @SP
+                JMP     fat_fail        ; the handle
 
 ; writable: fails 22 for a directory, 32 for a read-only file, and 31 for
 ; a file that is open, the entry R10. Uses R1-R5.
@@ -1767,13 +1803,22 @@ seek_b
                 CLR     R1
                 RET
 
-; fs_size: R1 the handle of a file open to read, R2 the word address of
-; 2 words: its position and its size are written there. R1 = 0.
+; fs_size: R1 the handle of a file open to read or to write, R2 the word
+; address of 2 words: its position and its size are written there, for a
+; file open to write both the bytes it has, its size at fs_close (issue
+; #186). R1 = 0.
 size_b
-                MOVE    R5, K_READ
-                CALL    handle
+                MOVE    R5, K_WRITE
+                CMP     R1, 2
+        ?!C     JMP     :+
+                CALL    fileh
+                CMP     @F_KIND[R12], K_WRITE
+        ?!Z     MOVE    R5, K_READ
+:               CALL    handle
                 MOVE    @R2++, @R12
-                MOVE    @R2, @F_SIZE[R12]
+                MOVE    @R2, @R12
+                CMP     R5, K_READ
+        ?Z      MOVE    @R2, @F_SIZE[R12]
                 CLR     R1
                 RET
 

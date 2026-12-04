@@ -241,7 +241,7 @@ V_T             .EQU    0xFFFFFEE0      ; 24 words for TAB, to 0xFFFFFEF7
 COLOR           .EQU    MON_FG_WHITE+MON_BG_BLACK  ; the color at the cold start
 OUT_LINE        .EQU    1
 OUT_SCREEN      .EQU    2
-TABLE_VERSION   .EQU    0x00010009      ; what mon_version returns: 1.9
+TABLE_VERSION   .EQU    0x0001000A      ; what mon_version returns: 1.10
 PAGE            .EQU    ROWS-1          ; the rows of a Page Up or Page Down
 LINKS           .EQU    0xFFFFFFFE      ; scr_links's bits, 1 to ROWS-1
 SCR_MAX         .EQU    0x7FFF          ; the largest display offset

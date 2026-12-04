@@ -418,13 +418,14 @@ program cannot do without it, as for state that the monitor keeps. So:
   so the file API gets entries in the table, from 9 on, in the C ABI, with
   a negative result for an error. The table became 1.1 with the first
   five, 1.2 with `fs_write` and `fs_delete`, 1.4 with `fs_readname`,
-  for the long names (#102), and 1.9 with `fs_seek` and `fs_size`
-  (#184):
+  for the long names (#102), 1.9 with `fs_seek` and `fs_size`
+  (#184), and 1.10 with mode 3 of `fs_open`, to append, and `fs_size`
+  of a file opened to write (#186):
 
 | Entry | Arguments | Result |
 |---|---|---|
 | `fs_mount` | R1 the slot | 0, or an error |
-| `fs_open` | R1 the name, one character per word up to a 0 word, which may be a path of the folders inside `NICE`; R2 the mode: 0 read, 1 write (create or truncate), 2 a directory, `NICE` for an empty name or `/`, or one by its path | a handle |
+| `fs_open` | R1 the name, one character per word up to a 0 word, which may be a path of the folders inside `NICE`; R2 the mode: 0 read, 1 write (create or truncate), 2 a directory, `NICE` for an empty name or `/`, or one by its path, 3 append (create, or write at the end) | a handle |
 | `fs_read` | R1 the handle, R2 the buffer, R3 the number of bytes | the bytes read, one per word; 0 at the end |
 | `fs_write` | R1 the handle, R2 the buffer, R3 the number of bytes, one per word | the bytes written, fewer when the card is full |
 | `fs_close` | R1 the handle | 0, or an error |
@@ -432,7 +433,7 @@ program cannot do without it, as for state that the monitor keeps. So:
 | `fs_delete` | R1 the name, or a path | 0, or an error |
 | `fs_readname` | R1 the handle of a directory, R2 a buffer of 4 words, R3 a buffer of 256 words | as `fs_readdir`, and the name in R3's buffer, one character per word up to a 0 word: the long name, or the 8.3 name as a name |
 | `fs_seek` | R1 the handle of a file opened to read, R2 a position in bytes, past the size the size | 0, or an error; the next `fs_read` reads from there |
-| `fs_size` | R1 the handle of a file opened to read, R2 the word address of 2 words | 0, or an error, with the position and the size in the 2 words |
+| `fs_size` | R1 the handle of a file opened to read or to write, R2 the word address of 2 words | 0, or an error, with the position and the size in the 2 words |
 
   A file is opened on the slot of the last `fs_mount`. The first `fs_open`
   after reset mounts slot 0, or slot 1 when slot 0 has no card and the

@@ -224,7 +224,7 @@ FUNCS = ? SIN(0), COS(0), TAN(0), ATAN(1) * 4, PI\r? ASIN(1), ACOS(-1), LOG(EXP(
 # that is not blank has no number, which it takes too, as the NEW has
 # not come; and LOAD of BAD.BAS, which fails after its first line, and
 # which it does not take. DIR lists the files.
-# data: the data files of issue #180, test/data.in typed line by line,
+# data: the data files of issues #180 and #186, test/data.in typed line by line,
 # on a copy of super.img with the files of test/data_card.py in slot 0,
 # and a copy of full.img, a card with 3 clusters free, in slot 1. A file
 # written with PRINT#, with ; and its LF left out, and read back with
@@ -243,9 +243,13 @@ FUNCS = ? SIN(0), COS(0), TAN(0), ATAN(1) * 4, PI\r? ASIN(1), ACOS(-1), LOG(EXP(
 # Not input file of LINE INPUT#, BGET, and EOF, the channels 3, 0, and
 # -1, LOF(1), File not open after DCLOSE#2, which closes nothing again,
 # and DCLOSE, and DOPEN of a file that is not there, with DS and DS$.
-# The Syntax errors of DOPEN, DCLOSE, PRINT# with a comma, TAB, SPC, and
-# no comma, and LINE INPUT#; W as a variable; DIR$ with no listing; and
-# LIST of the tokens. The closes: an error in direct mode, END, CLR,
+# The Syntax errors of DOPEN, DCLOSE, PRINT# with no comma, and LINE
+# INPUT#; PRINT# with a comma, TAB, and SPC, into P.TXT; W as a
+# variable; DIR$ with no listing; and LIST of the tokens. Then #186:
+# PRINT#'s columns past 80, APPEND# with LOF, to COL.TXT and to the new
+# NEWAPP.TXT, BPUT# of 1 to 4 bytes, GET# to its "", INPUT# into
+# IN.TXT's variables with File data and Input past end, DIR$'s
+# patterns, the slots of DOPEN# and DIR$, and their errors. The closes: an error in direct mode, END, CLR,
 # NEW, RUN, the break key, and DIR 1, a mount, each a File not open
 # after it, and STOP, after which a direct PRINT# and CONT go on. Last,
 # a program that fills the card in slot 1, error 30, which closes the
@@ -841,7 +845,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	    if [ $$t = data ]; then \
 	      $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/data0.img; \
 	      $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/data1.img; \
-	      for f in OUT.TXT W2.TXT E.TXT END.TXT STOP.TXT BRK.TXT; do echo "$$f:"; \
+	      for f in OUT.TXT W2.TXT E.TXT END.TXT STOP.TXT BRK.TXT P.TXT COL.TXT NEWAPP.TXT IN.TXT; do echo "$$f:"; \
 	        mtype -i $(BUILD)/data0.img ::NICE/$$f | od -An -c; done; \
 	      mtype -i $(BUILD)/data0.img ::NICE/ALL.BIN | $(PYTHON) -c 'import sys; d = sys.stdin.buffer.read(); \
 	        print("ALL.BIN:", "the bytes 0 to 255" if d == bytes(range(256)) else d.hex())'; \

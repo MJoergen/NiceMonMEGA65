@@ -40,7 +40,7 @@
 ; 27  fs_delete of KEEP.TXT, -32, read-only
 ; 28  fs_open of KEEP.TXT with mode 1, -32
 ; 29  fs_delete of TOOLONGNAME, -21, which may be a long name
-; 30  fs_open with mode 3, -25, no such mode
+; 30  fs_open with mode 4, -25, no such mode
 ; 31  the files E00.TXT to E23.TXT made empty with fs_open and fs_close,
 ;     24, which fill the folder's free entries and take a new cluster
 ; 32  fs_open of DROP.TXT with mode 1, 0
@@ -212,7 +212,7 @@ fsw_main
                 CALL    _mon_fs_delete
                 MOVE    @R7++, R1
                 MOVE    R1, FSW_NEW
-                MOVE    R2, 3
+                MOVE    R2, 4
                 CALL    _mon_fs_open
                 MOVE    @R7++, R1
 ; E00.TXT to E23.TXT, empty, the digits of the name in FSW_NAME+1 and +2

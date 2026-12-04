@@ -100,7 +100,7 @@ size 0                          ; -24
 close 0
 open 1, "NEW.TXT", 1            ; 1: a file opened to write
 seek 1, 0                       ; -24
-size 1                          ; -24
+size 1                          ; 0, position 0, size 0, from table 1.10 on
 close 1
 raw 2, 2                        ; a handle that is none
 seek 2, 0                       ; -24

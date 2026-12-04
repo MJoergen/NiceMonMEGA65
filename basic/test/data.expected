@@ -153,7 +153,7 @@ READY.
 ? SEEK
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
-PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
 READY.
 SEEK 1, 2
 Syntax error
@@ -220,28 +220,25 @@ READY.
 NEW
 READY.
 DOPEN#1, "X", Q
-Syntax error
-DOPEN#N, "NAME" [, W]  open the file NAME as channel N, 1 or 2; W to write it
+Undefined variable
 READY.
 DOPEN#1, "X", W$
-Syntax error
-DOPEN#N, "NAME" [, W]  open the file NAME as channel N, 1 or 2; W to write it
+Undefined variable
 READY.
 DOPEN#1, "X", W, W
-Syntax error
-DOPEN#N, "NAME" [, W]  open the file NAME as channel N, 1 or 2; W to write it
+Undefined variable
 READY.
 DOPEN 1, "X"
 Syntax error
-DOPEN#N, "NAME" [, W]  open the file NAME as channel N, 1 or 2; W to write it
+DOPEN#N, "NAME" [, W] [, S]  open the file NAME as channel N, 1 or 2; W writes
 READY.
 DOPEN#1 "X"
 Syntax error
-DOPEN#N, "NAME" [, W]  open the file NAME as channel N, 1 or 2; W to write it
+DOPEN#N, "NAME" [, W] [, S]  open the file NAME as channel N, 1 or 2; W writes
 READY.
 DOPEN#1, 5
 Syntax error
-DOPEN#N, "NAME" [, W]  open the file NAME as channel N, 1 or 2; W to write it
+DOPEN#N, "NAME" [, W] [, S]  open the file NAME as channel N, 1 or 2; W writes
 READY.
 DCLOSE 1
 Syntax error
@@ -251,25 +248,12 @@ DCLOSE#1, 2
 Syntax error
 DCLOSE [#N]         close channel N, or every channel; a file written is done
 READY.
-DOPEN#1, "S.TXT", W: PRINT#1, 1, 2
-Syntax error
-PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
-PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
-READY.
-DOPEN#1, "S.TXT", W: PRINT#1, TAB(3)
-Syntax error
-PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
-PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
-READY.
-DOPEN#1, "S.TXT", W: PRINT#1, SPC(3)
-Syntax error
-PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
-PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+DOPEN#1, "P.TXT", W: PRINT#1, 1, 2; TAB(3); "T"; SPC(3); "S",: DCLOSE
 READY.
 DOPEN#1, "S.TXT", W: PRINT#1 "A"
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
-PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
 READY.
 DOPEN#1, "LF.TXT": LINE INPUT A$
 Syntax error
@@ -356,6 +340,189 @@ LINE
 READY.
 NEW
 READY.
+DOPEN#1, "COL.TXT", W: PRINT#1, "A", "BC", 1: ? LOF(1)
+18
+READY.
+PRINT#1, "ABCDEFGH", "I"; TAB(12); "J"; SPC(2); "K",
+READY.
+PRINT#1, "L": PRINT#1, TAB(3) "X"; TAB(1); "Y"; SPC(0); "Z"
+READY.
+PRINT#1, "0123456789012345678901234567890123456789012345678901234567890123456789012345678";
+READY.
+PRINT#1, "9", "C"
+READY.
+PRINT#1, TAB(256)
+Illegal quantity
+READY.
+PRINT#1, "X"
+File not open
+READY.
+APPEND#2, "COL.TXT": ? LOF(2): PRINT#2, "MORE";: ? LOF(2): DCLOSE#2: ? LOF(2)
+141
+145
+File not open
+READY.
+APPEND#2, "NEWAPP.TXT": ? LOF(2): PRINT#2, "NEW": DCLOSE: APPEND#2, "NEWAPP.TXT": PRINT#2, "AGAIN": DCLOSE
+0
+READY.
+DOPEN#1, "COL.TXT": DO UNTIL EOF(1): LINE INPUT#1, A$: ? "["; A$; "]": LOOP: DCLOSE
+[A       BC      1]
+[ABCDEFGH        IJ  K   L]
+[   XYZ]
+[01234567890123456789012345678901234567890123456789012345678901234567890123456789        C]
+[MORE]
+READY.
+APPEND#1, "NOTHING"
+File error 22, a directory, or a file used as one
+READY.
+APPEND#1, "COL.TXT", W
+Undefined variable
+READY.
+APPEND#1, "X", 7
+File error 27, no such slot
+READY.
+APPEND#1, "LF.TXT": APPEND#2, "LF.TXT"
+File error 31, the file is open
+READY.
+APPEND 1, "X"
+Syntax error
+APPEND#N, "NAME" [, S]  open the file NAME as channel N to write at its end
+READY.
+APPEND#1, "BYTES.BIN": BPUT#1, 256: BPUT#1, -2, 2: BPUT#1, 67305985, 4: BPUT#1, 1, 1: DCLOSE
+READY.
+DOPEN#1, "BYTES.BIN": ? LOF(1): SEEK#1, 255: ? BGET(1); BGET(1); BGET(1, 2); BGET(1, 4); BGET(1); EOF(1)
+264
+255065534673059851-1
+READY.
+BPUT#1, 1
+Not output file
+READY.
+DOPEN#2, "B.BIN", W: BPUT#2, 1, 5
+Illegal quantity
+READY.
+DOPEN#2, "B.BIN", W: BPUT#2, 1, 0
+Illegal quantity
+READY.
+DOPEN#2, "B.BIN", W: BPUT#2
+Syntax error
+BPUT#N, X [, K]     K bytes of X to channel N, 1 to 4, low first; 1 without K
+READY.
+BPUT 2, 1
+Syntax error
+BPUT#N, X [, K]     K bytes of X to channel N, 1 to 4, low first; 1 without K
+READY.
+10 DOPEN#1, "LF.TXT"
+20 GET#1, A$: IF A$ = "" THEN 40
+30 PRINT ASC(A$);: GOTO 20
+40 PRINT "END"; LEN(A$): GET#1, A$: PRINT LEN(A$): DCLOSE
+RUN
+65106610END0
+0
+READY.
+NEW
+READY.
+GET#1, A$
+File not open
+READY.
+DOPEN#1, "LF.TXT": GET#1, A
+Syntax error
+GET V               V the code of the next key typed, 0 when none; V$ the key
+GET#N, A$           A$ the next byte of channel N as a character, "" at the end
+READY.
+DOPEN#1, "LF.TXT": GET#1 A$
+Syntax error
+GET V               V the code of the next key typed, 0 when none; V$ the key
+GET#N, A$           A$ the next byte of channel N as a character, "" at the end
+READY.
+10 Q$ = CHR$(34): DOPEN#1, "IN.TXT", W: PRINT#1, "1, 2.5, HELLO": PRINT#1: PRINT#1, " -3"
+20 PRINT#1, Q$; "A, B"; Q$; ", 4, EXTRA": PRINT#1, "X": PRINT#1, "5,": DCLOSE
+30 DOPEN#1, "IN.TXT": INPUT#1, A, B, C$: PRINT A; B; " "; C$
+40 INPUT#1, D, E$, F: PRINT D; " "; E$; F
+50 TRAP 100: INPUT#1, G: PRINT G
+60 INPUT#1, G, H: PRINT G
+70 DCLOSE: INPUT#1, A
+80 DOPEN#2, "IN2.TXT", W: INPUT#2, A
+90 END
+100 PRINT "E"; ER; " "; ERR$(ER): RESUME NEXT
+RUN
+12.5 HELLO
+-3 A, B4
+E24 File data
+E100 Undefined variable
+E118 Input past end
+5
+E3 File not open
+E6 Not input file
+READY.
+NEW
+READY.
+INPUT#1 A
+File not open
+READY.
+INPUT#1, "P"; A
+File not open
+READY.
+10 F$ = DIR$("", "*.txt"): DO WHILE F$ <> "": PRINT F$; " ";: F$ = DIR$: LOOP: PRINT
+20 F$ = DIR$("MUSIC", "?.MP3"): PRINT F$; " ["; DIR$; "]"
+30 PRINT DIR$("MUSIC", "*song*"); " "; DIR$("MUSIC", "A*G*.MP?"); " "; DIR$("MUSIC", "*S")
+40 PRINT "["; DIR$("", "Z*"); "]["; DIR$("", "**"); "]["; DIR$("", "C*R*.*T"); "]"
+50 PRINT DIR$("", "1234567890123"): PRINT DIR$("", "12345678901234")
+RUN
+CRLF.TXT LF.TXT CR.TXT LONG.TXT L255.TXT EMPTY.TXT OUT.TXT L.TXT W2.TXT P.TXT S.TXT E.TXT END.TXT STOP.TXT BRK.TXT COL.TXT NEWAPP.TXT IN.TXT IN2.TXT 
+B.MP3 []
+A Long Name Song.mp3 A Long Name Song.mp3 
+[][HELLO.BIN][CRLF.TXT]
+
+String too long in 50
+READY.
+NEW
+READY.
+DOPEN#2, "LF.TXT": F$ = DIR$("", 1): ? F$: ? EOF(2)
+HELLO.BIN
+File not open
+READY.
+DOPEN#1, "LF.TXT"
+File error 21, no such file
+READY.
+F$ = DIR$("", "*.TXT", 0): ? F$
+CRLF.TXT
+READY.
+DOPEN#1, "LF.TXT", 1
+File error 21, no such file
+READY.
+DOPEN#1, "LF.TXT", 0: LINE INPUT#1, A$: ? A$: DCLOSE
+A
+READY.
+DOPEN#1, "LF.TXT", -1
+File error 27, no such slot
+READY.
+DOPEN#1, "LF.TXT", 2
+File error 27, no such slot
+READY.
+? DIR$("", "*", 2)
+File error 27, no such slot
+READY.
+? DIR$("", 3, 0)
+Syntax error
+PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
+READY.
+DOPEN#1, "W0.TXT", W, 0: PRINT#1, "S0": DCLOSE
+READY.
+DOPEN#1, "W0.TXT": LINE INPUT#1, A$: ? "["; A$; "]": DCLOSE
+[S0]
+READY.
+DOPEN#1, "LF.TXT": PRINT "READY"
+READY
+READY.
+10 APPEND#1, "A", 1: BPUT#1, 2, 3: GET#1, A$: INPUT#1, A, B$: DOPEN#2, "B", W, 1
+20 A$ = DIR$("", "*.T?T", 1)
+LIST
+10 APPEND#1, "A", 1: BPUT#1, 2, 3: GET#1, A$: INPUT#1, A, B$: DOPEN#2, "B", W, 1
+20 A$ = DIR$("", "*.T?T", 1)
+READY.
+NEW
+READY.
 DOPEN#1, "LF.TXT": DIR 1
 Directory of NICE in slot 1
 HELLO.BIN                      13950
@@ -376,15 +543,15 @@ READY.
 HALT
 Halted
 Screen:
-|? EOF(1)
-|File not open
+|READY
 |READY.
-|10 DOPEN#1, "BRK.TXT", W: DO: PRINT#1, "LINE": LOOP
-|RUN
-|Break in 10
-|READY.
-|DOPEN#1, "BRK.TXT": LINE INPUT#1, A$: ? A$: DCLOSE
-|LINE
+|10 APPEND#1, "A", 1: BPUT#1, 2, 3: GET#1, A$: INPUT#1, A, B$: DOPEN#2, "B", W, 1
+|
+|20 A$ = DIR$("", "*.T?T", 1)
+|LIST
+|10 APPEND#1, "A", 1: BPUT#1, 2, 3: GET#1, A$: INPUT#1, A, B$: DOPEN#2, "B", W, 1
+|
+|20 A$ = DIR$("", "*.T?T", 1)
 |READY.
 |NEW
 |READY.
@@ -410,9 +577,9 @@ Screen:
 U at the halt 000000
 exit 0
 fsck.fat -n:
-Free cluster summary uninitialized (should be 128967)
-IMAGE: 24 files, 55/129022 clusters
-Files in NICE: HELLO.BIN MUSIC/ NOTHING/ CRLF.TXT LF.TXT CR.TXT LONG.TXT L255.TXT BYTES.BIN WORDS.BIN EMPTY.TXT OUT.TXT ALL.BIN L.TXT W2.TXT S.TXT E.TXT END.TXT STOP.TXT BRK.TXT
+Free cluster summary uninitialized (should be 128962)
+IMAGE: 31 files, 60/129022 clusters
+Files in NICE: HELLO.BIN MUSIC/ NOTHING/ CRLF.TXT LF.TXT CR.TXT LONG.TXT L255.TXT BYTES.BIN WORDS.BIN EMPTY.TXT OUT.TXT ALL.BIN L.TXT W2.TXT P.TXT S.TXT E.TXT END.TXT STOP.TXT BRK.TXT COL.TXT NEWAPP.TXT B.BIN IN.TXT IN2.TXT W0.TXT
 fsck.fat -n:
 Free cluster summary uninitialized (should be 0)
 IMAGE: 3 files, 68528/68528 clusters
@@ -434,6 +601,25 @@ BRK.TXT:
    N   E  \n   L   I   N   E  \n   L   I   N   E  \n   L   I   N
    E  \n   L   I   N   E  \n   L   I   N   E  \n   L   I   N   E
   \n   L   I   N   E  \n   L   I   N   E  \n   L   I   N   E  \n
+P.TXT:
+   1                               2   T               S        
+COL.TXT:
+   A                               B   C                        
+   1  \n   A   B   C   D   E   F   G   H                        
+           I   J           K               L  \n               X
+   Y   Z  \n   0   1   2   3   4   5   6   7   8   9   0   1   2
+   3   4   5   6   7   8   9   0   1   2   3   4   5   6   7   8
+   9   0   1   2   3   4   5   6   7   8   9   0   1   2   3   4
+   5   6   7   8   9   0   1   2   3   4   5   6   7   8   9   0
+   1   2   3   4   5   6   7   8   9   0   1   2   3   4   5   6
+   7   8   9                                   C  \n   M   O   R
+   E
+NEWAPP.TXT:
+   N   E   W  \n   A   G   A   I   N  \n
+IN.TXT:
+   1   ,       2   .   5   ,       H   E   L   L   O  \n  \n    
+   -   3  \n   "   A   ,       B   "   ,       4   ,       E   X
+   T   R   A  \n   X  \n   5   ,  \n
 ALL.BIN: the bytes 0 to 255
 BIG.TXT:
 1536

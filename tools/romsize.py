@@ -64,8 +64,8 @@ ROM_PARTS = {
         "`PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick"
     ),
     "basic_file.nasm": (
-        "The data files: `DOPEN#`, `DCLOSE`, `PRINT#`, `LINE INPUT#`, "
-        "`SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$`"
+        "The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, "
+        "`LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$`"
     ),
     "monitor_sd.nasm": "The sector routines",
     "monitor_fat.nasm": "FAT32, the file entries, and TAB",

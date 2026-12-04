@@ -49,7 +49,7 @@ READY.
 PRINT USR(A, 1, 2, 3, 4, 5)
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
-PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
 READY.
 PRINT USR(A, "X")
 Type mismatch
@@ -57,7 +57,7 @@ READY.
 PRINT USR
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
-PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
 READY.
 5 A = 0x18000: Z = 0x18080
 10 S = 0: FOR I = 1 TO 100: S = S + USR(A, I, 0): NEXT: PRINT S

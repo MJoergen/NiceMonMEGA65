@@ -200,6 +200,17 @@ SUITES = {
             keys="sys 0x8000\rsys 0x8400\rsys 0x8800\rsys 0x8C00\rsys 0x9000\rhalt\r",
             ops="fatseek.ops"),
     ],
+    # Mode 3 of fs_open, to append, and fs_size of a file opened to write
+    # (issue #186)
+    "fatappend": [
+        Run("Appends to a new file, inside a sector, at a sector's end inside a "
+            "cluster, at a cluster's end, and of nothing, fs_size while it is "
+            "written, and the errors", "lfn.img",
+            keys="sys 0x8000\rsys 0x8400\rhalt\r", ops="fatappend.ops", fsck=True, order=True),
+        Run("Appends to a file of 293 clusters, to whole clusters, to an empty "
+            "file, to a broken chain, and to a chain in another order", "seek.img",
+            keys="sys 0x8800\rhalt\r", ops="fatappend.ops", fsck=True),
+    ],
     # Paths to the folders inside NICE (issue #168)
     "fatpath": [
         Run("fs_open, fs_delete, and mode 2 through paths, two levels deep, in "

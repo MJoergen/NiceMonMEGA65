@@ -81,10 +81,25 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   or `CHAR`, `SCRCHR`, or `SCRCOL`
   ([#196](https://github.com/MJoergen/NiceMonMEGA65/issues/196)), or
   `UDP`, `OPEN`, `SEND`, `CLOSE`, or `UDPPORT`
-  ([#194](https://github.com/MJoergen/NiceMonMEGA65/issues/194)).
+  ([#194](https://github.com/MJoergen/NiceMonMEGA65/issues/194)), or
+  `BPUT` or `APPEND`
+  ([#186](https://github.com/MJoergen/NiceMonMEGA65/issues/186)).
+- BASIC's `PRINT#` with a `,`, `TAB`, or `SPC` writes blanks, where it
+  was a `Syntax error`, and `DOPEN#`'s third item, when it is no `W`,
+  is a slot, so `DOPEN#1, "F", Q` takes `Q` as one.
+- The dispatch table is 1.10: `fs_open` has mode 3, to append, and
+  `fs_size` takes a file opened to write. Mode 3 was error -25.
 
 **Changes.**
 
+- BASIC has the rest of BASIC 65's data files: `INPUT#N, V, W$`,
+  `GET#N, A$`, which gives `""` at the end, `BPUT#N, X [, K]`,
+  `APPEND#N, "NAME"`, which writes at a file's end, `PRINT#` with `,`,
+  `TAB`, and `SPC`, a pattern of `DIR$`, `DIR$("", "*.TXT")`, and a
+  slot of `DOPEN#`, `APPEND#`, and `DIR$`
+  ([#186](https://github.com/MJoergen/NiceMonMEGA65/issues/186)). The
+  new error 24 is `File data`. The monitor's `fs_open` has mode 3 for
+  `APPEND#`, which reads a file's last sector back.
 - BASIC has UDP for programs, such as a game of two boards:
   `UDP OPEN [P]`, `UDP SEND A$, P, D$`, `UDP CLOSE`, and `UDP` alone,
   which shows the port, and `UDP$`, the next datagram or `""`, which

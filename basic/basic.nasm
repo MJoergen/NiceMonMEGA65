@@ -850,7 +850,7 @@ ACTS
                 .DAT    st_vol+65536*st_env, st_instr+65536*st_play, st_tempo+65536*st_sample
                 .DAT    st_dopen+65536*st_dclose, st_line+65536*st_seek
                 .DAT    st_sprite+65536*st_movspr, st_sprcolor+65536*st_sprdef
-                .DAT    st_char+65536*st_udp
+                .DAT    st_char+65536*st_udp, st_bput+65536*st_append
 I_DELETE        .EQU    4               ; the index of DELETE,
 I_PRINT         .EQU    25              ; the index of PRINT, the first statement without ops,
 I_LET           .EQU    26              ; of LET,
@@ -879,7 +879,7 @@ I_RCURSOR       .EQU    56              ; of RCURSOR,
 I_TRAP          .EQU    57              ; of TRAP,
 I_RESUME        .EQU    58              ; of RESUME,
 I_LISTO         .EQU    59              ; of LISTO,
-N_STMT          .EQU    78              ; and of AND, the first keyword that is no statement
+N_STMT          .EQU    80              ; and of AND, the first keyword that is no statement
 H_ACTS          .EQU    0x40000000+4*ACTS
 ; The routines of the items, by the kind of an op, which bas_op calls
 KINDS
@@ -926,7 +926,7 @@ OP_SKIP         .EQU    1
 OP_F            .EQU    8
 KEYWORDS        .EQU    40              ; the first keyword's byte in OPS
 OPS
-                .ASCII_B 'FJN@N@EHNHLHNFANFJEJNFJFLCNHNJLHLHFLCNHNSYS+LOAD5SAVE6BSAVE=DELETE6DIR-IP DHCP"MAC TIME NTP0BAUD#DUMP%DIS%CLS"VER"HELP"HALT"POKE)NEW"CLR"END"STOP"CONT"RETURN"PRINT"LET"RUN"LIST"GOTO"GOSUB"IF"FOR"NEXT"REM"INPUT"GET"DIM"HIMEM"AUTO"RENUMBER"DATA"READ"RESTORE"DEF"ON"DO"LOOP"EXIT"ENDIF"ENDPROC"LOCAL"SLEEP"FOREGROUND"BACKGROUND"CURSOR"RCURSOR"TRAP"RESUME"LISTO"OPM"SOUND"VOL"ENVELOPE"INSTRUMENT"PLAY"TEMPO"SAMPLE"DOPEN"DCLOSE"LINE"SEEK"SPRITE"MOVSPR"SPRCOLOR"SPRDEF"CHAR"UDP"AND"OR"XOR"NOT"DIV"MOD"ABS"SGN"INT"SQR"PEEK"SIN"COS"TAN"ASIN"ACOS"ATAN"LOG"LOG2"LOG10"EXP"RND"PI"TAB"SPC"THEN"ELSE"TO"STEP"WHILE"UNTIL"LEN"ASC"VAL"INSTR"CHR$"STR$"HEX$"LEFT$"MID$"RIGHT$"TIME$"TI"OFF"ER"EL"ERR$"DS"DS$"HTTP$"URL$"USR"RPLAY"RSAMPLE"BGET"EOF"LOF"DIR$"HYPOT"ATAN2"KEY"FRAME"SCRCHR"SCRCOL"OPEN"SEND"CLOSE"UDP$"UDPIP$"UDPPORT"'
+                .ASCII_B 'FJN@N@EHNHLHNFANFJEJNFJFLCNHNJLHLHFLCNHNSYS+LOAD5SAVE6BSAVE=DELETE6DIR-IP DHCP"MAC TIME NTP0BAUD#DUMP%DIS%CLS"VER"HELP"HALT"POKE)NEW"CLR"END"STOP"CONT"RETURN"PRINT"LET"RUN"LIST"GOTO"GOSUB"IF"FOR"NEXT"REM"INPUT"GET"DIM"HIMEM"AUTO"RENUMBER"DATA"READ"RESTORE"DEF"ON"DO"LOOP"EXIT"ENDIF"ENDPROC"LOCAL"SLEEP"FOREGROUND"BACKGROUND"CURSOR"RCURSOR"TRAP"RESUME"LISTO"OPM"SOUND"VOL"ENVELOPE"INSTRUMENT"PLAY"TEMPO"SAMPLE"DOPEN"DCLOSE"LINE"SEEK"SPRITE"MOVSPR"SPRCOLOR"SPRDEF"CHAR"UDP"BPUT"APPEND"AND"OR"XOR"NOT"DIV"MOD"ABS"SGN"INT"SQR"PEEK"SIN"COS"TAN"ASIN"ACOS"ATAN"LOG"LOG2"LOG10"EXP"RND"PI"TAB"SPC"THEN"ELSE"TO"STEP"WHILE"UNTIL"LEN"ASC"VAL"INSTR"CHR$"STR$"HEX$"LEFT$"MID$"RIGHT$"TIME$"TI"OFF"ER"EL"ERR$"DS"DS$"HTTP$"URL$"USR"RPLAY"RSAMPLE"BGET"EOF"LOF"DIR$"HYPOT"ATAN2"KEY"FRAME"SCRCHR"SCRCOL"OPEN"SEND"CLOSE"UDP$"UDPIP$"UDPPORT"'
                 .DAT    0
 
 S_HINT          .ASCII_B 'HELP lists the statements'
@@ -954,7 +954,7 @@ HELP            .DAT    H_SYS, H_USR, H_L, H_LOAD, H_TFTP, H_SAVET, H_SAVE, H_TF
                 .DAT    H_DATA, H_READ, H_REST, H_STR, H_HTTP, H_UDP, H_UDPS, H_UDPR, H_UDPC, H_ON, H_ONF, H_DEF, H_DO, H_LOOP, H_EXIT
                 .DAT    H_BIF, H_ELSE, H_PROC, H_FNL, H_LOCAL, H_SLEEP, H_FG, H_BG, H_CUR, H_CURP, H_RCUR, H_CHAR, H_SCRCHR
                 .DAT    H_TRAP, H_RESUME, H_ER, H_DS
-                .DAT    H_DOPEN, H_DCLOSE, H_PRF, H_LINE, H_SEEK, H_BGET, H_DIRS, H_LOF, H_OPM, H_SOUND, H_SOUNDR, H_VOL, H_ENV, H_INSTR, H_PLAY, H_PLAYS, H_TEMPO, H_RPLAY, H_SAMPLE, H_SAMPLEW, H_SAMPLES, H_RSAMPLE
+                .DAT    H_DOPEN, H_APPEND, H_DCLOSE, H_PRF, H_INF, H_LINE, H_GETF, H_BPUT, H_SEEK, H_BGET, H_DIRS, H_LOF, H_OPM, H_SOUND, H_SOUNDR, H_VOL, H_ENV, H_INSTR, H_PLAY, H_PLAYS, H_TEMPO, H_RPLAY, H_SAMPLE, H_SAMPLEW, H_SAMPLES, H_RSAMPLE
                 .DAT    H_SPRITE, H_SPROFF, H_MOVSPR, H_SPRCOL, H_SPRDEF, H_KEY, H_FRAME
                 .DAT    H_P, H_PU, H_PG, 0
 H_SYS           .ASCII_B 'SYS A  call the program at A, such as SYS 0x8000; SYS 0 restarts'
@@ -1068,14 +1068,19 @@ H_RESUME
                 .DAT    0
 H_ER            .ASCII_B "ER, EL, ERR$(N)     the last error's number and line, and the text of error N"
 H_DS            .ASCII_B "DS, DS$             the last file or network failure: its number and text"
-H_DOPEN         .ASCII_B 'DOPEN#N, "NAME" [, W]  open the file NAME as channel N, 1 or 2; W to write it'
+H_DOPEN         .ASCII_B 'DOPEN#N, "NAME" [, W] [, S]  open the file NAME as channel N, 1 or 2; W writes'
+H_APPEND
+                .ASCII_B 'APPEND#N, "NAME" [, S]  open the file NAME as channel N to write at its end'
 H_DCLOSE
                 .ASCII_B 'DCLOSE [#N]         close channel N, or every channel; a file written is done'
-H_PRF           .ASCII_B 'PRINT#N, X; "T"  write the items to channel N, as PRINT; a LF unless ; ends'
+H_PRF           .ASCII_B 'PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT'
+H_INF           .ASCII_B 'INPUT#N, V, W$, ...  the items of the next line of channel N, as INPUT'
 H_LINE          .ASCII_B 'LINE INPUT#N, A$  A$ the next line of channel N, up to a CR, a LF, or CR LF'
+H_GETF          .ASCII_B 'GET#N, A$  A$ the next byte of channel N as a character, "" at the end'
+H_BPUT          .ASCII_B 'BPUT#N, X [, K]  K bytes of X to channel N, 1 to 4, low first; 1 without K'
 H_BGET          .ASCII_B 'BGET(N [, K])  K bytes of channel N, 1 to 4, low first; EOF(N) -1 at end'
                 .DAT    0
-H_DIRS          .ASCII_B 'DIR$("PATH"), DIR$  the first name in folder PATH, then the next, "" at the end'
+H_DIRS          .ASCII_B 'DIR$("PATH" [, "*.TXT"] [, S]), DIR$  the first name in PATH, then the next'
 H_SEEK          .ASCII_B 'SEEK#N, P  the next read of channel N from byte P, the first byte 0'
 H_LOF           .ASCII_B "LOF(N)              the bytes of channel N's file; LOF(0): of DIR$'s last name"
 H_OPM           .ASCII_B 'OPM R, V  write V to the register R of the sound chip, a YM2151'

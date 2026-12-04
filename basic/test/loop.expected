@@ -80,7 +80,7 @@ Screen:
 |Halted
 U at the halt 000000
 exit 0
-wav: 55930 Hz, 274102 samples, the first sound at sample 54967
+wav: 55930 Hz, 274384 samples, the first sound at sample 55249
      0 ms peak 16704,   240 Hz
     50 ms peak 16352,   280 Hz
    100 ms peak 16000,   260 Hz

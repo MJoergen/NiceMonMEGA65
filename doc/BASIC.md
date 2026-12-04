@@ -1180,6 +1180,35 @@ buffer. `LOF(N)` of a channel open to write counts the bytes that
 `fs_write` wrote and those in the buffer, as `fs_size` takes no such
 channel.
 
+The rest followed in V3.2 (#186), in 357 words of BASIC and 51 of the
+monitor (measured 2026-12-04), with every item the issue named:
+
+- **`INPUT#N`** is `INPUT`'s routine, with its line from the channel,
+  read as `LINE INPUT#` reads one, and no prompt: `V_INCH`, at
+  `0xFFFFE899`, holds the channel. An item that is no number where one
+  goes is `File data`, 24, as BASIC 65 has it, as no Redo from start
+  mends it; too few items take the next line, so empty lines are
+  passed over, and the items left are dropped without `Extra ignored`.
+- **`GET#N, A$`** gives `""` at the end of the file, as `GET` gives
+  it with no key, and as BASIC 65 does, so a loop of `GET#` needs no
+  `EOF`. `BPUT#N, X [, K]` is `BGET`'s other half.
+- **`PRINT#`** counts a column per channel, in the state's word 6, as
+  on a screen of 80 columns, for `,`, `TAB`, and `SPC`.
+- **`APPEND#N, "NAME" [, S]`** is mode 3 of `fs_open`, in table 1.10:
+  the file opened to write at its end, made when it is not there. The
+  monitor reads the sector of its last byte, which the bytes after it
+  join, or none when that byte ends a sector, and writes the entry
+  only at `fs_close`, so a reset keeps the old size. `fs_size` takes a
+  file opened to write, so `LOF(N)` counts the bytes the file had too,
+  and the channel no longer counts `fs_write`'s.
+- **The slot** of `DOPEN#`, `APPEND#`, and `DIR$` is a number after
+  the name, or after `W`, mounted with `slot_mount` as `DIR SLOT`
+  mounts it, after the check of `File open`. The mount closes both
+  channels, as every mount does.
+- **`DIR$("PATH", "PAT")`** keeps the pattern, 13 characters at most,
+  at `0xFFFFE7F2`–`E7FF`, and matches each name with `*` and `?`, in
+  either case, before a folder's `/` is added.
+
 Each channel buffers 112 words of bytes, a byte to a word, in BASIC's
 RAM, so a statement calls `fs_read` or `fs_write` once per 112
 bytes. `RUN`, `NEW`, `CLR`, `LOAD` of a program, CTRL-C, `END`, an
@@ -1269,9 +1298,11 @@ entries alone (#152). Its workspace is the program's RAM:
   BASIC's own words there.
 - The data files of #180 take `0xFFFFE700`–`E7F1`: the two buffers of
   the channels, 112 words each, their state, 8 words each, and the
-  handle of `DIR$`'s listing and the size of its last entry.
+  handle of `DIR$`'s listing and the size of its last entry, and #186
+  takes `0xFFFFE7F2`–`E7FF`, `DIR$`'s pattern.
 - UDP's statements of #194 take `0xFFFFE895`–`E898`: the program's
-  port, the last datagram's source, and the address of `UDP SEND`.
+  port, the last datagram's source, and the address of `UDP SEND`, and
+  `INPUT#`'s channel of #186 is at `0xFFFFE899`.
 - The monitor has the size of BASIC's RAM too, in SP at `mon_reset`
   and at `mon_exit`, and in `bin_line`'s end of a program's RAM. So
   `V2.3.1` puts the size in a word of the header of BASIC's image,

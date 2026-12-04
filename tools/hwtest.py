@@ -174,6 +174,9 @@ Checks, in this order:
       is called once for each frame of the board's display, about 30 in
       half a second, while the program waits on FRAME, and while it
       sleeps
+    - BASIC's APPEND# (#186) adds 30 bytes with BPUT# to a file of 500
+      on the card in slot 0, which LOF and GET# read back; a card that
+      takes no write is not covered
     - the C example examples/build/primes.bin runs, and after its halt the
       microsecond counter holds the cycle counter's count over the clock
       in MHz
@@ -2826,6 +2829,48 @@ def test_basic_frame(link: Link) -> None:
           ok, repr(said))
 
 
+# A program that writes 500 bytes to a file of the card in slot 0,
+# appends 30 with APPEND# and BPUT#, so that its last sector is read back
+# and written again, and reads them back with GET# from byte 495, then
+# deletes it (#186). Its TRAP prints a failure of the card.
+APPEND_PROGRAM = [
+    '10 TRAP 100: DOPEN#1, "HWAPP.TXT", W, 0',
+    '20 FOR I = 1 TO 50: PRINT#1, "0123456789";: NEXT: DCLOSE',
+    '30 APPEND#1, "HWAPP.TXT": L = LOF(1): FOR I = 1 TO 30: BPUT#1, 65 + I: NEXT: DCLOSE',
+    '40 DOPEN#1, "HWAPP.TXT": SEEK#1, 495: A$ = ""',
+    '50 GET#1, C$: A$ = A$ + C$: IF C$ <> "" THEN 50',
+    '60 N = LOF(1): DCLOSE: DELETE "HWAPP.TXT"',
+    '70 PRINT "APPEND "; L; " "; N; " "; A$: END',
+    '100 PRINT "FAILED "; DS$: END',
+]
+
+
+def test_basic_append(link: Link, fat: dict[int, Folder]) -> None:
+    """BASIC's APPEND#, BPUT#, and GET# on the card in slot 0 (#186), with
+    BASIC at READY.: APPEND_PROGRAM typed after a NEW and run. The file
+    has 500 bytes before the append and 530 after it, and its bytes from
+    495 are 56789 and the 30 that BPUT# wrote. A card that takes no
+    write, or has no folder, is not covered."""
+    if 0 not in fat:
+        uncovered.append("BASIC's APPEND#, as slot 0 has no card")
+        return
+    basic_says(link, "NEW", 5.0)
+    for line in APPEND_PROGRAM:
+        text = line.encode()
+        link.send_console(text + b"\r")
+        console_until(link, lambda t: text + b"\r\n" in t, 5.0)
+    said = basic_says(link, "RUN", 20.0)
+    basic_says(link, "NEW", 5.0)
+    if "FAILED" in said:
+        uncovered.append(f"BASIC's APPEND#, as the card failed: {said.strip()!r}")
+        return
+    # DELETE's line, Deleted HWAPP.TXT, comes before the program's
+    want = "APPEND 500 530 56789" + "".join(chr(66 + i) for i in range(30))
+    rows = [" ".join(r.split()) for r in said.split("\r\n")]
+    check("BASIC's APPEND# writes at a file's end on the card, and GET# reads it",
+          want in rows, repr(said))
+
+
 LOOP_PROGRAM = [
     '10 TEMPO 32: PLAY "O4 Q C D E F", "H C R": A = RPLAY(1): B = RPLAY(2)',
     '20 T = TI: PLAY "V3 I C D E L": SLEEP 1: L = RPLAY(3) > 0',
@@ -3861,6 +3906,7 @@ def main() -> None:
                 test_basic_frame(link)
                 test_basic_char(link)
                 test_basic_loop(link)
+                test_basic_append(link, fat)
                 test_basic_move(link)
             finally:
                 link.close()

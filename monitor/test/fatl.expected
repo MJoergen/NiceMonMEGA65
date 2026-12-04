@@ -44,7 +44,7 @@ load "my prog.bin"
 Words loaded: 775, 00008000 to 00008306
 READY.
 sys 0x8000
-Hello from 00008000, table 00010009
+Hello from 00008000, table 0001000A
 at column 40
 on the line only
 Returned 0000002A

@@ -54,7 +54,9 @@ memory, `SAMPLE` and `RSAMPLE`, and stage 5, `SAMPLE` of a WAV file of
 the card, are written, with `PLAY`'s loops, `RPLAY`'s count, and the
 effects 16 to 19 (#195), and so is the first version of the data
 files (#180), `DOPEN#`, `DCLOSE`, `PRINT#`, `LINE INPUT#`, `SEEK#`,
-`BGET`, `EOF`, `LOF`, and `DIR$`, and UDP for programs, `UDP OPEN`,
+`BGET`, `EOF`, `LOF`, and `DIR$`, and their rest (#186), `INPUT#`,
+`GET#`, `BPUT#`, `APPEND#` on `fs_open`'s mode 3, `PRINT#`'s columns,
+`DIR$`'s patterns, and the slots, and UDP for programs, `UDP OPEN`,
 `UDP SEND`, `UDP CLOSE`, `UDP$`, `UDPIP$`, and `UDPPORT` (#194).
 `doc/BASIC_ROM.md` is the design of BASIC's image from a card's
 `BASIC*.ROM`, which replaces BASIC's part of the ROM at the first
@@ -277,8 +279,9 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `basic_prog.nasm`, and
   `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`,
   `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick of the sound (#178), in `basic_snd.nasm`,
-  and the data files of #180, `DOPEN#`, `DCLOSE`, `PRINT#`, `LINE
-  INPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$`, in
+  and the data files of #180 and #186, `DOPEN#`, `APPEND#`, `DCLOSE`,
+  `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`,
+  `EOF`, `LOF`, and `DIR$`, in
   `basic_file.nasm`), on the entries of the dispatch table alone, as a
   program is, with its tests of the statements in `basic/test/`, its
   benchmarks in `basic/bench/`, the ECMA-55 suite's runner,

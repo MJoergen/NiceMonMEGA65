@@ -1230,8 +1230,11 @@ SYMS
                 .DAT    T_SHL, 0x3C3C, T_SHR, 0x3E3E, T_POW, 0x5E
 
 ; GET V: V the code of the next key typed ahead, or 0 when there is none,
-; with no wait; GET V$ in basic_str.nasm, get_str
+; with no wait; GET V$ in basic_str.nasm, get_str, and GET#N, A$ in
+; basic_file.nasm, get_file
 st_get
+                CMP     @R8, T_HASH
+        ?Z      JMP     get_file
                 SHR     R2, @R8, 24
                 CMP     R2, K_SVAR
         ?!Z     CMP     R2, K_SARR
@@ -1292,8 +1295,12 @@ to_whole
 ; 0. An error of an element's subscripts is no Redo, as get_item finds
 ; the element with V_REDO 0. Too few items ask for the rest with ?? ,
 ; and too many are Extra ignored. CTRL-C is a break, after which CONT
-; runs INPUT again.
+; runs INPUT again. INPUT# reads a file instead (basic_file.nasm,
+; in_file), with V_INCH not 0.
 st_input
+                CLR     @V_INCH
+                CMP     @R8, T_HASH
+        ?Z      JMP     in_file
                 MOVE    @V_REDO, R8
                 MOVE    R1, @R8
                 SHR     R2, R1, 24
@@ -1307,6 +1314,7 @@ st_input
                 ADD     R8, R3, 3
                 CALL    _io_puts        ; the prompt
 :
+in_vars
                 MOVE    R11, R8         ; the variables
 :
                 SHR     R2, @R8, 24
@@ -1326,6 +1334,8 @@ in_vnext
                 MOVE    @V_TP, R8
                 MOVE    R1, S_QUEST
 in_ask
+                TST     @V_INCH
+        ?!Z     JMP     in_fline        ; the next line of the file
                 CALL    puts_b
                 CALL    ed_fresh        ; the answer on blanks
                 ONE     R1              ; CTRL-C is a break
@@ -1350,6 +1360,8 @@ in_var
                 CLR     @V_REDO         ; the last variable
                 TST     R1
         ?Z      RET
+                TST     @V_INCH
+        ?!Z     RET                     ; a file's items left are dropped
                 MOVE    R1, S_EXTRA
                 JMP     puts_b_crlf     ; which returns to run_next
 in_syntax
@@ -1377,6 +1389,8 @@ in_arr
                 JMP     in_vnext
 ; in_redo: Redo from start, and INPUT again
 in_redo
+                TST     @V_INCH
+        ?!Z     JMP     err_fdata       ; INPUT#'s
                 MOVE    SP, @V_SBASE    ; that of a FN over lines too
                 MOVE    @FPU_CMD, FPU_CLEAR
                 MOVE    @V_SSP, @V_SSB

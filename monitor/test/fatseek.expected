@@ -114,7 +114,7 @@ segment 2
   close 0 -> 0
   open 1 "NEW.TXT" 1 -> 0
   seek 1 0 -> -24
-  size 1 -> -24
+  size 1 -> 0 position 0 size 0
   close 1 -> 0
   seek 2 0 -> -24
   size 2 -> -24

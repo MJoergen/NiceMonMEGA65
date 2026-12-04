@@ -1,0 +1,96 @@
+; The program of the suite fatappend of test/fat_runs.py: mode 3 of
+; fs_open, to append, and fs_size of a file opened to write (issue
+; #186). The bytes written are those of DATA from the file's position,
+; so a file's bytes are DATA's from 0 on, the letters A to Z round,
+; and an LF for each 32nd, and a read shows whether a part is missing or
+; twice. The format is
+; test/fat_tool.py's, OPS.
+
+seg                             ; 0x8000, lfn.img, clusters of 2 sectors
+open 0, "APP.TXT", 3            ; 0: not there, made
+size 0                          ; 0, position 0, size 0
+write 0, 0, 100                 ; 100
+size 0                          ; position 100, size 100
+close 0
+open 0, "APP.TXT", 3            ; 0: 100 bytes, inside a sector
+size 0                          ; position 100
+write 0, 100, 412               ; 412: to a sector's end inside the cluster
+close 0
+open 0, "APP.TXT", 3            ; 0: 512 bytes, the next sector of the cluster
+write 0, 512, 512               ; 512: to the cluster's end
+close 0
+open 0, "APP.TXT", 3            ; 0: 1024 bytes, a new cluster
+write 0, 1024, 600              ; 600
+size 0                          ; position 1624
+close 0
+open 0, "APP.TXT", 3            ; 0: nothing written
+close 0                         ; 0, the size stays 1624
+open 0, "APP.TXT", 0            ; 0
+size 0                          ; position 0, size 1624
+read 0, 8                       ; "ABCDEFGH"
+seek 0, 92
+read 0, 16                      ; "OPQ\nSTUVWXYZABCD", across the first append
+seek 0, 504
+read 0, 16                      ; "KLMNOPQ\nSTUVWXYZ", across a sector
+seek 0, 1016
+read 0, 16                      ; "CDEFGHI\nKLMNOPQR", across the cluster
+seek 0, 1616
+read 0, 16                      ; 8, "EFGHIJKL"
+close 0
+
+seg                             ; 0x8400, lfn.img: the errors
+open 0, "APP.TXT", 3            ; 0
+open 1, "APP.TXT", 3            ; -31: open to write
+open 1, "APP.TXT", 0            ; -31
+open 1, "APP.TXT", 1            ; -31
+close 0
+open 0, "APP.TXT", 0            ; 0
+open 1, "APP.TXT", 3            ; -31: open to read
+close 0
+open 0, "APP.TXT", 4            ; -25: no such mode
+open 0, "NICE.TXT/", 3          ; -21: an empty last part, no such file
+open 0, "*.TXT", 3              ; -20: no name
+open 0, "APP.TXT", 3            ; 0
+open 1, "NEW2.TXT", 3           ; 1
+raw 2, 0
+open 2, "NEW3.TXT", 3           ; -23: both handles taken
+close 0
+close 1
+delete "NEW2.TXT"               ; 0
+
+seg                             ; 0x8800, seek.img: files of clusters of one sector
+open 0, "POS.BIN", 3            ; 0: 150000 bytes, 293 clusters, 496 in the last sector
+write 0, 0, 16
+size 0                          ; position 150016
+close 0
+open 0, "POS.BIN", 0
+seek 0, 149992
+read 0, 32                      ; 24, "00249E8\n" and "ABCDEFGHIJKLMNOP"
+close 0
+open 0, "WHOLE.BIN", 3          ; 0: 1536 bytes, 3 whole clusters
+write 0, 0, 10
+close 0
+open 0, "WHOLE.BIN", 0
+seek 0, 1528
+read 0, 32                      ; 18, "00005F8\n" and "ABCDEFGHIJ"
+close 0
+open 0, "EMPTY.BIN", 3          ; 0: no cluster
+size 0                          ; position 0, size 0
+write 0, 0, 5
+close 0
+open 0, "EMPTY.BIN", 0
+read 0, 8                       ; 5, "ABCDE"
+close 0
+open 0, "BREAK.BIN", 3          ; -26: a size of 3500 past its chain of 1536 bytes
+open 0, "BREAK.BIN", 0          ; 0: the handle is free
+close 0
+open 0, "MIX.BIN", 3            ; 0: its chain in another order
+write 0, 0, 3
+close 0
+open 0, "MIX.BIN", 0
+seek 0, 149992
+read 0, 16                      ; 11, "00249E8\n" and "ABC"
+close 0
+open 1, "", 2                   ; 1: a folder
+size 1                          ; -24
+close 1

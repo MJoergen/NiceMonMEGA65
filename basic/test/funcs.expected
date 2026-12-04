@@ -85,7 +85,7 @@ READY.
 ? SIN 1
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
-PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
 READY.
 A = PI(1)
 Syntax error
@@ -94,27 +94,27 @@ READY.
 ? RND
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
-PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
 READY.
 ? 2 ^
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
-PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
 READY.
 ? HYPOT(1)
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
-PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
 READY.
 ? ATAN2(1, )
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
-PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
 READY.
 ? HYPOT 1, 2
 Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
-PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
 READY.
 SIN = 1
 Syntax error; SIN is a keyword
@@ -131,22 +131,22 @@ READY.
 halt
 Halted
 Screen:
-|PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+|PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
 |READY.
 |? HYPOT(1)
 |Syntax error
 |PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
-|PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+|PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
 |READY.
 |? ATAN2(1, )
 |Syntax error
 |PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
-|PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+|PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
 |READY.
 |? HYPOT 1, 2
 |Syntax error
 |PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
-|PRINT#N, X; "T"     write the items to channel N, as PRINT; a LF unless ; ends
+|PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
 |READY.
 |SIN = 1
 |Syntax error; SIN is a keyword

@@ -102,7 +102,8 @@ int mon_fs_mount(unsigned slot);
 // A file of the folder NICE of the card's root directory opened, with
 // mode 0 to read, with mode 1 to write, made or truncated (table 1.2), or
 // with mode 2 a folder: NICE itself, whose name is empty or /, or one
-// inside it by its path. The name is its long name, up to 255
+// inside it by its path, or with mode 3 to append, at the file's end,
+// which is made when it is not there (table 1.10, MON_FS_APPEND). The name is its long name, up to 255
 // characters, or its 8.3 name, in either case (table 1.4), and may be a
 // path, GAMES/CHESS.BIN, of the folders inside NICE. Two may be open at
 // once. A handle, 0 or 1, or an error.
@@ -352,8 +353,15 @@ int mon_fs_readname(int handle, unsigned buf, unsigned name);
 int mon_fs_seek(int handle, unsigned pos);
 
 // The position and the size of a file opened to read, in the 2 words
-// from buf, which mon_words gives for a C array. 0, or an error. Entry
-// 43.
+// from buf, which mon_words gives for a C array; for a file opened to
+// write, both are the bytes it has, from table 1.10 on. 0, or an error.
+// Entry 43.
 int mon_fs_size(int handle, unsigned buf);
+
+// The modes of mon_fs_open
+enum {
+    MON_FS_READ = 0, MON_FS_WRITE = 1, MON_FS_DIR = 2,
+    MON_FS_APPEND = 3,                  // table 1.10 (issue #186)
+};
 
 #endif

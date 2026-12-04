@@ -1,0 +1,171 @@
+== Appends to a new file, inside a sector, at a sector's end inside a cluster, at a cluster's end, and of nothing, fs_size while it is written, and the errors
+NiceMon V9.9, BASIC V9.9
+HELP lists the statements
+READY.
+sys 0x8000
+Returned 00000071
+READY.
+sys 0x8400
+Returned 00000083
+READY.
+halt
+Halted
+The calls:
+segment 0
+  open 0 "APP.TXT" 3 -> 0
+  size 0 -> 0 position 0 size 0
+  write 0 0 100 -> 100
+  size 0 -> 0 position 100 size 100
+  close 0 -> 0
+  open 0 "APP.TXT" 3 -> 0
+  size 0 -> 0 position 100 size 100
+  write 0 100 412 -> 412
+  close 0 -> 0
+  open 0 "APP.TXT" 3 -> 0
+  write 0 512 512 -> 512
+  close 0 -> 0
+  open 0 "APP.TXT" 3 -> 0
+  write 0 1024 600 -> 600
+  size 0 -> 0 position 1624 size 1624
+  close 0 -> 0
+  open 0 "APP.TXT" 3 -> 0
+  close 0 -> 0
+  open 0 "APP.TXT" 0 -> 0
+  size 0 -> 0 position 0 size 1624
+  read 0 8 -> 8 "ABCDEFGH"
+  seek 0 92 -> 0
+  read 0 16 -> 16 "OPQ\x0aSTUVWXYZABCD"
+  seek 0 504 -> 0
+  read 0 16 -> 16 "KLMNOPQ\x0aSTUVWXYZ"
+  seek 0 1016 -> 0
+  read 0 16 -> 16 "CDEFGHI\x0aKLMNOPQR"
+  seek 0 1616 -> 0
+  read 0 16 -> 8 "EFGHIJKL"
+  close 0 -> 0
+segment 1
+  open 0 "APP.TXT" 3 -> 0
+  open 1 "APP.TXT" 3 -> -31
+  open 1 "APP.TXT" 0 -> -31
+  open 1 "APP.TXT" 1 -> -31
+  close 0 -> 0
+  open 0 "APP.TXT" 0 -> 0
+  open 1 "APP.TXT" 3 -> -31
+  close 0 -> 0
+  open 0 "APP.TXT" 4 -> -25
+  open 0 "NICE.TXT/" 3 -> -21
+  open 0 "*.TXT" 3 -> -20
+  open 0 "APP.TXT" 3 -> 0
+  open 1 "NEW2.TXT" 3 -> 1
+  open 2 "NEW3.TXT" 3 -> -23
+  close 0 -> 0
+  close 1 -> 0
+  delete "NEW2.TXT" -> 0
+exit 0
+Slot 0: What the card holds that lfn.img did not:
+Sectors changed outside the volume: none
+FSInfo free count: 0001FBC5 -> FFFFFFFF
+FSInfo next free: 0000003E -> 00000041
+FAT entries changed: 2
+  63-64: 00000000 -> each the next, the last 0FFFFFFF
+FAT 2: the same changes
+NICE C61+0 entry 4:
+  was zeros
+  now "APP     TXT" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 63 size 1624
+NICE C61+0 entry 5:
+  was zeros
+  now "\xe5EW2    TXT" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 0 size 0
+NICE/APP.TXT: 1624 bytes, SHA-256 9051ae0814369b68
+NICE/APP.TXT: its sector 3 past the size: 424 bytes, zeros
+fsck.fat -n:
+Wrong checksum for long file name "bad sum.bin".
+  (Short name BADSUM~1.BIN may have changed without updating the long name)
+  Not auto-correcting this.
+Free cluster summary uninitialized (should be 129987)
+IMAGE: 36 files, 53/130040 clusters
+Sector writes, 28:
+mount 0, C61+0, FSInfo, FAT1+0, FAT2+0, C63+0, C61+0, FSInfo, C63+0,
+C61+0, C63+1, C61+0, FAT1+0, FAT2+0, FAT1+0, FAT2+0, C64+0, C64+1, C61+0,
+FSInfo, C64+1, C61+0, C64+1, C61+0 x2, C64+1, C61+0 x3
+== Appends to a file of 293 clusters, to whole clusters, to an empty file, to a broken chain, and to a chain in another order
+NiceMon V9.9, BASIC V9.9
+HELP lists the statements
+READY.
+sys 0x8800
+Returned 00000082
+READY.
+halt
+Halted
+The calls:
+segment 2
+  open 0 "POS.BIN" 3 -> 0
+  write 0 0 16 -> 16
+  size 0 -> 0 position 150016 size 150016
+  close 0 -> 0
+  open 0 "POS.BIN" 0 -> 0
+  seek 0 149992 -> 0
+  read 0 32 -> 24 "00249E8\x0aABCDEFGHIJKLMNOP"
+  close 0 -> 0
+  open 0 "WHOLE.BIN" 3 -> 0
+  write 0 0 10 -> 10
+  close 0 -> 0
+  open 0 "WHOLE.BIN" 0 -> 0
+  seek 0 1528 -> 0
+  read 0 32 -> 18 "00005F8\x0aABCDEFGHIJ"
+  close 0 -> 0
+  open 0 "EMPTY.BIN" 3 -> 0
+  size 0 -> 0 position 0 size 0
+  write 0 0 5 -> 5
+  close 0 -> 0
+  open 0 "EMPTY.BIN" 0 -> 0
+  read 0 8 -> 5 "ABCDE"
+  close 0 -> 0
+  open 0 "BREAK.BIN" 3 -> -26
+  open 0 "BREAK.BIN" 0 -> 0
+  close 0 -> 0
+  open 0 "MIX.BIN" 3 -> 0
+  write 0 0 3 -> 3
+  close 0 -> 0
+  open 0 "MIX.BIN" 0 -> 0
+  seek 0 149992 -> 0
+  read 0 16 -> 11 "00249E8\x0aABC"
+  close 0 -> 0
+  open 1 "" 2 -> 0
+  size 1 -> -24
+  close 1 -> 0
+exit 0
+Slot 0: What the card holds that seek.img did not:
+Sectors changed outside the volume: none
+FSInfo free count: 0001F590 -> FFFFFFFF
+FSInfo next free: 0000026F -> 00000272
+FAT entries changed: 3
+  620: 0FFFFFFF -> 00000270
+  624-625: 00000000 -> 0FFFFFFF
+FAT 2: the same changes
+NICE C3 entry 3:
+  was "POS     BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 32 size 150000
+  now "POS     BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 32 size 150016
+NICE C3 entry 4:
+  was "MIX     BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 325 size 150000
+  now "MIX     BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 325 size 150003
+NICE C3 entry 5:
+  was "WHOLE   BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 618 size 1536
+  now "WHOLE   BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 618 size 1546
+NICE C3 entry 6:
+  was "EMPTY   BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 0 size 0
+  now "EMPTY   BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 625 size 5
+NICE/POS.BIN: 150016 bytes, SHA-256 0210260f881db9ed
+NICE/MIX.BIN: 150003 bytes, SHA-256 1ca56068028d4671
+NICE/MIX.BIN: its sector 292 past the size: 13 bytes, zeros
+NICE/WHOLE.BIN: 1546 bytes, SHA-256 60de30c732f65797
+NICE/WHOLE.BIN: its sector 3 past the size: 502 bytes, zeros
+NICE/EMPTY.BIN: 5 bytes, "ABCDE"
+NICE/EMPTY.BIN: its sector 0 past the size: 507 bytes, zeros
+fsck.fat -n:
+/NICE/BREAK.BIN
+  File size is 3500 bytes, cluster chain length is 1536 bytes.
+  Truncating file to 1536 bytes.
+Free cluster summary uninitialized (should be 128398)
+
+Leaving filesystem unchanged.
+IMAGE: 7 files, 624/129022 clusters
+(exit 1)

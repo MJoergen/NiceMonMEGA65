@@ -32,7 +32,7 @@
 ; 19  fs_open of NOFILE, -21, no such file
 ; 20  fs_open of TOOLONGNAME, -21, which may be a long name
 ; 21  fs_open of A.B.C, -21
-; 22  fs_open with mode 3, -25, no such mode
+; 22  fs_open with mode 4, -25, no such mode
 ; 23  fs_mount of slot 1, 0, which closes the files
 ; 24  fs_close of handle 0, -24
 ; 25  fs_open of HELLO.BIN on super.img, 0
@@ -154,7 +154,7 @@ fst_main
                 CALL    _mon_fs_open
                 MOVE    @R7++, R1
                 MOVE    R1, FST_HELLO
-                MOVE    R2, 3
+                MOVE    R2, 4
                 CALL    _mon_fs_open
                 MOVE    @R7++, R1
 ; Mounts
