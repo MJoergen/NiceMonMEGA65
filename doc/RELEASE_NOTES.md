@@ -57,6 +57,10 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - The README names the boards' MAC addresses after reset, and lists
   F8 among the debugger's keys. Its setup of the tools moved to
   tools/README.md.
+- BASIC's `RND` has 53 random bits, every bit of a double, where it
+  had 32: its generator is a xorshift of 64 bits, and its numbers are
+  each multiple of 2^-53 from 0 to below 1. So `RND` gives other
+  numbers than before, after a cold start and after `RND(-X)` alike.
 
 ## V3.2 (2026-12-04)
 

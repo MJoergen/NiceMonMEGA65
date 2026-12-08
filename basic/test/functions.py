@@ -23,8 +23,10 @@ PEEK. The cases (issue #117, stage 6), from a fixed seed:
 - PI, which must be math.pi.
 - RND: its first numbers after the cold start, those after RND of a
   negative X, which seeds the generator with X's bits, and again, which
-  gives the same, all exactly as the generator of 32 bits below gives
-  them: a xorshift, and its word as the double 1.R in binary, less 1.
+  gives the same, all exactly as the generator of 64 bits below gives
+  them: a xorshift, whose seed is X's bits XORed with the cold start's
+  state and mixed by RND_MIX steps, and the state's top 53 bits times
+  2^-53.
 
 Exits with status 1 when a case differs. Only the Python standard
 library is used.
@@ -41,7 +43,9 @@ from typing import Callable, List, Optional, Tuple
 SEED = 117
 STEPS = 100_000_000
 M32 = 0xFFFFFFFF
-RND_SEED = 0x2545F491
+M64 = 0xFFFFFFFFFFFFFFFF
+RND_SEED = 0x2545F4914F6CDD1D
+RND_MIX = 4
 # A case: the line typed, and the bits A must have, or None for those
 # that RND's model gives, and the ulps that A may be off by
 Case = Tuple[str, int, int]
@@ -77,34 +81,33 @@ def two_case(name: str, f: Callable[[float, float], float], y: float, x: float) 
     return (poke(0x8004, y) + poke(0x8000, x) + f"A={name}(Y,X):" + show(), bits(f(y, x)), 1)
 
 
-def xorshift(w: int) -> int:
-    w ^= (w << 13) & M32
-    w ^= w >> 17
-    w ^= (w << 5) & M32
-    return w
+def xorshift(s: int) -> int:
+    s ^= (s << 13) & M64
+    s ^= s >> 7
+    s ^= (s << 17) & M64
+    return s
 
 
-def rnd_value(w: int) -> float:
-    one_r = struct.unpack("<d", struct.pack("<Q", (0x3FF00000 | w >> 12) << 32 | (w << 20) & M32))[0]
-    return float(one_r) - 1.0
+def rnd_value(s: int) -> float:
+    return math.ldexp(s >> 11, -53)
 
 
 def rnd_cases() -> List[Case]:
     """RND's cases, which come first, as the generator starts at the cold
-    start's word."""
+    start's state."""
     out: List[Case] = []
-    w = RND_SEED
+    s = RND_SEED
     for _ in range(3):
-        w = xorshift(w)
-        out.append(("A=RND(1):" + show(), bits(rnd_value(w)), 0))
-    for x in (1.0, 12345.678, 1e-300):
-        b = bits(-x)
+        s = xorshift(s)
+        out.append(("A=RND(1):" + show(), bits(rnd_value(s)), 0))
+    for x in (1.0, 2.0, 12345.678, 1e-300):
         for _ in range(2):          # the same seed gives the same numbers
-            w = (b ^ b >> 32) & M32 or RND_SEED
-            w = xorshift(w)
-            out.append((poke(0x8000, x) + "A=RND(-X):" + show(), bits(rnd_value(w)), 0))
-            w = xorshift(w)
-            out.append(("A=RND(5):" + show(), bits(rnd_value(w)), 0))
+            s = bits(-x) ^ RND_SEED
+            for _ in range(RND_MIX + 1):
+                s = xorshift(s)
+            out.append((poke(0x8000, x) + "A=RND(-X):" + show(), bits(rnd_value(s)), 0))
+            s = xorshift(s)
+            out.append(("A=RND(5):" + show(), bits(rnd_value(s)), 0))
     return out
 
 

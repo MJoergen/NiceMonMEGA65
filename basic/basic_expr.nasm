@@ -106,10 +106,13 @@ FPU_NOT         .EQU    0x63            ; NOT,
 FPU_SCALE10     .EQU    0x39            ; SCALE10,
 FPU_DIGITS15    .EQU    0x0F3A          ; DIGITS 15,
 FPU_FROMBCD     .EQU    0x3B            ; FROMBCD,
-FPU_SUB         .EQU    0x11            ; SUB,
+FPU_SCALE2      .EQU    0x38            ; SCALE2,
 FPU_PI          .EQU    0x0330          ; and CONST 3, pi
-CYCLE_LO        .EQU    0xFFFFFF40      ; the cycle counter, bits 31..0
-RND_SEED        .EQU    0x2545F491      ; RND's word at a cold start
+CYCLE_LO        .EQU    0xFFFFFF40      ; the cycle counter, bits 31..0, a snapshot
+CYCLE_HI        .EQU    0xFFFFFF41      ; and bits 63..32 of the snapshot
+RND_SEED_LO     .EQU    0x4F6CDD1D      ; RND's state at a cold start, bits 31..0,
+RND_SEED_HI     .EQU    0x2545F491      ; and bits 63..32, which a seed is XORed with
+RND_MIX         .EQU    4               ; the steps that mix a new seed
 FPU_ZERO        .EQU    0x20000         ; the class of X: zero,
 FPU_NEGATIVE    .EQU    0x10000         ; negative,
 FPU_FITS        .EQU    0x200000        ; and fits a word
@@ -1067,37 +1070,66 @@ p_two
                 RET
 
 ; rnd: RND(X), with X on the FPU's stack. X < 0 seeds the generator with
-; X's bits, so that the same X gives the same numbers after it, and X = 0
-; with the cycle counter; X > 0 leaves it. Then the generator's next
-; word R, a xorshift of 32 bits, as the double 1.R in binary, less 1, so
-; that 0 <= RND < 1 with 32 bits.
+; X's 64 bits, so that the same X gives the same numbers after it, and X
+; = 0 with the cycle counter's; X > 0 leaves it. A seed is XORed with the
+; state of the cold start, so that it has as many 1s as 0s, and the
+; generator takes RND_MIX steps, so that seeds that differ in a few bits,
+; as -1 and -2 do, give numbers that do not. The state is never 0: the
+; bits of an X < 0 have bit 63 set, which RND_SEED_HI has clear, and the
+; cycle counter would take centuries to reach RND_SEED_HI. Then the
+; generator's next state S, a xorshift of 64 bits (Marsaglia's 13, 7,
+; 17), and S's top 53 bits as a whole number, times 2^-53, both exact, so
+; that RND is each multiple of 2^-53 from 0 to below 1, as alike as the
+; generator gives them. Uses R1-R5.
 rnd
                 MOVE    R1, @FPU_STATUS
-                XOR     R2, @FPU_X_LO, @FPU_X_HI
+                MOVE    R2, @FPU_X_LO
+                MOVE    R3, @FPU_X_HI
                 MOVE    @FPU_CMD, FPU_DROP
+                MOVE    R4, RND_MIX+1
                 AND[M]  R0, R1, FPU_ZERO
         ?!Z     MOVE    R2, @CYCLE_LO
+        ?!Z     MOVE    R3, @CYCLE_HI
         ?!Z     JMP     :+
                 AND[M]  R0, R1, FPU_NEGATIVE
-        ?Z      JMP     :++
+        ?!Z     JMP     :+
+                MOVE    R2, @V_RND      ; the next step alone
+                MOVE    R3, @V_RND+1
+                MOVE    R4, 1
+                JMP     :++
 :
-                TST     R2
-        ?Z      MOVE    R2, RND_SEED    ; a word of 0 stays 0
-                MOVE    @V_RND, R2
+                XOR     R2, R2, RND_SEED_LO
+                XOR     R3, R3, RND_SEED_HI
 :
-                MOVE    R2, @V_RND
-                SHL     R3, R2, 13
-                XOR     R2, R2, R3
-                SHR     R3, R2, 17
-                XOR     R2, R2, R3
-                SHL     R3, R2, 5
-                XOR     R2, R2, R3
+                SHL     R1, R3, 13      ; S ^= S << 13, R3 the high word, R2 the low
+                SHR     R5, R2, 19
+                OR      R1, R1, R5
+                XOR     R3, R3, R1
+                SHL     R1, R2, 13
+                XOR     R2, R2, R1
+                SHR     R1, R2, 7       ; S ^= S >> 7
+                SHL     R5, R3, 25
+                OR      R1, R1, R5
+                XOR     R2, R2, R1
+                SHR     R1, R3, 7
+                XOR     R3, R3, R1
+                SHL     R1, R3, 17      ; S ^= S << 17
+                SHR     R5, R2, 15
+                OR      R1, R1, R5
+                XOR     R3, R3, R1
+                SHL     R1, R2, 17
+                XOR     R2, R2, R1
+                SUB[M]  R4, R4, 1
+        ?!Z     JMP     :-
                 MOVE    @V_RND, R2
-                SHL     @FPU_X_LO, R2, 20  ; a push
-                SHR     R2, R2, 12
-                OR      @FPU_X_HI, R2, 0x3FF00000
-                MOVE    @FPU_X_W, 1
-                MOVE    @FPU_CMD, FPU_SUB
+                MOVE    @V_RND+1, R3
+                SHR     R2, R2, 11      ; S >> 11, pushed
+                SHL     R1, R3, 21
+                OR      @FPU_X_LO, R2, R1
+                SHR     @FPU_X_HI, R3, 11
+                MOVE    @FPU_CMD, FPU_UTOF
+                MOVE    @FPU_X_W, -53
+                MOVE    @FPU_CMD, FPU_SCALE2
                 RET
 p_not
                 MOVE    R9, PREC_NOT

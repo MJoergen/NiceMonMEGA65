@@ -29,7 +29,7 @@ A = RND(-7): B = RND(1): C = RND(-7): D = RND(1): ? A = C AND B = D, A <> B
 -1      -1
 READY.
 S = 0: FOR I = 1 TO 1000: S = S + RND(1): NEXT: ? INT(S)
-511
+492
 READY.
 LOG2X = 3: LOG1 = 4: SIN1 = 5: ? LOG2X + LOG1 + SIN1
 12

@@ -73,11 +73,11 @@ HUE_NAME        .EQU    0x99F           ; names and registers, light blue,
 HUE_STR         .EQU    0xFF0           ; strings and DATA, yellow,
 HUE_REM         .EQU    0x0FF           ; and REM, cyan; 0 is the user's color
 V_AEND          .EQU    0xFFFFED65      ; the end of the arrays' data
-V_RND           .EQU    0xFFFFED66      ; the word of RND's generator, never 0
 V_SBASE         .EQU    0xFFFFED68      ; SP where the statements run, STACK but in a FN over lines,
 V_ELIM          .EQU    0xFFFFED69      ; the SP below which an expression is too deep,
 V_SSB           .EQU    0xFFFFED6A      ; and the strings' stack's entries below them
 V_ITOK          .EQU    0xFFFFED91      ; the tokens of INPUT's line, TOK_MAX words, after a 0
+V_RND           .EQU    0xFFFFEE3E      ; the state of RND's generator, 2 words, low first, never 0
 V_LINE          .EQU    0xFFFFEE40      ; the line, EDIT_MAX words and a 0, or LINE_MAX, one over for LOAD, and a 0
 EDIT_MAX        .EQU    254             ; the characters of the screen editor's line, as LOAD's of a program
 LINE_MAX        .EQU    76              ; the characters of a line of a .bin file that LOAD takes

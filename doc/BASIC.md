@@ -97,7 +97,7 @@ settle the three open questions of #54.
   `LOG10`, and `EXP`, and `PI`, where #117 had only V2's, with `ATN`.
   The inverse functions are named `ASIN`, `ACOS`, and `ATAN`, so there
   is no `ATN`. `RND` takes its argument as Microsoft's BASIC does, and
-  starts from the same word at each cold start. `^` groups to the
+  starts from the same state at each cold start. `^` groups to the
   left. The ECMA-55 suite, whose programs need `DATA` and strings,
   waited for stage 5, which has them, and `make ecma55` runs it
   ([Tests](#tests)).
@@ -338,7 +338,7 @@ a double, IEEE 754 binary64, on the FPU ([The FPU](#the-fpu)).
 - `RND(X)` is Microsoft's: a positive `X` gives the next number, a
   negative one seeds the generator with its bits first, so the numbers
   after `RND(-1)` are the same each time, and 0 seeds it with the
-  cycle counter. The generator starts from the same word at each cold
+  cycle counter. The generator starts from the same state at each cold
   start, as the C64's does, so a test in `niceemu` and a run on the
   board give the same numbers.
 - A program never sees an infinity or a NaN: a division by zero, an
@@ -1594,10 +1594,16 @@ has no float routines.
   `Illegal quantity`, and division by zero and overflow are errors of
   their own. The stack-fault flag, when more than 16 values pend, is
   `Formula too complex`.
-- **`RND`** is BASIC's own: a xorshift of 32 bits, whose word R
-  is the double 1.R in binary, written as its two words and pushed,
-  less 1, which is exact. So `RND` has 32 random bits, from 0 to below
-  1, with no division.
+- **`RND`** is BASIC's own: a xorshift of 64 bits, Marsaglia's
+  13, 7, and 17, whose state S has a period of 2^64 - 1. Its top 53
+  bits, a whole number below 2^53 that `UTOF` takes exactly, are
+  scaled by 2^-53 with `SCALE2`, which is exact too. So `RND` has 53
+  random bits, every bit of a double from 0 to below 1, with no
+  division. A seed, the bits of a negative `X` or the cycle counter,
+  is XORed with the state of the cold start and mixed by 4 steps, so
+  that `RND(-1)` and `RND(-2)`, whose bits differ in few places, give
+  numbers that do not look alike. Up to `V3.2`, `RND` was a xorshift
+  of 32 bits, as the double 1.R less 1, with 32 random bits.
 - **The digits** of `PRINT`, `INPUT`, `VAL`, `STR$`, and the constants
   are the FPU's decimal commands, `DIGITS 15`, `FROMBCD`, and
   `SCALE10`, which give the digits of a number and take them.

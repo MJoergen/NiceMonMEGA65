@@ -171,7 +171,8 @@ bas_start
                 CLR     @V_UDP          ; no endpoint of UDP, as the cold start closed it,
                 CLR     @V_USRC         ; and no datagram yet
                 CLR     @V_USRC+1
-                MOVE    @V_RND, RND_SEED  ; the same numbers of RND at each cold start
+                MOVE    @V_RND, RND_SEED_LO  ; the same numbers of RND at each cold start
+                MOVE    @V_RND+1, RND_SEED_HI
                 CALL    new_prog        ; no program, and no variables
                 CLR     @V_RHEAD        ; no keys typed ahead
                 CLR     @V_EPOS         ; no line to show again

@@ -255,8 +255,9 @@ exact.
   `ATAN2(0, 0)` is 0. Both take `Y` first. Each is
   within 1 unit of the last place of the double, and gives the same
   bits on the board as in `niceemu`. `PI` is π, with no parentheses.
-- **`RND(X)`** is a random number from 0 to below 1, with 32 random
-  bits. `RND` of a positive `X` gives the next number. A negative `X`
+- **`RND(X)`** is a random number from 0 to below 1, with 53 random
+  bits, all a double holds: each multiple of 2^-53 in that range is as
+  likely as the others. `RND` of a positive `X` gives the next number. A negative `X`
   starts the numbers again from `X`, so `RND(-1)` and the numbers after
   it are the same each time, and `RND(0)` starts them from the cycle
   counter, so they differ from run to run. After a cold start they are
@@ -1618,8 +1619,8 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 3051 | 2205 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1609 | 39 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 3054 | 2205 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1645 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1939 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1353 | 296 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, and UDP | 1768 | 237 |
@@ -1637,5 +1638,5 @@ table, and `make romsize` writes it again.
 | `mon.nasm` | The stubs of the entries | 48 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 18632 | 3092 |
+| In all | | 18671 | 3092 |
 <!-- /romsize basic -->
