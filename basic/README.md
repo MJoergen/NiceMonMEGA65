@@ -22,14 +22,15 @@ memory, its lines, tokens, and variables, in
 programs at `0x8000`, in [monitor/README.md](../monitor/README.md).
 
 BASIC is an image of its own in the ROM, at `0x2800`, assembled apart
-from the monitor's at `0x0000`. It calls the monitor through the
-entries of the dispatch table alone, as a program at `0x8000` does, so
-everything that BASIC does, a program can do too. The monitor knows of
-BASIC only its two vectors, at `0x2800`, the cold start, and `0x2802`,
-the warm start, after a program. BASIC's own state is in 4K words of
-its own at `0xFFFFE000`, below the monitor's, and the stack starts
-below them. BASIC's programs, their variables, and their arrays are in
-the program's RAM, from `0x8000` (Programs below).
+from the monitor's at `0x0000`. It calls the monitor through the entries
+of the [dispatch table](../monitor/README.md#the-dispatch-table) alone,
+as a program at `0x8000` does, so everything that BASIC does, a program
+can do too. The monitor knows of BASIC only its two vectors, at
+`0x2800`, the cold start, and `0x2802`, the warm start, after a program.
+BASIC's own state is in 4K words of its own at `0xFFFFE000`, below the
+monitor's, and the stack starts below them. BASIC's programs, their
+variables, and their arrays are in the program's RAM, from `0x8000`
+(Programs below).
 
 ## The statements
 
