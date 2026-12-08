@@ -1,12 +1,14 @@
 # BASIC's internals
 
 How BASIC keeps a program in memory: the lines, their tokens, the
-variables, and the strings. [README.md](README.md) is BASIC for those
+variables, and the strings, and every word of BASIC's own RAM. [README.md](README.md) is BASIC for those
 who use it, and [doc/BASIC.md](../doc/BASIC.md) has the design and the
 reasons for it. The authoritative list of the tokens is the header of
 [basic_expr.nasm](basic_expr.nasm), and this file follows it.
 
 - [The memory](#the-memory)
+  - [BASIC's RAM](#basics-ram)
+  - [The frames](#the-frames)
 - [Lines](#lines)
 - [Tokens](#tokens)
   - [Keywords](#keywords)
@@ -36,23 +38,224 @@ from `0x8000` up to `HIMEM`:
 | `V_VEND` | The data of the arrays, up to `V_AEND` | Up, at a `DIM` |
 | | Free | |
 | below the frames | The strings, the heap, from `V_STOP` down to `V_SBOT` | Down |
-| below `HIMEM` | The frames of `FOR`, `GOSUB`, `PROC`, and `LOCAL`, 512 words | Within them |
+| below `HIMEM` | The frames of `FOR`, `GOSUB`, `DO`, `PROC`, `FN`, and `LOCAL`, 512 words, from `V_FP` up | Down, within them |
 
-The pointers are words of BASIC's own RAM, which is 4K words at
-`0xFFFFE000`–`EFFF`, below the monitor's:
-
-| Word | Address | What |
-|---|---|---|
-| `V_PEND` | `0xFFFFED58` | The end of the program, and the start of the variables |
-| `V_VEND` | `0xFFFFED51` | The end of the variables, and the start of the arrays' data |
-| `V_AEND` | `0xFFFFED65` | The end of the arrays' data |
-| `V_SBOT` | `0xFFFFE849` | The bottom of the heap, the first word of its last block |
-| `V_STOP` | `0xFFFFE84A` | The top of the heap |
-| `V_HIMEM` | `0xFFFFED5B` | `HIMEM`, or 0 for the default |
-| `V_TOK` | `0xFFFFECB0` | The tokens of the line being entered, 160 words |
+Above the default `HIMEM` is the processor's stack, from SP =
+`0xFFFFE000` down, the top of the RAM, whose first 1K words
+(`STACK_ROOM`) neither `HIMEM` nor a load may take
+([doc/SYSTEM.md](../doc/SYSTEM.md)). The pointers are words of BASIC's
+own RAM, which is 4K words at `0xFFFFE000`–`EFFF`, below the monitor's,
+and which the next section lists.
 
 An empty program writes no word at `0x8000`, so a `.bin` program
 loaded there stays as it is after `NEW`.
+
+### BASIC's RAM
+
+These are all the words of BASIC's RAM, in the order of their
+addresses. The authoritative list is the `.EQU`s of the sources, the
+file of each word below, and this table follows them, which
+`make -C basic test` checks with `test/ram_map.py`. A range is the
+first word and the last. A word that some other word shares, as
+`V_BLINE` shares `V_NAME`, follows it. The words marked — are not
+used.
+
+| Address | Word | File | What |
+|---|---|---|---|
+| `0xFFFFE000`–`E007` | `V_SVOICE` | `basic_snd` | The voice of each of the 8 sound channels |
+| `0xFFFFE008`–`E0A3` | `V_INST` | `basic_snd` | The voices of the instruments 10 to 15, 26 words (`VOICE`) each |
+| `0xFFFFE0A4`–`E0BD` | `V_VOICE` | `basic_snd` | The voice that `INSTRUMENT` makes |
+| `0xFFFFE0BE`–`E0BF` | — | | |
+| `0xFFFFE0C0` | `V_PON` | `basic_snd` | `PLAY`: the voices with music, a bit each |
+| `0xFFFFE0C1` | `V_PWAIT` | `basic_snd` | `PLAY`: the voices that wait at an `M` for the others |
+| `0xFFFFE0C2` | `V_UNIT` | `basic_snd` | The microseconds of a 32nd of a whole note, from `TEMPO` |
+| `0xFFFFE0C3` | `V_PCH` | `basic_snd` | The voice that `PLAY`'s notes go to |
+| `0xFFFFE0C4` | `V_PACC` | `basic_snd` | The sharp, 1, or the flat, -1, of its next note |
+| `0xFFFFE0C5` | `V_PDOT` | `basic_snd` | 1 when its next note or rest is dotted |
+| `0xFFFFE0C6` | `V_PNOTE` | `basic_snd` | The voices with a note or a rest since their loop's start, a bit each |
+| `0xFFFFE0C7` | — | | |
+| `0xFFFFE0C8`–`E0CF` | `V_SVOL` | `basic_snd` | The volume of each channel, `U`, 0 to 15 |
+| `0xFFFFE0D0`–`E0D7` | `V_PHEAD` | `basic_snd` | Each voice's next event in its queue |
+| `0xFFFFE0D8`–`E0DF` | `V_PTAIL` | `basic_snd` | Where each voice's next event goes |
+| `0xFFFFE0E0`–`E0E7` | `V_POCT` | `basic_snd` | Each voice's octave |
+| `0xFFFFE0E8`–`E0EF` | `V_PLEN` | `basic_snd` | The length of each voice's notes, in 32nds of a whole note |
+| `0xFFFFE0F0` | `V_SADDR` | `basic_snd` | `SAMPLE`: the next word to play |
+| `0xFFFFE0F1` | `V_SLEFT` | `basic_snd` | `SAMPLE`: the words left after it, or a WAV file's samples |
+| `0xFFFFE0F2` | `V_SMODE` | `basic_snd` | `SAMPLE`'s format, 0 to 2, so 1 << M samples a word, or 3 for a WAV file |
+| `0xFFFFE0F3` | `V_WHAND` | `basic_snd` | The WAV file's handle |
+| `0xFFFFE0F4` | `V_WFMT` | `basic_snd` | The WAV file's format, 0 to 3: 2 for 16 bits, and 1 for stereo |
+| `0xFFFFE0F5` | `V_WRATE` | `basic_snd` | The WAV file's rate |
+| `0xFFFFE0F6`–`E0F7` | — | | |
+| `0xFFFFE0F8`–`E0FF` | `V_PLOOP` | `basic_snd` | The index in each voice's queue where an `L` goes back to |
+| `0xFFFFE100`–`E4FF` | `V_PQ` | `basic_snd` | `PLAY`'s queues of events, 128 words (`PQ_SIZE`) for each voice |
+| `0xFFFFE500`–`E6FF` | `V_WBUF` | `basic_snd` | The bytes read from a WAV file, one a word, 512 words |
+| `0xFFFFE700`–`E7DF` | `V_CBUF` | `basic_file` | The buffers of the channels 1 and 2, 112 bytes (`CBUF`) each, one a word |
+| `0xFFFFE7E0`–`E7EF` | `V_CH` | `basic_file` | The channels' states, 8 words (`CH_WORDS`) each: the handle plus 1, the mode, the next byte, the end of the bytes, the buffer, a word not used, and `PRINT#`'s column |
+| `0xFFFFE7F0` | `V_DHAND` | `basic_file` | `DIR$`'s folder, its handle plus 1, or 0 |
+| `0xFFFFE7F1` | `V_DSIZE` | `basic_file` | The size of the entry that `DIR$` gave last, `LOF(0)` |
+| `0xFFFFE7F2`–`E7FF` | `V_DPAT` | `basic_file` | `DIR$`'s pattern, 13 characters (`DPAT_MAX`) and a 0 |
+| `0xFFFFE800` | `V_NEXT` | `basic` | The address where the next `DUMP` goes on |
+| `0xFFFFE801` | `V_UNEXT` | `basic` | The address where the next `DIS` goes on |
+| `0xFFFFE802` | `V_LOUT` | `basic` | The outputs of `mon_out` while `LOAD` reads its lines |
+| `0xFFFFE803` | `V_LEND` | `basic` | The last byte that `LOAD` read, for the LF of a CR LF |
+| `0xFFFFE804` | `V_LPOS` | `basic` | `LOAD` from a file: the next free word of `V_LINE` |
+| `0xFFFFE805` | `V_TLIST` | `basic` | Not 0 for TFTP's listing of `DIR`, which `bin_eol` shows |
+| `0xFFFFE806` | `V_LBAS` | `basic` | While `LOAD` reads a program's text: 1 before its first line, 2 after, else 0 |
+| `0xFFFFE807` | `V_OPEN` | `basic` | The file that `LOAD` or `SAVE` has open, its handle plus 1, -1 for TFTP's endpoint, -2 for that of a write, -3 for `HTTP$`'s connection, or 0 |
+| `0xFFFFE808`–`E80F` | `V_ARGS` | `basic` | A statement's values, the slots 1, 2, 4, and 8 at +0, +1, +3, and +7 |
+| `0xFFFFE810`–`E816` | `V_LSTATS` | `basic` | `LOAD`: the counts of `bin_line` |
+| `0xFFFFE817` | — | | |
+| `0xFFFFE818`–`E81D` | `V_NET` | `basic` | `IP`, `DHCP`, and `NTP`: the words of `net_config` and `net_servers` |
+| `0xFFFFE81E`–`E81F` | — | | |
+| `0xFFFFE820`–`E82C` | `V_BI` | `basic` | The clock: BASIC's block of `common.nasm`'s conversions, 13 words (`CLK_WORDS`): the fields of a date and a time to set, and a 7th word |
+| `0xFFFFE826`–`E82C` | `V_BF` | `basic` | In `V_BI`, from its 7th word: the fields of the clock's time, and its days since 1970 |
+| `0xFFFFE82D`–`E82F` | — | | |
+| `0xFFFFE830`–`E832` | `V_UF` | `basic` | `DIS`: the fields dest, s0, and s1 |
+| `0xFFFFE833`–`E835` | `V_UC` | `basic` | `DIS`: their constant words |
+| `0xFFFFE836` | `V_UNOPS` | `basic` | `DIS`: the operands of the mnemonic |
+| `0xFFFFE837`–`E83F` | — | | |
+| `0xFFFFE840` | `V_ECOL` | `basic` | The screen editor: the color of the characters typed |
+| `0xFFFFE841` | `V_ESR` | `basic` | The row where the line's first key came, less the rows scrolled since |
+| `0xFFFFE842` | `V_ESC` | `basic` | The column where the line's first key came |
+| `0xFFFFE843` | `V_EMOV` | `basic` | Not 0 once a key did more than type at the end of the text |
+| `0xFFFFE844` | `V_EKEY` | `basic` | Not 0 once the line's first key came |
+| `0xFFFFE845` | `V_ETOK` | `basic` | Not 0 while the line typed is tokenized |
+| `0xFFFFE846` | `V_EPOS` | `basic` | Where in `V_LINE` the typed line's error was, for `ed_redo`, or 0 |
+| `0xFFFFE847` | `V_AUTO` | `basic` | `AUTO`'s step, or 0 when it is off, after the line `V_LNUM` |
+| `0xFFFFE848` | `V_SSP` | `basic_str` | The entries on the strings' stack |
+| `0xFFFFE849` | `V_SBOT` | `basic_str` | The bottom of the heap, the first word of its last block |
+| `0xFFFFE84A` | `V_STOP` | `basic_str` | The top of the heap, the word after its first block |
+| `0xFFFFE84B` | `V_DPTR` | `basic_str` | `READ`: the next item's character in a `DATA`, or 0 |
+| `0xFFFFE84C` | `V_DTOK` | `basic_str` | `READ`: the token after which the next `DATA` is looked for, or 0 for the first line |
+| `0xFFFFE84D` | `V_EWANT` | `basic` | The screen editor: the position in its line that the cursor keys up and down keep, or -1 |
+| `0xFFFFE84E` | `V_ETR` | `basic` | The cursor's row of the text while rows back are shown, below 0 in the scrollback |
+| `0xFFFFE84F` | `V_ETC` | `basic` | The cursor's column then |
+| `0xFFFFE850`–`E86F` | `V_SSTK` | `basic_str` | The strings' stack, 16 entries (`SSTK_N`) of 2 words |
+| `0xFFFFE870`–`E88F` | `V_SCR` | `basic_str` | The characters of `STR$` and `TIME$`, which `putc` writes |
+| `0xFFFFE890` | `V_LISTO` | `basic_prog` | `LISTO`'s bits: 1 indents `LIST`, 2 colors `LIST`, `DIS`, `DUMP`, and `HELP` |
+| `0xFFFFE891` | `V_LCOL` | `basic_prog` | While they color: the user's color, with bit 0 set, else 0 |
+| `0xFFFFE892` | `V_LHUE` | `basic_prog` | The color set now |
+| `0xFFFFE893` | `V_LDEP` | `basic_prog` | `LIST`: the depth of the blocks |
+| `0xFFFFE894` | `V_LNW` | `basic_prog` | `LIST`: the digits of the last line's number |
+| `0xFFFFE895` | `V_UDP` | `basic_net` | UDP: the program's port, or 0 while it is closed |
+| `0xFFFFE896`–`E897` | `V_USRC` | `basic_net` | UDP: the last datagram's source, its IP address and port |
+| `0xFFFFE898` | `V_UDST` | `basic_net` | `UDP SEND`'s address |
+| `0xFFFFE899` | `V_INCH` | `basic_file` | The state of the channel that `INPUT#` reads, or 0 for `INPUT` |
+| `0xFFFFE89A`–`E89F` | — | | |
+| `0xFFFFE8A0` | `V_TSRV` | `basic` | TFTP: the server's IP address |
+| `0xFFFFE8A1` | `V_TTID` | `basic` | TFTP: the server's port, its TID, 0 before its first `DATA` |
+| `0xFFFFE8A2` | `V_TBLK` | `basic` | TFTP: the block waited for |
+| `0xFFFFE8A3` | `V_TLEN` | `basic` | TFTP: the bytes of the packet at `V_TPKT` |
+| `0xFFFFE8A4` | `V_TTIME` | `basic` | TFTP: the microseconds when it was sent |
+| `0xFFFFE8A5` | `V_TEND` | `basic` | TFTP: the bytes of the `DATA`'s block, or of an `ERROR` |
+| `0xFFFFE8A6` | `V_TPORT` | `basic` | TFTP: the server's port for the RRQ or the WRQ |
+| `0xFFFFE8A7` | `V_TOP` | `basic` | TFTP: the request's opcode, 1 for an RRQ or 2 for a WRQ |
+| `0xFFFFE8A8` | `V_HBODY` | `basic` | `HTTP$`, with TFTP's server, TID, time, and port: the body's first character |
+| `0xFFFFE8A9` | `V_HN` | `basic` | `HTTP$`: the body's characters, or the request's end until it is sent |
+| `0xFFFFE8AA` | `V_HCP` | `basic` | `HTTP$`: the code point of a sequence of UTF-8 |
+| `0xFFFFE8AB` | `V_HNEED` | `basic` | `HTTP$`: the sequence's bytes still to come |
+| `0xFFFFE8AC` | `V_HLINE` | `basic` | `HTTP$`: the characters of a header's line at `V_TPKT`, or -1 in the body |
+| `0xFFFFE8AD` | `V_HCL` | `basic` | `HTTP$`: the bytes of the body that Content-Length leaves, or -1 |
+| `0xFFFFE8AE` | `V_HSTAT` | `basic` | `HTTP$`: the status, or 0 before the status line |
+| `0xFFFFE8AF` | `V_HDS` | `basic` | `HTTP$`: the characters of the text for `DS$` at `V_HDST` |
+| `0xFFFFE8B0`–`E90F` | `V_TPKT` | `basic` | TFTP and `HTTP$`: the packet sent, a byte a word, 96 words (`TFTP_PKT`), or in a write the one received |
+| `0xFFFFE910` | `V_NTPIP` | `basic` | `NTP`: the server's IP address, which `dns_lookup` writes |
+| `0xFFFFE911` | `V_SNEXT` | `basic_snd` | The sound: the earliest end of a note, in the low word of `TI` |
+| `0xFFFFE912` | `V_SON` | `basic_snd` | The channels whose note has an end, a bit each, and `SND_FEED` while `SAMPLE` has words left |
+| `0xFFFFE913` | `V_VOL` | `basic_snd` | `VOL`, 0 to 15 |
+| `0xFFFFE914` | `V_SLOAD` | `basic_snd` | The channels that have their voice, a bit each |
+| `0xFFFFE915`–`E917` | — | | |
+| `0xFFFFE918`–`E91F` | `V_SEND` | `basic_snd` | The end of each channel's note |
+| `0xFFFFE920`–`E923` | `V_ENT` | `basic` | `DIR`: an entry of `fs_readname` |
+| `0xFFFFE924`–`EA23` | `V_NAME` | `basic` | `DIR`: the entry's name, 256 words |
+| `0xFFFFE924` | `V_BLINE` | `basic` | In `V_NAME`: for `LOAD` and `SAVE` of a program's text, the name, then a line of the file |
+| `0xFFFFE924`–`ECA7` | `V_REQ` | `basic_net` | Over `V_NAME`, `V_FBUF`, and `V_TBUF`: `HTTP$`'s request, a byte a word, 900 words |
+| `0xFFFFE924` | `V_HDST` | `basic_net` | Over `V_NAME`: after the request is sent, the text of `DS$` for a status |
+| `0xFFFFEA24`–`EAA3` | `V_FBUF` | `basic` | `LOAD` and `SAVE`: the bytes of `fs_read` and `fs_write`, 128 words (`FBUF_BYTES`) |
+| `0xFFFFEAA4`–`ECA7` | `V_TBUF` | `basic` | TFTP: a packet that `udp_recv` copied, or in a write the one sent, 516 words (`TFTP_MAX`) |
+| `0xFFFFEAA4`–`EAD3` | `V_NTPQ` | `basic` | In `V_TBUF`: `NTP`'s query |
+| `0xFFFFEAD4`–`EB03` | `V_NTPA` | `basic` | In `V_TBUF`: `NTP`'s answer |
+| `0xFFFFECA8`–`ECA9` | `V_TSRC` | `basic` | TFTP: the packet's source, its IP address and port |
+| `0xFFFFECAA` | `V_LBEG` | `basic` | `LOAD` from a file: the line, `V_LINE` or `V_BLINE` |
+| `0xFFFFECAB` | `V_LLIM` | `basic` | `LOAD` from a file: the word after the line's last character |
+| `0xFFFFECAC` | `V_SPOS` | `basic` | While `SAVE` writes a program's text: the next free word of `V_FBUF`, else 0 |
+| `0xFFFFECAD` | `V_SERR` | `basic` | `SAVE`: the error of a write, or 0 |
+| `0xFFFFECAE` | `V_RUNF` | `basic` | Not 0 for `RUN "NAME"`, which runs what `LOAD` loads |
+| `0xFFFFECAF` | `V_TLIM` | `basic` | The tokenizer: the last word of its tokens less 6, below which a token starts |
+| `0xFFFFECB0`–`ED4F` | `V_TOK` | `basic_expr` | The tokens of the line entered, 160 words (`TOK_MAX`) |
+| `0xFFFFED50` | `V_TP` | `basic_expr` | The next statement's token |
+| `0xFFFFED51` | `V_VEND` | `basic_expr` | The end of the variables, and the start of the arrays' data |
+| `0xFFFFED52` | `V_KW` | `basic_expr` | The statement's index in `KEYWORDS` plus 1, or 0 |
+| `0xFFFFED53` | `V_TBEG` | `basic_expr` | The tokenizer: the first token |
+| `0xFFFFED54`–`ED57` | `V_PNAME` | `basic_expr` | A name, packed |
+| `0xFFFFED58` | `V_PEND` | `basic_prog` | The end of the program, and the start of the variables |
+| `0xFFFFED59` | `V_CUR` | `basic_prog` | The line that runs, or 0 in direct mode |
+| `0xFFFFED5A` | `V_FP` | `basic_prog` | The last frame ([The frames](#the-frames)) |
+| `0xFFFFED5B` | `V_HIMEM` | `basic_prog` | `HIMEM`, or 0 for the default |
+| `0xFFFFED5C` | `V_CONT` | `basic_prog` | Where `CONT` goes on, the token |
+| `0xFFFFED5D` | `V_CONTL` | `basic_prog` | `CONT`'s line, or 0 when it cannot go on |
+| `0xFFFFED5E` | `V_STORE` | `basic_prog` | Not 0 while a line to store is tokenized |
+| `0xFFFFED5F` | `V_LNUM` | `basic_prog` | The number of the line entered |
+| `0xFFFFED60` | `V_LPREV` | `basic_prog` | `LIST`: the token before |
+| `0xFFFFED61` | `V_RHEAD` | `basic_prog` | The ring of the keys typed ahead: where the next goes |
+| `0xFFFFED62` | `V_RTAIL` | `basic_prog` | The ring: the next to read, `V_RHEAD` when it is empty |
+| `0xFFFFED63` | `V_POLL` | `basic_prog` | The statements until the next poll of the break key |
+| `0xFFFFED64` | `V_REDO` | `basic_prog` | The token after `INPUT` while `INPUT` reads, else 0 |
+| `0xFFFFED65` | `V_AEND` | `basic_prog` | The end of the arrays' data |
+| `0xFFFFED66` | — | | |
+| `0xFFFFED67` | `V_TTHEN` | `basic_expr` | The tokenizer: the word after the last `THEN`, or 0 |
+| `0xFFFFED68` | `V_SBASE` | `basic_prog` | SP where the statements run, `STACK` but in a `FN` over lines |
+| `0xFFFFED69` | `V_ELIM` | `basic_prog` | The SP below which an expression is too deep |
+| `0xFFFFED6A` | `V_SSB` | `basic_prog` | The strings' stack's entries below them |
+| `0xFFFFED6B` | `V_EKW` | `basic_expr` | A Syntax error's keyword where a name goes, or 0 |
+| `0xFFFFED6C` | `V_UADDR` | `basic_mach` | The address in `USR`'s `No program` |
+| `0xFFFFED6D` | `V_FLINE` | `basic_prog` | The `K_LINE` token of `ON FRAME`'s handler, or 0 for none |
+| `0xFFFFED6E` | `V_FLAST` | `basic_prog` | The frame counter when the handler was called last |
+| `0xFFFFED6F` | `V_FIN` | `basic_prog` | The handler's frame, while it runs |
+| `0xFFFFED70`–`ED8F` | `V_RING` | `basic_prog` | The ring of the keys typed ahead, 32 words (`RING`) |
+| `0xFFFFED90` | — | | A 0, no token before `V_ITOK` |
+| `0xFFFFED91`–`EE30` | `V_ITOK` | `basic_prog` | The tokens of `INPUT`'s line, and of `str_num`'s number, 160 words (`TOK_MAX`) |
+| `0xFFFFEDA1`–`EE30` | `V_NUMC` | `basic_str` | In `V_ITOK`: `str_num`'s characters of a number, 143 (`NUMC_MAX`) and a 0 |
+| `0xFFFFEE31`–`EE3D` | — | | |
+| `0xFFFFEE3E`–`EE3F` | `V_RND` | `basic_prog` | The state of `RND`'s generator, low word first, never 0 |
+| `0xFFFFEE40`–`EF3E` | `V_LINE` | `basic_prog` | The line typed, 254 characters (`EDIT_MAX`) and a 0, or `LOAD`'s line of a `.bin` file, 76 (`LINE_MAX`), one over, and a 0 |
+| `0xFFFFEF3F` | — | | |
+| `0xFFFFEF40`–`EF90` | `V_SARG1` | `basic_str` | A statement's first string, 80 characters (`SARG_MAX`) and a 0 |
+| `0xFFFFEF91`–`EFE1` | `V_SARG2` | `basic_str` | Its second string, likewise |
+| `0xFFFFEFE2` | `V_TRAP` | `basic_trap` | The `K_LINE` token of `TRAP`'s line, or 0 for no `TRAP` |
+| `0xFFFFEFE3` | `V_ER` | `basic_trap` | `ER`, the last error's number, or 0 |
+| `0xFFFFEFE4` | `V_EL` | `basic_trap` | `EL`, its line's number, or -1 |
+| `0xFFFFEFE5` | `V_RTOK` | `basic_trap` | The statement that `RESUME` goes back to, or 0 |
+| `0xFFFFEFE6` | `V_RLINE` | `basic_trap` | `RESUME`'s line |
+| `0xFFFFEFE7` | `V_STMT` | `basic_trap` | The first token of the statement that runs |
+| `0xFFFFEFE8` | `V_SFP` | `basic_trap` | `V_FP` at that statement's start |
+| `0xFFFFEFE9` | `V_DS` | `basic_trap` | `DS`, the last failure's number, or 0 |
+| `0xFFFFEFEA`–`EFFF` | `V_DSS` | `basic_trap` | `DS$`, its text, packed, 22 words (`DSS_WORDS`) |
+
+While a program runs, `V_CUR` is its line and `V_TP` the next
+statement's token, where `run` goes on. A statement that jumps sets
+both. In direct mode `V_CUR` is 0, and the statements are those of
+`V_TOK`.
+
+### The frames
+
+The frames are in the 512 words (`FRAMES`) below `HIMEM`, and grow
+down, `V_FP` the last. A frame's first word has its kind in bits
+31..24, a letter, and its size in words in bits 23..16, so that a walk
+passes over any frame. The kinds are these:
+
+| Kind | Words | After the first word |
+|---|---|---|
+| `G`, `GOSUB` | 3 | The token after the statement, and its line |
+| `G`, `ON FRAME`'s handler | 3, or 5 | As `GOSUB`'s, with `FH_MARK` in the first word, and with `FH_SLEEP` the end of the `SLEEP` that the handler came in, 2 words |
+| `F`, `FOR` | 8 | The FPU's command that compares the variable with the limit, in bits 15..0 of the first word; the variable's offset from `V_PEND`, the limit, 2 words, the step, 2 words, the token after the statement, and its line |
+| `D`, `DO` | 8 | The token after `DO`, `DO`'s line, the token after the `LOOP` that matches it, and its line, 0 until a `LOOP` went back |
+| `P`, `PROC` | 3 | The token after the call, and its line |
+| `L`, `LOCAL` and the parameters | 1 + 3 for each | For each variable its offset, with bit 31 for a string's, and its 2 words |
+| `N`, `FN` over lines | 8 + 2 for each number | The old `V_SBASE`, `V_CUR`, and `V_SSB`, the function's kind, the count of the numbers that pended on the FPU's stack, the old `V_STMT` and `V_SFP`, and the numbers, the top last |
+
+The headers of `basic_prog.nasm` and `basic_struct.nasm` say more of
+them.
 
 ## Lines
 

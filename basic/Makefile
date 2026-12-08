@@ -5,9 +5,10 @@
 #               git describe of the tree by default; the release gives its
 #               tag. make build/rom.bin at the top joins it with the
 #               monitor's.
-# make test     checks the layout of the sources, and runs the ROM of the
-#               tests, ../build/rom_test.bin, in niceemu with the inputs
-#               below, and compares the output with test/*.expected
+# make test     checks the layout of the sources and the table of BASIC's
+#               RAM in INTERNALS.md, and runs the ROM of the tests,
+#               ../build/rom_test.bin, in niceemu with the inputs below,
+#               and compares the output with test/*.expected
 # make clean    removes build/
 #
 # ../rom.mk has the ROM: its two images, assembled apart, their sources,
@@ -859,9 +860,13 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	  else echo "FAIL basic $$t"; diff test/$$t.expected $(BUILD)/$$t.out; fail=1; fi; \
 	done; exit $$fail
 
-# The layout of the sources, as nice_cpu's nicefmt checks it
+# The layout of the sources, as nice_cpu's nicefmt checks it, and the
+# table of BASIC's RAM in INTERNALS.md, as test/ram_map.py checks it
+# against the .EQUs of the sources
 fmt:
 	@$(FMT) $(filter-out $(SHARED),$(BAS_SOURCES)) test/dis.nasm test/usr.nasm
+	@$(PYTHON) test/ram_map.py INTERNALS.md $(ROOT)/monitor/common.nasm \
+	  $(filter-out $(SHARED),$(BAS_SOURCES))
 
 $(BUILD):
 	@mkdir -p $@

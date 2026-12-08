@@ -145,7 +145,7 @@ says, 4K for the core's own BASIC. So the stack grows down from
 |---|---|---|---|
 | `0x08000` and up | `0x8000` and up | `0x00008000` and up | The program and the stack: 88K words on the MEGA65, and 24K on the Nexys4DDR. |
 | below `0x1E000` | below `0xE000` | below `0xFFFFE000` | The stack of BASIC, the monitor, and the program, from SP = `0xFFFFE000` down. A load (`LOAD`, `bin_line`) writes no word in its first 1K words, `0x1DC00`–`0x1DFFF` and `0xDC00`–`0xDFFF`, which BASIC's `HIMEM` leaves free too. |
-| `0x1E000`–`0x1EFFF` | `0xE000`–`0xEFFF` | `0xFFFFE000`–`EFFF` | BASIC's variables ([basic/basic.nasm](../basic/basic.nasm)). |
+| `0x1E000`–`0x1EFFF` | `0xE000`–`0xEFFF` | `0xFFFFE000`–`EFFF` | BASIC's variables ([basic/INTERNALS.md](../basic/INTERNALS.md#basics-ram)). |
 | `0x1F000`–`0x1F3FF` | `0xF000`–`0xF3FF` | `0xFFFFF000`–`F3FF` | The monitor's variables. |
 | `0x1F400`–`0x1F70D` | `0xF400`–`0xF70D` | `0xFFFFF400`–`F70D` | The state of the loader of BASIC's image from a card, at the cold start ([monitor/INTERNALS.md](../monitor/INTERNALS.md#the-loader-of-basic)). |
 | `0x1F70E`–`0x1F97F` | `0xF70E`–`0xF97F` | `0xFFFFF70E`–`F97F` | Kept for the monitor, and not used. |
