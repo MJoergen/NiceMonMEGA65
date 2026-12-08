@@ -8,10 +8,8 @@ BASIC on the NICE CPU on the MEGA65, with remote control from a PC
 
 A program typed at BASIC's `READY.`, which times an empty `FOR` loop
 of a million. `TI` counts microseconds, so it prints the seconds. The
-picture is drawn from the emulator by `tools/screenshot.py`, where `TI`
-counts a microsecond for each instruction. The MEGA65 R6 runs the loop
-in about 3.5 seconds, going by the benchmarks of
-[doc/BASIC.md](doc/BASIC.md#the-benchmarks).
+picture is the screen of a MEGA65 R6, which runs the loop in about 3
+seconds, drawn by `tools/screenshot.py`.
 
 This project runs the [NICE CPU](https://github.com/MJoergen/nice_cpu) on
 the [MEGA65](https://mega65.org/) (R3 and R6), a modern FPGA computer in
@@ -244,9 +242,9 @@ pauses it.
 
 ![BASIC running the loop of the picture above, paused, with the debugger's strip](doc/images/debugger.png)
 
-BASIC in the loop of the picture at the top, paused by F3, drawn from
-the emulator by `tools/screenshot.py --debugger`, which lays the strip
-out as the board does. The strip shows the processor, which runs
+BASIC in the loop of the picture at the top, paused on the R6, as F3
+pauses it. `tools/screenshot.py --debugger` drew it over the link, with
+the strip laid out as the board lays it out. The strip shows the processor, which runs
 BASIC's interpreter, not the lines of BASIC's program.
 
 The strip shows:

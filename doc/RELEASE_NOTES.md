@@ -48,8 +48,10 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   and the network are `.BAS` files. The demo is no longer in it, and
   the worked example of `nicemon.py mon` moved to tools/README.md.
 - `tools/screenshot.py --eth`, `--port`, `--tcp`, and `--cosim` draw
-  the screen of a board, read over the debug link, for the README's
-  picture with the board's own time.
+  the screen of a board, read over the debug link, and with
+  `--debugger` the on-board debugger's strip over it, from the
+  registers at a pause. The README's two pictures are drawn so on the
+  R6, with its own time.
 
 ## V3.2 (2026-12-04)
 

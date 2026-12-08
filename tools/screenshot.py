@@ -21,7 +21,10 @@ with its reason; the PC, the instruction word there, and the flags of
 R14; the instruction decoded, as nicedis writes it; and the keys. The
 rows are laid out as src/dbg/dbg.vhd writes them, in the character ROM,
 as the display draws them. niceemu runs the
-program twice, the second time to read the words at the PC.
+program twice, the second time to read the words at the PC. On a board,
+the link cannot read the strip's own memory, so the strip is drawn the
+same way from what the link reads: R0-R15 and the words at the PC, at
+the pause of the reads, as after F3, or at a halt.
 
 With --eth, --port, --tcp, or --cosim, and no program, the screen is
 read from a board over the debug link instead, as the program there has
@@ -38,9 +41,11 @@ program typed and RUN:
     30 NEXT I
     40 PRINT (TI - START) / 1000000; " SECONDS"
 
-On the R6, with its true time, it is drawn with:
+On the R6, with its true time, the program in loop.bas, it is drawn
+after the loop's 3 seconds with:
 
-    tools/screenshot.py --eth 192.168.1.65 -o doc/images/basic.png
+    tools/nicemon.py load --eth 192.168.1.67 --bas loop.bas
+    tools/screenshot.py --eth 192.168.1.67 -o doc/images/basic.png
 
 and in niceemu, where TI counts the steps, with:
 
@@ -51,7 +56,13 @@ and in niceemu, where TI counts the steps, with:
         build/rom.bin
 
 doc/images/debugger.png is BASIC in that loop, paused with the strip,
-with:
+drawn on the R6 at once, while the loop runs, with:
+
+    tools/nicemon.py load --eth 192.168.1.67 --bas loop.bas
+    tools/screenshot.py --eth 192.168.1.67 --debugger \\
+        -o doc/images/debugger.png
+
+and in niceemu with:
 
     tools/screenshot.py -i in.txt -n 50000000 --debugger \\
         -o doc/images/debugger.png build/rom.bin
@@ -59,7 +70,7 @@ with:
 Usage:
     tools/screenshot.py [-i FILE] [-n N] [--debugger] [-o FILE.png] FILE.bin
     tools/screenshot.py (--eth HOST | --port DEV | --tcp PORT | --cosim PORT)
-        [-o FILE.png]
+        [--debugger] [-o FILE.png]
 
     -i FILE is the console input, as niceemu's -i, and -n N stops the
     program after N steps, as niceemu's --max-steps. The picture goes to
@@ -79,8 +90,9 @@ NICEEMU = f"{REPO}/nice_cpu/emulator/zig-out/bin/niceemu"
 
 sys.path.insert(0, f"{REPO}/nice_cpu/assembler")
 import nicedis  # noqa: E402
-from lib.boardlink import (CONTROL, HALTED, HOLD, PAUSE, RAM,  # noqa: E402
-                           LinkError, add_arguments, fail, open_link)
+from lib.boardlink import (CONTROL, HALT_REASON, HALTED, HOLD,  # noqa: E402
+                           PAUSE, RAM, REGS, LinkError, add_arguments, fail,
+                           open_link)
 
 COLS = 80
 ROWS = 32
@@ -154,13 +166,21 @@ def run(args: argparse.Namespace, dumps: tuple[str, ...] | list[str] = ()
     return mem, [regs.get(i, 0) for i in range(16)], stop
 
 
-def read_board(args: argparse.Namespace) -> dict[int, int]:
+def read_board(args: argparse.Namespace
+               ) -> tuple[dict[int, int], list[int], Stop | None]:
     """Reads the words that run() dumps from a board over the link: the
     screen, the cursor's registers, the font base, and the fonts. A
-    running processor is paused for the reads, and goes on after them."""
+    running processor is paused for the reads, and goes on after them.
+    With args.debugger, it also returns R0-R15, the words at the PC in
+    mem, and the stop: ("PAUSED", 0) for a running or paused processor,
+    or ("HALTED", reason)."""
     link = open_link(args)
+    regs: list[int] = []
+    stop: Stop | None = None
     try:
         ctl = link.read_word(CONTROL)
+        if args.debugger and ctl & HOLD:
+            fail("the processor is held, so it has no registers to show")
         running = not ctl & (HOLD | HALTED | PAUSE)
         if running:
             link.control(PAUSE | (ctl & RAM))
@@ -169,13 +189,19 @@ def read_board(args: argparse.Namespace) -> dict[int, int]:
                         (FONT_RAM, 2 * FONT_WORDS)):
             for i, word in enumerate(link.read(addr, n)):
                 mem[addr + i] = word
+        if args.debugger:
+            regs = link.read(REGS, 16)
+            for i, word in enumerate(link.read(regs[15], 4)):
+                mem[(regs[15] + i) & 0xFFFFFFFF] = word
+            stop = (("HALTED", link.read_word(HALT_REASON))
+                    if ctl & HALTED else ("PAUSED", 0))
         if running:
             link.control(ctl & RAM)
     except LinkError as e:
         fail(str(e))
     finally:
         link.close()
-    return mem
+    return mem, regs, stop
 
 
 def screen_rows(mem: dict[int, int]) -> list[list[int]]:
@@ -280,13 +306,18 @@ def main() -> None:
     board = any(getattr(args, k, None) is not None
                 for k in ("eth", "port", "tcp", "cosim"))
     if board:
-        if args.file or args.input or args.max_steps or args.debugger:
-            p.error("a board's screen takes no program, -i, -n, or --debugger")
-        mem = read_board(args)
+        if args.file or args.input or args.max_steps:
+            p.error("a board's screen takes no program, -i, or -n")
+        mem, regs, stop = read_board(args)
+        rows = screen_rows(mem)
+        strip = 0
+        if args.debugger:
+            strip = STRIP_ROWS
+            rows = rows[:ROWS - strip] + strip_rows(regs, stop, mem)
         rom = font_at(mem, FONT_ROM)
         font = font_at(mem, FONT_RAM) if mem[FONT_BASE] == FONT_RAM else rom
-        write_png(args.output, draw(screen_rows(mem), (mem[0xFFFFFF80],
-                  mem[0xFFFFFF81], mem[0xFFFFFF82]), font, rom, 0))
+        write_png(args.output, draw(rows, (mem[0xFFFFFF80], mem[0xFFFFFF81],
+                  mem[0xFFFFFF82]), font, rom, strip))
         return
     if not args.file:
         p.error("give a program, or a board's link")
