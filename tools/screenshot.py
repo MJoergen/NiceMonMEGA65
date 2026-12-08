@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw a program's screen in niceemu as a PNG picture.
+"""Draw a program's screen in niceemu, or a board's, as a PNG picture.
 
 The program runs in niceemu until it halts, with --step-time, so that
 its microseconds are the same each time, and the 80x32 words of the
@@ -23,29 +23,43 @@ rows are laid out as src/dbg/dbg.vhd writes them, in the character ROM,
 as the display draws them. niceemu runs the
 program twice, the second time to read the words at the PC.
 
+With --eth, --port, --tcp, or --cosim, and no program, the screen is
+read from a board over the debug link instead, as the program there has
+drawn it: the tool pauses a running processor, reads the screen, the
+cursor's registers, the font base, and the fonts, and lets it go on.
+
 The pictures of doc/images/ are made from the ROM of the release, the
-monitor and BASIC, and the demo at 0x8000 after it, all with its tag, and SYS 0x8000 and
-CR first, which start the demo:
+monitor and BASIC, with its tag. doc/images/basic.png, the picture at
+the top of the README, is BASIC after the board starts, with this
+program typed and RUN:
 
-    make rom VERSION=V3.2 && make -C demo VERSION=V3.2
-    cat build/rom.bin demo/build/demo.bin > rom_demo.bin
-    printf 'SYS 0x8000\\rHello from the NICE CPU on the MEGA65!\\r' > in.txt
-    tools/screenshot.py -i in.txt -o doc/images/demo.png rom_demo.bin
+    10 START = TI
+    20 FOR I = 1 TO 1000000
+    30 NEXT I
+    40 PRINT (TI - START) / 1000000; " SECONDS"
 
-doc/images/ethernet.png, the demo's F11, with:
+On the R6, with its true time, it is drawn with:
 
-    printf 'SYS 0x8000\\r\\033[23~i192.168.1.65\\rm02:4E:49:43:45:00\\r' > in.txt
-    tools/screenshot.py -i in.txt -n 3000000 -o doc/images/ethernet.png \\
-        rom_demo.bin
+    tools/screenshot.py --eth 192.168.1.65 -o doc/images/basic.png
 
-and doc/images/debugger.png, the typewriter paused with the strip once
-the line of the first in.txt is typed, with:
+and in niceemu, where TI counts the steps, with:
 
-    tools/screenshot.py -i in.txt -n 87545 --debugger \\
-        -o doc/images/debugger.png rom_demo.bin
+    make rom VERSION=V3.2
+    printf '%s\\r' '10 START = TI' '20 FOR I = 1 TO 1000000' \\
+        '30 NEXT I' '40 PRINT (TI - START) / 1000000; " SECONDS"' RUN > in.txt
+    tools/screenshot.py -i in.txt -n 110000000 -o doc/images/basic.png \\
+        build/rom.bin
+
+doc/images/debugger.png is BASIC in that loop, paused with the strip,
+with:
+
+    tools/screenshot.py -i in.txt -n 50000000 --debugger \\
+        -o doc/images/debugger.png build/rom.bin
 
 Usage:
     tools/screenshot.py [-i FILE] [-n N] [--debugger] [-o FILE.png] FILE.bin
+    tools/screenshot.py (--eth HOST | --port DEV | --tcp PORT | --cosim PORT)
+        [-o FILE.png]
 
     -i FILE is the console input, as niceemu's -i, and -n N stops the
     program after N steps, as niceemu's --max-steps. The picture goes to
@@ -65,6 +79,8 @@ NICEEMU = f"{REPO}/nice_cpu/emulator/zig-out/bin/niceemu"
 
 sys.path.insert(0, f"{REPO}/nice_cpu/assembler")
 import nicedis  # noqa: E402
+from lib.boardlink import (CONTROL, HALTED, HOLD, PAUSE, RAM,  # noqa: E402
+                           LinkError, add_arguments, fail, open_link)
 
 COLS = 80
 ROWS = 32
@@ -136,6 +152,30 @@ def run(args: argparse.Namespace, dumps: tuple[str, ...] | list[str] = ()
         if line.startswith("Stopped at the step limit"):
             stop = ("PAUSED", 0)
     return mem, [regs.get(i, 0) for i in range(16)], stop
+
+
+def read_board(args: argparse.Namespace) -> dict[int, int]:
+    """Reads the words that run() dumps from a board over the link: the
+    screen, the cursor's registers, the font base, and the fonts. A
+    running processor is paused for the reads, and goes on after them."""
+    link = open_link(args)
+    try:
+        ctl = link.read_word(CONTROL)
+        running = not ctl & (HOLD | HALTED | PAUSE)
+        if running:
+            link.control(PAUSE | (ctl & RAM))
+        mem: dict[int, int] = {}
+        for addr, n in ((FONT_BASE - 6, 7), (0xFFFF0000, COLS * ROWS),
+                        (FONT_RAM, 2 * FONT_WORDS)):
+            for i, word in enumerate(link.read(addr, n)):
+                mem[addr + i] = word
+        if running:
+            link.control(ctl & RAM)
+    except LinkError as e:
+        fail(str(e))
+    finally:
+        link.close()
+    return mem
 
 
 def screen_rows(mem: dict[int, int]) -> list[list[int]]:
@@ -223,7 +263,8 @@ def write_png(path: str, lines: list[bytes]) -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser(
-        description="Draw a program's screen in niceemu as a PNG picture.")
+        description="Draw a program's screen in niceemu, or a board's "
+        "screen over the debug link, as a PNG picture.")
     p.add_argument("-i", "--input", help="the console input, as niceemu's -i")
     p.add_argument("-n", "--max-steps", type=int,
                    help="stop after N steps, as niceemu's --max-steps")
@@ -231,8 +272,24 @@ def main() -> None:
                    help="draw the on-board debugger's strip over the screen's last rows")
     p.add_argument("-o", "--output", default="screen.png",
                    help="the picture (default: screen.png)")
-    p.add_argument("file", help="the program, a .bin file")
+    p.add_argument("file", nargs="?",
+                   help="the program, a .bin file, unless the screen is a board's")
+    # The link to a board, in place of the program
+    add_arguments(p).required = False
     args = p.parse_args()
+    board = any(getattr(args, k, None) is not None
+                for k in ("eth", "port", "tcp", "cosim"))
+    if board:
+        if args.file or args.input or args.max_steps or args.debugger:
+            p.error("a board's screen takes no program, -i, -n, or --debugger")
+        mem = read_board(args)
+        rom = font_at(mem, FONT_ROM)
+        font = font_at(mem, FONT_RAM) if mem[FONT_BASE] == FONT_RAM else rom
+        write_png(args.output, draw(screen_rows(mem), (mem[0xFFFFFF80],
+                  mem[0xFFFFFF81], mem[0xFFFFFF82]), font, rom, 0))
+        return
+    if not args.file:
+        p.error("give a program, or a board's link")
     if not os.path.exists(NICEEMU):
         sys.exit(f"screenshot.py: {NICEEMU} is missing; run "
                  "make -C nice_cpu/emulator build")

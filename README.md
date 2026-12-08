@@ -2,23 +2,36 @@
 
 [![CI](https://github.com/MJoergen/NiceMonMEGA65/actions/workflows/ci.yml/badge.svg)](https://github.com/MJoergen/NiceMonMEGA65/actions/workflows/ci.yml)
 
-The NICE CPU on the MEGA65, with a monitor in its ROM, and remote control from a PC
+BASIC on the NICE CPU on the MEGA65, with remote control from a PC
 
-![The demo's welcome screen](doc/images/demo.png)
+![BASIC's READY. after a program that times a loop of a million](doc/images/basic.png)
 
-The demo (see [demo/](demo/README.md)), a program that comes with each
-release, drawn from the emulator by `tools/screenshot.py`.
+A program typed at BASIC's `READY.`, which times an empty `FOR` loop
+of a million. `TI` counts microseconds, so it prints the seconds. The
+picture is drawn from the emulator by `tools/screenshot.py`, where `TI`
+counts a microsecond for each instruction. The MEGA65 R6 runs the loop
+in about 3.5 seconds, going by the benchmarks of
+[doc/BASIC.md](doc/BASIC.md#the-benchmarks).
 
 This project runs the [NICE CPU](https://github.com/MJoergen/nice_cpu) on
 the [MEGA65](https://mega65.org/) (R3 and R6), a modern FPGA computer in
-the form of a Commodore 65. NICE is a 32-bit CPU with its own instruction
-set, assembler, C toolchain, and emulator, `niceemu`. On the MEGA65, the
-system shows a screen of 80×32 characters on HDMI and VGA, reads the
-keyboard, and plays sound on the audio jack and over HDMI: an FM synthesizer and a
-player of samples
-([doc/SYSTEM.md](doc/SYSTEM.md#the-sound)). A program written in NICE assembly
-([ISA.md](https://github.com/MJoergen/nice_cpu/blob/main/doc/ISA.md)),
-or in C, runs on the board as it runs in `niceemu`. The system also
+the form of a Commodore 65. Like the Commodore, it starts into BASIC. A
+line typed with a number is a line of the program, and a line without
+one runs at once. BASIC has numbers and strings, arrays, and programs
+with loops, functions, and procedures. It has a screen editor, files on
+the SD card, the network, sprites, and sound: an FM synthesizer that
+plays music, and samples. A program catches its errors with `TRAP`,
+and `LIST` shows it indented and in colors
+([basic/README.md](basic/README.md)).
+A BASIC program is kept as its text, a `.BAS` file, which an editor on
+a PC opens too.
+
+The system shows a screen of 80×32 characters on HDMI and VGA, reads
+the keyboard, and plays sound on the audio jack and over HDMI
+([doc/SYSTEM.md](doc/SYSTEM.md)). NICE is a 32-bit CPU with its own
+instruction set, assembler, C toolchain, and emulator, `niceemu`, so
+programs in NICE assembly or C run on the board too, as they run in
+`niceemu` ([Writing programs](#writing-programs)). The system also
 builds for the Digilent Nexys4DDR (see
 [synth/](synth/README.md#the-nexys4ddr)).
 
@@ -28,28 +41,27 @@ A few words come up throughout:
   it into another computer. This project is one, and a core file
   (`.cor`) holds it. The other documents also call the NICE CPU itself
   "the core"; this one says "the processor".
-- The **monitor** is the program in the ROM that the system starts
-  with. It runs BASIC, whose `READY.` takes the statements that load
-  and run programs ([basic/](basic/README.md)), and it has the
-  routines that programs call ([monitor/](monitor/README.md)).
+- **BASIC** is in the ROM, beside the **monitor**, the program that
+  the system starts with. The monitor starts BASIC, and has the
+  routines for the screen, the files, and the network that BASIC and
+  programs in machine code call ([monitor/](monitor/README.md)).
 - **[Remote control](doc/DEBUG_LINK.md)** lets a PC load, run, pause,
   step, and inspect programs on the board, over its Ethernet port or its
   serial port. It is nice_cpu's
   [debug link](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEBUG.md).
 - The **console** is a program's text input and output. The output goes
   to the PC, over the same connection as remote control, and the input
-  comes from the PC and from the keyboard.
-- A **`.bin` file** is a program ready to load. It is text: one line
-  per word, with its address and its value in hex.
+  comes from the PC and from the keyboard. BASIC's lines come from both.
 
 There are three ways to use the system:
 
 - [On its own](#on-its-own), as a MEGA65 with a keyboard and a screen,
   and no cable to a PC. The MEGA65 starts the core from its flash, and
-  the monitor loads programs from the SD card. MEGA+HELP brings up a
+  BASIC loads programs from the SD card. MEGA+HELP brings up a
   [debugger](#the-on-board-debugger) on the screen.
-- [Over Ethernet](#over-ethernet), where a PC on the network loads
-  programs by remote control, talks to them, and debugs them.
+- [Over Ethernet](#over-ethernet), where a PC on the network types
+  programs into BASIC, loads programs by remote control, talks to them,
+  and debugs them.
 - [Over the serial port](#over-the-serial-port), where a PC does the
   same, with the same tools. This needs a JTAG cable.
 
@@ -63,97 +75,103 @@ There are three ways to use the system:
 2. Copy it to the SD card, and hold No Scroll while you switch the MEGA65
    on. MEGAFLASH, the MEGA65's core menu, appears. Let it write the core
    file into a free slot of the flash.
-3. Start the system from that slot. The screen shows the monitor's
-   banner and BASIC's `READY.`. Type `HELP` and RETURN for the
-   statements.
-4. For the demo, download `demo.bin` from the same release, and copy it
-   into the folder `NICE` of an SD card (see [The SD cards](#the-sd-cards)).
-   Put the card in the board, and type `LOAD "DEMO.BIN"` and RETURN,
-   then `SYS 0x8000` and RETURN.
+3. Start the system from that slot. The screen shows the banner and
+   BASIC's `READY.`. Type the program of the picture above, each line
+   followed by RETURN, and then `RUN`. `HELP` lists the statements.
+4. For more programs, download `examples-TAG.zip` from the same
+   release, and copy its `.bas` files into the folder `NICE` of an SD
+   card (see [The SD cards](#the-sd-cards)). Put the card in the board,
+   and type `RUN "CHESS"` and RETURN. [The examples](#the-examples)
+   says what each one does.
 
 ## On its own
 
-With nothing connected but a screen, the MEGA65 starts the
-[monitor](monitor/README.md) from the ROM. It shows its version and
-`READY.`, and takes a statement of its BASIC on each line. BASIC has
-numbers and strings, arrays, and programs with loops, functions, and
-procedures, which a card keeps, and a screen editor
-([basic/README.md](basic/README.md)). A program catches its errors
-with `TRAP`, and sets the colors and the cursor. `LIST` shows a
-program indented and in colors, and `HTTP$` reads a page from a web
-server ([Reading a web page](#reading-a-web-page)).
+With nothing connected but a screen, the MEGA65 starts BASIC from the
+ROM. It shows its version and `READY.`, and takes a line at a time. A
+line that starts with a number is kept as a line of the program, in
+the order of the numbers. Any other line runs at once, such as
+`PRINT 2 + 3` or `RUN`.
 
 | Statement | What it does |
 |---|---|
 | `HELP` | Lists the statements |
+| `LIST`, `RUN`, `NEW` | Shows the program, runs it, or deletes it |
+| `AUTO`, `RENUMBER` | Types the number of each line before it, or numbers the lines again |
+| `SAVE "NAME"`, `LOAD "NAME"` | Saves the program to the SD card as the text `NAME.BAS`, and loads it |
+| `RUN "NAME"` | Loads a program from the SD card and runs it |
 | `DIR` | Lists the files on the SD card |
-| `LOAD "NAME.BIN"` | Loads a program from the SD card |
-| `SYS 0x8000` | Runs the program that was loaded |
-| `RUN "NAME.BIN"` | Loads a program from the SD card and runs it |
-| `BSAVE "NAME", A, N` | Saves N words of memory, from A on, to the SD card |
-| `SAVE "NAME"`, `LOAD "NAME"` | Saves BASIC's program to the SD card as the text `NAME.BAS`, and loads it |
-| `LOAD` | Loads a program that you type or paste, as the lines of its `.bin` file |
+| `DELETE "NAME"` | Deletes a file on the SD card |
+| CTRL-C | Stops a program, and `CONT` goes on |
 
 Keywords are in either case, and numbers in decimal, or in hex after
-`0x`. [basic/README.md](basic/README.md#the-statements) has the others, such
-as `DUMP`, which shows memory, and `DIS`, which disassembles it.
+`0x`. [basic/README.md](basic/README.md#the-statements) has the others:
+the strings, the data files, `HTTP$` and UDP, the colors, the cursor,
+the sprites, and the sound, `PLAY`, `SOUND`, and `SAMPLE`.
 
-The rows that leave the top of the screen are kept. CRSR up at the top
-row brings them back a row at a time, and CTRL and MEGA with CRSR up a
-page at a time; any other key shows the screen again
+The screen is the editor. The cursor keys move over the lines on it,
+and RETURN takes the line that the cursor is in, so a line that `LIST`
+showed is changed and entered again with the cursor up to it, the
+change, and RETURN. The rows that leave the top of the screen are
+kept: CRSR↑ at the top row brings them back a row at a time, and CTRL
+and MEGA with CRSR↑ a page at a time
 ([basic/README.md](basic/README.md#the-statements)).
 
-The monitor loads a program at address `0x8000`, above the ROM. The
-program has 88K words of RAM on the MEGA65, `0x8000` to `0x1DFFF`, and
-24K on the Nexys4DDR. For `LOAD`, paste the `.bin` file into a plain TCP
-client on the Ethernet port, or a terminal on the serial port
-([basic/README.md](basic/README.md#loading-without-a-host)).
-
-Each release comes with a [demo](demo/README.md), `demo.bin`, a
-program for the monitor: `LOAD "DEMO.BIN"` and `SYS 0x8000` run it
-from the card.
-It shows the version and how to go further, and below that it is a
-typewriter: what you type appears on the screen.
-RETURN starts a new line, INST/DEL deletes, the cursor keys move the
-cursor, and CTRL-L clears what you typed. The function keys switch
-between the demos that the second row lists, and F12 (SHIFT and F11)
-goes back to BASIC. The reset button starts the monitor again at
-any time.
-
-Each release also has `weather.bin`, a weather display for the monitor:
-the weather of a place from the Internet, with the date and the time,
-fetched again every 10 minutes. It needs the Ethernet port on a network
-with a DHCP server. [examples_c/README.md](examples_c/README.md#the-weather-display)
-says how to choose the place. The release's `examples-TAG.zip` has the
-same display written in BASIC, `weather.bas`, and the other examples:
-those [in BASIC](examples_basic/README.md), [in C](examples_c/README.md),
-and [in NICE assembly](examples_nasm/README.md).
+`TI` is the time since the board started, in microseconds, so a
+program times itself, as the one in the picture does. A statement takes
+some 3 to 10 microseconds on the R6, and the sieve of Eratosthenes up
+to 8191 about 0.4 seconds ([doc/BASIC.md](doc/BASIC.md#the-benchmarks)).
 
 The ROM can also hold a program of your own (see
 [Building your own ROM](#building-your-own-rom)).
 
+### The examples
+
+Each release has `examples-TAG.zip`, with BASIC programs, the `.bas`
+files, and programs in machine code, the `.bin` files. The BASIC ones
+are in [examples_basic/](examples_basic/README.md):
+
+| Program | What it is |
+|---|---|
+| `chess.bas` | A chess program in BASIC alone, which plays a legal game against you or against itself |
+| `twinkle.bas` | Twinkle, Twinkle, Little Star on two voices, with `PLAY`, and its verse on the screen |
+| `tunes.bas` | Two more tunes on two voices, The Wellerman and Ievan Polkka |
+| `weather.bas` | A weather display, which fetches the weather of a place from the Internet with `HTTP$` |
+| `sieve.bas` | Counts primes in BASIC, then again with a routine of machine code that it calls with `SYS`, and compares the times |
+
+Copy a program into the folder `NICE` of the card, and `RUN "CHESS"`
+runs it; BASIC adds the `.BAS`. `LOAD "CHESS"` loads it, to list it and
+change it first. `weather.bas` needs the Ethernet port on a network with
+a DHCP server, and `sieve.bas` its `sieve.bin` beside it on the card.
+
+The `.bin` files are programs in C, from
+[examples_c/](examples_c/README.md), and in NICE assembly, from
+[examples_nasm/](examples_nasm/README.md). Some run under BASIC, from
+the card: `RUN "SOUND.BIN"` plays a scale, and `RUN "WEATHER.BIN"` is
+the weather display written in C. The others run on their own, loaded
+by remote control ([Writing programs](#writing-programs)). Each
+folder's README says which.
+
 ### The SD cards
 
-The monitor reads and writes files on FAT32 cards, in the folder `NICE`
-of the root directory, with `DIR`, `LOAD`, `SAVE`, and `DELETE`. To run a
+BASIC reads and writes files on FAT32 cards, in the folder `NICE` of
+the root directory, with `DIR`, `LOAD`, `SAVE`, and `DELETE`. To run a
 program from a card:
 
 1. On a PC, make the folder `NICE` on the card, and copy the program's
-   `.bin` file into it. The monitor never makes the folder, and fails
-   on a card without it, as a card may be shared with other cores, each
+   `.bas` file into it. BASIC never makes the folder, and fails on a
+   card without it, as a card may be shared with other cores, each
    with a folder of its own. With no PC slot, `make sdcard CMD=mkdir`
    makes it by remote control, on a card that has FAT32, and
    `make sdcard CMD="--slot 0 format"` formats a card as FAT32 with
    the folder, erasing all of it.
-2. Put the card in the board, and type `LOAD "NAME.BIN"` and then
-   `SYS 0x8000`.
+2. Put the card in the board, and type `RUN "NAME"`.
 
 On the MEGA65, slot 0 is the microSD slot at the back, and slot 1 the
-full-size slot underneath. The monitor takes the card in slot 0, or
-the one in slot 1 when slot 0 is empty. The card in slot 1 holds the
-MEGA65's system files: a program that writes there can damage them, so
-test one on a card of its own in slot 0. On the Nexys4DDR, slot 0 is
-its microSD slot.
+full-size slot underneath. BASIC takes the card in slot 0, or the one
+in slot 1 when slot 0 is empty. The card in slot 1 holds the MEGA65's
+system files: a program that writes there can damage them, so test one
+on a card of its own in slot 0. On the Nexys4DDR, slot 0 is its microSD
+slot.
 
 A PC reaches the card by remote control too, with no card reader:
 `make sdcard ETH=192.168.1.65 CMD=ls` lists `NICE`, `CMD="get NAME"`
@@ -168,12 +186,14 @@ again, and a BASIC program in memory stays
 manager, while the processor is held in reset
 ([tools/README.md](tools/README.md#nicemonpy-nbd)).
 
-Files may be in folders inside `NICE` too: `LOAD "GAMES/CHESS.BIN"`
-loads one, and `DIR "GAMES"` lists the folder. The monitor makes no
-folder. A PC makes one, or `make sdcard ETH=192.168.1.65
-CMD="mkdir GAMES"`.
+Files may be in folders inside `NICE` too: `RUN "GAMES/CHESS"` runs
+one, and `DIR "GAMES"` lists the folder. BASIC makes no folder. A PC
+makes one, or `make sdcard ETH=192.168.1.65 CMD="mkdir GAMES"`.
 
-A program reads and writes files through the monitor's routines
+A BASIC program reads and writes files of its own with `DOPEN#`,
+`PRINT#`, `INPUT#`, and the others
+([basic/README.md](basic/README.md#data-files)). A program in machine
+code uses the monitor's routines
 ([monitor/README.md](monitor/README.md#files)), or drives the SD card
 controller itself, a sector of 512 bytes at a time.
 [SYSTEM.md](doc/SYSTEM.md#the-sd-card-slots) has the details, and the
@@ -222,11 +242,12 @@ rows over the bottom of the program's screen, or its top after F8, and
 the keyboard is the debugger's until MEGA+HELP is pressed again. The program keeps running until F3
 pauses it.
 
-![The demo's typewriter, paused, with the debugger's strip](doc/images/debugger.png)
+![BASIC running the loop of the picture above, paused, with the debugger's strip](doc/images/debugger.png)
 
-The demo, paused by F3 after a line was typed, drawn from the emulator
-by `tools/screenshot.py --debugger`, which lays the strip out as the
-board does.
+BASIC in the loop of the picture at the top, paused by F3, drawn from
+the emulator by `tools/screenshot.py --debugger`, which lays the strip
+out as the board does. The strip shows the processor, which runs
+BASIC's interpreter, not the lines of BASIC's program.
 
 The strip shows:
 
@@ -277,7 +298,7 @@ the screen when MEGA+HELP goes back to the program. It shows the
 registers live while the keys are the program's, and a halt or a
 breakpoint brings the debugger back.
 
-The debugger cannot load a program. That takes the monitor, or a PC
+The debugger cannot load a program. That takes BASIC, or a PC
 over [Ethernet](#over-ethernet) or the
 [serial port](#over-the-serial-port), which keeps its connection while
 the debugger is up. [DEBUGGER.md](doc/DEBUGGER.md) has the design.
@@ -286,15 +307,16 @@ the debugger is up. [DEBUGGER.md](doc/DEBUGGER.md) has the design.
 
 Remote control runs over the board's Ethernet port, on TCP port 4510. A
 PC on the network may then load, run, and debug programs, with no JTAG
-cable. Remote control has no password, and the monitor gets an IP
+cable. Remote control has no password, and the board gets an IP
 address from the network on its own
 ([Giving the board an address](#giving-the-board-an-address)), so plug
 the cable only into a network you trust.
 
 ### Setting up the tools
 
-The monitor needs no tools on a PC. They are for building programs, and
-for remote control, over Ethernet as here or over the
+BASIC needs no tools on a PC. They are for typing BASIC programs from
+the PC, for building programs in machine code, and for remote control,
+over Ethernet as here or over the
 [serial port](#over-the-serial-port). They are all in this repository.
 Clone it with the submodule, which has the assembler, the emulator, and
 the C library:
@@ -311,16 +333,15 @@ is built with `make -C nice_cpu/emulator build`, which needs Zig (see
 
 ### Giving the board an address
 
-After a reset the board has no IP address. The monitor asks the
-network's DHCP server for one on its own, in the background, while
-BASIC waits for a line or runs a program. When the server answers, a
-few seconds after the reset, the monitor shows the address after
-`READY.`:
+After a reset the board has no IP address. It asks the network's DHCP
+server for one on its own, in the background, while BASIC waits for a
+line or runs a program. When the server answers, a few seconds after
+the reset, BASIC shows the address after `READY.`:
 
     READY.
     IP address 192.168.1.253 from DHCP
 
-Without a cable or a server, nothing is shown, and the monitor asks
+Without a cable or a server, nothing is shown, and the board asks
 again, less and less often. BASIC's statements also set an address:
 
 | Statement | What it does |
@@ -337,26 +358,32 @@ A fixed address outside the
 server's range, or one that the server reserves for the MAC address,
 avoids that.
 
-The on-board debugger's settings page (F5) sets the addresses too, and
-so does the demo's F11, where I types a new IP address, and M a new MAC
-address:
-
-![The demo's F11, with the Ethernet station's addresses](doc/images/ethernet.png)
+The on-board debugger's [settings page](#the-on-board-debugger) (F5)
+sets the addresses too.
 
 ### Loading a program from the network
 
-Once the board has an address, `LOAD "WEATHER.BIN", "192.168.1.10"`
-loads a program from a TFTP server on the network, as `LOAD` loads one
-from the card. TFTP is a simple protocol for fetching and sending
-files. `make tftpd` on a PC is such a server: it serves
-`build/examples`, the examples that `make examples` gathers, and
-`DIR "192.168.1.10", "*.BIN"` lists its programs
+Once the board has an address, `RUN "CHESS", "192.168.1.10"` loads a
+program from a TFTP server on the network, and runs it, as `RUN` does
+from the card, and `LOAD "CHESS", "192.168.1.10"` loads it. TFTP is a
+simple protocol for fetching and sending files. `make tftpd` on a PC is
+such a server: it serves `build/examples`, the examples that
+`make examples` gathers, and `DIR "192.168.1.10", "*.BAS"` lists its
+BASIC programs
 ([monitor/README.md](monitor/README.md#the-network), which also says
 how to serve without root). `make tftpd ARGS=--write` also takes
 files from the board: `SAVE "CHESS", "192.168.1.10"` writes the
 program to the PC, and `BSAVE "DATA", 0x9000, 100, "192.168.1.10"`
 writes words. TFTP has no login, so anyone who reaches the port may
 write to the folder while `--write` is on.
+
+### Typing a program from the PC
+
+`tools/nicemon.py load --eth 192.168.1.65 --bas prog.bas` types a BASIC
+program from the PC into BASIC, after a `NEW`, and runs it, with no
+card and no server. `tools/nicemon.py run --eth 192.168.1.65 --bas
+prog.bas` does the same, and prints on the PC what the program prints
+([tools/README.md](tools/README.md#running-a-basic-program)).
 
 ### Setting the clock from the network
 
@@ -400,17 +427,16 @@ There are two ways to talk to a program on the board from a PC:
   `send TEXT` sends text to the program. Its `console` command passes
   your keys straight to the program, as a terminal does, until Ctrl-]
   returns to the prompt. There the Enter key is the board's RETURN,
-  which runs the monitor's line.
+  which runs BASIC's line.
 - A plain client, such as `nc 192.168.1.65 4510`, is a terminal to the
-  program. It sends each line you type to the program, and shows what
-  it prints. It has no remote control: it cannot load a program, pause
-  it, or read its memory, and a message of the link shows in it as raw
-  text, such as `h01#C9` when the program halts.
+  program. It sends each line you type to the program, or to BASIC,
+  and shows what it prints. It has no remote control: it cannot load a
+  program, pause it, or read its memory, and a message of the link
+  shows in it as raw text, such as `h01#C9` when the program halts.
 
 The other tools take `--eth 192.168.1.65` too
-([tools/README.md](tools/README.md#over-ethernet)).
-`tools/nicemon.py load --eth 192.168.1.65 prog.bin` loads a program and starts
-it, and [SYSTEM.md](doc/SYSTEM.md#the-ethernet-station) describes the
+([tools/README.md](tools/README.md#over-ethernet)), and
+[SYSTEM.md](doc/SYSTEM.md#the-ethernet-station) describes the
 Ethernet station.
 
 ### One connection at a time
@@ -445,7 +471,7 @@ rate, from 115200 to 2 Mbaud, which the tools then take with `--baud`
 loads a program about nine times as fast.
 
 The serial port also gives the board its IP address without the
-keyboard. Pause the monitor, write the address to `0xFFFFFFB0`, the
+keyboard. Pause the processor, write the address to `0xFFFFFFB0`, the
 first byte in bits 31..24, here 192.168.1.65, and go on:
 
     tools/nicemon.py mon --port /dev/ttyUSB1
@@ -478,7 +504,7 @@ ROM is hidden, the value of the control register, the version of the
 link as major.minor, and the free bytes in the program's input buffer.
 A paused or halted processor shows its PC too. The ROM is hidden when a tool has loaded a
 program at address 0 in its place, to run it as the emulator does; the
-reset button brings the monitor back.
+reset button brings BASIC back.
 
 Numbers are hex. These are the commands used most:
 
@@ -501,130 +527,43 @@ The program's output and the link's messages, such as
 debugger, with the prompt `dbg>`, and its
 [debugger/README.md](https://github.com/MJoergen/nice_cpu/blob/main/debugger/README.md#the-commands)
 describes every command; [tools/README.md](tools/README.md#nicemonpy-mon) has
-what the board adds.
-
-### A worked example
-
-This session ran on the MEGA65 R6, over its Ethernet port at
-192.168.1.65, with `sim/echo.nasm`. The program echoes what it reads
-from the console, and halts at a `.`. These are its instructions, and
-their addresses:
-
-    0  LOOP  MOVE    R1, @CONSOLE      ; bit 8 set when a byte has arrived
-    2        AND[M]  R2, R1, 0x100
-    4    ?Z  JMP     LOOP              ; nothing yet
-    5        AND     R1, R1, 0xFF
-    7        MOVE    @CONSOLE, R1      ; echo the byte
-    9        SUB[M]  R2, R1, 0x2E      ; a '.'?
-    B   ?!Z  JMP     LOOP
-    C        HALT
-
-Assemble it, and start `nicemon.py mon`. The state shown here is that after an
-earlier program halted. Load the program, and the processor is held in
-reset, with the program in memory. The control register then reads
-`00000009`: bit 0 holds the processor, and bit 3 hides the ROM
-([DEBUG_LINK.md](doc/DEBUG_LINK.md#the-control-register)):
-
-<pre>
-$ <b>python3 nice_cpu/assembler/niceasm.py -o echo.bin sim/echo.nasm</b>
-$ <b>tools/nicemon.py mon --eth 192.168.1.65</b>
-halted: HALT, ROM hidden, control 0000000a, link version 1.0, input free 2048
-PC=0000000d
-'help' lists the commands, and 'q' quits.
-dbg&gt; <b>load echo.bin</b>
-loaded 13 words; the processor is held in reset
-dbg&gt; <b>status</b>
-held, ROM hidden, control 00000009, link version 1.0, input free 2048
-dbg&gt; <b>r 0 d</b>
-00000000: 00007800 ffffff00 03a080b0 00000100 3c9ffffb 01a040b0 000000ff 001c0080
-00000008: ffffff00 022080b0 0000002e bc9ffff4 0c000000
-</pre>
-
-Start the program, and pause it. It waits in its loop for input. The PC
-comes with the instruction there, the next one to run. R14 is the
-status register, and it reads `0x09000000`: Z (bit 27), as no byte has
-arrived, and bit 24, which is always 1. The shell shows the jump `?Z JMP LOOP` as
-`?Z JMP 0x0`, with the address of `LOOP`:
-
-<pre>
-dbg&gt; <b>go</b>
-dbg&gt; <b>pause</b>
-[paused, PC=00000000  MOVE R1, @0xffffff00]
-dbg&gt; <b>regs</b>
-R0  00000000 R1  00000000 R2  00000000 R3  00000000
-R4  00000000 R5  00000000 R6  00000000 R7  00000000
-R8  00000000 R9  00000000 R10 00000000 R11 00000000
-R12 00000000 R13 00000000 R14 09000000 R15 00000000
-dbg&gt; <b>s 3</b>
-PC=00000002  AND[M] R2, R1, 0x100
-PC=00000004  ?Z JMP 0x0
-PC=00000000  MOVE R1, @0xffffff00
-</pre>
-
-Set a breakpoint at 5, which the program reaches only when a byte has
-arrived, and go on. Send it an `A`, and it stops. R1 holds the console's
-read: bit 8 set, and `0x41`, the `A`. R14 is `0x01000000`, as Z is clear:
-
-<pre>
-dbg&gt; <b>b 5</b>
-0: 00000005
-dbg&gt; <b>g</b>
-dbg&gt; <b>send A</b>
-[breakpoint 0, PC=00000005  AND R1, R1, 0xff]
-dbg&gt; <b>regs</b>
-R0  00000000 R1  00000141 R2  00000100 R3  00000000
-R4  00000000 R5  00000000 R6  00000000 R7  00000000
-R8  00000000 R9  00000000 R10 00000000 R11 00000000
-R12 00000000 R13 00000000 R14 01000000 R15 00000005
-dbg&gt; <b>s</b>
-PC=00000007  MOVE @0xffffff00, R1
-dbg&gt;
-A
-PC=00000009  SUB[M] R2, R1, 0x2e
-dbg&gt;
-PC=0000000b  ?!Z JMP 0x0
-</pre>
-
-An empty line repeats the last `step` command, here one step at a time.
-The step at 7 echoes the `A`. Then disable the breakpoint, go on, and
-type to the program in the console, until Ctrl-]. A `.` ends it:
-
-<pre>
-dbg&gt; <b>bd all</b>
-dbg&gt; <b>g</b>
-dbg&gt; <b>c</b>
-console; Ctrl-] returns to the prompt
-Hello
-dbg&gt; <b>send .</b>
-.
-[halted: HALT, PC=0000000d]
-dbg&gt; <b>status</b>
-halted: HALT, ROM hidden, control 0000000a, link version 1.0, input free 2048
-PC=0000000d
-dbg&gt; <b>q</b>
-</pre>
+what the board adds, and a worked example, a session with a program in
+NICE assembly.
 
 ## Writing programs
 
-Programs are NICE assembly, or C through WebAssembly, built on a PC
-into `.bin` files, with the tools of this repository (see
-[Setting up the tools](#setting-up-the-tools)). There are two kinds:
+A BASIC program is its text. Type it on the board, or write it in an
+editor on a PC as a `.bas` file, with a line number at the start of
+each line, the keywords in either case. Then copy it to the card, serve
+it with TFTP, or type it from the PC with `nicemon.py load --bas`
+([Typing a program from the PC](#typing-a-program-from-the-pc)).
+`SAVE` writes a program on the board as such a file, which `LOAD`
+reads back. [basic/README.md](basic/README.md) describes the
+statements, and [examples_basic/](examples_basic/README.md#writing-programs-like-these)
+how to write programs like the examples, and how BASIC calls a routine
+of machine code where it is slow.
+
+Programs in machine code are NICE assembly, or C through WebAssembly,
+built on a PC into `.bin` files, with the tools of this repository (see
+[Setting up the tools](#setting-up-the-tools)). A `.bin` file is text,
+one line for each word, with its address and its value in hex. There
+are two kinds:
 
 | | A program on its own | A program under the monitor |
 |---|---|---|
 | Built at address | 0 | `0x8000` |
-| Loaded by | `tools/nicemon.py load`, which hides the ROM | BASIC's `LOAD`, from the card, a paste, or TFTP, or `tools/nicemon.py load --monitor` |
+| Loaded by | `tools/nicemon.py load`, which hides the ROM | BASIC's `LOAD` or `RUN`, from the card, a paste, or TFTP, or `tools/nicemon.py load --monitor` |
 | It may use | The hardware's registers | Those, and the monitor's routines for the screen, the files, and the network |
 | `printf` prints | To the PC | To the screen and the PC |
 | In `niceemu` | It runs the same | It runs behind the monitor, joined into one file |
 
+A program under the monitor returns to BASIC when it ends.
 [PROGRAMMING.md](doc/PROGRAMMING.md) has how to write, build, and run
 both, the C library, and the memory limits, and
 [tools/README.md](tools/README.md#running-a-program-under-the-monitor)
-has `nicemon.py load --monitor`. A BASIC program is no `.bin` file but
-its text, which BASIC's `LOAD "NAME"` reads from the card, and
-`tools/nicemon.py load --bas prog.bas` types into BASIC from the PC and
-runs ([tools/README.md](tools/README.md#running-a-basic-program)).
+has `nicemon.py load --monitor`. The examples in
+[C](examples_c/README.md) and in
+[NICE assembly](examples_nasm/README.md) are of both kinds.
 
 ### Building your own ROM
 
@@ -647,7 +586,7 @@ Then build the core file with the program as its ROM:
     make cor ROM=prog.bin
 
 That builds the cores of the R3 and the R6, with `prog.bin` in their
-ROM in place of the monitor. It needs Vivado and `coretool` (see
+ROM in place of the monitor and BASIC. It needs Vivado and `coretool` (see
 [synth/](synth/README.md)). The core files are
 `synth/r6/build/NiceMonMEGA65-r6.cor` and
 `synth/r3/build/NiceMonMEGA65-r3.cor`.
@@ -666,18 +605,23 @@ the release's `nicemon-TAG-nexys4ddr.bit` into the flash once, over the
 board's USB cable, with
 `make flash PORT=/dev/ttyUSB1 BIT=nicemon-TAG-nexys4ddr.bit`
 (needs openFPGALoader). Set jumper JP1 (MODE) to QSPI. The board then
-shows the monitor when it is switched on, with a USB keyboard in its
+starts BASIC when it is switched on, with a USB keyboard in its
 USB HID port (see [synth/](synth/README.md#building)).
 
 ## Documentation
 
 - [doc/](doc/README.md) has the reference documents: how to write
-  programs, the address map, remote control, and the differences from
-  the emulator.
+  programs in machine code, the address map, remote control, and the
+  differences from the emulator.
 - [basic/README.md](basic/README.md) describes BASIC: its statements,
-  its numbers, its strings, and its programs.
+  its numbers, its strings, its programs, its files, its screen, and
+  its sound.
+- [examples_basic/](examples_basic/README.md),
+  [examples_c/](examples_c/README.md), and
+  [examples_nasm/](examples_nasm/README.md) have the examples, in BASIC,
+  in C, and in NICE assembly.
 - [monitor/README.md](monitor/README.md) describes the monitor: its
-  routines for programs, the files, and the network.
+  routines for programs in machine code, the files, and the network.
 - [tools/README.md](tools/README.md) describes the tools on the PC.
 - [RELEASE_NOTES.md](doc/RELEASE_NOTES.md) has what changed in each
   release.

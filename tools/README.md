@@ -50,7 +50,7 @@ describes.
 | `cosimtest.py` | Checks `nicemon.py run` and the RTL on `make cosim` against plain `niceemu`, without a board. |
 | `romsize.py` | Measures the words of the ROM and of the demo, and writes or checks their tables in `monitor/INTERNALS.md`, `basic/README.md`, and `demo/README.md`. |
 | `basic_rom.py` | Fills in the header of BASIC's image after assembly, and checks an image, such as a `BASIC*.ROM` file for a card. |
-| `screenshot.py` | Runs a program in `niceemu` and draws its screen as a PNG picture, as the text display shows it, and with `--debugger` the on-board debugger's strip over its last rows. |
+| `screenshot.py` | Runs a program in `niceemu` and draws its screen as a PNG picture, as the text display shows it, and with `--debugger` the on-board debugger's strip over its last rows. With a link option, it draws a board's screen, read over the link. |
 | `bump.py` | Moves nice_cpu to a tag, builds the R6 and Nexys4DDR bitstreams, and writes the badge files and `verified.json`. |
 | `release.py` | Builds, tests, and publishes a release (see [RELEASE.md](../doc/RELEASE.md)). |
 
@@ -620,7 +620,8 @@ a loop runs more steps on the board, and its step count differs.
 starts, holds, pauses, and steps the core, sets breakpoints, reads
 and writes the registers and the memory, and disassembles, with one
 short command each. It also passes text to and from the program. The
-README has [a worked example](../README.md#using-the-interactive-shell).
+README lists [its commands](../README.md#using-the-interactive-shell),
+and [A worked example](#a-worked-example) below shows a session.
 It is nice_cpu's debugger, `nicedbg.py`, with the board's links and a
 check of the board's memory. nice_cpu's
 [debugger/README.md](https://github.com/MJoergen/nice_cpu/blob/main/debugger/README.md#the-commands)
@@ -639,6 +640,107 @@ describes the commands, the notices, and the labels.
 `make mon (ETH=IP | PORT=DEVICE)` runs it, and takes `FILE=` and
 `ARGS=`, for example `make mon ARGS="--tcp 4000"`. On the serial port,
 no other program may have the port open while it runs.
+
+### A worked example
+
+This session ran on the MEGA65 R6, over its Ethernet port at
+192.168.1.65, with `sim/echo.nasm`. The program echoes what it reads
+from the console, and halts at a `.`. These are its instructions, and
+their addresses:
+
+    0  LOOP  MOVE    R1, @CONSOLE      ; bit 8 set when a byte has arrived
+    2        AND[M]  R2, R1, 0x100
+    4    ?Z  JMP     LOOP              ; nothing yet
+    5        AND     R1, R1, 0xFF
+    7        MOVE    @CONSOLE, R1      ; echo the byte
+    9        SUB[M]  R2, R1, 0x2E      ; a '.'?
+    B   ?!Z  JMP     LOOP
+    C        HALT
+
+Assemble it, and start `nicemon.py mon`. The state shown here is that after an
+earlier program halted. Load the program, and the processor is held in
+reset, with the program in memory. The control register then reads
+`00000009`: bit 0 holds the processor, and bit 3 hides the ROM
+([DEBUG_LINK.md](../doc/DEBUG_LINK.md#the-control-register)):
+
+<pre>
+$ <b>python3 nice_cpu/assembler/niceasm.py -o echo.bin sim/echo.nasm</b>
+$ <b>tools/nicemon.py mon --eth 192.168.1.65</b>
+halted: HALT, ROM hidden, control 0000000a, link version 1.0, input free 2048
+PC=0000000d
+'help' lists the commands, and 'q' quits.
+dbg&gt; <b>load echo.bin</b>
+loaded 13 words; the processor is held in reset
+dbg&gt; <b>status</b>
+held, ROM hidden, control 00000009, link version 1.0, input free 2048
+dbg&gt; <b>r 0 d</b>
+00000000: 00007800 ffffff00 03a080b0 00000100 3c9ffffb 01a040b0 000000ff 001c0080
+00000008: ffffff00 022080b0 0000002e bc9ffff4 0c000000
+</pre>
+
+Start the program, and pause it. It waits in its loop for input. The PC
+comes with the instruction there, the next one to run. R14 is the
+status register, and it reads `0x09000000`: Z (bit 27), as no byte has
+arrived, and bit 24, which is always 1. The shell shows the jump `?Z JMP LOOP` as
+`?Z JMP 0x0`, with the address of `LOOP`:
+
+<pre>
+dbg&gt; <b>go</b>
+dbg&gt; <b>pause</b>
+[paused, PC=00000000  MOVE R1, @0xffffff00]
+dbg&gt; <b>regs</b>
+R0  00000000 R1  00000000 R2  00000000 R3  00000000
+R4  00000000 R5  00000000 R6  00000000 R7  00000000
+R8  00000000 R9  00000000 R10 00000000 R11 00000000
+R12 00000000 R13 00000000 R14 09000000 R15 00000000
+dbg&gt; <b>s 3</b>
+PC=00000002  AND[M] R2, R1, 0x100
+PC=00000004  ?Z JMP 0x0
+PC=00000000  MOVE R1, @0xffffff00
+</pre>
+
+Set a breakpoint at 5, which the program reaches only when a byte has
+arrived, and go on. Send it an `A`, and it stops. R1 holds the console's
+read: bit 8 set, and `0x41`, the `A`. R14 is `0x01000000`, as Z is clear:
+
+<pre>
+dbg&gt; <b>b 5</b>
+0: 00000005
+dbg&gt; <b>g</b>
+dbg&gt; <b>send A</b>
+[breakpoint 0, PC=00000005  AND R1, R1, 0xff]
+dbg&gt; <b>regs</b>
+R0  00000000 R1  00000141 R2  00000100 R3  00000000
+R4  00000000 R5  00000000 R6  00000000 R7  00000000
+R8  00000000 R9  00000000 R10 00000000 R11 00000000
+R12 00000000 R13 00000000 R14 01000000 R15 00000005
+dbg&gt; <b>s</b>
+PC=00000007  MOVE @0xffffff00, R1
+dbg&gt;
+A
+PC=00000009  SUB[M] R2, R1, 0x2e
+dbg&gt;
+PC=0000000b  ?!Z JMP 0x0
+</pre>
+
+An empty line repeats the last `step` command, here one step at a time.
+The step at 7 echoes the `A`. Then disable the breakpoint, go on, and
+type to the program in the console, until Ctrl-]. A `.` ends it:
+
+<pre>
+dbg&gt; <b>bd all</b>
+dbg&gt; <b>g</b>
+dbg&gt; <b>c</b>
+console; Ctrl-] returns to the prompt
+Hello
+dbg&gt; <b>send .</b>
+.
+[halted: HALT, PC=0000000d]
+dbg&gt; <b>status</b>
+halted: HALT, ROM hidden, control 0000000a, link version 1.0, input free 2048
+PC=0000000d
+dbg&gt; <b>q</b>
+</pre>
 
 ### On the board
 
@@ -1048,5 +1150,9 @@ and niceemu first, and runs it.
   runs the program in niceemu, with the console input of `-i` and at
   most `-n` steps, as niceemu's options, and draws the screen as the
   display shows it into `-o`, `screen.png` by default, with the on-board
-  debugger's strip over its last 4 rows with `--debugger`. The README's pictures are
+  debugger's strip over its last 4 rows with `--debugger`.
+  `tools/screenshot.py (link) [-o FILE]`, with `--eth`, `--port`,
+  `--tcp`, or `--cosim` and no program, draws a board's screen instead:
+  it pauses a running processor, reads the screen, the cursor, and the
+  fonts over the link, and lets it go on. The README's pictures are
   drawn with it, as its docstring says.

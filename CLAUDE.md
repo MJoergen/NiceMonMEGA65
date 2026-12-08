@@ -229,7 +229,7 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `demo/README.md`, which the tests of the monitor and the demo
   check), `basic_rom.py` (the header of BASIC's image, filled in and
   checked, for the ROM and for a card's file, #153), `screenshot.py`
-  (a program's screen in niceemu as a PNG). The examples are in three
+  (a program's screen in niceemu, or a board's over the link, as a PNG). The examples are in three
   folders, each with a Makefile and a README on its tools, how to build
   and run the programs: `examples_c/`, C programs built through
   nice_cpu's wasm translator, with the weather display of #128,

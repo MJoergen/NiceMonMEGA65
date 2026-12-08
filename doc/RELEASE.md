@@ -117,7 +117,7 @@ and keep their names.
    bitstreams, the boards, or the tools can see changed since the release
    before, with upgrade notes first. Add the date to its heading, such
    as `## V1.0 (2026-10-28)`. Draw the
-   README's pictures, `doc/images/demo.png`, `ethernet.png`, and
+   README's pictures, `doc/images/basic.png`, on the R6, and
    `debugger.png`, again with the tag, as the docstring of
    `tools/screenshot.py` says. Commit and push.
 

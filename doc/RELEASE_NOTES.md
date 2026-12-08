@@ -40,6 +40,17 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   `examples-TAG.zip` has those files alone, and no longer the files
   of the C build's steps, such as the `.wasm` and the `.nasm` files.
 
+**New.**
+
+- The README is written for BASIC first: its picture is BASIC's
+  `READY.` after a program that times a loop, its quick start ends
+  with the examples in BASIC, and the programs it runs from the card
+  and the network are `.BAS` files. The demo is no longer in it, and
+  the worked example of `nicemon.py mon` moved to tools/README.md.
+- `tools/screenshot.py --eth`, `--port`, `--tcp`, and `--cosim` draw
+  the screen of a board, read over the debug link, for the README's
+  picture with the board's own time.
+
 ## V3.2 (2026-12-04)
 
 **Upgrade notes.**
