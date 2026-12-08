@@ -1035,7 +1035,7 @@ h_wait
         ?!C     JMP     :+
                 PUSH    R8
                 MOVE    R8, @V_STMT
-                CALL    poll
+                CALL    poll_tick
                 POP     R8
                 RET
 :

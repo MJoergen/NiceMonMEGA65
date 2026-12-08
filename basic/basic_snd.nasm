@@ -8,7 +8,7 @@
 ; microsecond counter, TI; V_SNEXT is the earliest. run checks V_SON
 ; before each statement, and calls snd_tick when it is not 0, which
 ; compares the counter with V_SNEXT, and gives the key off to each note
-; whose time is up. poll ticks too, so that SLEEP, LIST, and the waits
+; whose time is up. poll_tick ticks too, so that SLEEP, LIST, and the waits
 ; of the network do, and key ticks while it waits for a key, in INPUT
 ; and the line editor. A long statement, such as LOAD, and a routine of
 ; SYS hold the tick, so a note then sounds longer. An end is at most
@@ -1116,7 +1116,7 @@ play_push
                 AND     R5, R5, PQ_SIZE-1
                 CMP     R5, @V_PHEAD[R3]
         ?!Z     JMP     :+
-                CALL    poll            ; full: the tick and the break key
+                CALL    poll_tick       ; full: the tick and the break key
                 JMP     :-
 :
                 SHL     R6, R3, 7

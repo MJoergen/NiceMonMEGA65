@@ -540,6 +540,22 @@ MACH_TAIL = \003CONT\rNEW\r10 A = TI: SLEEP 0.25: B = TI: PRINT B - A >= 250000,
 # errors: SCRCHR and SCRCOL off the screen, colors past 15 and below 0,
 # a number for A$, a string for C, none, and SCRCHR as a variable; and
 # LIST of the tokens.
+# dbg: the debugger's TRACE and STEP (issue #200), test/dbg.bas typed
+# line by line, with --step-time, for ON FRAME. TRACE ON over FOR,
+# GOSUB, and STOP, with CONT; STEP after STOP at a line's end, into a
+# GOSUB, up to an error, and Can't continue after it, and after an
+# edit; STEP in a line after PRINT, TRACE alone, with a number, as a
+# variable, and STEP in a program; TRACE with STEP, whose [N] comes as
+# the line's first statement runs; the mark of the statement that runs
+# next, read with PEEK on the screen, reversed in LIST's colors, and
+# with LISTO 1 in the user's; a PROC, which STEP goes into, a FN over
+# lines, which it passes over, and a TRAP's handler, which it goes
+# into, traced and stepped; and STOP in a FN over lines, which shows no
+# line, as CONT cannot go on. Then DBG_TAIL: a loop that the break key of
+# DBG_TAIL breaks, STEP after it, and a program whose ON FRAME handler
+# runs between its steps unseen, short, as the keys typed after a
+# program that runs go into the ring of the keys typed ahead.
+DBG_TAIL = NEW\r5 I = 0: J = 0\r10 I = I + 1: J = J + 1: GOTO 10\rRUN\r\003STEP\rSTEP\rSTEP\rPRINT I - J < 2\rNEW\r10 N = 0: ON FRAME GOSUB 100: STOP\r20 A = 1: B = 2: C = 3: D = 4: E = 5\r30 STOP: END\r100 N = N + 1: RETURN\rRUN\rSTEP\rSTEP\rSTEP\rSTEP\rSTEP\rSTEP\rCONT\rPRINT N > 1\rHALT\r
 # frame: ON FRAME GOSUB and FRAME (issue #193), test/frame.bas typed
 # line by line, with --step-time, so that FRAME counts once in 16667
 # steps. FRAME, which counts; a handler that counts the frames, ON FRAME
@@ -742,7 +758,7 @@ ecma55: $(ROM_TEST)
 # the card holds that the image did not (fat_tool.py diff, the dates
 # masked) and the order of its sector writes, from a second run with -t
 # (fat_tool.py order).
-test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas test/sample.bas test/wav.bas test/wav_card.py test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/frame.bas test/trap.bas test/int.bas test/kw.bas test/spr.bas test/char.bas test/listo.bas test/usr.bas test/files.in test/files_card.py test/data.in test/data_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img $(MON)/build/fat/full.img
+test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas test/sample.bas test/wav.bas test/wav_card.py test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/frame.bas test/trap.bas test/int.bas test/kw.bas test/spr.bas test/char.bas test/dbg.bas test/listo.bas test/usr.bas test/files.in test/files_card.py test/data.in test/data_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img $(MON)/build/fat/full.img
 	@test '$(FOLDER_UC)' = NICE || { echo "make test needs FOLDER=NICE, not $(FOLDER)"; exit 1; }
 	@$(BAS_ROM) check $(BUILD)/basic_image_test.bin > $(BUILD)/header.out
 	@if grep -qx '$(BUILD)/basic_image_test.bin: $(HEADER_TEST)' $(BUILD)/header.out; \
@@ -774,6 +790,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	@tr '\n' '\r' < test/spr.bas > $(BUILD)/spr.txt
 	@{ tr '\n' '\r' < test/char.bas; printf 'HALT\r'; } > $(BUILD)/char.txt
 	@{ tr '\n' '\r' < test/listo.bas; printf 'HALT\r'; } > $(BUILD)/listo.txt
+	@{ tr '\n' '\r' < test/dbg.bas; printf '$(DBG_TAIL)'; } > $(BUILD)/dbg.txt
 	@{ tr '\n' '\r' < test/usr.bas; printf 'HALT\r'; } > $(BUILD)/usr.txt
 	@{ tr '\n' '\r' < test/frame.bas; printf 'HALT\r'; } > $(BUILD)/frame.txt
 	@{ tr '\n' '\r' < test/mach.bas; printf '$(MACH_TAIL)'; } > $(BUILD)/mach.txt
@@ -797,14 +814,14 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	@{ printf '$(LOAD_HEAD)'; head -n 3 $(MON)/build/hello.bin | awk '{ printf "%s\r\n", $$0 }'; \
 	  tail -n +4 $(MON)/build/hello.bin; printf '$(LOAD_TAIL)'; } > $(BUILD)/load.txt
 	@fail=0; \
-	for t in cmds basic expr funcs prog keys edit long move view redo lines arr str struct proc mach frame snd inst play loop sample wav snd_none trap int kw spr char listo usr load load_emu load_64k time files data; do \
+	for t in cmds basic expr funcs prog keys edit long move view redo lines arr str struct proc mach frame snd inst play loop sample wav snd_none trap int kw spr char dbg listo usr load load_emu load_64k time files data; do \
 	  opts=; sd=; base0=; \
 	  steps=$(MAX_STEPS); case $$t in \
 	    cmds) prog=; dump='$(DUMP_cmds)';; \
 	    basic) prog=; dump='$(DUMP_basic)';; \
 	    expr) prog=; dump='$(DUMP_expr)';; \
 	    funcs|prog|keys|edit|long|move|lines|arr|struct|proc|trap|int|kw|spr|char|listo) prog=; dump=;; \
-	    str|mach|frame) prog=; dump=; opts=--step-time;; \
+	    str|mach|frame|dbg) prog=; dump=; opts=--step-time;; \
 	    sample) prog=; dump=; opts="--step-time --pcm-wav $(BUILD)/$$t.wav";; \
 	    wav) prog=; dump=; base0=$(MON)/build/fat/super.img; opts="--step-time --pcm-wav $(BUILD)/$$t.wav";; \
 	    snd|inst|play|loop) prog=; dump=; opts="--step-time --wav $(BUILD)/$$t.wav";; \

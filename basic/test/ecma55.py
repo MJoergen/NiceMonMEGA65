@@ -19,7 +19,8 @@ and run with RUN, and the program's outcome is one line of OUT:
     P084 noend                 no end, as it waits for INPUT
 
 and "; bas55 stops" after it when bas55 reports an error of the
-program. A STOP's Break is an end. OUT is compared with EXPECTED, and a
+program. A STOP's Break is an end, and its row and the line after it,
+which BASIC shows at a stop, are no output. OUT is compared with EXPECTED, and a
 change prints the lines that differ and exits with status 1. The counts
 of each outcome are printed first. Only the Python standard library is
 used.
@@ -139,7 +140,8 @@ def outcome(emu: str, rom: str, tests: str, name: str) -> str:
         elif any("TEST FAILED" in r or "FAILED ***" in r for r in body):
             result = "failed"
         else:
-            text = "\n".join(r for r in body if not r.startswith("Break in"))
+            text = "\n".join(r for k, r in enumerate(body) if not r.startswith("Break in")
+                             and not (k > 0 and body[k - 1].startswith("Break in")))
             ok_path = os.path.join(tests, name + ".ok")
             with open(ok_path, encoding="latin-1") as f:
                 ok = f.read().replace("\r", "")

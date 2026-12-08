@@ -680,6 +680,7 @@ st_stop
                 MOVE    @V_CONTL, @V_CUR
                 MOVE    R1, S_BREAK
                 CALL    put_msg
+                CALL    dbg_show        ; the line (basic_dbg.nasm)
                 JMP     main
 
 ; CONT: on after STOP or END, unless the program was edited or an error
@@ -744,6 +745,9 @@ st_listo
 hue_on
                 AND[M]  R0, @V_LISTO, 2
         ?Z      RET
+; hue_any: as hue_on, also when LISTO's bit 1 is clear, for the line at
+; a stop (basic_dbg.nasm), which hue writes in the user's color then
+hue_any
                 TST     @V_SPOS
         ?!Z     RET
                 TST     @V_LCOL
@@ -764,23 +768,35 @@ hue_off
 
 ; hue: the color R1, 12 bits of red, green, and blue, or 0 for the
 ; user's, for the characters put next, after hue_on; the user's when R1
-; is the background. Uses R1 and R2.
+; is the background, or when LISTO's bit 1 is clear after hue_any. While
+; V_LMARK is set, the color is the background, and the user's
+; background the color. Uses R1 and R2.
 hue
                 TST     @V_LCOL
         ?Z      RET
+                AND[M]  R0, @V_LISTO, 2
+        ?Z      CLR     R1              ; no colors but the mark
                 SHR     R2, @V_LCOL, 20
                 CMP     R1, R2
         ?Z      CLR     R1              ; the background
                 TST     R1
         ?Z      SHR     R1, @V_LCOL, 8
                 AND     R1, R1, 0xFFF
+                TST     @V_LMARK
+        ?!Z     JMP     :+
                 SHL     R1, R1, 8
                 AND     R2, @V_LCOL, 0xFFF00000
+hue_set
                 OR      R1, R1, R2
                 CMP     R1, @V_LHUE
         ?Z      RET
                 MOVE    @V_LHUE, R1
                 JMP     SCR_COLOR       ; which returns to the caller
+:
+                SHL     R1, R1, 20      ; reversed: the color the background,
+                SHR     R2, @V_LCOL, 12  ; and the user's background the color
+                AND     R2, R2, 0xFFF00
+                JMP     hue_set
 
 ; list_pre: for LISTO's bit 0, V_LDEP the depth of the blocks of the
 ; lines before line R10, and V_LNW the digits of the last line's number.
@@ -939,7 +955,13 @@ list_line
                 CMP     R11, @1[R9]
         ?C      JMP     hue_off
                 MOVE    R8, @V_TP       ; the break key goes on after LIST
-                CALL    poll
+                CALL    poll_tick
+                CALL    list_one
+                ADD     R9, R9, @R9
+                JMP     list_line
+; list_one: the line at R9, after list_pre, and CR LF. Uses R1-R8, R10,
+; and R12.
+list_one
                 CLR     R7              ; the indent
                 AND[M]  R0, @V_LISTO, 1
         ?Z      JMP     :++
@@ -975,12 +997,11 @@ list_line
 :
                 TST     @R8
         ?Z      JMP     :+
+                CALL    list_mark       ; the statement at a stop (basic_dbg.nasm)
                 CALL    list_tok
                 JMP     :-
 :
-                CALL    list_eol
-                ADD     R9, R9, @R9
-                JMP     list_line
+                JMP     list_eol        ; which returns to the caller
 
 ; list_eol: CR LF, or LF alone in a file of SAVE. Uses R1-R4.
 list_eol
@@ -1416,15 +1437,25 @@ brk
                 CALL    snd_reset       ; no note goes on sounding
                 MOVE    R1, S_BREAK
                 CALL    put_msg
+                CALL    dbg_show        ; the line (basic_dbg.nasm)
                 JMP     main
 
-; poll: a byte of the console, if one waits: CTRL-C is the break key, at
-; the statement at R8, and another byte goes into the ring of the keys
-; typed ahead, or is dropped when the ring is full. Uses R1-R6.
-poll
+; poll_tick: the end of a note (basic_snd.nasm), and poll_key, for
+; those that wait. poll: for run, every V_PEVERY statements, dbg_poll
+; while the debugger is on (basic_dbg.nasm), else poll_key; run ticks
+; the sound itself after it. poll_key: a byte of the console, if one
+; waits: CTRL-C is the break key, at the statement at R8, and another
+; byte goes into the ring of the keys typed ahead, or is dropped when the
+; ring is full. Uses R1-R6.
+poll_tick
                 TST     @V_SON
-        ?!Z     CALL    snd_tick        ; the end of a note (basic_snd.nasm)
-                MOVE    @V_POLL, POLL_EVERY
+        ?!Z     CALL    snd_tick
+                JMP     poll_key
+poll
+                TST     @V_DON
+        ?!Z     JMP     dbg_poll
+poll_key
+                MOVE    @V_POLL, @V_PEVERY  ; 1 while the debugger is on
                 CLR     R1
                 CALL    CON_KEY
                 TST     R1

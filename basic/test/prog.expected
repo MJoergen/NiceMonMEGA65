@@ -142,6 +142,7 @@ READY.
 RUN
 START
 Break in 20
+20 STOP
 READY.
 CONT
 ON
@@ -155,6 +156,7 @@ READY.
 RUN
 START
 Break in 20
+20 STOP
 READY.
 25 REM an edit
 CONT

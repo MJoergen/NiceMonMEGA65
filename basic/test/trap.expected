@@ -309,18 +309,18 @@ READY.
 30 PRINT "NOT A TRAP"
 RUN
 Break in 20
+ 20 GOTO 20
 READY.
 ? ER, EL
 20      30
 READY.
 CONT
 Break in 20
+ 20 GOTO 20
 READY.
 HALT
 Halted
 Screen:
-|17      110
-|READY.
 |NEW
 |READY.
 |5 N = 0
@@ -341,12 +341,14 @@ Screen:
 |30 PRINT "NOT A TRAP"
 |RUN
 |Break in 20
+| 20 GOTO 20
 |READY.
 |? ER, EL
 |20      30
 |READY.
 |CONT
 |Break in 20
+| 20 GOTO 20
 |READY.
 |HALT
 |Halted

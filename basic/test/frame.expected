@@ -55,6 +55,7 @@ READY.
 100 N = N + 1: RETURN
 RUN
 Break in 30
+ 30 STOP
 READY.
 M = N: SLEEP 0.1: PRINT N = M
 -1

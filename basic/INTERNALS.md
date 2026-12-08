@@ -141,7 +141,12 @@ used.
 | `0xFFFFE896`–`E897` | `V_USRC` | `basic_net` | UDP: the last datagram's source, its IP address and port |
 | `0xFFFFE898` | `V_UDST` | `basic_net` | `UDP SEND`'s address |
 | `0xFFFFE899` | `V_INCH` | `basic_file` | The state of the channel that `INPUT#` reads, or 0 for `INPUT` |
-| `0xFFFFE89A`–`E89F` | — | | |
+| `0xFFFFE89A` | `V_DON` | `basic_dbg` | Not 0 while the debugger is on: the poll goes to `dbg_poll` |
+| `0xFFFFE89B` | `V_PEVERY` | `basic_dbg` | The statements from one poll to the next: `POLL_EVERY`, or 1 |
+| `0xFFFFE89C` | `V_DBG` | `basic_dbg` | The debugger's bits: `DBG_TRACE` |
+| `0xFFFFE89D` | `V_DSTEP` | `basic_dbg` | The statements until `STEP` stops, or 0 |
+| `0xFFFFE89E` | `V_MARK` | `basic_dbg` | For the line shown at a stop: the statement that runs next, or 0 |
+| `0xFFFFE89F` | `V_LMARK` | `basic_dbg` | Not 0 while `LIST` writes the mark |
 | `0xFFFFE8A0` | `V_TSRV` | `basic` | TFTP: the server's IP address |
 | `0xFFFFE8A1` | `V_TTID` | `basic` | TFTP: the server's port, its TID, 0 before its first `DATA` |
 | `0xFFFFE8A2` | `V_TBLK` | `basic` | TFTP: the block waited for |

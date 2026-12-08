@@ -78,7 +78,7 @@ p_ti
 
 ; SLEEP S: S seconds, of which a fraction counts to the microsecond. A
 ; negative S is an Illegal quantity. R9 and R10 hold the counter's value
-; at the end, which poll and con_key keep. ON FRAME's handler runs in
+; at the end, which poll_tick and con_key keep. ON FRAME's handler runs in
 ; the wait, from a frame that keeps the end, and its RETURN waits on.
 st_sleep
                 CALL    eval_num
@@ -99,7 +99,7 @@ st_sleep
                 ADD[C]  R10, R10, @TIME_HI
                 MOVE    R8, @V_TP       ; the break key goes on after SLEEP
 sleep_wait
-                CALL    poll
+                CALL    poll_tick
                 SUB[M]  R1, R9, @TIME_LO
                 SUB[MC] R2, R10, @TIME_HI
         ?N      RET                     ; past the end

@@ -1,0 +1,299 @@
+NiceMon V9.9, BASIC V9.9
+HELP lists the statements
+READY.
+10 A = 1
+20 FOR I = 1 TO 2: A = A * 2: NEXT
+30 GOSUB 100: PRINT A
+40 IF A > 0 THEN STOP
+50 PRINT "END": END
+100 A = A + 1: RETURN
+TRACE ON
+READY.
+RUN
+[10][20][30][100]5
+[40]
+Break in 40
+ 40 IF A > 0 THEN STOP
+READY.
+CONT
+[50]END
+READY.
+TRACE OFF
+READY.
+RUN
+5
+Break in 40
+ 40 IF A > 0 THEN STOP
+READY.
+STEP
+END
+ 50 PRINT "END": END
+READY.
+STEP
+READY.
+STEP
+100 A = A + 1: RETURN
+READY.
+CONT
+RETURN without GOSUB in 100
+READY.
+STEP
+Can't continue
+READY.
+PRINT 1: STEP
+1
+Can't continue
+READY.
+TRACE
+Syntax error
+TRACE ON | OFF      print [N], the number of each line, as the program comes to it
+READY.
+TRACE ON 1
+Syntax error
+TRACE ON | OFF      print [N], the number of each line, as the program comes to it
+READY.
+TRACE = 1
+Syntax error
+TRACE ON | OFF      print [N], the number of each line, as the program comes to it
+READY.
+10 STEP
+RUN
+Syntax error; HELP lists the statements in 10
+READY.
+NEW
+READY.
+10 PRINT "A";: PRINT "B";: GOTO 30
+20 PRINT "NOT"
+30 STOP: PRINT "C"
+TRACE ON
+READY.
+RUN
+[10]AB[30]
+Break in 30
+30 STOP: PRINT "C"
+READY.
+STEP
+C
+READY.
+STEP
+Can't continue
+READY.
+STEP
+Can't continue
+READY.
+TRACE OFF
+READY.
+NEW
+READY.
+10 A = 1: B = 2: STOP: C = 3: D = 4
+RUN
+Break in 10
+10 A = 1: B = 2: STOP: C = 3: D = 4
+READY.
+CLS: STEP
+10 A = 1: B = 2: STOP: C = 3: D = 4
+READY.
+S = 0xFFFF0000: PRINT HEX$(PEEK(S + 23)); " "; HEX$(PEEK(S + 28)); " "; HEX$(PEEK(S + 30)); " "; HEX$(PEEK(S + 32)); " "; HEX$(PEEK(S + 34))
+00099F43 000FFF3A 99F00044 FFF0003D 9F900034
+READY.
+LISTO 1
+READY.
+RUN
+Break in 10
+10 A = 1: B = 2: STOP: C = 3: D = 4
+READY.
+CLS: STEP
+10 A = 1: B = 2: STOP: C = 3: D = 4
+READY.
+S = 0xFFFF0000: PRINT HEX$(PEEK(S + 23)); " "; HEX$(PEEK(S + 28)); " "; HEX$(PEEK(S + 30)); " "; HEX$(PEEK(S + 32)); " "; HEX$(PEEK(S + 34))
+000FFF43 000FFF3A FFF00044 FFF0003D FFF00034
+READY.
+LISTO 3
+READY.
+STEP
+READY.
+PRINT C; " "; D
+3 4
+READY.
+NEW
+READY.
+5 STOP
+10 PROCP(2): X = FNF(3): PRINT X
+20 TRAP 200: STOP: Y = 1 / 0: PRINT "BACK"
+30 END
+100 DEF PROCP(N)
+110   PRINT N
+120 ENDPROC
+150 DEF FNF(N)
+160   IF N < 2 THEN = 1
+170 = N * FNF(N - 1)
+200 PRINT "TRAPPED": RESUME NEXT
+TRACE ON
+READY.
+RUN
+[5]
+Break in 5
+  5 STOP
+READY.
+CONT
+[10][110]2
+[120]6
+[20]
+Break in 20
+ 20 TRAP 200: STOP: Y = 1 / 0: PRINT "BACK"
+READY.
+CONT
+[200]TRAPPED
+BACK
+[30]
+READY.
+TRACE OFF
+READY.
+RUN
+Break in 5
+  5 STOP
+READY.
+STEP
+110  PRINT N
+READY.
+STEP
+2
+120 ENDPROC
+READY.
+STEP
+ 10 PROCP(2): X = FNF(3): PRINT X
+READY.
+STEP
+ 10 PROCP(2): X = FNF(3): PRINT X
+READY.
+STEP
+6
+ 20 TRAP 200: STOP: Y = 1 / 0: PRINT "BACK"
+READY.
+STEP
+ 20 TRAP 200: STOP: Y = 1 / 0: PRINT "BACK"
+READY.
+STEP
+Break in 20
+ 20 TRAP 200: STOP: Y = 1 / 0: PRINT "BACK"
+READY.
+STEP
+200 PRINT "TRAPPED": RESUME NEXT
+READY.
+STEP
+TRAPPED
+200 PRINT "TRAPPED": RESUME NEXT
+READY.
+STEP
+ 20 TRAP 200: STOP: Y = 1 / 0: PRINT "BACK"
+READY.
+STEP
+BACK
+ 30 END
+READY.
+CONT
+READY.
+NEW
+READY.
+10 X = FNF(3): PRINT X
+20 END
+100 DEF FNF(N)
+110   IF N = 2 THEN STOP
+120   IF N < 2 THEN = 1
+130 = N * FNF(N - 1)
+RUN
+Break in 110
+READY.
+CONT
+Can't continue
+READY.
+NEW
+READY.
+5 I = 0: J = 0
+10 I = I + 1: J = J + 1: GOTO 10
+RUN
+Break in 10
+10 I = I + 1: J = J + 1: GOTO 10
+READY.
+STEP
+10 I = I + 1: J = J + 1: GOTO 10
+READY.
+STEP
+10 I = I + 1: J = J + 1: GOTO 10
+READY.
+STEP
+10 I = I + 1: J = J + 1: GOTO 10
+READY.
+PRINT I - J < 2
+-1
+READY.
+NEW
+READY.
+10 N = 0: ON FRAME GOSUB 100: STOP
+20 A = 1: B = 2: C = 3: D = 4: E = 5
+30 STOP: END
+100 N = N + 1: RETURN
+RUN
+Break in 10
+ 10 N = 0: ON FRAME GOSUB 100: STOP
+READY.
+STEP
+ 20 A = 1: B = 2: C = 3: D = 4: E = 5
+READY.
+STEP
+ 20 A = 1: B = 2: C = 3: D = 4: E = 5
+READY.
+STEP
+ 20 A = 1: B = 2: C = 3: D = 4: E = 5
+READY.
+STEP
+ 20 A = 1: B = 2: C = 3: D = 4: E = 5
+READY.
+STEP
+ 30 STOP: END
+READY.
+STEP
+Break in 30
+ 30 STOP: END
+READY.
+CONT
+READY.
+PRINT N > 1
+-1
+READY.
+HALT
+Halted
+Screen:
+|100 N = N + 1: RETURN
+|RUN
+|Break in 10
+| 10 N = 0: ON FRAME GOSUB 100: STOP
+|READY.
+|STEP
+| 20 A = 1: B = 2: C = 3: D = 4: E = 5
+|READY.
+|STEP
+| 20 A = 1: B = 2: C = 3: D = 4: E = 5
+|READY.
+|STEP
+| 20 A = 1: B = 2: C = 3: D = 4: E = 5
+|READY.
+|STEP
+| 20 A = 1: B = 2: C = 3: D = 4: E = 5
+|READY.
+|STEP
+| 30 STOP: END
+|READY.
+|STEP
+|Break in 30
+| 30 STOP: END
+|READY.
+|CONT
+|READY.
+|PRINT N > 1
+|-1
+|READY.
+|HALT
+|Halted
+U at the halt 000000
+exit 0

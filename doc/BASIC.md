@@ -794,8 +794,8 @@ to 19.
   timers, so BASIC keeps the time itself: `run` checks a word before
   each statement, and when a note has an end, `snd_tick` compares the
   microsecond counter with the earliest end, and gives the key off to
-  each note whose time is up. `poll` ticks too, so `SLEEP`, `LIST`,
-  and the waits of the network do, and `key` ticks between its polls
+  each note whose time is up. `poll_tick` ticks too, so `SLEEP`,
+  `LIST`, and the waits of the network, which call it, do, and `key` ticks between its polls
   while it waits for a key, in the line editor and `INPUT`. A long
   statement, such as `LOAD`, and a routine of `SYS` or `USR` hold the
   tick. The ends are in the low word of the counter, so a note lasts
@@ -848,8 +848,8 @@ to 19.
   `M`, the value in bits 15..8, and the length in bits 7..0, in 32nds
   of a whole note, so a dotted whole note is 48. An instrument and a
   volume take no time, so the tick takes them with the note after
-  them. A voice whose queue is full waits in `poll`, with the tick and
-  the break key. Voice `V` plays on channel `V` − 1, and a `SOUND` on
+  them. A voice whose queue is full waits in `poll_tick`, with the tick
+  and the break key. Voice `V` plays on channel `V` − 1, and a `SOUND` on
   that channel ends the voice's music.
 - **The time of `PLAY`.** Each note ends at the end of the one before
   it, not at the tick that saw that end, so a voice keeps its tempo
@@ -896,7 +896,7 @@ to 19.
   file need not go into RAM first.
 - **The file's handle.** A WAV file keeps one of the monitor's two
   handles while it plays. The tick runs between statements and in
-  `poll`, and no statement of the files calls `poll`, so a read of the
+  `poll_tick`, and no statement of the files calls it, so a read of the
   WAV file never falls inside another file's work. `SAMPLE` alone, a
   new `SAMPLE`, and the resets close it, through `smp_close`, which
   `snd_forget` calls too.
@@ -1229,6 +1229,67 @@ BASIC has those, and `File open`, 2, and `File not open`, 3, as BASIC
 65 has them. A read past the end, which BASIC 65 has no number for, is
 `Input past end`, 118.
 
+### The debugger
+
+Proposed in #200, in four stages, of which stage 1, `TRACE`, `STEP`,
+and the line at a stop, is written in V3.2.1, in
+`basic/basic_dbg.nasm`, in 220 words, of which 152 are the file's and
+the rest the keyword's and the help's text, and the hooks in the other
+files (measured 2026-12-08), where the issue guessed 150.
+`basic/README.md`, "Finding mistakes", has the language. The issue
+decided:
+
+- **In the ROM**, not in `nicemon.py mon` over the link, as the
+  README has the users without a PC first.
+- **Steps by statement, breakpoints by line**, with the breakpoints in
+  a table of line numbers, and no token patched into a line.
+- **Few keywords**: `TRACE`, `BREAK`, `VARS`, and `WHERE`, with `STEP`
+  as it is, `FOR`'s. So stage 1 adds `TRACE` alone, and `STEP` is a
+  statement where `run_other` finds its token at a statement's start.
+- **The call stack stays after an error**, until the next `RUN`,
+  `CLR`, or edit (stage 3), and no watches on variables.
+
+Stage 1 settled these (decided on 2026-12-08):
+
+- **Each stop that `CONT` goes on after shows the line**: `STOP`'s,
+  the break key's, and `STEP`'s, and the breakpoints' to come. The
+  line is as `LIST` shows it, indented, and the statement that runs
+  next, from `V_CONT` up to its colon or `ELSE`, has its colors
+  reversed on the screen, `LIST`'s colors, or the user's with `LISTO`
+  0 or 1. The console shows the plain line, so the tests read the
+  mark with `PEEK` on the screen. `END` shows no line, and neither
+  does a stop in a function over lines, after which `CONT` cannot go
+  on.
+- **`TRACE`'s `[N]` goes with the program's output**, to the screen
+  and the console, as `PRINT` writes, with no blank and no new row.
+  It comes as the line's first statement runs, also when `STEP` or
+  `CONT` goes on there after a stop, and not when a `RETURN` or a
+  `NEXT` comes back into the middle of a line.
+- **`ON FRAME`'s handler runs between two steps, unseen**, and is not
+  traced. So are the lines of a function over lines, which runs on the
+  processor's stack, where a stop could not go on with `CONT`
+  ([Frames](#frames)). A `PROC` and a `TRAP`'s handler are frames
+  alone, and stop as any line.
+- **`RUN` and `NEW` keep `TRACE`.** The cold start turns it off.
+
+The hook costs a program without the debugger no step. `run` calls
+`poll` every `POLL_EVERY` statements, 64, and `poll` tested `V_SON`
+and called the sound's tick, which `run` does after it anyway. So
+`poll` tests `V_DON` with those two instructions instead, and goes to
+`dbg_poll` while the debugger is on. The others that poll while they
+wait, `LIST`, `SLEEP`, a full queue of `PLAY`, and the network, call
+`poll_tick`, which ticks and goes on to `poll_key`. `poll_key` counts
+`V_POLL` from `V_PEVERY`, `POLL_EVERY` or 1, in place of the constant.
+`TRACE ON` and `STEP` set `V_DON` and `V_PEVERY` 1, so `dbg_poll` runs
+before each statement. `STEP` goes on as `CONT` does, with `V_DSTEP`
+2, which `dbg_poll` counts down at each statement of the program's
+own lines: the first runs, and the second stops, with `V_CONT` and
+`V_CONTL` set as the break key sets them. `main` clears `V_DSTEP`, so
+an `END` or an error in the stepped statement leaves no step behind.
+`make bench` takes the steps of V3.2, but for bm5's 7, which come
+from the tokenizer: its first `PEEK` prints a number of other digits,
+as `TRACE` comes before the keywords after `APPEND` in the search.
+
 ### What changed in the list of #54
 
 The review of 2026-11-11 changed the list of #54 in these places:
@@ -1308,6 +1369,9 @@ entries alone (#152). Its workspace is the program's RAM:
 - UDP's statements of #194 take `0xFFFFE895`–`E898`: the program's
   port, the last datagram's source, and the address of `UDP SEND`, and
   `INPUT#`'s channel of #186 is at `0xFFFFE899`.
+- The debugger of #200 takes `0xFFFFE89A`–`E89F`: `V_DON`,
+  `V_PEVERY`, `V_DBG`, `V_DSTEP`, and the mark of the line at a stop,
+  `V_MARK` and `V_LMARK`.
 - The monitor has the size of BASIC's RAM too, in SP at `mon_reset`
   and at `mon_exit`, and in `bin_line`'s end of a program's RAM. So
   `V2.3.1` puts the size in a word of the header of BASIC's image,
@@ -1558,6 +1622,9 @@ the console, and a poll takes its byte:
 - In the tests, the input is a file, and a poll takes the next byte of
   it. So a test program that runs long ends with `HALT` itself, and
   not with keys after `RUN`.
+- While the debugger is on, `TRACE` or `STEP`, the poll is at each
+  statement ([The debugger](#the-debugger)). So a traced program reads
+  the keys typed ahead at once, and a test keeps its traced runs short.
 - The poll stays: nice_cpu V3.0 has no interrupts, so neither the
   console's interrupt (#104) nor the RESTORE key's NMI (#110) will
   come, and a machine program stops only by its own poll.
@@ -1958,7 +2025,9 @@ Each has an issue, under #54.
     sprites, with their hardware; the sound, #178, whose stage 1
     is written in V3.1, as [Sound](#sound) has it; and the data
     files, #180, whose first version is written in V3.1, as
-    [Data files](#data-files) has it.
+    [Data files](#data-files) has it; and the debugger, #200, whose
+    stage 1 is written in V3.2.1, as [The debugger](#the-debugger)
+    has it.
 
 ## What the stages need of the monitor
 
@@ -2142,6 +2211,8 @@ about 1000 words free, so that its fixes do not wait for room.
 free (measured 2026-12-03).
 #187, the cursor keys as vim's, is 204 words more, and leaves 4517
 free (measured 2026-12-03).
+The debugger's stage 1, #200, is 220 words more, where 150 were
+guessed, and leaves 3676 free (measured 2026-12-08).
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left
