@@ -8,8 +8,9 @@
 ; error waits for its RESUME, the error is trapped: the frames that the
 ; statement made go, unwound as RETURN unwinds them, the frames before
 ; it stay, and the program goes on at the TRAP's line. Else trap
-; returns, and err prints the message, drops the frames, and goes back
-; to READY., as with no TRAP. An error while one waits for its RESUME
+; returns, and err prints the message, and goes back to READY., as
+; with no TRAP, with the frames unwound as for a TRAP's handler
+; (tr_level), which WHERE shows, and no CONT. An error while one waits for its RESUME
 ; is not trapped, so a handler that fails stops the program. The break
 ; key is no error, and stops the program with a TRAP too.
 ;
@@ -25,8 +26,9 @@
 ; V_RTOK is the statement that RESUME goes back to, and V_RLINE its
 ; line, while an error waits for its RESUME; else V_RTOK is 0. TRAP ends
 ; the wait too, so that a handler that goes on with GOTO and a TRAP
-; traps the next error again. drop_run, which RUN, CLR, NEW, an edit,
-; and an error that is not trapped call, ends the TRAP and the wait.
+; traps the next error again. drop_run, which RUN, CLR, NEW, and an
+; edit call, and drop_state, which an error that is not trapped calls,
+; end the TRAP and the wait.
 ;
 ; A failure of the card, the files, or the network is an error too
 ; (issue #158): io_fail keeps its number in DS and its text in DS$, as
@@ -83,6 +85,23 @@ trap
                 CALL    find_line
         ?!Z     RET                     ; no such line
                 MOVE    R10, R1         ; the TRAP's line
+                CALL    tr_level        ; the statement's frames gone
+                MOVE    @V_RTOK, @V_STMT
+                MOVE    @V_RLINE, R9
+                CALL    files_end       ; what the statement left open
+                MOVE    SP, STACK
+                MOVE    @V_SSP, @V_SSB
+                MOVE    @V_CUR, R10
+                ADD     R8, R10, 2
+                JMP     run
+
+; tr_level: for an error, the statement that ran, at the program's own
+; level: in a FN over lines, that which called the outermost FN, whose
+; FN frame has it, with V_STMT, V_SFP, V_SSB, and V_SBASE again; R9 its
+; line. And the frames that the statement made gone, unwound to V_SFP,
+; so that those before it stay: for the handler of a TRAP, and for
+; WHERE after an error that no TRAP took (basic_dbg.nasm). Uses R1-R7.
+tr_level
                 MOVE    R9, @V_CUR      ; the line of the statement
                 CMP     @V_SBASE, STACK
         ?Z      JMP     tr_unwind
@@ -101,7 +120,7 @@ trap
                 JMP     :-
 :
                 TST     R5
-        ?Z      RET                     ; none, which cannot be
+        ?Z      JMP     tr_unwind       ; none, which cannot be
                 MOVE    R9, @2[R5]      ; the call's line,
                 MOVE    @V_SSB, @3[R5]  ; its strings,
                 MOVE    @V_STMT, @6[R5]  ; its statement,
@@ -111,15 +130,8 @@ trap
 tr_unwind
                 MOVE    R1, @V_SFP
                 CMP     @V_FP, R1
-        ?C      CALL    unwind          ; the statement's frames
-                MOVE    @V_RTOK, @V_STMT
-                MOVE    @V_RLINE, R9
-                CALL    files_end       ; what the statement left open
-                MOVE    SP, STACK
-                MOVE    @V_SSP, @V_SSB
-                MOVE    @V_CUR, R10
-                ADD     R8, R10, 2
-                JMP     run
+        ?C      JMP     unwind          ; the statement's frames, which returns
+                RET
 
 ; TRAP N: an error while the program runs goes on at line N; TRAP alone:
 ; none does. Either ends the wait of an error for its RESUME.

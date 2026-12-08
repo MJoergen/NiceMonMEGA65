@@ -1237,7 +1237,9 @@ and the line at a stop, is written in V3.2.1, in
 the rest the keyword's and the help's text, and the hooks in the other
 files (measured 2026-12-08), where the issue guessed 150. Stage 2,
 `VARS`, is 158 words more, 137 of the file's and 21 of the keyword's
-and the help's text, where the issue guessed 150 to 250.
+and the help's text, where the issue guessed 150 to 250. Stage 3,
+`WHERE` and the frames kept after an error, is 129 words more, where
+150 to 200 were guessed.
 `basic/README.md`, "Finding mistakes", has the language. The issue
 decided:
 
@@ -1293,6 +1295,34 @@ over an entry whose high word is `0xFFFFFFFF` or that has `FUNC`. The
 name is `LIST`'s `lt_var`, a number `PRINT`'s `put_num`, and the
 sizes are the first two words of the array's data. It calls
 `poll_tick` before each row, as `LIST` does, so CTRL-C stops it.
+
+Stage 3 settled these (decided on 2026-12-08):
+
+- **After an error that no `TRAP` takes, the frames stay as a
+  `TRAP`'s handler would have them**: those that the failing statement
+  had made go, unwound as `RETURN` unwinds them, and in a function
+  over lines those of the statement that called the outermost
+  function, as `STEP` and `TRACE` pass over such a function. The
+  frames that stay are live, as after `STOP`, so a typed `RETURN` or
+  `NEXT` goes on with them, while `CONT` stays `Can't continue`. An
+  error typed in direct mode keeps them too. `RUN`, `CLR`, `NEW`, and
+  an edit drop them, as before.
+- **`WHERE` shows a row for each frame, the last first**: `GOSUB from
+  30`, `ON FRAME from 30` for the handler, `PROC from 10`, and `FN
+  from 50`, with the line of the call, and `FOR I in 20` and `DO in
+  40`, with the line of the `FOR` and the `DO`. A frame made in direct
+  mode has no line, and an L frame, of `LOCAL` or of a call's
+  parameters, no row. With `LISTO`'s bit 1, the names and the line
+  numbers have `LIST`'s colors.
+
+`trap`'s unwind is the routine `tr_level` (`basic_trap.nasm`), which
+`err` calls too when no `TRAP` took the error, and then `drop_state`,
+the part of `drop_run` that keeps `V_FP`. `main` sets `V_SFP` to
+`V_FP`, so that an error before any statement runs, of the tokenizer,
+unwinds none, as the break key comes before `run` sets `V_SFP`.
+`WHERE` walks the frames from `V_FP` up to `himem`, by the size in
+each frame's first word, with a table of the kinds it shows: the
+letter, the text, and the word of the frame with the line.
 
 The hook costs a program without the debugger no step. `run` calls
 `poll` every `POLL_EVERY` statements, 64, and `poll` tested `V_SON`
@@ -1549,9 +1579,10 @@ returns from ([Structure](#structure)).
 An error leaves the evaluator from any depth. One routine does it:
 it clears the FPU's stack and its flags, and goes back to the main
 loop, which sets SP again. With no `TRAP`, the loop prints the
-message, in full text, and the line, drops the frames, and prints
-`READY.`. With one, the frames
-stay, for `RESUME`.
+message, in full text, and the line, and prints `READY.`, with the
+frames that the statement had made dropped, as a `TRAP` drops them,
+and the rest kept for `WHERE` ([The debugger](#the-debugger)). With
+one, the same frames stay, for `RESUME`.
 
 Stage 9 (#120) is written, in `basic/basic_trap.nasm` (decided on
 2026-11-21), with the names of BASIC 65:
@@ -2048,7 +2079,7 @@ Each has an issue, under #54.
     is written in V3.1, as [Sound](#sound) has it; and the data
     files, #180, whose first version is written in V3.1, as
     [Data files](#data-files) has it; and the debugger, #200, whose
-    stages 1 and 2 are written in V3.2.1, as [The debugger](#the-debugger)
+    stages 1 to 3 are written in V3.2.1, as [The debugger](#the-debugger)
     has it.
 
 ## What the stages need of the monitor
@@ -2235,7 +2266,8 @@ free (measured 2026-12-03).
 free (measured 2026-12-03).
 The debugger's stage 1, #200, is 220 words more, where 150 were
 guessed, and leaves 3676 free, and its stage 2, `VARS`, 158 more, and
-leaves 3479 free (measured 2026-12-08).
+leaves 3479 free, and its stage 3, `WHERE`, 129 more, and leaves 3350
+free (measured 2026-12-08).
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

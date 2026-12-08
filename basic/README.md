@@ -386,14 +386,15 @@ was.
 
 `TRACE ON` prints the number of each line as the program comes to it,
 in brackets, `[20]`, among the program's own output. `STEP` runs a
-stopped program one statement at a time, and `VARS` lists its
-variables.
+stopped program one statement at a time, `VARS` lists its
+variables, and `WHERE` the subroutines and loops it is in.
 
 | Statement | What it does |
 |---|---|
 | `TRACE ON`, `TRACE OFF` | Prints `[N]` as the first statement of line `N` runs, or stops doing so. It may be in the program, around the lines to watch. `RUN` and `NEW` keep it. |
 | `STEP` | After a stop that `CONT` goes on after, runs one statement and stops again before the next. It is typed alone, or last on a line. Where `CONT` cannot go on, it is `Can't continue`. In a program it is a `Syntax error`. |
 | `VARS` | Lists the variables that have a value, one a row, as `LET` writes them, and the arrays that `DIM` made, as `DIM` writes them. It may be in the program too. CTRL-C stops it. |
+| `WHERE` | Lists the `GOSUB`s, `PROC`s, functions over lines, `FOR` loops, and `DO` loops that the program is in, the last first, one a row. It may be in the program too. CTRL-C stops it. |
 
 Each stop that `CONT` goes on after, `STOP`, CTRL-C, and `STEP`'s,
 shows the line where it stopped as `LIST` shows it. On the screen, the
@@ -434,7 +435,32 @@ and the strings have those of `LIST`:
     B(10, 5)
     C$(20)
 
-`TRACE` and `VARS` are keywords, so they are no names of variables.
+`WHERE` shows a `GOSUB`, a `PROC`, and a function over lines with the
+line that called it, and a `FOR` loop, with its variable, and a `DO`
+loop with the line where it starts. The handler of `ON FRAME GOSUB`
+shows as `ON FRAME`, and one started by a line typed has no line.
+Here a function over lines fails in line 310, called in line 210 of a
+`PROC`, which a `DO` loop calls, in a subroutine that a `FOR` loop
+calls:
+
+    RUN
+    Division by zero in 310
+    READY.
+    WHERE
+    PROC from 100
+    DO in 100
+    GOSUB from 10
+    FOR I in 10
+
+After an error, `WHERE` still shows where the program was, until the
+next `RUN`, `CLR`, `NEW`, or edit. What the failing statement itself
+had started is gone, as for a `TRAP`'s handler, and so is a function
+over lines that failed: `WHERE` shows the statement that called it.
+`CONT` cannot go on after an error, but a typed `RETURN` or `NEXT`
+goes on with what `WHERE` shows, as after `STOP`.
+
+`TRACE`, `VARS`, and `WHERE` are keywords, so they are no names of
+variables.
 
 A program that has `TRACE` on, or that runs after `STEP`, polls the
 keyboard at each statement. So the keys typed while it runs go into the
@@ -1603,7 +1629,7 @@ the default. It runs these steps in order:
 | `basic` | The ROM alone, with no card and no IP address | The scanner of a statement: keywords glued to a letter or a digit, which are names, the HELP lines of each statement's Syntax error, numbers at the limits of a signed word, `0x` without digits, which is no number, a name in a number's place, strings without a closing quote, too few or too many arguments, and four statements that fail with no card or no IP address, whose tokens `trap` dumps. |
 | `expr` | The ROM alone | The numbers: the operators and their order, the word operators, the comparisons, the functions, the constants, `PRINT`'s format and its items, the variables, `LET`, the colons, the errors, the depth of an expression, `PEEK` and `POKE`, a statement with expressions, a `LOAD` that writes no word, a broken table of variables, and `Out of memory`. |
 | `funcs` | The ROM alone | The functions: their values, in either case, `PI`, the order of `^` and the signs, `RND`'s range and its numbers again after a negative argument, names that start with a function's, `LIST` of each function and of the keywords after them, and the errors of an argument a function does not take, `LOG(0)`, an overflow, and a function without its parentheses. |
-| `prog` | The ROM alone, with `test/prog.bas` typed | The lines: their entry, edits, and deletion, the numbers at the limits, `LIST` and its blanks, `RUN`, `NEW`, the variables an edit keeps, the tokens in memory, `FOR` with steps, nested, and once, `GOSUB` in loops, `IF` with `ELSE`, nested, `STOP`, `END`, `CONT`, and the errors in a program, with its line's number. |
+| `prog` | The ROM alone, with `test/prog.bas` typed | The lines: their entry, edits, and deletion, the numbers at the limits, `LIST` and its blanks, `RUN`, `NEW`, the variables an edit keeps, the tokens in memory, `FOR` with steps, nested, and once, `GOSUB` in loops, `IF` with `ELSE`, nested, `STOP`, `END`, `CONT`, and the errors in a program, with its line's number, and a typed `NEXT` after one, which ends the `FOR` loop the error kept. |
 | `edit` | The ROM alone | The screen editor: a character that `POKE` left on the row of the next line, after `READY.`, `INPUT`'s prompt, and `AUTO`'s number, which is no part of the line; `READY.` after a program whose output filled a row, which is a line of its own; a listed line changed and entered again, a line that grows into the row below, `INPUT`'s answer after its prompt, DEL in the middle and at the prompt, a line of two rows entered from three lines below, CTRL-C, and the cursor key down at the last line, which does nothing. The screen at the end is compared too. |
 | `long` | The ROM alone | The editor's limit: a listed line of 254 characters, right-aligned in 255 columns, changed at its last character and entered again, and one of 255, which is `Line too long` and stays as it was. |
 | `move` | The ROM alone | The cursor keys as vim's: CRSR← at a line's start and after `INPUT`'s prompt, CRSR→ at the end of a line's text, CRSR↑ and CRSR↓ over a line of three rows and a short line with the column kept, CRSR↑ from a line's second row, and CRSR↓ at the screen's last line. |
@@ -1616,7 +1642,7 @@ the default. It runs these steps in order:
 | `proc` | The ROM alone, with `test/proc.bas` typed | `PROC` with parameters of numbers and strings and `LOCAL`s, the program's variables of their names kept; `FN` over lines calling itself, with `LOCAL`s and a `FOR` loop, and one on one line with `IF` and `ELSE`; `FN`s in expressions with numbers and strings pending; a `PROC` calling itself, `ENDPROC` in an `IF`, and a `GOSUB` in a `PROC`; strings that frames keep over sweeps of a small heap; the errors of `ENDPROC`, `=`, and `LOCAL`, of the calls, and of a `FN` with no `=`, after which `CONT` cannot go on; `ENDPROC` and `=` in a subroutine; and a `FN` 30 and 31 deep. |
 | `str` | The ROM, with `--step-time` and `test/str.bas` typed | The strings: variables, `+`, each function and the edges of its arguments, the comparisons, alone and in `IF`, the errors, arrays of strings, `IP` with a string expression, `TIME$`, `GET`, `READ`, `DATA`, and `RESTORE`, with a quoted comma and empty items, `LIST` of their tokens, `INPUT` of strings, and a program that fills a small heap until it is swept, again and again. |
 | `mach` | The ROM, with `--step-time` and `test/mach.bas` typed | `TI`; `FOREGROUND` and `BACKGROUND` by number and by red, green, and blue, read back from the screen's words; `CURSOR` to a place, its limits, `ON`, `OFF`, and the styles; `RCURSOR`; their errors and `LIST`; `KEY`, its errors, and the signature of the keys; and `SLEEP`, timed with `TI`, broken by CTRL-C and gone on with `CONT`. |
-| `dbg` | The ROM, with `--step-time` and `test/dbg.bas` typed | `TRACE ON` over `FOR`, `GOSUB`, and `STOP`, and `CONT`; `STEP` after a `STOP`, into a `GOSUB`, up to an error and `Can't continue`, and after a line typed before it; `TRACE` and `STEP`'s errors; `TRACE` with `STEP`; the reversed statement on the screen, read with `PEEK`, in `LIST`'s colors and with `LISTO 1`; `STEP` into a `PROC` and a `TRAP`'s handler, and over a function over lines; `STOP` in a function over lines, with no line shown; the break key and `STEP`; and `ON FRAME`'s handler between the steps; `VARS` with no variables, in a program, and after a stop, with each kind, a never-assigned name and a function's parameter left out, and a long string cut, its colors with `LISTO 3` and `LISTO 1`, `VARS 1`'s `Syntax error`, and `VARS` after `CLR`. |
+| `dbg` | The ROM, with `--step-time` and `test/dbg.bas` typed | `TRACE ON` over `FOR`, `GOSUB`, and `STOP`, and `CONT`; `STEP` after a `STOP`, into a `GOSUB`, up to an error and `Can't continue`, and after a line typed before it; `TRACE` and `STEP`'s errors; `TRACE` with `STEP`; the reversed statement on the screen, read with `PEEK`, in `LIST`'s colors and with `LISTO 1`; `STEP` into a `PROC` and a `TRAP`'s handler, and over a function over lines; `STOP` in a function over lines, with no line shown; the break key and `STEP`; and `ON FRAME`'s handler between the steps; `VARS` with no variables, in a program, and after a stop, with each kind, a never-assigned name and a function's parameter left out, and a long string cut, its colors with `LISTO 3` and `LISTO 1`, `VARS 1`'s `Syntax error`, and `VARS` after `CLR`; `WHERE` with no frames, in a program, in a function over lines, after an error there, with the variables of the `PROC` it shows, `RETURN` and `CONT` after it, after a typed error, with a typed `FOR`, `WHERE 1`'s `Syntax error`, after `CLR` and an edit, in a `TRAP`'s handler, and in `ON FRAME`'s handler. |
 | `frame` | The ROM, with `--step-time` and `test/frame.bas` typed | `FRAME`; `ON FRAME GOSUB`'s handler, counted per frame, `ON FRAME OFF`, in `SLEEP`, past a program's `GOSUB`, slower than a frame, and after `STOP` and `CONT`; an error in it, with `TRAP` and without; its errors. |
 | `usr` | The ROM, with the routines of `test/usr.nasm` at `0x18000` and `test/usr.bas` typed | `USR` with two, one, and no words, rounded toward zero; a routine on all 16 values of the FPU's stack in an expression whose numbers wait, with a `USR` in its argument; -1 and the least word; a routine that breaks the rules of ABI.md, after which the expression, `PRINT`, and a `FOR` loop go on; the cursor that `CURSOR OFF` hid stays hidden; `No program`, a number that is no word, five numbers, a string, and no parentheses; 100 calls in a program, which print nothing, `USR` in a `DEF FN`, and `No program` trapped as 114. |
 | `trap` | The ROM alone, with `test/trap.bas` typed | `ER`, `EL`, and `ERR$` before any error; each error that a program can come to, trapped once, with its number, its line, and its message, and `RESUME NEXT` after it: after `THEN`, a block `IF`, and a `DO`, in a `FOR` loop, which goes on, in a subroutine, whose `GOSUB` to no line is dropped, in a `FN` over lines, after which its caller goes on with its parameter set again, and in a `PROC`; `RESUME` after a fix, `RESUME N`, `ERR$` of 0 to 113, an error in the handler, `TRAP` alone, `RENUMBER` and `LIST` of the lines; `DS` and `DS$` before any failure, the failures with no card and no IP address, of a server and an offset that are not, and of a slot that is not, trapped, with the dump of the program's tokens, with the 0 after each string, which `BSAVE` leaves as they were, a failure with no `TRAP`, and `LOAD` and `RUN` of a program's text with no card, trapped; the `Bad subscript` of `INPUT`'s element, trapped, and a `RESUME` to no line in the handler, which stops the program; a handler that goes on with `GOTO` and a `TRAP`, and CTRL-C, which a `TRAP` does not take. |
@@ -1681,8 +1707,8 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 3120 | 2261 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1645 | 39 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 3145 | 2281 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1648 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1962 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1353 | 296 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, and UDP | 1768 | 237 |
@@ -1692,14 +1718,14 @@ table, and `make romsize` writes it again.
 | `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1154 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 973 | 45 |
 | `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 652 | 8 |
-| `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 560 | 20 |
+| `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 562 | 20 |
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 2280 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 840 | 22 |
-| `basic_dbg.nasm` | The debugger: `TRACE`, `STEP`, the line shown at a stop, and `VARS` | 289 | 0 |
+| `basic_dbg.nasm` | The debugger: `TRACE`, `STEP`, the line shown at a stop, `VARS`, and `WHERE` | 388 | 14 |
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 194 | 5 |
 | `monlib.nasm` | The routines that programs join | 212 | 0 |
 | `mon.nasm` | The stubs of the entries | 48 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 19049 | 3148 |
+| In all | | 19178 | 3182 |
 <!-- /romsize basic -->

@@ -1463,7 +1463,10 @@ err
                 MOVE    R7, R1
                 CALL    hue_off         ; the user's color, after a listing's
                 CALL    trap            ; ER and EL, and the TRAP's line (basic_trap.nasm)
-                CALL    drop_run        ; no frames, and no CONT
+                PUSH    R7
+                CALL    tr_level        ; the frames as a TRAP's handler has them, for WHERE,
+                POP     R7
+                CALL    drop_state      ; and no CONT
                 CALL    snd_reset       ; and no note goes on sounding
                 MOVE    R1, R7
                 CALL    put_msg         ; with the line's number in a program

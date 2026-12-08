@@ -1,5 +1,6 @@
 ; BASIC's debugger (issue #200, doc/BASIC.md, "The debugger"): TRACE,
-; STEP, and the line shown at a stop (stage 1), and VARS (stage 2).
+; STEP, and the line shown at a stop (stage 1), VARS (stage 2), and
+; WHERE (stage 3).
 ;
 ; run polls the console every POLL_EVERY statements with poll, which
 ; goes to dbg_poll while V_DON is set. TRACE ON and STEP set it, and
@@ -281,3 +282,95 @@ vars_skip
                 ADD     R9, R9, R1
                 ADD     R9, R9, 3
                 JMP     vars_next
+
+; WHERE: the frames, the last first, one a row: GOSUB from N, ON FRAME
+; from N, PROC from N, and FN from N, N the line of the call, FOR V in N
+; and DO in N, N the line of the FOR and the DO, and no row for an L
+; frame. A frame made in direct mode has no line. After an error that no
+; TRAP took, the frames are those that a TRAP's handler would have
+; (tr_level, basic_trap.nasm), until RUN, CLR, NEW, or an edit. In
+; LIST's colors with LISTO's bit 1, and the break key stops it, as it
+; stops LIST. Uses R1-R12.
+st_where
+                CALL    stmt_end
+                CALL    hue_on
+                MOVE    R9, @V_FP
+wh_next
+                CALL    himem
+                CMP     R9, R2
+        ?!C     JMP     hue_off         ; which returns to run_next
+                MOVE    R10, @R9        ; the frame's first word
+                SHR     R11, R10, 24    ; its letter
+                CLR     R12             ; the line, or 0
+                MOVE    R1, WH_KINDS
+:
+                MOVE[M] R2, @R1++
+        ?Z      JMP     wh_skip         ; an L frame
+                SHR     R3, R2, 24
+                CMP     R3, R11
+        ?!Z     JMP     :-
+                MOVE    R8, @V_TP       ; the break key goes on after WHERE
+                PUSH    R2
+                CALL    poll_tick
+                CLR     R1
+                CALL    hue
+                MOVE    R2, @SP
+                AND     R3, R2, 0xFF    ; the word of the line
+                ADD     R3, R3, R9
+                MOVE    R12, @R3
+                SHR     R1, R2, 8
+                AND     R1, R1, 0xFFFF  ; the kind's text
+                CMP     R11, 0x47       ; G
+        ?!Z     JMP     :+
+                AND[M]  R0, R10, FH_MARK
+        ?!Z     MOVE    R1, S_WONF      ; ON FRAME's handler
+:
+                CALL    puts_b
+                CMP     R11, 0x46       ; F
+        ?!Z     JMP     :+
+                CALL    put_blank
+                MOVE    R1, HUE_NAME
+                CALL    hue
+                MOVE    R6, @1[R9]      ; the variable's offset
+                CALL    lt_var
+:
+                POP     R2
+                TST     R12
+        ?Z      JMP     wh_eol          ; in direct mode
+                CLR     R1
+                CALL    hue
+                MOVE    R1, S_WFROM
+                CMP     R11, 0x46       ; F
+        ?!Z     CMP     R11, 0x44       ; D
+        ?Z      MOVE    R1, S_WIN
+                CALL    puts_b
+                MOVE    R1, HUE_LINE
+                CALL    hue
+                MOVE    R1, @1[R12]     ; the line's number
+                CALL    putdec
+wh_eol
+                CALL    _io_crlf
+wh_skip
+                SHR     R1, R10, 16
+                AND     R1, R1, 0xFF    ; the frame's words
+                ADD     R9, R9, R1
+                JMP     wh_next
+
+; The kinds of frame that WHERE shows: the letter in bits 31..24, the
+; text in bits 23..8, and the word of the line in bits 7..0
+WH_KINDS
+                .DAT    0x47000002+S_WGOSUB*0x100, 0x50000002+S_WPROC*0x100
+                .DAT    0x4E000002+S_WFN*0x100, 0x46000007+S_WFOR*0x100
+                .DAT    0x44000002+S_WDO*0x100, 0
+S_WGOSUB
+                .ASCII_B 'GOSUB'
+S_WONF          .ASCII_B 'ON FRAME'
+                .DAT    0
+S_WPROC         .ASCII_B 'PROC'
+                .DAT    0
+S_WFN           .ASCII_B 'FN'
+S_WFOR          .ASCII_B 'FOR'
+S_WDO           .ASCII_B 'DO'
+S_WFROM         .ASCII_B ' from '
+S_WIN           .ASCII_B ' in '
+                .DAT    0

@@ -67,7 +67,7 @@ ROM_PARTS = {
         "The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, "
         "`LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$`"
     ),
-    "basic_dbg.nasm": "The debugger: `TRACE`, `STEP`, the line shown at a stop, and `VARS`",
+    "basic_dbg.nasm": "The debugger: `TRACE`, `STEP`, the line shown at a stop, `VARS`, and `WHERE`",
     "monitor_sd.nasm": "The sector routines",
     "monitor_fat.nasm": "FAT32, the file entries, and TAB",
     "monitor_eth.nasm": "The network, and its entries",

@@ -263,14 +263,16 @@ mem_top
                 SUB     R2, R2, FRAMES
                 RET
 
-; drop_run: no frames, no CONT, no ON FRAME handler, no TRAP and no
-; error that waits for its RESUME, READ from the first DATA, and no
-; channel open (basic_file.nasm), and no endpoint of UDP (basic_net.nasm).
-; Uses R2.
+; drop_run: no frames, and drop_state. drop_state: no CONT, no ON FRAME
+; handler, no TRAP and no error that waits for its RESUME, READ from the
+; first DATA, no channel open (basic_file.nasm), and no endpoint of UDP
+; (basic_net.nasm), for an error, which keeps the frames for WHERE
+; (basic_dbg.nasm). Uses R2.
 drop_run
-                CALL    prog_drop
                 CALL    himem
                 MOVE    @V_FP, R2
+drop_state
+                CALL    prog_drop
                 CLR     @V_CONTL
                 CLR     @V_FLINE        ; no ON FRAME handler
                 CLR     @V_FIN

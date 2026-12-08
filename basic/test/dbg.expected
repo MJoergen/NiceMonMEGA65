@@ -268,6 +268,105 @@ VARS
 READY.
 NEW
 READY.
+WHERE
+READY.
+10 FOR I = 1 TO 3: GOSUB 100: NEXT
+20 END
+100 DO: PROCP(2): LOOP
+200 DEF PROCP(N)
+210 LOCAL A: A = 5: X = FNF(N)
+220 ENDPROC
+300 DEF FNF(N)
+310 IF N = 1 THEN WHERE: Q = 1 / 0
+320 = FNF(N - 1)
+RUN
+FN from 320
+FN from 210
+PROC from 100
+DO in 100
+GOSUB from 10
+FOR I in 10
+Division by zero in 310
+READY.
+WHERE
+PROC from 100
+DO in 100
+GOSUB from 10
+FOR I in 10
+READY.
+PRINT I; " "; N; " "; A
+1 2 5
+READY.
+RETURN
+RETURN without GOSUB
+READY.
+CONT
+Can't continue
+READY.
+X = 1 / 0
+Division by zero
+READY.
+WHERE
+PROC from 100
+DO in 100
+GOSUB from 10
+FOR I in 10
+READY.
+FOR J = 1 TO 2: WHERE: NEXT
+FOR J
+PROC from 100
+DO in 100
+GOSUB from 10
+FOR I in 10
+FOR J
+PROC from 100
+DO in 100
+GOSUB from 10
+FOR I in 10
+READY.
+WHERE 1
+Syntax error
+WHERE               list the GOSUBs, PROCs, FNs, FORs, and DOs that run, the last first
+READY.
+CLR
+READY.
+WHERE
+READY.
+RUN
+FN from 320
+FN from 210
+PROC from 100
+DO in 100
+GOSUB from 10
+FOR I in 10
+Division by zero in 310
+READY.
+5 TRAP 400
+WHERE
+READY.
+310 IF N = 1 THEN GOSUB 410
+400 PRINT "TRAPPED": WHERE: END
+410 Q = 1 / 0
+RUN
+TRAPPED
+PROC from 100
+DO in 100
+GOSUB from 10
+FOR I in 10
+READY.
+NEW
+READY.
+10 ON FRAME GOSUB 100: SLEEP 0.1: END
+100 STOP
+RUN
+Break in 100
+100 STOP
+READY.
+WHERE
+ON FRAME from 10
+READY.
+NEW
+READY.
 5 I = 0: J = 0
 10 I = I + 1: J = J + 1: GOTO 10
 RUN

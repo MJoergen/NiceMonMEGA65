@@ -104,7 +104,6 @@ RUN 85
 NEXT without FOR in 85
 READY.
 NEXT
-NEXT without FOR
 READY.
 RETURN
 RETURN without GOSUB
