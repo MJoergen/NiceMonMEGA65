@@ -558,7 +558,10 @@ MACH_TAIL = \003CONT\rNEW\r10 A = TI: SLEEP 0.25: B = TI: PRINT B - A >= 250000,
 # WHERE (stage 3): with no frames, in a program and in a FN over lines,
 # after an error there, with the PROC's variables, RETURN and CONT after
 # it, after a typed error, with a typed FOR, WHERE 1, after CLR and an
-# edit, in a TRAP's handler, and in ON FRAME's handler.
+# edit, in a TRAP's handler, and in ON FRAME's handler. BREAK (stage 4):
+# set, again, listed, and removed, Undefined line, a 9th, CONT and STEP
+# from its stop, in a PROC and in a FN over lines, with TRACE, after
+# RENUMBER and an edit, with no number, in a program, and after NEW.
 # Then DBG_TAIL: a loop that the break key of
 # DBG_TAIL breaks, STEP after it, and a program whose ON FRAME handler
 # runs between its steps unseen, short, as the keys typed after a

@@ -1239,7 +1239,9 @@ files (measured 2026-12-08), where the issue guessed 150. Stage 2,
 `VARS`, is 158 words more, 137 of the file's and 21 of the keyword's
 and the help's text, where the issue guessed 150 to 250. Stage 3,
 `WHERE` and the frames kept after an error, is 129 words more, where
-150 to 200 were guessed.
+150 to 200 were guessed, and stage 4, `BREAK`, 168 more, where 100 to
+150 were guessed. So the debugger is 675 words in all, where the issue
+guessed 650 to 900.
 `basic/README.md`, "Finding mistakes", has the language. The issue
 decided:
 
@@ -1323,6 +1325,32 @@ unwinds none, as the break key comes before `run` sets `V_SFP`.
 `WHERE` walks the frames from `V_FP` up to `himem`, by the size in
 each frame's first word, with a table of the kinds it shows: the
 letter, the text, and the word of the frame with the line.
+
+Stage 4 settled these (decided on 2026-12-08):
+
+- **8 breakpoints**, by the line's number, in the 9 free words at
+  `0xFFFFE837`–`E83F` with their count. A 9th is `Out of memory`, and
+  one at a line that has one already is no change.
+- **`BREAK N` of a line that is not there is `Undefined line`.** A line
+  deleted later keeps its breakpoint, which then never stops, until
+  `BREAK OFF` or `NEW`.
+- **`RENUMBER` changes the breakpoints with their lines**, as it
+  changes the numbers after `GOTO`.
+- **`BREAK` alone lists the numbers on a row**, in the order they were
+  set. `NEW` and `LOAD` of a program, through `new_prog`, clear them,
+  and `RUN` keeps them.
+
+A breakpoint turns the debugger on, as `TRACE` does, so `dbg_poll`
+runs before each statement. At a line's first statement it compares
+the line's number with the table, and stops there as `STOP` does,
+with `Break in N` and the line shown. `CONT`, and `STEP` through it,
+set `V_BSKIP` to the statement where they go on, so that its
+breakpoint does not stop again at once, and `dbg_poll` clears it at
+the next line's first statement, as `drop_state` does. `TRACE`'s `[N]`
+comes after that check, so a line where a breakpoint stops shows its
+`[N]` when `CONT` goes on. `RENUMBER`'s search of a line's new number
+is the routine `rn_new`, which the numbers after the jumps and the
+breakpoints share.
 
 The hook costs a program without the debugger no step. `run` calls
 `poll` every `POLL_EVERY` statements, 64, and `poll` tested `V_SON`
@@ -1423,7 +1451,8 @@ entries alone (#152). Its workspace is the program's RAM:
   `INPUT#`'s channel of #186 is at `0xFFFFE899`.
 - The debugger of #200 takes `0xFFFFE89A`–`E89F`: `V_DON`,
   `V_PEVERY`, `V_DBG`, `V_DSTEP`, and the mark of the line at a stop,
-  `V_MARK` and `V_LMARK`.
+  `V_MARK` and `V_LMARK`, and `0xFFFFE82D`, `V_BSKIP`, and
+  `0xFFFFE837`–`E83F`, the breakpoints, `V_NBRK` and `V_BRK`.
 - The monitor has the size of BASIC's RAM too, in SP at `mon_reset`
   and at `mon_exit`, and in `bin_line`'s end of a program's RAM. So
   `V2.3.1` puts the size in a word of the header of BASIC's image,
@@ -2079,7 +2108,7 @@ Each has an issue, under #54.
     is written in V3.1, as [Sound](#sound) has it; and the data
     files, #180, whose first version is written in V3.1, as
     [Data files](#data-files) has it; and the debugger, #200, whose
-    stages 1 to 3 are written in V3.2.1, as [The debugger](#the-debugger)
+    four stages are written in V3.2.1, as [The debugger](#the-debugger)
     has it.
 
 ## What the stages need of the monitor
@@ -2267,7 +2296,8 @@ free (measured 2026-12-03).
 The debugger's stage 1, #200, is 220 words more, where 150 were
 guessed, and leaves 3676 free, and its stage 2, `VARS`, 158 more, and
 leaves 3479 free, and its stage 3, `WHERE`, 129 more, and leaves 3350
-free (measured 2026-12-08).
+free, and its stage 4, `BREAK`, 168 more, and leaves 3182 free
+(measured 2026-12-08).
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

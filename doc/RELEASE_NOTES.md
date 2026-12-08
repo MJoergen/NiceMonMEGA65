@@ -39,7 +39,7 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   that folder, where it served `examples/build`. The release's
   `examples-TAG.zip` has those files alone, and no longer the files
   of the C build's steps, such as the `.wasm` and the `.nasm` files.
-- `TRACE`, `VARS`, and `WHERE` are new keywords of BASIC
+- `TRACE`, `BREAK`, `VARS`, and `WHERE` are new keywords of BASIC
   ([#200](https://github.com/MJoergen/NiceMonMEGA65/issues/200)), so a
   saved program with a variable of one of those names gets a
   `Syntax error`.
@@ -58,7 +58,8 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   `TRACE ON` prints `[20]` as line 20 starts to run, and `TRACE OFF`
   stops it. `STEP`, after `STOP`, CTRL-C, or another `STEP`, runs one
   statement and stops again. Each such stop shows its line, with the
-  statement that runs next in reversed colors on the screen. `VARS`
+  statement that runs next in reversed colors on the screen. `BREAK
+  N` stops the program before line `N`, up to 8 lines. `VARS`
   lists the variables with their values, and the arrays with their
   sizes, and `WHERE` the `GOSUB`s, `PROC`s, functions, and loops that
   the program is in, also after an error.

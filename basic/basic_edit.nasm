@@ -1085,17 +1085,7 @@ rn_tok
                 CMP     R2, K_LINE
         ?!Z     JMP     rn_skip
                 AND     R3, @R8, 0xFFFFFF  ; the line jumped to,
-                MOVE    R1, PROGRAM     ; its new number from its place
-                MOVE    R4, R10
-:
-                CMP     R1, @V_PEND
-        ?!C     JMP     rn_skip         ; no such line: kept
-                CMP     @1[R1], R3
-        ?Z      JMP     :+
-                ADD     R4, R4, R11
-                ADD     R1, R1, @R1
-                JMP     :-
-:
+                CALL    rn_new          ; its new number from its place
                 OR      @R8, R4, K_LINE*K
 rn_skip
                 CALL    tok_skip
@@ -1104,7 +1094,8 @@ rn_next
                 ADD     R7, R7, @R7
                 JMP     rn_line
 rn_nums
-                MOVE    R1, PROGRAM     ; then those of the lines
+                CALL    brk_renum       ; then the breakpoints' (basic_dbg.nasm),
+                MOVE    R1, PROGRAM     ; and those of the lines
                 MOVE    R4, R10
 :
                 CMP     R1, @V_PEND
@@ -1116,6 +1107,24 @@ rn_nums
 :
                 CALL    clear_cache
                 JMP     main
+
+; rn_new: for RENUMBER from R10 by R11, R4 the new number of the line
+; R3, from its place, or R3 when there is no such line, which is kept.
+; Uses R1.
+rn_new
+                MOVE    R1, PROGRAM
+                MOVE    R4, R10
+:
+                CMP     R1, @V_PEND
+        ?!C     JMP     :+
+                CMP     @1[R1], R3
+        ?Z      RET
+                ADD     R4, R4, R11
+                ADD     R1, R1, @R1
+                JMP     :-
+:
+                MOVE    R4, R3
+                RET
 
 ; AUTO [N] [, S]: main_line types the number of each line, N first, then
 ; the number of the line stored last plus S. A line of a number alone, or

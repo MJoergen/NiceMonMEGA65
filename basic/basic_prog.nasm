@@ -273,6 +273,7 @@ drop_run
                 MOVE    @V_FP, R2
 drop_state
                 CALL    prog_drop
+                CLR     @V_BSKIP        ; no breakpoint passed over (basic_dbg.nasm)
                 CLR     @V_CONTL
                 CLR     @V_FLINE        ; no ON FRAME handler
                 CLR     @V_FIN
@@ -282,8 +283,10 @@ drop_state
                 CLR     @V_DTOK
                 RET
 
-; new_prog: no program, no variables, no arrays, and no strings. Uses R2.
+; new_prog: no program, no variables, no arrays, no strings, and no
+; breakpoints (basic_dbg.nasm), which dbg_poll then finds off. Uses R2.
 new_prog
+                CLR     @V_NBRK
                 MOVE    @V_PEND, PROGRAM
                 MOVE    @V_VEND, PROGRAM
                 MOVE    @V_AEND, PROGRAM
@@ -692,6 +695,7 @@ st_cont
         ?Z      JMP     err_cont
                 MOVE    @V_CUR, R1
                 MOVE    @V_TP, @V_CONT
+                MOVE    @V_BSKIP, @V_CONT  ; no breakpoint's stop there (basic_dbg.nasm)
                 CLR     @V_CONTL        ; until the next STOP or END
                 RET
 

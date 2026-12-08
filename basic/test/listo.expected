@@ -214,6 +214,8 @@ STEP                after a stop, run one statement, and stop again
 TRACE ON | OFF      print [N], the number of each line, as the program comes to it
 VARS                list the variables with their values, and the arrays with their sizes
 WHERE               list the GOSUBs, PROCs, FNs, FORs, and DOs that run, the last first
+BREAK [N]           stop before line N, as STOP does; BREAK alone lists them
+BREAK OFF [N]       no breakpoint at line N, or none at all
 REM TEXT            a remark, the rest of the line
 INPUT ["P";] V, ...  the items of a line typed into V, ..., after the prompt P
 GET V               V the code of the next key typed, 0 when none; V$ the key

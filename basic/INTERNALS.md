@@ -109,11 +109,13 @@ used.
 | `0xFFFFE81E`–`E81F` | — | | |
 | `0xFFFFE820`–`E82C` | `V_BI` | `basic` | The clock: BASIC's block of `common.nasm`'s conversions, 13 words (`CLK_WORDS`): the fields of a date and a time to set, and a 7th word |
 | `0xFFFFE826`–`E82C` | `V_BF` | `basic` | In `V_BI`, from its 7th word: the fields of the clock's time, and its days since 1970 |
-| `0xFFFFE82D`–`E82F` | — | | |
+| `0xFFFFE82D` | `V_BSKIP` | `basic_dbg` | The statement that `CONT` or `STEP` went on at, where no breakpoint stops |
+| `0xFFFFE82E`–`E82F` | — | | |
 | `0xFFFFE830`–`E832` | `V_UF` | `basic` | `DIS`: the fields dest, s0, and s1 |
 | `0xFFFFE833`–`E835` | `V_UC` | `basic` | `DIS`: their constant words |
 | `0xFFFFE836` | `V_UNOPS` | `basic` | `DIS`: the operands of the mnemonic |
-| `0xFFFFE837`–`E83F` | — | | |
+| `0xFFFFE837` | `V_NBRK` | `basic_dbg` | The breakpoints of `BREAK`: their count |
+| `0xFFFFE838`–`E83F` | `V_BRK` | `basic_dbg` | Their lines' numbers, in the order set, 8 words (`BRK_MAX`) |
 | `0xFFFFE840` | `V_ECOL` | `basic` | The screen editor: the color of the characters typed |
 | `0xFFFFE841` | `V_ESR` | `basic` | The row where the line's first key came, less the rows scrolled since |
 | `0xFFFFE842` | `V_ESC` | `basic` | The column where the line's first key came |

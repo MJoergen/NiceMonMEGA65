@@ -44,7 +44,7 @@ sys.path.insert(0, os.path.join(REPO, "tools"))
 import basic_rom  # noqa: E402
 
 ASM = os.path.join(REPO, "nice_cpu", "assembler", "niceasm.py")
-STEPS = 60_000_000
+STEPS = 120_000_000
 Image = dict[int, int]
 Break = Callable[[list[str]], list[str]]
 

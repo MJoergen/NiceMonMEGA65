@@ -1,6 +1,6 @@
 ; BASIC's debugger (issue #200, doc/BASIC.md, "The debugger"): TRACE,
-; STEP, and the line shown at a stop (stage 1), VARS (stage 2), and
-; WHERE (stage 3).
+; STEP, and the line shown at a stop (stage 1), VARS (stage 2), WHERE
+; (stage 3), and BREAK (stage 4).
 ;
 ; run polls the console every POLL_EVERY statements with poll, which
 ; goes to dbg_poll while V_DON is set. TRACE ON and STEP set it, and
@@ -19,8 +19,16 @@
 ; statement counts down: the first runs, and the program stops before
 ; the second, as the break key stops it, with CONT and STEP to go on.
 ;
-; Each stop that CONT goes on after, STEP's, STOP's, and the break
-; key's, shows the line as LIST shows it, with the statement that runs
+; BREAK N sets a breakpoint at line N, one of BRK_MAX in V_BRK, by the
+; line's number, which RENUMBER changes with it. While there is one, the
+; debugger is on, and dbg_poll compares the number of each line whose
+; first statement comes with them, and stops there as STOP stops, with
+; Break in N. CONT and STEP set V_BSKIP to the statement they go on at,
+; so that the breakpoint there does not stop again at once; dbg_poll
+; clears it at the next line's first statement.
+;
+; Each stop that CONT goes on after, STEP's, STOP's, a breakpoint's, and
+; the break key's, shows the line as LIST shows it, with the statement that runs
 ; next, from V_CONT up to its colon or ELSE, in reversed colors on the
 ; screen (list_mark, hue). The console shows the plain line.
 
@@ -30,19 +38,25 @@ V_DBG           .EQU    0xFFFFE89C      ; the debugger's bits: DBG_TRACE
 V_DSTEP         .EQU    0xFFFFE89D      ; the statements until STEP stops, or 0
 V_MARK          .EQU    0xFFFFE89E      ; for the line shown at a stop: the statement that runs next, or 0,
 V_LMARK         .EQU    0xFFFFE89F      ; and not 0 while LIST writes it
+V_BSKIP         .EQU    0xFFFFE82D      ; the statement that CONT or STEP went on at
+V_NBRK          .EQU    0xFFFFE837      ; the breakpoints: their count,
+V_BRK           .EQU    0xFFFFE838      ; and their lines' numbers, BRK_MAX words, to 0xFFFFE83F
+BRK_MAX         .EQU    8
 DBG_TRACE       .EQU    1               ; TRACE ON
 
 ; dbg_init: the debugger off, for the cold start. Uses R1.
 dbg_init
+                CLR     @V_NBRK
                 CLR     @V_DBG
                 CLR     @V_DSTEP
                 CLR     @V_MARK
                 CLR     @V_LMARK
 ; dbg_set: V_DON and V_PEVERY for the debugger's state: dbg_poll at
-; each statement while TRACE is on or STEP counts, else poll_key every
-; POLL_EVERY statements. Uses R1.
+; each statement while TRACE is on, STEP counts, or a breakpoint is
+; set, else poll_key every POLL_EVERY statements. Uses R1.
 dbg_set
-                OR[M]   R1, @V_DBG, @V_DSTEP
+                OR      R1, @V_DBG, @V_DSTEP
+                OR[M]   R1, R1, @V_NBRK
                 MOVE    @V_DON, R1
         ?Z      JMP     :+
                 MOVE    @V_PEVERY, 1
@@ -54,12 +68,14 @@ dbg_set
 
 ; dbg_poll: poll_key, and then, before the statement at R8 of a
 ; program's line, but in ON FRAME's handler and in a FN over lines:
-; STEP's stop when its count ends, and else TRACE's [N] when it is the
-; line's first statement, so that [N] comes when the statement runs,
-; after STEP or CONT at a stop too. Uses R1-R6.
+; STEP's stop when its count ends, and else, when it is the line's
+; first statement, a breakpoint's stop, or TRACE's [N], so that [N]
+; comes when the statement runs, after STEP or CONT at a stop too.
+; Uses R1-R6.
 dbg_poll
                 CALL    poll_key        ; the break key, and V_POLL 1
-                OR[M]   R0, @V_DBG, @V_DSTEP
+                OR      R1, @V_DBG, @V_DSTEP
+                OR[M]   R0, R1, @V_NBRK
         ?Z      JMP     dbg_set         ; off since: poll_key alone from now on
                 TST     @V_FIN
         ?!Z     RET                     ; ON FRAME's handler, unseen
@@ -72,12 +88,32 @@ dbg_poll
                 SUB[M]  @V_DSTEP, R2, 1
         ?Z      JMP     dbg_stop        ; else the statement that STEP runs
 :
+                ADD     R2, R1, 2
+                CMP     R2, R8
+        ?!Z     RET                     ; not the line's first statement
+                MOVE    R3, @V_BSKIP
+                CLR     @V_BSKIP
+                CMP     R3, R8
+        ?Z      JMP     dbg_tron        ; CONT or STEP went on here
+                MOVE    R4, @1[R1]      ; the line's number
+                MOVE    R5, V_BRK
+                MOVE    R6, @V_NBRK
+:
+                SUB[M]  R6, R6, 1
+        ?N      JMP     dbg_tron
+                CMP     @R5++, R4
+        ?!Z     JMP     :-
+                MOVE    @V_CONT, R8     ; a breakpoint: Break in N
+                MOVE    @V_CONTL, @V_CUR
+                MOVE    R1, S_BREAK
+                CALL    put_msg
+                CALL    dbg_show
+                JMP     main
+dbg_tron
                 AND[M]  R0, @V_DBG, DBG_TRACE
-        ?Z      RET
-                ADD     R1, R1, 2
-                CMP     R1, R8
-        ?Z      JMP     dbg_trace       ; the line's first statement
+        ?!Z     JMP     dbg_trace
                 RET
+
 ; dbg_stop: STEP's stop, before the statement at R8
 dbg_stop
                 MOVE    @V_CONT, R8
@@ -374,3 +410,90 @@ S_WDO           .ASCII_B 'DO'
 S_WFROM         .ASCII_B ' from '
 S_WIN           .ASCII_B ' in '
                 .DAT    0
+
+; BREAK N: a breakpoint at line N, where the program stops as STOP
+; stops it, before the line's first statement, and CONT and STEP go on;
+; Undefined line when there is no line N, and Out of memory past
+; BRK_MAX; BREAK OFF N: none at line N; BREAK OFF: none at all; BREAK:
+; the lines that have one on a row, in the order they were set. Uses
+; R1-R12.
+st_break
+                CMP     @R8, T_OFF
+        ?Z      JMP     brk_off
+                CALL    at_end
+        ?Z      JMP     brk_list
+                CALL    eval_word
+                MOVE    R10, R1
+                CALL    stmt_end
+                MOVE    R3, R10
+                CALL    find_line
+        ?!Z     JMP     err_line
+                CALL    brk_find
+        ?!Z     RET                     ; set already
+                CMP     @V_NBRK, BRK_MAX
+        ?!C     JMP     err_memory
+                ADD     R1, @V_NBRK, V_BRK
+                MOVE    @R1, R10
+                ADD     @V_NBRK, @V_NBRK, 1
+                JMP     dbg_set         ; which returns to run_next
+brk_off
+                MOVE    R8++, R8
+                CALL    at_end
+        ?!Z     JMP     :+
+                CALL    stmt_end
+                CLR     @V_NBRK         ; none at all
+                JMP     dbg_set
+:
+                CALL    eval_word
+                MOVE    R10, R1
+                CALL    stmt_end
+                CALL    brk_find
+        ?Z      RET                     ; none at line N
+                SUB     @V_NBRK, @V_NBRK, 1
+:
+                CMP     R1, V_BRK+BRK_MAX-1
+        ?!C     JMP     dbg_set         ; the rest moved down
+                MOVE    @R1, @1[R1]
+                ADD     R1, R1, 1
+                JMP     :-
+brk_list
+                CALL    stmt_end
+                MOVE    R9, V_BRK
+                MOVE[M] R10, @V_NBRK
+        ?Z      RET
+:
+                MOVE    R1, @R9++
+                CALL    putdec
+                SUB[M]  R10, R10, 1
+        ?Z      JMP     _io_crlf        ; which returns to run_next
+                CALL    put_blank
+                JMP     :-
+
+; brk_find: R1 the breakpoint of line R10 in V_BRK, and not Z; or Z when
+; there is none. Uses R1 and R2.
+brk_find
+                MOVE    R1, V_BRK
+                ADD     R2, @V_NBRK, V_BRK
+:
+                CMP     R1, R2
+        ?Z      RET
+                CMP     @R1, R10
+        ?Z      JMP     :+
+                ADD     R1, R1, 1
+                JMP     :-
+:
+                CMP     R0, 1           ; not Z
+                RET
+
+; brk_renum: for RENUMBER, each breakpoint's line its new number, with
+; rn_new (basic_edit.nasm), before the lines get theirs. Uses R1-R6.
+brk_renum
+                MOVE    R5, V_BRK
+                MOVE    R6, @V_NBRK
+:
+                SUB[M]  R6, R6, 1
+        ?N      RET
+                MOVE    R3, @R5
+                CALL    rn_new
+                MOVE    @R5++, R4
+                JMP     :-
