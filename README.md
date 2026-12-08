@@ -201,16 +201,10 @@ limits of the R3.
 
 BASIC is the upper part of the ROM, and on the MEGA65 a card can bring
 a newer one, with no new core file. The Nexys4DDR's ROM takes no
-writes, so it always runs its bitstream's BASIC. A BASIC file fits
-only the cores of its own layout of the ROM and the screen: the files
-before V2.4 fit the cores before V2.4, those of V2.4 and V2.4.1 fit
-the cores of V2.4 and V2.4.1, those from V2.5 to V2.6 fit the cores
-from V2.5 to V2.6, those of V3.0 fit the cores of V3.0 and V3.1,
-those of V3.1 fit the cores of V3.1, and those from V3.2 on fit the
-cores from V3.2 on.
-The monitor passes over a file that does not fit, and runs the BASIC
-of its core. Each release has its BASIC as a file of its
-own, such as `BASIC-V3.2.ROM`. To use it:
+writes, so it always runs its bitstream's BASIC. A BASIC file from
+V3.2 on fits a core from V3.2 on. The monitor passes over a file that
+does not fit, and runs the BASIC of its core. Each release has its
+BASIC as a file of its own, such as `BASIC-V3.2.ROM`. To use it:
 
 1. Copy the file into the folder `NICE` of a card. Older ones may stay
    there, as the monitor takes the highest version.
@@ -262,7 +256,7 @@ The strip shows:
 | `BRK n` | The program stopped at breakpoint n |
 | `WCH n` | The program stopped at watchpoint n, which only a PC sets |
 | `HALTED n` | The program halted: n is 1 after `HALT`, and 2 after a reserved control word |
-| `HELD` | The processor is held in reset |
+| `RESET` | The processor is held in reset |
 
 | Key | Action |
 |---|---|
@@ -270,6 +264,7 @@ The strip shows:
 | F3 | Pause, or go on |
 | F4 (SHIFT and F3) | Restart the program from address 0 |
 | F5 | The settings page, on or off |
+| F8 (SHIFT and F7) | Move the strip between the bottom and the top |
 | F11 | The page of memory, on or off |
 | F12 (SHIFT and F11) | Keep the strip up after MEGA+HELP, or not |
 | MEGA+HELP | Back to the program, which gets its keyboard again |
@@ -310,34 +305,27 @@ address from the network on its own
 ([Giving the board an address](#giving-the-board-an-address)), so plug
 the cable only into a network you trust.
 
-### Setting up the tools
-
-BASIC needs no tools on a PC. They are for typing BASIC programs from
-the PC, for building programs in machine code, and for remote control,
-over Ethernet as here or over the
-[serial port](#over-the-serial-port). They are all in this repository.
-Clone it with the submodule, which has the assembler, the emulator, and
-the C library:
-
-    git clone --recurse-submodules https://github.com/MJoergen/NiceMonMEGA65.git
-
-or, in an existing clone:
-
-    git submodule update --init
-
-The tools need only Python 3, on Linux or macOS. The emulator, `niceemu`,
-is built with `make -C nice_cpu/emulator build`, which needs Zig (see
-[nice_cpu/emulator/](https://github.com/MJoergen/nice_cpu/blob/main/emulator/README.md)).
+The tools on the PC, such as `tools/nicemon.py`, are in this
+repository, and [tools/README.md](tools/README.md#setting-up) says how
+to set them up.
 
 ### Giving the board an address
 
-After a reset the board has no IP address. It asks the network's DHCP
-server for one on its own, in the background, while BASIC waits for a
-line or runs a program. When the server answers, a few seconds after
-the reset, BASIC shows the address after `READY.`:
+After a reset the board has no IP address, but it has a MAC address,
+the address of its Ethernet port on the local network. That is
+`02:4E:49:43:45:06` on the R6, `02:4E:49:43:45:03` on the R3, and
+`02:4E:49:43:45:0A` on the Nexys4DDR. The 2 of the first byte marks an
+address that is set locally, not one that a maker of network cards was
+given. The next four bytes spell `NICE` in ASCII, and the last one is
+the board.
+
+The board asks the network's DHCP server for an IP address on its own,
+in the background, while BASIC waits for a line or runs a program. When
+the server answers, a few seconds after the reset, BASIC shows the
+address after `READY.`:
 
     READY.
-    IP address 192.168.1.253 from DHCP
+    IP address 192.168.1.65 from DHCP
 
 Without a cable or a server, nothing is shown, and the board asks
 again, less and less often. BASIC's statements also set an address:
@@ -460,7 +448,7 @@ It needs the JTAG cable, whose USB port carries it.
 `tools/nicemon.py mon --port /dev/ttyUSB1` is then the interactive shell, and a
 terminal program, such as `picocom`, the plain client, as
 [over Ethernet](#over-ethernet). The other tools take `--port` too. To
-set them up, see [Setting up the tools](#setting-up-the-tools).
+set them up, see [tools/README.md](tools/README.md#setting-up).
 
 The port runs at 230400 baud, 8-N-1, after reset, which is the tools'
 default on Linux and macOS alike. BASIC's `BAUD` sets another
@@ -535,15 +523,15 @@ editor on a PC as a `.bas` file, with a line number at the start of
 each line, the keywords in either case. Then copy it to the card, serve
 it with TFTP, or type it from the PC with `nicemon.py load --bas`
 ([Typing a program from the PC](#typing-a-program-from-the-pc)).
-`SAVE` writes a program on the board as such a file, which `LOAD`
+`SAVE` writes a program on the board as `LIST` shows it, which `LOAD`
 reads back. [basic/README.md](basic/README.md) describes the
 statements, and [examples_basic/](examples_basic/README.md#writing-programs-like-these)
 how to write programs like the examples, and how BASIC calls a routine
 of machine code where it is slow.
 
-Programs in machine code are NICE assembly, or C through WebAssembly,
-built on a PC into `.bin` files, with the tools of this repository (see
-[Setting up the tools](#setting-up-the-tools)). A `.bin` file is text,
+Programs in machine code are NICE assembly, or C, Rust, or Zig through
+WebAssembly, built on a PC into `.bin` files, with the tools of this
+repository (see [tools/README.md](tools/README.md#setting-up)). A `.bin` file is text,
 one line for each word, with its address and its value in hex. There
 are two kinds:
 

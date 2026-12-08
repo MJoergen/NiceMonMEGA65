@@ -52,6 +52,11 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   `--debugger` the on-board debugger's strip over it, from the
   registers at a pause. The README's two pictures are drawn so on the
   R6, with its own time.
+- The on-board debugger's strip shows `RESET` where it showed `HELD`,
+  while the processor is held in reset.
+- The README names the boards' MAC addresses after reset, and lists
+  F8 among the debugger's keys. Its setup of the tools moved to
+  tools/README.md.
 
 ## V3.2 (2026-12-04)
 

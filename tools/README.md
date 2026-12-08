@@ -6,6 +6,26 @@ Ethernet port or its debug UART, with the debug link of
 They use only the Python standard library, and run on Linux and macOS, but
 `nicemon.py flash` needs Linux, and pyftdi for the MEGA65.
 
+## Setting up
+
+BASIC needs no tools on a PC. They are for typing BASIC programs from
+the PC, for building programs in machine code, and for remote control,
+over Ethernet or over the serial port. They are all in this
+repository. Clone it with the submodule, which has the assembler, the
+emulator, and the C library:
+
+    git clone --recurse-submodules https://github.com/MJoergen/NiceMonMEGA65.git
+
+or, in an existing clone:
+
+    git submodule update --init
+
+The emulator, `niceemu`, is built with `make -C nice_cpu/emulator
+build`, which needs Zig (see
+[nice_cpu/emulator/](https://github.com/MJoergen/nice_cpu/blob/main/emulator/README.md)).
+
+## The subcommands
+
 `tools/nicemon.py` is the command that users run, with a subcommand for
 each tool, which has a section of its own below, in this order:
 

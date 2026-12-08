@@ -592,12 +592,12 @@ architecture synthesis of dbg is
    constant C_ST_PAUSED  : natural := 2;
    constant C_ST_BRK     : natural := 3;
    constant C_ST_HALTED  : natural := 4;
-   constant C_ST_HELD    : natural := 5;
+   constant C_ST_RESET   : natural := 5;
    constant C_ST_WCH     : natural := 6;
 
    function names return t_names is
       type     t_strings is array (0 to 6) of string(1 to C_STATE_LEN);
-      constant C_S   : t_strings := ("NO LINK  ", "RUNNING  ", "PAUSED   ", "BRK      ", "HALTED   ", "HELD     ",
+      constant C_S   : t_strings := ("NO LINK  ", "RUNNING  ", "PAUSED   ", "BRK      ", "HALTED   ", "RESET    ",
          "WCH      ");
       variable res_v : t_names;
    begin
@@ -1847,7 +1847,7 @@ begin
 
    st_code <= C_ST_NOLINK when link_ok = '0' else
               C_ST_HALTED when ctrl_r(1) = '1' else
-              C_ST_HELD when ctrl_r(0) = '1' else
+              C_ST_RESET when ctrl_r(0) = '1' else
               C_ST_WCH when ctrl_r(4) = '1' and stop_r(9) = '1' else
               C_ST_BRK when ctrl_r(4) = '1' and stop_r(8) = '1' else
               C_ST_PAUSED when ctrl_r(4) = '1' else

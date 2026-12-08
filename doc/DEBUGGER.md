@@ -110,7 +110,7 @@ top, row 28 is row 0, and so on.
   which may be another program's.
 - Row 30: the core's state, `RUNNING`, `PAUSED`, `BRK n` at
   breakpoint n, `WCH n` after a step that hit watchpoint n, which only a
-  host of the link sets ([DEBUG.md §6](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEBUG.md#6-the-debug-registers)), `HALTED n` with the reason of [DEBUG.md §6](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEBUG.md#6-the-debug-registers), `HELD`, or `NO LINK`
+  host of the link sets ([DEBUG.md §6](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEBUG.md#6-the-debug-registers)), `HALTED n` with the reason of [DEBUG.md §6](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEBUG.md#6-the-debug-registers), `RESET` while it is held in reset, or `NO LINK`
   until the link has answered after reset; the PC; the
   instruction word at the PC; the flags of SR, X, C, Z, N, V, F0, and F1,
   each shown, F0 and F1 as `0` and `1`, or a dot; and the instruction decoded, from column 46: the

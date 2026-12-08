@@ -33,7 +33,7 @@
 -- 5. F3 goes on again: RUNNING, with the registers live and no word at the PC.
 -- 6. The core halts: HALTED 1, with R1 at 0x800, the PC after the HALT,
 --    and Z among the flags. F3, F7, and F9 do nothing then.
--- 7. r restarts, h holds: HELD, with the registers dimmed and no PC.
+-- 7. r restarts, h holds: RESET, with the registers dimmed and no PC.
 --    Then g, p, and F3 do nothing, as they would start the held core.
 -- 8. F12 sets the sticky setting, and F8 moves the strip to the top,
 --    which row 31 shows (issue #183). F4 restarts, F3
@@ -673,7 +673,7 @@ begin
       key("r");
       expect_row30("RUNNING", "after r");
       key("h");
-      expect_row30("HELD     --------", "after h");
+      expect_row30("RESET    --------", "after h");
       expect_color(C_DIM, "while held");
       key("g");
       cycles(10000);
@@ -681,7 +681,7 @@ begin
       cycles(10000);
       key(C_ESC & "OR");
       cycles(10000);
-      expect_row30("HELD", "after g, p, and F3");
+      expect_row30("RESET", "after g, p, and F3");
 
       report "tb_dbg: 8. F12, F8, and a step of the debugger's own in Strip";
       assert top = '0'
