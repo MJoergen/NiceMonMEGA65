@@ -21,6 +21,25 @@ The release candidates pinned these:
 
 nice_cpu's `RC01` and `RC03` have no tag here.
 
+## V3.2.1 (unreleased)
+
+**Upgrade notes.**
+
+- The folder `examples/` is split into three, each with a README that
+  says how to build and run its programs, and where to read about
+  writing such programs: `examples_c/`, the programs in C, with the
+  weather display, `weather.c`; `examples_nasm/`, those in NICE
+  assembly, `sound.nasm` and `hightone.nasm`; and `examples_basic/`,
+  those in BASIC, with `sieve.nasm`, the routine of machine code of
+  `sieve.bas`, the example of BASIC with assembly. The programs are the
+  same.
+- `make examples` builds each folder in its own `build/`, and gathers
+  the `.bin` files with the `.bas` files of `examples_basic/` in
+  `build/examples/`. `make tftpd` serves
+  that folder, where it served `examples/build`. The release's
+  `examples-TAG.zip` has those files alone, and no longer the files
+  of the C build's steps, such as the `.wasm` and the `.nasm` files.
+
 ## V3.2 (2026-12-04)
 
 **Upgrade notes.**

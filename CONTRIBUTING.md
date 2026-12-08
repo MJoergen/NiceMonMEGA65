@@ -28,7 +28,10 @@ or, in an existing clone:
 - `make lint` checks the VHDL style.
 - `make typecheck` checks the Python tools and scripts with `mypy
   --strict`, as nice_cpu checks its own. `mypy.ini` lists the files.
-- `make examples` builds the C examples.
+- `make examples` builds the C examples of `examples_c/`, the
+  examples in assembly of `examples_nasm/`, and the routine of
+  `examples_basic/sieve.bas`, `sieve.nasm`, and gathers them with the
+  BASIC programs of `examples_basic/` in `build/examples/`.
 - `make demo` builds nice_cpu's demo with the board's text,
   `demo/build/demo.bin`, a program at `0x8000` under the monitor, which
   the release ships as a file of its own. BASIC's `LOAD "DEMO.BIN"`
@@ -65,7 +68,7 @@ or, in an existing clone:
   as a disk for a mount on Linux (see
   [nicemon.py sd](tools/README.md#nicemonpy-sd) and
   [nicemon.py nbd](tools/README.md#nicemonpy-nbd)).
-- `make tftpd` serves the files of `examples/build`, or of `TFTP_DIR=`,
+- `make tftpd` serves the files of `build/examples`, or of `TFTP_DIR=`,
   to BASIC's `LOAD` and `DIR`, and with `ARGS=--write` takes those of
   its `SAVE` and `BSAVE` (see
   [monitor/README.md](monitor/README.md#the-network)).
@@ -86,12 +89,11 @@ or, in an existing clone:
   niceemu](#the-tools-and-niceemu)).
 - `make tcptest` checks the monitor's TCP, and its timers, without a
   board (see [The tools and niceemu](#the-tools-and-niceemu)).
-- `make weathertest` checks the weather display, `examples/weather.c`,
+- `make weathertest` checks the weather display, `examples_c/weather.c`,
   on the host and in `niceemu`, and its BASIC version,
-  `examples/weather.bas`, `examples/sieve.bas`,
-  `examples/chess.bas`, `examples/twinkle.bas`, and
-  `examples/tunes.bas` in `niceemu`,
-  without a board (see [The examples](#the-examples)).
+  `examples_basic/weather.bas`, and runs the tests of `examples_basic/`
+  and `examples_nasm/` in `niceemu`, without a board (see
+  [The examples](#the-examples)).
 - `make sdtest` checks `tools/nicemon.py sd` and `tools/nicemon.py nbd` on
   `niceemu --link` with images of a card, without a board (see [The
   tools and niceemu](#the-tools-and-niceemu)).
@@ -145,7 +147,9 @@ The rules that every change follows are in [CLAUDE.md](CLAUDE.md), under
 | [monitor/](monitor/README.md) | The monitor, the ROM's image at `0x0000`, in NICE assembly: a hardware abstraction layer for programs at `0x8000`, called through a dispatch table, the file of routines that programs join, the stubs and the header for programs, and its tests in `niceemu`. Its README has the decisions, [INTERNALS.md](monitor/INTERNALS.md) the routines with no entries, FAT32, the ROM's words, and the build and the tests. |
 | [basic/](basic/README.md) | BASIC, the ROM's image at `0x2800`, in NICE assembly, on the monitor's entries alone: its statements, its tests in `niceemu`, and its README, with the statements, the build, the tests, and its words. `rom.mk`, at the top, joins the two images into the ROM, `build/rom.bin`. |
 | [demo/](demo/README.md) | The demo, `demo.bin`, a program under the monitor that the release ships as a file of its own: nice_cpu's demo (`nice_cpu/demo`), whose function keys switch between a welcome screen that turns into a typewriter, the key codes, the characters and colors, the counters, a game, and the board, a self-test and the network station's addresses. Here are the board's text, `text.nasm`, and the test under the monitor. |
-| [examples/](examples/) | Example C programs, with the weather display, two BASIC programs, `sieve.bas`, with its routine of machine code, `sieve.nasm`, and `weather.bas`, and the Makefile that builds them for the MEGA65. |
+| [examples_c/](examples_c/README.md) | Example C programs, with the weather display, `weather.c`, its test on the host, and the Makefile that builds them, nice_cpu's benchmark among them. |
+| [examples_nasm/](examples_nasm/README.md) | Example programs in NICE assembly, the tests of the sound by ear, `sound.nasm` and `hightone.nasm`, with the Makefile that assembles and tests them. |
+| [examples_basic/](examples_basic/README.md) | Example BASIC programs, `sieve.bas`, with its routine of machine code, `sieve.nasm`, the example of BASIC with assembly, `weather.bas`, `chess.bas`, `twinkle.bas`, and `tunes.bas`, with the Makefile that assembles `sieve.nasm` and tests them in `niceemu`. |
 | [tools/](tools/) | The commands, and in `lib/` the modules that are not commands, which [tools/lib/README.md](tools/lib/README.md) lists (issue #166): `lib/boardlink.py`, the debug link of nice_cpu's `debugger/nicelink.py`, over the board's UART or TCP to `niceemu --link`, with the board's Ethernet port and the simulated system of `make cosim`, `lib/cli.py`, the messages and exit codes that they share, and the tools that use it, which `nicemon.py` runs as its subcommands, with one name and the options after the subcommand (issue #156): `lib/load.py`, `nicemon.py load`, which loads a program into the MEGA65 or Nexys4DDR, `lib/run.py`, `nicemon.py run`, which runs a program on the board as `niceemu` runs it, `lib/mon.py`, `nicemon.py mon`, an interactive shell on the link, nice_cpu's `nicedbg.py` with the board's links, `lib/sdcard.py`, `nicemon.py sd`, which lists the files of the board's SD card, copies them to and from the host, deletes them, makes folders, and formats a card, `lib/sdnbd.py`, `nicemon.py nbd`, which serves the card as a block device for a mount on the host, `hwtest.py`, which tests the system on the board, `lib/flash.py`, `nicemon.py flash`, which writes the Nexys4DDR's flash or a slot of the MEGA65's, with `lib/jtag.py`, which finds the JTAG cable of the board's UART and checks the board, for `hwtest.py` too, and `lib/spiflash.py`, which clears the protection of the sectors of the MEGA65's flash, `bump.py`, which records the timing of the MEGA65 and the Nexys4DDR for a nice_cpu tag, `release.py`, which builds and publishes a release, `linktest.py`, which checks `nicemon.py run` and `mon` on `niceemu --link`, `lib/tftpd.py`, `nicemon.py tftpd`, a TFTP server for BASIC's `LOAD` and `DIR`, with listings, and with `--write` for its `SAVE` and `BSAVE`, `tftptest.py`, which checks it, `tcptest.py`, which checks the monitor's TCP against `lib/tcppeer.py`, a scripted peer, `weathertest.py`, which checks the weather display, in C and in BASIC, against it, `sdtest.py`, which checks `lib/sdcard.py` and `lib/sdnbd.py`, `cosimtest.py`, which checks `nicemon.py run` on the simulated system, `romsize.py`, which measures the ROM's words and the demo's for the tables of `monitor/INTERNALS.md`, `basic/README.md`, and `demo/README.md`, `basic_rom.py`, which fills in and checks the header of BASIC's image, for the ROM and for a card's file, and `screenshot.py`, which draws a program's screen in `niceemu` as a PNG picture. |
 | [README.md](README.md) | For those who use the core files and write programs for them: on its own, over Ethernet, and over the serial port. |
 | [SYSTEM.md](doc/SYSTEM.md) | The system that programs and the link see: the address map, the screen and the font, the keyboard, the Nexys4DDR's devices, the Ethernet station, the SD card slots, and the I2C bus with the MEGA65's real-time clock. |
@@ -894,7 +898,7 @@ simulation and synthesis.
 - niceemu, built with `make -C nice_cpu/emulator build`, which `make
   hwtest` does first. Without it, `tools/hwtest.py` skips the checks that
   need it, and its last line names them after a `SKIPPED`.
-- The C examples, `examples/build/primes.bin`, `bench.bin`, and
+- The C examples, `examples_c/build/primes.bin`, `bench.bin`, and
   `bench_win.bin`, which
   `make hwtest` builds first with `make examples`. That needs clang, lld,
   and llvm (see [The examples](#the-examples)).
@@ -1004,7 +1008,7 @@ bitstream has one. Then it hides the ROM and uses the link:
   held: the synthesizer's status and its FIFO, and on the MEGA65 the
   sample player's rate, its FIFO, its underrun flag, and its reset, and
   on the Nexys4DDR that the player's words read 0 (issue #176). What the
-  board plays is checked by ear with `examples/sound.bin`.
+  board plays is checked by ear with `examples_nasm/build/sound.bin`.
 - It steps `sim/step.nasm` to its halt and compares the registers after
   each step with `niceemu --trace`.
 - It runs `sim/break.nasm` to its breakpoints: in a loop, two at one
@@ -1041,7 +1045,7 @@ bitstream has one. Then it hides the ROM and uses the link:
   and switches take no write, and on the MEGA65 that they read 0 and take
   no write.
 - It checks `FS_CTRL` of the fetch statistics, and runs
-  `examples/build/primes.bin`, and checks that the microsecond counter is
+  `examples_c/build/primes.bin`, and checks that the microsecond counter is
   the cycles over the clock's MHz.
 - Last, it runs programs with `nicemon.py run` and with `niceemu`, whose output
   and exit status must be the same: among them `sim/eof.nasm`, with no
@@ -1049,7 +1053,7 @@ bitstream has one. Then it hides the ROM and uses the link:
   end of the input, the intro's `hello.nasm` with 100 lines of input that
   it halts without reading, the emulator's `reserved.nasm`, which halts
   on a reserved control word, its `trapsym.nasm` with `--symbols`, its `fpustack.nasm`, the FPU's stack and flags, with the FPU's registers read over the link after the halt, and its `fpudec.nasm`, which prints numbers through the FPU's decimal commands, the monitor with the demo after it, `demo/build/test/monitor_demo.bin`, with `SYS 0x8000` and a few keys and its screen, and
-  `examples/build/bench.bin` and `bench_win.bin`, but for their cycles,
+  `examples_c/build/bench.bin` and `bench_win.bin`, but for their cycles,
   whose tables it prints.
   It runs the monitor's `test/hello.nasm` with `nicemon.py run --monitor --rom
   build/rom_test.bin` against `niceemu` on the two joined,
@@ -1294,7 +1298,7 @@ takes about 40 seconds, and CI runs it.
 `niceemu`, without a board, for the programs that `make hwtest` compares,
 the monitor's with `--monitor --rom`, a BASIC program's text with
 `--bas --rom`, the demo's self-test, and nice_cpu's benchmark when `make examples` has
-built `examples/build/bench.bin` and `bench_win.bin`, with `tools/linktest.py`. It runs hwtest's
+built `examples_c/build/bench.bin` and `bench_win.bin`, with `tools/linktest.py`. It runs hwtest's
 checks of bad packets, of the pause, of the step, of the breakpoints,
 of the writes of the registers, and of the FPU on `niceemu --link` first, and then
 what `nicemon.py mon` adds to nice_cpu's debugger: a load, the check of the
@@ -1329,15 +1333,23 @@ Its options are niceemu's long ones, and niceemu's `-2004` is
 
 ## The examples
 
-`examples/Makefile` builds the C examples with the steps of
-`nice_cpu/runtime/README.md`, for `examples/primes.c`:
+The examples are in three folders, each with a Makefile and a README
+that says how to build and run them: [examples_c/](examples_c/README.md),
+[examples_nasm/](examples_nasm/README.md), and
+[examples_basic/](examples_basic/README.md). `make examples` builds
+them, and gathers their `.bin` files with the `.bas` files of the
+third in `build/examples/`, which `make tftpd` serves and
+`tools/release.py` zips as the release's `examples-TAG.zip`.
+
+`examples_c/Makefile` builds the C examples with the steps of
+`nice_cpu/runtime/README.md`, for `examples_c/primes.c`:
 
     make -C nice_cpu/runtime/libc libc.a
     clang --target=wasm32 -mbulk-memory -O2 -ffreestanding -nostdlibinc \
         -isystem nice_cpu/runtime/libc/include -nostdlib \
         -Wl,--no-entry -Wl,--export=main -Wl,--stack-first \
         -Wl,-z,stack-size=4096 -Wl,--initial-memory=65536 \
-        -o primes.wasm examples/primes.c nice_cpu/runtime/libc/libc.a
+        -o primes.wasm examples_c/primes.c nice_cpu/runtime/libc/libc.a
     nice_cpu/translator/nicewasm.py --byte-windows --trust-alignment \
         -o primes.nasm primes.wasm
     cat nice_cpu/runtime/start_wasm.nasm primes.nasm nice_cpu/runtime/lib.nasm \
@@ -1353,35 +1365,43 @@ library, which computes on the FPU, and which a program that calls `scanf`
 needs, as `primes.c` does, and `bench.c` does not. With plain `start_wasm.nasm`, a wasm trap, such as an access outside the
 linear memory, halts the core without a word, and only `nicemon.py run --symbols`
 shows the trap. `nice_cpu/translator/nicebuild.py -o primes.bin
-examples/primes.c` does all of these steps in one command, and by default
+examples_c/primes.c` does all of these steps in one command, and by default
 it joins the trap report instead: `start_wasm_trap.nasm` at the start and
 `trapmsg.nasm` at the end. Then a trap prints a line such as `trap 2:
 memory access out of bounds at 00003dc9` before the core halts. The Makefile
 keeps the plain start, so that `bench.bin` is laid out as in nice_cpu's
 testbench, and its cycles compare with those below.
 
-`make examples` also builds `examples/build/weather.bin`, the weather
-display of [examples/README.md](examples/README.md), with `nicebuild.py
+`make examples` also builds `examples_c/build/weather.bin`, the weather
+display of [examples_c/README.md](examples_c/README.md), with `nicebuild.py
 --monitor`, as a program for the monitor at `0x8000` that calls the
-network's entries from C. `make weathertest` checks it in two parts:
+network's entries from C. `make weathertest` checks it, and the other
+examples that run in `niceemu`:
 
-- `make -C examples test` builds `examples/test/weather_test.c` with the
+- `make -C examples_c test` builds `examples_c/test/weather_test.c` with the
   host's `cc`, and checks the parse of `weather_parse.c` with the
-  answers of `examples/test/*.http`, two of which wttr.in gave (a good
+  answers of `examples_c/test/*.http`, two of which wttr.in gave (a good
   one, and a place it does not know), and the others written by hand:
   a place with a `ü`, a redirect, lines that end in LF alone, a body
   shorter than its `Content-Length`, no end of the headers, a text that
   is not the weather, and an answer that is not HTTP. It checks the settings, the request, and the UTF-8 too.
-  Then it runs `examples/sieve.bas`, which loads `sieve.bin` above its
-  `HIMEM`, under the monitor of the tests in `niceemu`, with a card that
-  holds both, and compares its output with `examples/test/sieve.expected`.
-  Last it types `examples/chess.bas` into BASIC in `niceemu`, plays
+- `make -C examples_nasm test` runs `examples_nasm/sound.nasm` and
+  `hightone.nasm` under the monitor of the tests in `niceemu`, with
+  `--step-time` and `--pcm-wav`, and checks that each returns, and that
+  the sample player's WAV file has the length that it should.
+- `make -C examples_basic test` runs `examples_basic/sieve.bas`, which
+  loads `sieve.bin`, assembled from `sieve.nasm` beside it, above its
+  `HIMEM`, under the
+  monitor of the tests in `niceemu`, with a card that holds both, and
+  compares its output with `examples_basic/test/sieve.expected`. Then
+  it types `examples_basic/chess.bas` into BASIC in `niceemu`, plays
   three moves of white against it, and compares its output with
-  `examples/test/chess.expected`. Then it plays
-  `examples/twinkle.bas` in `niceemu` with `--wav`, compares the verse
-  that it prints with `examples/test/twinkle.expected`, and checks that
-  its sound lasts 19 to 21 seconds, and `examples/tunes.bas` as well,
-  with `examples/test/tunes.expected` and 46 to 50 seconds.
+  `examples_basic/test/chess.expected`. Then it plays
+  `examples_basic/twinkle.bas` in `niceemu` with `--wav`, compares the
+  verse that it prints with `examples_basic/test/twinkle.expected`, and
+  checks that its sound lasts 19 to 21 seconds, and
+  `examples_basic/tunes.bas` as well, with
+  `examples_basic/test/tunes.expected` and 46 to 50 seconds.
 - `tools/weathertest.py` checks first that the program ends 1K words
   below `0xE000`, the variables of the Nexys4DDR, so that it fits in the Nexys4DDR's memory with its
   page of wasm memory. Then it runs the program under the monitor of the
@@ -1396,7 +1416,7 @@ network's entries from C. `make weathertest` checks it in two parts:
   typed when there is no file, ESC and Q back to the monitor, and a
   character ROM with no blocks, `niceemu --no-font`, where the program
   asks for the core of V2.6. Then it runs
-  `examples/weather.bas` the same way, with `WEATHER.BAS` on the
+  `examples_basic/weather.bas` the same way, with `WEATHER.BAS` on the
   card, under the monitor of the tests alone: the keys load the
   program, type its line of the server, and `RUN` it. It checks the
   same screens as for `weather.bin`, with `DS$` as the error's text,
@@ -1407,13 +1427,13 @@ network's entries from C. `make weathertest` checks it in two parts:
   another port, and Q back to BASIC. It takes
   about 100 seconds, in real time.
 
-`make examples` also builds `examples/build/bench.bin` from nice_cpu's
+`make examples` also builds `examples_c/build/bench.bin` from nice_cpu's
 benchmark, `nice_cpu/bench/bench.c`. It runs six phases, each a known
 kernel, and prints the instructions and cycles of each, its result, and
 whether that is the expected one. It reads no input, so `tools/nicemon.py run`
 runs it:
 
-    tools/nicemon.py run --eth 192.168.1.65 examples/build/bench.bin
+    tools/nicemon.py run --eth 192.168.1.65 examples_c/build/bench.bin
 
 The instructions are the same as on the emulator, and the same at nice_cpu
 V1.0 and V1.1. The cycles were measured on the R6 with the pipelined core
@@ -1436,7 +1456,7 @@ The board takes the same cycles, or 1024 fewer in `bst`, and at 100 MHz
 the benchmark runs for about 24 ms.
 
 `bench.bin` is built without the byte windows, so that it compares with
-nice_cpu's testbench, and `examples/build/bench_win.bin` is the same
+nice_cpu's testbench, and `examples_c/build/bench_win.bin` is the same
 benchmark built with them, as `primes.bin` is. On the R6 with the
 pipelined core at nice_cpu V2.0, the two options save 14.7% of the
 instructions and 10.2% of the cycles, as a read of a byte or a halfword

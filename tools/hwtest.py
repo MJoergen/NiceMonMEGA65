@@ -177,7 +177,7 @@ Checks, in this order:
     - BASIC's APPEND# (#186) adds 30 bytes with BPUT# to a file of 500
       on the card in slot 0, which LOF and GET# read back; a card that
       takes no write is not covered
-    - the C example examples/build/primes.bin runs, and after its halt the
+    - the C example examples_c/build/primes.bin runs, and after its halt the
       microsecond counter holds the cycle counter's count over the clock
       in MHz
     Last, programs run with nicemon.py run and with niceemu, and their
@@ -192,7 +192,7 @@ Checks, in this order:
     - the monitor of the tests with the demo after it,
       demo/build/test/monitor_demo.bin, with SYS 0x8000 for the demo,
       and its screen
-    - nice_cpu's benchmark, examples/build/bench.bin, and bench_win.bin,
+    - nice_cpu's benchmark, examples_c/build/bench.bin, and bench_win.bin,
       built for the byte windows, all but their cycles
     - the monitor's test program, monitor/test/hello.nasm, with run.py
       --monitor and the monitor of the tests from --rom, against niceemu
@@ -3813,8 +3813,8 @@ def main() -> None:
 
     board = args.board or ("nexys4ddr" if "nexys4ddr" in args.bit
                            else "mega65")
-    primes = f"{REPO}/examples/build/primes.bin"
-    benches = [f"{REPO}/examples/build/{b}.bin"
+    primes = f"{REPO}/examples_c/build/primes.bin"
+    benches = [f"{REPO}/examples_c/build/{b}.bin"
                for b in ("bench", "bench_win")]
     for path in [primes] + benches:
         if not os.path.exists(path):

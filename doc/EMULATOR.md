@@ -108,5 +108,5 @@ FIFO, the ROM, and the aliasing. The rows below that it covers are marked
 
 So a program that fits in the board's RAM prints the same under `nicemon.py run`, which
 paces its input. Typed by hand, its input must not fall more than 2048
-bytes behind. The C example `examples/primes.c` is one, except for the
+bytes behind. The C example `examples_c/primes.c` is one, except for the
 cycles that it prints.

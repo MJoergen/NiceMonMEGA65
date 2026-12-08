@@ -526,7 +526,7 @@ which no other server does. To serve the examples from a PC:
 
     make tftpd
 
-It serves `examples/build`, the folder of `make examples`, or with
+It serves `build/examples`, the folder of `make examples`, or with
 `TFTP_DIR=FOLDER` another folder, its regular files and nothing else.
 Port 69 needs root, or the capability that
 [tools/README.md](../tools/README.md#nicemonpy-tftpd) names; without either, `make tftpd TFTP_PORT=6969` serves on port

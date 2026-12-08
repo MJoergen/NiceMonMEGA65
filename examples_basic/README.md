@@ -1,125 +1,135 @@
-# The examples
+# The examples in BASIC
 
-Programs in C for the NICE CPU, and five in BASIC, one of them with
-machine code. `make examples` at the top builds them to
-`examples/build/`. It needs clang with the wasm32 target, `wasm-ld`, and
-`llvm-ar` (on Debian and Ubuntu, the `clang`, `lld`, and `llvm`
-packages). [doc/PROGRAMMING.md](../doc/PROGRAMMING.md) says how C
-reaches the board.
+Programs in BASIC, the BASIC of the board's ROM. A `.bas` file is the
+program's text, so it needs no build: BASIC reads it from the SD card
+or the network, or the PC types it. One example, `sieve.bas`, shows how
+to combine BASIC with a routine in NICE assembly, `sieve.nasm`, for the
+part where BASIC is slow. The examples in C are in
+[examples_c/](../examples_c/README.md), and those in NICE assembly
+alone in [examples_nasm/](../examples_nasm/README.md).
 
 | Program | What it does |
 |---|---|
-| `primes.bin` | Asks for a limit, counts the primes up to it, and prints how many cycles and instructions that took, until it reads 0. It runs on its own, from address 0, loaded by `tools/nicemon.py load`. |
-| `bench.bin`, `bench_win.bin` | nice_cpu's benchmark, which `make hwtest` runs (CONTRIBUTING.md, "The examples"). |
-| `weather.bin` | A weather display on the screen, below. It runs under the monitor. |
-| `sieve.bas`, `sieve.bin` | A BASIC program that counts primes in BASIC, and then again with a routine of machine code that it loads beside it, and compares the times (BASIC with machine code, below). |
-| `weather.bas` | The weather display again, in BASIC, which fetches with `HTTP$` (The weather display in BASIC, below). |
-| `chess.bas` | A chess program in BASIC alone, which plays a legal game against a player or against itself (Chess in BASIC, below). |
-| `twinkle.bas` | Twinkle, Twinkle, Little Star on two voices, with `PLAY`, and its verse on the screen (A tune in BASIC, below). |
-| `tunes.bas` | Two tunes on two voices, The Wellerman and Ievan Polkka, with `PLAY` (Two more tunes, below). |
-| `sound.bin` | A test of the sound by ear: a scale from C4 to C5 on the synthesizer, and then a tone of 500 Hz for a second from the sample player, louder on the left. It runs under the monitor: copy it to the folder `NICE` of the SD card, and type `LOAD "SOUND.BIN"` and `SYS 0x8000`. The Nexys4DDR plays the scale alone ([SYSTEM.md](../doc/SYSTEM.md#the-sound)). |
-| `hightone.bin` | A test of the sound by ear at a high rate: sines of 4, 8, and 12 kHz from the sample player at 48000 samples a second, two seconds each. Each should sound as one clean tone, with no other tones that rise and fall beside it. It runs under the monitor, as `sound.bin` does. The Nexys4DDR has no sample player, so it plays nothing there. |
+| `sieve.bas`, `sieve.nasm` | BASIC and machine code together: the program counts primes in BASIC, and then again with a routine of machine code, `sieve.bin`, assembled from `sieve.nasm`, that it loads beside it and calls with `SYS`, and compares the times ([BASIC with machine code](#basic-with-machine-code), below). |
+| `weather.bas` | A weather display, which fetches with `HTTP$` ([The weather display in BASIC](#the-weather-display-in-basic), below). |
+| `chess.bas` | A chess program in BASIC alone, which plays a legal game against a player or against itself ([Chess in BASIC](#chess-in-basic), below). |
+| `twinkle.bas` | Twinkle, Twinkle, Little Star on two voices, with `PLAY`, and its verse on the screen ([A tune in BASIC](#a-tune-in-basic), below). |
+| `tunes.bas` | Two tunes on two voices, The Wellerman and Ievan Polkka, with `PLAY` ([Two more tunes](#two-more-tunes), below). |
 
-## The weather display
+## The tools
 
-`weather.bin` shows the weather of a place, the date, and the time on the
-screen, and fetches the weather again every 10 minutes. It can stay on
-for days, as a display on a desk.
+A program needs nothing but a board with the core, as BASIC is in the
+ROM, and a text editor to change it. `sieve.bas` needs `sieve.bin` too,
+which nice_cpu's assembler, `nice_cpu/assembler/niceasm.py`, assembles
+from `sieve.nasm`. It needs Python 3 and the nice_cpu submodule,
+checked out with `git submodule update --init`. The other tools of the
+PC are optional:
 
-The weather comes from [wttr.in](https://wttr.in), a free weather service,
-over plain HTTP, on the board's Ethernet port. The date and the time come
-from the board's clock, which BASIC's `NTP` sets. The clock keeps
-local time, so `NTP "", "+01:00"` sets it to Central European Time.
-On the MEGA65 the clock keeps running when the power is off. On the
-Nexys4DDR, set it after each reset. Without it, the screen shows
-`--:--:--` and says so.
+- `tools/nicemon.py`, with Python 3, types a program into the board
+  over the debug link, and writes the files of the SD card
+  ([tools/README.md](../tools/README.md)).
+- `niceemu`, nice_cpu's emulator, runs a program on the PC, with the
+  ROM built by `make rom`. Build it once, which needs Zig:
 
-### Running it
+      make -C nice_cpu/emulator build
 
-1. Copy `weather.bin` to the folder `NICE` of the SD card. Each release
-   has the file, and `make examples` builds it as
-   `examples/build/weather.bin`.
-2. Write the settings file `WEATHER.CFG` (below) into the same folder,
-   or leave it out and type the place at the start.
-3. On the board, at BASIC's `READY.`, type `LOAD "WEATHER.BIN"` and
-   then `SYS 0x8000`.
+  `make -C nice_cpu/emulator window` builds it with the window of
+  `--window` instead, which shows the screen, takes the keys, and
+  plays the sound.
 
-The board needs a network with a DHCP server, the service that hands out
-IP addresses, as most home routers have. When the board has no IP
-address yet, the program asks for one by itself, as BASIC's `DHCP`
-does, and so it does when the board has an address but no DNS server,
-the service that turns the name `wttr.in` into an address.
+## Building
 
-The program needs the core of V2.6 or later, whose font has the blocks
-of the clock and the arrows of the wind. On an older core it says so,
-and returns.
+    make -C examples_basic
 
-| Key | What it does |
-|---|---|
-| R | Fetches the weather now |
-| Q | Returns to the monitor |
+assembles `sieve.bin` in `examples_basic/build/`, the one file here
+that needs a build. By hand, `niceasm` assembles it alone, as it has
+its own `.ORG` and joins nothing:
 
-### The settings file
+    python3 nice_cpu/assembler/niceasm.py -o sieve.bin examples_basic/sieve.nasm
 
-`WEATHER.CFG` is a text file with one setting a line. A `#` starts a
-comment. For example:
+`make examples` at the top builds it too, with the examples of
+`examples_c/` and `examples_nasm/`, and gathers it with the `.bas`
+files and the others' `.bin` files in `build/examples/`, the folder
+that `make tftpd` serves and the release zips.
+`make -C examples_basic clean` removes the build.
 
-    # The weather of Copenhagen, in degrees Celsius
-    place Copenhagen
-    units m
+## Running
 
-| Setting | What it is |
-|---|---|
-| `place NAME` | The place, such as `Copenhagen`, `New York`, or an airport's code, such as `CPH`. Without it, wttr.in guesses the place from the address that the request comes from. |
-| `units m` or `units u` | Metric units (°C), or those of the USA (°F, and the wind in mph). Without it, wttr.in chooses the temperature's unit by the place. The wind is in m/s, unless the units are `u`. |
-| `server NAME[:PORT]` | Another server than `wttr.in`, with port 80 unless one is given. It must answer as wttr.in does (below). |
+**From the SD card.** Copy the program to the folder `NICE` of the card,
+with a card reader, or over the link while the board runs:
 
-A line that the program does not understand is shown in red at the
-start, and the other lines still count. The program reads the first
-1024 bytes of the file. When the file is longer, it says so in red, and
-only the whole lines in those bytes count.
+    tools/nicemon.py sd --eth 192.168.1.65 put examples_basic/chess.bas CHESS.BAS
+    make sdcard ETH=192.168.1.65 CMD="put examples_basic/chess.bas CHESS.BAS"
 
-### What the screen shows
+Then type `RUN "CHESS"` at BASIC's `READY.`, or `LOAD "CHESS"`, to
+list and change it before `RUN`. BASIC adds the `.BAS`.
 
-The top row shows the server and the board's IP address. Under the large
-clock and the date are the place, the weather, the temperature, the
-wind, and the humidity. The arrow of the wind points the way the wind
-blows. The green line says how old the weather is.
+**From the PC, over the debug link.** `--bas` types the program into
+BASIC and runs it, with no card
+([tools/README.md](../tools/README.md#running-a-basic-program)):
 
-When a fetch fails, a red line says why, such as `Error -47, no answer
-from the DNS server`, and when the next try is, a minute later. The
-last weather stays on the screen until then. The numbers are the
-monitor's error codes ([doc/PROGRAMMING.md](../doc/PROGRAMMING.md#the-monitors-error-codes)).
-An answer of the server that is not the weather is shown too, such as
-`HTTP status 500 location not found` for a place that wttr.in does not
-know.
+    tools/nicemon.py load --eth 192.168.1.65 --bas examples_basic/chess.bas
+    make load FILE=examples_basic/chess.bas ETH=192.168.1.65 ARGS=--bas
 
-### When wttr.in changes
+`--port /dev/ttyUSB1`, or `PORT=/dev/ttyUSB1` for `make`, takes the
+serial port in place of `--eth`. `tools/nicemon.py run --bas` does the
+same, and prints what the program prints on the PC.
 
-wttr.in is a service run by one person, and it may be slow or down at
-times. The program needs plain HTTP, as the board has no encryption
-(HTTPS). If wttr.in ever sends the program to HTTPS, the red line
-shows `HTTP status 301` and the new address. Then a small proxy on a
-computer of the local network can fetch the weather over HTTPS, and
-answer the board over plain HTTP, with the `server` setting pointing to
-it. The proxy gets the request
+**From the PC, over TFTP.** `make examples` gathers the `.bas` files in
+`build/examples/`, and `make tftpd` serves that folder. On the board,
+`LOAD "CHESS", "192.168.1.10"` loads the program from the PC at that
+address ([monitor/README.md](../monitor/README.md#the-network)).
 
-    GET /PLACE?format=%l|%C|%t|%w|%h HTTP/1.0
+**In the emulator.** `niceemu` runs the ROM, and its input types the
+program's lines, each ended by CR, and `RUN`:
 
-with `&m` or `&u` after the format when the settings have `units`, and
-`&M` for the wind in m/s unless they have `units u`, and answers with one line of five fields, separated by `|`, as wttr.in
-does:
+    make rom
+    { cat examples_basic/twinkle.bas; printf 'RUN\n'; } | tr '\n' '\r' > twinkle.in
+    nice_cpu/emulator/zig-out/bin/niceemu --window -i twinkle.in build/rom.bin
 
-    Copenhagen|Partly cloudy|+7°C|↙4m/s|87%
+The window takes the keys after the input, so a program that asks,
+such as `chess.bas`, can be played there. Without the window, the input
+ends with `HALT`, which stops the emulator when the program ends, and
+`--wav FILE` writes the sound to a file, as the tests do:
 
-### Building and testing it
+    { cat examples_basic/twinkle.bas; printf 'RUN\nHALT\n'; } | tr '\n' '\r' > twinkle.in
+    nice_cpu/emulator/zig-out/bin/niceemu --wav twinkle.wav -i twinkle.in build/rom.bin
 
-`weather.c` is the program: the screen, the keys, the fetch, and the
-settings. `weather_parse.c` is the text: the settings, the request, and
-the answer, which `make -C examples test` checks on the host with the
-answers in `test/`. `make weathertest` at the top runs that, and then
-the whole program in the emulator against a server of the test
-(CONTRIBUTING.md, "The examples").
+## Testing
+
+    make -C examples_basic test
+
+runs `sieve.bas`, with `sieve.bin` on a card, `chess.bas`,
+`twinkle.bas`, and `tunes.bas` in `niceemu`, and compares what each
+prints with its file in `test/`. It needs mtools and `mkfs.fat` for the
+card. `make weathertest` at the top runs it, and `weather.bas` against
+a server of the test
+([CONTRIBUTING.md](../CONTRIBUTING.md#the-examples)).
+
+## Writing programs like these
+
+- [basic/README.md](../basic/README.md) is BASIC for those who use it:
+  its [statements](../basic/README.md#the-statements),
+  [programs](../basic/README.md#programs),
+  [strings](../basic/README.md#strings) and
+  [HTTP](../basic/README.md#http),
+  [data files](../basic/README.md#data-files),
+  [the screen and the time](../basic/README.md#the-screen-and-the-time),
+  [sound](../basic/README.md#sound), and
+  [machine code beside a program](../basic/README.md#machine-code-beside-a-program).
+  `HELP` on the board lists the statements too.
+- [Your own routine](#your-own-routine), below, says how to write a
+  routine in NICE assembly for a BASIC program, as `sieve.nasm` is, and
+  nice_cpu's [doc/ISA.md](https://github.com/MJoergen/nice_cpu/blob/main/doc/ISA.md)
+  is the instruction set, with the
+  [assembler's syntax](https://github.com/MJoergen/nice_cpu/blob/main/doc/ISA.md#10-assembler-syntax)
+  in §10.
+- [doc/BASIC.md](../doc/BASIC.md) is BASIC's design note, with the
+  decisions behind its statements, and
+  [doc/BASIC_SURVEY.md](../doc/BASIC_SURVEY.md) the dialects that it
+  follows.
+- [README.md](../README.md) says how to set up the board, its SD card,
+  and its network.
 
 ## BASIC with machine code
 
@@ -152,13 +162,18 @@ rough.
 ### Running it
 
 1. Copy `sieve.bas` and `sieve.bin` to the folder `NICE` of the SD card.
-   The examples' zip of each release has both, and `make examples`
-   builds them in `examples/build/`.
+   The examples' zip of each release has both, and
+   `make -C examples_basic` assembles `sieve.bin` in
+   `examples_basic/build/`. Over the link:
+
+       tools/nicemon.py sd --eth 192.168.1.65 put examples_basic/sieve.bas SIEVE.BAS
+       tools/nicemon.py sd --eth 192.168.1.65 put examples_basic/build/sieve.bin SIEVE.BIN
+
 2. On the board, at BASIC's `READY.`, type `RUN "SIEVE"`.
 
-`make load FILE=examples/sieve.bas ETH=IP ARGS=--bas` types the program
-from the PC instead (tools/README.md), but it still loads `SIEVE.BIN`
-from the card.
+`make load FILE=examples_basic/sieve.bas ETH=IP ARGS=--bas` types the
+program from the PC instead, but it still loads `SIEVE.BIN` from the
+card.
 
 ### How it works
 
@@ -179,22 +194,42 @@ the MEGA65 and the Nexys4DDR. It returns with `RET`, which `SYS`
 reports with `Returned 00000000`, and keeps the registers R7 to R13,
 which BASIC uses.
 
-`make -C examples test` runs the program in `niceemu` with a card that
-holds both files, and compares what it prints with
+`make -C examples_basic test` runs the program in `niceemu` with a card
+that holds both files, and compares what it prints with
 `test/sieve.expected`.
+
+### Your own routine
+
+The same steps make a routine of your own for a BASIC program:
+
+1. Choose its room above a `HIMEM`, below `0xDC00` to run on both
+   boards, and start the `.nasm` file with `.ORG` there. Words that
+   BASIC and the routine share, as the size and the count here, are a
+   simple way to pass values: `POKE` and `PEEK` reach them.
+2. End the routine with `RET`, and keep R7 to R13, which BASIC uses, as
+   nice_cpu's [runtime/ABI.md](https://github.com/MJoergen/nice_cpu/blob/main/runtime/ABI.md)
+   asks of a function.
+3. Assemble it with `niceasm`, copy the `.bin` file beside the program,
+   and in the program set `HIMEM` first, then `LOAD` the file, and call
+   it with `SYS`.
+
+[basic/README.md](../basic/README.md#machine-code-beside-a-program)
+says how BASIC keeps out of the routine's way, and
+[examples_nasm/README.md](../examples_nasm/README.md#writing-programs-like-these)
+where to read about NICE assembly.
 
 ## The weather display in BASIC
 
-`weather.bas` is the weather display of `weather.bin` rewritten in
-BASIC: the screen, the keys, the fetch, and the text of the answer. It
+`weather.bas` is the weather display of
+[examples_c/weather.c](../examples_c/README.md#the-weather-display),
+`weather.bin`, rewritten in BASIC: the screen, the keys, the fetch, and the text of the answer. It
 needs a BASIC with `HTTP$`, that of V2.6 or later
 ([basic/README.md](../basic/README.md#http)).
 
 ### Running it
 
 1. Copy `weather.bas` to the folder `NICE` of the SD card. The
-   examples' zip of each release has it, and `make examples` copies it
-   to `examples/build/`.
+   examples' zip of each release has it.
 2. On the board, at BASIC's `READY.`, type `LOAD "WEATHER"`.
 3. Change the settings in lines 90 to 110, if needed, and type `RUN`.
 
@@ -242,7 +277,7 @@ The clock stops while a fetch waits, for a second or so, where
 
 `make weathertest` runs it in `niceemu` against the same server of the
 test as `weather.bin`, with the same answers, and checks its screen
-and its requests (CONTRIBUTING.md, "The examples").
+and its requests ([CONTRIBUTING.md](../CONTRIBUTING.md#the-examples)).
 
 ## Chess in BASIC
 
@@ -257,15 +292,14 @@ passant, and the promotions to each piece.
 ### Running it
 
 1. Copy `chess.bas` to the folder `NICE` of the SD card. The examples'
-   zip of each release has it, and `make examples` copies it to
-   `examples/build/`.
+   zip of each release has it.
 2. On the board, at BASIC's `READY.`, type `RUN "CHESS"`. `RUN
    "CHESS.BIN"` starts nice_chess instead.
 3. Answer `W` to play white, `B` to play black, or `N` to watch the
    program play itself.
 
-`make load FILE=examples/chess.bas ETH=IP ARGS=--bas` types the program
-from the PC instead (tools/README.md).
+`make load FILE=examples_basic/chess.bas ETH=IP ARGS=--bas` types the
+program from the PC instead.
 
 A move is typed as its two squares, such as `e2e4`, in either case, and
 a promotion with its piece after them, `e7e8q`, or `n`, `b`, or `r`;
@@ -340,7 +374,7 @@ MEGA65, and 2 or 3 moves deep in its 10 seconds. It plays a legal game,
 but a weak one, and it may not find the mate in a won end game before
 the fifty-move rule.
 
-`make -C examples test` types the program into BASIC in `niceemu`, sets
+`make -C examples_basic test` types the program into BASIC in `niceemu`, sets
 its time to 2 seconds with line 30, which `--step-time` makes 2
 million steps, plays three moves of white against it, one of them
 typed wrong first, and compares what it prints with
@@ -355,17 +389,16 @@ plays. It takes about 20 seconds. The Nexys4DDR plays it too.
 ### Running it
 
 1. Copy `twinkle.bas` to the folder `NICE` of the SD card. The
-   examples' zip of each release has it, and `make examples` copies it
-   to `examples/build/`.
+   examples' zip of each release has it.
 2. On the board, at BASIC's `READY.`, type `RUN "TWINKLE"`.
 
-`make load FILE=examples/twinkle.bas ETH=IP ARGS=--bas` types the program
-from the PC instead (tools/README.md).
+`make load FILE=examples_basic/twinkle.bas ETH=IP ARGS=--bas` types the
+program from the PC instead.
 
 ### How it works
 
 `PLAY` takes a string of notes for each voice, and plays them while the
-program goes on (basic/README.md, "Music"). Voice 1 has the tune on
+program goes on ([basic/README.md](../basic/README.md#music)). Voice 1 has the tune on
 the piano, instrument 0, and voice 2 a bass line an octave lower on the
 guitar, instrument 5, a little softer, `U11`. Line 40 sets them, and
 each voice keeps them for the rest of the tune.
@@ -379,7 +412,7 @@ waits with `RPLAY` until both voices have ended, before the next line.
 `TEMPO 12` makes a quarter note 0.4 seconds; a larger number plays
 faster.
 
-`make -C examples test` types the program into BASIC in `niceemu`, with
+`make -C examples_basic test` types the program into BASIC in `niceemu`, with
 `--step-time` and `--wav`, compares the verse that it prints with
 `test/twinkle.expected`, and checks that the sound lasts 19 to 21
 seconds.
@@ -405,6 +438,6 @@ fourth from its usual D minor, the tune in eighths and sixteenths (`I`
 and `S`) on the accordion and a quarter note of bass on each beat on
 the piano, four bars a line. A dotted eighth is `.A` after an `I`.
 
-`make -C examples test` plays it in `niceemu` as `twinkle.bas`,
+`make -C examples_basic test` plays it in `niceemu` as `twinkle.bas`,
 compares what it prints with `test/tunes.expected`, and checks that
 the sound lasts 46 to 50 seconds, with the time to type the program.

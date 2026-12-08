@@ -123,10 +123,11 @@ any time.
 Each release also has `weather.bin`, a weather display for the monitor:
 the weather of a place from the Internet, with the date and the time,
 fetched again every 10 minutes. It needs the Ethernet port on a network
-with a DHCP server. [examples/README.md](examples/README.md#the-weather-display)
+with a DHCP server. [examples_c/README.md](examples_c/README.md#the-weather-display)
 says how to choose the place. The release's `examples-TAG.zip` has the
-same display written in BASIC, `weather.bas`, and the other
-[examples](examples/README.md).
+same display written in BASIC, `weather.bas`, and the other examples:
+those [in BASIC](examples_basic/README.md), [in C](examples_c/README.md),
+and [in NICE assembly](examples_nasm/README.md).
 
 The ROM can also hold a program of your own (see
 [Building your own ROM](#building-your-own-rom)).
@@ -348,7 +349,7 @@ Once the board has an address, `LOAD "WEATHER.BIN", "192.168.1.10"`
 loads a program from a TFTP server on the network, as `LOAD` loads one
 from the card. TFTP is a simple protocol for fetching and sending
 files. `make tftpd` on a PC is such a server: it serves
-`examples/build`, the examples that `make examples` builds, and
+`build/examples`, the examples that `make examples` gathers, and
 `DIR "192.168.1.10", "*.BIN"` lists its programs
 ([monitor/README.md](monitor/README.md#the-network), which also says
 how to serve without root). `make tftpd ARGS=--write` also takes
@@ -387,7 +388,7 @@ HTTPS, and the text has 255 characters at most. `URL$` encodes a part
 of a path, such as the name of a place with a blank in it
 ([basic/README.md](basic/README.md#http)). `weather.bas`, in the
 release's `examples-TAG.zip`, is a weather display written with it
-([examples/README.md](examples/README.md#the-weather-display-in-basic)).
+([examples_basic/README.md](examples_basic/README.md#the-weather-display-in-basic)).
 
 ### Talking to a program
 

@@ -46,7 +46,7 @@ describes.
 | `sdtest.py` | Checks `nicemon.py sd` and `nbd` on `niceemu --link` with images of a card, without a board. |
 | `tftptest.py` | Checks `nicemon.py tftpd`, and BASIC's TFTP in `niceemu` against it, without a board. |
 | `tcptest.py` | Checks the monitor's TCP in `niceemu` against `tcppeer.py`, and its timers with `--step-time`, without a board. |
-| `weathertest.py` | Checks the weather display, `examples/weather.c`, and its BASIC version, `examples/weather.bas`, in `niceemu` against `tcppeer.py`, without a board. |
+| `weathertest.py` | Checks the weather display, `examples_c/weather.c`, and its BASIC version, `examples_basic/weather.bas`, in `niceemu` against `tcppeer.py`, without a board. |
 | `cosimtest.py` | Checks `nicemon.py run` and the RTL on `make cosim` against plain `niceemu`, without a board. |
 | `romsize.py` | Measures the words of the ROM and of the demo, and writes or checks their tables in `monitor/INTERNALS.md`, `basic/README.md`, and `demo/README.md`. |
 | `basic_rom.py` | Fills in the header of BASIC's image after assembly, and checks an image, such as a `BASIC*.ROM` file for a card. |
@@ -663,11 +663,11 @@ that needs):
 
     make examples
 
-That builds `examples/build/primes.bin` from `examples/primes.c`, which
+That builds `examples_c/build/primes.bin` from `examples_c/primes.c`, which
 counts primes. Load it with `nicemon.py mon`, start it, and pass the terminal to
 it with `console`, so that its first prompt is not lost:
 
-    tools/nicemon.py mon --eth 192.168.1.65 examples/build/primes.bin
+    tools/nicemon.py mon --eth 192.168.1.65 examples_c/build/primes.bin
     dbg> go
     dbg> c
 
@@ -968,7 +968,7 @@ and so takes none of its options.
   as one that BASIC's CTRL-C stops, leaves no half file. TFTP has no
   login: anyone who reaches the port may write to the folder.
 
-`make tftpd [TFTP_DIR=DIR] [TFTP_PORT=PORT] [ARGS=--write]` serves `examples/build`
+`make tftpd [TFTP_DIR=DIR] [TFTP_PORT=PORT] [ARGS=--write]` serves `build/examples`
 ([monitor/README.md](../monitor/README.md#the-network)). It reports each
 transfer on stderr, and Ctrl-C stops it.
 

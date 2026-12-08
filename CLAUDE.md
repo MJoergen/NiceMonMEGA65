@@ -83,7 +83,7 @@ header is the authoritative address map.
     make typecheck        # mypy --strict on the Python files that mypy.ini lists
     make romsize          # the tables of the ROM's words in monitor/INTERNALS.md and basic/README.md and the demo's in demo/README.md, which make -C monitor test and make -C demo test check
     make diagrams         # src/system.tex and src/eth/eth.tex -> the PNGs of their READMEs (pdflatex)
-    make examples         # C examples -> examples/build/*.bin (clang wasm32, lld, llvm)
+    make examples         # examples_c (clang wasm32, lld, llvm), examples_nasm, and examples_basic's sieve.nasm -> their build/*.bin, gathered with examples_basic/*.bas in build/examples, which make tftpd serves and the release zips
     make demo             # nice_cpu's demo at 0x8000 -> demo/build/demo.bin, a release asset, not in the ROM (#129); make -C demo test runs it under the monitor in niceemu
     make rom [FOLDER=NICE] # the ROM -> build/rom.bin (rom.mk), the monitor's image and BASIC's joined, and BASIC's as a card's file, basic/build/basic.rom, with its header (tools/basic_rom.py, #153), its files in the card's folder FOLDER; make -C monitor test and make -C basic test run build/rom_test.bin in niceemu
     make r6 [ROM=f.bin]   # Vivado bitstream, synth/r6/build/top.bit, the ROM (build/rom.bin) in the ROM unless ROM= (none) or ROM=f.bin; make r3 and make nexys4ddr likewise
@@ -101,7 +101,7 @@ header is the authoritative address map.
     make tftpd [TFTP_DIR=d] [TFTP_PORT=69] # tools/nicemon.py tftpd for BASIC's LOAD and DIR, with listings for DIR "IP", "*.BIN"; ARGS=--write for SAVE and BSAVE (#155)
     make tftptest         # nicemon.py tftpd, and BASIC's TFTP in niceemu --eth-udp against it, no board
     make tcptest          # the monitor's TCP in niceemu against tools/lib/tcppeer.py, and its timers with --step-time, no board
-    make weathertest      # examples/weather.c (#128): its parse on the host, and the program in niceemu against tools/lib/tcppeer.py, and so examples/weather.bas, examples/sieve.bas, examples/chess.bas, examples/twinkle.bas, and examples/tunes.bas in niceemu, no board
+    make weathertest      # examples_c/weather.c (#128): its parse on the host, and the program in niceemu against tools/lib/tcppeer.py, and so examples_basic/weather.bas, and make -C examples_nasm test and make -C examples_basic test (sieve.bas, chess.bas, twinkle.bas, tunes.bas) in niceemu, no board
     make sdcard CMD=ls    # the board's SD card over the link: ls [PATH], get NAME [DEST], put SRC [NAME], del NAME, mkdir [PATH], --slot N format (ETH= or PORT=); a NAME may be a path, GAMES/CHESS.BIN (#168)
     make sdnbd            # the board's SD card as a disk over NBD, for nbd-client and a mount on Linux; holds the core until Ctrl-C (ETH= or PORT=)
     make sdtest           # nicemon.py sd and nbd on niceemu --link with images that mtools made, no board
@@ -229,18 +229,23 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `demo/README.md`, which the tests of the monitor and the demo
   check), `basic_rom.py` (the header of BASIC's image, filled in and
   checked, for the ROM and for a card's file, #153), `screenshot.py`
-  (a program's screen in niceemu as a PNG). `examples/`: C programs built through
+  (a program's screen in niceemu as a PNG). The examples are in three
+  folders, each with a Makefile and a README on its tools, how to build
+  and run the programs: `examples_c/`, C programs built through
   nice_cpu's wasm translator, with the weather display of #128,
   `weather.c`, for the monitor, a release asset of its own as
-  `weather.bin`, whose text, `weather_parse.c`, is tested on the host,
-  and `sieve.bas`, a BASIC program that loads its routine of machine
-  code, `sieve.nasm`, above its `HIMEM` and calls it with `SYS`, tested
-  in niceemu, and `weather.bas`, the weather display in BASIC, which
-  fetches with BASIC's `HTTP$` (#170), and `chess.bas`, a very simple
-  chess program in BASIC alone, after nice_chess, and `twinkle.bas`,
-  a tune on two voices with `PLAY`, and `tunes.bas`, two more, The
-  Wellerman and Ievan Polkka, all tested in niceemu
-  (`examples/README.md`). `demo/`: nice_cpu's demo (`nice_cpu/demo`,
+  `weather.bin`, whose text, `weather_parse.c`, is tested on the host
+  with the answers of `examples_c/test/`; `examples_nasm/`, programs in
+  NICE assembly, the tests of the sound by ear, `sound.nasm` and
+  `hightone.nasm`, run in niceemu; and `examples_basic/`, BASIC
+  programs, `sieve.bas`, the example of BASIC with assembly, which
+  loads its routine of machine code, `sieve.nasm` beside it, above its
+  `HIMEM` and calls it with `SYS`, `weather.bas`, the weather
+  display in BASIC, which fetches with BASIC's `HTTP$` (#170),
+  `chess.bas`, a very simple chess program in BASIC alone, after
+  nice_chess, and `twinkle.bas`, a tune on two voices with `PLAY`, and
+  `tunes.bas`, two more, The Wellerman and Ievan Polkka, all tested in
+  niceemu. `demo/`: nice_cpu's demo (`nice_cpu/demo`,
   since V1.7), built by its Makefile with the board's `text.nasm`, a
   program at 0x8000, `demo.bin`, which the release ships as an asset of
   its own and BASIC's `LOAD "DEMO.BIN"` and `SYS 0x8000` run; it left the ROM

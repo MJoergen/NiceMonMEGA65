@@ -956,7 +956,7 @@ control block, changed `URL$`'s blank and the body's line end, and
 settled the three questions below, and nice_cpu#204 then decided the
 codes of the glyphs, which the decode follows. It is the first of stage
 11's "statements for the network", cut to what a program that reads
-a web service needs. `examples/weather.bas`, the weather display of
+a web service needs. `examples_basic/weather.bas`, the weather display of
 #128 in BASIC, showed the need. It was 375 lines, of which about 180
 were no weather: they built the request, called a routine of machine
 code, `wfetch.nasm`, with `SYS`, set the font and the cursor again

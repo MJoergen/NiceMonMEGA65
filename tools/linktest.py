@@ -8,7 +8,7 @@ the board's memory, which it adds to nice_cpu's debugger, its help, and
 its console in a pseudo-terminal, where the Enter key must run the
 monitor's line. Then it runs the programs of hwtest.py's comparison, a
 BASIC program's text with nicemon.py run --bas and nicemon.py load
---bas, and nice_cpu's benchmark when examples/build/bench.bin and
+--bas, and nice_cpu's benchmark when examples_c/build/bench.bin and
 bench_win.bin are built, with nicemon.py run --tcp on that port and with
 niceemu alone. Each must print the same and exit with the same status.
 The demo's self-test, F11, must pass. Last, nicemon.py run --tcp
@@ -283,7 +283,7 @@ def main() -> None:
             test_bas(tcp, tmp)
             test_selftest(tcp, tmp)
         for name in ("bench.bin", "bench_win.bin"):
-            bench = f"{REPO}/examples/build/{name}"
+            bench = f"{REPO}/examples_c/build/{name}"
             if os.path.exists(bench):
                 test_bench(tcp, bench)
             else:

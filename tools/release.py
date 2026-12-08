@@ -79,7 +79,10 @@ FLOW = "timing"
 # weather display of the examples, WEATHER (#128).
 ROM = os.path.join(REPO, "build", "rom.bin")
 DEMO = os.path.join(REPO, "demo", "build", "demo.bin")
-WEATHER = os.path.join(REPO, "examples", "build", "weather.bin")
+WEATHER = os.path.join(REPO, "examples_c", "build", "weather.bin")
+# The examples of examples_c, examples_nasm, and examples_basic, as make
+# examples gathers them, the zip of examples-<tag>.zip
+EXAMPLES = os.path.join(REPO, "build", "examples")
 # BASIC's image as a card's file (#153), an asset as BASIC-<tag>.ROM, which
 # the monitor of V2.5 and later loads from the folder NICE at power-up
 BASIC = os.path.join(REPO, "basic", "build", "basic.rom")
@@ -225,15 +228,18 @@ def notes(tag: str, v: Record, results: dict[str, Record], body: str,
         "`NICE` of an SD card, `LOAD \"DEMO.BIN\"` and `SYS 0x8000` run it, which",
         "shows a welcome screen, and then what is typed on the keyboard; F12",
         "goes back to BASIC. `weather.bin` is the weather display of",
-        "`examples/`, a program for the monitor too, with the settings of",
-        "`examples/README.md`: `LOAD \"WEATHER.BIN\"` and `SYS 0x8000` run it.",
+        "`examples_c/`, a program for the monitor too, with the settings of",
+        "`examples_c/README.md`: `LOAD \"WEATHER.BIN\"` and `SYS 0x8000` run it.",
         "The debug link still loads and starts a program",
         "(`make load FILE=prog.bin`, see README.md), and hides the ROM to",
-        "do so. `examples-%s.zip` has the C examples as `.bin` files," % tag,
-        "`sieve.bas` with its routine of machine code, `sieve.bin`, and the",
-        "weather display in BASIC, `weather.bas`, which fetches with `HTTP$`,",
-        "a very simple chess program in BASIC, `chess.bas`, and tunes",
-        "on two voices, `twinkle.bas` and `tunes.bas`.",
+        "do so. `examples-%s.zip` has the C examples of `examples_c/` and" % tag,
+        "the assembly examples of `examples_nasm/` as `.bin` files, with the",
+        "tests of the sound by ear, `sound.bin` and `hightone.bin`, and the",
+        "BASIC programs of `examples_basic/`: `sieve.bas` with its routine of",
+        "machine code, `sieve.bin`, the weather display in BASIC,",
+        "`weather.bas`, which fetches with `HTTP$`, a very simple chess",
+        "program in BASIC, `chess.bas`, and tunes on two voices, `twinkle.bas`",
+        "and `tunes.bas`. Each folder's README says how to run them.",
         "`doc/EMULATOR.md` lists the known differences from `niceemu`.",
         "",
         "The R3 bitstream contains GPL v3 code (`synth/r3/max10.vhd`), and",
@@ -303,8 +309,7 @@ def write_stage(tag: str, v: Record, head: str, results: dict[str, Record],
     for path in (DEMO, WEATHER):
         shutil.copy(path, out)
         files.append(os.path.basename(path))
-    zipped = shutil.make_archive(os.path.join(out, "examples-" + tag), "zip",
-                                 os.path.join(REPO, "examples", "build"))
+    zipped = shutil.make_archive(os.path.join(out, "examples-" + tag), "zip", EXAMPLES)
     files.append(os.path.basename(zipped))
     shutil.copy(os.path.join(REPO, VERIFIED), out)
     files.append(VERIFIED)

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Check the weather display, examples/weather.c, and its BASIC version,
-examples/weather.bas, without a board (issue #128).
+"""Check the weather display, examples_c/weather.c, and its BASIC version,
+examples_basic/weather.bas, without a board (issue #128).
 
-It runs the monitor of the tests with examples/build/weather.bin in
+It runs the monitor of the tests with examples_c/build/weather.bin in
 niceemu, with --eth-udp and --eth-peer, whose frames go to
 lib/tcppeer.py, the host 10.0.0.2, which serves HTTP on port 80 with
-an answer of examples/test/ (the answers of the host's test,
+an answer of examples_c/test/ (the answers of the host's test,
 weather_test.c). The card in slot 0 has NICE/WEATHER.CFG with the server
 10.0.0.2, so no DNS server is needed, and BASIC's IP "10.0.0.9" gives
 the address. Each case runs to a step limit, then reads the screen's
@@ -22,7 +22,7 @@ DS$. The request is HTTP$'s, with BASIC's User-Agent.
 
 It prints a line for each check, and last how many passed, and exits with
 status 1 when one fails. niceemu must be built, with make -C
-nice_cpu/emulator build, and so must the program, with make -C examples,
+nice_cpu/emulator build, and so must the program, with make -C examples_c,
 and the ROM of the tests, with make
 build/rom_test.bin.
 mkfs.fat and mtools make the card. Only the Python standard library is
@@ -43,9 +43,9 @@ from lib.tcppeer import Conn, Peer, Script  # noqa: E402
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NICEEMU = os.path.join(REPO, "nice_cpu", "emulator", "zig-out", "bin", "niceemu")
 MONITOR = os.path.join(REPO, "build", "rom_test.bin")
-PROGRAM = os.path.join(REPO, "examples", "build", "weather.bin")
-BASIC = os.path.join(REPO, "examples", "weather.bas")
-ANSWERS = os.path.join(REPO, "examples", "test")
+PROGRAM = os.path.join(REPO, "examples_c", "build", "weather.bin")
+BASIC = os.path.join(REPO, "examples_basic", "weather.bas")
+ANSWERS = os.path.join(REPO, "examples_c", "test")
 SCREEN = 0xFFFF0000
 ROWS = 32  # the screen's, as nice.h's NICE_SCREEN_ROWS
 FONT_RAM = 0xFFFE0000
@@ -395,7 +395,7 @@ def basic_cases(tmp: str) -> None:
 def main() -> None:
     for path, how in ((NICEEMU, "make -C nice_cpu/emulator build"),
                       (MONITOR, "make build/rom_test.bin"),
-                      (PROGRAM, "make -C examples")):
+                      (PROGRAM, "make -C examples_c")):
         if not os.path.exists(path):
             sys.exit(f"weathertest.py: no {path}; {how} builds it")
     size()

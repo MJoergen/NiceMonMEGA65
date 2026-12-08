@@ -45,12 +45,16 @@ and keep their names.
     Its version is the tag, and it has no flag "keep".
   - `demo.bin`, the demo of `demo/`, a program under the monitor,
     with the tag in its title bar.
-  - `weather.bin`, the weather display of `examples/`, a program under
-    the monitor ([examples/README.md](../examples/README.md)).
-  - `examples-V1.0.zip`, the examples as `make examples` builds them:
-    the C examples as `.bin` files, `sieve.bas` with its routine of
-    machine code, `sieve.bin`, and the weather display in BASIC,
-    `weather.bas` ([examples/README.md](../examples/README.md)).
+  - `weather.bin`, the weather display of `examples_c/`, a program
+    under the monitor ([examples_c/README.md](../examples_c/README.md)).
+  - `examples-V1.0.zip`, the examples as `make examples` gathers them
+    in `build/examples/`: the C examples and the examples in assembly
+    as `.bin` files, and the BASIC programs as `.bas` files, among them
+    `sieve.bas` with its routine of machine code, `sieve.bin`, and the
+    weather display in BASIC, `weather.bas`
+    ([examples_c/README.md](../examples_c/README.md),
+    [examples_nasm/README.md](../examples_nasm/README.md), and
+    [examples_basic/README.md](../examples_basic/README.md)).
   - `verified.json`, the timing record of the MEGA65 R6 and the
     Nexys4DDR from `make bump`.
 - The release notes: the tag's section of

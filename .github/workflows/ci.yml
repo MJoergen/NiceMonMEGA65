@@ -43,7 +43,7 @@ jobs:
       # The tools on the simulated system, compared with niceemu
       - run: make cosimtest NICE=${{ matrix.nice }}
 
-  # The C examples, so that a nice_cpu bump that breaks examples/Makefile
+  # The C examples, so that a nice_cpu bump that breaks examples_c/Makefile
   # shows here, not first in make hwtest. Then the host tools on niceemu
   # --link, with the benchmark among the programs.
   examples:

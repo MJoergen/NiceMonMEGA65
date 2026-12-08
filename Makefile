@@ -40,7 +40,9 @@ help:
 	@echo "  make romsize    write the tables of the ROM's and the demo's words into"
 	@echo "                  monitor/INTERNALS.md, basic/README.md, and demo/README.md,"
 	@echo "                  which make test checks"
-	@echo "  make examples   build the C examples to examples/build/*.bin (needs clang)"
+	@echo "  make examples   build the examples of examples_c, examples_nasm, and"
+	@echo "                  examples_basic, and gather them in build/examples"
+	@echo "                  (needs clang)"
 	@echo "  make demo       build the demo, demo/build/demo.bin, a program at 0x8000"
 	@echo "                  under the monitor"
 	@echo "  make rom [FOLDER=NICE]"
@@ -111,7 +113,7 @@ help:
 	@echo "  make ecma55     run the ECMA-55 conformance suite on BASIC in niceemu, and"
 	@echo "                  compare each program's outcome with basic/test/ecma55.expected;"
 	@echo "                  fetches bas55 2.0's programs the first time"
-	@echo "  make tftpd [TFTP_DIR=examples/build] [TFTP_PORT=69] [ARGS=--write]"
+	@echo "  make tftpd [TFTP_DIR=build/examples] [TFTP_PORT=69] [ARGS=--write]"
 	@echo "                  serve the files of TFTP_DIR to BASIC's LOAD and DIR, with"
 	@echo "                  listings for DIR \"IP\", \"*.BIN\" (port 69 needs root);"
 	@echo "                  ARGS=--write takes SAVE's and BSAVE's files too"
@@ -119,11 +121,10 @@ help:
 	@echo "                  against it, without a board"
 	@echo "  make tcptest    check the monitor's TCP in niceemu against tools/lib/tcppeer.py,"
 	@echo "                  and its timers with --step-time, without a board"
-	@echo "  make weathertest  check examples/weather.c, its parse on the host and the"
+	@echo "  make weathertest  check examples_c/weather.c, its parse on the host and the"
 	@echo "                  program in niceemu against tools/lib/tcppeer.py, and so"
-	@echo "                  examples/weather.bas, examples/sieve.bas,"
-	@echo "                  examples/chess.bas, examples/twinkle.bas, and"
-	@echo "                  examples/tunes.bas in niceemu,"
+	@echo "                  examples_basic/weather.bas, and run the tests of"
+	@echo "                  examples_basic and examples_nasm in niceemu,"
 	@echo "                  without a board"
 	@echo "  make cosim [COSIM_PORT=4000] [ROM=prog.bin]"
 	@echo "                  run the system in GHDL with its debug UART on a TCP port,"
@@ -205,8 +206,18 @@ diagrams: $(addsuffix .png,$(DIAGRAMS))
 	pdftoppm -r 150 -png -singlefile $*.pdf $*
 	rm -f $*.pdf $*.aux $*.log
 
+# The examples, each folder with a Makefile of its own, and their files
+# gathered in build/examples, which make tftpd serves and the release
+# zips: the .bin files of each, and the .bas files of examples_basic,
+# which need no build, beside sieve.bin, the routine of sieve.bas.
 examples:
-	$(MAKE) -C examples
+	$(MAKE) -C examples_c
+	$(MAKE) -C examples_nasm
+	$(MAKE) -C examples_basic
+	rm -rf build/examples
+	mkdir -p build/examples
+	cp examples_c/build/*.bin examples_nasm/build/*.bin examples_basic/build/*.bin \
+	  examples_basic/*.bas build/examples
 
 demo:
 	$(MAKE) -C demo
@@ -312,7 +323,7 @@ sdtest: $(EMU) build/rom_test.bin
 # The TFTP server for BASIC's LOAD and DIR, and with ARGS=--write for its
 # SAVE and BSAVE (tools/nicemon.py tftpd), and its check, which runs the
 # monitor in niceemu against it
-TFTP_DIR ?= examples/build
+TFTP_DIR ?= build/examples
 TFTP_PORT ?= 69
 tftpd:
 	$(PYTHON) tools/nicemon.py tftpd --dir $(TFTP_DIR) --listen $(TFTP_PORT) $(ARGS)
@@ -330,7 +341,9 @@ ecma55: $(EMU) build/rom_test.bin
 	$(MAKE) -C basic ecma55
 
 weathertest: $(EMU) build/rom_test.bin
-	$(MAKE) -C examples build/weather.bin test
+	$(MAKE) -C examples_c build/weather.bin test
+	$(MAKE) -C examples_nasm test
+	$(MAKE) -C examples_basic test
 	$(PYTHON) tools/weathertest.py
 
 # The system in GHDL, its debug UART on a TCP port of 127.0.0.1, for the
@@ -343,9 +356,11 @@ cosimtest: $(EMU)
 	$(PYTHON) tools/cosimtest.py
 
 clean:
-	rm -rf formal/build build/release build/rom.bin build/rom_test.bin
+	rm -rf formal/build build/release build/examples build/rom.bin build/rom_test.bin
 	$(MAKE) -C sim clean
-	$(MAKE) -C examples clean
+	$(MAKE) -C examples_c clean
+	$(MAKE) -C examples_nasm clean
+	$(MAKE) -C examples_basic clean
 	$(MAKE) -C synth/r3 clean
 	$(MAKE) -C synth/r6 clean
 	$(MAKE) -C synth/nexys4ddr clean

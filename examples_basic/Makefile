@@ -1,0 +1,109 @@
+# Tests the examples in BASIC in niceemu. BASIC needs no build: a .bas
+# file is the program's text, which BASIC's LOAD reads from a card and
+# tools/nicemon.py load --bas types.
+#
+# sieve.bas shows how BASIC and machine code work together: it loads a
+# routine of machine code, SIEVE.BIN, above its HIMEM, and calls it with
+# SYS. niceasm assembles the routine from sieve.nasm, beside it, for
+# 0xB000, the program's HIMEM. The test runs sieve.bas in
+# niceemu with the monitor of the tests, ../build/rom_test.bin, and a
+# card in slot 0 with both in its folder NICE, with --step-time, so that
+# TI counts a microsecond a step, and compares the output with
+# test/sieve.expected.
+#
+# weather.bas is the weather display in BASIC, which fetches with
+# BASIC's HTTP$. tools/weathertest.py runs it in niceemu against its
+# server of HTTP (make weathertest at the top), with the answers of
+# ../examples_c/test.
+#
+# chess.bas is a chess program in BASIC. The test types it into BASIC in
+# niceemu, with no card, sets its time limit to 2 seconds, which
+# --step-time makes 2 million steps, and plays three moves of white
+# against it, one of them typed wrong first. The output after RUN, up to
+# the step limit, where it waits for the fourth move, is compared with
+# test/chess.expected.
+#
+# twinkle.bas plays Twinkle, Twinkle, Little Star on two voices with
+# PLAY. The test types it into BASIC in niceemu, with --step-time and
+# --wav, compares the verse that it prints with test/twinkle.expected,
+# and checks that the sound lasts 19 to 21 seconds: 6 lines of 8 quarter
+# notes of 0.4 seconds at TEMPO 12.
+#
+# tunes.bas plays two tunes on two voices, The Wellerman and Ievan
+# Polkka, and is tested as twinkle.bas is, with test/tunes.expected, and
+# a sound of 46 to 50 seconds: 113 quarter notes of 0.4 seconds at
+# TEMPO 12, 65 of the one and 48 of the other, and the time to type the
+# program.
+#
+# make          builds build/sieve.bin
+# make test     runs sieve.bas, chess.bas, twinkle.bas, and tunes.bas in
+#               niceemu
+# make clean    removes build/ and test/build/
+#
+# Needs Python 3. The test needs niceemu, built with make -C
+# ../nice_cpu/emulator build, mkfs.fat, and mtools.
+
+PYTHON ?= python3
+NICE_CPU = ../nice_cpu
+EMU      = $(NICE_CPU)/emulator/zig-out/bin/niceemu
+ROM_TEST = ../build/rom_test.bin
+BUILD    = build
+SIEVE    = $(BUILD)/sieve.bin
+# The assembler is a prerequisite, so a bump of the submodule rebuilds the file.
+NICEASM  = $(wildcard $(NICE_CPU)/assembler/*.py)
+
+all: $(SIEVE)
+
+# sieve.bin, the routine that sieve.bas loads and calls
+$(SIEVE): sieve.nasm $(NICEASM) | $(BUILD)
+	$(PYTHON) $(NICE_CPU)/assembler/niceasm.py -o $@ sieve.nasm
+
+test: test/build/sieve.img $(ROM_TEST)
+	printf 'RUN "SIEVE"\rHALT\r' > test/build/sieve.in
+	$(EMU) -s -n 100000000 --step-time --sd0 test/build/sieve.img -i test/build/sieve.in \
+	  $(ROM_TEST) | sed -e '/^Halted/,$$d' > test/build/sieve.out
+	@if cmp -s test/sieve.expected test/build/sieve.out; then echo "PASS sieve"; \
+	else echo "FAIL sieve"; diff test/sieve.expected test/build/sieve.out; exit 1; fi
+	{ cat chess.bas; printf '30 THINKSECONDS = 2\nRUN\nW\ne2e4\ne2e5\nd2d4\ng1f3\n'; } | tr '\n' '\r' \
+	  > test/build/chess.in
+	$(EMU) --step-time -n 64000000 -i test/build/chess.in $(ROM_TEST) \
+	  | sed -e '1,/^RUN/d' -e '/Stopped at the step limit/{s/Stopped at.*//;q;}' > test/build/chess.out
+	@if cmp -s test/chess.expected test/build/chess.out; then echo "PASS chess"; \
+	else echo "FAIL chess"; diff test/chess.expected test/build/chess.out; exit 1; fi
+	{ cat twinkle.bas; printf 'RUN\nHALT\n'; } | tr '\n' '\r' > test/build/twinkle.in
+	$(EMU) -s -n 60000000 --step-time --wav test/build/twinkle.wav -i test/build/twinkle.in \
+	  $(ROM_TEST) | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' > test/build/twinkle.out
+	@if cmp -s test/twinkle.expected test/build/twinkle.out && \
+	  $(PYTHON) -c 'import sys, wave; w = wave.open(sys.argv[1]); \
+	    sys.exit(not 19 <= w.getnframes() / w.getframerate() <= 21)' test/build/twinkle.wav; \
+	then echo "PASS twinkle"; \
+	else echo "FAIL twinkle"; diff test/twinkle.expected test/build/twinkle.out; exit 1; fi
+	{ cat tunes.bas; printf 'RUN\nHALT\n'; } | tr '\n' '\r' > test/build/tunes.in
+	$(EMU) -s -n 120000000 --step-time --wav test/build/tunes.wav -i test/build/tunes.in \
+	  $(ROM_TEST) | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' > test/build/tunes.out
+	@if cmp -s test/tunes.expected test/build/tunes.out && \
+	  $(PYTHON) -c 'import sys, wave; w = wave.open(sys.argv[1]); \
+	    sys.exit(not 46 <= w.getnframes() / w.getframerate() <= 50)' test/build/tunes.wav; \
+	then echo "PASS tunes"; \
+	else echo "FAIL tunes"; diff test/tunes.expected test/build/tunes.out; exit 1; fi
+
+# The card of the test: FAT32 on the whole card, with both in NICE
+test/build/sieve.img: $(SIEVE) sieve.bas
+	mkdir -p test/build
+	rm -f $@
+	truncate -s 40M $@
+	mkfs.fat -F 32 -i 4E494345 $@ > /dev/null
+	mmd -i $@ ::NICE
+	mcopy -i $@ $(SIEVE) ::NICE/SIEVE.BIN
+	mcopy -i $@ sieve.bas ::NICE/SIEVE.BAS
+
+$(ROM_TEST): FORCE
+	$(MAKE) -C .. build/rom_test.bin
+
+$(BUILD):
+	mkdir -p $@
+
+clean:
+	rm -rf $(BUILD) test/build
+
+.PHONY: all test clean FORCE

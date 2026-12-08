@@ -308,7 +308,7 @@ and more.
   `nice_putc`, `nice_getc`, `nice_pollc`, and `nice_print` for the
   console, `nice_cycles`, `nice_instructions`, and `nice_micros` for the
   performance counters, and `nice_isqrt64`, the math unit's square
-  root. `examples/primes.c` uses the cycles and the instructions.
+  root. `examples_c/primes.c` uses the cycles and the instructions.
 - `nice_peek` and `nice_poke` read and write any NICE address, such as
   the math unit's.
 - `nice_screen_put` and `nice_screen_clear` write the screen at
@@ -504,7 +504,7 @@ The file and UDP entries take NICE word addresses, one character or
 byte per word, and not C pointers. `mon_words`, a stub of `mon_c.nasm`,
 gives the address of an array of `unsigned` words of the program, so
 `mon_fs_open(mon_words(name), 0)` opens the file whose name is in
-`name`, one character per word up to a 0 word. `examples/weather.c` reads its
+`name`, one character per word up to a 0 word. `examples_c/weather.c` reads its
 settings so.
 
 A client, which fetches a page over plain HTTP and prints it. Each call
