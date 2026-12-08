@@ -140,11 +140,11 @@ program prints how long each took:
 
     Words loaded: 42, 0000B000 to 0000B029
     BASIC:
-    1899 PRIMES IN 13135 MS
+    1899 PRIMES IN 13539 MS
     MACHINE CODE:
     Returned 00000000
     1899 PRIMES IN 154 MS
-    MACHINE CODE IS 84 TIMES AS FAST
+    MACHINE CODE IS 87 TIMES AS FAST
 
 Those times are from `niceemu`'s test, which counts a microsecond for
 each instruction, so the ratio is that of the instructions. The boards
@@ -152,9 +152,9 @@ run both faster, the MEGA65 at 100 MHz and the Nexys4DDR at 90 MHz:
 
 | | BASIC | Machine code | Machine code is |
 |---|---:|---:|---:|
-| MEGA65 R6, V2.4.1 | 393 ms | 4 ms | 83 times as fast |
-| Nexys4DDR, V2.5 | 437 ms | 5 ms | 84 times as fast |
-| `niceemu`, a microsecond an instruction | 13135 ms | 154 ms | 84 times as fast |
+| MEGA65 R6, V3.2 | 391 ms | 4 ms | 78 times as fast |
+| Nexys4DDR, V3.2 | 435 ms | 5 ms | 80 times as fast |
+| `niceemu`, a microsecond an instruction | 13539 ms | 154 ms | 87 times as fast |
 
 The routine's time is whole milliseconds, so its ratio on a board is
 rough.
