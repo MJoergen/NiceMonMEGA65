@@ -59,7 +59,7 @@ files (#180), `DOPEN#`, `DCLOSE`, `PRINT#`, `LINE INPUT#`, `SEEK#`,
 `DIR$`'s patterns, and the slots, and UDP for programs, `UDP OPEN`,
 `UDP SEND`, `UDP CLOSE`, `UDP$`, `UDPIP$`, and `UDPPORT` (#194),
 and the debugger (#200), whose stage 1, `TRACE`, `STEP`, and the
-line shown at a stop, is written.
+line shown at a stop, and stage 2, `VARS`, are written.
 `doc/BASIC_ROM.md` is the design of BASIC's image from a card's
 `BASIC*.ROM`, which replaces BASIC's part of the ROM at the first
 cold start (#153), of which all five stages are written.
@@ -291,8 +291,8 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   and the data files of #180 and #186, `DOPEN#`, `APPEND#`, `DCLOSE`,
   `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`,
   `EOF`, `LOF`, and `DIR$`, in
-  `basic_file.nasm`, and the debugger of #200, `TRACE`, `STEP`, and
-  the line shown at a stop, in `basic_dbg.nasm`), on the entries of the dispatch table alone, as a
+  `basic_file.nasm`, and the debugger of #200, `TRACE`, `STEP`,
+  the line shown at a stop, and `VARS`, in `basic_dbg.nasm`), on the entries of the dispatch table alone, as a
   program is, with its tests of the statements in `basic/test/`, its
   benchmarks in `basic/bench/`, the ECMA-55 suite's runner,
   `basic/test/ecma55.py`, and

@@ -1,5 +1,5 @@
 ; BASIC's debugger (issue #200, doc/BASIC.md, "The debugger"): TRACE,
-; STEP, and the line shown at a stop (stage 1).
+; STEP, and the line shown at a stop (stage 1), and VARS (stage 2).
 ;
 ; run polls the console every POLL_EVERY statements with poll, which
 ; goes to dbg_poll while V_DON is set. TRACE ON and STEP set it, and
@@ -163,3 +163,121 @@ list_mark
         ?!Z     CMP     R1, T_ELSE
         ?Z      CLR     @V_LMARK
                 RET
+
+; VARS: the variables with a value, one a row as LET writes them, A =
+; 3.5, I% = 7, and N$ = "HELLO", a string cut with ... at the row's
+; end, and the arrays that DIM made as DIM writes them, B(10, 5), in
+; the order of the table of names, and in LIST's colors with LISTO's
+; bit 1. A name with no value, an array with no DIM, and a function of
+; DEF FN are left out. The break key stops it, as it stops LIST.
+; Uses R1-R12.
+VARS_ROW        .EQU    78              ; the last column of a string's closing quote
+st_vars
+                CALL    stmt_end
+                CALL    hue_on
+                MOVE    R9, @V_PEND
+vars_next
+                CMP     R9, @V_VEND
+        ?Z      JMP     hue_off         ; which returns to run_next
+                MOVE    R11, @2[R9]     ; the name's length and flags
+                CMP     @1[R9], 0xFFFFFFFF
+        ?Z      JMP     vars_skip       ; no value, or no DIM
+                AND[M]  R0, R11, FUNC
+        ?!Z     JMP     vars_skip
+                MOVE    R8, @V_TP       ; the break key goes on after VARS
+                CALL    poll_tick
+                MOVE    R1, HUE_NAME
+                CALL    hue
+                SUB     R6, R9, @V_PEND
+                CALL    lt_var          ; the name, with $ or %
+                CLR     R1
+                CALL    hue
+                AND[M]  R0, R11, ARRAY
+        ?!Z     JMP     vars_arr
+                MOVE    R1, 0x20
+                CALL    putc
+                MOVE    R1, 0x3D        ; =
+                CALL    putc
+                CALL    put_blank
+                AND[M]  R0, R11, STRING
+        ?!Z     JMP     vars_str
+                MOVE    R1, HUE_NUM
+                CALL    hue
+                MOVE    @FPU_X_LO, @R9
+                MOVE    @FPU_X_HI, @1[R9]
+                PUSH    R9
+                PUSH    R11
+                CALL    put_num
+                POP     R11
+                POP     R9
+                JMP     vars_eol
+; a string: in quotes, and cut with ... where its closing quote would
+; pass VARS_ROW
+vars_str
+                MOVE    R1, HUE_STR
+                CALL    hue
+                MOVE    R1, 0x22
+                CALL    putc
+                CALL    SCR_GETXY
+                MOVE    R10, VARS_ROW
+                SUB     R10, R10, R1    ; the room for the characters
+                MOVE    R12, @1[R9]     ; the length
+                MOVE    R7, @R9         ; the characters
+                CLR     R5              ; no ...
+                CMP     R10, R12
+        ?!C     JMP     :+
+                SUB     R12, R10, 3
+                ONE     R5
+:
+                SUB[M]  R12, R12, 1
+        ?N      JMP     :+
+                MOVE    R1, @R7++
+                CALL    putc
+                JMP     :-
+:
+                TST     R5
+        ?Z      JMP     :+
+                MOVE    R1, 0x2E        ; ...
+                CALL    putc
+                MOVE    R1, 0x2E
+                CALL    putc
+                MOVE    R1, 0x2E
+                CALL    putc
+:
+                MOVE    R1, 0x22
+                CALL    putc
+                JMP     vars_eol
+; an array: its sizes less 1, as DIM has them
+vars_arr
+                MOVE    R1, 0x28        ; (
+                CALL    putc
+                MOVE    R1, HUE_NUM
+                CALL    hue
+                ADD     R10, @R9, @V_VEND  ; the data: the sizes
+                SUB     R1, @R10, 1
+                CALL    putdec
+                CLR     R1
+                CALL    hue
+                TST     @1[R10]
+        ?Z      JMP     :+              ; one dimension
+                MOVE    R1, 0x2C        ; ,
+                CALL    putc
+                CALL    put_blank
+                MOVE    R1, HUE_NUM
+                CALL    hue
+                SUB     R1, @1[R10], 1
+                CALL    putdec
+                CLR     R1
+                CALL    hue
+:
+                MOVE    R1, 0x29        ; )
+                CALL    putc
+vars_eol
+                CALL    _io_crlf
+vars_skip
+                AND     R1, R11, NAME_LEN
+                ADD     R1, R1, 3
+                SHR     R1, R1, 2       ; the name's words
+                ADD     R9, R9, R1
+                ADD     R9, R9, 3
+                JMP     vars_next

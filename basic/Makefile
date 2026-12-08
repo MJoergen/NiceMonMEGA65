@@ -551,7 +551,11 @@ MACH_TAIL = \003CONT\rNEW\r10 A = TI: SLEEP 0.25: B = TI: PRINT B - A >= 250000,
 # with LISTO 1 in the user's; a PROC, which STEP goes into, a FN over
 # lines, which it passes over, and a TRAP's handler, which it goes
 # into, traced and stepped; and STOP in a FN over lines, which shows no
-# line, as CONT cannot go on. Then DBG_TAIL: a loop that the break key of
+# line, as CONT cannot go on. VARS (stage 2): with no variables, in a
+# program and after its stop, with each kind, a name never assigned and
+# a function's parameter left out, and a long string cut; its colors,
+# read with PEEK, with LISTO 3 and LISTO 1; VARS 1, and VARS after CLR.
+# Then DBG_TAIL: a loop that the break key of
 # DBG_TAIL breaks, STEP after it, and a program whose ON FRAME handler
 # runs between its steps unseen, short, as the keys typed after a
 # program that runs go into the ring of the keys typed ahead.

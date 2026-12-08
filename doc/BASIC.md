@@ -1235,7 +1235,9 @@ Proposed in #200, in four stages, of which stage 1, `TRACE`, `STEP`,
 and the line at a stop, is written in V3.2.1, in
 `basic/basic_dbg.nasm`, in 220 words, of which 152 are the file's and
 the rest the keyword's and the help's text, and the hooks in the other
-files (measured 2026-12-08), where the issue guessed 150.
+files (measured 2026-12-08), where the issue guessed 150. Stage 2,
+`VARS`, is 158 words more, 137 of the file's and 21 of the keyword's
+and the help's text, where the issue guessed 150 to 250.
 `basic/README.md`, "Finding mistakes", has the language. The issue
 decided:
 
@@ -1271,6 +1273,26 @@ Stage 1 settled these (decided on 2026-12-08):
   ([Frames](#frames)). A `PROC` and a `TRAP`'s handler are frames
   alone, and stop as any line.
 - **`RUN` and `NEW` keep `TRACE`.** The cold start turns it off.
+
+Stage 2 settled these (decided on 2026-12-08):
+
+- **`VARS` lists what has a value**: the variables that hold one,
+  and the arrays that `DIM` made. A name with no value, which stays in
+  the table until `NEW`, an array with no `DIM`, and a function of
+  `DEF FN` are left out, and so is a function's parameter outside the
+  call, as it has its value back.
+- **One a row, as `LET` writes them**: `A = 3.5`, `I% = 7`, and
+  `N$ = "HELLO"`, a string in quotes, cut with `...` where its closing
+  quote would pass column 78, and an array as `DIM` writes it,
+  `B(10, 5)`, its sizes less 1. With `LISTO`'s bit 1, the names, the
+  numbers, and the strings have `LIST`'s colors.
+- **In the table's order**, that of the names' first use, with no sort.
+
+`VARS` walks the table of names from `V_PEND` to `V_VEND`, and passes
+over an entry whose high word is `0xFFFFFFFF` or that has `FUNC`. The
+name is `LIST`'s `lt_var`, a number `PRINT`'s `put_num`, and the
+sizes are the first two words of the array's data. It calls
+`poll_tick` before each row, as `LIST` does, so CTRL-C stops it.
 
 The hook costs a program without the debugger no step. `run` calls
 `poll` every `POLL_EVERY` statements, 64, and `poll` tested `V_SON`
@@ -2026,7 +2048,7 @@ Each has an issue, under #54.
     is written in V3.1, as [Sound](#sound) has it; and the data
     files, #180, whose first version is written in V3.1, as
     [Data files](#data-files) has it; and the debugger, #200, whose
-    stage 1 is written in V3.2.1, as [The debugger](#the-debugger)
+    stages 1 and 2 are written in V3.2.1, as [The debugger](#the-debugger)
     has it.
 
 ## What the stages need of the monitor
@@ -2212,7 +2234,8 @@ free (measured 2026-12-03).
 #187, the cursor keys as vim's, is 204 words more, and leaves 4517
 free (measured 2026-12-03).
 The debugger's stage 1, #200, is 220 words more, where 150 were
-guessed, and leaves 3676 free (measured 2026-12-08).
+guessed, and leaves 3676 free, and its stage 2, `VARS`, 158 more, and
+leaves 3479 free (measured 2026-12-08).
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left
