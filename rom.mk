@@ -30,6 +30,8 @@ ROM_TOOLS = $(wildcard $(ROOT)/nice_cpu/assembler/*.py)
 # Fills in and checks the header of BASIC's image (issue #153)
 BAS_ROM_TOOL = $(ROOT)/tools/basic_rom.py
 BAS_ROM  = $(PYTHON) $(BAS_ROM_TOOL)
+# Checks the table of an image's RAM in its INTERNALS.md against the .EQUs
+RAM_MAP  = $(PYTHON) $(ROOT)/tools/ram_map.py
 SHARED   = $(addprefix $(ROOT)/monitor/,common.nasm monlib.nasm mon.nasm)
 MON_SOURCES = $(addprefix $(ROOT)/monitor/,monitor.nasm monitor_sd.nasm monitor_fat.nasm \
                 monitor_eth.nasm monitor_tcp.nasm monitor_clock.nasm monitor_basic.nasm) $(SHARED)

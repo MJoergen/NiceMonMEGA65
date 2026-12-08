@@ -1432,10 +1432,10 @@ images, and the scripts of `monitor/test`. The test needs `FOLDER=NICE`,
 the default. It runs these steps in order:
 
 1. **The layout.** nice_cpu's `nicefmt` checks the sources and
-   `test/dis.nasm`. `test/ram_map.py` checks the table of
+   `test/dis.nasm`. `tools/ram_map.py` checks the table of
    [BASIC's RAM](INTERNALS.md#basics-ram) against the `.EQU`s of the
-   sources: each `V_` word has a row with its address and its file,
-   and the rows cover the 4K words with no gap and no overlap.
+   sources: each word of the RAM has a row with its address and its
+   file, and the rows cover the 4K words with no gap and no overlap.
 2. **The header.** `tools/basic_rom.py check` reads the header of
    the tests' image of BASIC, `build/basic_image_test.bin`, and must
    show its version, 9.9.0, the layout, the 44 entries of the

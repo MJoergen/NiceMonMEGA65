@@ -4,7 +4,8 @@
 # make          builds build/monitor_image.bin, with VERSION in its banner,
 #               git describe of the tree by default; the release gives its
 #               tag. make build/rom.bin at the top joins it with BASIC's.
-# make test     checks the layout of the sources, and runs the ROM of the
+# make test     checks the layout of the sources and the table of the
+#               monitor's RAM in INTERNALS.md, and runs the ROM of the
 #               tests, ../build/rom_test.bin, in niceemu with the inputs
 #               below, alone and with the programs of test/ at 0x8000, and
 #               compares the output with test/*.expected
@@ -515,12 +516,16 @@ ROMSIZE = $(PYTHON) ../tools/romsize.py rom --doc INTERNALS.md --basic-doc ../ba
 romsize: $(ROM_TEST)
 	@$(ROMSIZE) --write
 
-# The layout of the sources, as nice_cpu's nicefmt checks it; BASIC's are
-# checked by ../basic/Makefile
+# The layout of the sources, as nice_cpu's nicefmt checks it, and the
+# table of the monitor's RAM in INTERNALS.md, as ../tools/ram_map.py
+# checks it against the .EQUs of the sources, the words below the I/O
+# page; BASIC's are checked by ../basic/Makefile
 fmt:
 	@$(FMT) $(MON_SOURCES) test/hello.nasm test/sd.nasm test/arp.nasm test/fpu.nasm \
 	  test/fs.nasm test/fsw.nasm test/hal16.nasm test/hal17.nasm test/hal18.nasm test/links.nasm test/udp.nasm test/net.nasm test/netdhcp.nasm \
 	  test/dns.nasm test/lease.nasm test/tcp.nasm test/tcpt.nasm test/tcphw.nasm mon_c.nasm
+	@$(RAM_MAP) INTERNALS.md "## The monitor's RAM" MON_RAM MON_RAM+MON_VARS-0x100 \
+	  common.nasm $(filter-out $(SHARED),$(MON_SOURCES))
 
 $(BUILD):
 	@mkdir -p $@

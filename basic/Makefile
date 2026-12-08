@@ -861,12 +861,12 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	done; exit $$fail
 
 # The layout of the sources, as nice_cpu's nicefmt checks it, and the
-# table of BASIC's RAM in INTERNALS.md, as test/ram_map.py checks it
+# table of BASIC's RAM in INTERNALS.md, as ../tools/ram_map.py checks it
 # against the .EQUs of the sources
 fmt:
 	@$(FMT) $(filter-out $(SHARED),$(BAS_SOURCES)) test/dis.nasm test/usr.nasm
-	@$(PYTHON) test/ram_map.py INTERNALS.md $(ROOT)/monitor/common.nasm \
-	  $(filter-out $(SHARED),$(BAS_SOURCES))
+	@$(RAM_MAP) INTERNALS.md "### BASIC's RAM" STACK STACK+BASIC_WORDS \
+	  $(ROOT)/monitor/common.nasm $(filter-out $(SHARED),$(BAS_SOURCES))
 
 $(BUILD):
 	@mkdir -p $@

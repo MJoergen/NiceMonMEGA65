@@ -2,16 +2,18 @@
 
 What the ROM has for itself, behind the dispatch table of
 [README.md](README.md): the routines with no entries, which only the
-monitor itself calls, FAT32, the scrollback, the ROM's words, and the
-build and the tests. A program does not call these routines, as they
-have no entries and their addresses change with every build; it calls
-the entries, or drives the registers itself.
+monitor itself calls, FAT32, the scrollback, every word of its RAM,
+the ROM's words, and the build and the tests. A program does not call
+these routines, as they have no entries and their addresses change
+with every build; it calls the entries, or drives the registers
+itself.
 
 - [The sector routines](#the-sector-routines)
 - [The frame routines](#the-frame-routines)
 - [FAT32](#fat32)
 - [The scrollback](#the-scrollback)
 - [The loader of BASIC](#the-loader-of-basic)
+- [The monitor's RAM](#the-monitors-ram)
 - [The ROM's words](#the-roms-words)
   - [Keeping the tables](#keeping-the-tables)
 - [Building and testing](#building-and-testing)
@@ -250,7 +252,8 @@ the tests pin it (The tests, below).
   retry mounts again; with a file open, its handle is gone, and the
   error goes to the caller.
 - **The RAM.** The state is in the variables from `FAT_RAM`,
-  `0xFFFFF980`, up to below the I/O page (`monitor.nasm`): the mounted
+  `0xFFFFF980`, up to below the I/O page
+  ([The monitor's RAM](#the-monitors-ram)): the mounted
   volume, the sector of the FAT in `FATBUF`, a sector `SEC`, the names
   `LNAME` and `WANT`, a character a word, and the folder `DIRF` and the
   two files, each with its sector. Only the cold start clears it, with
@@ -261,6 +264,163 @@ the tests pin it (The tests, below).
   of it with the return address, as measured in `niceemu`, the 6 that
   `fat_call` keeps for a retry among them. TAB, `fs_complete`, takes
   36 for a name down a path.
+
+## The monitor's RAM
+
+The monitor's variables are in 3840 words at `0xFFFFF000`–`FEFF`
+(`MON_RAM`), below the I/O page, and BASIC's in the 4K words below
+them ([basic/INTERNALS.md](../basic/INTERNALS.md#basics-ram)). These
+are all the words of the monitor's RAM, in the order of their
+addresses. The authoritative list is the `.EQU`s of the sources, the
+file of each word below, and this table follows them, which
+`make -C monitor test` checks with `tools/ram_map.py`. A range is the
+first word and the last. A word that shares the words of another, as
+`V_F` shares `V_I`'s, follows it. The words marked — are not used.
+
+| Address | Word | File | What |
+|---|---|---|---|
+| `0xFFFFF000` | `V_COL` | `monitor` | The cursor's column, 0 to 79 |
+| `0xFFFFF001` | `V_ROW` | `monitor` | The cursor's row, 0 to `ROWS`-1 |
+| `0xFFFFF002` | `V_COLOR` | `monitor` | The color of the characters put, bits 31..8 |
+| `0xFFFFF003` | `V_OUT` | `monitor` | The outputs: bit 0 the line, bit 1 the screen |
+| `0xFFFFF004` | `V_LINKS` | `monitor` | The rows that go on from the row above, bit r for row r (`scr_links`) |
+| `0xFFFFF005` | `V_HSIZE` | `monitor` | The words of the screen's memory |
+| `0xFFFFF006` | `V_HCAP` | `monitor` | The rows of the scrollback, after the `ROWS` of the screen |
+| `0xFFFFF007` | `V_HHEAD` | `monitor` | The slot of the next row, slot i at `SCREEN` + `V_HSIZE` - 80 (i + 1) |
+| `0xFFFFF008` | `V_HCOUNT` | `monitor` | The rows kept, up to `V_HCAP` |
+| `0xFFFFF009` | `V_BACK` | `monitor` | The rows shown back, 0 for the screen |
+| `0xFFFFF00A` | `V_CTL` | `monitor` | `SCR_CTL` while the scrollback is shown |
+| `0xFFFFF00B` | `V_WRAP` | `monitor` | The row that a wrap left the cursor in, until a character goes to a column 0, `scr_moveto` moves the cursor, or a program ends, or 0 |
+| `0xFFFFF00C`–`F067` | — | | |
+| `0xFFFFF068`–`F074` | `V_I` | `monitor` | The clock: the monitor's block of `common.nasm`'s conversions, 13 words (`CLK_WORDS`): the fields of a date and a time to set, and a 7th word |
+| `0xFFFFF06E`–`F073` | `V_F` | `monitor` | In `V_I`, from its 7th word: the fields of the clock's time |
+| `0xFFFFF074` | `V_DAYS` | `monitor` | In `V_I`: the time's days since 1970 |
+| `0xFFFFF075`–`F0FF` | — | | |
+| `0xFFFFF100`–`F10F` | `V_ARP` | `monitor` | The ARP cache, 4 entries (`ARP_SLOTS`) of an IP address, 0 for none, the MAC address as `E_MACH` and `E_MACL` have it, and the time of `arp_tick` it was learned |
+| `0xFFFFF110` | `V_ARPNEXT` | `monitor` | The entry that `arp_learn` takes next, 4 times its number |
+| `0xFFFFF111` | `V_XID` | `monitor` | DHCP: the transaction's number |
+| `0xFFFFF112` | `V_DIP` | `monitor` | DHCP: the address of the OFFER or the ACK |
+| `0xFFFFF113` | `V_DSRV` | `monitor` | DHCP: its server |
+| `0xFFFFF114` | `V_DMASK` | `monitor` | DHCP: its mask |
+| `0xFFFFF115` | `V_DGW` | `monitor` | DHCP: its gateway |
+| `0xFFFFF116` | `V_PIP` | `monitor` | DHCP: the address of the last reply that `dhcp_parse` took |
+| `0xFFFFF117` | `V_PSRV` | `monitor` | DHCP: its server |
+| `0xFFFFF118` | `V_PMASK` | `monitor` | DHCP: its mask |
+| `0xFFFFF119` | `V_PGW` | `monitor` | DHCP: its gateway |
+| `0xFFFFF11A`–`F11F` | — | | |
+| `0xFFFFF120`–`F17F` | `V_TXF` | `monitor` | A frame to send, from byte 2, as the send buffer has it, 96 words (`DHCP_WORDS`) |
+| `0xFFFFF180`–`F2FB` | `V_RXF` | `monitor` | A frame received, from byte 2, as the queue's buffer has it, 380 words |
+| `0xFFFFF2FC`–`F301` | — | | |
+| `0xFFFFF302` | `V_MASK` | `monitor` | The network's mask, from DHCP, 0 for none |
+| `0xFFFFF303` | `V_GW` | `monitor` | The network's gateway, 0 for none |
+| `0xFFFFF304` | `V_UPORT` | `monitor` | The local port of the UDP endpoint, 0 while it is closed |
+| `0xFFFFF305`–`F30F` | `V_UHDR` | `monitor` | `udp_send`: the headers, as the send buffer has them, 11 words (`UDP_HDR`) |
+| `0xFFFFF310`–`F37F` | — | | |
+| `0xFFFFF380` | `V_DNS` | `monitor` | The DNS server, from DHCP or `net_set`, 0 for none |
+| `0xFFFFF381` | `V_ULEN` | `monitor` | The bytes of the datagram held for the endpoint at `V_RXF`, 0 for none |
+| `0xFFFFF382` | `V_NWAIT` | `monitor` | The local UDP port of the ROM's own wait, whose frames `net_step` copies to `V_RXF`, 0 for none |
+| `0xFFFFF383` | `V_NARM` | `monitor` | Not 0 while the nearest deadline, `V_NDUE`, is armed |
+| `0xFFFFF384` | `V_NDUE` | `monitor` | The nearest deadline, on the fine clock of `net_clock` |
+| `0xFFFFF385` | `V_IPID` | `monitor` | The identification of the next IPv4 packet sent, in bits 15..0 |
+| `0xFFFFF386` | `V_DDNS` | `monitor` | DHCP: the DNS server of the OFFER or the ACK |
+| `0xFFFFF387` | `V_PDNS` | `monitor` | DHCP: the DNS server of the last reply that `dhcp_parse` took |
+| `0xFFFFF388` | `V_QID` | `monitor` | The ID of the query of `dns_lookup`, in bits 15..0; its port is `V_NWAIT` |
+| `0xFFFFF389` | `V_TCPORT` | `monitor` | The local port of the last TCP connection opened |
+| `0xFFFFF38A` | `V_TCOPENS` | `monitor` | The TCP connections opened since the cold start |
+| `0xFFFFF38B` | `V_TCWORK` | `monitor` | Not 0 when a TCP connection may have something to send, for `net_step` |
+| `0xFFFFF38C` | `V_SDATA` | `monitor` | The word of the queue's buffer where the data of the segment taken starts |
+| `0xFFFFF38D`–`F38F` | — | | |
+| `0xFFFFF390`–`F39F` | `V_NHDR` | `monitor` | The first 16 words of the frame at the head of the queue, from byte 2 (`NHDR_CHUNKS` of 8) |
+| `0xFFFFF3A0`–`F3A4` | `V_TCB` | `monitor` | The plain address of each TCP handle's control block, 0 for a free one, 4 (`TCP_HANDLES`), and a word of 0 after them |
+| `0xFFFFF3A5`–`F3A7` | — | | |
+| `0xFFFFF3A8`–`F3AF` | `V_TCR` | `monitor` | A RST to a segment of no connection: words 3 to 7 as a control block has them |
+| `0xFFFFF3B0`–`F3BE` | `V_TCH` | `monitor` | The headers of a TCP segment to send, as the send buffer has them, 15 words |
+| `0xFFFFF3BF` | — | | |
+| `0xFFFFF3C0` | `V_LEASE` | `monitor` | Not 0 while a DHCP lease is kept, which `net_poll` renews |
+| `0xFFFFF3C1` | `V_LARM` | `monitor` | Not 0 while the lease's housekeeping deadline, `V_LDUE`, is armed |
+| `0xFFFFF3C2` | `V_LDUE` | `monitor` | That deadline, on the fine clock of `net_clock` |
+| `0xFFFFF3C3` | `V_LNEXT` | `monitor` | The lease's next REQUEST, on the coarse clock of `arp_tick` |
+| `0xFFFFF3C4` | `V_LT2` | `monitor` | The lease's T2, from which the REQUESTs are broadcast |
+| `0xFFFFF3C5` | `V_LEXP` | `monitor` | The lease's end |
+| `0xFFFFF3C6` | `V_LSRV` | `monitor` | The lease's server |
+| `0xFFFFF3C7` | `V_LMACH` | `monitor` | The server's MAC address, as `E_MACH` has it |
+| `0xFFFFF3C8` | `V_LMACL` | `monitor` | And as `E_MACL` has it |
+| `0xFFFFF3C9` | `V_PLEASE` | `monitor` | DHCP, of the last reply that `dhcp_parse` took: the lease, option 51 |
+| `0xFFFFF3CA` | `V_PT1` | `monitor` | Its T1, option 58, in seconds, 0 without it |
+| `0xFFFFF3CB` | `V_PT2` | `monitor` | Its T2, option 59, in seconds, 0 without it |
+| `0xFFFFF3CC` | `V_PMACH` | `monitor` | The MAC address that its frame came from, as `E_MACH` has it |
+| `0xFFFFF3CD` | `V_PMACL` | `monitor` | And as `E_MACL` has it |
+| `0xFFFFF3CE` | `V_BSTATE` | `monitor` | DHCP in the background: the reply it waits for, `DHCP_OFFER` or `DHCP_ACK`, 0 for none |
+| `0xFFFFF3CF` | `V_BDUE` | `monitor` | When it sends the next DISCOVER, on the fine clock of `net_clock` |
+| `0xFFFFF3D0` | `V_BWAIT` | `monitor` | The microseconds it waits after that one |
+| `0xFFFFF3D1` | `V_NTP` | `monitor` | The NTP server, the first of DHCP's option 42, 0 for none |
+| `0xFFFFF3D2` | `V_DNTP` | `monitor` | DHCP: the NTP server of the OFFER or the ACK |
+| `0xFFFFF3D3` | `V_PNTP` | `monitor` | DHCP: the NTP server of the last reply that `dhcp_parse` took |
+| `0xFFFFF3D4`–`F3FF` | — | | |
+| `0xFFFFF400`–`F44C` | `BL_LINE` | `monitor_basic` | The loader of BASIC: a line of the file, one character a word, 76 (`BL_LMAX`) and a 0 word |
+| `0xFFFFF44D`–`F45F` | — | | |
+| `0xFFFFF460`–`F4DF` | `BL_BUF` | `monitor_basic` | The bytes of `fs_read`, one a word, 128 words (`BL_BUFN`) |
+| `0xFFFFF4E0`–`F4E3` | `BL_ENT` | `monitor_basic` | An entry of `fs_readname` |
+| `0xFFFFF4E4`–`F4EF` | `BL_HDR` | `monitor_basic` | The header of a file, 12 words (`BAS_H_WORDS`) |
+| `0xFFFFF4F0`–`F4FF` | — | | |
+| `0xFFFFF500`–`F5FF` | `BL_NAME` | `monitor_basic` | The name of an entry |
+| `0xFFFFF600`–`F6FF` | `BL_BEST` | `monitor_basic` | The name of the file chosen |
+| `0xFFFFF700` | `BL_H` | `monitor_basic` | The handle of the file read |
+| `0xFFFFF701` | `BL_N` | `monitor_basic` | The bytes of `BL_BUF` left |
+| `0xFFFFF702` | `BL_P` | `monitor_basic` | The next of them |
+| `0xFFFFF703` | `BL_DIR` | `monitor_basic` | The handle of the folder |
+| `0xFFFFF704` | `BL_SLOT` | `monitor_basic` | The slot listed |
+| `0xFFFFF705` | `BL_ORD` | `monitor_basic` | The ordinal of the entry |
+| `0xFFFFF706` | `BL_TRIED` | `monitor_basic` | Not 0 once a file failed, whose key follows |
+| `0xFFFFF707` | `BL_LV` | `monitor_basic` | The failed file's version |
+| `0xFFFFF708` | `BL_LO` | `monitor_basic` | The failed file's ordinal |
+| `0xFFFFF709` | `BL_FOUND` | `monitor_basic` | Not 0 when a file was chosen, whose key follows |
+| `0xFFFFF70A` | `BL_BV` | `monitor_basic` | The chosen file's version |
+| `0xFFFFF70B` | `BL_BO` | `monitor_basic` | The chosen file's ordinal |
+| `0xFFFFF70C` | `BL_BSLOT` | `monitor_basic` | The chosen file's slot |
+| `0xFFFFF70D` | `BL_BUSY` | `monitor_basic` | Not 0 while the staging area or the ROM has part of a load |
+| `0xFFFFF70E`–`F97F` | — | | |
+| `0xFFFFF980`–`FEFF` | `FAT_RAM` | `monitor` | Over `V_MOUNTED` to `V_T`: FAT32's state, which `fat_reset` clears at the cold start |
+| `0xFFFFF980` | `V_MOUNTED` | `monitor` | Not 0 while a card is mounted, in the slot `V_SLOT` |
+| `0xFFFFF981` | `V_EVER` | `monitor` | Not 0 once a mount was tried since the cold start |
+| `0xFFFFF982` | `V_SLOT` | `monitor` | The slot of the mount |
+| `0xFFFFF983` | `V_FAT` | `monitor` | The first sector of the first FAT |
+| `0xFFFFF984` | `V_DATA` | `monitor` | The first sector of cluster 2 |
+| `0xFFFFF985` | `V_BYTES` | `monitor` | The bytes of a cluster, 512 << `V_LOG` |
+| `0xFFFFF986` | `V_LOG` | `monitor` | log2 of the sectors of a cluster |
+| `0xFFFFF987` | `V_ROOT` | `monitor` | The first cluster of the root directory |
+| `0xFFFFF988` | `V_DIR` | `monitor` | The first cluster of the folder `FOLDER` |
+| `0xFFFFF989` | `V_TOP` | `monitor` | The cluster after the last |
+| `0xFFFFF98A` | `V_NFATS` | `monitor` | The copies of the FAT |
+| `0xFFFFF98B` | `V_FATSZ` | `monitor` | The sectors of each |
+| `0xFFFFF98C` | `V_END` | `monitor` | The sector after the partition |
+| `0xFFFFF98D` | `V_FSINFO` | `monitor` | The sector of FSInfo, 0 for none |
+| `0xFFFFF98E` | `V_HINT` | `monitor` | The cluster to search for a free one from, 0 for FSInfo's |
+| `0xFFFFF98F` | `V_UNKNOWN` | `monitor` | Not 0 once FSInfo's free count is unknown since the mount |
+| `0xFFFFF990` | `V_CHANGED` | `monitor` | Not 0 once the FAT changed since FSInfo was written |
+| `0xFFFFF991` | `V_FATLBA` | `monitor` | The sector in `FATBUF`, ~0 for none |
+| `0xFFFFF992` | `V_FSP` | `monitor` | SP in a file entry, where an error goes back to |
+| `0xFFFFF993` | `V_LASCII` | `monitor` | 0 when `LNAME` has a ? for a character outside ASCII |
+| `0xFFFFF994` | `V_WLEN` | `monitor` | The characters in `WANT` |
+| `0xFFFFF995` | `V_BYLONG` | `monitor` | Not 0 when `find` matches long names too |
+| `0xFFFFF996`–`F998` | `V_N` | `monitor` | An 8.3 name, as an entry's first 11 bytes, 0 for none |
+| `0xFFFFF999` | `V_LOWER` | `monitor` | The lower-case flags of its byte 12 |
+| `0xFFFFF99A` | `V_NL` | `monitor` | The long-name entries of a new one |
+| `0xFFFFF99B` | `V_FOLD` | `monitor` | The first cluster of the folder of a name's last part, which `path` walks to from `V_DIR` |
+| `0xFFFFF99C`–`F9AF` | — | | |
+| `0xFFFFF9B0`–`FA2F` | `FATBUF` | `monitor` | A sector of the FAT, 128 words |
+| `0xFFFFFA30`–`FB2F` | `SEC` | `monitor` | A sector for FSInfo, an entry, or zeros, and TAB's and `LOAD`'s line, 256 words |
+| `0xFFFFFB30`–`FC2F` | `LNAME` | `monitor` | The name of the entry found last, a character a word, up to a 0 |
+| `0xFFFFFC30`–`FD2F` | `WANT` | `monitor` | The name sought, a character a word |
+| `0xFFFFFD30`–`FDBA` | `DIRF` | `monitor` | The folder that lookups and TAB read, a file structure of 139 words (`F_WORDS`) |
+| `0xFFFFFDBB`–`FE45` | `FILE0` | `monitor` | The file of handle 0, a file structure |
+| `0xFFFFFE46`–`FED0` | `FILE1` | `monitor` | The file of handle 1, a file structure |
+| `0xFFFFFED1`–`FEDF` | — | | |
+| `0xFFFFFEE0`–`FEF7` | `V_T` | `monitor` | TAB's state: the cursor, the end, the start typed and its length, the quote, the matches and their shared start, and the folder's part |
+| `0xFFFFFEF8`–`FEFF` | — | | |
+
+A file structure is the fields `F_POS` to `F_LFN` of
+`monitor_fat.nasm`, 11 words, and the sector at `F_BUF`, 128 words.
 
 ## The ROM's words
 
@@ -397,7 +557,11 @@ test FAT32. The test needs `FOLDER=NICE`, the default. It runs these
 steps in order:
 
 1. **The layout.** nice_cpu's `nicefmt` checks the sources and the
-   tests' `.nasm` files.
+   tests' `.nasm` files. `tools/ram_map.py` checks the table of
+   [the monitor's RAM](#the-monitors-ram) against the `.EQU`s of the
+   sources: each word of the RAM has a row with its address and its
+   file, and the rows cover its 3840 words with no gap and no
+   overlap.
 2. **The scrollback.** `test/ring.py` checks the ring of the history at
    three sizes of the screen's memory: 32768 words, as in `niceemu` and
    on the MEGA65, 8192, as on the Nexys4DDR, and 4096, the fewest that

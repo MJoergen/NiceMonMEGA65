@@ -55,7 +55,7 @@ loaded there stays as it is after `NEW`.
 These are all the words of BASIC's RAM, in the order of their
 addresses. The authoritative list is the `.EQU`s of the sources, the
 file of each word below, and this table follows them, which
-`make -C basic test` checks with `test/ram_map.py`. A range is the
+`make -C basic test` checks with `tools/ram_map.py`. A range is the
 first word and the last. A word that some other word shares, as
 `V_BLINE` shares `V_NAME`, follows it. The words marked — are not
 used.

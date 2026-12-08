@@ -228,7 +228,9 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `monitor/INTERNALS.md` and `basic/README.md` and the demo's in
   `demo/README.md`, which the tests of the monitor and the demo
   check), `basic_rom.py` (the header of BASIC's image, filled in and
-  checked, for the ROM and for a card's file, #153), `screenshot.py`
+  checked, for the ROM and for a card's file, #153), `ram_map.py`
+  (the tables of the monitor's RAM and BASIC's in their
+  `INTERNALS.md`, checked against the `.EQU`s), `screenshot.py`
   (a program's screen in niceemu, or a board's over the link, as a PNG). The examples are in three
   folders, each with a Makefile and a README on its tools, how to build
   and run the programs: `examples_c/`, C programs built through
