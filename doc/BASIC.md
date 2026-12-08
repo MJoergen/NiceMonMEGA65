@@ -1385,7 +1385,8 @@ entries alone (#152). Its workspace is the program's RAM:
 ### Lines and tokens
 
 A line is tokenized when it is entered, one token or operand per word,
-as #54 says:
+as #54 says. [basic/INTERNALS.md](../basic/INTERNALS.md) has each kind
+of token, its bits, and a worked example:
 
 - A line is its length in words, its number, its tokens, and a 0. With
   the length, a search for a line steps from line to line.

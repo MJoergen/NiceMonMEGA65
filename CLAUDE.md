@@ -313,7 +313,10 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `monitor/INTERNALS.md` the routines with no entries, the scrollback,
   FAT32, the ROM's words, and the build and the tests.
   `basic/README.md` is BASIC for those who use it: its statements,
-  `DIS`, and `LOAD`'s lines, and its build, its tests, and its words.
+  `DIS`, and `LOAD`'s lines, and its build, its tests, and its words,
+  and `basic/INTERNALS.md` how it keeps a program in memory: the
+  lines, the kinds of token and their bits, the variables, the heap,
+  and a worked example.
 
 ## Rules and pitfalls
 

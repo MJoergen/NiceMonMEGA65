@@ -16,8 +16,9 @@
 - [Its words](#its-words)
 
 The BASIC of the ROM, whose `READY.` the boards show at power-up. Its
-design is in [doc/BASIC.md](../doc/BASIC.md),
-and the monitor that it runs on, with the files, the network, and the
+design is in [doc/BASIC.md](../doc/BASIC.md), how it keeps a program in
+memory, its lines, tokens, and variables, in
+[INTERNALS.md](INTERNALS.md), and the monitor that it runs on, with the files, the network, and the
 programs at `0x8000`, in [monitor/README.md](../monitor/README.md).
 
 BASIC is an image of its own in the ROM, at `0x2800`, assembled apart
