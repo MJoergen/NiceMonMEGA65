@@ -46,16 +46,16 @@ and the time (The screen and the time); and the sound (Sound).
 
 At the cold start the ROM clears the screen, prints its banner,
 `NiceMon` and the version, then `HELP lists the statements` and
-`READY.`, on the screen and on the line. It reads a line from the
-console: the keyboard and the line, which the hardware merges, with
-the screen editor below. CTRL-C empties the line, and the function
+`READY.`, on the screen and on the debug link. It reads a line from the
+console: the keyboard and the debug link, which the hardware merges,
+with the screen editor below. CTRL-C empties the line, and the function
 keys, the other control codes, and the bytes `0x80` to `0x9F` do
 nothing. Keys typed while a program runs wait for the next line,
 `INPUT`, or `GET`, up to 31 of them, and those after are lost. RETURN
-runs the line, and BASIC prints `READY.` after it. A line of blanks only runs nothing and gets no
-`READY.`. A break on the UART, or a host's half-close over Ethernet,
-ends the line's input and not the keyboard's, and the next host to
-connect over Ethernet can type again
+runs the line, and BASIC prints `READY.` after it. A line of blanks only
+runs nothing and gets no `READY.`. A break on the UART, or a host's
+half-close over Ethernet, ends the debug link's input and not the
+keyboard's, and the next host to connect over Ethernet can type again
 ([SYSTEM.md](../doc/SYSTEM.md#io-registers), `0xFFFFFF00`).
 
 A line has one statement or more, with colons between them, such as
@@ -128,10 +128,9 @@ one after the other, and the next would land in this one, so they get
 the error alone. The errors that only running a line finds are shown
 when it runs.
 
-A terminal on the line sees what is typed at the end of a line. After
-a move of the cursor, or a RETURN on a line that was on
-the screen already, it gets the whole line again, after a CR, as BASIC
-takes it.
+A terminal on the debug link sees what is typed at the end of a line.
+After a move of the cursor, or a RETURN on a line that was on the screen
+already, it gets the whole line again, after a CR, as BASIC takes it.
 
 The rows that left the top of the screen are the history, and the
 cursor keys move through it as vim moves through a file. CRSR↑ at the
@@ -313,12 +312,12 @@ program never sees an infinity or a NaN.
 A line that starts with a number, 0 to 65535, is kept as a line of the
 program, in the order of the numbers, and replaces the line of that
 number; a number alone deletes its line. `LIST` shows the lines, and
-`RUN` runs them, from the first. The line is tokenized as it is
-entered, so a `Syntax error` of a constant or a name comes then, with
-no line kept, and the other errors when the line runs, as `Syntax
-error in 20`, with the number of the line, after which the program
-stops. A program pasted into the line is entered line by line. An edit
-keeps the variables, but `CONT` cannot go on after it. From a PC,
+`RUN` runs them, from the first. The line is tokenized as it is entered,
+so a `Syntax error` of a constant or a name comes then, with no line
+kept, and the other errors when the line runs, as `Syntax error in 20`,
+with the number of the line, after which the program stops. A program
+pasted over the debug link is entered line by line. An edit keeps the
+variables, but `CONT` cannot go on after it. From a PC,
 `tools/nicemon.py load --eth 192.168.1.65 --bas prog.bas` types a
 program's text into BASIC and runs it, with no card
 ([tools/](../tools/README.md#running-a-basic-program)).
@@ -498,8 +497,8 @@ their addresses in gray and their numbers in light green, and `DIS` its
 registers in light blue; `HELP` shows the names in its statements in
 light blue and the strings in yellow. After a listing, and after
 CTRL-C or an error in one, the colors are those of `FOREGROUND` and
-`BACKGROUND` again. Only the screen has the colors: a host on the line,
-and a file of `SAVE`, get the text alone.
+`BACKGROUND` again. Only the screen has the colors: a host on the debug
+link, and a file of `SAVE`, get the text alone.
 
 `LISTO N` turns the two off and on: 1 indents, 2 colors, 3, the
 default, does both, and 0 neither. The colors of `DIS`, `DUMP`, and
@@ -1336,40 +1335,42 @@ pseudo-instructions below, which only `DIS` shows:
 
 ## Loading without a host
 
-`LOAD` with no name loads a program that is typed on the keyboard, or pasted into a
-terminal on the line, with no tools on the host and no storage. It reads
-lines of `ADDR WORD`, two hex numbers of 1 to 8 digits with blanks or
-tabs between them, which is what a `.bin` file has ([nice_cpu's ISA.md
-§10.4](https://github.com/MJoergen/nice_cpu/blob/main/doc/ISA.md#104-object-format)), and writes each word. CR, LF, and CR LF end a line, the `LOAD`
-line itself too. An empty line ends the load, and so does CTRL-C, which
-drops the line it is in; a line of blanks only is passed over, as
-`niceemu` passes it. DEL and backspace delete, and the cursor and
-function keys do nothing. A line keeps 76 characters: blanks after them
-are dropped, as `niceemu` ignores them, and anything else after them
-skips the line. A line with anything else, or one with an address
-outside a program's RAM, `0x8000` to `0x1DBFF` on the MEGA65 and to
-`0xDBFF` on the Nexys4DDR ([Programs](../monitor/README.md#programs)), is skipped: the RAM repeats through the address space, so a
-larger address could reach the ROM, the variables, or the stack. The
-1K words above that range, up to `0x1DFFF` or `0xDFFF`, are the
-stack's, which `LOAD` and `SYS` run on, so a load leaves them, as
-`HIMEM` does. A second line for an address writes its
+`LOAD` with no name loads a program that is typed on the keyboard, or
+pasted into a terminal on the debug link, with no tools on the host and
+no storage. It reads lines of `ADDR WORD`, two hex numbers of 1 to 8
+digits with blanks or tabs between them, which is what a `.bin` file has
+([nice_cpu's ISA.md
+§10.4](https://github.com/MJoergen/nice_cpu/blob/main/doc/ISA.md#104-object-format)),
+and writes each word. CR, LF, and CR LF end a line, the `LOAD` line
+itself too. An empty line ends the load, and so does CTRL-C, which drops
+the line it is in; a line of blanks only is passed over, as `niceemu`
+passes it. DEL and backspace delete, and the cursor and function keys do
+nothing. A line keeps 76 characters: blanks after them are dropped, as
+`niceemu` ignores them, and anything else after them skips the line. A
+line with anything else, or one with an address outside a program's RAM,
+`0x8000` to `0x1DBFF` on the MEGA65 and to `0xDBFF` on the Nexys4DDR
+([Programs](../monitor/README.md#programs)), is skipped: the RAM repeats
+through the address space, so a larger address could reach the ROM, the
+variables, or the stack. The 1K words above that range, up to `0x1DFFF`
+or `0xDFFF`, are the stack's, which `LOAD` and `SYS` run on, so a load
+leaves them, as `HIMEM` does. A second line for an address writes its
 word over the first's, where `niceemu` rejects the file. In `niceemu`,
 where `0xFFFFFF9E` reads 0, the program's RAM goes up to the screen,
-`0xFFFEFFFF`. Its font RAM at `0xFFFE0000`–`0xFFFE1FFF` keeps
-only bits 15..0 of a word, and its character ROM at
-`0xFFFE2000`–`0xFFFE3FFF` drops one, so a program there does not read
-back as loaded. At the end `LOAD` prints the number of words written, with
-the lowest and the highest address, and the number of lines skipped,
-with the first of them and the last address that a line may have:
+`0xFFFEFFFF`. Its font RAM at `0xFFFE0000`–`0xFFFE1FFF` keeps only bits
+15..0 of a word, and its character ROM at `0xFFFE2000`–`0xFFFE3FFF`
+drops one, so a program there does not read back as loaded. At the end
+`LOAD` prints the number of words written, with the lowest and the
+highest address, and the number of lines skipped, with the first of them
+and the last address that a line may have:
 
     Words loaded: 601, 00008000 to 00009000
     Lines skipped: 4, first line 2; ADDR WORD in hex, ADDR 00008000 to 0001DBFF
 
 The lines are shown in one row of the screen, which each line clears,
-and not on the line, so the screen does not scroll, and a paste over the
-UART at 2 Mbaud keeps up: a line takes about 1400 instructions, and
-arrives in about 90 µs. On the R6, 20600 lines pasted at full speed, in
-LF lines and in CR LF lines, were all written, with no byte lost.
+and not on the debug link, so the screen does not scroll, and a paste
+over the UART at 2 Mbaud keeps up: a line takes about 1400 instructions,
+and arrives in about 90 µs. On the R6, 20600 lines pasted at full speed,
+in LF lines and in CR LF lines, were all written, with no byte lost.
 
 Over Ethernet, a paste into a plain client, such as
 `nc 192.168.1.65 4510`, keeps up too. The station takes the host's
