@@ -10,7 +10,7 @@ alone in [examples_nasm/](../examples_nasm/README.md).
 
 | Program | What it does |
 |---|---|
-| `sieve.bas`, `sieve.nasm` | BASIC and machine code together: the program counts primes in BASIC, and then again with a routine of machine code, `sieve.bin`, assembled from `sieve.nasm`, that it loads beside it and calls with `SYS`, and compares the times ([BASIC with machine code](#basic-with-machine-code), below). |
+| `sieve.bas`, `sieve.nasm` | BASIC and machine code together: the program counts primes in BASIC, and then again with a routine of machine code, `sieve.bin`, assembled from `sieve.nasm`, that it loads beside it and calls with `USR`, and compares the times ([BASIC with machine code](#basic-with-machine-code), below). |
 | `weather.bas` | A weather display, which fetches with `HTTP$` ([The weather display in BASIC](#the-weather-display-in-basic), below). |
 | `chess.bas` | A chess program in BASIC alone, which plays a legal game against a player or against itself ([Chess in BASIC](#chess-in-basic), below). |
 | `twinkle.bas` | Twinkle, Twinkle, Little Star on two voices, with `PLAY`, and its verse on the screen ([A tune in BASIC](#a-tune-in-basic), below). |
@@ -138,11 +138,10 @@ a server of the test
 with the sieve of Eratosthenes, as BYTE's benchmark does, and the
 program prints how long each took:
 
-    Words loaded: 42, 0000B000 to 0000B029
+    Words loaded: 36, 0000B000 to 0000B023
     BASIC:
     1899 PRIMES IN 13539 MS
     MACHINE CODE:
-    Returned 00000000
     1899 PRIMES IN 154 MS
     MACHINE CODE IS 87 TIMES AS FAST
 
@@ -186,13 +185,15 @@ program alone, and it goes on with the next line. A `.bin` file built
 for `0x8000`, where BASIC's program starts, would end it instead
 ([basic/README.md](../basic/README.md#machine-code-beside-a-program)).
 
-The routine and BASIC share two words: the program `POKE`s the size to
-`0xB000`, calls `SYS 0xB002`, and reads the count with
-`PEEK(0xB001)`. The routine keeps its flags, a word each, from `0xB100`
-up to `0xDBFF`, below the stack's room, so the same file runs on both
-the MEGA65 and the Nexys4DDR. It returns with `RET`, which `SYS`
-reports with `Returned 00000000`, and keeps the registers R7 to R13,
-which BASIC uses.
+Line 240, `C = USR(0xB000, SIZE)`, calls the routine at `0xB000` with
+the size in R1, and gives the count that the routine leaves in R1, so
+the routine is a C function, `int sieve(int size)`
+([basic/README.md](../basic/README.md#machine-code-beside-a-program)).
+The routine keeps its flags, a word each, from `0xB100` up to
+`0xDBFF`, below the stack's room, so the same file runs on both the
+MEGA65 and the Nexys4DDR. It returns with `RET`, and keeps the
+registers R7 to R13, which BASIC uses. `USR` prints nothing, so the
+program's output is its own.
 
 `make -C examples_basic test` runs the program in `niceemu` with a card
 that holds both files, and compares what it prints with
@@ -203,15 +204,18 @@ that holds both files, and compares what it prints with
 The same steps make a routine of your own for a BASIC program:
 
 1. Choose its room above a `HIMEM`, below `0xDC00` to run on both
-   boards, and start the `.nasm` file with `.ORG` there. Words that
-   BASIC and the routine share, as the size and the count here, are a
-   simple way to pass values: `POKE` and `PEEK` reach them.
-2. End the routine with `RET`, and keep R7 to R13, which BASIC uses, as
+   boards, and start the `.nasm` file with `.ORG` there.
+2. Take up to four numbers in R1 to R4, as `USR(A, X1, X2, X3, X4)`
+   passes them, and leave the result in R1, as the size and the count
+   here. Words in memory that BASIC and the routine share pass more:
+   `POKE` and `PEEK` reach them.
+3. End the routine with `RET`, and keep R7 to R13, which BASIC uses, as
    nice_cpu's [runtime/ABI.md](https://github.com/MJoergen/nice_cpu/blob/main/runtime/ABI.md)
    asks of a function.
-3. Assemble it with `niceasm`, copy the `.bin` file beside the program,
+4. Assemble it with `niceasm`, copy the `.bin` file beside the program,
    and in the program set `HIMEM` first, then `LOAD` the file, and call
-   it with `SYS`.
+   it with `USR`. `SYS` calls it too, as a statement, which prints the
+   status in R1 and restores the screen and the sound afterwards.
 
 [basic/README.md](../basic/README.md#machine-code-beside-a-program)
 says how BASIC keeps out of the routine's way, and

@@ -33,6 +33,10 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   those in BASIC, with `sieve.nasm`, the routine of machine code of
   `sieve.bas`, the example of BASIC with assembly. The programs are the
   same.
+- `sieve.bas` calls its routine with `USR(0xB000, SIZE)`, which passes
+  the size in R1 and gives the count, where it was `POKE`, `SYS 0xB002`,
+  and `PEEK`. So `sieve.bin` starts at `0xB000`, and no longer prints
+  `Returned 00000000`. Copy both files to the card again.
 - `make examples` builds each folder in its own `build/`, and gathers
   the `.bin` files with the `.bas` files of `examples_basic/` in
   `build/examples/`. `make tftpd` serves

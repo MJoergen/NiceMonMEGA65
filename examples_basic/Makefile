@@ -4,7 +4,7 @@
 #
 # sieve.bas shows how BASIC and machine code work together: it loads a
 # routine of machine code, SIEVE.BIN, above its HIMEM, and calls it with
-# SYS. niceasm assembles the routine from sieve.nasm, beside it, for
+# USR. niceasm assembles the routine from sieve.nasm, beside it, for
 # 0xB000, the program's HIMEM. The test runs sieve.bas in
 # niceemu with the monitor of the tests, ../build/rom_test.bin, and a
 # card in slot 0 with both in its folder NICE, with --step-time, so that

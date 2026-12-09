@@ -134,7 +134,7 @@ are in [examples_basic/](examples_basic/README.md):
 | `twinkle.bas` | Twinkle, Twinkle, Little Star on two voices, with `PLAY`, and its verse on the screen |
 | `tunes.bas` | Two more tunes on two voices, The Wellerman and Ievan Polkka |
 | `weather.bas` | A weather display, which fetches the weather of a place from the Internet with `HTTP$` |
-| `sieve.bas` | Counts primes in BASIC, then again with a routine of machine code that it calls with `SYS`, and compares the times |
+| `sieve.bas` | Counts primes in BASIC, then again with a routine of machine code that it calls with `USR`, and compares the times |
 
 Copy a program into the folder `NICE` of the card, and `RUN "CHESS"`
 runs it; BASIC adds the `.BAS`. `LOAD "CHESS"` loads it, to list it and

@@ -245,7 +245,7 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `hightone.nasm`, run in niceemu; and `examples_basic/`, BASIC
   programs, `sieve.bas`, the example of BASIC with assembly, which
   loads its routine of machine code, `sieve.nasm` beside it, above its
-  `HIMEM` and calls it with `SYS`, `weather.bas`, the weather
+  `HIMEM` and calls it with `USR`, `weather.bas`, the weather
   display in BASIC, which fetches with BASIC's `HTTP$` (#170),
   `chess.bas`, a very simple chess program in BASIC alone, after
   nice_chess, and `twinkle.bas`, a tune on two voices with `PLAY`, and
