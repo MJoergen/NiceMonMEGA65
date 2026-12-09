@@ -178,8 +178,10 @@ used.
 | `0xFFFFE924` | `V_BLINE` | `basic` | In `V_NAME`: for `LOAD` and `SAVE` of a program's text, the name, then a line of the file |
 | `0xFFFFE924`–`ECA7` | `V_REQ` | `basic_net` | Over `V_NAME`, `V_FBUF`, and `V_TBUF`: `HTTP$`'s request, a byte a word, 900 words |
 | `0xFFFFE924` | `V_HDST` | `basic_net` | Over `V_NAME`: after the request is sent, the text of `DS$` for a status |
+| `0xFFFFE924` | `FIND_TXT` | `basic_edit` | Over `V_NAME` and `V_FBUF`: the line that `FIND` lists, up to `V_FBUF`'s end, where `putc` cuts it |
 | `0xFFFFEA24`–`EAA3` | `V_FBUF` | `basic` | `LOAD` and `SAVE`: the bytes of `fs_read` and `fs_write`, 128 words (`FBUF_BYTES`) |
 | `0xFFFFEAA4`–`ECA7` | `V_TBUF` | `basic` | TFTP: a packet that `udp_recv` copied, or in a write the one sent, 516 words (`TFTP_MAX`) |
+| `0xFFFFEAA4` | `FIND_PAT` | `basic_edit` | In `V_TBUF`: the text that `FIND` searches and a 0, then `CHANGE`'s new text and a 0 |
 | `0xFFFFEAA4`–`EAD3` | `V_NTPQ` | `basic` | In `V_TBUF`: `NTP`'s query |
 | `0xFFFFEAD4`–`EB03` | `V_NTPA` | `basic` | In `V_TBUF`: `NTP`'s answer |
 | `0xFFFFECA8`–`ECA9` | `V_TSRC` | `basic` | TFTP: the packet's source, its IP address and port |
@@ -223,7 +225,19 @@ used.
 | `0xFFFFED90` | — | | A 0, no token before `V_ITOK` |
 | `0xFFFFED91`–`EE30` | `V_ITOK` | `basic_prog` | The tokens of `INPUT`'s line, and of `str_num`'s number, 160 words (`TOK_MAX`) |
 | `0xFFFFEDA1`–`EE30` | `V_NUMC` | `basic_str` | In `V_ITOK`: `str_num`'s characters of a number, 143 (`NUMC_MAX`) and a 0 |
-| `0xFFFFEE31`–`EE3D` | — | | |
+| `0xFFFFEE31` | `V_LREQ` | `basic_prog` | The color that `hue` was asked for last, for `FIND`'s mark |
+| `0xFFFFEE32` | `V_FLIT` | `basic_edit` | `FIND_LIT` while `FIND` lists a line into `FIND_TXT`, else 0 |
+| `0xFFFFEE33` | `V_FPOS` | `basic_edit` | While `FIND` lists a line on the screen: the word of its next character in `FIND_TXT`, else 0 |
+| `0xFFFFEE34` | `V_FBEG` | `basic_edit` | While `FIND` or `CHANGE` searches: the line's first character after its number in `FIND_TXT`, else 0 |
+| `0xFFFFEE35` | `V_FEND` | `basic_edit` | `FIND`: the word after the line's last character in `FIND_TXT` |
+| `0xFFFFEE36` | `V_FQ` | `basic_edit` | `FIND`: not 0 for the delimiter `"`, for matches in the text of strings, `REM`, and `DATA` alone |
+| `0xFFFFEE37` | `V_FMODE` | `basic_edit` | 0 for `FIND`, 1 for `CHANGE`, which asks, and 2 after its `*` |
+| `0xFFFFEE38` | `V_FNUM` | `basic_edit` | `FIND`: the number of the next line to search |
+| `0xFFFFEE39` | `V_FTO` | `basic_edit` | `FIND`: the number of the range's last line |
+| `0xFFFFEE3A` | `V_FDEP` | `basic_edit` | `FIND`: `LIST`'s `V_LDEP` before the line |
+| `0xFFFFEE3B` | `V_FLEN` | `basic_edit` | `FIND`: the characters of the text searched |
+| `0xFFFFEE3C` | `V_FNEW` | `basic_edit` | `CHANGE`: its new text, in `FIND_PAT` |
+| `0xFFFFEE3D` | — | | |
 | `0xFFFFEE3E`–`EE3F` | `V_RND` | `basic_prog` | The state of `RND`'s generator, low word first, never 0 |
 | `0xFFFFEE40`–`EF3E` | `V_LINE` | `basic_prog` | The line typed, 254 characters (`EDIT_MAX`) and a 0, or `LOAD`'s line of a `.bin` file, 76 (`LINE_MAX`), one over, and a 0 |
 | `0xFFFFEF3F` | — | | |
@@ -401,6 +415,8 @@ where they are, in the line, with no copy. `REM`'s text and `DATA`'s
 text have the same layout, with the kinds `K_REM` and `K_DATA`.
 `DATA`'s text goes to the end of the line, or to a colon that is not
 in quotes.
+The text after `FIND` and `CHANGE` is a `K_REM` token too, to the
+end of the line, which the statement reads itself.
 
 ### Line numbers
 

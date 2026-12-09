@@ -41,7 +41,7 @@
 ;            TRAP, or RESUME, or in ON's list, in
 ;            bits 23..0, and the address of its line in the word after,
 ;            0 until a jump finds it (basic_prog.nasm)
-;   K_REM    the text after REM, as K_STR has it
+;   K_REM    the text after REM, FIND, or CHANGE, as K_STR has it
 ;   K_ARR    an array: its entry's offset from V_PEND in bits 23..0
 ;   K_SVAR   a string variable, as K_VAR
 ;   K_SARR   an array of strings, as K_ARR
@@ -377,8 +377,10 @@ tok_name
                 CMP     R11, I_DATA
         ?Z      JMP     tok_data
                 CMP     R11, I_REM
+        ?!Z     CMP     R11, I_FIND
+        ?!Z     CMP     R11, I_CHANGE
         ?!Z     JMP     tok_next
-                MOVE    R6, R8          ; REM: the rest of the line as it is
+                MOVE    R6, R8          ; REM, FIND, CHANGE: the rest of the line as it is
                 MOVE    R8++, R8
                 CLR     R2
 :

@@ -567,6 +567,23 @@ MACH_TAIL = \003CONT\rNEW\r10 A = TI: SLEEP 0.25: B = TI: PRINT B - A >= 250000,
 # runs between its steps unseen, short, as the keys typed after a
 # program that runs go into the ring of the keys typed ahead.
 DBG_TAIL = NEW\r5 I = 0: J = 0\r10 I = I + 1: J = J + 1: GOTO 10\rRUN\r\003STEP\rSTEP\rSTEP\rPRINT I - J < 2\rNEW\r10 N = 0: ON FRAME GOSUB 100: STOP\r20 A = 1: B = 2: C = 3: D = 4: E = 5\r30 STOP: END\r100 N = N + 1: RETURN\rRUN\rSTEP\rSTEP\rSTEP\rSTEP\rSTEP\rSTEP\rCONT\rPRINT N > 1\rHALT\r
+# find: FIND and CHANGE (issue #162), test/find.bas typed line by line,
+# with the answers to CHANGE's questions as keys on a line, after which
+# its CR is an empty line. FIND with no program; by keyword in either
+# case, in a REM and a DATA, and in a string, with the delimiter " too,
+# exactly; with another delimiter, of a quote; a constant in hex; with
+# each form of the range; with no match; and its Syntax errors, and
+# CHANGE's. The reversed matches, read with PEEK on the screen, in
+# LIST's colors, over a colon, and with LISTO 1 in the user's, and LIST
+# after it plain. CHANGE answered Y, N, another key, and *; a line that
+# changes into another keyword, a hex constant, an error at its entry,
+# which ends CHANGE with the lines before it changed, and a line emptied,
+# which is deleted. FIND in a program, which goes on, and CHANGE there,
+# which changes its own line and ends at READY., with no CONT. A line
+# that grows to 254 characters and one past it, Line too long; one that
+# LIST shows longer than FIND's buffer, found but Line too long for
+# CHANGE. Then FIND_TAIL: the break key typed after CHANGE.
+FIND_TAIL = CHANGE /X/ TO /Y/\r\003LIST\rHALT\r
 # frame: ON FRAME GOSUB and FRAME (issue #193), test/frame.bas typed
 # line by line, with --step-time, so that FRAME counts once in 16667
 # steps. FRAME, which counts; a handler that counts the frames, ON FRAME
@@ -769,7 +786,7 @@ ecma55: $(ROM_TEST)
 # the card holds that the image did not (fat_tool.py diff, the dates
 # masked) and the order of its sector writes, from a second run with -t
 # (fat_tool.py order).
-test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas test/sample.bas test/wav.bas test/wav_card.py test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/frame.bas test/trap.bas test/int.bas test/kw.bas test/spr.bas test/char.bas test/dbg.bas test/listo.bas test/usr.bas test/files.in test/files_card.py test/data.in test/data_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img $(MON)/build/fat/full.img
+test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas test/sample.bas test/wav.bas test/wav_card.py test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/frame.bas test/trap.bas test/int.bas test/kw.bas test/spr.bas test/char.bas test/dbg.bas test/find.bas test/listo.bas test/usr.bas test/files.in test/files_card.py test/data.in test/data_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img $(MON)/build/fat/full.img
 	@test '$(FOLDER_UC)' = NICE || { echo "make test needs FOLDER=NICE, not $(FOLDER)"; exit 1; }
 	@$(BAS_ROM) check $(BUILD)/basic_image_test.bin > $(BUILD)/header.out
 	@if grep -qx '$(BUILD)/basic_image_test.bin: $(HEADER_TEST)' $(BUILD)/header.out; \
@@ -802,6 +819,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	@{ tr '\n' '\r' < test/char.bas; printf 'HALT\r'; } > $(BUILD)/char.txt
 	@{ tr '\n' '\r' < test/listo.bas; printf 'HALT\r'; } > $(BUILD)/listo.txt
 	@{ tr '\n' '\r' < test/dbg.bas; printf '$(DBG_TAIL)'; } > $(BUILD)/dbg.txt
+	@{ tr '\n' '\r' < test/find.bas; printf '$(FIND_TAIL)'; } > $(BUILD)/find.txt
 	@{ tr '\n' '\r' < test/usr.bas; printf 'HALT\r'; } > $(BUILD)/usr.txt
 	@{ tr '\n' '\r' < test/frame.bas; printf 'HALT\r'; } > $(BUILD)/frame.txt
 	@{ tr '\n' '\r' < test/mach.bas; printf '$(MACH_TAIL)'; } > $(BUILD)/mach.txt
@@ -825,13 +843,13 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	@{ printf '$(LOAD_HEAD)'; head -n 3 $(MON)/build/hello.bin | awk '{ printf "%s\r\n", $$0 }'; \
 	  tail -n +4 $(MON)/build/hello.bin; printf '$(LOAD_TAIL)'; } > $(BUILD)/load.txt
 	@fail=0; \
-	for t in cmds basic expr funcs prog keys edit long move view redo lines arr str struct proc mach frame snd inst play loop sample wav snd_none trap int kw spr char dbg listo usr load load_emu load_64k time files data; do \
+	for t in cmds basic expr funcs prog keys edit long move view redo lines arr str struct proc mach frame snd inst play loop sample wav snd_none trap int kw spr char dbg find listo usr load load_emu load_64k time files data; do \
 	  opts=; sd=; base0=; \
 	  steps=$(MAX_STEPS); case $$t in \
 	    cmds) prog=; dump='$(DUMP_cmds)';; \
 	    basic) prog=; dump='$(DUMP_basic)';; \
 	    expr) prog=; dump='$(DUMP_expr)';; \
-	    funcs|prog|keys|edit|long|move|lines|arr|struct|proc|trap|int|kw|spr|char|listo) prog=; dump=;; \
+	    funcs|prog|keys|edit|long|move|lines|arr|struct|proc|trap|int|kw|spr|char|find|listo) prog=; dump=;; \
 	    str|mach|frame|dbg) prog=; dump=; opts=--step-time;; \
 	    sample) prog=; dump=; opts="--step-time --pcm-wav $(BUILD)/$$t.wav";; \
 	    wav) prog=; dump=; base0=$(MON)/build/fat/super.img; opts="--step-time --pcm-wav $(BUILD)/$$t.wav";; \

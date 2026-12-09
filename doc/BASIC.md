@@ -1370,6 +1370,87 @@ an `END` or an error in the stepped statement leaves no step behind.
 from the tokenizer: its first `PEEK` prints a number of other digits,
 as `TRACE` comes before the keywords after `APPEND` in the search.
 
+### Find and change
+
+`FIND` and `CHANGE`, #162, as BASIC 65 has them, which stage 7 left
+for later, are written in V3.2.1, in `basic/basic_edit.nasm`, in 402
+words, of which 337 are the file's, and the rest the keywords' and the
+help's text, and the hooks in the other files (measured 2026-12-09).
+`FIND /TEXT/ [, N-M]` lists the lines that hold `TEXT`, and `CHANGE
+/OLD/ TO /NEW/ [, N-M]` replaces `OLD` with `NEW` in them.
+`basic/README.md`, "Programs", has the language. The issue settled
+these (decided on 2026-12-09):
+
+- **The text is the line as `LIST` shows it**, after its number, so
+  a match is what the user sees: `FIND /PRINT/` finds the keyword,
+  `FIND /GOTO 100/` a jump, and `FIND /0x1F/` a constant in hex. The
+  line's number is no part of it, so `CHANGE` never moves a line.
+- **Any character is the delimiter**, the first after the keyword,
+  and the same one ends each text. With `"`, a match is only in the
+  text of a string, a `REM`, or a `DATA`, as BASIC 65's `"` finds
+  text where its `/` finds tokens. With any other, a match is
+  anywhere in the line.
+- **Letters match in either case, but in that text**, where they
+  match exactly. `FIND /print/` finds `PRINT`, and `FIND "Hi"` no
+  `"HI"`.
+- **`CHANGE` asks for each line**, as BASIC 65 does: it lists the
+  line, with the matches reversed, and asks `Change (Y, N, *)?`. `Y`
+  changes it, `N` passes it, `*` changes it and all the lines after
+  it, which are listed with no question, and any other key stops.
+  CTRL-C is the break key. Each match in the line changes, from the
+  left, and the new text is not searched again.
+- **`FIND` reverses the matches** on the screen, as the debugger
+  reverses the statement at a stop: in `LIST`'s colors with `LISTO`'s
+  bit 1, else in the user's. The console shows the plain line.
+
+The changed line is entered again as if it were typed, with its
+number, by `enter_num`, as `LOAD` enters a line of a file. So the
+tokenizer checks it, and a change that it cannot enter, as a constant
+too large, is its error, at that line: the lines before it stay
+changed, and the rest do not. A changed line of more than 254
+characters is `Line too long`, and a line that becomes empty is
+deleted, as its number alone deletes it. The tokenizer checks only the
+constants and the names, so `CHANGE /I/ TO /J/` makes `PRINT` the name
+`PRJNT`, which is an error when the line runs. An edit is an edit:
+`CONT` cannot go on after a change, and `CHANGE` ends at `READY.`, as
+`RENUMBER` does, also in a program. `FIND` goes on, as `LIST` does.
+
+The rest of the line after either keyword is its text, a `K_REM`
+token, as `REM`'s, so a colon in it is no end of the statement and the
+delimiter needs no rule of the tokenizer. The statement reads the
+texts and the range from it, with `get_lineno` for the numbers, and
+copies the texts into `FIND_PAT`, in `V_TBUF`, as the lines that
+`CHANGE` enters again tokenize over the tokens of the direct line. A
+search text that is empty is a `Syntax error`, and so is a delimiter
+missing at the end.
+
+Each line is listed by `list_one` into `FIND_TXT`, `V_NAME` and
+`V_FBUF`, 384 words, through `putc`'s buffer, with `V_SPOS` there, as
+`SAVE` lists it into `V_FBUF`. The tokens' text starts at `V_FBEG`.
+`lt_rem`, which writes the text of a string, a `REM`, and a `DATA`,
+ORs `V_FLIT` into each character, `FIND_LIT` while `FIND` lists into
+the buffer, and 0 else, so the search knows the characters of that
+text. A match sets `FIND_HIT` in the words of its characters, and
+`FIND_BEG` in its first. A line with one is listed again to the
+screen, with `V_FPOS` at the buffer's first character: `putc`, which
+writes to the screen, then calls `find_mark` before each character
+after the line's number, which sets `V_LMARK` as the word at `V_FPOS`
+has `FIND_HIT` and calls `hue` again with the color asked last, so the
+match is reversed and keeps its color. A line longer than `FIND_TXT`,
+where `putc` cuts it, is searched as far as it holds, and is `Line too
+long` for `CHANGE`. `LIST` shows such a line from more than 50 short
+statements, as `?:?:?`, though the line typed was shorter.
+
+`CHANGE` writes the line's text with each match replaced into
+`V_LINE`, and enters it with `enter_num`, `enter_store` after the
+line's number, with `V_LNUM` the number. It clears `V_CUR` first, as
+the lines move, so a break or an error in it is that of a direct line.
+A `CHANGE` typed ahead of its answers takes them as keys typed ahead,
+and the CR of a line typed after them is the next key. `FIND` and
+`CHANGE` cost each benchmark 9 steps, which the tokenizer takes to
+pass over the two keywords, and each character that `putc` writes to
+the screen 3, its test of `V_FPOS`.
+
 ### What changed in the list of #54
 
 The review of 2026-11-11 changed the list of #54 in these places:
@@ -2103,7 +2184,8 @@ Each has an issue, under #54.
     V2.6, as [HTTP](#http) has them; the indent and the colors of
     `LIST`, with `LISTO`, #174, written in V2.6, as
     [Listings](#listings) has them;
-    virtual screens, #163, `FIND` and `CHANGE`, #162; graphics and
+    virtual screens, #163; `FIND` and `CHANGE`, #162, written in
+    V3.2.1, as [Find and change](#find-and-change) has it; graphics and
     sprites, with their hardware; the sound, #178, whose stage 1
     is written in V3.1, as [Sound](#sound) has it; and the data
     files, #180, whose first version is written in V3.1, as
@@ -2298,6 +2380,9 @@ guessed, and leaves 3676 free, and its stage 2, `VARS`, 158 more, and
 leaves 3479 free, and its stage 3, `WHERE`, 129 more, and leaves 3350
 free, and its stage 4, `BREAK`, 168 more, and leaves 3182 free
 (measured 2026-12-08).
+`FIND` and `CHANGE`, #162, are 402 words more, of which 44 are the
+keywords', the help's, and the question's text, and leave 2780 free
+(measured 2026-12-09).
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

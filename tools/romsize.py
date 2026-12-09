@@ -53,7 +53,7 @@ ROM_PARTS = {
     "basic_net.nasm": "`DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, and UDP",
     "basic_time.nasm": "`TIME`, and the clock's side of `NTP`",
     "basic_dis.nasm": "The disassembler of `DIS`",
-    "basic_edit.nasm": "The screen editor",
+    "basic_edit.nasm": "The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE`",
     "basic_str.nasm": "The strings: the heap, its sweep, the functions of strings, `DATA`, "
                       "`READ`, and `TIME$`",
     "basic_struct.nasm": "The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF`",

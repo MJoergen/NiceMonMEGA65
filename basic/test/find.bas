@@ -1,0 +1,85 @@
+FIND /A/
+10 PRINT "Hello": REM print it
+20 FOR I = 1 TO 3: PRINT I: NEXT
+30 A$ = "PRINT": DATA print, 1
+40 IF A$ <> "" THEN GOTO 10
+50 X = 0x1F: Y = 2.5
+FIND /print/
+FIND "print"
+FIND "PRINT"
+FIND !": !
+FIND /0x1f/
+FIND /i/, 20
+FIND /O/, 25-
+FIND /O/, -20
+FIND /T/, 30 - 40
+FIND /ZZZ/
+FIND
+FIND /
+FIND //
+FIND /A
+FIND /A/ X
+FIND /A/,
+FIND /A/, 70000
+CHANGE /A/
+CHANGE /A/ FOR /B/
+CHANGE /A/ TO \B\
+CHANGE /A/ TO /B
+CLS: FIND /print i/, 20
+S = 0xFFFF0000: PRINT HEX$(PEEK(S + 18)); " "; HEX$(PEEK(S + 19)); " "; HEX$(PEEK(S + 24)); " "; HEX$(PEEK(S + 25)); " "; HEX$(PEEK(S + 26))
+CLS: FIND /3: P/
+S = 0xFFFF0000: PRINT HEX$(PEEK(S + 15)); " "; HEX$(PEEK(S + 16)); " "; HEX$(PEEK(S + 17)); " "; HEX$(PEEK(S + 19)); " "; HEX$(PEEK(S + 20))
+LISTO 1
+CLS: FIND /print i/, 20
+S = 0xFFFF0000: PRINT HEX$(PEEK(S + 18)); " "; HEX$(PEEK(S + 19)); " "; HEX$(PEEK(S + 24)); " "; HEX$(PEEK(S + 25)); " "; HEX$(PEEK(S + 26))
+CLS: LIST 20
+S = 0xFFFF0000: PRINT HEX$(PEEK(S + 18)); " "; HEX$(PEEK(S + 19)); " "; HEX$(PEEK(S + 24)); " "; HEX$(PEEK(S + 25)); " "; HEX$(PEEK(S + 26))
+LISTO 3
+CHANGE /I/ TO /J/, 20
+y
+LIST 20
+CHANGE "print" TO "say"
+ny
+LIST
+CHANGE /1/ TO /2/
+nq
+LIST
+CHANGE /$/ TO /S$/
+*
+LIST
+CHANGE /say/ to /Say/
+y
+CHANGE /0x1F/ TO /0x10/
+y
+LIST 50
+CHANGE /= / TO /= 1E999 + /
+*
+LIST
+CHANGE /Y = 2.5/ TO //
+y
+LIST
+NEW
+10 FOR I = 1 TO 2
+20 PRINT I: FIND /PRINT/
+30 NEXT: PRINT "ON": CHANGE /ON/ TO /OFF/
+40 PRINT "NOT HERE"
+RUN
+y
+LIST
+CONT
+NEW
+10 Q = AAAAAAAAAAAAAAAA + AAAAAAAAAAAAAAAA + AAAAAAAAAAAAAAAA + AAAAAAAAAAAAAAAA + AAAAAAAAAAAAAAAA + AAAAAAAAAAAAAAAA + AAAAAAAAAAAAAAAA + AAAAAAAAAAAAAAAA + AAAAAAAAAAAAAAAA + AAAAAAAAAAAAAAAA + AAAAAAAAAAAAAAAA + AAAAAAAAAAAAAAAA
+CHANGE /+ A/ TO /+  A/
+y
+LIST
+CHANGE /+ A/ TO /+    A/
+y
+LIST
+NEW
+10 ?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:?:
+FIND /PRINT/
+CHANGE /PRINT/ TO /?/
+y
+NEW
+10 X = 1
+20 X = 2

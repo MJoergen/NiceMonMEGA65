@@ -1166,3 +1166,312 @@ auto_end
                 TST     @R6
         ?Z      JMP     main
                 RET
+
+; FIND /T/ [, N-M] and CHANGE /T/ TO /U/ [, N-M] (issue #162, doc/BASIC.md,
+; "Find and change"). The rest of the line after the keyword is a K_REM
+; token, as REM's, and holds the texts and the range: the first character
+; is the delimiter, which ends each text, and the range is LIST's. Each
+; line from N to M is listed by list_one into FIND_TXT, through putc with
+; V_SPOS there, and the characters of the text of a string, a REM, or a
+; DATA have FIND_LIT, which lt_rem ORs in from V_FLIT. The search marks
+; each match from the left, FIND_BEG at its first character and FIND_HIT
+; at each, with no overlap. A letter matches in either case, but in that
+; text, and with the delimiter ", a match is only in that text. A line
+; with a match is listed again on the screen, where find_mark reverses
+; the matches. CHANGE then asks Y, N, or *, unless * came before, and
+; enters the line again with each match replaced, with enter_num, as
+; LOAD enters a line of a file. CHANGE ends at main, as RENUMBER does.
+V_FLIT          .EQU    0xFFFFEE32      ; FIND_LIT while FIND lists a line into FIND_TXT, else 0
+V_FPOS          .EQU    0xFFFFEE33      ; while FIND lists a line on the screen: the word of its next character in FIND_TXT, else 0
+V_FBEG          .EQU    0xFFFFEE34      ; while FIND or CHANGE searches: the line's first character after its number in FIND_TXT, else 0
+V_FEND          .EQU    0xFFFFEE35      ; FIND: the word after the line's last character in FIND_TXT
+V_FQ            .EQU    0xFFFFEE36      ; FIND: not 0 for the delimiter ", for matches in the text of strings, REM, and DATA alone
+V_FMODE         .EQU    0xFFFFEE37      ; 0 for FIND, 1 for CHANGE, which asks, and 2 after its *
+V_FNUM          .EQU    0xFFFFEE38      ; FIND: the number of the next line to search
+V_FTO           .EQU    0xFFFFEE39      ; FIND: the number of the range's last line
+V_FDEP          .EQU    0xFFFFEE3A      ; FIND: LIST's V_LDEP before the line
+V_FLEN          .EQU    0xFFFFEE3B      ; FIND: the characters of the text searched
+V_FNEW          .EQU    0xFFFFEE3C      ; CHANGE: its new text, in FIND_PAT
+FIND_TXT        .EQU    V_NAME          ; the line listed, up to the end of V_FBUF, where putc cuts it
+FIND_PAT        .EQU    V_TBUF          ; the text searched and a 0, then CHANGE's new text and a 0
+FIND_LIT        .EQU    0x100           ; a character of the text of a string, a REM, or a DATA
+FIND_HIT        .EQU    0x200           ; a character of a match
+FIND_BEG        .EQU    0x400           ; a match's first character
+
+st_find
+                CLR     R12             ; FIND
+                JMP     :+
+st_change
+                MOVE    R12, 1          ; CHANGE
+:
+                MOVE    @V_FMODE, R12
+                ADD     R5, R8, 1       ; the text after the keyword
+                CALL    tok_skip
+                MOVE    @V_TP, R8
+                CALL    fd_blanks
+                MOVE[M] R6, @R5++       ; the delimiter
+        ?Z      JMP     err_syntax
+                CLR     @V_FQ
+                CMP     R6, 0x22
+        ?Z      ONE     @V_FQ
+                MOVE    R4, FIND_PAT
+                CALL    fd_text
+                SUB[M]  R1, R4, FIND_PAT+1  ; its length
+        ?Z      JMP     err_syntax      ; none
+                MOVE    @V_FLEN, R1
+                MOVE    @V_FNEW, R4
+                TST     R12
+        ?Z      JMP     :+
+                CALL    fd_blanks       ; CHANGE: TO, and the new text
+                AND     R1, @R5, 0xDF
+                CMP     R1, 0x54        ; T
+        ?!Z     JMP     err_syntax
+                AND     R1, @1[R5], 0xDF
+                CMP     R1, 0x4F        ; O
+        ?!Z     JMP     err_syntax
+                ADD     R5, R5, 2
+                CALL    fd_blanks
+                CMP     R6, @R5
+        ?!Z     JMP     err_syntax
+                MOVE    R5++, R5
+                CALL    fd_text
+:
+                CLR     R10             ; the range
+                MOVE    R11, LINE_LAST
+                CALL    fd_blanks
+                CMP     @R5, 0x2C       ; ,
+        ?Z      MOVE    R5++, R5
+        ?Z      CALL    fd_range
+                CALL    fd_blanks
+                TST     @R5
+        ?!Z     JMP     err_syntax
+                TST     R12
+        ?Z      JMP     :+
+                CALL    drop_run        ; CHANGE edits: no CONT,
+                CLR     @V_CUR          ; and no line that runs, as they move
+:
+                MOVE    @V_FNUM, R10
+                MOVE    @V_FTO, R11
+                CALL    hue_any         ; the mark, in LIST's colors or the user's
+                CALL    list_pre
+fd_line
+                ONE     @V_FBEG         ; for list_one: FIND searches
+                MOVE    R3, @V_FNUM
+                CALL    find_line
+                CMP     R1, @V_PEND
+        ?!C     JMP     fd_end
+                MOVE    R9, R1
+                MOVE    R3, @1[R9]
+                CMP     @V_FTO, R3
+        ?C      JMP     fd_end          ; past M
+                ADD     @V_FNUM, R3, 1
+                MOVE    R8, @V_TP       ; the break key goes on after FIND
+                CALL    poll_tick
+                MOVE    @V_FDEP, @V_LDEP
+                MOVE    @V_FLIT, FIND_LIT
+                MOVE    @V_SPOS, FIND_TXT
+                CALL    list_one        ; into FIND_TXT
+                SUB     @V_FEND, @V_SPOS, 1  ; at its LF
+                CLR     @V_SPOS
+                CLR     @V_FLIT
+                CALL    fd_search
+                TST     R7
+        ?Z      JMP     fd_line         ; no match
+                MOVE    @V_LDEP, @V_FDEP
+                CALL    list_one        ; on the screen, the matches reversed
+                CLR     @V_FPOS
+                CLR     @V_LMARK
+                CLR     R1
+                CALL    hue             ; the user's color
+                TST     @V_FMODE
+        ?Z      JMP     fd_line         ; FIND
+                CMP     @V_FMODE, 2
+        ?Z      JMP     fd_chg          ; after *
+                MOVE    R1, S_FCHG
+                CALL    puts_b
+                MOVE    R1, 1
+                CALL    key             ; waits
+                AND     R1, R1, 0xFF
+                CMP     R1, 3           ; CTRL-C
+        ?Z      MOVE    R8, @V_TP
+        ?Z      JMP     brk
+                PUSH    R1
+                CMP     R1, 0x20
+        ?!C     CALL    putc            ; the key, but a control's
+                CALL    _io_crlf
+                POP     R1
+                AND     R2, R1, 0xDF
+                CMP     R2, 0x4E        ; N
+        ?Z      JMP     fd_line
+                CMP     R1, 0x2A        ; *
+        ?Z      MOVE    @V_FMODE, 2
+        ?Z      JMP     fd_chg
+                CMP     R2, 0x59        ; Y
+        ?!Z     JMP     fd_end          ; another key stops
+; fd_chg: the line's text with each match replaced into V_LINE, and entered
+; with its number; past EDIT_MAX characters, or a line that FIND_TXT cut,
+; it is a Line too long
+fd_chg
+                MOVE    R4, @V_FBEG
+                CLR     @V_FBEG         ; FIND searches no more, for an error
+                CMP     @V_FEND, V_FBUF+FBUF_BYTES-2
+        ?!C     JMP     err_long        ; cut
+                MOVE    R5, V_LINE
+fc_char
+                CMP     R4, @V_FEND
+        ?!C     JMP     :+++
+                MOVE    R1, @R4++
+                AND[M]  R0, R1, FIND_BEG
+        ?!Z     JMP     :+
+                CALL    fc_put
+                JMP     fc_char
+:
+                MOVE    R3, @V_FNEW     ; a match: the new text
+                ADD     R4, R4, @V_FLEN
+                SUB     R4, R4, 1
+:
+                MOVE[M] R1, @R3++
+        ?Z      JMP     fc_char
+                CALL    fc_put
+                JMP     :-
+:
+                MOVE    @R5, R0
+                SUB     @V_LNUM, @V_FNUM, 1  ; the line's number
+                MOVE    R5, V_LINE
+                CALL    enter_num
+                JMP     fd_line
+fd_end
+                CLR     @V_FBEG
+                CALL    hue_off
+                TST     @V_FMODE
+        ?!Z     JMP     main            ; CHANGE
+                MOVE    R8, @V_TP
+                RET
+
+; fc_put: the character R1, without its marks, at R5 in V_LINE, and R5
+; after it, or a Line too long past EDIT_MAX characters
+fc_put
+                CMP     R5, V_LINE+EDIT_MAX
+        ?!C     JMP     err_long
+                AND     @R5++, R1, 0xFF
+                RET
+
+; fd_blanks: R5 after the blanks at R5
+fd_blanks
+                CMP     @R5, 0x20
+        ?Z      MOVE    R5++, R5
+        ?Z      JMP     fd_blanks
+                RET
+
+; fd_text: the characters at R5 up to the delimiter R6 copied to R4, and a
+; 0; R5 after the delimiter, and R4 after the 0. No delimiter at its end is
+; a Syntax error. Uses R1.
+fd_text
+                MOVE[M] R1, @R5++
+        ?Z      JMP     err_syntax
+                CMP     R1, R6
+        ?Z      MOVE    @R4++, R0
+        ?Z      RET
+                MOVE    @R4++, R1
+                JMP     fd_text
+
+; fd_range: [N] [- [M]] at R5, in digits, as LIST takes them: R10 = N and
+; R11 = M, or N when there is no -, and R5 after them. Uses R1-R3 and R7.
+fd_range
+                CALL    fd_blanks
+                MOVE    R7, R5
+                CALL    get_lineno
+                CMP     R5, R7
+        ?Z      JMP     :+              ; no N
+                MOVE    R10, R3
+                MOVE    R11, R3
+:
+                CALL    fd_blanks
+                CMP     @R5, 0x2D       ; -
+        ?!Z     RET
+                MOVE    R5++, R5
+                MOVE    R11, LINE_LAST
+                CALL    fd_blanks
+                MOVE    R7, R5
+                CALL    get_lineno
+                CMP     R5, R7
+        ?!Z     MOVE    R11, R3
+                RET
+
+; fd_search: the matches in FIND_TXT from V_FBEG to V_FEND marked, R7 their
+; count. Uses R1-R7.
+fd_search
+                CLR     R7
+                MOVE    R4, @V_FBEG
+fs_pos
+                ADD     R1, R4, @V_FLEN
+                CMP     @V_FEND, R1
+        ?C      RET                     ; no room for one
+                CALL    fd_match
+        ?Z      JMP     :+
+                MOVE    R4++, R4
+                JMP     fs_pos
+:
+                ADD     R7, R7, 1
+                OR      @R4, @R4, FIND_BEG
+                MOVE    R5, @V_FLEN
+:
+                OR      @R4, @R4, FIND_HIT
+                MOVE    R4++, R4
+                SUB[M]  R5, R5, 1
+        ?!Z     JMP     :-
+                JMP     fs_pos
+
+; fd_match: Z when the text searched is at R4. A character of the text of
+; a string, a REM, or a DATA matches exactly, and any other, not with the
+; delimiter ", in either case. Uses R1-R3, R5, and R6.
+fd_match
+                MOVE    R2, R4
+                MOVE    R3, FIND_PAT
+fm_next
+                MOVE[M] R5, @R3++
+        ?Z      RET                     ; all of it
+                MOVE    R1, @R2++
+                AND[M]  R0, R1, FIND_LIT
+                AND     R1, R1, 0xFF
+        ?!Z     JMP     :+              ; exact
+                TST     @V_FQ
+        ?!Z     RET                     ; ": that text alone
+                SUB     R6, R1, 0x61
+                CMP     R6, 26
+        ?C      AND     R1, R1, 0xDF    ; in upper case
+                SUB     R6, R5, 0x61
+                CMP     R6, 26
+        ?C      AND     R5, R5, 0xDF
+:
+                CMP     R1, R5
+        ?Z      JMP     fm_next
+                RET
+
+; find_beg: for list_one, at the line's first token: in FIND_TXT, V_FBEG
+; there, and on the screen, V_FPOS at V_FBEG, for find_mark
+find_beg
+                TST     @V_FLIT
+        ?!Z     MOVE    @V_FBEG, @V_SPOS
+        ?Z      MOVE    @V_FPOS, @V_FBEG
+                RET
+
+; find_mark: for putc, before the character R1 of FIND's line on the
+; screen: V_LMARK 1 while the word at V_FPOS has FIND_HIT, and the color
+; that hue was asked for last again, when V_LMARK changes. Keeps R1.
+; Uses R2.
+find_mark
+                MOVE    R2, @V_FPOS
+                ADD     @V_FPOS, R2, 1
+                AND     R2, @R2, FIND_HIT
+                SHR     R2, R2, 9
+                CMP     R2, @V_LMARK
+        ?Z      RET
+                MOVE    @V_LMARK, R2
+                PUSH    R1
+                MOVE    R1, @V_LREQ
+                CALL    hue
+                POP     R1
+                RET
+
+S_FCHG          .ASCII_B 'Change (Y, N, *)? '

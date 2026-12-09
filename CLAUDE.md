@@ -38,7 +38,8 @@ split from the monitor into an image of its own (#152), stage 2,
 the numbers (#113), is written, and so are stage 3, the programs
 (#114), with its benchmarks, stage 4, the files (#60), stage 5, the
 strings (#116), stage 6, the functions (#117), and stage 7, the
-screen editor (#118), with vim's cursor keys (#187), and stage 8, the structure (#119), with `ON`,
+screen editor (#118), with vim's cursor keys (#187), and `FIND`
+and `CHANGE` (#162), and stage 8, the structure (#119), with `ON`,
 `DEF FN`, `DEF PROC`, `LOCAL`, `DO` and `LOOP`, and the block `IF`,
 stage 9, the errors (#120), with `TRAP`, `RESUME`, `ER`, `EL`, and
 `ERR$`, and the failures of the files and the network as errors, with
@@ -274,8 +275,8 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   program's text (#60), `DHCP`, `NTP`, TFTP, `HTTP$` and `URL$` (#170), and
   UDP's statements (#194) in
   `basic_net.nasm`, `TIME` in `basic_time.nasm`, `DIS` in
-  `basic_dis.nasm`, and the screen editor of stage 7 (#118) in
-  `basic_edit.nasm`, and the strings of stage 5 (#116), with
+  `basic_dis.nasm`, and the screen editor of stage 7 (#118), with
+  `FIND` and `CHANGE` (#162), in `basic_edit.nasm`, and the strings of stage 5 (#116), with
   `DATA`, `READ`, and `TIME$`, in `basic_str.nasm`, and `ON`,
   `DEF FN`, `DEF PROC`, `LOCAL`, `DO` and `LOOP`, and the block `IF`
   of stage 8 (#119) in `basic_struct.nasm`, and `TRAP`, `RESUME`,

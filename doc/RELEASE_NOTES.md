@@ -44,7 +44,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   `examples-TAG.zip` has those files alone, and no longer the files
   of the C build's steps, such as the `.wasm` and the `.nasm` files.
 - `TRACE`, `BREAK`, `VARS`, and `WHERE` are new keywords of BASIC
-  ([#200](https://github.com/MJoergen/NiceMonMEGA65/issues/200)), so a
+  ([#200](https://github.com/MJoergen/NiceMonMEGA65/issues/200)), and
+  so are `FIND` and `CHANGE`
+  ([#162](https://github.com/MJoergen/NiceMonMEGA65/issues/162)), so a
   saved program with a variable of one of those names gets a
   `Syntax error`.
 - After an error, BASIC keeps the `GOSUB`s, `PROC`s, and loops that
@@ -67,6 +69,12 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   lists the variables with their values, and the arrays with their
   sizes, and `WHERE` the `GOSUB`s, `PROC`s, functions, and loops that
   the program is in, also after an error.
+- BASIC's `FIND /TEXT/` lists the lines that hold `TEXT`, with it
+  reversed on the screen, and `CHANGE /OLD/ TO /NEW/` replaces it,
+  asking for each line, as BASIC 65 does
+  ([#162](https://github.com/MJoergen/NiceMonMEGA65/issues/162)).
+  Both take a range of lines as `LIST` does, and with the delimiter
+  `"` they search only the text of strings, `REM`, and `DATA`.
 
 - The README is written for BASIC first: its picture is BASIC's
   `READY.` after a program that times a loop, its quick start ends

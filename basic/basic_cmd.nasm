@@ -930,15 +930,25 @@ flush
 
 ; putc: the character R1 to mon_putc, entry 3, or into V_FBUF while SAVE
 ; writes a program's text, and V_FBUF to the file when it is full. LIST
-; and the numbers of PRINT write with it. Uses R1-R4, as mon_putc does.
+; and the numbers of PRINT write with it. While FIND lists a line into
+; V_NAME, a full buffer keeps its last word for the next character, and
+; while it lists one on the screen, find_mark comes first (basic_edit.nasm).
+; Uses R1-R4, as mon_putc does.
 putc
                 MOVE[M] R2, @V_SPOS
-        ?Z      JMP     MON_PUTC
+        ?Z      JMP     :+
                 MOVE    @R2++, R1
                 MOVE    @V_SPOS, R2
                 CMP     R2, V_FBUF+FBUF_BYTES
         ?C      RET
-                JMP     flush
+                TST     @V_FLIT
+        ?Z      JMP     flush
+                SUB     @V_SPOS, R2, 1  ; FIND's line, cut
+                RET
+:
+                TST     @V_FPOS
+        ?!Z     CALL    find_mark
+                JMP     MON_PUTC
 
 ; putdec: R1 in decimal, unsigned, with putc, as _io_putdec writes it
 ; with mon_putc. Uses R1-R4, and R7 across the calls, saved.

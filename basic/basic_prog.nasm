@@ -64,6 +64,7 @@ V_FIN           .EQU    0xFFFFED6F      ; and the handler's frame, while it runs
 V_LISTO         .EQU    0xFFFFE890      ; LISTO's bits: 1 indents LIST, 2 colors LIST, DIS, DUMP, and HELP
 V_LCOL          .EQU    0xFFFFE891      ; while they color: the user's color, with bit 0 set, else 0,
 V_LHUE          .EQU    0xFFFFE892      ; and the color set now
+V_LREQ          .EQU    0xFFFFEE31      ; the color that hue was asked for last, for FIND's mark
 V_LDEP          .EQU    0xFFFFE893      ; for LIST: the depth of the blocks,
 V_LNW           .EQU    0xFFFFE894      ; and the digits of the last line's number
 LIST_INDENT     .EQU    16              ; the blanks of an indent at most
@@ -129,6 +130,9 @@ enter_line
 enter_store
                 CALL    get_lineno
                 MOVE    @V_LNUM, R3
+; enter_num: the same, for the text at R5 after the number at V_LNUM,
+; for CHANGE (basic_edit.nasm)
+enter_num
                 ONE     @V_STORE        ; each name gets its variable
                 CALL    tokenize_at
                 CLR     @V_STORE
@@ -776,8 +780,9 @@ hue_off
 ; user's, for the characters put next, after hue_on; the user's when R1
 ; is the background, or when LISTO's bit 1 is clear after hue_any. While
 ; V_LMARK is set, the color is the background, and the user's
-; background the color. Uses R1 and R2.
+; background the color. V_LREQ keeps R1, for FIND's mark. Uses R1 and R2.
 hue
+                MOVE    @V_LREQ, R1
                 TST     @V_LCOL
         ?Z      RET
                 AND[M]  R0, @V_LISTO, 2
@@ -997,6 +1002,8 @@ list_one
                 CALL    put_blank
                 JMP     :-
 :
+                TST     @V_FBEG
+        ?!Z     CALL    find_beg        ; for FIND (basic_edit.nasm)
                 ADD     R8, R9, 2
                 CLR     R12             ; no blank before the first token
                 CLR     @V_LPREV
@@ -1172,6 +1179,7 @@ lt_rem
 :
                 MOVE[M] R1, @R7++
         ?Z      RET
+                OR      R1, R1, @V_FLIT  ; FIND's mark of the text (basic_edit.nasm)
                 CALL    putc
                 JMP     :-
 

@@ -61,6 +61,8 @@ DIM A(N), B$(N, M)  the arrays A of N + 1 elements, B$ of N + 1 rows of M + 1
 HIMEM = A           the top of the program, its variables, and arrays; and CLR
 AUTO [N] [, S]      number the lines typed from N, by S; a number alone ends it
 RENUMBER [N] [, S]  number the lines from N, by S, and the jumps with them
+FIND /T/ [, N-M]    list the lines that hold the text T; with "T", in strings
+CHANGE /T/ TO /U/ [, N-M]  replace T with U, asking for each line
 DATA 1, "A,B", C    the items that READ reads, numbers and strings
 READ V, W$, ...     V and W$ the next items of DATA
 RESTORE [N]         READ from the first DATA again, or from line N

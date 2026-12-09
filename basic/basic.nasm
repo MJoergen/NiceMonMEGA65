@@ -32,7 +32,8 @@
 ; basic_snd.nasm, and the data files (issue #180), DOPEN#, DCLOSE,
 ; PRINT#, LINE INPUT#, BGET, EOF, LOF, and DIR$, in basic_file.nasm.
 ; The debugger (issue #200), TRACE, STEP, the line at a stop, VARS,
-; WHERE, and BREAK, is in basic_dbg.nasm.
+; WHERE, and BREAK, is in basic_dbg.nasm. FIND and CHANGE (issue #162)
+; are in basic_edit.nasm.
 ;
 ; The image starts with two vectors, which the monitor jumps to: at
 ; BAS_COLD, the end of its cold start, which goes to bas_start, and at
@@ -221,6 +222,7 @@ main_auto
                 CLR     @V_STORE
                 CLR     @V_ETOK
                 CLR     @V_REDO
+                CLR     @V_FBEG         ; no FIND that the break key ended
                 AND     R1, @SCR_CTL, 0xFFFFFF8F  ; the cursor shown and blinking,
                 OR      @SCR_CTL, R1, 0x60  ; which a program may have changed
                 CALL    SCR_GETXY
@@ -861,6 +863,7 @@ ACTS
                 .DAT    st_sprite+65536*st_movspr, st_sprcolor+65536*st_sprdef
                 .DAT    st_char+65536*st_udp, st_bput+65536*st_append
                 .DAT    st_trace+65536*st_vars, st_where+65536*st_break
+                .DAT    st_find+65536*st_change
 I_DELETE        .EQU    4               ; the index of DELETE,
 I_PRINT         .EQU    25              ; the index of PRINT, the first statement without ops,
 I_LET           .EQU    26              ; of LET,
@@ -889,7 +892,9 @@ I_RCURSOR       .EQU    56              ; of RCURSOR,
 I_TRAP          .EQU    57              ; of TRAP,
 I_RESUME        .EQU    58              ; of RESUME,
 I_LISTO         .EQU    59              ; of LISTO,
-N_STMT          .EQU    84              ; and of AND, the first keyword that is no statement
+I_FIND          .EQU    84              ; of FIND,
+I_CHANGE        .EQU    85              ; of CHANGE,
+N_STMT          .EQU    86              ; and of AND, the first keyword that is no statement
 H_ACTS          .EQU    0x40000000+4*ACTS
 ; The routines of the items, by the kind of an op, which bas_op calls
 KINDS
@@ -936,7 +941,7 @@ OP_SKIP         .EQU    1
 OP_F            .EQU    8
 KEYWORDS        .EQU    40              ; the first keyword's byte in OPS
 OPS
-                .ASCII_B 'FJN@N@EHNHLHNFANFJEJNFJFLCNHNJLHLHFLCNHNSYS+LOAD5SAVE6BSAVE=DELETE6DIR-IP DHCP"MAC TIME NTP0BAUD#DUMP%DIS%CLS"VER"HELP"HALT"POKE)NEW"CLR"END"STOP"CONT"RETURN"PRINT"LET"RUN"LIST"GOTO"GOSUB"IF"FOR"NEXT"REM"INPUT"GET"DIM"HIMEM"AUTO"RENUMBER"DATA"READ"RESTORE"DEF"ON"DO"LOOP"EXIT"ENDIF"ENDPROC"LOCAL"SLEEP"FOREGROUND"BACKGROUND"CURSOR"RCURSOR"TRAP"RESUME"LISTO"OPM"SOUND"VOL"ENVELOPE"INSTRUMENT"PLAY"TEMPO"SAMPLE"DOPEN"DCLOSE"LINE"SEEK"SPRITE"MOVSPR"SPRCOLOR"SPRDEF"CHAR"UDP"BPUT"APPEND"TRACE"VARS"WHERE"BREAK"AND"OR"XOR"NOT"DIV"MOD"ABS"SGN"INT"SQR"PEEK"SIN"COS"TAN"ASIN"ACOS"ATAN"LOG"LOG2"LOG10"EXP"RND"PI"TAB"SPC"THEN"ELSE"TO"STEP"WHILE"UNTIL"LEN"ASC"VAL"INSTR"CHR$"STR$"HEX$"LEFT$"MID$"RIGHT$"TIME$"TI"OFF"ER"EL"ERR$"DS"DS$"HTTP$"URL$"USR"RPLAY"RSAMPLE"BGET"EOF"LOF"DIR$"HYPOT"ATAN2"KEY"FRAME"SCRCHR"SCRCOL"OPEN"SEND"CLOSE"UDP$"UDPIP$"UDPPORT"'
+                .ASCII_B 'FJN@N@EHNHLHNFANFJEJNFJFLCNHNJLHLHFLCNHNSYS+LOAD5SAVE6BSAVE=DELETE6DIR-IP DHCP"MAC TIME NTP0BAUD#DUMP%DIS%CLS"VER"HELP"HALT"POKE)NEW"CLR"END"STOP"CONT"RETURN"PRINT"LET"RUN"LIST"GOTO"GOSUB"IF"FOR"NEXT"REM"INPUT"GET"DIM"HIMEM"AUTO"RENUMBER"DATA"READ"RESTORE"DEF"ON"DO"LOOP"EXIT"ENDIF"ENDPROC"LOCAL"SLEEP"FOREGROUND"BACKGROUND"CURSOR"RCURSOR"TRAP"RESUME"LISTO"OPM"SOUND"VOL"ENVELOPE"INSTRUMENT"PLAY"TEMPO"SAMPLE"DOPEN"DCLOSE"LINE"SEEK"SPRITE"MOVSPR"SPRCOLOR"SPRDEF"CHAR"UDP"BPUT"APPEND"TRACE"VARS"WHERE"BREAK"FIND"CHANGE"AND"OR"XOR"NOT"DIV"MOD"ABS"SGN"INT"SQR"PEEK"SIN"COS"TAN"ASIN"ACOS"ATAN"LOG"LOG2"LOG10"EXP"RND"PI"TAB"SPC"THEN"ELSE"TO"STEP"WHILE"UNTIL"LEN"ASC"VAL"INSTR"CHR$"STR$"HEX$"LEFT$"MID$"RIGHT$"TIME$"TI"OFF"ER"EL"ERR$"DS"DS$"HTTP$"URL$"USR"RPLAY"RSAMPLE"BGET"EOF"LOF"DIR$"HYPOT"ATAN2"KEY"FRAME"SCRCHR"SCRCOL"OPEN"SEND"CLOSE"UDP$"UDPIP$"UDPPORT"'
                 .DAT    0
 
 S_HINT          .ASCII_B 'HELP lists the statements'
@@ -960,7 +965,7 @@ S_DOTBAS
 HELP            .DAT    H_SYS, H_USR, H_L, H_LOAD, H_TFTP, H_SAVET, H_SAVE, H_TFTPS, H_TFTPB, H_DEL, H_DELL, H_DIR, H_DIRP, H_TFTPL, H_SLOT, H_D, H_U
                 .DAT    H_I, H_ID, H_M, H_B, H_T, H_TN, H_C, H_V, H_H, H_Q, H_PR, H_LET
                 .DAT    H_POKE, H_RUN, H_RUNF, H_RUNT, H_LIST, H_LISTO, H_NEW, H_CLR, H_GOTO, H_GOSUB, H_RET, H_IF
-                .DAT    H_FOR, H_NEXT, H_END, H_STOP, H_CONT, H_STEP, H_TRACE, H_VARS, H_WHERE, H_BREAK, H_BOFF, H_REM, H_INPUT, H_GET, H_DIM, H_HIMEM, H_AUTO, H_REN
+                .DAT    H_FOR, H_NEXT, H_END, H_STOP, H_CONT, H_STEP, H_TRACE, H_VARS, H_WHERE, H_BREAK, H_BOFF, H_REM, H_INPUT, H_GET, H_DIM, H_HIMEM, H_AUTO, H_REN, H_FIND, H_CHANGE
                 .DAT    H_DATA, H_READ, H_REST, H_STR, H_HTTP, H_UDP, H_UDPS, H_UDPR, H_UDPC, H_ON, H_ONF, H_DEF, H_DO, H_LOOP, H_EXIT
                 .DAT    H_BIF, H_ELSE, H_PROC, H_FNL, H_LOCAL, H_SLEEP, H_FG, H_BG, H_CUR, H_CURP, H_RCUR, H_CHAR, H_SCRCHR
                 .DAT    H_TRAP, H_RESUME, H_ER, H_DS
@@ -1041,6 +1046,9 @@ H_DIM           .ASCII_B 'DIM A(N), B$(N, M)  the arrays A of N + 1 elements, B$
 H_HIMEM         .ASCII_B 'HIMEM = A  the top of the program, its variables, and arrays; and CLR'
 H_AUTO          .ASCII_B 'AUTO [N] [, S]  number the lines typed from N, by S; a number alone ends it'
 H_REN           .ASCII_B 'RENUMBER [N] [, S]  number the lines from N, by S, and the jumps with them'
+H_FIND          .ASCII_B 'FIND /T/ [, N-M]  list the lines that hold the text T; with "T", in strings'
+H_CHANGE
+                .ASCII_B 'CHANGE /T/ TO /U/ [, N-M]  replace T with U, asking for each line'
 H_DATA          .ASCII_B 'DATA 1, "A,B", C  the items that READ reads, numbers and strings'
                 .DAT    0
 H_READ          .ASCII_B 'READ V, W$, ...  V and W$ the next items of DATA'
