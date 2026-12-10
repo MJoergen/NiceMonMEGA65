@@ -1,33 +1,33 @@
 {
-  "nice_cpu_tag": "V3.2",
-  "nice_cpu_commit": "3cce89568d519224fd815c668385a465519c99fc",
-  "repo_commit": "bb0290ac253706167d3170ac599a29f2297268d5",
+  "nice_cpu_tag": "V3.3",
+  "nice_cpu_commit": "2b471bd149f6d3e2b66cc4506d225e733f4bb53d",
+  "repo_commit": "267047e44796a647ad0f609cbf41e1bed7c66da9",
   "vivado": "Vivado v2025.1",
   "board": "MEGA65 R6",
   "part": "xc7a200tfbg484-2",
   "clock_mhz": 100.0,
   "flow": "timing",
   "met": true,
-  "wns_ns": 0.233,
+  "wns_ns": 0.037,
   "tns_ns": 0.0,
   "whs_ns": 0.036,
   "ths_ns": 0.0,
   "wpws_ns": 0.259,
   "tpws_ns": 0.0,
   "core_in": {
-    "slack_ns": 0.369,
-    "from": "i_mega65/i_system/i_nicemon/i_mem/i_ram/mem_even_reg_3_1_1/CLKARDCLK",
-    "to": "i_mega65/i_system/i_nicemon/i_core/i_core/i_pipe_write/w_r_reg[regs][14][27]/D"
+    "slack_ns": 0.365,
+    "from": "i_mega65/i_system/i_nicemon/i_devices/gen_sd.i_sd/i_sd_regs/gen_lanes[0].lane_ram_reg/CLKARDCLK",
+    "to": "i_mega65/i_system/i_nicemon/i_core/i_core/i_pipe_write/w_r_reg[regs][15][1]/D"
   },
   "core_out": {
-    "slack_ns": 0.233,
-    "from": "i_mega65/i_system/i_nicemon/i_core/i_core/i_pipe_fetch/req_r_reg[10]_rep__5/C",
-    "to": "i_mega65/i_system/i_nicemon/i_mem/i_ram/mem_even_reg_0_0_7/ADDRBWRADDR[10]"
+    "slack_ns": 0.42,
+    "from": "i_mega65/i_system/i_nicemon/i_core/i_core/i_pipe_fetch/req_r_reg[15]/C",
+    "to": "i_mega65/i_system/i_nicemon/i_mem/i_ram/mem_odd_reg_1_0_7/ENBWREN"
   },
   "attempts": [
     {
       "flow": "timing",
-      "wns_ns": 0.233,
+      "wns_ns": 0.037,
       "whs_ns": 0.036,
       "wpws_ns": 0.259,
       "met": true
@@ -40,38 +40,38 @@
     "clock_mhz": 90.0,
     "flow": "timing",
     "met": true,
-    "wns_ns": 0.189,
+    "wns_ns": 0.053,
     "tns_ns": 0.0,
-    "whs_ns": 0.032,
+    "whs_ns": 0.037,
     "ths_ns": 0.0,
     "wpws_ns": 3.0,
     "tpws_ns": 0.0,
     "core_in": {
-      "slack_ns": 0.674,
-      "from": "i_system/i_nicemon/i_mem/i_ram/mem_even_reg_1_0_3/CLKARDCLK",
-      "to": "i_system/i_nicemon/i_core/i_core/i_pipe_write/w_r_reg[regs][14][27]/D"
+      "slack_ns": 0.341,
+      "from": "i_system/i_nicemon/i_devices/i_eth_regs/wb_ack_o_reg/C",
+      "to": "i_system/i_nicemon/i_core/i_core/i_pipe_prepare/prep_r_reg[inst][x][2][0]/CE"
     },
     "core_out": {
-      "slack_ns": 0.443,
-      "from": "i_system/i_nicemon/i_core/i_core/i_pipe_dbus/tag_cnt_r_reg[2]_rep/C",
-      "to": "i_system/i_nicemon/i_mem/i_ram/mem_even_reg_3_0_2/WEA[0]"
+      "slack_ns": 0.282,
+      "from": "i_system/i_nicemon/i_core/i_core/i_pipe_prepare/rd_stb_r_reg/C",
+      "to": "i_system/i_nicemon/i_mem/i_ram/mem_odd_reg_3_0_5/WEA[0]"
     },
     "attempts": [
       {
         "flow": "default",
-        "wns_ns": -0.13,
-        "whs_ns": 0.054,
+        "wns_ns": -0.113,
+        "whs_ns": 0.051,
         "wpws_ns": 3.0,
         "met": false
       },
       {
         "flow": "timing",
-        "wns_ns": 0.189,
-        "whs_ns": 0.032,
+        "wns_ns": 0.053,
+        "whs_ns": 0.037,
         "wpws_ns": 3.0,
         "met": true
       }
     ]
   },
-  "date": "2026-12-04"
+  "date": "2026-12-10"
 }
