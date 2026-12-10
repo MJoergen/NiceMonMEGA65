@@ -109,6 +109,7 @@ header is the authoritative address map.
     make sdcard CMD=ls    # the board's SD card over the link: ls [PATH], get NAME [DEST], put SRC [NAME], del NAME, mkdir [PATH], --slot N format (ETH= or PORT=); a NAME may be a path, GAMES/CHESS.BIN (#168)
     make sdnbd            # the board's SD card as a disk over NBD, for nbd-client and a mount on Linux; holds the core until Ctrl-C (ETH= or PORT=)
     make sdtest           # nicemon.py sd and nbd on niceemu --link with images that mtools made, no board
+    make screenshottest   # tools/screenshot.py against niceemu --snap in every mode with the sprites, and over niceemu --link, no board (#199)
     make ecma55           # the ECMA-55 suite (bas55 2.0's programs, fetched once) on BASIC in niceemu, against basic/test/ecma55.expected
     make cosim            # the RTL in GHDL, its debug UART on TCP, for the tools' --cosim PORT
     make cosimtest        # nicemon.py run --cosim on make cosim against plain niceemu, no board (under an hour on each core)
@@ -125,7 +126,7 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
 `nice_cpu/emulator/zig-out/bin/niceemu x.bin`. CI
 (`.github/workflows/ci.yml`, on Ubuntu 24.04) builds niceemu and runs
 `make -C sim -j4 test` and `make cosimtest` on both cores, `make examples`,
-`make -C demo test`, `make -C monitor test`, `make -C basic test`, `make linktest`, `make tftptest`, `make tcptest`, `make weathertest`, `make sdtest`, `make -j4 formal`, `make lint`, and `make typecheck`.
+`make -C demo test`, `make -C monitor test`, `make -C basic test`, `make linktest`, `make tftptest`, `make tcptest`, `make weathertest`, `make sdtest`, `make screenshottest`, `make -j4 formal`, `make lint`, and `make typecheck`.
 
 ## Layout
 
@@ -235,7 +236,9 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   checked, for the ROM and for a card's file, #153), `ram_map.py`
   (the tables of the monitor's RAM and BASIC's in their
   `INTERNALS.md`, checked against the `.EQU`s), `screenshot.py`
-  (a program's screen in niceemu, or a board's over the link, as a PNG). The examples are in three
+  (a program's screen in niceemu, or a board's over the link, as a PNG,
+  in its mode and with its sprites, #199), and `screenshottest.py` (its
+  check against niceemu's `--snap`). The examples are in three
   folders, each with a Makefile and a README on its tools, how to build
   and run the programs: `examples_c/`, C programs built through
   nice_cpu's wasm translator, with the weather display of #128,

@@ -72,6 +72,7 @@ jobs:
       - run: make -C monitor test
       - run: make -C basic test
       - run: make linktest
+      - run: make screenshottest
       - run: make tftptest
       - run: make tcptest
       - run: make weathertest

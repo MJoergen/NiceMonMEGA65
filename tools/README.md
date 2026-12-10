@@ -63,6 +63,7 @@ describes.
 | `nicemon.py` | The front end, with the subcommands below. |
 | `hwtest.py` | Programs the FPGA with openFPGALoader and tests the system on the board. |
 | `linktest.py` | Checks `nicemon.py run` and `mon`, and the link on `niceemu --link` against plain `niceemu`, without a board. |
+| `screenshottest.py` | Checks `screenshot.py` against `niceemu --snap`, in each mode and with the sprites, and its pictures of a board on `niceemu --link`, without a board. |
 | `sdtest.py` | Checks `nicemon.py sd` and `nbd` on `niceemu --link` with images of a card, without a board. |
 | `tftptest.py` | Checks `nicemon.py tftpd`, and BASIC's TFTP in `niceemu` against it, without a board. |
 | `tcptest.py` | Checks the monitor's TCP in `niceemu` against `tcppeer.py`, and its timers with `--step-time`, without a board. |
@@ -70,7 +71,7 @@ describes.
 | `cosimtest.py` | Checks `nicemon.py run` and the RTL on `make cosim` against plain `niceemu`, without a board. |
 | `romsize.py` | Measures the words of the ROM and of the demo, and writes or checks their tables in `monitor/INTERNALS.md`, `basic/README.md`, and `demo/README.md`. |
 | `basic_rom.py` | Fills in the header of BASIC's image after assembly, and checks an image, such as a `BASIC*.ROM` file for a card. |
-| `screenshot.py` | Runs a program in `niceemu` and draws its screen as a PNG picture, as the text display shows it, and with `--debugger` the on-board debugger's strip over its last rows. With a link option, it draws a board's screen, read over the link. |
+| `screenshot.py` | Runs a program in `niceemu` and draws its screen as a PNG picture, as the display shows it, in its mode and with its sprites, and with `--debugger` the on-board debugger's strip over its last rows. With a link option, it draws a board's screen, read over the link. |
 | `bump.py` | Moves nice_cpu to a tag, builds the R6 and Nexys4DDR bitstreams, and writes the badge files and `verified.json`. |
 | `release.py` | Builds, tests, and publishes a release (see [RELEASE.md](../doc/RELEASE.md)). |
 
@@ -1147,11 +1148,12 @@ and niceemu first, and runs it.
   `ARGS="--board r3"`, or `ARGS=--publish` the rest
   ([RELEASE.md](../doc/RELEASE.md)).
 - `tools/linktest.py`, `tools/sdtest.py`, `tools/tftptest.py`,
-  `tools/tcptest.py`, `tools/weathertest.py`, and `tools/cosimtest.py`
+  `tools/tcptest.py`, `tools/weathertest.py`, `tools/screenshottest.py`,
+  and `tools/cosimtest.py`
   take no options, but for `tcptest.py`, whose `--clients` and
   `--timers` run one of its two parts alone. They need niceemu, and `make linktest`,
   `make sdtest`, `make tftptest`, `make tcptest`, `make weathertest`,
-  and `make cosimtest`, which runs on `make cosim`, build it first
+  `make screenshottest`, and `make cosimtest`, which runs on `make cosim`, build it first
   ([CONTRIBUTING.md](../CONTRIBUTING.md#the-tools-and-niceemu)).
 - `tools/romsize.py` is run by `make romsize`, which writes the tables
   of the ROM's words anew, and by the tests of the monitor and the
@@ -1170,9 +1172,13 @@ and niceemu first, and runs it.
   runs the program in niceemu, with the console input of `-i` and at
   most `-n` steps, as niceemu's options, and draws the screen as the
   display shows it into `-o`, `screen.png` by default, with the on-board
-  debugger's strip over its last 4 rows with `--debugger`.
+  debugger's strip over its last 4 rows with `--debugger`. It draws the
+  text, the chunky mode, or the bitmap mode, as the mode word at
+  `0xFFFFFF87` chooses, and the sprites over them when its bit 8 is
+  set, as `niceemu --snap` does. It does not draw the display offset.
   `tools/screenshot.py (link) [-o FILE]`, with `--eth`, `--port`,
   `--tcp`, or `--cosim` and no program, draws a board's screen instead:
   it pauses a running processor, reads the screen, the cursor, and the
-  fonts over the link, and lets it go on. The README's pictures are
+  fonts, the palette, or the sprites that the mode word shows over the
+  link, and lets it go on. The README's pictures are
   drawn with it, as its docstring says.

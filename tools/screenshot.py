@@ -13,9 +13,22 @@ DEVICES.md section 1.8), so a program's own glyphs show. A cursor that is
 shown is drawn on, in the inverted colors, as large as its character or,
 when small, its bottom 4 lines.
 
+The mode word at 0xFFFFFF87 (DEVICES.md sections 1.10, 1.12, and 13)
+chooses what is drawn instead of the text: mode 1, the chunky mode, the
+first 20480 words of the screen as 160x128 pixels in their background
+colors, or mode 2, the bitmap mode, those words as 320x256 pixels of a
+byte each, in the colors of the palette at 0xFFFD2000. With bit 8 set,
+the sprites at 0xFFFD0000 are drawn over the picture, as niceemu's
+frame.zig draws them: sprite 127 first, so that a lower number is in
+front, each pixel a square of 2x2 pixels, and color 0 transparent. The
+picture is the one that niceemu --snap writes, which make
+screenshottest checks (tools/screenshottest.py). The display offset is
+not drawn, as in niceemu.
+
 With --debugger, the strip of the on-board debugger (doc/DEBUGGER.md) is
-drawn over the screen's last 4 rows, where it is after reset, and hides
-the cursor there, as MEGA+HELP shows it at the stop:
+drawn over the screen's last 4 rows, where it is after reset, in front
+of the sprites, and hides the cursor there, as MEGA+HELP shows it at the
+stop:
 R0-R15; the state, PAUSED at the step limit of -n, as after F3, or HALTED
 with its reason; the PC, the instruction word there, and the flags of
 R14; the instruction decoded, as nicedis writes it; and the keys. The
@@ -28,8 +41,10 @@ the pause of the reads, as after F3, or at a halt.
 
 With --eth, --port, --tcp, or --cosim, and no program, the screen is
 read from a board over the debug link instead, as the program there has
-drawn it: the tool pauses a running processor, reads the screen, the
-cursor's registers, the font base, and the fonts, and lets it go on.
+drawn it: the tool pauses a running processor, reads the screen's
+registers, then the screen and the fonts, the palette, or the sprites
+that they show, and lets it go on. Of the sprites, it reads the
+palettes and bitmaps of those shown alone.
 
 The pictures of doc/images/ are made from the ROM of the release, the
 monitor and BASIC, with its tag. doc/images/basic.png, the picture at
@@ -99,6 +114,16 @@ ROWS = 32
 STRIP_ROWS = 4  # the debugger's, over the screen's last rows
 W    = 16
 H    = 32
+WIDTH  = COLS * W
+HEIGHT = ROWS * H
+
+# The screen, and its registers from the cursor's state at 0xFFFFFF80 to
+# the mode word: the cursor at REGS_BASE to + 2, the font base, and the
+# mode word (DEVICES.md sections 1.4, 1.8, and 1.10)
+SCREEN      = 0xFFFF0000
+PIC_WORDS   = 20480  # the words of a picture of the chunky or bitmap mode
+SCR_REGS    = 0xFFFFFF80
+MODE        = 0xFFFFFF87
 
 # The fonts (DEVICES.md section 1.8): the font RAM, the character ROM, each
 # 256 glyphs of H rows, and the font base, whose value FONT_RAM selects the
@@ -107,6 +132,27 @@ FONT_RAM   = 0xFFFE0000
 FONT_ROM   = 0xFFFE2000
 FONT_WORDS = 256 * H
 FONT_BASE  = 0xFFFFFF86
+
+# The modes of the mode word's bits 7-0, and its bit 8, the sprites
+# (DEVICES.md sections 1.10, 1.12, and 13)
+MODE_TEXT, MODE_CHUNKY, MODE_BITMAP = 0, 1, 2
+MODE_SPRITES = 0x100
+CHUNKY_COLS  = 160  # each pixel 8x8 of the picture
+BITMAP_COLS  = 320  # each pixel 4x4, 4 a word, the leftmost in bits 7-0
+
+# The block for video (DEVICES.md sections 1.12 and 13): the bitmap mode's
+# palette, and the sprites' positions and control words, their palettes
+# of 16 colors, and the 128 bitmaps of 32 rows of 4 words. A sprite's
+# pixel is 2x2 pixels of the picture.
+PALETTE      = 0xFFFD2000
+PALETTE_WORDS = 256
+SPRITES      = 0xFFFD0000
+SPRITE_COUNT = 128
+SPR_PAL      = 0xFFFD1000
+SPR_BMP      = 0xFFFD4000
+SPRITE_SIZE  = 32
+SPRITE_BLOCK = 2
+SHOW         = 1 << 31
 
 # The strip: its colors and the layout of its rows, dbg.vhd's C_COLOR,
 # C_COL_*, and C_STATE_LEN. The flags are bits 25 to 31 of R14.
@@ -123,6 +169,14 @@ Stop = tuple[str, int]
 HALT_REASONS = {"HALT": 1, "reserved control instruction": 2}
 
 
+def mode_of(word: int) -> tuple[int, bool]:
+    """The mode of the mode word, and whether it shows the sprites. A word
+    that is no mode shows the text, as in niceemu; a board keeps none."""
+    if word & ~MODE_SPRITES > MODE_BITMAP:
+        return MODE_TEXT, False
+    return word & 0xFF, bool(word & MODE_SPRITES)
+
+
 def font_at(mem: dict[int, int], base: int) -> list[int]:
     """Returns the rows of the glyphs of the font at base, by 32 * code +
     row, from the words that niceemu dumps."""
@@ -133,8 +187,12 @@ def run(args: argparse.Namespace, dumps: tuple[str, ...] | list[str] = ()
         ) -> tuple[dict[int, int], list[int], Stop | None]:
     """Runs the program; returns the words that niceemu dumps, R0-R15, and
     the stop: ("PAUSED", 0) at the step limit, or ("HALTED", reason)."""
-    cmd = [NICEEMU, "--step-time", "-d", f"0x{FONT_BASE - 6:X}:7",
-           "-d", f"0xFFFF0000:{COLS * ROWS}", "-d", f"0x{FONT_RAM:X}:{2 * FONT_WORDS}"]
+    cmd = [NICEEMU, "--step-time"]
+    for addr, n in ((SCR_REGS, 8), (SCREEN, PIC_WORDS),
+                    (FONT_RAM, 2 * FONT_WORDS), (PALETTE, PALETTE_WORDS),
+                    (SPRITES, 2 * SPRITE_COUNT), (SPR_PAL, 16 * SPRITE_COUNT),
+                    (SPR_BMP, 128 * SPRITE_COUNT)):
+        cmd += ["-d", f"0x{addr:X}:{n}"]
     for d in dumps:
         cmd += ["-d", d]
     if args.input:
@@ -168,12 +226,12 @@ def run(args: argparse.Namespace, dumps: tuple[str, ...] | list[str] = ()
 
 def read_board(args: argparse.Namespace
                ) -> tuple[dict[int, int], list[int], Stop | None]:
-    """Reads the words that run() dumps from a board over the link: the
-    screen, the cursor's registers, the font base, and the fonts. A
-    running processor is paused for the reads, and goes on after them.
-    With args.debugger, it also returns R0-R15, the words at the PC in
-    mem, and the stop: ("PAUSED", 0) for a running or paused processor,
-    or ("HALTED", reason)."""
+    """Reads the words that picture() draws from a board over the link:
+    the screen's registers, then the screen, and the fonts, the palette,
+    or the sprites that they show. A running processor is paused for the
+    reads, and goes on after them. With args.debugger, it also returns
+    R0-R15, the words at the PC in mem, and the stop: ("PAUSED", 0) for a
+    running or paused processor, or ("HALTED", reason)."""
     link = open_link(args)
     regs: list[int] = []
     stop: Stop | None = None
@@ -185,14 +243,32 @@ def read_board(args: argparse.Namespace
         if running:
             link.control(PAUSE | (ctl & RAM))
         mem: dict[int, int] = {}
-        for addr, n in ((FONT_BASE - 6, 7), (0xFFFF0000, COLS * ROWS),
-                        (FONT_RAM, 2 * FONT_WORDS)):
+
+        def get(addr: int, n: int) -> None:
             for i, word in enumerate(link.read(addr, n)):
-                mem[addr + i] = word
+                mem[(addr + i) & 0xFFFFFFFF] = word
+
+        get(SCR_REGS, 8)
+        mode, sprites = mode_of(mem[MODE])
+        get(SCREEN, COLS * ROWS if mode == MODE_TEXT else PIC_WORDS)
+        if mode == MODE_TEXT and mem[FONT_BASE] == FONT_RAM:
+            get(FONT_RAM, FONT_WORDS)
+        if mode == MODE_TEXT or args.debugger:
+            get(FONT_ROM, FONT_WORDS)
+        if mode == MODE_BITMAP:
+            get(PALETTE, PALETTE_WORDS)
+        if sprites:
+            # The palettes and bitmaps of the sprites shown alone
+            get(SPRITES, 2 * SPRITE_COUNT)
+            for n in range(SPRITE_COUNT):
+                ctl_n = mem[SPRITES + 2 * n + 1]
+                if ctl_n & SHOW:
+                    get(SPR_PAL + 16 * n, 16)
+                    if SPR_BMP + 128 * (ctl_n & 0x7F) not in mem:
+                        get(SPR_BMP + 128 * (ctl_n & 0x7F), 128)
         if args.debugger:
             regs = link.read(REGS, 16)
-            for i, word in enumerate(link.read(regs[15], 4)):
-                mem[(regs[15] + i) & 0xFFFFFFFF] = word
+            get(regs[15], 4)
             stop = (("HALTED", link.read_word(HALT_REASON))
                     if ctl & HALTED else ("PAUSED", 0))
         if running:
@@ -206,7 +282,7 @@ def read_board(args: argparse.Namespace
 
 def screen_rows(mem: dict[int, int]) -> list[list[int]]:
     """The 32 rows of the screen, each the 80 words of its characters."""
-    return [[mem[0xFFFF0000 + row * COLS + col] for col in range(COLS)]
+    return [[mem[SCREEN + row * COLS + col] for col in range(COLS)]
             for row in range(ROWS)]
 
 
@@ -216,7 +292,7 @@ def strip_rows(regs: list[int], stop: Stop | None,
     the state, the PC, the word there, the flags, the decode, and the keys."""
     if stop is None:
         sys.exit("screenshot.py: the program did not stop; give -n N")
-    rows = [[" "] * COLS for _ in range(4)]
+    rows = [[" "] * COLS for _ in range(STRIP_ROWS)]
 
     def put(row: int, col: int, text: str) -> None:
         for i, ch in enumerate(text):
@@ -246,42 +322,127 @@ def strip_rows(regs: list[int], stop: Stop | None,
 
 
 def color(c: int) -> bytes:
+    """The color of the 12 bits of c, each component n as the byte n * 0x11."""
     return bytes(((c >> s) & 15) * 0x11 for s in (8, 4, 0))
 
 
+def rgb24(w: int) -> bytes:
+    """The color of a word 0x00RRGGBB of a palette."""
+    return bytes(((w >> 16) & 255, (w >> 8) & 255, w & 255))
+
+
+Lines = list[bytearray]  # the rows of pixels, 3 bytes each
+
+
 def draw(rows: list[list[int]], cursor: tuple[int, int, int],
-         font: list[int], rom: list[int], strip: int) -> list[bytes]:
-    """Returns the rows of pixels, 3 bytes each, of the rows of words, with
-    the cursor (state, x, y) of the screen's registers drawn on. The
-    screen's rows are drawn in font, and the last strip rows, the
-    debugger's, in rom, with no cursor."""
+         font: list[int]) -> Lines:
+    """Returns the rows of pixels of the rows of words in font, with the
+    cursor (state, x, y) of the screen's registers drawn on."""
     state, cx, cy = cursor
-    lines: list[bytes] = []
+    lines: Lines = []
     for y in range(len(rows) * H):
         row, r = divmod(y, H)
         line = bytearray()
         for col in range(COLS):
             word   = rows[row][col]
             fg, bg = color(word >> 8), color(word >> 20)
-            over   = row >= len(rows) - strip
-            if (state & 0x40 and (col, row) == (cx, cy) and not over
+            if (state & 0x40 and (col, row) == (cx, cy)
                     and (not state & 0x10 or r >= H - 4)):
                 fg, bg = bg, fg
-            glyph = (rom if over else font)[(word & 0xFF) * H + r]
+            glyph = font[(word & 0xFF) * H + r]
             for x in range(W):
                 line += fg if glyph >> (W - 1 - x) & 1 else bg
-        lines.append(bytes(line))
+        lines.append(line)
     return lines
 
 
-def write_png(path: str, lines: list[bytes]) -> None:
+def draw_blocks(cols: int, pixel: list[bytes]) -> Lines:
+    """Returns the rows of pixels of a picture of cols columns, whose
+    pixels, by row, have the colors of pixel, each a square of the
+    picture's pixels."""
+    size = WIDTH // cols
+    lines: Lines = []
+    for y in range(len(pixel) // cols):
+        line = bytearray(b"".join(p * size for p in pixel[y * cols:(y + 1) * cols]))
+        lines += [bytearray(line) for _ in range(size)]
+    return lines
+
+
+def draw_chunky(mem: dict[int, int]) -> Lines:
+    """The chunky mode: each word a pixel in its background color."""
+    return draw_blocks(CHUNKY_COLS, [color(mem[SCREEN + i] >> 20)
+                                     for i in range(PIC_WORDS)])
+
+
+def draw_bitmap(mem: dict[int, int]) -> Lines:
+    """The bitmap mode: each byte of a word a pixel, the leftmost in bits
+    7-0, in the color of its entry of the palette."""
+    pal = [rgb24(mem[PALETTE + i]) for i in range(PALETTE_WORDS)]
+    return draw_blocks(BITMAP_COLS, [pal[mem[SCREEN + i] >> 8 * b & 255]
+                                     for i in range(PIC_WORDS)
+                                     for b in range(4)])
+
+
+def draw_sprites(lines: Lines, mem: dict[int, int]) -> None:
+    """Draws the sprites over lines, as niceemu's frame.zig does: sprite
+    127 first, so that a lower number is in front, each pixel 2x2 of the
+    picture at the signed x and y of its position, color 0 transparent."""
+    grid_rows, grid_cols = HEIGHT // SPRITE_BLOCK, WIDTH // SPRITE_BLOCK
+    for n in reversed(range(SPRITE_COUNT)):
+        ctl = mem[SPRITES + 2 * n + 1]
+        if not ctl & SHOW:
+            continue
+        pos = mem[SPRITES + 2 * n]
+        x0 = (pos & 0xFFFF) - ((pos & 0x8000) << 1)
+        y0 = (pos >> 16) - ((pos >> 16 & 0x8000) << 1)
+        bmp = SPR_BMP + 128 * (ctl & 0x7F)
+        pal = [rgb24(mem[SPR_PAL + 16 * n + i]) for i in range(16)]
+        for r in range(SPRITE_SIZE):
+            gy = y0 + r
+            if not 0 <= gy < grid_rows:
+                continue
+            for c in range(SPRITE_SIZE):
+                idx = mem[bmp + 4 * r + c // 8] >> (28 - 4 * (c % 8)) & 15
+                gx = x0 + c
+                if idx == 0 or not 0 <= gx < grid_cols:
+                    continue
+                x = 3 * SPRITE_BLOCK * gx
+                for y in range(SPRITE_BLOCK):
+                    lines[SPRITE_BLOCK * gy + y][x:x + 3 * SPRITE_BLOCK] = (
+                        pal[idx] * SPRITE_BLOCK)
+
+
+def picture(mem: dict[int, int], strip: list[list[int]] | None) -> Lines:
+    """The picture that the display shows of mem: the text, or the
+    pixels of the mode of the mode word, the sprites over them when it
+    shows them, and the rows of the debugger's strip over the screen's
+    last rows, in the character ROM."""
+    mode, sprites = mode_of(mem[MODE])
+    if mode == MODE_CHUNKY:
+        lines = draw_chunky(mem)
+    elif mode == MODE_BITMAP:
+        lines = draw_bitmap(mem)
+    else:
+        rom = font_at(mem, FONT_ROM)
+        font = font_at(mem, FONT_RAM) if mem[FONT_BASE] == FONT_RAM else rom
+        lines = draw(screen_rows(mem), (mem[SCR_REGS], mem[SCR_REGS + 1],
+                                        mem[SCR_REGS + 2]), font)
+    if sprites:
+        draw_sprites(lines, mem)
+    if strip is not None:
+        lines[HEIGHT - len(strip) * H:] = draw(strip, (0, 0, 0),
+                                               font_at(mem, FONT_ROM))
+    return lines
+
+
+def write_png(path: str, lines: Lines) -> None:
     def chunk(kind: bytes, data: bytes) -> bytes:
         return (struct.pack(">I", len(data)) + kind + data
                 + struct.pack(">I", zlib.crc32(kind + data)))
     raw = b"".join(b"\0" + line for line in lines)
     with open(path, "wb") as f:
         f.write(b"\x89PNG\r\n\x1a\n")
-        f.write(chunk(b"IHDR", struct.pack(">IIBBBBB", COLS * W, len(lines),
+        f.write(chunk(b"IHDR", struct.pack(">IIBBBBB", WIDTH, len(lines),
                                            8, 2, 0, 0, 0)))
         f.write(chunk(b"IDAT", zlib.compress(raw, 9)))
         f.write(chunk(b"IEND", b""))
@@ -309,34 +470,18 @@ def main() -> None:
         if args.file or args.input or args.max_steps:
             p.error("a board's screen takes no program, -i, or -n")
         mem, regs, stop = read_board(args)
-        rows = screen_rows(mem)
-        strip = 0
+    else:
+        if not args.file:
+            p.error("give a program, or a board's link")
+        if not os.path.exists(NICEEMU):
+            sys.exit(f"screenshot.py: {NICEEMU} is missing; run "
+                     "make -C nice_cpu/emulator build")
+        mem, regs, stop = run(args)
         if args.debugger:
-            strip = STRIP_ROWS
-            rows = rows[:ROWS - strip] + strip_rows(regs, stop, mem)
-        rom = font_at(mem, FONT_ROM)
-        font = font_at(mem, FONT_RAM) if mem[FONT_BASE] == FONT_RAM else rom
-        write_png(args.output, draw(rows, (mem[0xFFFFFF80], mem[0xFFFFFF81],
-                  mem[0xFFFFFF82]), font, rom, strip))
-        return
-    if not args.file:
-        p.error("give a program, or a board's link")
-    if not os.path.exists(NICEEMU):
-        sys.exit(f"screenshot.py: {NICEEMU} is missing; run "
-                 "make -C nice_cpu/emulator build")
-    mem, regs, stop = run(args)
-    rows = screen_rows(mem)
-    strip = 0
-    if args.debugger:
-        # The instruction at the PC and its constant words, in a second run
-        mem, regs, stop = run(args, [f"0x{regs[15]:X}:4"])
-        strip = STRIP_ROWS
-        rows = rows[:ROWS - strip] + strip_rows(regs, stop, mem)
-    cursor = (mem[0xFFFFFF80], mem[0xFFFFFF81], mem[0xFFFFFF82])
-    rom    = font_at(mem, FONT_ROM)
-    font   = font_at(mem, FONT_RAM) if mem[FONT_BASE] == FONT_RAM else rom
-    write_png(args.output, draw(rows, cursor, font, rom, strip))
-
+            # The instruction at the PC and its constant words, in a second run
+            mem, regs, stop = run(args, [f"0x{regs[15]:X}:4"])
+    strip = strip_rows(regs, stop, mem) if args.debugger else None
+    write_png(args.output, picture(mem, strip))
 
 if __name__ == "__main__":
     main()

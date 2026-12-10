@@ -94,6 +94,12 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   `--debugger` the on-board debugger's strip over it, from the
   registers at a pause. The README's two pictures are drawn so on the
   R6, with its own time.
+- `tools/screenshot.py` draws the chunky mode, the bitmap mode, and
+  the sprites, as the mode word at `0xFFFFFF87` shows them, in niceemu
+  and on a board, where it drew the text alone
+  ([#199](https://github.com/MJoergen/NiceMonMEGA65/issues/199)). Its
+  picture of a program in niceemu is the one that `niceemu --snap`
+  writes, which the new `make screenshottest` checks.
 - The on-board debugger's strip shows `RESET` where it showed `HELD`,
   while the processor is held in reset.
 - The README names the boards' MAC addresses after reset, and lists

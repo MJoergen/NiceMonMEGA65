@@ -17,7 +17,7 @@ EMU     = nice_cpu/emulator/zig-out/bin/niceemu
 ROOT    = .
 include rom.mk
 
-.PHONY: help test formal lint typecheck diagrams romsize examples demo rom r3 r6 nexys4ddr cor bump release load run mon sdcard sdnbd flash hwtest linktest sdtest ecma55 tftpd tftptest tcptest weathertest cosim cosimtest clean
+.PHONY: help test formal lint typecheck diagrams romsize examples demo rom r3 r6 nexys4ddr cor bump release load run mon sdcard sdnbd flash hwtest linktest sdtest ecma55 tftpd tftptest tcptest weathertest screenshottest cosim cosimtest clean
 
 # Every target but these needs the nice_cpu submodule
 ifeq ($(wildcard nice_cpu/hdl/src/nice_pkg.vhd),)
@@ -108,6 +108,9 @@ help:
 	@echo "                  and start it"
 	@echo "  make linktest   compare tools/nicemon.py run on niceemu --link with niceemu,"
 	@echo "                  and check mon's check of the memory, without a board"
+	@echo "  make screenshottest  check tools/screenshot.py against niceemu --snap, in"
+	@echo "                  every mode and with the sprites, and over niceemu --link,"
+	@echo "                  without a board"
 	@echo "  make sdtest     check tools/nicemon.py sd and tools/nicemon.py nbd on niceemu --link"
 	@echo "                  with images of a card, without a board"
 	@echo "  make ecma55     run the ECMA-55 conformance suite on BASIC in niceemu, and"
@@ -315,6 +318,11 @@ hwtest: examples $(EMU)
 # runs the benchmark only when make examples has built it.
 linktest: $(EMU)
 	$(PYTHON) tools/linktest.py
+
+# tools/screenshot.py against niceemu --snap, and over niceemu --link,
+# which needs no board (issue #199)
+screenshottest: $(EMU)
+	$(PYTHON) tools/screenshottest.py
 
 # nicemon.py sd and nbd on niceemu --link with images of a card, which needs no board
 sdtest: $(EMU) build/rom_test.bin
