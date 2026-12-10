@@ -341,6 +341,13 @@ to `ï`, and shows the font RAM. So while it runs, those letters show
 as pieces. The end of a game shows the character ROM again; after
 CTRL-C, `POKE 0xFFFFFF86, 0` does.
 
+`chess_pieces.py` draws the pieces from the font and writes them as the
+`DATA` lines at the end of `chess.bas`: `python3 chess_pieces.py
+--write`, in `examples_basic/`. Its header says how the lines hold the
+pieces. It needs Pillow and DejaVu Sans, on Debian and Ubuntu the
+packages `python3-pil` and `fonts-dejavu-core`, and `--check` tells
+whether `chess.bas` has the pieces that it draws.
+
 Line 50 chooses the board:
 
     50 GRAPHIC = 1: REM 0 PRINTS THE BOARD AS TEXT
