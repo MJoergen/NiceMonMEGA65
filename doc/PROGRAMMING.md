@@ -254,6 +254,13 @@ file from the SD card, `LOAD "NAME.BIN", "IP"` from the network, and
 both. From a PC, `tools/nicemon.py load --monitor` loads and runs it
 ([tools/README.md](../tools/README.md#running-a-program-under-the-monitor)).
 
+**Larger examples.** The programs that the README lists in
+[More programs](../README.md#more-programs) are in C, each in a
+repository of its own, with its build and its tests. Four are programs
+under the monitor. nice_mp3 is a BASIC program that loads its core,
+in C, above `HIMEM` and calls it with `USR`, as
+`examples_basic/mandelc.bas` does.
+
 **In the emulator.** `niceemu` has no ROM. There the monitor is a
 program at 0 like any other, and a program under it is joined after it,
 as a `.bin` file is address and word pairs:
