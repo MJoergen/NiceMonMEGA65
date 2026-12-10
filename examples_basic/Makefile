@@ -40,30 +40,53 @@
 # microsecond a step, presses a key once it has drawn, and compares what
 # it prints, its time, with test/mandelbrot.expected.
 #
-# make          builds build/sieve.bin
-# make test     runs sieve.bas, chess.bas, twinkle.bas, tunes.bas, and
-#               mandelbrot.bas in niceemu
+# mandelc.bas draws the same picture with its inner loop in C, a routine
+# that it loads above its HIMEM, as sieve.bas does, and calls with USR.
+# clang compiles mandelc.c to wasm, nicewasm translates that to NICE
+# assembly with --inline-fpu, which writes the FPU's accesses inline, and
+# niceasm assembles it behind mandelc_entry.nasm, whose jump at 0xB000 is
+# the address that USR calls, into MANDELC.BIN. The test runs it from a
+# card, as sieve.bas, and compares what it prints, its time, with
+# test/mandelc.expected.
+#
+# make          builds build/sieve.bin and build/mandelc.bin
+# make test     runs sieve.bas, chess.bas, twinkle.bas, tunes.bas,
+#               mandelbrot.bas, and mandelc.bas in niceemu
 # make clean    removes build/ and test/build/
 #
-# Needs Python 3. The test needs niceemu, built with make -C
+# Needs Python 3, and for mandelc.bin clang with the wasm32 target and
+# wasm-ld (the lld package). The test needs niceemu, built with make -C
 # ../nice_cpu/emulator build, mkfs.fat, and mtools.
 
 PYTHON ?= python3
+CLANG  ?= clang
 NICE_CPU = ../nice_cpu
 EMU      = $(NICE_CPU)/emulator/zig-out/bin/niceemu
 ROM_TEST = ../build/rom_test.bin
 BUILD    = build
 SIEVE    = $(BUILD)/sieve.bin
-# The assembler is a prerequisite, so a bump of the submodule rebuilds the file.
+MANDELC  = $(BUILD)/mandelc.bin
+# The tools are prerequisites, so a bump of the submodule rebuilds the files.
 NICEASM  = $(wildcard $(NICE_CPU)/assembler/*.py)
+NICEWASM = $(wildcard $(NICE_CPU)/translator/*.py)
 
-all: $(SIEVE)
+all: $(SIEVE) $(MANDELC)
 
 # sieve.bin, the routine that sieve.bas loads and calls
 $(SIEVE): sieve.nasm $(NICEASM) | $(BUILD)
 	$(PYTHON) $(NICE_CPU)/assembler/niceasm.py -o $@ sieve.nasm
 
-test: test/build/sieve.img $(ROM_TEST)
+# mandelc.bin, the routine in C that mandelc.bas loads and calls. The
+# function uses no memory of the module, so it reserves none.
+$(MANDELC): mandelc.c mandelc_entry.nasm $(NICEWASM) $(NICEASM) | $(BUILD)
+	$(CLANG) --target=wasm32 -O2 -ffreestanding -nostdlib -Wall -Wextra \
+	  -Wl,--no-entry -Wl,--export=mandel -o $(BUILD)/mandelc.wasm mandelc.c
+	$(PYTHON) $(NICE_CPU)/translator/nicewasm.py --inline-fpu --memory-bytes 0 \
+	  -o $(BUILD)/mandelc_wasm.nasm $(BUILD)/mandelc.wasm
+	cat mandelc_entry.nasm $(BUILD)/mandelc_wasm.nasm > $(BUILD)/mandelc.nasm
+	$(PYTHON) $(NICE_CPU)/assembler/niceasm.py -o $@ $(BUILD)/mandelc.nasm
+
+test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST)
 	printf 'RUN "SIEVE"\rHALT\r' > test/build/sieve.in
 	$(EMU) -s -n 100000000 --step-time --sd0 test/build/sieve.img -i test/build/sieve.in \
 	  $(ROM_TEST) | sed -e '/^Halted/,$$d' > test/build/sieve.out
@@ -96,6 +119,11 @@ test: test/build/sieve.img $(ROM_TEST)
 	  $(ROM_TEST) | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' > test/build/mandelbrot.out
 	@if cmp -s test/mandelbrot.expected test/build/mandelbrot.out; then echo "PASS mandelbrot"; \
 	else echo "FAIL mandelbrot"; diff test/mandelbrot.expected test/build/mandelbrot.out; exit 1; fi
+	printf 'RUN "MANDELC"\r \rHALT\r' > test/build/mandelc.in
+	$(EMU) -s -n 100000000 --step-time --sd0 test/build/mandelc.img -i test/build/mandelc.in \
+	  $(ROM_TEST) | sed -e '/^Halted/,$$d' > test/build/mandelc.out
+	@if cmp -s test/mandelc.expected test/build/mandelc.out; then echo "PASS mandelc"; \
+	else echo "FAIL mandelc"; diff test/mandelc.expected test/build/mandelc.out; exit 1; fi
 
 # The card of the test: FAT32 on the whole card, with both in NICE
 test/build/sieve.img: $(SIEVE) sieve.bas
@@ -106,6 +134,16 @@ test/build/sieve.img: $(SIEVE) sieve.bas
 	mmd -i $@ ::NICE
 	mcopy -i $@ $(SIEVE) ::NICE/SIEVE.BIN
 	mcopy -i $@ sieve.bas ::NICE/SIEVE.BAS
+
+# The card of mandelc.bas's test, as sieve.bas's
+test/build/mandelc.img: $(MANDELC) mandelc.bas
+	mkdir -p test/build
+	rm -f $@
+	truncate -s 40M $@
+	mkfs.fat -F 32 -i 4E494345 $@ > /dev/null
+	mmd -i $@ ::NICE
+	mcopy -i $@ $(MANDELC) ::NICE/MANDELC.BIN
+	mcopy -i $@ mandelc.bas ::NICE/MANDELC.BAS
 
 $(ROM_TEST): FORCE
 	$(MAKE) -C .. build/rom_test.bin

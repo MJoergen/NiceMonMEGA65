@@ -2,9 +2,10 @@
 
 Programs in BASIC, the BASIC of the board's ROM. A `.bas` file is the
 program's text, so it needs no build: BASIC reads it from the SD card
-or the network, or the PC types it. One example, `sieve.bas`, shows how
-to combine BASIC with a routine in NICE assembly, `sieve.nasm`, for the
-part where BASIC is slow. The examples in C are in
+or the network, or the PC types it. Two examples combine BASIC with a
+routine of machine code for the part where BASIC is slow: `sieve.bas`
+with one in NICE assembly, `sieve.nasm`, and `mandelc.bas` with one in
+C, `mandelc.c`. The examples in C are in
 [examples_c/](../examples_c/README.md), and those in NICE assembly
 alone in [examples_nasm/](../examples_nasm/README.md).
 
@@ -16,6 +17,7 @@ alone in [examples_nasm/](../examples_nasm/README.md).
 | `twinkle.bas` | Twinkle, Twinkle, Little Star on two voices, with `PLAY`, and its verse on the screen ([A tune in BASIC](#a-tune-in-basic), below). |
 | `tunes.bas` | Two tunes on two voices, The Wellerman and Ievan Polkka, with `PLAY` ([Two more tunes](#two-more-tunes), below). |
 | `mandelbrot.bas` | The Mandelbrot set in the chunky mode, 160×128 pixels, with `POKE` ([The Mandelbrot set](#the-mandelbrot-set), below). |
+| `mandelc.bas`, `mandelc.c` | The same picture, with its inner loop in C, a routine, `mandelc.bin`, built from `mandelc.c` through WebAssembly, that the program loads beside it and calls with `USR` ([BASIC with C](#basic-with-c), below). |
 
 ## The tools
 
@@ -23,8 +25,10 @@ A program needs nothing but a board with the core, as BASIC is in the
 ROM, and a text editor to change it. `sieve.bas` needs `sieve.bin` too,
 which nice_cpu's assembler, `nice_cpu/assembler/niceasm.py`, assembles
 from `sieve.nasm`. It needs Python 3 and the nice_cpu submodule,
-checked out with `git submodule update --init`. The other tools of the
-PC are optional:
+checked out with `git submodule update --init`. `mandelc.bas` needs
+`mandelc.bin`, built from `mandelc.c` with clang, its wasm32 target,
+and `wasm-ld`, in Debian and Ubuntu the packages `clang` and `lld`.
+The other tools of the PC are optional:
 
 - `tools/nicemon.py`, with Python 3, types a program into the board
   over the debug link, and writes the files of the SD card
@@ -42,14 +46,16 @@ PC are optional:
 
     make -C examples_basic
 
-assembles `sieve.bin` in `examples_basic/build/`, the one file here
-that needs a build. By hand, `niceasm` assembles it alone, as it has
-its own `.ORG` and joins nothing:
+assembles `sieve.bin` and builds `mandelc.bin` in
+`examples_basic/build/`, the two files here that need a build. By
+hand, `niceasm` assembles `sieve.bin` alone, as it has its own `.ORG`
+and joins nothing:
 
     python3 nice_cpu/assembler/niceasm.py -o sieve.bin examples_basic/sieve.nasm
 
-`make examples` at the top builds it too, with the examples of
-`examples_c/` and `examples_nasm/`, and gathers it with the `.bas`
+`mandelc.bin` takes three steps, which [BASIC with C](#basic-with-c)
+below shows. `make examples` at the top builds both too, with the examples of
+`examples_c/` and `examples_nasm/`, and gathers them with the `.bas`
 files and the others' `.bin` files in `build/examples/`, the folder
 that `make tftpd` serves and the release zips.
 `make -C examples_basic clean` removes the build.
@@ -101,7 +107,8 @@ ends with `HALT`, which stops the emulator when the program ends, and
     make -C examples_basic test
 
 runs `sieve.bas`, with `sieve.bin` on a card, `chess.bas`,
-`twinkle.bas`, `tunes.bas`, and `mandelbrot.bas` in `niceemu`, and compares what each
+`twinkle.bas`, `tunes.bas`, `mandelbrot.bas`, and `mandelc.bas`, with
+`mandelc.bin` on a card, in `niceemu`, and compares what each
 prints with its file in `test/`. It needs mtools and `mkfs.fat` for the
 card. `make weathertest` at the top runs it, and `weather.bas` against
 a server of the test
@@ -473,8 +480,83 @@ color whose red is 8 or more.
 The picture takes about 300 seconds in `niceemu`'s test, which counts a
 microsecond for each instruction. A board runs BASIC about 35 times as
 fast as that, as `sieve.bas` shows, so the picture takes about 9
-seconds on the MEGA65.
+seconds on the MEGA65. Nearly all of it is the inner loop, lines 250
+to 290, which `mandelc.bas` below does in C.
 
 `make -C examples_basic test` runs it in `niceemu`, presses a key when
 the picture is done, and compares what it prints, the time, with
 `test/mandelbrot.expected`.
+
+## BASIC with C
+
+`mandelc.bas` draws the picture of `mandelbrot.bas`, with its inner
+loop, the iterations of one pixel, in a routine of C, `mandelc.bin`,
+built from `mandelc.c`. The rest is BASIC as before: the colors, the
+loops over the pixels, and the `POKE` of each. It takes 37 seconds in
+`niceemu`'s test, 8 times as fast as `mandelbrot.bas`:
+
+| | Whole picture | Iterations | The rest of BASIC's work |
+|---|---:|---:|---:|
+| `mandelbrot.bas` | 299 s | about 280 s | about 19 s |
+| `mandelc.bas` | 37 s | about 18 s | about 19 s |
+
+The C runs the loop about 15 times as fast as BASIC, so BASIC's own
+work of each pixel, about 0.9 ms, is now half of the time. A routine
+written by hand in NICE assembly runs the loop about twice as fast as
+the C, as it keeps the point on the FPU's stack throughout, where the
+translated code pushes the operands of each operation and pops its
+result; the picture then takes about 28 seconds.
+
+### Running it
+
+1. Copy `mandelc.bas` and `mandelc.bin` to the folder `NICE` of the SD
+   card. The examples' zip of each release has both, and
+   `make -C examples_basic` builds `mandelc.bin` in
+   `examples_basic/build/`. Over the link:
+
+       tools/nicemon.py sd --eth 192.168.1.65 put examples_basic/mandelc.bas MANDELC.BAS
+       tools/nicemon.py sd --eth 192.168.1.65 put examples_basic/build/mandelc.bin MANDELC.BIN
+
+2. On the board, at BASIC's `READY.`, type `RUN "MANDELC"`, and a key
+   when the picture is done.
+
+### How it works
+
+`mandelc.c` is one function, `int mandel(int crfix, int cifix, int
+maxit)`, which iterates z = z² + c from z = 0 and returns the number
+of iterations after which |z|² > 4, or 0 when z stays within for
+`maxit` of them. `USR` passes whole words only, so line 250 passes the
+point c scaled by 2^28, and the function scales it back to doubles.
+Lines 25 and 250 are the `HIMEM`, the `LOAD`, and the `USR` of
+`sieve.bas` ([How it works](#how-it-works), above).
+
+The Makefile builds `mandelc.bin` in three steps:
+
+    clang --target=wasm32 -O2 -ffreestanding -nostdlib \
+      -Wl,--no-entry -Wl,--export=mandel -o mandelc.wasm examples_basic/mandelc.c
+    python3 nice_cpu/translator/nicewasm.py --inline-fpu --memory-bytes 0 \
+      -o mandelc_wasm.nasm mandelc.wasm
+    cat examples_basic/mandelc_entry.nasm mandelc_wasm.nasm > mandelc.nasm
+    python3 nice_cpu/assembler/niceasm.py -o mandelc.bin mandelc.nasm
+
+clang compiles the C to WebAssembly, and nice_cpu's translator,
+`nicewasm`, translates that to NICE assembly
+([translator/README.md](https://github.com/MJoergen/nice_cpu/blob/main/translator/README.md)).
+`--inline-fpu` makes each operation on doubles a few accesses of the
+FPU, with no call of the float library, so the routine joins nothing of
+nice_cpu's runtime. `--memory-bytes 0` reserves no memory of the
+module, which the function does not use. The translated function,
+`_mandel`, is a C function of nice_cpu's
+[runtime/ABI.md](https://github.com/MJoergen/nice_cpu/blob/main/runtime/ABI.md):
+it takes R1 to R3, returns R1, and keeps R7 to R13, as `USR` asks.
+
+The translated code is a program's module, as `nicewasm`'s
+`--library` takes no floats, but it gets none of a program's start-up
+code: BASIC is the program, and nothing of the module needs to start.
+`mandelc_entry.nasm` comes first instead. Its `.ORG 0xB000` and
+`JMP _mandel` are the address that `USR` calls, and it names the FPU's
+registers and the trap vector, which the translated code refers to.
+
+`make -C examples_basic test` runs the program in `niceemu` with a card
+that holds both files, presses a key when the picture is done, and
+compares what it prints, the time, with `test/mandelc.expected`.

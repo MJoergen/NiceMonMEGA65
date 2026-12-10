@@ -212,7 +212,8 @@ diagrams: $(addsuffix .png,$(DIAGRAMS))
 # The examples, each folder with a Makefile of its own, and their files
 # gathered in build/examples, which make tftpd serves and the release
 # zips: the .bin files of each, and the .bas files of examples_basic,
-# which need no build, beside sieve.bin, the routine of sieve.bas.
+# which need no build, beside sieve.bin and mandelc.bin, the routines
+# of sieve.bas and mandelc.bas.
 examples:
 	$(MAKE) -C examples_c
 	$(MAKE) -C examples_nasm
