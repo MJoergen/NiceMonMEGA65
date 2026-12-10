@@ -18,6 +18,7 @@ alone in [examples_nasm/](../examples_nasm/README.md).
 | `tunes.bas` | Two tunes on two voices, The Wellerman and Ievan Polkka, with `PLAY` ([Two more tunes](#two-more-tunes), below). |
 | `mandelbrot.bas` | The Mandelbrot set in the chunky mode, 160×128 pixels, with `POKE` ([The Mandelbrot set](#the-mandelbrot-set), below). |
 | `mandelc.bas`, `mandelc.c` | The same picture, with its inner loop in C, a routine, `mandelc.bin`, built from `mandelc.c` through WebAssembly, that the program loads beside it and calls with `USR` ([BASIC with C](#basic-with-c), below). |
+| `tennis.bas` | A tennis game against the computer, with sprites, the keys held down, and sound ([Tennis in BASIC](#tennis-in-basic), below). |
 
 ## The tools
 
@@ -107,9 +108,10 @@ ends with `HALT`, which stops the emulator when the program ends, and
     make -C examples_basic test
 
 runs `sieve.bas`, with `sieve.bin` on a card, `chess.bas`,
-`twinkle.bas`, `tunes.bas`, `mandelbrot.bas`, and `mandelc.bas`, with
-`mandelc.bin` on a card, in `niceemu`, and compares what each
-prints with its file in `test/`. It needs mtools and `mkfs.fat` for the
+`twinkle.bas`, `tunes.bas`, `mandelbrot.bas`, `mandelc.bas`, with
+`mandelc.bin` on a card, and `tennis.bas` in `niceemu`, and compares
+what each prints, or for `tennis.bas` the screen, with its file in
+`test/`. It needs mtools and `mkfs.fat` for the
 card. `make weathertest` at the top runs it, and `weather.bas` against
 a server of the test
 ([CONTRIBUTING.md](../CONTRIBUTING.md#the-examples)).
@@ -572,3 +574,87 @@ registers and the trap vector, which the translated code refers to.
 `make -C examples_basic test` runs the program in `niceemu` with a card
 that holds both files, presses a key when the picture is done, and
 compares what it prints, the time, with `test/mandelc.expected`.
+
+## Tennis in BASIC
+
+`tennis.bas` is a tennis game against the computer. Two players, each a
+semicircle on the ground, hit a ball over a net. You move the one on
+the left, and the computer the one on the right. The ball falls under
+gravity and bounces off the players, the walls, the ceiling, and the
+net. When it touches the ground on your side, the computer gets a
+point, and on its side, you do. The first to 7 points wins. It follows
+[`tennis.c`](https://github.com/sy2002/QNICE-FPGA/blob/dev_V2.0/c/test_programs/tennis.c)
+of QNICE-FPGA.
+
+The game needs the sprites of the MEGA65. The Nexys4DDR has none, and
+there the game prints `THIS NEEDS NICEMONMEGA65 V3.2 WITH SPRITES.`
+and ends.
+
+### Running it
+
+Copy it to the card and type `RUN "TENNIS"`, or load it from the PC, as
+`twinkle.bas` above. Turn off the on-board debugger's strip while you
+play, as it covers the bottom of the court. The keys:
+
+| Key | What it does |
+|---|---|
+| ← or A, held | Move left |
+| → or D, held | Move right |
+| P | Pause, and again to go on |
+| M | Turn the music off or on |
+| N | Start a new game |
+| Q | Quit: hide the sprites, stop the sound, clear the screen, and end |
+| F | Show in row 31 the time of the last frame's work and the frames missed, or the keys again |
+
+The ball bounces off your semicircle in a direction that depends on
+where it hits you and on how you move. Moving towards the ball sends it
+away faster. A player cannot jump.
+
+### How it works
+
+**The screen.** Row 0 has the scores and a message, rows 1 and 30 are
+the ceiling and the ground, columns 0 and 79 the walls, and the net is
+in columns 39 and 40 of rows 24 to 29. They are drawn once with `CHAR`,
+from the block `CHR$(0x88)`. The ball and the two players are sprites
+0, 1, and 2, whose bitmaps the program computes at its start, a row at
+a time with `SPRDEF`. The game computes in the sprites' coordinates,
+640×512, in which a character is 8 wide and 16 high.
+
+**The frames.** The handler of `ON FRAME GOSUB`, line 9000, runs at
+the start of each of the 60 frames a second. It moves the three
+sprites with `MOVSPR` and counts the frame in `HTICK`. The main loop,
+from line 550, waits until `HTICK` changes, then reads the keys with
+`KEY(N)`, which tells whether a key is held down, moves the computer's
+player, and simulates one frame. It writes the new positions into the
+set of `SX()` and `SY()` that the handler does not show, then switches
+`SB` to it in one statement. So the handler never moves a sprite to a
+position half written.
+
+**The physics.** BASIC's numbers are doubles, so the positions and the
+speeds are fractions of a pixel. Each frame is simulated in 10 steps,
+so that the fastest ball, 16 pixels a frame, moves at most 1.6 pixels
+a step and never passes through the net. Every bounce is elastic: the
+ball is put back to touch what it hit, and its speed relative to that
+is reflected about the normal, which `HYPOT` gives. The net's top
+corners are points, off which the ball bounces as off a circle. After
+each bounce the ball turns by a random angle of up to 2°, and after a
+player's hit it speeds up by up to 3%, so no two rallies are alike.
+
+**The computer** moves at the same speed as you, 4 pixels a frame. It
+aims a little to the right of the ball, so that it hits the ball back
+to the left, over the net, and waits in the middle of its half while
+the ball is on yours.
+
+**The sound** is the synthesizer's. The music is two voices of `PLAY`,
+whose next phrase the game queues when `RPLAY(1)` says that fewer than
+6 notes are left. The effects are `SOUND` on the channels that the
+music leaves free: a blip when a player hits the ball, a click off a
+wall or the net, three notes for a point, and a tune at the game's end.
+
+On the MEGA65 R6, the work of a frame takes 2.5 ms on average and
+under 6 ms at most, well within the 16.7 ms of a frame.
+
+`make -C examples_basic test` types the program into BASIC in `niceemu`
+with `--step-time` and holds LEFT for a few frames with `--keys
+test/tennis.keys`. The computer wins the game 7-1, and the test
+compares the screen at the end with `test/tennis.expected`.

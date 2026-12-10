@@ -1,0 +1,5 @@
+# The keys of tennis.bas's test, for niceemu --keys: LEFT held for 10
+# frames as the first ball falls. It changes the game, which ends
+# CPU WINS 7-1, where it ends 7-0 with no key.
+2000 LEFT down
+2010 LEFT up

@@ -49,9 +49,16 @@
 # card, as sieve.bas, and compares what it prints, its time, with
 # test/mandelc.expected.
 #
+# tennis.bas is a tennis game with sprites, against the computer. The
+# test types it into BASIC in niceemu, with --step-time, so that the
+# frames come at the same steps each time, and --keys
+# test/tennis.keys, which holds LEFT for a few frames. The computer
+# plays a whole game against the player, and the screen at the step
+# limit, the game's end, is compared with test/tennis.expected.
+#
 # make          builds build/sieve.bin and build/mandelc.bin
 # make test     runs sieve.bas, chess.bas, twinkle.bas, tunes.bas,
-#               mandelbrot.bas, and mandelc.bas in niceemu
+#               mandelbrot.bas, mandelc.bas, and tennis.bas in niceemu
 # make clean    removes build/ and test/build/
 #
 # Needs Python 3, and for mandelc.bin clang with the wasm32 target and
@@ -124,6 +131,11 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST)
 	  $(ROM_TEST) | sed -e '/^Halted/,$$d' > test/build/mandelc.out
 	@if cmp -s test/mandelc.expected test/build/mandelc.out; then echo "PASS mandelc"; \
 	else echo "FAIL mandelc"; diff test/mandelc.expected test/build/mandelc.out; exit 1; fi
+	{ cat tennis.bas; printf 'RUN\n'; } | tr '\n' '\r' > test/build/tennis.in
+	$(EMU) -s -n 300000000 --step-time --keys test/tennis.keys -i test/build/tennis.in \
+	  $(ROM_TEST) | sed -n -e '/^Screen:/,$$p' > test/build/tennis.out
+	@if cmp -s test/tennis.expected test/build/tennis.out; then echo "PASS tennis"; \
+	else echo "FAIL tennis"; diff test/tennis.expected test/build/tennis.out; exit 1; fi
 
 # The card of the test: FAT32 on the whole card, with both in NICE
 test/build/sieve.img: $(SIEVE) sieve.bas

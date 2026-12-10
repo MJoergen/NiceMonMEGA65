@@ -108,6 +108,13 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - The README names the boards' MAC addresses after reset, and lists
   F8 among the debugger's keys. Its setup of the tools moved to
   tools/README.md.
+- `examples_basic/mandelbrot.bas` draws the Mandelbrot set in the
+  chunky mode with `POKE`, in 8.1 s on the R6, and
+  `examples_basic/mandelc.bas` the same picture in 1.3 s, with its inner
+  loop in C, `mandelc.bin`, built from `mandelc.c` through WebAssembly,
+  which it calls with `USR`.
+- `examples_basic/tennis.bas` is a tennis game against the computer,
+  with sprites, `KEY(N)`, and sound, which was nice_tennis.
 - BASIC's `RND` has 53 random bits, every bit of a double, where it
   had 32: its generator is a xorshift of 64 bits, and its numbers are
   each multiple of 2^-53 from 0 to below 1. So `RND` gives other
