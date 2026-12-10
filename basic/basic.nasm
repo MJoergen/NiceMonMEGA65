@@ -255,6 +255,7 @@ main_line
         ?C      JMP     enter_line      ; a number: a line to store
                 CALL    tokenize
                 CLR     @V_ETOK
+                CALL    typed_gone      ; the frames of the typed lines it took the place of
                 MOVE    R8, V_TOK
                 TST     @R8
         ?Z      JMP     main_line       ; blanks only

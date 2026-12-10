@@ -1109,8 +1109,8 @@ rn_nums
                 JMP     main
 
 ; rn_new: for RENUMBER from R10 by R11, R4 the new number of the line
-; R3, from its place, or R3 when there is no such line, which is kept.
-; Uses R1.
+; R3, from its place, and Z; or R3 when there is no such line, which is
+; kept, and not Z. Uses R1.
 rn_new
                 MOVE    R1, PROGRAM
                 MOVE    R4, R10
@@ -1124,6 +1124,7 @@ rn_new
                 JMP     :-
 :
                 MOVE    R4, R3
+                CMP     R0, 1           ; not Z
                 RET
 
 ; AUTO [N] [, S]: main_line types the number of each line, N first, then

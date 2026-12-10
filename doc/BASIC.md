@@ -1309,6 +1309,20 @@ Stage 3 settled these (decided on 2026-12-08):
   `NEXT` goes on with them, while `CONT` stays `Can't continue`. An
   error typed in direct mode keeps them too. `RUN`, `CLR`, `NEW`, and
   an edit drop them, as before.
+- **A frame of a typed line goes on there only while its tokens are
+  still in `V_TOK`.** Such a frame, of a `GOSUB`, a `FOR`, a `PROC`, or
+  a `DO`, has the address of a token in `V_TOK` and the line 0, and
+  the next typed line is tokenized over it. `main_line` calls
+  `typed_gone` (`basic_prog.nasm`) after the tokenizer, with the
+  line's last word: each frame of a typed line whose token is at or
+  before that word goes on at `T_NONE`, a line with no tokens, so its
+  `RETURN`, `NEXT`, `ENDPROC`, or `LOOP` ends at `READY.`, and never
+  runs the new line's tokens. A frame whose token is after that word
+  stays, as the old tokens from there on are as they were, so
+  `GOSUB 100: PRINT 1` still prints after a `STOP` in line 100 and
+  `CONT`. A `DO` frame forgets the token after a typed `LOOP` that
+  went, so `EXIT` finds the program's `LOOP` again. `err` calls it
+  with the end of `V_TOK` for a line that the tokenizer did not end.
 - **`WHERE` shows a row for each frame, the last first**: `GOSUB from
   30`, `ON FRAME from 30` for the handler, `PROC from 10`, and `FN
   from 50`, with the line of the call, and `FOR I in 20` and `DO in
@@ -1333,9 +1347,11 @@ Stage 4 settled these (decided on 2026-12-08):
   one at a line that has one already is no change.
 - **`BREAK N` of a line that is not there is `Undefined line`.** A line
   deleted later keeps its breakpoint, which then never stops, until
-  `BREAK OFF` or `NEW`.
+  `BREAK OFF`, `NEW`, or `RENUMBER`.
 - **`RENUMBER` changes the breakpoints with their lines**, as it
-  changes the numbers after `GOTO`.
+  changes the numbers after `GOTO`. The breakpoint of a line that is
+  not there goes, as another line may get its number, and would then
+  stop.
 - **`BREAK` alone lists the numbers on a row**, in the order they were
   set. `NEW` and `LOAD` of a program, through `new_prog`, clear them,
   and `RUN` keeps them.

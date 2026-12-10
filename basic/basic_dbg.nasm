@@ -486,14 +486,20 @@ brk_find
                 RET
 
 ; brk_renum: for RENUMBER, each breakpoint's line its new number, with
-; rn_new (basic_edit.nasm), before the lines get theirs. Uses R1-R6.
+; rn_new (basic_edit.nasm), before the lines get theirs. The breakpoint
+; of a line that is not there goes, as another line may get its number.
+; Uses R1-R6.
 brk_renum
-                MOVE    R5, V_BRK
+                MOVE    R5, V_BRK       ; the next breakpoint,
+                MOVE    R2, V_BRK       ; and where it is kept
                 MOVE    R6, @V_NBRK
 :
                 SUB[M]  R6, R6, 1
-        ?N      RET
-                MOVE    R3, @R5
+        ?N      JMP     :+
+                MOVE    R3, @R5++
                 CALL    rn_new
-                MOVE    @R5++, R4
+        ?Z      MOVE    @R2++, R4
                 JMP     :-
+:
+                SUB     @V_NBRK, R2, V_BRK
+                JMP     dbg_set         ; which returns to the caller

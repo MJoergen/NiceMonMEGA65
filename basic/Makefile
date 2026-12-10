@@ -548,7 +548,9 @@ MACH_TAIL = \003CONT\rNEW\r10 A = TI: SLEEP 0.25: B = TI: PRINT B - A >= 250000,
 # variable, and STEP in a program; TRACE with STEP, whose [N] comes as
 # the line's first statement runs; the mark of the statement that runs
 # next, read with PEEK on the screen, reversed in LIST's colors, and
-# with LISTO 1 in the user's; a PROC, which STEP goes into, a FN over
+# with LISTO 1 in the user's, and at the screen's last row, up to the
+# line's end and over a wrap, where the cells after it are not
+# reversed; a PROC, which STEP goes into, a FN over
 # lines, which it passes over, and a TRAP's handler, which it goes
 # into, traced and stepped; and STOP in a FN over lines, which shows no
 # line, as CONT cannot go on. VARS (stage 2): with no variables, in a
@@ -558,10 +560,16 @@ MACH_TAIL = \003CONT\rNEW\r10 A = TI: SLEEP 0.25: B = TI: PRINT B - A >= 250000,
 # WHERE (stage 3): with no frames, in a program and in a FN over lines,
 # after an error there, with the PROC's variables, RETURN and CONT after
 # it, after a typed error, with a typed FOR, WHERE 1, after CLR and an
-# edit, in a TRAP's handler, and in ON FRAME's handler. BREAK (stage 4):
+# edit, in a TRAP's handler, and in ON FRAME's handler. The frames of a
+# typed line: RETURN and NEXT after a typed line that took its place, or
+# that the tokenizer did not end, which end at READY., RETURN after a
+# short one, which goes on in it, and a typed PROC and a typed LOOP of
+# the program's DO, whose EXIT finds the program's LOOP, and whose
+# ENDPROC ends at READY. BREAK (stage 4):
 # set, again, listed, and removed, Undefined line, a 9th, CONT and STEP
 # from its stop, in a PROC and in a FN over lines, with TRACE, after
-# RENUMBER and an edit, with no number, in a program, and after NEW.
+# RENUMBER and an edit, with no number, in a program, after NEW, and of
+# a deleted line, which RENUMBER removes.
 # Then DBG_TAIL: a loop that the break key of
 # DBG_TAIL breaks, STEP after it, and a program whose ON FRAME handler
 # runs between its steps unseen, short, as the keys typed after a
@@ -575,7 +583,9 @@ DBG_TAIL = NEW\r5 I = 0: J = 0\r10 I = I + 1: J = J + 1: GOTO 10\rRUN\r\003STEP\
 # each form of the range; with no match; and its Syntax errors, and
 # CHANGE's. The reversed matches, read with PEEK on the screen, in
 # LIST's colors, over a colon, and with LISTO 1 in the user's, and LIST
-# after it plain. CHANGE answered Y, N, another key, and *; a line that
+# after it plain, and a match at a line's end in the screen's last row,
+# with the row after it not reversed. CHANGE answered Y, N, another key,
+# and *; a line that
 # changes into another keyword, a hex constant, an error at its entry,
 # which ends CHANGE with the lines before it changed, and a line emptied,
 # which is deleted. FIND in a program, which goes on, and CHANGE there,
@@ -746,9 +756,10 @@ DUMP_expr    = -d 0x8000:16 -d 0xFFFFED51:1
 DUMP_load    = -d 0xFFFFF000:4 -d 0xFFFFF005:6 -d 0xFFFFE800:5
 DUMP_load_emu = -d 0xFFFFE816:1 -d 0xFFFEFFFF:1
 DUMP_load_64k = -d 0xFFFFE816:1
-# The steps that a test may take, and the data test, which is longer
+# The steps that a test may take, and the data and dbg tests, which are
+# longer
 MAX_STEPS = 10000000
-MAX_STEPS_DATA = 20000000
+MAX_STEPS_LONG = 20000000
 # The header of the tests' image, as basic_rom.py check shows it, but for
 # its length, which changes with the code
 HEADER_TEST = version 9.9.0+0, layout 4, 44 entries, [0-9]* words, RAM 4096 words, flags 1
@@ -850,7 +861,8 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	    basic) prog=; dump='$(DUMP_basic)';; \
 	    expr) prog=; dump='$(DUMP_expr)';; \
 	    funcs|prog|keys|edit|long|move|lines|arr|struct|proc|trap|int|kw|spr|char|find|listo) prog=; dump=;; \
-	    str|mach|frame|dbg) prog=; dump=; opts=--step-time;; \
+	    str|mach|frame) prog=; dump=; opts=--step-time;; \
+	    dbg) prog=; dump=; opts=--step-time; steps=$(MAX_STEPS_LONG);; \
 	    sample) prog=; dump=; opts="--step-time --pcm-wav $(BUILD)/$$t.wav";; \
 	    wav) prog=; dump=; base0=$(MON)/build/fat/super.img; opts="--step-time --pcm-wav $(BUILD)/$$t.wav";; \
 	    snd|inst|play|loop) prog=; dump=; opts="--step-time --wav $(BUILD)/$$t.wav";; \
@@ -863,7 +875,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	    load_64k) prog=$(BUILD)/ram64k.bin; dump='$(DUMP_load_64k)';; \
 	    time) prog=; dump=; base0=$(MON)/build/fat/super.img; opts=--step-time;; \
 	    files) prog=; dump=; base0=$(MON)/build/fat/super.img; opts=--step-time;; \
-	    data) prog=; dump=; base0=$(MON)/build/fat/super.img; steps=$(MAX_STEPS_DATA);; \
+	    data) prog=; dump=; base0=$(MON)/build/fat/super.img; steps=$(MAX_STEPS_LONG);; \
 	  esac; \
 	  card() { if [ -n "$$base0" ]; then \
 	    cp --sparse=always $$base0 $(BUILD)/$${t}0.img; sd="--sd0 $(BUILD)/$${t}0.img"; fi; \

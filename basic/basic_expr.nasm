@@ -1450,12 +1450,18 @@ err_nonum
 err_char
                 MOVE    R1, S_CHAR
 err
-                TST     @V_ETOK         ; in the line typed: where, for ed_redo
-        ?!Z     MOVE    @V_EPOS, R5
-                CLR     @V_ETOK
                 MOVE    @FPU_CMD, FPU_CLEAR
                 CLR     @V_SSP
                 MOVE    SP, STACK
+                TST     @V_ETOK         ; in the line typed: where, for ed_redo,
+        ?Z      JMP     :+
+                MOVE    @V_EPOS, R5
+                CLR     @V_ETOK
+                MOVE    R7, R1
+                MOVE    R8, V_TOK+TOK_MAX  ; and the typed lines before it gone, as
+                CALL    typed_gone      ; the tokenizer wrote over their tokens
+                MOVE    R1, R7
+:
                 MOVE[M] R8, @V_REDO
         ?!Z     JMP     in_redo         ; in INPUT's line
                 CMP     R1, S_SYNTAX

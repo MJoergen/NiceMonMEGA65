@@ -275,6 +275,12 @@ passes over any frame. The kinds are these:
 | `L`, `LOCAL` and the parameters | 1 + 3 for each | For each variable its offset, with bit 31 for a string's, and its 2 words |
 | `N`, `FN` over lines | 8 + 2 for each number | The old `V_SBASE`, `V_CUR`, and `V_SSB`, the function's kind, the count of the numbers that pended on the FPU's stack, the old `V_STMT` and `V_SFP`, and the numbers, the top last |
 
+A frame that a typed line made has the line 0, and its token is in
+`V_TOK`. When a later typed line is tokenized over that token,
+`typed_gone` sets it to `T_NONE`, a line with no tokens, so that the
+frame goes on at `READY.`, and for a `DO` frame it clears the token
+after a typed `LOOP`.
+
 The headers of `basic_prog.nasm` and `basic_struct.nasm` say more of
 them.
 

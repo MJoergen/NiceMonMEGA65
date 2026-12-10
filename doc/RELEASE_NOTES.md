@@ -65,6 +65,11 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   `NEW`, or edit. So a typed `RETURN` or `NEXT` goes on with them, as
   after `STOP`, where it was `RETURN without GOSUB` or `NEXT without
   FOR` before.
+- A `RETURN`, a `NEXT`, an `ENDPROC`, or a `LOOP` that goes back to a
+  typed line, as after `GOSUB 100: PRINT 1`, ends at `READY.` when a
+  line typed since took that line's place, where it ran what was
+  there. After a short line, such as `CONT`, it still goes on in the
+  line.
 - BASIC's `STOP` and CTRL-C print the line where the program stopped
   after `Break in 20`, as `LIST` shows it.
 

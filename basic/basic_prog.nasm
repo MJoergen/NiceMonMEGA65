@@ -331,6 +331,49 @@ frame_new
                 MOVE    @V_FP, R1
                 RET
 
+; typed_gone: for a typed line, whose tokens are now in V_TOK up to the
+; word R8. A frame that a line typed before it made has the line 0 and
+; a token of V_TOK, where its RETURN, NEXT, ENDPROC, or LOOP goes on.
+; When this line wrote over that token, the frame goes on at T_NONE, a
+; line with no tokens, which ends at READY., and never at this line's
+; tokens. A token after R8 stays, as the old line's tokens from there
+; on are as they were. A DO frame forgets the token after a typed LOOP
+; that this line wrote over, so that EXIT finds the LOOP again.
+; main_line calls it for the line that it runs, and err, with R8 the
+; end of V_TOK, for a line that the tokenizer did not end. An edit
+; drops the frames (drop_run). Uses R1-R5.
+typed_gone
+                CALL    himem
+                MOVE    R1, @V_FP
+tg_frame
+                CMP     R1, R2
+        ?!C     RET
+                MOVE    R3, @R1
+                SHR     R4, R3, 24      ; the frame's letter
+                CMP     R4, 0x4C        ; L and N have no token
+        ?!Z     CMP     R4, 0x4E
+        ?Z      JMP     tg_next
+                ADD     R5, R1, 1       ; the word of the token, and its line's after it
+                CMP     R4, 0x46        ; F
+        ?Z      ADD     R5, R1, 6
+                TST     @1[R5]
+        ?!Z     JMP     :+              ; a line of the program
+                CMP     R8, @R5
+        ?!C     MOVE    @R5, T_NONE
+:
+                CMP     R4, 0x44        ; D: the token after its LOOP
+        ?!Z     JMP     tg_next
+                TST     @4[R1]
+        ?!Z     JMP     tg_next
+                CMP     R8, @3[R1]
+        ?!C     CLR     @3[R1]
+tg_next
+                SHR     R3, R3, 16
+                AND     R3, R3, 0xFF
+                ADD     R1, R1, R3
+                JMP     tg_frame
+T_NONE          .DAT    0               ; a line with no tokens
+
 ; find_for: R1 the FOR frame of the variable of offset R1, or of any
 ; variable for R1 = -1, among those after the last GOSUB frame, and not
 ; Z; or Z when there is none. Uses R2-R4.
@@ -1013,8 +1056,18 @@ list_one
                 CALL    list_mark       ; the statement at a stop (basic_dbg.nasm)
                 CALL    list_tok
                 JMP     :-
+; A line with a mark, the debugger's or FIND's: a scroll in the mark's
+; reversed colors fills the new row with them. So after a mark up to the
+; line's end, the CR LF comes in the color itself, and after a wrap in
+; the mark, the rest of the row is blank in that color.
 :
-                JMP     list_eol        ; which returns to the caller
+                TST     @V_MARK
+        ?Z      TST     @V_FPOS
+        ?Z      JMP     list_eol        ; no mark
+                CLR     @V_LMARK
+                MOVE    R1, @V_LREQ     ; the color asked for last, not reversed
+                CALL    hue
+                CALL    ed_fresh        ; basic_edit.nasm
 
 ; list_eol: CR LF, or LF alone in a file of SAVE. Uses R1-R4.
 list_eol

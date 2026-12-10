@@ -35,6 +35,8 @@ S = 0xFFFF0000: PRINT HEX$(PEEK(S + 18)); " "; HEX$(PEEK(S + 19)); " "; HEX$(PEE
 CLS: LIST 20
 S = 0xFFFF0000: PRINT HEX$(PEEK(S + 18)); " "; HEX$(PEEK(S + 19)); " "; HEX$(PEEK(S + 24)); " "; HEX$(PEEK(S + 25)); " "; HEX$(PEEK(S + 26))
 LISTO 3
+CLS: CURSOR 0, 31: FIND /NEXT/, 20
+S = 0xFFFF0000 + 28 * 80: PRINT HEX$(PEEK(S + 31)); " "; HEX$(PEEK(S + 86))
 CHANGE /I/ TO /J/, 20
 y
 LIST 20

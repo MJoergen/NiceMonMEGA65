@@ -661,5 +661,5 @@ under 6 ms at most, well within the 16.7 ms of a frame.
 
 `make -C examples_basic test` types the program into BASIC in `niceemu`
 with `--step-time` and holds LEFT for a few frames with `--keys
-test/tennis.keys`. The computer wins the game 7-1, and the test
+test/tennis.keys`. The computer wins the game 7-0, and the test
 compares the screen at the end with `test/tennis.expected`.
