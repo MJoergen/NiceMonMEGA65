@@ -56,15 +56,17 @@ program typed and RUN:
     30 NEXT I
     40 PRINT (TI - START) / 1000000; " SECONDS"
 
-On the R6, with its true time, the program in loop.bas, it is drawn
-after the loop's 3 seconds with:
+On the R6, with its true time, and those four lines saved in a file
+loop.bas, which is not in the repository, it is drawn after the loop's
+3 seconds with:
 
     tools/nicemon.py load --eth 192.168.1.67 --bas loop.bas
     tools/screenshot.py --eth 192.168.1.67 -o doc/images/basic.png
 
-and in niceemu, where TI counts the steps, with:
+and in niceemu, where TI counts the steps, with the release's tag for
+TAG:
 
-    make rom VERSION=V3.2
+    make rom VERSION=TAG
     printf '%s\\r' '10 START = TI' '20 FOR I = 1 TO 1000000' \\
         '30 NEXT I' '40 PRINT (TI - START) / 1000000; " SECONDS"' RUN > in.txt
     tools/screenshot.py -i in.txt -n 110000000 -o doc/images/basic.png \\
@@ -229,18 +231,21 @@ def read_board(args: argparse.Namespace
     """Reads the words that picture() draws from a board over the link:
     the screen's registers, then the screen, and the fonts, the palette,
     or the sprites that they show. A running processor is paused for the
-    reads, and goes on after them. With args.debugger, it also returns
+    reads, and goes on after them, also when they fail or CTRL-C ends
+    them. With args.debugger, it also returns
     R0-R15, the words at the PC in mem, and the stop: ("PAUSED", 0) for a
     running or paused processor, or ("HALTED", reason)."""
     link = open_link(args)
     regs: list[int] = []
     stop: Stop | None = None
+    ctl = 0
+    paused_here = False
     try:
         ctl = link.read_word(CONTROL)
         if args.debugger and ctl & HOLD:
             fail("the processor is held, so it has no registers to show")
-        running = not ctl & (HOLD | HALTED | PAUSE)
-        if running:
+        if not ctl & (HOLD | HALTED | PAUSE):
+            paused_here = True
             link.control(PAUSE | (ctl & RAM))
         mem: dict[int, int] = {}
 
@@ -271,12 +276,21 @@ def read_board(args: argparse.Namespace
             get(regs[15], 4)
             stop = (("HALTED", link.read_word(HALT_REASON))
                     if ctl & HALTED else ("PAUSED", 0))
-        if running:
+        if paused_here:
             link.control(ctl & RAM)
+            paused_here = False
     except LinkError as e:
         fail(str(e))
     finally:
-        link.close()
+        # After an error of the link or CTRL-C, the processor goes on too,
+        # when the link still takes the write
+        try:
+            if paused_here:
+                link.control(ctl & RAM)
+        except (LinkError, OSError):
+            pass
+        finally:
+            link.close()
     return mem, regs, stop
 
 
