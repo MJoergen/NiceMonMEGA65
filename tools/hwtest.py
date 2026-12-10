@@ -54,6 +54,13 @@ The serial port:
     stays with the device until the cable is plugged in again, so the
     tools that the script runs have it too.
 
+    After the checks on the link, it sets the UART to 2000000 baud, the
+    fastest rate of FFFFFF9F, for the rest of the run: the programs that
+    nicemon.py runs over the UART load in a ninth of the time. The
+    cleanup at the end sets the host's rate again, --baud, so that the
+    board ends as it began. With --baud 2000000 already, or where the
+    host has no constant for the rate, the run stays at --baud.
+
 Checks, in this order:
     - the link's b notice, and the ROM when the bitstream has one, with
       the console's bytes up to BASIC's first READY., which may come after
@@ -391,6 +398,8 @@ results: list[bool] = []
 skipped: list[str] = []
 # What the run did not test, and why, which the summary names too
 uncovered: list[str] = []
+# The UART's rate now, which line_fast changes and cleanup sets back
+line_baud: list[int] = []
 # The console's bytes after the configuration, up to BASIC's first
 # READY., with the line of the BASIC that the monitor loaded from a card,
 # if any (test_boot), and that file's bytes, which test_sd reads from
@@ -416,15 +425,24 @@ def cleanup(port: str, baud: int) -> None:
     """Starts the core from the ROM, shown again, so that the board ends
     with BASIC at READY., on the screen and on the serial port,
     as the reset button leaves it. The link holds the core first, which
-    it does whether a program runs or not, and disables the breakpoints
+    it does whether a program runs or not, sets the UART back to the
+    host's rate when line_fast changed it, and disables the breakpoints
     and the watchpoints, as a check that stopped early may have left one
     enabled. A bitstream without a ROM reads its ROM bit as 1 still, and
     its core stays held, as at power-up. Nothing here may fail the
     script."""
     try:
-        link = Link(Serial(port, baud))
+        now = line_baud[0] if line_baud else baud
+        uart = Serial(port, now)
+        link = Link(uart)
         try:
             link.control(HOLD)
+            # Back to the host's rate, which the link reaches only held
+            if now != baud:
+                link.write(BAUD, [baud])
+                time.sleep(0.005)
+                uart.set_baud(baud)
+                line_baud[:] = [baud]
             link.write(BRK_EN, [0])
             link.write(WCH_EN, [0])
             if not link.read_word(CONTROL) & RAM:
@@ -754,6 +772,30 @@ def test_ram_size(link: Link, board: str) -> None:
         check(f"readback {addr:08X}", got == value,
               f"got {got:08X}, want {value:08X}")
     check("the words cleared again", wr(link, top, 0) and wr(link, half, 0))
+
+
+# The rate of the UART for the run after the checks on the link
+FAST_BAUD = 2000000
+
+
+def line_fast(link: Link, serial: Serial, baud: int) -> int:
+    """Sets the UART to FAST_BAUD, the board's and the host's, and
+    returns the rate it then runs at: baud where the host has no
+    constant for FAST_BAUD. It holds the core, as the link reaches
+    FFFFFF9F only then, and the tests after it load programs of their
+    own. The write's k comes at the old rate, and the board takes the
+    new one after 1 ms with nothing sent."""
+    if baud == FAST_BAUD or not hasattr(termios, f"B{FAST_BAUD}"):
+        return baud
+    link.control(HOLD)
+    require(f"the UART to {FAST_BAUD} baud for the rest of the run",
+            wr(link, BAUD, FAST_BAUD))
+    time.sleep(0.005)
+    serial.set_baud(FAST_BAUD)
+    line_baud[:] = [FAST_BAUD]
+    require(f"the link at {FAST_BAUD} baud",
+            rd(link, BAUD) == FAST_BAUD)
+    return FAST_BAUD
 
 
 def test_baud(link: Link, serial: Serial, baud: int) -> None:
@@ -3894,6 +3936,7 @@ def main() -> None:
                     program(args.bit, cable)
                     wait_port(args.port)
             uart = Serial(args.port, args.baud)
+            line_baud[:] = [args.baud]
             low_latency(uart.fd)
             link = Link(uart)
             opened = True
@@ -3943,9 +3986,10 @@ def main() -> None:
                 test_basic_loop(link)
                 test_basic_append(link, fat)
                 test_basic_move(link)
+                baud = line_fast(link, uart, args.baud)
             finally:
                 link.close()
-            serial = ["--port", args.port, "--baud", str(args.baud)]
+            serial = ["--port", args.port, "--baud", str(baud)]
             test_run(serial, comparisons(tmp))
             test_monitor(serial, tmp, in_rom=True, long=True)
             test_bas(serial, tmp, in_rom=True)
@@ -3956,7 +4000,7 @@ def main() -> None:
             if not args.eth:
                 uncovered.append("the Ethernet station, without --eth")
             else:
-                test_eth(args.port, args.baud, args.eth, comparisons(tmp),
+                test_eth(args.port, baud, args.eth, comparisons(tmp),
                          rom_test(), assemble(f"{REPO}/sim/udp.nasm", tmp),
                          tmp)
         except LinkError as e:
