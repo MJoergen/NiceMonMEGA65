@@ -35,9 +35,14 @@
 # TEMPO 12, 65 of the one and 48 of the other, and the time to type the
 # program.
 #
+# mandelbrot.bas draws the Mandelbrot set in the chunky mode. The test
+# types it into BASIC in niceemu, with --step-time, so that TI counts a
+# microsecond a step, presses a key once it has drawn, and compares what
+# it prints, its time, with test/mandelbrot.expected.
+#
 # make          builds build/sieve.bin
-# make test     runs sieve.bas, chess.bas, twinkle.bas, and tunes.bas in
-#               niceemu
+# make test     runs sieve.bas, chess.bas, twinkle.bas, tunes.bas, and
+#               mandelbrot.bas in niceemu
 # make clean    removes build/ and test/build/
 #
 # Needs Python 3. The test needs niceemu, built with make -C
@@ -86,6 +91,11 @@ test: test/build/sieve.img $(ROM_TEST)
 	    sys.exit(not 46 <= w.getnframes() / w.getframerate() <= 50)' test/build/tunes.wav; \
 	then echo "PASS tunes"; \
 	else echo "FAIL tunes"; diff test/tunes.expected test/build/tunes.out; exit 1; fi
+	{ cat mandelbrot.bas; printf 'RUN\n \nHALT\n'; } | tr '\n' '\r' > test/build/mandelbrot.in
+	$(EMU) -s -n 400000000 --step-time -i test/build/mandelbrot.in \
+	  $(ROM_TEST) | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' > test/build/mandelbrot.out
+	@if cmp -s test/mandelbrot.expected test/build/mandelbrot.out; then echo "PASS mandelbrot"; \
+	else echo "FAIL mandelbrot"; diff test/mandelbrot.expected test/build/mandelbrot.out; exit 1; fi
 
 # The card of the test: FAT32 on the whole card, with both in NICE
 test/build/sieve.img: $(SIEVE) sieve.bas

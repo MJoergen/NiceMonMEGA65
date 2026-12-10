@@ -15,6 +15,7 @@ alone in [examples_nasm/](../examples_nasm/README.md).
 | `chess.bas` | A chess program in BASIC alone, which plays a legal game against a player or against itself ([Chess in BASIC](#chess-in-basic), below). |
 | `twinkle.bas` | Twinkle, Twinkle, Little Star on two voices, with `PLAY`, and its verse on the screen ([A tune in BASIC](#a-tune-in-basic), below). |
 | `tunes.bas` | Two tunes on two voices, The Wellerman and Ievan Polkka, with `PLAY` ([Two more tunes](#two-more-tunes), below). |
+| `mandelbrot.bas` | The Mandelbrot set in the chunky mode, 160×128 pixels, with `POKE` ([The Mandelbrot set](#the-mandelbrot-set), below). |
 
 ## The tools
 
@@ -100,7 +101,7 @@ ends with `HALT`, which stops the emulator when the program ends, and
     make -C examples_basic test
 
 runs `sieve.bas`, with `sieve.bin` on a card, `chess.bas`,
-`twinkle.bas`, and `tunes.bas` in `niceemu`, and compares what each
+`twinkle.bas`, `tunes.bas`, and `mandelbrot.bas` in `niceemu`, and compares what each
 prints with its file in `test/`. It needs mtools and `mkfs.fat` for the
 card. `make weathertest` at the top runs it, and `weather.bas` against
 a server of the test
@@ -445,3 +446,35 @@ the piano, four bars a line. A dotted eighth is `.A` after an `I`.
 `make -C examples_basic test` plays it in `niceemu` as `twinkle.bas`,
 compares what it prints with `test/tunes.expected`, and checks that
 the sound lasts 46 to 50 seconds, with the time to type the program.
+
+## The Mandelbrot set
+
+`mandelbrot.bas` draws the Mandelbrot set in the chunky mode of the
+MEGA65, 160×128 pixels, from -2.25 to 0.75 on the real axis and from
+-1.2 to 1.2 on the imaginary one. Each pixel takes up to 32 iterations.
+The set is black, and the points outside it have a color for the number
+of iterations that they took to escape, from dark blue through cyan and
+yellow to red. When the picture is done, a key brings back the text,
+and the program prints how long it took. Copy it to the card and type
+`RUN "MANDELBROT"`, or load it from the PC, as `twinkle.bas` above. The
+Nexys4DDR has no chunky mode, and there the program says so and ends.
+
+It writes the pixels with `POKE`, as BASIC has no statement for them
+([SYSTEM.md](../doc/SYSTEM.md#the-chunky-mode)). Line 180 writes 1 to
+the mode word at `0xFFFFFF87`, and line 190 reads it back, as 0 means
+that the board has no chunky mode. The pixel in column `X` and row `Y`
+is the word at `0xFFFF0000 + 160 * Y + X`, and its color is bits 31..20
+of the word, red, green, and blue, 4 bits each. Lines 80 to 160 make
+the colors once, in the array `C%`, so the loop of the pixels only
+looks them up. A word with bit 31 set is negative, as a `%` variable
+and `POKE` take a signed word, so line 140 takes 2^32 away from a
+color whose red is 8 or more.
+
+The picture takes about 300 seconds in `niceemu`'s test, which counts a
+microsecond for each instruction. A board runs BASIC about 35 times as
+fast as that, as `sieve.bas` shows, so the picture takes about 9
+seconds on the MEGA65.
+
+`make -C examples_basic test` runs it in `niceemu`, presses a key when
+the picture is done, and compares what it prints, the time, with
+`test/mandelbrot.expected`.
