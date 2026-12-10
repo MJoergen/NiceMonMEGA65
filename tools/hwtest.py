@@ -46,6 +46,14 @@ Programming:
     the JTAG cable is found through /sys; with --no-program the script
     runs wherever load.py does.
 
+The serial port:
+    On Linux it sets the port's low latency mode, which turns the latency
+    timer of the board's FTDI chip from 16 ms to 1 ms. Each request of the
+    link waits for its answer, so this halves the whole run: the SD card's
+    sectors alone take 32 round trips each (nice_cpu#243). The setting
+    stays with the device until the cable is plugged in again, so the
+    tools that the script runs have it too.
+
 Checks, in this order:
     - the link's b notice, and the ROM when the bitstream has one, with
       the console's bytes up to BASIC's first READY., which may come after
@@ -277,7 +285,9 @@ Notes:
 """
 
 import argparse
+import array
 import calendar
+import fcntl
 import glob
 import math
 import os
@@ -287,6 +297,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import termios
 import threading
 import time
 from typing import Callable, NamedTuple, Optional, TypeVar
@@ -494,6 +505,29 @@ def assemble_labels(src: str, out_dir: str) -> tuple[str, dict[str, int]]:
         return base + ".bin", {
             name: int(addr, 16)
             for addr, name in (line.split() for line in f if line.strip())}
+
+
+# The flag of struct serial_struct that makes ftdi_sio set its latency
+# timer to 1 ms, and the index of the flags among the struct's ints
+ASYNC_LOW_LATENCY = 1 << 13
+SERIAL_FLAGS = 4
+
+
+def low_latency(fd: int) -> None:
+    """Sets the serial port's low latency mode, where the system has the
+    ioctls and the driver takes it, and does nothing elsewhere. It needs
+    no root, as ASYNC_LOW_LATENCY is one of the flags a user may set."""
+    get = getattr(termios, "TIOCGSERIAL", None)
+    put = getattr(termios, "TIOCSSERIAL", None)
+    if get is None or put is None:
+        return
+    try:
+        info = array.array("i", [0] * 32)   # larger than serial_struct
+        fcntl.ioctl(fd, get, info, True)
+        info[SERIAL_FLAGS] |= ASYNC_LOW_LATENCY
+        fcntl.ioctl(fd, put, info)
+    except OSError:
+        pass
 
 
 def program(bit: str, cable: list[str]) -> None:
@@ -3860,6 +3894,7 @@ def main() -> None:
                     program(args.bit, cable)
                     wait_port(args.port)
             uart = Serial(args.port, args.baud)
+            low_latency(uart.fd)
             link = Link(uart)
             opened = True
             try:
