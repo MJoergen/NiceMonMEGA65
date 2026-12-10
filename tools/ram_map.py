@@ -14,6 +14,9 @@ The checks:
 
 - Each .EQU of SOURCES whose value is an address of the RAM has a row,
   with its address and its file, and each row's word is one of those.
+  A value with a name that is no .EQU of these files, a label or a name
+  of another file, is passed over, and named after PASS. Any other
+  value that the tool cannot evaluate fails, as do FROM and TO.
 - The rows go up in the order of their addresses. Those whose text
   starts with "In `" or "Over `" share the words of another, and lie in
   the RAM; the others, - among them, follow one another with no gap and
@@ -50,17 +53,24 @@ def equs(path: str) -> dict[str, str]:
     return found
 
 
+class UnknownName(ValueError):
+    """A value with a name that is no .EQU of the files."""
+
+
 def value(text: str, names: dict[str, str], depth: int = 0) -> int:
     """The number of a value of an .EQU: numbers, names, and operators.
 
-    Raises ValueError for one that it cannot evaluate."""
+    Raises UnknownName for a value with a name that is no .EQU, and
+    ValueError for any other that it cannot evaluate."""
     if depth > 20:
         raise ValueError(text)
 
     def ev(node: ast.expr) -> int:
         if isinstance(node, ast.Constant) and isinstance(node.value, int):
             return node.value
-        if isinstance(node, ast.Name) and node.id in names:
+        if isinstance(node, ast.Name):
+            if node.id not in names:
+                raise UnknownName(text)
             return value(names[node.id], names, depth + 1)
         if isinstance(node, ast.BinOp) and type(node.op) in OPS:
             return OPS[type(node.op)](ev(node.left), ev(node.right))
@@ -86,17 +96,28 @@ def main() -> None:
         for name, text in equs(path).items():
             names[name] = text
             where[name] = file
-    ram, top = value(low, names), value(high, names)
+    title = heading.lstrip("# ")
+    try:
+        ram, top = value(low, names), value(high, names)
+    except ValueError as bad:
+        sys.exit(f"FAIL {title}: FROM or TO has a value that is not "
+                 f"evaluated, {bad}")
+    errors: list[str] = []
     addr: dict[str, int] = {}
+    unknown: list[str] = []
     for name in where:
         try:
             v = value(name, names)
+        except UnknownName:
+            unknown.append(name)
+            continue
         except ValueError:
+            errors.append(f"{name} ({where[name]}): its value, "
+                          f"{names[name]}, is not evaluated")
             continue
         if ram <= v < top:
             addr[name] = v
 
-    errors: list[str] = []
     with open(doc) as f:
         lines = f.read().splitlines()
     rows: list[tuple[int, int, str, str, str]] = []
@@ -147,12 +168,13 @@ def main() -> None:
     for word in sorted(set(addr) - seen, key=lambda w: addr[w]):
         errors.append(f"0x{addr[word]:08X} {word} ({where[word]}): no row")
 
-    what = heading.lstrip("# ")
     for e in errors:
-        print(f"FAIL {what}: {e}")
+        print(f"FAIL {title}: {e}")
     if errors:
         sys.exit(1)
-    print(f"PASS {what}, {len(seen)} words")
+    over = (f"; passed over, with names of other files: {', '.join(unknown)}"
+            if unknown else "")
+    print(f"PASS {title}, {len(seen)} words{over}")
 
 
 if __name__ == "__main__":
