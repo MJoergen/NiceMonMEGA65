@@ -560,7 +560,7 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - The examples have a BASIC program that calls a routine of machine
   code: `sieve.bas` loads `sieve.bin` above a lower `HIMEM`, calls it
   with `SYS`, and prints how long the sieve took in each
-  ([examples/README.md](../examples/README.md#basic-with-machine-code)).
+  ([examples_basic/README.md](../examples_basic/README.md#basic-with-machine-code)).
   Both files are in the examples' zip.
 - The Nexys4DDR's USB keyboard shows CAPS LOCK and Num Lock on its
   LEDs, set by the board with no program
@@ -1321,8 +1321,8 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   digits ([#128](https://github.com/MJoergen/NiceMonMEGA65/issues/128)).
   Copy it into the folder `NICE` of an SD card, with a file
   `WEATHER.CFG` that names the place, and type `load weather.bin` and
-  then `r`. [examples/README.md](../examples/README.md) has the
-  settings. Its source, `examples/weather.c`, is an example of the
+  then `r`. [examples_c/README.md](../examples_c/README.md#the-settings-file)
+  has the settings. Its source, `examples/weather.c`, is an example of the
   network's entries from C, and `mon_words`, a new stub of
   `monitor/mon_c.nasm`, gives the file entries the address of a C
   array.
