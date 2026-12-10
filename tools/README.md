@@ -800,11 +800,11 @@ not echo what you type, so the number shows only after you press Enter:
 
     Count the primes up to (0 to stop): 1000
     Primes up to 1000: 168
-    24280 instructions in 45285 cycles
+    24288 instructions in 43723 cycles
 
 The third line comes from the performance counters, and the numbers are
-from the board with the pipelined core, where the 45285 cycles at 100 MHz
-take about 0.45 ms.
+from the board with the pipelined core, where the 43723 cycles at 100 MHz
+take about 0.44 ms.
 
 ## nicemon.py sd
 

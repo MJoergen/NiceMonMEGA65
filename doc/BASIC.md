@@ -2041,51 +2041,51 @@ each program after a `NEW`, with a line 0 that keeps the cycle counter,
 `PEEK(0xFFFFFF40)`, and a line before its `END`, or after its last, that
 prints the cycles since, as the counter goes on while BASIC waits for a
 key. Less those of an empty program, over 100 MHz, they are the
-seconds. Stage 3, in `niceemu` and on the R6 (measured 2026-11-18):
+seconds. In `niceemu` and on the R6, with BASIC of V3.3 on nice_cpu
+V3.3 (measured 2026-12-10):
 
 | Program | Steps | Seconds on the R6 |
 |---|---:|---:|
-| Rugg/Feldman 1, an empty `FOR` loop of 1000 | 95930 | 0.0033 |
-| 2, `K = K + 1` and `IF` | 281497 | 0.0081 |
-| 3, and `A = K / K * K + K - K` | 583437 | 0.0160 |
-| 4, `A = K / 2 * 3 + 4 - 5` | 555437 | 0.0154 |
-| 5, and a `GOSUB` | 722293 | 0.0194 |
-| 6, and a `FOR` loop of 5 | 1396266 | 0.0390 |
-| 7, and an array's element in it | 2242057 | 0.0642 |
-| The sieve of 8191, 1899 primes | 13682849 | 0.3828 |
+| Rugg/Feldman 1, an empty `FOR` loop of 1000 | 102065 | 0.0036 |
+| 2, `K = K + 1` and `IF` | 282590 | 0.0083 |
+| 3, and `A = K / K * K + K - K` | 579450 | 0.0161 |
+| 4, `A = K / 2 * 3 + 4 - 5` | 551450 | 0.0154 |
+| 5, and a `GOSUB` | 731150 | 0.0196 |
+| 6, and a `FOR` loop of 5 | 1428403 | 0.0399 |
+| 7, and an array's element in it | 2272536 | 0.0647 |
+| 8, the loop of 2 with `K^2`, `LOG(K)`, and `SIN(K)` | 742117 | 0.0308 |
+| The sieve of 8191, 1899 primes | 13836175 | 0.3870 |
+| 5000 strings, `bench/str.bas` | 4331289 | 0.1185 |
 
 So a statement takes about 100 to 300 steps: `FOR` and `NEXT` about
-95, `K = K + 1` with its `IF` about 280, and the array's element about
-170. On the R6 a step takes about 2.8 to 3.4 cycles, so a statement
-takes 3 to 10 microseconds, and the sieve 0.38 seconds.
+100, `K = K + 1` with its `IF` about 280, and the array's element about
+170. On the R6 a step takes about 2.7 to 3.5 cycles, so a statement
+takes 3 to 10 microseconds, and the sieve 0.39 seconds.
 
-Stage 6 adds Rugg/Feldman 8, `bench/bm8.bas`, the loop of 2 with
-`K^2`, `LOG(K)`, and `SIN(K)`: 719321 steps in `niceemu` (measured
-2026-11-20), about 145 more for each of the three statements than
-for `K = K + 1`. A function is one step in `niceemu`, but up to some
-3000 cycles of the FPU on the board (nice_cpu's DEVICES.md §11.5), so
-its seconds on the R6 count more than its steps say: 0.0392 on the
-R6 (measured 2026-11-20), twice those of Rugg/Feldman 5 of about as
-many steps, so the three functions take some 650 cycles each.
+Rugg/Feldman 8, `bench/bm8.bas`, came with stage 6. Its three
+statements with a function take about 150 steps more each than
+`K = K + 1`. A function is one step in `niceemu`, but up to some
+3700 cycles of the FPU on the board (nice_cpu's DEVICES.md §11.5), so
+its seconds on the R6 count more than its steps say: 1.6 times those
+of Rugg/Feldman 5 of about as many steps, so the three functions take
+some 370 cycles each.
 
-Stage 5 adds `bench/str.bas`, 5000 assignments of `STR$(I)` and 26
-letters to the elements of an array of 100 strings, 32 words a
-block, which fill the heap of about 90K words until the sweep runs: 4446696 steps in `niceemu`,
-about 890 for each, and 0.1248 seconds on the R6 (both measured
-2026-11-20). It leaves the others as
-they were, but for some 90 steps of each program's `PRINT "S"` and
-`PRINT "E"`, as a string now goes through the stack of strings, and
-`tok_skip` takes its words by a table, so a skip is two steps shorter:
-the sieve is 13818577 steps, Rugg/Feldman 7 2270159, and 8 719407.
+`bench/str.bas` came with stage 5: 5000 assignments of `STR$(I)` and
+26 letters to the elements of an array of 100 strings, 32 words a
+block, which fill the heap of about 90K words until the sweep runs,
+about 870 steps for each. Stage 5 also cost the others some 90 steps
+for each program's `PRINT "S"` and `PRINT "E"`, as a string now goes
+through the stack of strings, and saved two steps in each skip, as
+`tok_skip` takes its words by a table.
 
 The names with `%`
 ([#161](https://github.com/MJoergen/NiceMonMEGA65/issues/161)) cost
 the other programs 1 to 3 percent of their steps (measured
 2026-11-21): a test in each `NEXT`, two steps in each store, and
 three in each read of an array's element, for the bits of a `%`. The
-sieve is 14323734 steps, and 14468294 with `FLAGS%`, 1 percent more
-for the check of each store, in half the room, 8194 words for its
-array where `FLAGS` takes 16386.
+sieve with `FLAGS%` is 13957545 steps, 1 percent more than with
+`FLAGS`, for the check of each store, in half the room, 8194 words for
+its array where `FLAGS` takes 16386.
 
 ## Stages
 

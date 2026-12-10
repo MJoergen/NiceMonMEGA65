@@ -151,8 +151,8 @@ run both faster, the MEGA65 at 100 MHz and the Nexys4DDR at 90 MHz:
 
 | | BASIC | Machine code | Machine code is |
 |---|---:|---:|---:|
-| MEGA65 R6, V3.2 | 391 ms | 4 ms | 78 times as fast |
-| Nexys4DDR, V3.2 | 435 ms | 5 ms | 80 times as fast |
+| MEGA65 R6, V3.3 | 387 ms | 4 ms | 96 times as fast |
+| Nexys4DDR, V3.3 | 431 ms | 4 ms | 96 times as fast |
 | `niceemu`, a microsecond an instruction | 13539 ms | 154 ms | 87 times as fast |
 
 The routine's time is whole milliseconds, so its ratio on a board is

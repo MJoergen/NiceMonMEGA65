@@ -1451,25 +1451,23 @@ runs it:
 
     tools/nicemon.py run --eth 192.168.1.65 examples_c/build/bench.bin
 
-The instructions are the same as on the emulator, and the same at nice_cpu
-V1.0 and V1.1. The cycles were measured on the R6 with the pipelined core
-at nice_cpu V1.0, and `make hwtest` prints them for the core it tests.
-They are beside those of
-nice_cpu's own testbench for the core that predicts backward jumps
-(`bench/README.md`):
+The instructions are the same as on the emulator. The cycles were
+measured on the R6 with the pipelined core at nice_cpu V3.3, and `make
+hwtest` prints them for the core it tests. They are beside those of
+nice_cpu's own testbench for the pipelined core (`bench/README.md`):
 
 | Phase | Instructions | Cycles on the board | In nice_cpu's testbench |
 |---|---|---|---|
-| `rng64` | 51746 | 82571 | 82571 |
-| `crc32` | 63514 | 80765 | 80765 |
-| `bst` | 297825 | 402384 | 403408 |
-| `heapsort` | 298396 | 378658 | 378658 |
-| `vm` | 840049 | 1248168 | 1248168 |
-| `strings` | 101281 | 163585 | 163585 |
-| total | 1652811 | 2356131 | 2357155 |
+| `rng64` | 51745 | 78473 | 78473 |
+| `crc32` | 63513 | 80760 | 80760 |
+| `bst` | 297821 | 399301 | 400325 |
+| `heapsort` | 299418 | 371155 | 371155 |
+| `vm` | 840047 | 1224162 | 1224162 |
+| `strings` | 101282 | 160510 | 160510 |
+| total | 1653826 | 2314361 | 2315385 |
 
 The board takes the same cycles, or 1024 fewer in `bst`, and at 100 MHz
-the benchmark runs for about 24 ms.
+the benchmark runs for about 23 ms.
 
 `bench.bin` is built without the byte windows, so that it compares with
 nice_cpu's testbench, and `examples_c/build/bench_win.bin` is the same
