@@ -586,6 +586,11 @@ point, and on its side, you do. The first to 7 points wins. It follows
 [`tennis.c`](https://github.com/sy2002/QNICE-FPGA/blob/dev_V2.0/c/test_programs/tennis.c)
 of QNICE-FPGA.
 
+![The screen of tennis.bas in the middle of a rally](images/tennis.png)
+
+The picture is the screen in the middle of a rally, in `niceemu`. The
+two semicircles and the ball are sprites, and everything else is text.
+
 The game needs the sprites of the MEGA65. The Nexys4DDR has none, and
 there the game prints `THIS NEEDS NICEMONMEGA65 V3.2 WITH SPRITES.`
 and ends.
