@@ -314,7 +314,7 @@ flip-flops:
 
 The pipelined columns are the builds of 2026-11-26, with nice_cpu V3.0
 and `FLOW=timing`, which have no interrupts and no timer; the
-multi-cycle columns are older and have no FPU. The FPU takes 5 DSPs,
+multi-cycle columns are older and have no FPU. The FPU takes 8 DSPs,
 and its functions' constants and microcode take block RAM on the MEGA65
 and LUTs on the Nexys4DDR (see [Block RAM](#block-ram)). The
 watchpoints take about 900 to 1000 LUTs of the core. The R3's pipelined build of the same day takes 33393 LUTs

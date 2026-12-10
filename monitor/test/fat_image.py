@@ -546,8 +546,11 @@ def extra(d: str, tmp: str) -> None:
         v.put(at_, fmt, val)
         if name == "i_wrap":
             v.set(129023, 0x0FFFFFFF)   # the last cluster in use, though in no file
+    # i_top.img: the first 8 free clusters, after HELLO.BIN, whose size
+    # follows the runtime's, with their top 4 bits set
     v = Vol(copy(super_img, at("i_top.img")), write=True)
-    for c in range(32, 40):
+    start = next(c for c in range(2, v.top) if v.get(c) == 0)
+    for c in range(start, start + 8):
         v.set(c, 0x10000000)
     # fatfull: the folder NICE of 65536 entries, all used but the last, in
     # the clusters 3 and 1000 to 5094

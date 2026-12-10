@@ -1232,7 +1232,7 @@ BASIC has those, and `File open`, 2, and `File not open`, 3, as BASIC
 ### The debugger
 
 Proposed in #200, in four stages, of which stage 1, `TRACE`, `STEP`,
-and the line at a stop, is written in V3.2.1, in
+and the line at a stop, is written in V3.3, in
 `basic/basic_dbg.nasm`, in 220 words, of which 152 are the file's and
 the rest the keyword's and the help's text, and the hooks in the other
 files (measured 2026-12-08), where the issue guessed 150. Stage 2,
@@ -1373,7 +1373,7 @@ as `TRACE` comes before the keywords after `APPEND` in the search.
 ### Find and change
 
 `FIND` and `CHANGE`, #162, as BASIC 65 has them, which stage 7 left
-for later, are written in V3.2.1, in `basic/basic_edit.nasm`, in 402
+for later, are written in V3.3, in `basic/basic_edit.nasm`, in 402
 words, of which 337 are the file's, and the rest the keywords' and the
 help's text, and the hooks in the other files (measured 2026-12-09).
 `FIND /TEXT/ [, N-M]` lists the lines that hold `TEXT`, and `CHANGE
@@ -2185,12 +2185,12 @@ Each has an issue, under #54.
     `LIST`, with `LISTO`, #174, written in V2.6, as
     [Listings](#listings) has them;
     virtual screens, #163; `FIND` and `CHANGE`, #162, written in
-    V3.2.1, as [Find and change](#find-and-change) has it; graphics and
+    V3.3, as [Find and change](#find-and-change) has it; graphics and
     sprites, with their hardware; the sound, #178, whose stage 1
     is written in V3.1, as [Sound](#sound) has it; and the data
     files, #180, whose first version is written in V3.1, as
     [Data files](#data-files) has it; and the debugger, #200, whose
-    four stages are written in V3.2.1, as [The debugger](#the-debugger)
+    four stages are written in V3.3, as [The debugger](#the-debugger)
     has it.
 
 ## What the stages need of the monitor

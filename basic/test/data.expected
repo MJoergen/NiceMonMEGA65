@@ -527,7 +527,7 @@ NEW
 READY.
 DOPEN#1, "LF.TXT": DIR 1
 Directory of NICE in slot 1
-HELLO.BIN                      13950
+HELLO.BIN                      14490
 Files: 1, directories: 0
 READY.
 ? EOF(1)
@@ -559,7 +559,7 @@ Screen:
 |READY.
 |DOPEN#1, "LF.TXT": DIR 1
 |Directory of NICE in slot 1
-|HELLO.BIN                      13950
+|HELLO.BIN                      14490
 |Files: 1, directories: 0
 |READY.
 |? EOF(1)
@@ -579,8 +579,8 @@ Screen:
 U at the halt 000000
 exit 0
 fsck.fat -n:
-Free cluster summary uninitialized (should be 128962)
-IMAGE: 31 files, 60/129022 clusters
+Free cluster summary uninitialized (should be 128961)
+IMAGE: 31 files, 61/129022 clusters
 Files in NICE: HELLO.BIN MUSIC/ NOTHING/ CRLF.TXT LF.TXT CR.TXT LONG.TXT L255.TXT BYTES.BIN WORDS.BIN EMPTY.TXT OUT.TXT ALL.BIN L.TXT W2.TXT P.TXT S.TXT E.TXT END.TXT STOP.TXT BRK.TXT COL.TXT NEWAPP.TXT B.BIN IN.TXT IN2.TXT W0.TXT
 fsck.fat -n:
 Free cluster summary uninitialized (should be 0)

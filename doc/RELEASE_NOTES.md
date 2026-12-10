@@ -21,10 +21,18 @@ The release candidates pinned these:
 
 nice_cpu's `RC01` and `RC03` have no tag here.
 
-## V3.2.1 (unreleased)
+## V3.3 (unreleased)
 
 **Upgrade notes.**
 
+- nice_cpu is at `V3.3`. Its FPU computes the same results and flags
+  in fewer cycles: the functions take 35 to 53% fewer, and `MUL`,
+  `DIV`, and `SQRT` some 30 to 40% fewer. So BASIC's arithmetic and
+  functions are faster, and a program that times them sees it. The FPU
+  takes 8 DSPs, where 5.
+- A C program built with the runtime of `V3.3` is some 1 to 2% larger,
+  as the runtime puts the entries of routines and the heads of loops at
+  even addresses.
 - The folder `examples/` is split into three, each with a README that
   says how to build and run its programs, and where to read about
   writing such programs: `examples_c/`, the programs in C, with the
