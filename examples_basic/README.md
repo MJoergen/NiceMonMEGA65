@@ -477,11 +477,16 @@ looks them up. A word with bit 31 set is negative, as a `%` variable
 and `POKE` take a signed word, so line 140 takes 2^32 away from a
 color whose red is 8 or more.
 
-The picture takes about 300 seconds in `niceemu`'s test, which counts a
-microsecond for each instruction. A board runs BASIC about 35 times as
-fast as that, as `sieve.bas` shows, so the picture takes about 9
-seconds on the MEGA65. Nearly all of it is the inner loop, lines 250
-to 290, which `mandelc.bas` below does in C.
+The picture takes 8.1 seconds on the MEGA65 R6, and 299 seconds in
+`niceemu`'s test, which counts a microsecond for each instruction:
+
+| | Time |
+|---|---:|
+| MEGA65 R6, V3.3 | 8068 ms |
+| `niceemu`, a microsecond an instruction | 299454 ms |
+
+Nearly all of it is the inner loop, lines 250 to 290, which
+`mandelc.bas` below does in C.
 
 `make -C examples_basic test` runs it in `niceemu`, presses a key when
 the picture is done, and compares what it prints, the time, with
@@ -492,20 +497,27 @@ the picture is done, and compares what it prints, the time, with
 `mandelc.bas` draws the picture of `mandelbrot.bas`, with its inner
 loop, the iterations of one pixel, in a routine of C, `mandelc.bin`,
 built from `mandelc.c`. The rest is BASIC as before: the colors, the
-loops over the pixels, and the `POKE` of each. It takes 37 seconds in
-`niceemu`'s test, 8 times as fast as `mandelbrot.bas`:
+loops over the pixels, and the `POKE` of each. It takes 1.3 seconds
+on the MEGA65 R6, 6 times as fast as `mandelbrot.bas`. The last row is
+a routine for the same loop written by hand in NICE assembly, which is
+no example here, for comparison:
 
-| | Whole picture | Iterations | The rest of BASIC's work |
-|---|---:|---:|---:|
-| `mandelbrot.bas` | 299 s | about 280 s | about 19 s |
-| `mandelc.bas` | 37 s | about 18 s | about 19 s |
+| Inner loop | MEGA65 R6, V3.3 | `niceemu`, a microsecond an instruction |
+|---|---:|---:|
+| BASIC, `mandelbrot.bas` | 8068 ms | 299454 ms |
+| C, `mandelc.bas` | 1302 ms | 37262 ms |
+| NICE assembly by hand | 999 ms | 28267 ms |
 
-The C runs the loop about 15 times as fast as BASIC, so BASIC's own
-work of each pixel, about 0.9 ms, is now half of the time. A routine
-written by hand in NICE assembly runs the loop about twice as fast as
-the C, as it keeps the point on the FPU's stack throughout, where the
-translated code pushes the operands of each operation and pops its
-result; the picture then takes about 28 seconds.
+In `niceemu`, the iterations of all the pixels take about 280 seconds
+in BASIC and about 18 in C, so the C runs the loop about 15 times as
+fast. BASIC's own work of each pixel, about 19 seconds for all of
+them, stays, and is half of the time of `mandelc.bas`. The routine by
+hand runs the loop about twice as fast as the C, as it keeps the point
+on the FPU's stack throughout, where the translated code pushes the
+operands of each operation and pops its result. The board gains less
+from either routine than `niceemu`, 6 and 8 times against 8 and 11,
+as a command of the FPU takes more than the one step that `niceemu`
+counts for it, and both routines are mostly such commands.
 
 ### Running it
 

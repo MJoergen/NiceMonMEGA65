@@ -134,7 +134,7 @@ are in [examples_basic/](examples_basic/README.md):
 | `twinkle.bas` | Twinkle, Twinkle, Little Star on two voices, with `PLAY`, and its verse on the screen |
 | `tunes.bas` | Two more tunes on two voices, The Wellerman and Ievan Polkka |
 | `mandelbrot.bas` | The Mandelbrot set in the MEGA65's chunky mode, 160×128 pixels |
-| `mandelc.bas` | The same picture, 8 times as fast, with its inner loop in C, `mandelc.bin`, that it calls with `USR` |
+| `mandelc.bas` | The same picture, 6 times as fast, with its inner loop in C, `mandelc.bin`, that it calls with `USR` |
 | `weather.bas` | A weather display, which fetches the weather of a place from the Internet with `HTTP$` |
 | `sieve.bas` | Counts primes in BASIC, then again with a routine of machine code that it calls with `USR`, and compares the times |
 
