@@ -18,10 +18,14 @@
 #
 # chess.bas is a chess program in BASIC. The test types it into BASIC in
 # niceemu, with no card, sets its time limit to 2 seconds, which
-# --step-time makes 2 million steps, and plays three moves of white
-# against it, one of them typed wrong first. The output after RUN, up to
-# the step limit, where it waits for the fourth move, is compared with
-# test/chess.expected.
+# --step-time makes 2 million steps, and its board to text, and plays
+# three moves of white against it, one of them typed wrong first. The
+# output after RUN, up to the step limit, where it waits for the fourth
+# move, is compared with test/chess.expected. Then it plays the same
+# moves with the board drawn, under HIMEM = 0xDC00, the Nexys4DDR's, so
+# that it fails when the program outgrows that board's memory, and
+# compares the board's words of the screen, the pieces' glyphs in the
+# font RAM, and the screen with test/chess_board.expected.
 #
 # twinkle.bas plays Twinkle, Twinkle, Little Star on two voices with
 # PLAY. The test types it into BASIC in niceemu, with --step-time and
@@ -57,7 +61,7 @@
 # limit, the game's end, is compared with test/tennis.expected.
 #
 # make          builds build/sieve.bin and build/mandelc.bin
-# make test     runs sieve.bas, chess.bas, twinkle.bas, tunes.bas,
+# make test     runs sieve.bas, chess.bas twice, twinkle.bas, tunes.bas,
 #               mandelbrot.bas, mandelc.bas, and tennis.bas in niceemu
 # make clean    removes build/ and test/build/
 #
@@ -99,12 +103,18 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST)
 	  $(ROM_TEST) | sed -e '/^Halted/,$$d' > test/build/sieve.out
 	@if cmp -s test/sieve.expected test/build/sieve.out; then echo "PASS sieve"; \
 	else echo "FAIL sieve"; diff test/sieve.expected test/build/sieve.out; exit 1; fi
-	{ cat chess.bas; printf '30 THINKSECONDS = 2\nRUN\nW\ne2e4\ne2e5\nd2d4\ng1f3\n'; } | tr '\n' '\r' \
-	  > test/build/chess.in
-	$(EMU) --step-time -n 64000000 -i test/build/chess.in $(ROM_TEST) \
+	{ cat chess.bas; printf '30 THINKSECONDS = 2\n50 GRAPHIC = 0\nRUN\nW\ne2e4\ne2e5\nd2d4\ng1f3\n'; } \
+	  | tr '\n' '\r' > test/build/chess.in
+	$(EMU) --step-time -n 81000000 -i test/build/chess.in $(ROM_TEST) \
 	  | sed -e '1,/^RUN/d' -e '/Stopped at the step limit/{s/Stopped at.*//;q;}' > test/build/chess.out
 	@if cmp -s test/chess.expected test/build/chess.out; then echo "PASS chess"; \
 	else echo "FAIL chess"; diff test/chess.expected test/build/chess.out; exit 1; fi
+	{ cat chess.bas; printf 'HIMEM = 0xDC00\n30 THINKSECONDS = 2\nRUN\nW\ne2e4\ne2e5\nd2d4\ng1f3\n'; } \
+	  | tr '\n' '\r' > test/build/chess_board.in
+	$(EMU) --step-time -s -n 100000000 -d 0xFFFF0000:1280 -d 0xFFFE1800:1536 \
+	  -i test/build/chess_board.in $(ROM_TEST) | sed -n -e '/^ffff0000:/,$$p' > test/build/chess_board.out
+	@if cmp -s test/chess_board.expected test/build/chess_board.out; then echo "PASS chess_board"; \
+	else echo "FAIL chess_board"; diff test/chess_board.expected test/build/chess_board.out; exit 1; fi
 	{ cat twinkle.bas; printf 'RUN\nHALT\n'; } | tr '\n' '\r' > test/build/twinkle.in
 	$(EMU) -s -n 60000000 --step-time --wav test/build/twinkle.wav -i test/build/twinkle.in \
 	  $(ROM_TEST) | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' > test/build/twinkle.out

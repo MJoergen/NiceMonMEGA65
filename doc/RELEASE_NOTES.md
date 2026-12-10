@@ -21,6 +21,28 @@ The release candidates pinned these:
 
 nice_cpu's `RC01` and `RC03` have no tag here.
 
+## V3.4 (unreleased)
+
+**Upgrade notes.**
+
+- `examples_basic/chess.bas` draws its board as a picture, and lists
+  the moves to the right of it, on the screen alone. Line 50,
+  `GRAPHIC = 0`, prints the board as text, as before, for a terminal on
+  the debug link. Copy `chess.bas` to the card again.
+- While `chess.bas` runs, the letters `À` to `ï`, the codes `0xC0` to
+  `0xEF`, show as its pieces, and so they do after CTRL-C, until `POKE
+  0xFFFFFF86, 0` shows the character ROM again.
+
+**New.**
+
+- `examples_basic/chess.bas` draws the board with pieces of a font of
+  its own, 64 by 64 pixels, drawn from the chess symbols of DejaVu
+  Sans, which it writes into the font RAM. The two squares of the last
+  move are yellow, and black is at the bottom when you play black
+  ([examples_basic/README.md](../examples_basic/README.md#chess-in-basic)).
+  It runs on the Nexys4DDR too, and its test checks that it fits in
+  that board's memory.
+
 ## V3.3 (2026-12-10)
 
 **Upgrade notes.**

@@ -252,7 +252,9 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `HIMEM` and calls it with `USR`, `weather.bas`, the weather
   display in BASIC, which fetches with BASIC's `HTTP$` (#170),
   `chess.bas`, a very simple chess program in BASIC alone, after
-  nice_chess, `twinkle.bas`, a tune on two voices with `PLAY`,
+  nice_chess, with its board drawn in pieces of the font RAM and as
+  text with `GRAPHIC = 0`, tested both ways, the drawn one under the
+  Nexys4DDR's `HIMEM`, `twinkle.bas`, a tune on two voices with `PLAY`,
   `tunes.bas`, two more, The Wellerman and Ievan Polkka,
   `mandelbrot.bas`, the Mandelbrot set in the chunky mode, and
   `mandelc.bas`, the same with its inner loop in C, `mandelc.c`, which

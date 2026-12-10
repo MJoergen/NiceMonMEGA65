@@ -1429,8 +1429,11 @@ examples that run in `niceemu`:
   monitor of the tests in `niceemu`, with a card that holds both, and
   compares its output with `examples_basic/test/sieve.expected`. Then
   it types `examples_basic/chess.bas` into BASIC in `niceemu`, plays
-  three moves of white against it, and compares its output with
-  `examples_basic/test/chess.expected`. Then it plays
+  three moves of white against it with the board as text, and compares
+  its output with `examples_basic/test/chess.expected`, and again with
+  the board drawn, under the Nexys4DDR's `HIMEM`, and compares the
+  screen and the pieces in the font RAM with
+  `examples_basic/test/chess_board.expected`. Then it plays
   `examples_basic/twinkle.bas` in `niceemu` with `--wav`, compares the
   verse that it prints with `examples_basic/test/twinkle.expected`, and
   checks that its sound lasts 19 to 21 seconds, and

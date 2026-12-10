@@ -13,7 +13,7 @@ alone in [examples_nasm/](../examples_nasm/README.md).
 |---|---|
 | `sieve.bas`, `sieve.nasm` | BASIC and machine code together: the program counts primes in BASIC, and then again with a routine of machine code, `sieve.bin`, assembled from `sieve.nasm`, that it loads beside it and calls with `USR`, and compares the times ([BASIC with machine code](#basic-with-machine-code), below). |
 | `weather.bas` | A weather display, which fetches with `HTTP$` ([The weather display in BASIC](#the-weather-display-in-basic), below). |
-| `chess.bas` | A chess program in BASIC alone, which plays a legal game against a player or against itself ([Chess in BASIC](#chess-in-basic), below). |
+| `chess.bas` | A chess program in BASIC alone, which plays a legal game against a player or against itself on a board drawn with pieces of its own font ([Chess in BASIC](#chess-in-basic), below). |
 | `twinkle.bas` | Twinkle, Twinkle, Little Star on two voices, with `PLAY`, and its verse on the screen ([A tune in BASIC](#a-tune-in-basic), below). |
 | `tunes.bas` | Two tunes on two voices, The Wellerman and Ievan Polkka, with `PLAY` ([Two more tunes](#two-more-tunes), below). |
 | `mandelbrot.bas` | The Mandelbrot set in the chunky mode, 160×128 pixels, with `POKE` ([The Mandelbrot set](#the-mandelbrot-set), below). |
@@ -318,11 +318,37 @@ program from the PC instead.
 A move is typed as its two squares, such as `e2e4`, in either case, and
 a promotion with its piece after them, `e7e8q`, or `n`, `b`, or `r`;
 with none it is a queen. Castling is the king's move, `e1g1`. A move
-that is not legal is asked for again. The board is shown after each
-move, white at the bottom, with white's pieces in upper case and
-black's in lower case. The game ends at a checkmate, a stalemate, the
-fifty-move rule, or when only the kings are left, or a king and one
-bishop or knight against a king. There is no draw by repetition.
+that is not legal is asked for again. The game ends at a checkmate, a
+stalemate, the fifty-move rule, or when only the kings are left, or a
+king and one bishop or knight against a king. There is no draw by
+repetition.
+
+![The screen of chess.bas after three moves of each side](images/chess.png)
+
+The board is drawn after each move, with white at the bottom, or black
+when you play black, and the two squares of the last move in yellow.
+The moves and the lines of the search are listed to the right of the
+board, and you type your move below them. At the end of a game, a key
+clears the screen. The picture is the screen after three moves of
+each side, in `niceemu`.
+
+A square is 4 by 2 characters, 64 by 64 pixels, and its piece 8
+characters of a font of the program's own, drawn from the chess
+symbols of the font DejaVu Sans. At its start, the program copies the
+character ROM to the font RAM ([SYSTEM.md](../doc/SYSTEM.md#the-font)),
+draws the pieces there over the codes `0xC0` to `0xEF`, the letters `À`
+to `ï`, and shows the font RAM. So while it runs, those letters show
+as pieces. The end of a game shows the character ROM again; after
+CTRL-C, `POKE 0xFFFFFF86, 0` does.
+
+Line 50 chooses the board:
+
+    50 GRAPHIC = 1: REM 0 PRINTS THE BOARD AS TEXT
+
+With `GRAPHIC = 0`, the program prints the board after each move, as
+text, with white's pieces in upper case and black's in lower case, and
+prints the moves below it. Only the screen has the picture, so a
+terminal on the debug link sees the game with `GRAPHIC = 0` alone.
 
 The program thinks 10 seconds on a move. Line 30 sets that, and line
 40 the deepest search, in plies, which a test may lower:
@@ -390,9 +416,14 @@ the fifty-move rule.
 
 `make -C examples_basic test` types the program into BASIC in `niceemu`, sets
 its time to 2 seconds with line 30, which `--step-time` makes 2
-million steps, plays three moves of white against it, one of them
-typed wrong first, and compares what it prints with
-`test/chess.expected`.
+million steps, and the board to text with line 50, plays three moves
+of white against it, one of them typed wrong first, and compares what
+it prints with `test/chess.expected`. Then it plays the same moves with
+the board drawn, and compares the board's words of the screen, the
+pieces in the font RAM, and the screen with
+`test/chess_board.expected`. That run sets `HIMEM = 0xDC00`, the
+Nexys4DDR's, as the program fits in that board's memory with only some
+300 words to spare, so the test fails when it grows past them.
 
 ## A tune in BASIC
 
