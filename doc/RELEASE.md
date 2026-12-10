@@ -58,7 +58,8 @@ and keep their names.
   - `verified.json`, the timing record of the MEGA65 R6 and the
     Nexys4DDR from `make bump`.
 - The release notes: the tag's section of
-  [RELEASE_NOTES.md](RELEASE_NOTES.md), then the nice_cpu commit, each
+  [RELEASE_NOTES.md](RELEASE_NOTES.md), with its relative links as
+  links to the files at the tag, then the nice_cpu commit, each
   board's clock, flow, and WNS, the Vivado version, and the files.
 
 ## What you need

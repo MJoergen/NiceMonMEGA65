@@ -30,7 +30,10 @@ BASIC-V1.0.ROM, the demo, demo.bin, the weather display, weather.bin, a zip of t
 verified.json to build/release/V1.0, with notes.md, the release notes, and
 release.json, the commit they were built from. The notes start with the
 tag's section of doc/RELEASE_NOTES.md, whose heading must have the date,
-"## V1.0 (2026-11-02)", and add each board's timing and the files.
+"## V1.0 (2026-11-02)", and add each board's timing and the files. A
+relative link of the section, such as (SYSTEM.md#the-sprites), which
+leads nowhere from the release's page, becomes a link to the file at
+the tag on GitHub.
 
 The second step, tools/release.py V1.0 --publish, builds nothing. It checks
 that HEAD is still the commit of release.json, makes the annotated tag,
@@ -46,6 +49,7 @@ Needs Vivado, coretool (mega65-tools), openFPGALoader, gh (logged in), and what 
 import argparse
 import json
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -60,6 +64,8 @@ STAGE = os.path.join(REPO, "build", "release")
 STAMP = "release.json"
 NOTES = "notes.md"
 RELEASE_NOTES = os.path.join("doc", "RELEASE_NOTES.md")
+# A file of this repository at a tag, on GitHub, for the links of the notes
+FILE_URL = "https://github.com/MJoergen/NiceMonMEGA65/blob/%s/%s"
 
 # The boards, in the order they are built; the R6 is the one tested
 BOARDS = (
@@ -149,8 +155,26 @@ def check_verified(tag: str, nice: str) -> Record:
     return v
 
 
+def absolute_links(body: str, tag: str) -> str:
+    """The body with each relative link, which RELEASE_NOTES.md has from
+    doc/, such as (SYSTEM.md#the-sprites) or (../basic/README.md), as a
+    link to the file at the tag on GitHub: the release's page is not in
+    doc/, so a relative link leads nowhere there. A link with a scheme,
+    such as https:, and one to an anchor alone stay as they are."""
+    def link(m: re.Match[str]) -> str:
+        target = m.group(1)
+        if re.match(r"[A-Za-z][A-Za-z0-9+.-]*:|#", target):
+            return m.group(0)
+        path, sep, anchor = target.partition("#")
+        folder = posixpath.dirname(RELEASE_NOTES.replace(os.sep, "/"))
+        path = posixpath.normpath(posixpath.join(folder, path))
+        return "](%s%s%s)" % (FILE_URL % (tag, path), sep, anchor)
+    return re.sub(r"\]\(([^()\s]+)\)", link, body)
+
+
 def section(tag: str) -> str:
-    """The body of the tag's section of RELEASE_NOTES.md, which must be dated."""
+    """The body of the tag's section of RELEASE_NOTES.md, which must be
+    dated, with its relative links as links to the files at the tag."""
     with open(os.path.join(REPO, RELEASE_NOTES)) as f:
         text = f.read()
     m = re.search(r"^## %s \((.*?)\)\n(.*?)(?=^## |\Z)" % re.escape(tag), text, re.M | re.S)
@@ -162,7 +186,7 @@ def section(tag: str) -> str:
     body = m.group(2).strip()
     if not body:
         raise Failed("the section %s of %s is empty" % (tag, RELEASE_NOTES))
-    return body
+    return absolute_links(body, tag)
 
 
 def check_ci(commit: str) -> None:
