@@ -283,7 +283,7 @@ QNICE-FPGA, at `0xFF30` there:
 | `0xFFFFFF82` | The cursor's row, 0 to 31. |
 | `0xFFFFFF85` | The display offset, in words, 0 to 32767 (8191 on the Nexys4DDR). It takes effect when bit 10 of the state is set. |
 | `0xFFFFFF86` | The font base of [nice_cpu's DEVICES.md §1.8](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#18-font), all 32 bits kept and read back: `0xFFFE0000` shows the font RAM, and 0 shows the character ROM, as do the other values, which are reserved (see [The font](#the-font)). |
-| `0xFFFFFF87` | The mode word of [nice_cpu's DEVICES.md §1.10](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#110-chunky-mode): 0 shows the text, and 1 the chunky mode (see [The chunky mode](#the-chunky-mode)). A write of 1 keeps 1 on the MEGA65, and any other write keeps 0. The Nexys4DDR has no chunky mode, and there the word stays 0. |
+| `0xFFFFFF87` | The mode word of [nice_cpu's DEVICES.md §1.10](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#110-chunky-mode): 0 shows the text, 1 the chunky mode, and 2 the bitmap mode, and bit 8 shows the sprites over each (see [The chunky mode](#the-chunky-mode), [The bitmap mode](#the-bitmap-mode), and [The sprites](#the-sprites)). On the MEGA65 a write of 0, 1, 2, `0x100`, `0x101`, or `0x102` keeps the value, and any other write keeps 0. The Nexys4DDR has none of them, and there the word stays 0. |
 
 The words `0xFFFFFF83` and `84` read 0 and take no write. In
 the emulator these addresses are memory, so a program that writes them runs

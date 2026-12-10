@@ -68,7 +68,7 @@ There are three ways to use the system:
 1. Download the core file for your board from the latest
    [release](https://github.com/MJoergen/NiceMonMEGA65/releases):
    `nicemon-TAG-r6.cor` for the R6, or `nicemon-TAG-r3.cor` for the R3
-   and R3A, where TAG is the release, such as `V3.2`. A core file holds
+   and R3A, where TAG is the release, such as `V3.3`. A core file holds
    its board revision, so use the one for yours.
 2. Copy it to the SD card, and hold No Scroll while you switch the MEGA65
    on. MEGAFLASH, the MEGA65's core menu, appears. Let it write the core
@@ -77,7 +77,7 @@ There are three ways to use the system:
    BASIC's `READY.`. Type the program of the picture above, each line
    followed by RETURN, and then `RUN`. `HELP` lists the statements.
 4. For more programs, download `examples-TAG.zip` from the same
-   release, and copy its `.bas` files into the folder `NICE` of an SD
+   release, and copy its files into the folder `NICE` of an SD
    card (see [The SD cards](#the-sd-cards)). Put the card in the board,
    and type `RUN "CHESS"` and RETURN. [The examples](#the-examples)
    says what each one does.
@@ -142,7 +142,9 @@ are in [examples_basic/](examples_basic/README.md):
 Copy a program into the folder `NICE` of the card, and `RUN "CHESS"`
 runs it; BASIC adds the `.BAS`. `LOAD "CHESS"` loads it, to list it and
 change it first. `weather.bas` needs the Ethernet port on a network with
-a DHCP server, and `sieve.bas` its `sieve.bin` beside it on the card.
+a DHCP server. `sieve.bas` and `mandelc.bas` load their routines of
+machine code, `sieve.bin` and `mandelc.bin`, so copy those to the card
+beside them.
 
 The `.bin` files are programs in C, from
 [examples_c/](examples_c/README.md), and in NICE assembly, from
@@ -156,8 +158,10 @@ folder's README says which.
 
 Some larger programs have repositories of their own. They run under
 BASIC, from the card. Each release of one has its files for the
-MEGA65. Copy them into the folder `NICE`, and `RUN` the one that the
-table names. TAG is the release, such as `V1.2`.
+MEGA65. Most releases are an archive, a `.tar.gz` file, to unpack on a
+PC, and some keep the MEGA65's files in the archive's folder `mega65`.
+Copy them into the folder `NICE`, and `RUN` the one that the table
+names. TAG is the release, such as `V1.2`.
 
 | Program | What it is | Start it with |
 |---|---|---|
@@ -225,13 +229,13 @@ a newer one, with no new core file. The Nexys4DDR's ROM takes no
 writes, so it always runs its bitstream's BASIC. A BASIC file from
 V3.2 on fits a core from V3.2 on. The monitor passes over a file that
 does not fit, and runs the BASIC of its core. Each release has its
-BASIC as a file of its own, such as `BASIC-V3.2.ROM`. To use it:
+BASIC as a file of its own, such as `BASIC-V3.3.ROM`. To use it:
 
 1. Copy the file into the folder `NICE` of a card. Older ones may stay
    there, as the monitor takes the highest version.
 2. Switch the board off and on. The monitor loads the file and names
-   it, `BASIC-V3.2.ROM from card 0`, before the banner, which shows
-   both versions: `NiceMon V3.2, BASIC V3.2`.
+   it, `BASIC-V3.3.ROM from card 0`, before the banner, which shows
+   both versions: `NiceMon V3.3, BASIC V3.3`.
 
 The monitor checks the file first. One that fails, such as a file cut
 short, gets a line that says why, and the next highest version is
@@ -241,10 +245,10 @@ is switched on: the reset button and `SYS 0` keep the BASIC that runs.
 
 If a BASIC from a card hangs at its start, take the card out and
 switch the board off and on, so that the core's own BASIC runs. Then put
-the card back, and remove the file with `DELETE "BASIC-V3.2.ROM"`.
+the card back, and remove the file with `DELETE "BASIC-V3.3.ROM"`.
 
 Over the network, `tools/nicemon.py load --eth 192.168.1.65 --basic
-BASIC-V3.2.ROM` puts a BASIC into the ROM at once, until the board is
+BASIC-V3.3.ROM` puts a BASIC into the ROM at once, until the board is
 switched off ([tools/README.md](tools/README.md#loading-basic-into-the-rom)).
 
 ### The on-board debugger

@@ -72,10 +72,14 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   line.
 - BASIC's `STOP` and CTRL-C print the line where the program stopped
   after `Break in 20`, as `LIST` shows it.
+- BASIC's `RND` has 53 random bits, every bit of a double, where it
+  had 32: its generator is a xorshift of 64 bits, and its numbers are
+  each multiple of 2^-53 from 0 to below 1. So `RND` gives other
+  numbers than before, after a cold start and after `RND(-X)` alike.
 
 **New.**
 
-- BASIC has the first stage of a debugger
+- BASIC has a debugger
   ([#200](https://github.com/MJoergen/NiceMonMEGA65/issues/200)).
   `TRACE ON` prints `[20]` as line 20 starts to run, and `TRACE OFF`
   stops it. `STEP`, after `STOP`, CTRL-C, or another `STEP`, runs one
@@ -91,7 +95,6 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ([#162](https://github.com/MJoergen/NiceMonMEGA65/issues/162)).
   Both take a range of lines as `LIST` does, and with the delimiter
   `"` they search only the text of strings, `REM`, and `DATA`.
-
 - The README is written for BASIC first: its picture is BASIC's
   `READY.` after a program that times a loop, its quick start ends
   with the examples in BASIC, and the programs it runs from the card
@@ -120,10 +123,15 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   which it calls with `USR`.
 - `examples_basic/tennis.bas` is a tennis game against the computer,
   with sprites, `KEY(N)`, and sound, which was nice_tennis.
-- BASIC's `RND` has 53 random bits, every bit of a double, where it
-  had 32: its generator is a xorshift of 64 bits, and its numbers are
-  each multiple of 2^-53 from 0 to below 1. So `RND` gives other
-  numbers than before, after a cold start and after `RND(-X)` alike.
+
+**Tests.**
+
+- `make hwtest` takes 290 s on the R6, where it took 828 s. On Linux it
+  sets the low latency mode of the serial port, which makes the
+  latency timer of the cable's FTDI chip 1 ms, where 16 ms, until the
+  cable is plugged in again. After its checks on the link it sets the
+  UART to 2000000 baud for the programs that it loads, and sets the
+  rate back at its end.
 
 ## V3.2 (2026-12-04)
 

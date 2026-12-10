@@ -469,7 +469,7 @@ ROM is built:
   the version always ends with a `.DAT 0`, as the Makefile does not
   count its characters.
 - The version is that of the tests, `V9.9`, so that the tables do not
-  change with every commit. A release's version, such as `V3.2`, has
+  change with every commit. A release's version, such as `V3.3`, has
   as many words.
 
 ### Keeping the tables
@@ -524,7 +524,8 @@ BASIC's, in this order:
    `0x2800`, `basic_expr.nasm`, `basic_prog.nasm`, `basic_cmd.nasm`,
    `basic_net.nasm`, `basic_time.nasm`, `basic_dis.nasm`,
    `basic_edit.nasm`, `basic_str.nasm`, `basic_struct.nasm`,
-   `basic_mach.nasm`, and `basic_trap.nasm`, then
+   `basic_mach.nasm`, `basic_trap.nasm`, `basic_snd.nasm`,
+   `basic_file.nasm`, and `basic_dbg.nasm`, then
    `common.nasm`, `monlib.nasm`, and `mon.nasm`.
 2. `../basic/build/basic_folder.nasm`, the texts with the folder's name,
    of `DIR` and of error 29.
@@ -565,8 +566,9 @@ steps in order:
 2. **The scrollback.** `test/ring.py` checks the ring of the history at
    three sizes of the screen's memory: 32768 words, as in `niceemu` and
    on the MEGA65, 8192, as on the Nexys4DDR, and 4096, the fewest that
-   a board can have, with room for 23 rows. For each, it reads the rows a board would show from a dump of
-   the memory, and compares them with the console output. It does this
+   a board can have, with room for 19 rows. For each, it reads the
+   rows a board would show from a dump of the memory, and compares
+   them with the console output. It does this
    with the history partly filled and gone round, and after Page Up, Page
    Down, and a key that shows the screen again. It does it too with the
    cursor keys of BASIC's editor, which move the history a row at a
@@ -818,7 +820,7 @@ stands: check it, then copy it to `test/NAME.expected`.
 
 ### On a board
 
-`make r6` builds a bitstream that boots the monitor, alone in the ROM.
+`make r6` builds a bitstream that boots the ROM, the monitor and BASIC.
 `make hwtest` loads the monitor of the tests into the RAM at 0, with
 the ROM hidden, and with it the demo at `0x8000`, which it runs with
 `SYS 0x8000` ([demo/](../demo/README.md), and README.md, "The demo").

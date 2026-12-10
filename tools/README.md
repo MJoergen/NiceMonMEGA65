@@ -70,6 +70,7 @@ describes.
 | `weathertest.py` | Checks the weather display, `examples_c/weather.c`, and its BASIC version, `examples_basic/weather.bas`, in `niceemu` against `tcppeer.py`, without a board. |
 | `cosimtest.py` | Checks `nicemon.py run` and the RTL on `make cosim` against plain `niceemu`, without a board. |
 | `romsize.py` | Measures the words of the ROM and of the demo, and writes or checks their tables in `monitor/INTERNALS.md`, `basic/README.md`, and `demo/README.md`. |
+| `ram_map.py` | Checks the tables of the monitor's RAM and BASIC's in `monitor/INTERNALS.md` and `basic/INTERNALS.md` against the sources. |
 | `basic_rom.py` | Fills in the header of BASIC's image after assembly, and checks an image, such as a `BASIC*.ROM` file for a card. |
 | `screenshot.py` | Runs a program in `niceemu` and draws its screen as a PNG picture, as the display shows it, in its mode and with its sprites, and with `--debugger` the on-board debugger's strip over its last rows. With a link option, it draws a board's screen, read over the link. |
 | `bump.py` | Moves nice_cpu to a tag, builds the R6 and Nexys4DDR bitstreams, and writes the badge files and `verified.json`. |
@@ -103,7 +104,7 @@ The subcommands look like one command:
   their own, "the link", with the same text in every subcommand.
 - `nicemon.py --version` prints the tags of this repository and of
   nice_cpu, from `git describe`, such as
-  `nicemon.py V2.4.1, nice_cpu V2.4`.
+  `nicemon.py V3.3, nice_cpu V3.3`.
 
 `tools/lib/cli.py` has the messages, the exit codes, and the `--listen`
 option that `nbd` and `tftpd` share.
@@ -117,7 +118,7 @@ connection to the board's Ethernet port, or its debug UART, which needs
 a JTAG cable. The tools use the link, and `niceemu --link` serves the
 same link, so the tools drive the emulator as they drive the board.
 When they connect, the tools read the link's version, and stop on a
-major other than 0, which they do not know ([DEBUG.md §9](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEBUG.md#9-versions)).
+major other than 1, which they do not know ([DEBUG.md §9](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEBUG.md#9-versions)).
 
 `load`, `run`, `mon`, `sd`, and `nbd` take the line as an option, shown
 as `(link)` in their usage, one of:
@@ -1073,7 +1074,9 @@ and so takes none of its options.
 - `--dir DIR` is the folder served, the current one by default.
 - `--listen [ADDR:]PORT` is where it listens, `0.0.0.0:69` by default,
   all of the host's addresses. Port 69 needs root on Linux, or the
-  capability that the header of `lib/tftpd.py` names; another port, such as
+  capability to bind a low port, which
+  `sudo setcap cap_net_bind_service=+ep $(readlink -f $(which python3))`
+  gives Python; another port, such as
   `--listen 6969`, needs none, and BASIC reaches it with
   `LOAD "NAME.BIN", "IP:6969"`. Port 0 picks a free one, printed on
   stderr.
@@ -1124,6 +1127,15 @@ USB device:
   pings it, and runs the programs over TCP. Without `--eth`, or when no
   frame reaches the station, the summary names the station after NOT
   COVERED, and the run still passes.
+- On Linux it sets the serial port's low latency mode, which makes
+  the latency timer of the cable's FTDI chip 1 ms, where it is 16 ms,
+  and so halves the run. The setting stays until the cable is plugged
+  in again, so the other tools have it too.
+- After its checks on the link it sets the UART to 2000000 baud,
+  nearly nine times the default rate, for the rest of the run, the
+  programs that it loads, and sets `--baud` again at its end. With
+  `--baud 2000000`, or on a host that lacks the rate, the run stays at
+  `--baud`.
 - It prints a line for each check, `[PASS]` or `[FAIL]`, and last how
   many passed, with SKIPPED for the checks that need niceemu when it is
   missing.
@@ -1161,6 +1173,14 @@ and niceemu first, and runs it.
   ([monitor/INTERNALS.md](../monitor/INTERNALS.md#the-roms-words),
   [basic/README.md](../basic/README.md#its-words), and
   [demo/README.md](../demo/README.md#its-words)).
+- `tools/ram_map.py DOC HEADING FROM TO COMMON.nasm SOURCES...` checks
+  the table after the line HEADING of DOC, a table of the words of the
+  RAM from FROM up to below TO, against the `.EQU`s of the sources:
+  each word of the RAM has a row with its address and its file, and
+  the rows follow one another with no gap and no overlap. `make -C
+  monitor test` and `make -C basic test` run it
+  ([monitor/INTERNALS.md](../monitor/INTERNALS.md#the-monitors-ram) and
+  [basic/INTERNALS.md](../basic/INTERNALS.md#basics-ram)).
 - `tools/basic_rom.py fill IN OUT --version V [--keep]` fills in the
   header of BASIC's image after assembly: its length, its version as a
   number, the flag "keep" with `--keep`, and its checksum. `make rom`
@@ -1176,9 +1196,12 @@ and niceemu first, and runs it.
   text, the chunky mode, or the bitmap mode, as the mode word at
   `0xFFFFFF87` chooses, and the sprites over them when its bit 8 is
   set, as `niceemu --snap` does. It does not draw the display offset.
-  `tools/screenshot.py (link) [-o FILE]`, with `--eth`, `--port`,
-  `--tcp`, or `--cosim` and no program, draws a board's screen instead:
-  it pauses a running processor, reads the screen, the cursor, and the
-  fonts, the palette, or the sprites that the mode word shows over the
-  link, and lets it go on. The README's pictures are
-  drawn with it, as its docstring says.
+  `tools/screenshot.py (link) [--debugger] [-o FILE]`, with `--eth`,
+  `--port`, `--tcp`, or `--cosim` and no program, draws a board's
+  screen instead: it pauses a running processor, reads the screen, the
+  cursor, and the fonts, the palette, or the sprites that the mode word
+  shows over the link, and lets it go on. With `--debugger` it draws
+  the strip from the registers that it reads at the pause, which a
+  processor held in reset does not have. A program, `-i`, or `-n` with
+  a link is an error. The pictures of `doc/images/` are drawn with it,
+  as its docstring says.

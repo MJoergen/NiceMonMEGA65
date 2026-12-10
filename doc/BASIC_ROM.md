@@ -221,7 +221,7 @@ the monitor's write of a word back to itself changes nothing in
 | `0x2808` | The address of the image's version, a packed text, as the banner shows it |
 | `0x2809` | The version as a number, which orders the files: the tag's major, minor, and patch numbers in bits 31..24, 23..16, and 15..8, and the commits since the tag, as `git describe` counts them, in bits 7..0, at most 255. `V2.3.2` is `0x02030200`, and the tests' `V9.9` is `0x09090000` |
 | `0x280A` | The flags: bit 0 is "keep", and the others are 0 |
-| `0x280B` | The words of BASIC's own RAM, below the monitor's at `0xFFFFF000`: 2048 now |
+| `0x280B` | The words of BASIC's own RAM, below the monitor's at `0xFFFFF000`: 4096 now |
 
 - **The interface.** The monitor takes an image whose RAM layout version
   is its own, and whose number of dispatch entries is at most its own,
@@ -238,7 +238,7 @@ the monitor's write of a word back to itself changes nothing in
 - **BASIC's RAM.** Its size is the image's own, the word at `0x280B`.
   The monitor has it in three places today: SP at `mon_reset` and at
   `mon_exit`, and the end of a program's RAM in `bin_line`. It then
-  takes them from the header of the BASIC that is in the ROM, or 2048
+  takes them from the header of the BASIC that is in the ROM, or 4096
   where the ROM has no BASIC with the magic word. So a later BASIC
   grows its RAM, as [BASIC.md](BASIC.md#the-memory) plans, with no new
   bitstream, and a program under the monitor then has that much less.

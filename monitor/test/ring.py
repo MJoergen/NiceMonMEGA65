@@ -7,8 +7,9 @@ Usage: test/ring.py NICEEMU MONITOR.bin:WORDS ...
 Each MONITOR.bin is the monitor of the tests, built to take WORDS as the
 size of the screen's memory (Makefile): 32768, as niceemu and the MEGA65
 have it, 8192, as the Nexys4DDR has, and 4096, the fewest that a board
-can have, which leaves room for 23 rows of history. For each, the monitor runs with DUMP 0x8000, N, for an N whose
-rows fill part of the history and one whose rows go round its ring, and
+can have, which leaves room for 19 rows of history. For each, the
+monitor runs with DUMP 0x8000, N, for an N whose rows fill part of the
+history and one whose rows go round its ring, and
 with Page Up more times than there are rows back, then the same and
 three Page Downs, then the same and one Page Up more, then the same and
 VER, which shows the screen again. The cursor keys up and down are

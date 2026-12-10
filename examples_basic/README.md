@@ -437,9 +437,9 @@ seconds.
 Wellerman, with its first verse and chorus on the screen, and the
 Finnish polka Ievan Polkka, with the part of the tune that plays. As
 in a piano battle of the two, both are in A minor and at one tempo,
-and the polka follows the shanty at once. It takes about 45 seconds. The Nexys4DDR plays it too. Copy it to the
-card and type `RUN "TUNES"`, or load it from the PC, as `twinkle.bas`
-above.
+and the polka follows the shanty at once. It takes about 45 seconds.
+The Nexys4DDR plays it too. Copy it to the card and type
+`RUN "TUNES"`, or load it from the PC, as `twinkle.bas` above.
 
 It works as `twinkle.bas` does, with a `DATA` line for each tune
 before its lines: its name, the instruments of the tune and the bass,
@@ -485,7 +485,7 @@ The picture takes 8.1 seconds on the MEGA65 R6, and 299 seconds in
 | | Time |
 |---|---:|
 | MEGA65 R6, V3.3 | 8068 ms |
-| `niceemu`, a microsecond an instruction | 299454 ms |
+| `niceemu`, a microsecond an instruction | 299453 ms |
 
 Nearly all of it is the inner loop, lines 250 to 290, which
 `mandelc.bas` below does in C.
@@ -506,7 +506,7 @@ no example here, for comparison:
 
 | Inner loop | MEGA65 R6, V3.3 | `niceemu`, a microsecond an instruction |
 |---|---:|---:|
-| BASIC, `mandelbrot.bas` | 8068 ms | 299454 ms |
+| BASIC, `mandelbrot.bas` | 8068 ms | 299453 ms |
 | C, `mandelc.bas` | 1302 ms | 37262 ms |
 | NICE assembly by hand | 999 ms | 28267 ms |
 
@@ -612,7 +612,7 @@ play, as it covers the bottom of the court. The keys:
 | F | Show in row 31 the time of the last frame's work and the frames missed, or the keys again |
 
 The ball bounces off your semicircle in a direction that depends on
-where it hits you and on how you move. Moving towards the ball sends it
+where it hits you and on how you move. Moving toward the ball sends it
 away faster. A player cannot jump.
 
 ### How it works

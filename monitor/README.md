@@ -12,7 +12,7 @@
 
 The ROM at `0x0000`–`0x7FFF`, which the core boots from, holds:
 
-- a hardware abstraction layer, the HAL, of forty-two routines that reach
+- a hardware abstraction layer, the HAL, of forty-four routines that reach
   the hardware or the state the monitor keeps, called through a dispatch
   table at the start of the ROM. It is not a library: what a program can
   do for itself stays in the program.
@@ -206,11 +206,11 @@ in the next program.
 | 34 | `44` | `clock_set` | R1 the seconds since 1970, R2 the microseconds. Sets the clock of the time of day, as `TIME` does, and on the MEGA65 the real-time clock too, in the years 2000 to 2099. → R1 0. Table 1.6. |
 | 35 | `46` | `net_servers` | R1 the word address of 2 words. Writes the DHCP server of the last exchange and the NTP server that DHCP gave to them, each 0 for none. → R1 0. Table 1.6. |
 | 36 | `48` | `mon_restore` | The state after a program, for a program that runs another, as `SYS` does: F1, F0, and U of the SR, the FPU, the sound, the font base, and the mode word cleared, the network closed, and the cursor shown and blinking where the program left its registers, with the display offset off. When the program left them elsewhere than `mon_putc` and `scr_moveto` had the cursor, it wrote the screen itself, and the word of `scr_links` is cleared. What is put next at a row's column 0 starts a line of its own, also where a wrap of the program's left the cursor. → R1 0. Table 1.6. |
-| 37 | `4A` | `mon_build` | → R1 the word address of the monitor's version, a packed text, four characters a word up to a 0 byte, such as `V3.2`, for BASIC's banner. Table 1.7. |
+| 37 | `4A` | `mon_build` | → R1 the word address of the monitor's version, a packed text, four characters a word up to a 0 byte, such as `V3.3`, for BASIC's banner. Table 1.7. |
 | 38 | `4C` | `con_key` | R1 the flags: bit 0 waits for a key, bit 1 shows an address that DHCP gets meanwhile, as BASIC's empty line does. → R1 the next byte of the console, or -1 when none waits and bit 0 is 0. While it waits, and once at a call that does not wait, it keeps the network going, as `con_getline` does. Table 1.7. |
 | 39 | `4E` | `scr_back` | R1 a number of rows: the scrollback that many rows further back when it is above 0, forward when below 0, and the screen again when it is 0 or reaches the screen. → R1 the rows shown back now, 0 for the screen. Table 1.7. |
 | 40 | `50` | `fs_complete` | R1 the word address of a line, one character a word, R2 that of the cursor in it, and R3 that of the word after the last that the line may take. TAB on that line, as `con_getline` has it: completes the name of a file or a directory of the card's folder before the cursor, or of the folder that its path names, a directory with a `/` after it, or lists the matches and shows the line again, up to the cursor. → R1 the new cursor. Table 1.7. |
-| 41 | `52` | `scr_links` | R1 the word of the rows of the screen that go on from the row above, bit r for row r, 1 to 31, or -1 to keep it; bit 0 is dropped. `mon_putc` sets a row's bit when it wraps to the row past the last column, clears it at a LF and when a row is written again from its column 0, and moves the bits up with the rows when the screen scrolls; `scr_cls` clears them, and so does the end of a program that moved the cursor through its registers. A wrap leaves the cursor at column 0 of the row it set the bit of, and what goes there next is more of that line, unless `scr_moveto` or the end of a program came between: BASIC's screen editor takes a line of up to four rows by them. The two forget the wrap since V2.4.1. The monitor of V2.4 does not, and its table is 1.8 too, so `mon_version` does not tell the two apart. A program that writes the screen's words itself, and leaves text for the editor, writes the word too, or 0. → R1 the old word. Table 1.8. |
+| 41 | `52` | `scr_links` | R1 the word of the rows of the screen that go on from the row above, bit r for row r, 1 to 31, or -1 to keep it; bit 0 is dropped. `mon_putc` sets a row's bit when it wraps to the row past the last column, clears it at a LF and when a row is written again from its column 0, and moves the bits up with the rows when the screen scrolls; `scr_cls` clears them, and so does the end of a program that moved the cursor through its registers. A wrap leaves the cursor at column 0 of the row it set the bit of, and what goes there next is more of that line, unless `scr_moveto` or the end of a program came between: BASIC's screen editor takes a line of up to four rows by them. A program that writes the screen's words itself, and leaves text for the editor, writes the word too, or 0. → R1 the old word. Table 1.8. |
 | 42 | `54` | `fs_seek` | R1 a handle of a file opened to read, R2 a position in bytes, from 0, unsigned. The next `fs_read` reads from there. A position past the file's size is its size, the end, where `fs_read` gives 0. Nothing is read from the card: a chain of clusters that breaks before the position is error -26 at the next `fs_read`. → R1 0, or an error: -24 for a handle of a file opened to write, of a folder, or of no file, and -28 when the mount was dropped. Table 1.9. |
 | 43 | `56` | `fs_size` | R1 a handle of a file opened to read, R2 the word address of 2 words. Writes the file's position, where the next `fs_read` reads, and its size to them, so the file is at its end when the two are the same. From table 1.10 on also a handle of a file opened to write, whose position and size are both the bytes it has. → R1 0, or an error: -24 for a handle of a folder or of no file, and -28 when the mount was dropped. Table 1.9. |
 
@@ -426,7 +426,7 @@ sets serves both.
   list of stations shows it: the host name is `nicemon-` and the last
   three bytes of the MAC address, such as `nicemon-434506`, and the
   vendor class is `NiceMonMEGA65` and the monitor's version, such as
-  `NiceMonMEGA65 V3.2`. The transaction's number is the microsecond counter
+  `NiceMonMEGA65 V3.3`. The transaction's number is the microsecond counter
   at the start, XOR the low word of the MAC address. The lease is
   kept, and renewed while BASIC waits for a line and while a BASIC
   program runs, by the same polls. A machine-code program renews it

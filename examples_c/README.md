@@ -233,8 +233,8 @@ it. The proxy gets the request
     GET /PLACE?format=%l|%C|%t|%w|%h HTTP/1.0
 
 with `&m` or `&u` after the format when the settings have `units`, and
-`&M` for the wind in m/s unless they have `units u`, and answers with one line of five fields, separated by `|`, as wttr.in
-does:
+`&M` for the wind in m/s unless they have `units u`, and answers with
+one line of five fields, separated by `|`, as wttr.in does:
 
     Copenhagen|Partly cloudy|+7°C|↙4m/s|87%
 

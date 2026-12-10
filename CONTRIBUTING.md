@@ -501,7 +501,7 @@ The testbenches are these:
   again, which must find BASIC's part locked and load nothing. The card
   model keeps only the sectors that its file or a write fills, so a
   card of 65525 clusters fits. It takes about 13 ms of simulated time,
-  some 8 minutes, the longest of `make test`.
+  some 12 minutes, the longest of `make test`.
 - `make -C sim check-steps`, part of `make test`, compares the step counts
   that `tb_nicemon` checks with those of niceemu. It is skipped when niceemu
   is not built.
@@ -925,7 +925,7 @@ bitstream that reads the flash, into the FPGA. The R3 and R3A have an
 S25FL256S, and the R4, R5, and R6 an S25FL512S. It stops unless the chip
 is that of the bitstream's board. The bitstream names its board by its
 UserID, which `r3.xdc` and `r6.xdc` set, or else by its path (`synth/r3/`,
-`nicemon-V3.2-r3.bit`). A bitstream that names neither is programmed
+`nicemon-V3.3-r3.bit`). A bitstream that names neither is programmed
 with a note. `ARGS=--no-board-check` skips the check, for a board whose
 flash is not the usual one. When the check fails, the FPGA keeps the
 bridge, and the screen stays blank until the board is programmed.
@@ -946,6 +946,17 @@ A board that is already programmed can be tested with `tools/hwtest.py
 tested, such as the one of `make r6`, with the monitor: the
 test holds the core and hides the ROM, as `nicemon.py load` does, and runs the programs from the
 RAM.
+
+On Linux, `hwtest` sets the serial port's low latency mode, which makes
+the latency timer of the cable's FTDI chip 1 ms, where it is 16 ms.
+Each request of the link waits for its answer, so this halves the run.
+The setting stays until the cable is plugged in again. After its
+checks on the link, `hwtest` sets the UART to 2000000 baud, the fastest
+rate of `0xFFFFFF9F`, for the rest of the run, the programs that it
+loads over the UART, and sets `--baud` again at its end, so that the
+board ends as it began. With `--baud 2000000`, or on a host that lacks
+the rate, the run stays at `--baud`. The R6's run takes about five
+minutes.
 
 ### What it prints
 
@@ -1025,8 +1036,14 @@ bitstream has one. Then it hides the ROM and uses the link:
 - It checks the size of the RAM at `0xFFFFFF9E`,
   128K words on the MEGA65 and 64K on the Nexys4DDR, and the top word of
   the RAM, sets each baud rate at `0xFFFFFF9F` and reads the link back
-  at it, and returns to `--baud`, reads back what `sim/emu.nasm` leaves after its
-  halt, with the instruction and event counters as `niceemu` counts them, and checks that the cycle counter stops at the halt, that the frame counter at `0xFFFFFF10` counts about 60 a second and drops a write, and that `0xFFFFFF11` is memory, as in niceemu. It checks that the block for input at `0xFFFC0000` holds no key, as no one types at the board meanwhile, has the signature `KEYS` at `0xFFFC0008`, reads 0 in its reserved words, and drops a write.
+  at it, and returns to `--baud`, reads back what `sim/emu.nasm` leaves
+  after its halt, with the instruction and event counters as `niceemu`
+  counts them, and checks that the cycle counter stops at the halt,
+  that the frame counter at `0xFFFFFF10` counts about 60 a second and
+  drops a write, and that `0xFFFFFF11` is memory, as in niceemu. It
+  checks that the block for input at `0xFFFC0000` holds no key, as no
+  one types at the board meanwhile, has the signature `KEYS` at
+  `0xFFFC0008`, reads 0 in its reserved words, and drops a write.
   It sets the clock of the time of day to the host's time, and checks
   that it is set, and counts as the host's clock does over a start,
   which keeps it.

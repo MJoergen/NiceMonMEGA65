@@ -166,7 +166,7 @@ fails, TAB does nothing.
 | `DUMP [A] [, N]` | Shows `N` words from `A`, 4 to a row with the row's address first, all in hex. Without `A`, the words after the last shown; without `N`, 32 words. The address and the words have colors of their own (How listings look below). |
 | `DIS [A] [, N]` | Disassembles `N` instructions from `A`, a row each: the address, the instruction's 1 to 4 words, and its text, all in hex (The disassembler below). Without `A`, the instructions after the last shown; without `N`, 20. The address, the numbers, and the registers have colors of their own (How listings look below). |
 | `CLS` | Clears the screen. |
-| `VER` | The versions of the monitor and of BASIC, and of the dispatch table: `NiceMon V3.2, BASIC V3.2, dispatch table 1.10`. |
+| `VER` | The versions of the monitor and of BASIC, and of the dispatch table: `NiceMon V3.3, BASIC V3.3, dispatch table 1.10`. |
 | `IP ["A.B.C.D"]` | Shows the Ethernet station's IP address, `IP address 192.168.1.65`, or writes it first: four decimal numbers of 0 to 255 with dots between them, such as `IP "192.168.1.65"`. Anything else is no address, and `IP` says so and writes nothing. It sets the address with `net_set`, with no mask, no gateway, and no DNS server, and writes `0xFFFFFFB0`, `NET_IP` ([SYSTEM.md](../doc/SYSTEM.md#the-ethernet-station)), when the address is another, so a host connected over TCP loses its connection; the same address again changes nothing there. In `niceemu` it is a register that keeps what is written. |
 | `DHCP` | Gets the IP address from the network's DHCP server and writes it, as `IP` does, then shows it, with the mask, the gateway, the DNS server, the DHCP server, and the NTP server, if it gives one, a line each ([The network](../monitor/README.md#the-network)). Without an answer, it prints `No answer from a DHCP server` after about 8 seconds, and leaves the address as it was. |
 | `MAC ["MAC"]` | Shows the station's MAC address, `MAC address 02:4E:49:43:45:06`, or writes it first: six bytes of one or two hex digits, in either case, with colons between them, such as `MAC "02:4E:49:43:45:01"`. The first byte must be even, as an odd one makes a group address. Anything else, an empty string too, is no address, and `MAC` says so and writes nothing. It writes `0xFFFFFFB1` and `B2`, so a host connected over TCP loses its connection. Each kind of board has its own after reset: `02:4E:49:43:45:03` on the R3, `02:4E:49:43:45:06` on the R6, and `02:4E:49:43:45:0A` on the Nexys4DDR. Two boards of the same kind on one network need different MAC addresses. In `niceemu` they are registers too, `02:4E:49:43:45:00` after reset. |
@@ -201,8 +201,9 @@ get none, and are `File error 20, not a valid name`. TAB completes
 a path a folder at a time, with a `/` after a directory. The ROM makes
 no folder: one is made on a PC, or with `make sdcard CMD="mkdir GAMES"`.
 
-The debugger has pause, step, and inspect, so BASIC adds only `LOAD`
-with no name, which loads a program with no host's tools and no
+The on-board debugger, which MEGA+HELP brings up, and the tools on a
+PC have pause, step, and inspect for machine code, so BASIC adds only
+`LOAD` with no name, which loads a program with no host's tools and no
 storage, and `DIS`, which reads code with no host. `DIR` and `LOAD` read
 programs from a card's FAT32 file system, and `SAVE`, `BSAVE`, and
 `DELETE` write it. `TIME` shows the clock, which the dates of the files come from.
@@ -333,7 +334,7 @@ program's text into BASIC and runs it, with no card
 | `DELETE N [- M]` | Deletes the lines from `N` to `M`, as `LIST` takes them: `DELETE 100`, `DELETE 100-200`, `DELETE -200`, and `DELETE 100-`. `DELETE` with a string deletes a file instead (The statements above). |
 | `RENUMBER [N] [, S]` | Numbers the lines from `N`, by `S`, 10 and 10 when not given, and changes the line numbers after `GOTO`, `GOSUB`, `RUN`, `THEN`, `ELSE`, `RESTORE`, `TRAP`, and `RESUME`, and those of `ON`'s lists, with them. A number of no line is kept. When the last line would be past 65535, or `S` is 0, it is an `Illegal quantity`, and nothing changes. |
 | `AUTO [N] [, S]` | Types the number of each line before it: `N` first, then that of the line stored last plus `S`, 10 and 10 when not given. A line with nothing after its number ends `AUTO` and deletes no line, and so does CTRL-C, an empty line, a statement typed with no number, and an error. |
-| `FIND /T/ [, N - M]` | Lists the lines that hold the text `T`, as `LIST` shows them, with `T` reversed on the screen, from `N` to `M` as `LIST` takes them. The first character after `FIND` is the delimiter, which ends `T`, so `FIND !A/B!` finds `A/B`. A letter matches in either case, but in the text of a string, a `REM`, or a `DATA`, where it matches exactly. With the delimiter `"`, `T` matches only in that text: `FIND "Hello"` finds `PRINT "Hello"` but no variable `HELLO`. The line's number is no part of the text. CTRL-C stops it. |
+| `FIND /T/ [, N - M]` | Lists the lines that hold the text `T`, with `T` reversed on the screen, from `N` to `M` as `LIST` takes them. `T` is looked for in each line as `LIST` shows it, with its blanks, so `FIND /A = 1/` finds `A=1` however it was typed, and `FIND /A=1/` finds nothing. The first character after `FIND` is the delimiter, which ends `T`, so `FIND !A / B!` finds `A / B`. A letter matches in either case, but in the text of a string, a `REM`, or a `DATA`, where it matches exactly. With the delimiter `"`, `T` matches only in that text: `FIND "Hello"` finds `PRINT "Hello"` but no variable `HELLO`. The line's number is no part of the text. CTRL-C stops it. |
 | `CHANGE /T/ TO /U/ [, N - M]` | Replaces `T` with `U` in the lines from `N` to `M`, `T` found as `FIND` finds it. It lists each line that holds `T`, with `T` reversed, and asks `Change (Y, N, *)?`: `Y` changes the line, `N` passes it, `*` changes it and the lines after it with no question, and any other key stops. Each `T` in the line changes, from the left. The changed line is entered as if it were typed, so `CHANGE /PRINT/ TO /?/` changes nothing that `LIST` shows, and a line that becomes empty is deleted. A change that cannot be entered, as one past 254 characters, `Line too long`, stops `CHANGE` with its error, and the lines before it stay changed. `CHANGE` ends at `READY.`, also in a program, and `CONT` cannot go on. |
 | `CLR` | Clears the variables, drops the arrays, and ends the loops and subroutines. |
 | `GOTO N` | Goes on at line `N`. |
@@ -402,9 +403,9 @@ is in.
 | `BREAK OFF [N]` | Removes the breakpoint at line `N`, or all of them. |
 | `WHERE` | Lists the `GOSUB`s, `PROC`s, functions over lines, `FOR` loops, and `DO` loops that the program is in, the last first, one a row. It may be in the program too. CTRL-C stops it. |
 
-Each stop that `CONT` goes on after, `STOP`, CTRL-C, and `STEP`'s,
-shows the line where it stopped as `LIST` shows it. On the screen, the
-statement that runs next has its colors reversed:
+Each stop that `CONT` goes on after, `STOP`, CTRL-C, a breakpoint,
+and `STEP`'s, shows the line where it stopped as `LIST` shows it. On
+the screen, the statement that runs next has its colors reversed:
 
     RUN
     Break in 20
@@ -484,8 +485,8 @@ does not stop, as `STEP` passes over such a function, and neither does
 one in the handler of `ON FRAME GOSUB`. `BREAK` may be in the program
 too, as in `5 BREAK 200`.
 
-`TRACE`, `BREAK`, `VARS`, and `WHERE` are keywords, so they are no
-names of variables.
+`TRACE`, `BREAK`, `VARS`, and `WHERE` are keywords, and so are `FIND`
+and `CHANGE`, so they are no names of variables.
 
 A program that has `TRACE` on or a breakpoint, or that runs after
 `STEP`, polls the
@@ -1402,8 +1403,7 @@ pseudo-instructions below, which only `DIS` shows:
   leading zeros. `JMP`, `JMPR`, and `CALL` of one word show their
   target, the address that the distance gives, in hex, as in `JMP 0x8000`,
   and the conditions F0 and F1 are `?F0` and `?F1`.
-- A reserved control word, including the words of the former `RTI`,
-  `INT`, and `WAIT`, and an instruction with a field that its
+- A reserved control word, and an instruction with a field that its
   mnemonic does not use and that is not R0, are a `.DAT` of their words,
   with what they would do as a comment, as nicedis.py writes them:
   `.DAT 0x00000001 ; MOVE R0, R0 (s1: R1)`.
@@ -1500,14 +1500,15 @@ is faster, as it writes the words into the memory.
 `make rom` at the top joins it with the monitor's into the ROM,
 `build/rom.bin` ([rom.mk](../rom.mk)). Both write the image as a file
 for a card too, `build/basic.rom`
-([doc/BASIC_ROM.md](../doc/BASIC_ROM.md), #153). The image is the cat of
+([doc/BASIC_ROM.md](../doc/BASIC_ROM.md)). The image is the cat of
 `basic.nasm`, `basic_expr.nasm`, `basic_prog.nasm`, `basic_cmd.nasm`,
 `basic_net.nasm`, `basic_time.nasm`, `basic_dis.nasm`,
 `basic_edit.nasm`, `basic_str.nasm`, `basic_struct.nasm`,
-`basic_mach.nasm`, and `basic_trap.nasm`, BASIC's copies of the monitor's `common.nasm`,
-`monlib.nasm`, and `mon.nasm`, the version, and the texts with the
-card's folder. `basic.nasm`'s header says what each file has, and
-"Its words" below has the words of each.
+`basic_mach.nasm`, `basic_trap.nasm`, `basic_snd.nasm`,
+`basic_file.nasm`, and `basic_dbg.nasm`, BASIC's copies of the
+monitor's `common.nasm`, `monlib.nasm`, and `mon.nasm`, the version,
+and the texts with the card's folder. `basic.nasm`'s header says what
+each file has, and "Its words" below has the words of each.
 
 The image starts with its header, after the two vectors: a magic word,
 the interface, the length, a checksum, the address of the version
@@ -1612,7 +1613,7 @@ the default. It runs these steps in order:
    than 77 characters, a port given as `"IP:PORT"`,
    a BASIC program's text, listed and run, one with a line without a
    number, bad arguments, and no answer to ARP. The writes of `SAVE`
-   and `BSAVE` (issue #155) send files of 0, 512, and 1024 bytes, the
+   and `BSAVE` send files of 0, 512, and 1024 bytes, the
    last with a lost DATA and ACKs of another port and of the block
    before, and get an ERROR after the first block, an ERROR to the
    WRQ, as a server without `--write` sends it, and no answer; and
@@ -1688,7 +1689,7 @@ the default. It runs these steps in order:
 | `load` | The ROM, with 128K words of RAM, as on the MEGA65 | `LOAD` with the monitor's `build/hello.bin` pasted: CR LF and LF line ends, tabs, blank lines, skipped lines, a line too long, blanks after a line's 76 characters, a DEL that takes back the key after them, an address given twice, and CTRL-C. Then `SYS 0x8000` runs it. |
 | `load_64k` | The ROM, with 64K words, as on the Nexys4DDR | `LOAD` at the end of that RAM. |
 | `load_emu` | The ROM, with `0xFFFFFF9E` reading 0, as in `niceemu` | `LOAD` up to the screen. |
-| `files` | The ROM, with `--step-time` and a copy of the card without partitions, with the files of `test/files_card.py`, and `test/files.in` typed | `SAVE "NAME"` and `LOAD "NAME"` of a program with each kind of token, and `RUN "NAME"`; a file written on a PC, with CR LF, lower case, a TAB, and lines of blanks; the lines that end a load: one without a number, one with too many tokens, one too long, and one with a byte from `0x80`, with the lines before them kept; a file that is not there, to `LOAD` and to `RUN`, which keep the program; a name with a dot, an empty program, `RUN "HELLO.BIN"`, a `SLOT` with no card, one that the board does not have, and slot 0 again for `LOAD`, `SAVE`, `BSAVE`, and `DELETE`, a program that runs the next, and the failures of issue #158: `BSAVE` to a slot with no card, and `LOAD` and `DELETE` of a file that is not there, trapped, a failure with no `TRAP`, `LOAD` and `RUN` of a program's text that is not there, trapped, with the program kept, a `LOAD` whose first line that is not blank has no number, trapped too, and a `LOAD` that fails after the file's first line with a number, which a `TRAP` does not take; and a program with an indent saved and loaded again, with a line of 257 characters in the file. Its output ends with `fsck.fat` on the card, and the files that it wrote, as `od -c` shows them. |
+| `files` | The ROM, with `--step-time` and a copy of the card without partitions, with the files of `test/files_card.py`, and `test/files.in` typed | `SAVE "NAME"` and `LOAD "NAME"` of a program with each kind of token, and `RUN "NAME"`; a file written on a PC, with CR LF, lower case, a TAB, and lines of blanks; the lines that end a load: one without a number, one with too many tokens, one too long, and one with a byte from `0x80`, with the lines before them kept; a file that is not there, to `LOAD` and to `RUN`, which keep the program; a name with a dot, an empty program, `RUN "HELLO.BIN"`, a `SLOT` with no card, one that the board does not have, and slot 0 again for `LOAD`, `SAVE`, `BSAVE`, and `DELETE`, a program that runs the next, and the failures of the files as errors: `BSAVE` to a slot with no card, and `LOAD` and `DELETE` of a file that is not there, trapped, a failure with no `TRAP`, `LOAD` and `RUN` of a program's text that is not there, trapped, with the program kept, a `LOAD` whose first line that is not blank has no number, trapped too, and a `LOAD` that fails after the file's first line with a number, which a `TRAP` does not take; and a program with an indent saved and loaded again, with a line of 257 characters in the file. Its output ends with `fsck.fat` on the card, and the files that it wrote, as `od -c` shows them. |
 | `data` | The ROM, with a copy of the card without partitions, with the files of `test/data_card.py`, in slot 0, a card with 3 clusters free in slot 1, and `test/data.in` typed | The data files: `PRINT#` with `;`, read back with `LINE INPUT#` and `EOF`; files with CR LF, LF, and CR, a line of 300 characters, one of 256, and lines of 255, each one line; every byte with `PRINT#` and `CHR$`, and with `BGET`; `BGET` of 1 to 4 bytes, and past the end; `SEEK#` back, on, into the buffer and past it, to the end, and past it, before `LINE INPUT#` too; `LOF` of channels to read and to write, before and after their buffer is written; `DIR$` of folders, long names, an empty folder, and one that is not there, with `LOF(0)`; `PRINT#`'s `,`, `TAB`, and `SPC`, past column 80 too; `APPEND#` to a file and to a new one, with `LOF`; `BPUT#` of 1 to 4 bytes; `GET#` to the end; `INPUT#` of numbers and strings, over an empty line, with items left, `File data`, and past the end; `DIR$`'s patterns; the slots of `DOPEN#` and `DIR$`, which close the other channel; the errors, trapped, among them `File error 23` with both handles taken; the `Syntax error`s; `LIST`; the closes of an error, `END`, `CLR`, `NEW`, `RUN`, CTRL-C, and a mount, and `STOP` and `CONT`, which keep the channel; and a full card. Its output ends with `fsck.fat` on both cards, and the files that it wrote. |
 | `time` | The ROM, with `--step-time` and a copy of the card without partitions | `TIME` not set, set, and shown; dates that are not, such as leap days of years without one, fields of one digit, month 0, day 0, letters, wrong separators, and 2106, and the clock left alone after them; the edges that are, 2000-02-29, 2100-03-01, 2104-02-29, 2^31 seconds, 2105-12-31, the last day of a leap year, and blanks in the quotes; and the dates of `SAVE`, from the clock and while it is not set or before 1980, which `mdir` shows. |
 

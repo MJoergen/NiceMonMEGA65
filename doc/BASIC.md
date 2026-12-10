@@ -1231,11 +1231,11 @@ BASIC has those, and `File open`, 2, and `File not open`, 3, as BASIC
 
 ### The debugger
 
-Proposed in #200, in four stages, of which stage 1, `TRACE`, `STEP`,
-and the line at a stop, is written in V3.3, in
-`basic/basic_dbg.nasm`, in 220 words, of which 152 are the file's and
-the rest the keyword's and the help's text, and the hooks in the other
-files (measured 2026-12-08), where the issue guessed 150. Stage 2,
+Proposed in #200, in four stages, all written in V3.3, in
+`basic/basic_dbg.nasm`. Stage 1, `TRACE`, `STEP`, and the line at a
+stop, is 220 words, of which 152 are the file's and the rest the
+keyword's and the help's text, and the hooks in the other files
+(measured 2026-12-08), where the issue guessed 150. Stage 2,
 `VARS`, is 158 words more, 137 of the file's and 21 of the keyword's
 and the help's text, where the issue guessed 150 to 250. Stage 3,
 `WHERE` and the frames kept after an error, is 129 words more, where
@@ -1258,7 +1258,7 @@ decided:
 Stage 1 settled these (decided on 2026-12-08):
 
 - **Each stop that `CONT` goes on after shows the line**: `STOP`'s,
-  the break key's, and `STEP`'s, and the breakpoints' to come. The
+  the break key's, and `STEP`'s, and, from stage 4, a breakpoint's. The
   line is as `LIST` shows it, indented, and the statement that runs
   next, from `V_CONT` up to its colon or `ELSE`, has its colors
   reversed on the screen, `LIST`'s colors, or the user's with `LISTO`
@@ -2062,14 +2062,14 @@ V3.3 (measured 2026-12-10):
 
 | Program | Steps | Seconds on the R6 |
 |---|---:|---:|
-| Rugg/Feldman 1, an empty `FOR` loop of 1000 | 102065 | 0.0036 |
+| Rugg/Feldman 1, an empty `FOR` loop of 1000 | 102072 | 0.0036 |
 | 2, `K = K + 1` and `IF` | 282590 | 0.0083 |
 | 3, and `A = K / K * K + K - K` | 579450 | 0.0161 |
 | 4, `A = K / 2 * 3 + 4 - 5` | 551450 | 0.0154 |
 | 5, and a `GOSUB` | 731150 | 0.0196 |
-| 6, and a `FOR` loop of 5 | 1428403 | 0.0399 |
+| 6, and a `FOR` loop of 5 | 1428396 | 0.0399 |
 | 7, and an array's element in it | 2272536 | 0.0647 |
-| 8, the loop of 2 with `K^2`, `LOG(K)`, and `SIN(K)` | 742117 | 0.0308 |
+| 8, the loop of 2 with `K^2`, `LOG(K)`, and `SIN(K)` | 742124 | 0.0308 |
 | The sieve of 8191, 1899 primes | 13836175 | 0.3870 |
 | 5000 strings, `bench/str.bas` | 4331289 | 0.1185 |
 
@@ -2392,13 +2392,16 @@ free (measured 2026-12-03).
 #187, the cursor keys as vim's, is 204 words more, and leaves 4517
 free (measured 2026-12-03).
 The debugger's stage 1, #200, is 220 words more, where 150 were
-guessed, and leaves 3676 free, and its stage 2, `VARS`, 158 more, and
+guessed, and leaves 3637 free, and its stage 2, `VARS`, 158 more, and
 leaves 3479 free, and its stage 3, `WHERE`, 129 more, and leaves 3350
 free, and its stage 4, `BREAK`, 168 more, and leaves 3182 free
 (measured 2026-12-08).
 `FIND` and `CHANGE`, #162, are 402 words more, of which 44 are the
 keywords', the help's, and the question's text, and leave 2780 free
 (measured 2026-12-09).
+The fixes of the mark's bar, of a typed line's frames, and of
+`RENUMBER`'s breakpoints are 67 words more, and leave 2713 free
+(measured 2026-12-10).
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

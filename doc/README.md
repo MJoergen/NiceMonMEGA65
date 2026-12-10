@@ -22,7 +22,7 @@ For those who write programs, or control the board from a PC:
 - [RELEASE_NOTES.md](RELEASE_NOTES.md) lists the changes in each release,
   newest first.
 
-Three more are beside their code:
+More are beside their code:
 
 - [basic/README.md](../basic/README.md) has BASIC, which the board
   starts with: its statements, functions, and errors.
@@ -32,6 +32,12 @@ Three more are beside their code:
 - [tools/README.md](../tools/README.md) has the tools on the PC,
   `nicemon.py` and its subcommands, which load, run, and debug programs
   on the board.
+- [examples_basic/](../examples_basic/README.md),
+  [examples_c/](../examples_c/README.md), and
+  [examples_nasm/](../examples_nasm/README.md) have the examples, in
+  BASIC, in C, and in NICE assembly, and how to build and run them.
+- [demo/README.md](../demo/README.md) has the demo, a program that
+  shows that the keyboard and the screen work.
 
 Design notes, which record how a part came to be as it is:
 
@@ -53,5 +59,18 @@ Design notes, which record how a part came to be as it is:
 
 For those who change this repository:
 
+- [monitor/INTERNALS.md](../monitor/INTERNALS.md) has what the monitor
+  keeps for itself: the routines with no entries, FAT32, the
+  scrollback, every word of its RAM, the ROM's words, and the build
+  and the tests.
+- [basic/INTERNALS.md](../basic/INTERNALS.md) has how BASIC keeps a
+  program in memory: the lines, their tokens, the variables, and the
+  strings, and every word of BASIC's own RAM.
+- [src/README.md](../src/README.md) and
+  [src/eth/README.md](../src/eth/README.md) are block diagrams of the
+  system and of its Ethernet station.
+- [synth/README.md](../synth/README.md) has the Vivado builds of the
+  boards, with their timing and size, and
+  [synth/HISTORY.md](../synth/HISTORY.md) the history of those numbers.
 - [CODING_STYLE.md](CODING_STYLE.md) is the style that the VHDL follows.
 - [RELEASE.md](RELEASE.md) describes how a release is made.

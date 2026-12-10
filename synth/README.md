@@ -314,7 +314,8 @@ flip-flops:
 
 The pipelined columns are the builds of 2026-11-26, with nice_cpu V3.0
 and `FLOW=timing`, which have no interrupts and no timer; the
-multi-cycle columns are older and have no FPU. The FPU takes 8 DSPs,
+multi-cycle columns are older and have no FPU. The FPU takes 8 DSPs
+since nice_cpu V3.3, where it took 5 in these builds,
 and its functions' constants and microcode take block RAM on the MEGA65
 and LUTs on the Nexys4DDR (see [Block RAM](#block-ram)). The
 watchpoints take about 900 to 1000 LUTs of the core. The R3's pipelined build of the same day takes 33393 LUTs
@@ -329,8 +330,11 @@ block RAM (see [Block RAM](#block-ram)), so its devices still have about
 across the boundaries of the modules, so the rows move from build to
 build more than the logic does; the totals are what count.
 
-The FPU, the math unit, and the settings page of the debugger
-(`dbg/dbg_set.vhd`) have the 11 DSPs of the design, 5, 4, and 2. The pipelined core uses no block RAM, and
+The FPU, the math unit, the sound, and the settings page of the
+debugger (`dbg/dbg_set.vhd`) have the 19 DSPs of the MEGA65's design,
+with nice_cpu V3.3: 8, 4, 5, and 2. Of the sound's 5, the synthesizer
+has 1, and the mixer's interpolation 4, which the Nexys4DDR lacks, so
+its design has 15. The pipelined core uses no block RAM, and
 the multi-cycle core one RAMB18, which Vivado infers for `src2_count`,
 the register of the shift count.
 

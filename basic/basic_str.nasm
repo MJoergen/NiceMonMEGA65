@@ -11,7 +11,7 @@
 ; element empty, 0 and 0.
 ;
 ; The heap holds the strings' characters. It is between V_SBOT and
-; V_STOP, below the frames, and grows down, towards the arrays, which
+; V_STOP, below the frames, and grows down, toward the arrays, which
 ; grow up to it. A block in it is the characters, then the length, then
 ; the back word, which says whose the block is: the offset of a variable
 ; from V_PEND, TAG_ARR and the offset of an array's element from V_VEND,

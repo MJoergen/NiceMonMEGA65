@@ -513,10 +513,10 @@ empty the heap. An edit keeps it.
 `LIST` turns the tokens back into text. It writes the keywords in upper
 case, the names from the table, the constants as `PRINT` writes them,
 or as hex for `K_HEX`, and the digits of a `K_NUM`. It puts one blank
-between two tokens, but before `)`, `,`, `;`, and `:`, after `(` and a
-sign, and between a function or an array and its `(`. So the blanks
-of a line as typed are not kept. `LISTO` adds an indent and colors,
-which are computed and never stored.
+between two tokens, but none before `)`, `,`, `;`, and `:`, none after
+`(` and a sign, and none between a function or an array and its `(`.
+So the blanks of a line as typed are not kept. `LISTO` adds an indent
+and colors, which are computed and never stored.
 
 ## A worked example
 

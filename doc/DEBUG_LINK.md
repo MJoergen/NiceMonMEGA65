@@ -168,9 +168,9 @@ has the rules of both.
 ## Versions
 
 The link's version is 0x10, which the board sends as `b10` at reset, and
-which `0xFFFFFFF2` reads. The major version is 1, since nice_cpu V3.0,
-which has no interrupts: `0xFFFFFFD0`–`D3` and `D7` are reserved, read 0,
-and take no write. A host of major version 0 stops on the board, and the
+which `0xFFFFFFF2` reads. The major version is 1. The CPU has no
+interrupts, so `0xFFFFFFD0`–`D3` and `D7` are reserved, read 0, and
+take no write. A host of major version 0 stops on the board, and the
 tools stop on a board of major version 0.
 [DEBUG.md §9](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEBUG.md#9-versions)
 has the versions, and the rules that a host follows.
