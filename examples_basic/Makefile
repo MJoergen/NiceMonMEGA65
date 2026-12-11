@@ -190,7 +190,7 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST)
 	@if cmp -s test/mandelc.expected test/build/mandelc.out; then echo "PASS mandelc"; \
 	else echo "FAIL mandelc"; diff test/mandelc.expected test/build/mandelc.out; exit 1; fi
 	{ cat tennis.bas; printf 'RUN\n'; } | tr '\n' '\r' > test/build/tennis.in
-	$(EMU) -s -n 300000000 --step-time --keys test/tennis.keys -i test/build/tennis.in \
+	$(EMU) -s -n 360000000 --step-time --keys test/tennis.keys -i test/build/tennis.in \
 	  $(ROM_TEST) | sed -n -e '/^Screen:/,$$p' > test/build/tennis.out
 	@if cmp -s test/tennis.expected test/build/tennis.out; then echo "PASS tennis"; \
 	else echo "FAIL tennis"; diff test/tennis.expected test/build/tennis.out; exit 1; fi

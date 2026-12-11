@@ -99,6 +99,13 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   and `MAX`, and `weather.bas` trims its lines with `TRIM$`.
   `chess.bas` sorts its moves with `SWAP`, the statement, where it had
   a variable of that name.
+- BASIC keeps the text of `REM` and `DATA` four characters a word,
+  where it took a word for each, so a program with comments takes less
+  memory: `chess.bas` takes 5093 words less, and has about 6500 to
+  spare on the Nexys4DDR, where it had 1400. A line with a `REM` or a
+  `DATA` of up to 254 characters fits, where one of more than about
+  150 was `Line too long`
+  ([#209](https://github.com/MJoergen/NiceMonMEGA65/issues/209)).
 
 ## V3.3 (2026-12-10)
 

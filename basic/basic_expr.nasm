@@ -45,7 +45,9 @@
 ;            TRAP, or RESUME, or in ON's list, in
 ;            bits 23..0, and the address of its line in the word after,
 ;            0 until a jump finds it (basic_prog.nasm)
-;   K_REM    the text after REM, FIND, or CHANGE, as K_STR has it
+;   K_REM    the text after REM: its length n in bits 23..0, then its
+;            n characters packed four a word, the first in bits 7..0, and
+;            a 0 byte, in (n + 4) / 4 words (issue #209)
 ;   K_ARR    an array: its entry's offset from V_PEND in bits 23..0
 ;   K_SVAR   a string variable, as K_VAR
 ;   K_SARR   an array of strings, as K_ARR
@@ -57,13 +59,15 @@
 ;            SNUMS: LEN, ASC, VAL, and INSTR, and USR, which calls a
 ;            routine with words (basic_mach.nasm), RPLAY, and BGET, EOF,
 ;            and LOF of the files (basic_file.nasm)
-;   K_DATA   the text of DATA, as K_STR has it, up to the end of the line
+;   K_DATA   the text of DATA, as K_REM has it, up to the end of the line
 ;            or a colon that is not in quotes
 ;   K_UFN    a function of DEF FN, as K_VAR (basic_struct.nasm)
 ;   K_SFNU   a function of DEF FN that gives a string, FNNAME$, as K_VAR
 ;   K_BLK    a THEN that ends its line, T_BTHEN, or an ELSE that starts
 ;            it, T_BELSE, of a block IF, and the line where the block
 ;            goes on in the word after, 0 until a run finds it
+;   K_FTXT   the text after FIND or CHANGE, as K_STR has it, which st_find
+;            parses where it is, in V_TOK too (basic_edit.nasm)
 ;
 ; The line ends with a 0 word, T_END. A name is a keyword only as a
 ; whole name, up to 16 letters and digits.
@@ -163,6 +167,7 @@ K_DATA          .EQU    21
 K_UFN           .EQU    22
 K_SFNU          .EQU    23
 K_BLK           .EQU    24
+K_FTXT          .EQU    25
 ARRAY           .EQU    0x100           ; in the length of an array's name,
 STRING          .EQU    0x200           ; of a string's,
 WHOLE           .EQU    0x800           ; and of a whole number's, with %
@@ -399,13 +404,16 @@ tok_name
                 SHL     R1, R11, 8
                 OR      R1, R1, R4
                 OR      @R8++, R1, K_KW*K
+                MOVE    R7, K_DATA*K
                 CMP     R11, I_DATA
-        ?Z      JMP     tok_data
+        ?Z      JMP     tok_pack
+                MOVE    R7, K_REM*K
                 CMP     R11, I_REM
-        ?!Z     CMP     R11, I_FIND
+        ?Z      JMP     tok_pack
+                CMP     R11, I_FIND
         ?!Z     CMP     R11, I_CHANGE
         ?!Z     JMP     tok_next
-                MOVE    R6, R8          ; REM, FIND, CHANGE: the rest of the line as it is
+                MOVE    R6, R8          ; FIND, CHANGE: the rest of the line as it is
                 MOVE    R8++, R8
                 CLR     R2
 :
@@ -418,7 +426,7 @@ tok_name
                 JMP     :-
 :
                 MOVE    @R8++, R0
-                ADD     @R6, R2, K_REM*K
+                ADD     @R6, R2, K_FTXT*K
                 MOVE    @R8, R0
                 RET
 ; A keyword that is no statement, its token from KW_TOK, and an ELSE
@@ -435,29 +443,52 @@ tok_kwtok
                 CMP     R1, T_THEN
         ?Z      MOVE    @V_TTHEN, R8
                 JMP     tok_next
-tok_data
-                MOVE    R6, R8          ; DATA: the text up to the end or a colon
+; REM's text, the rest of the line, and DATA's, up to the end or a colon
+; that is not in quotes, packed four characters a word, the first in
+; bits 7..0, and a 0 byte after it (issue #209): R7 the kind, K_REM*K or
+; K_DATA*K. The tokenizer packs with shifts, as no byte window reaches
+; V_TOK.
+tok_pack
+                MOVE    R6, R8
                 MOVE    R8++, R8
-                CLR     R2
+                CLR     R2              ; the length
                 CLR     R3              ; 1 in quotes
+                CLR     R4              ; the shift
 :
                 MOVE[M] R1, @R5
         ?Z      JMP     :+
+                CMP     R7, K_DATA*K
+        ?!Z     JMP     tp_put
                 CMP     R1, 0x22
         ?Z      XOR     R3, R3, 1
                 CMP     R1, 0x3A        ; :
         ?Z      TST     R3
         ?Z      JMP     :+
-                CMP     R8, @V_TLIM
+tp_put
+                TST     R4
+        ?!Z     JMP     tp_or
+                CMP     R8, @V_TLIM     ; a new word
         ?!C     JMP     err_long
-                MOVE    @R8++, R1
+                MOVE    @R8, R0
+tp_or
+                SHL     R1, R1, R4
+                OR      @R8, @R8, R1
                 MOVE    R5++, R5
                 MOVE    R2++, R2
+                ADD     R4, R4, 8
+                CMP     R4, 32
+        ?Z      CLR     R4
+        ?Z      MOVE    R8++, R8
                 JMP     :-
 :
-                MOVE    @R8++, R0
-                ADD     @R6, R2, K_DATA*K
-                JMP     tok_next
+                TST     R4              ; the 0 byte, a word of its own
+        ?Z      MOVE    @R8, R0         ; after four characters
+                MOVE    R8++, R8
+                ADD     @R6, R2, R7
+                CMP     R7, K_DATA*K
+        ?Z      JMP     tok_next
+                MOVE    @R8, R0         ; REM: the end of the line
+                RET
 tok_var
                 ADD     R5, R9, R10
                 CLR     R7              ; 1 after a $ or a %

@@ -22,13 +22,13 @@ YOUR MOVE? e2e4
 2  P P P P . P P P
 1  R N B Q K B N R
    a b c d e f g h
-BOOK, e7e5
-1... e7e5
+BOOK, c7c5
+1... c7c5
 
 8  r n b q k b n r
-7  p p p p . p p p
+7  p p . p p p p p
 6  . . . . . . . .
-5  . . . . p . . .
+5  . . p . . . . .
 4  . . . . P . . .
 3  . . . . . . . .
 2  P P P P . P P P
@@ -40,9 +40,9 @@ YOUR MOVE? d2d4
 2. d2d4
 
 8  r n b q k b n r
-7  p p p p . p p p
+7  p p . p p p p p
 6  . . . . . . . .
-5  . . . . p . . .
+5  . . p . . . . .
 4  . . . P P . . .
 3  . . . . . . . .
 2  P P P . . P P P
@@ -51,9 +51,9 @@ YOUR MOVE? d2d4
 2... d7d6
 
 8  r n b q k b n r
-7  p p p . . p p p
+7  p p . . p p p p
 6  . . . p . . . .
-5  . . . . p . . .
+5  . . p . . . . .
 4  . . . P P . . .
 3  . . . . . . . .
 2  P P P . . P P P
@@ -63,21 +63,21 @@ YOUR MOVE? g1f3
 3. g1f3
 
 8  r n b q k b n r
-7  p p p . . p p p
+7  p p . . p p p p
 6  . . . p . . . .
-5  . . . . p . . .
+5  . . p . . . . .
 4  . . . P P . . .
 3  . . . . . N . .
 2  P P P . . P P P
 1  R N B Q K B . R
    a b c d e f g h
-3... e5d4
+3... d6d5
 
 8  r n b q k b n r
-7  p p p . . p p p
-6  . . . p . . . .
-5  . . . . . . . .
-4  . . . p P . . .
+7  p p . . p p p p
+6  . . . . . . . .
+5  . . p p . . . .
+4  . . . P P . . .
 3  . . . . . N . .
 2  P P P . . P P P
 1  R N B Q K B . R

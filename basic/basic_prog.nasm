@@ -231,8 +231,8 @@ mm_down
                 JMP     mm_down
 
 ; tok_skip: R8 after the token at R8 and the words that its kind has,
-; by the kind: a number's words, or a string's, REM's, or DATA's text
-; and its 0. Uses R2 and R3.
+; by the kind: a number's words, a string's or FIND's text and its 0,
+; or REM's or DATA's, packed, in (n + 4) / 4 words. Uses R2 and R3.
 tok_skip
                 MOVE    R2, @R8++
                 SHR     R3, R2, 24
@@ -247,10 +247,16 @@ ts_0
 ts_4
                 ADD     R8, R8, 4
                 RET
+ts_pack
+                AND     R2, R2, 0xFFFFFF
+                ADD     R2, R2, 4
+                SHR     R2, R2, 2
+                ADD     R8, R8, R2
+                RET
 TOK_SKIPS
                 .DAT    ts_0, ts_0, ts_1, ts_1, ts_4, ts_text, ts_0, ts_0, ts_0
-                .DAT    ts_0, ts_0, ts_0, ts_0, ts_0, ts_1, ts_text, ts_0, ts_0
-                .DAT    ts_0, ts_0, ts_0, ts_text, ts_0, ts_0, ts_1
+                .DAT    ts_0, ts_0, ts_0, ts_0, ts_0, ts_1, ts_pack, ts_0, ts_0
+                .DAT    ts_0, ts_0, ts_0, ts_pack, ts_0, ts_0, ts_1, ts_text
 
 ; himem: R2 the top of BASIC's memory, HIMEM, or that of the RAM, less
 ; the variables and the stack's room. mem_top: R2 the top of the
@@ -1095,6 +1101,7 @@ list_tok
         ?!Z     CMP     R6, T_COLON
         ?!Z     CMP     R5, K_REM
         ?!Z     CMP     R5, K_DATA
+        ?!Z     CMP     R5, K_FTXT
         ?!Z     CALL    put_blank
 lt_go
                 MOVE    R1, @LIST_HUES[R5]
@@ -1146,14 +1153,16 @@ lt_go
 OPERANDS        .EQU    2+4+8+16+32+64+0x4000+0x20000+0x400000+0x800000
 LIST_KINDS
                 .DAT    0, lt_dec, lt_dec, lt_hex, lt_num, lt_str, lt_var, lt_kw, lt_punct
-                .DAT    lt_kw, lt_kw, lt_kwi, lt_kw, lt_kw, lt_dec, lt_rem, lt_var
-                .DAT    lt_var, lt_var, lt_kw, lt_kw, lt_rem, lt_var, lt_var, lt_blk
+                .DAT    lt_kw, lt_kw, lt_kwi, lt_kw, lt_kw, lt_dec, lt_pack, lt_var
+                .DAT    lt_var, lt_var, lt_kw, lt_kw, lt_pack, lt_var, lt_var, lt_blk
+                .DAT    lt_rem
 
 ; The colors of the kinds of the tokens, for hue
 LIST_HUES
                 .DAT    0, HUE_NUM, HUE_NUM, HUE_NUM, HUE_NUM, HUE_STR, HUE_NAME, 0, 0
                 .DAT    0, 0, 0, 0, 0, HUE_LINE, HUE_REM, HUE_NAME
                 .DAT    HUE_NAME, HUE_NAME, 0, 0, HUE_STR, HUE_NAME, HUE_NAME, 0
+                .DAT    HUE_REM
 
 ; A whole number: K_SMALL's and K_LINE's in the token, which K_LINE's
 ; line follows, and K_WORD's in the word after it
@@ -1235,7 +1244,9 @@ lt_num
                 POP     R9
                 RET
 
-; A string, in quotes, and the text of REM and of DATA, as it is
+; A string, in quotes, and the text of FIND and CHANGE, as it is, one
+; character a word; and the text of REM and of DATA, packed, which
+; lt_pack reads through the byte window
 lt_str
                 MOVE    R1, 0x22
                 CALL    putc
@@ -1247,6 +1258,14 @@ lt_rem
                 AND     R2, R6, 0xFFFFFF
                 ADD     R8, R8, R2
                 MOVE    R8++, R8
+                JMP     :+
+lt_pack
+                SHL     R7, R8, 2
+                ADD     R7, R7, TEXT_B
+                AND     R2, R6, 0xFFFFFF
+                ADD     R2, R2, 4
+                SHR     R2, R2, 2
+                ADD     R8, R8, R2
 :
                 MOVE[M] R1, @R7++
         ?Z      RET

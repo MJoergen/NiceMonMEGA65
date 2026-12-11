@@ -330,16 +330,17 @@ the `K_*` constants of `basic_expr.nasm`:
 | `K_PRT` | 12 | 0 for `TAB` and 1 for `SPC`, which only `PRINT` takes | 0 |
 | `K_SEP` | 13 | Its number: `THEN` 0, `ELSE` 1, `TO` 2, `STEP` 3, `WHILE` 4, `UNTIL` 5, `OFF` 6, and `UDP`'s `OPEN` 7, `SEND` 8, and `CLOSE` 9 | 0 |
 | `K_LINE` | 14 | The line number | 1: the address of the line, 0 until a jump finds it |
-| `K_REM` | 15 | The length n | n + 1, as `K_STR` |
+| `K_REM` | 15 | The length n | (n + 4) / 4: the characters, four a word, and a 0 byte |
 | `K_ARR` | 16 | The array's entry, as an offset from `V_PEND` | 0 |
 | `K_SVAR` | 17 | A string variable, as `K_VAR` | 0 |
 | `K_SARR` | 18 | An array of strings, as `K_ARR` | 0 |
 | `K_SFN` | 19 | A function that gives a string, its index in `SFNS` | 0 |
 | `K_SNUM` | 20 | A function of strings that gives a number, its index in `SNUMS` | 0 |
-| `K_DATA` | 21 | The length n of `DATA`'s text | n + 1, as `K_STR` |
+| `K_DATA` | 21 | The length n of `DATA`'s text | (n + 4) / 4, as `K_REM` |
 | `K_UFN` | 22 | A function of `DEF FN`, as `K_VAR` | 0 |
 | `K_SFNU` | 23 | A function of `DEF FN` that gives a string, as `K_VAR` | 0 |
 | `K_BLK` | 24 | 0 for the `THEN` that ends the line of a block `IF`, and 1 for the `ELSE` that starts one | 1: the line where the block goes on, 0 until a run finds it |
+| `K_FTXT` | 25 | The length n of the text after `FIND` or `CHANGE` | n + 1, as `K_STR` |
 
 ### Keywords
 
@@ -417,12 +418,25 @@ The first two are pushed on the FPU's stack in one access.
 
 A string constant is a `K_STR` token with its length n, then its n
 characters, one a word, and then a 0. A program uses the characters
-where they are, in the line, with no copy. `REM`'s text and `DATA`'s
-text have the same layout, with the kinds `K_REM` and `K_DATA`.
-`DATA`'s text goes to the end of the line, or to a colon that is not
-in quotes.
-The text after `FIND` and `CHANGE` is a `K_REM` token too, to the
-end of the line, which the statement reads itself.
+where they are, in the line, with no copy.
+
+`REM`'s text and `DATA`'s text are packed, as no string points into
+them. The `K_REM` or `K_DATA` token has the length n, and the n
+characters follow four a word, the first in bits 7..0, as `.ASCII_B`
+packs them. A 0 byte ends the text, so it takes (n + 4) / 4 words.
+`REM " X"`, for example, is `0F000002 00005820`. `DATA`'s text goes
+to the end of the line, or to a colon that is not in quotes.
+
+The tokenizer packs the text with shifts. `LIST` and `READ` read it
+through the byte window, at `0x20000000 + 4 * W + i` for the byte i of
+the word W, as `lt_pack` and `data_item` do, so `V_DPTR` holds an
+address of the window. The windows reach only the words below
+`0x04000000`, where the program is, and not `V_TOK`. Nothing reads a
+packed text in `V_TOK`: a typed `REM` or `DATA` is only passed over.
+
+The text after `FIND` and `CHANGE` goes to the end of the line too,
+but it is a `K_FTXT` token, one character a word, as `K_STR`, since
+`st_find` parses it where it is, and that is mostly in `V_TOK`.
 
 ### Line numbers
 

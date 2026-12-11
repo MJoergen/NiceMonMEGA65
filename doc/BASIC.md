@@ -1467,9 +1467,12 @@ constants and the names, so `CHANGE /I/ TO /J/` makes `PRINT` the name
 `CONT` cannot go on after a change, and `CHANGE` ends at `READY.`, as
 `RENUMBER` does, also in a program. `FIND` goes on, as `LIST` does.
 
-The rest of the line after either keyword is its text, a `K_REM`
-token, as `REM`'s, so a colon in it is no end of the statement and the
-delimiter needs no rule of the tokenizer. The statement reads the
+The rest of the line after either keyword is its text, a `K_FTXT`
+token, as `REM`'s is a `K_REM` token, so a colon in it is no end of
+the statement and the delimiter needs no rule of the tokenizer. Its
+characters are one a word, as a string's, and not packed as `REM`'s
+since #209, as the statement reads them in place, in `V_TOK`, which
+no byte window reaches. The statement reads the
 texts and the range from it, with `get_lineno` for the numbers, and
 copies the texts into `FIND_PAT`, in `V_TBUF`, as the lines that
 `CHANGE` enters again tokenize over the tokens of the direct line. A

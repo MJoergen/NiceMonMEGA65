@@ -1169,9 +1169,10 @@ auto_end
                 RET
 
 ; FIND /T/ [, N-M] and CHANGE /T/ TO /U/ [, N-M] (issue #162, doc/BASIC.md,
-; "Find and change"). The rest of the line after the keyword is a K_REM
-; token, as REM's, and holds the texts and the range: the first character
-; is the delimiter, which ends each text, and the range is LIST's. Each
+; "Find and change"). The rest of the line after the keyword is a K_FTXT
+; token, one character a word, and holds the texts and the range: the
+; first character is the delimiter, which ends each text, and the range
+; is LIST's. Each
 ; line from N to M is listed by list_one into FIND_TXT, through putc with
 ; V_SPOS there, and the characters of the text of a string, a REM, or a
 ; DATA have FIND_LIT, which lt_rem ORs in from V_FLIT. The search marks

@@ -1426,7 +1426,8 @@ di_scan
                 CALL    tok_skip
                 JMP     di_scan
 :
-                ADD     R5, R8, 1
+                SHL     R5, R8, 2       ; its text, packed, through the byte window
+                ADD     R5, R5, TEXT_B+4
                 CALL    tok_skip
                 MOVE    @V_DTOK, R8
 di_item

@@ -444,7 +444,7 @@ the board drawn, and compares the board's words of the screen, the
 pieces in the font RAM, and the screen with
 `test/chess_board.expected`. That run sets `HIMEM = 0xDC00`, the
 Nexys4DDR's, as the program fits in that board's memory with some
-1400 words to spare, so the test fails when it grows past them. The
+6500 words to spare, so the test fails when it grows past them. The
 book's choices in the tests come from the cycle counter, which is the
 same in each run of `niceemu`, but changes with the program.
 
