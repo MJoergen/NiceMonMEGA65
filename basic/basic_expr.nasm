@@ -48,7 +48,8 @@
 ;   K_SARR   an array of strings, as K_ARR
 ;   K_SFN    a function that gives a string, its index in SFNS
 ;            (basic_str.nasm) in bits 7..0: CHR$, STR$, HEX$, LEFT$, MID$,
-;            RIGHT$, TIME$, ERR$, DS$, HTTP$, URL$, DIR$, UDP$, and UDPIP$
+;            RIGHT$, TIME$, ERR$, DS$, HTTP$, URL$, DIR$, UDP$, UDPIP$,
+;            STRING$, UPPER$, LOWER$, and TRIM$ (issue #206)
 ;   K_SNUM   a function of strings that gives a number, its index in
 ;            SNUMS: LEN, ASC, VAL, and INSTR, and USR, which calls a
 ;            routine with words (basic_mach.nasm), RPLAY, and BGET, EOF,
@@ -106,6 +107,8 @@ FPU_NEG         .EQU    0x15            ; NEG,
 FPU_NOT         .EQU    0x63            ; NOT,
 FPU_SCALE10     .EQU    0x39            ; SCALE10,
 FPU_DIGITS15    .EQU    0x0F3A          ; DIGITS 15,
+FPU_DIGITS      .EQU    0x3A            ; DIGITS n,
+FPU_DUP         .EQU    0x02            ; DUP,
 FPU_FROMBCD     .EQU    0x3B            ; FROMBCD,
 FPU_SCALE2      .EQU    0x38            ; SCALE2,
 FPU_PI          .EQU    0x0330          ; and CONST 3, pi
@@ -231,6 +234,7 @@ KW_TOK
                 .DAT    K_FN*K+FN_TWO+0x4F, K_FN*K+FN_TWO+0x46, T_KEY, T_FRAME, T_SCRCHR, T_SCRCOL
                 .DAT    T_OPEN, T_SEND, T_CLOSE, T_UDPS, T_UDPIPS, T_UDPPORT
                 .DAT    K_FN*K+FN_TWO+0x17, K_FN*K+FN_TWO+0x18, T_FRAC, T_FRE
+                .DAT    K_SFN*K+14, K_SFN*K+15, K_SFN*K+16, K_SFN*K+17
 KW_TOK_END
 
 ; The characters of one-character tokens, each with its token
@@ -1326,7 +1330,7 @@ put_bcd
                 CMP     R1, 19
         ?!C     JMP     pn_exp
                 TST     R7
-        ?N      JMP     :+
+        ?N      JMP     pn_small
                 ADD     R12, R7, 1      ; the digits before the point
                 SUB     R11, R11, R12
                 CALL    put_digits
@@ -1334,7 +1338,7 @@ put_bcd
         ?N      RET
         ?Z      RET
                 JMP     pn_frac
-:
+pn_small
                 MOVE    R1, 0x30        ; 0.
                 CALL    putc
                 MOVE    R1, 0x2E
@@ -1385,6 +1389,68 @@ put_digits
                 CALL    putc
                 SUB     R12, R12, 1
                 JMP     :-
+
+; put_fix: X, taken off the FPU's stack, rounded to R2 decimals, 0 to
+; 15, and written with all of them, as C's %.Df: DIGITS n, n the digits
+; before the point and R2, which may round up to one digit more, as 9.996
+; does to 10.00. When n is above 15, as PRINT writes it; when n is 0 or
+; less, X rounds to 10^-R2 or to 0, as its digits are above 5 or not,
+; and a half to 0, as DIGITS rounds a tie to even. A result of 0 has no
+; sign (issue #206). With R2 < 0, put_num. Uses
+; R1-R7 and R9-R12.
+put_fix
+                TST     R2
+        ?N      JMP     put_num
+                MOVE    R11, R2         ; the decimals
+                MOVE    R12, @FPU_STATUS
+                CLR     R9              ; a result of 0,
+                CLR     R10
+                SUB     R7, R0, R11     ; with its last digit at 10^-D
+                AND[M]  R0, R12, FPU_ZERO
+        ?!Z     JMP     pf_drop
+                MOVE    @FPU_CMD, FPU_DUP
+                MOVE    @FPU_CMD, FPU_DIGITS15
+                ADD     R5, R11, @FPU_X_W
+                ADD     R5, R5, 1       ; n
+                MOVE    @FPU_CMD, FPU_DROP
+                MOVE    R4, @FPU_X_HI   ; the digits
+                MOVE    R6, @FPU_X_LO
+                MOVE    @FPU_CMD, FPU_DROP
+                SUB[M]  R0, R5, 1
+        ?N      JMP     pf_small
+                CMP     R5, 16
+        ?!C     JMP     put_num
+                SHL     R5, R5, 8
+                OR      @FPU_CMD, R5, FPU_DIGITS
+                MOVE    R7, @FPU_X_W
+                MOVE    @FPU_CMD, FPU_DROP
+                MOVE    R10, @FPU_X_LO
+                MOVE    R9, @FPU_X_HI
+                JMP     pf_drop
+pf_small
+                TST     R5
+        ?!Z     JMP     pf_drop         ; n < 0: 0
+                CMP     R4, 0x50000000
+        ?Z      TST     R6
+        ?Z      JMP     pf_drop         ; a half, to the even 0
+        ?!C     MOVE    R9, 0x10000000  ; 10^-D
+pf_drop
+                MOVE    @FPU_CMD, FPU_DROP
+                AND[M]  R0, R12, FPU_NEGATIVE
+        ?Z      JMP     :+
+                OR[M]   R0, R9, R10
+        ?!Z     MOVE    R1, 0x2D        ; -
+        ?!Z     CALL    putc
+:
+                TST     R7
+        ?N      ADD     R11, R11, R7
+        ?N      ADD     R11, R11, 1     ; the digits after the zeros
+        ?N      JMP     pn_small
+                ADD     R12, R7, 1
+                CALL    put_digits
+                TST     R11
+        ?!Z     JMP     pn_frac
+                RET
 
 ; The errors: each a message, after a CR LF if the cursor is not in
 ; column 0. A Syntax error in a statement shows its lines of HELP too,

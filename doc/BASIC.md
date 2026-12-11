@@ -538,6 +538,24 @@ Stage 5 (#116) has strings, as V2 has them, written in
   at its start. A count past the end is the end; a position below 1,
   a negative count, `ASC("")`, and `CHR$` outside 0 to 255 are
   `Illegal quantity`.
+- **The functions of #206** (decided on 2026-12-11): `STRING$(N, A$)`
+  is `N` times all of `A$`, as in BBC BASIC, and not its first
+  character, as in Microsoft's BASIC, which also takes a code.
+  `UPPER$` and `LOWER$`, Locomotive BASIC's names, change `A` to `Z`
+  and the letters of ISO 8859-1, `0xC0` to `0xDE` and `0xE0` to `0xFE`
+  but `0xD7` and `0xF7`, which the screen shows and `HTTP$` gives, in
+  a new block. `TRIM$` drops the characters 0 to 32 at both ends, TAB,
+  CR, and LF among them, which a web server's lines end with, and
+  points into its string, as `LEFT$` does. `STR$(X, W [, D])` pads the
+  text with blanks before it up to `W`, 0 to 255, and with `D`, 0 to
+  15, is C's `%W.Df`: `put_fix` asks the FPU for `DIGITS n`, `n` the
+  digits before the point plus `D`, which rounds once and correctly,
+  and a carry, as of 9.996 to 10.00, comes back as 1 and zeros with
+  the exponent one higher, so one more digit is shown. An `n` of 0 is
+  10^-D or 0, as the digits are above a half or not, and an `n` below
+  0 is 0. A result of 0 has no sign, and an `n` above 15, which the
+  FPU's 15 digits cannot show, is shown as `PRINT` shows it, in E
+  notation from 10^15 on.
 - **`TIME$`** is `YYYY-MM-DD HH:MM:SS`, or `""` when the clock is not
   set, and `TIME$ = A$` sets the clock as `TIME` does. A string it
   does not take is `Illegal quantity`.
@@ -2412,7 +2430,11 @@ The fixes of the mark's bar, of a typed line's frames, and of
 (measured 2026-12-10).
 `MIN`, `MAX`, `FRAC`, and `FRE`, the first of #206, are 26 words
 more, where 56 were guessed, and leave 2687 free (measured
-2026-12-11).
+2026-12-11). The strings of #206, `STRING$`, `UPPER$`, `LOWER$`,
+`TRIM$`, and `STR$(X, W, D)`, are 279 words more, where 185 were
+guessed: 166 of `basic_str.nasm`, 85 of `put_fix` and the tokens,
+and 28 of `basic.nasm`, the keywords and a line of `HELP`. They leave 2408
+free (measured 2026-12-11).
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

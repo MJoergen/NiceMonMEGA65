@@ -67,6 +67,7 @@ DATA 1, "A,B", C    the items that READ reads, numbers and strings
 READ V, W$, ...     V and W$ the next items of DATA
 RESTORE [N]         READ from the first DATA again, or from line N
 A$ + B$             LEN ASC VAL INSTR CHR$ STR$ HEX$ LEFT$ MID$ RIGHT$ TIME$
+STR$(X, W, D)       X in W columns, D decimals; STRING$(N, A$) UPPER$ LOWER$ TRIM$
 HTTP$(H$, P$)       the body of http://H$P$; URL$(S$) S$ encoded for a path
 UDP OPEN [P]        open UDP on port P, or on a free one; UDP shows the port
 UDP SEND A$, P, D$  the bytes of D$, a datagram to port P of the address A$

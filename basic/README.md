@@ -783,10 +783,13 @@ A string where a number goes, or a number where a string goes, is a
 | `VAL(A$)` | The number at the start of `A$`, after blanks, as `INPUT` reads it, such as `VAL("0x1F")` and `VAL("-3E2X")`, or 0 when there is none. |
 | `INSTR(A$, B$ [, N])` | The position of the first `B$` in `A$`, from 1, or 0 when there is none, looked for from position `N` or 1. An empty `B$` is found at `N`. |
 | `CHR$(N)` | The character of code `N`, from 0 to 255. `CHR$(0x80)` to `CHR$(0x99)` print blocks and arrows, which the editor gives no key for: ▀ at `0x80`, ▄ at `0x84`, █ at `0x88`, ▌ at `0x8C`, and ← ↑ → ↓ at `0x90` to `0x93` ([SYSTEM.md](../doc/SYSTEM.md#the-font) has them all). |
-| `STR$(X)` | The number `X` as `PRINT` shows it, such as `0.333333333333333`. |
+| `STR$(X [, W [, D]])` | The number `X` as `PRINT` shows it, such as `0.333333333333333`. With `W`, from 0 to 255, blanks before it up to `W` characters, so `STR$(7, 3)` is `"  7"`; a longer text stays whole. With `D`, from 0 to 15, `X` rounded to `D` decimals and shown with all of them, as C's `printf` shows it with `%.Df`, so `STR$(3.14159, 8, 2)` is `"    3.14"` and `STR$(2, 0, 2)` is `"2.00"`. A result of 0 has no sign, and a number of more than 15 digits before the point and after it is shown as `PRINT` shows it. |
 | `HEX$(X)` | The word `X` as 8 hex digits in upper case, such as `000000FF`. |
 | `LEFT$(A$, N)`, `RIGHT$(A$, N)` | The first and the last `N` characters of `A$`, or all of them when it has fewer. |
 | `MID$(A$, N [, M])` | `M` characters of `A$` from position `N`, from 1, or all of them from `N` on. A position past the end gives `""`. |
+| `TRIM$(A$)` | `A$` without the blanks at its start and at its end, and without the other characters from 0 to 32, such as TAB, CR, and LF. |
+| `STRING$(N, A$)` | `N` times `A$`, one after the other, so `STRING$(40, " ")` is 40 blanks and `STRING$(3, "AB")` is `ABABAB`. |
+| `UPPER$(A$)`, `LOWER$(A$)` | `A$` with its letters in upper case, or in lower case: `A` to `Z`, and the letters of ISO 8859-1, `À` to `Þ` and `à` to `þ`, but `×` and `÷`. |
 | `URL$(A$)` | `A$` encoded for the path of a URL, such as `URL$("New York")`, `New%20York` ([HTTP](#http)). |
 | `HTTP$(H$, P$)` | The page at `http://H$P$`, from a web server ([HTTP](#http)). |
 | `TIME$` | The clock's date and time, as `YYYY-MM-DD HH:MM:SS`, or `""` when it is not set. `TIME$ = A$` sets the clock, as `TIME` does, and a string that it does not take is an `Illegal quantity`. |
@@ -800,9 +803,10 @@ A position below 1 and a negative count are an `Illegal quantity`.
 | `RESTORE [N]` | Makes `READ` read from the first `DATA` again, or from that of line `N` on. `RUN` and `CLR` do so too. |
 
 The characters of a string are one to a word, as on the screen. A
-string in quotes stays in its line, and `LEFT$`, `MID$`, and `RIGHT$`
-point into their string, but a new string, of `+`, `CHR$`, `STR$`,
-`HEX$`, `TIME$`, `URL$`, `HTTP$`, `INPUT`, `READ`, and `GET`, takes a block of the heap
+string in quotes stays in its line, and `LEFT$`, `MID$`, `RIGHT$`,
+and `TRIM$` point into their string, but a new string, of `+`,
+`CHR$`, `STR$`, `HEX$`, `STRING$`, `UPPER$`, `LOWER$`, `TIME$`,
+`URL$`, `HTTP$`, `INPUT`, `READ`, and `GET`, takes a block of the heap
 below the frames: its characters and 2 words. An assignment that
 replaces a string leaves its old block unused. When a new block does
 not fit above the arrays, BASIC moves the blocks in use up over those
@@ -1746,15 +1750,15 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 3229 | 2357 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1680 | 39 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 3257 | 2384 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1765 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 2028 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1363 | 296 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, and UDP | 1768 | 237 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 210 | 44 |
 | `basic_dis.nasm` | The disassembler of `DIS` | 721 | 78 |
 | `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1395 | 5 |
-| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1154 | 11 |
+| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1320 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 973 | 45 |
 | `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 652 | 8 |
 | `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 562 | 20 |
@@ -1766,5 +1770,5 @@ table, and `make romsize` writes it again.
 | `mon.nasm` | The stubs of the entries | 48 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 19841 | 3263 |
+| In all | | 20120 | 3290 |
 <!-- /romsize basic -->

@@ -434,6 +434,15 @@ LOAD_TAIL = \rload\r9001 7\003sys 0x8000\rdump 0x9000, 4\rdump 0x1DBFF, 1\rhalt\
 # LOCAL, with AND, PRINT, and TIME$ among them; a number, a +, and an
 # item of DATA that does not fit, whose Syntax error names none; and
 # one trapped, as error 11, whose line LIST shows as it was typed.
+# sfn: the functions of strings of issue #206, test/sfn.bas typed line
+# by line: STRING$ of a string of one character and of more, of none,
+# and of an empty one, and its errors; UPPER$ and LOWER$ of the letters
+# of ISO 8859-1, but x and /, and of an empty string; TRIM$ of blanks,
+# TAB, CR, and LF, and of a string of them alone; STR$ with a width and
+# decimals, rounded as C's printf, with a carry, ties to even, a result
+# of 0 with no sign, and E notation past 15 digits, and its errors; LIST
+# of them; and a loop under a low HIMEM, whose sweeps come while
+# STRING$, UPPER$, and LOWER$ make their blocks.
 # listo: LIST's indent and colors (issue #174), test/listo.bas typed line
 # by line. LISTO 1, 2, 0, and 3, and 4, -1, and none, its errors; a
 # program with FOR, NEXT J, I, a block IF with ELSE, DO, LOOP, a FOR
@@ -830,6 +839,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	@tr '\n' '\r' < test/proc.bas > $(BUILD)/proc.txt
 	@tr '\n' '\r' < test/int.bas > $(BUILD)/int.txt
 	@tr '\n' '\r' < test/kw.bas > $(BUILD)/kw.txt
+	@tr '\n' '\r' < test/sfn.bas > $(BUILD)/sfn.txt
 	@tr '\n' '\r' < test/spr.bas > $(BUILD)/spr.txt
 	@{ tr '\n' '\r' < test/char.bas; printf 'HALT\r'; } > $(BUILD)/char.txt
 	@{ tr '\n' '\r' < test/listo.bas; printf 'HALT\r'; } > $(BUILD)/listo.txt
@@ -858,13 +868,13 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	@{ printf '$(LOAD_HEAD)'; head -n 3 $(MON)/build/hello.bin | awk '{ printf "%s\r\n", $$0 }'; \
 	  tail -n +4 $(MON)/build/hello.bin; printf '$(LOAD_TAIL)'; } > $(BUILD)/load.txt
 	@fail=0; \
-	for t in cmds basic expr funcs prog keys edit long move view redo lines arr str struct proc mach frame snd inst play loop sample wav snd_none trap int kw spr char dbg find listo usr load load_emu load_64k time files data; do \
+	for t in cmds basic expr funcs prog keys edit long move view redo lines arr str struct proc mach frame snd inst play loop sample wav snd_none trap int kw sfn spr char dbg find listo usr load load_emu load_64k time files data; do \
 	  opts=; sd=; base0=; \
 	  steps=$(MAX_STEPS); case $$t in \
 	    cmds) prog=; dump='$(DUMP_cmds)';; \
 	    basic) prog=; dump='$(DUMP_basic)';; \
 	    expr) prog=; dump='$(DUMP_expr)';; \
-	    funcs|prog|keys|edit|long|move|lines|arr|struct|proc|trap|int|kw|spr|char|find|listo) prog=; dump=;; \
+	    funcs|prog|keys|edit|long|move|lines|arr|struct|proc|trap|int|kw|sfn|spr|char|find|listo) prog=; dump=;; \
 	    str|mach|frame) prog=; dump=; opts=--step-time;; \
 	    dbg) prog=; dump=; opts=--step-time; steps=$(MAX_STEPS_LONG);; \
 	    sample) prog=; dump=; opts="--step-time --pcm-wav $(BUILD)/$$t.wav";; \

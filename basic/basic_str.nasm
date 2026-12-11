@@ -37,9 +37,10 @@
 ; The strings of an expression are on the strings' stack, V_SSTK, of
 ; SSTK_N entries, each an address and a length, as the numbers are on
 ; the FPU's. A string variable, a constant of the line, and a part of
-; another string, which LEFT$, MID$, and RIGHT$ give, are pushed as
-; they are, with no copy. A new string, of +, CHR$, STR$, HEX$, TIME$,
-; INPUT, READ, and GET, is a block owned by its slot. An assignment
+; another string, which LEFT$, MID$, RIGHT$, and TRIM$ give, are pushed
+; as they are, with no copy. A new string, of +, CHR$, STR$, HEX$,
+; STRING$, UPPER$, LOWER$, TIME$, INPUT, READ, and GET, is a block
+; owned by its slot. An assignment
 ; takes over such a block when the string is the whole of it, and
 ; copies any other into a new block of the variable. As any new block
 ; may sweep the heap, a routine reads a string's address from its entry
@@ -567,11 +568,11 @@ s_num_arg
                 RET
 
 ; The functions of strings, each called by sprimary with R8 after its
-; token, which leave a string on top. LEFT$, MID$, and RIGHT$ give a part
-; of their string, which they do not copy.
+; token, which leave a string on top. LEFT$, MID$, RIGHT$, and TRIM$
+; give a part of their string, which they do not copy.
 SFNS
                 .DAT    f_chr, f_str, f_hex, f_left, f_mid, f_right, f_time, f_err, f_ds, f_http, f_url
-                .DAT    f_dirs, f_udps, f_udpip
+                .DAT    f_dirs, f_udps, f_udpip, f_string, f_upper, f_lower, f_trim
 
 ; CHR$(N): the character of code N, 0 to 255
 f_chr
@@ -585,18 +586,62 @@ f_chr
                 MOVE    @R1, R2
                 RET
 
-; STR$(X): X as PRINT writes it, through putc into V_SCR
+; STR$(X [, W [, D]]): X as PRINT writes it, through putc into V_SCR;
+; with D, 0 to 15, X rounded to D decimals and written with all of them,
+; as C's %.Df, by put_fix; and with W, 0 to STR_MAX, with blanks before
+; it up to W characters (issue #206)
 f_str
-                CALL    paren
-                CALL    check_flags
+                CMP     @R8++, T_LPAR
+        ?!Z     JMP     err_syntax
+                CALL    eval_num        ; X
+                CLR     R1              ; no W
+                NOT     R2, R0          ; and no D
+                CMP     @R8, T_COMMA
+        ?!Z     JMP     fs_rpar
+                MOVE    R8++, R8
+                CALL    eval_word
+                CMP     R1, STR_MAX+1
+        ?!C     JMP     err_quant       ; a negative W too
+                PUSH    R1
+                NOT     R2, R0
+                CMP     @R8, T_COMMA
+        ?!Z     JMP     :+
+                MOVE    R8++, R8
+                CALL    eval_word
+                CMP     R1, 16
+        ?!C     JMP     err_quant
+                MOVE    R2, R1
+:
+                POP     R1
+fs_rpar
+                CALL    rpar
                 PUSH    R10
                 PUSH    R11
                 PUSH    R12
+                PUSH    R1
                 MOVE    @V_SPOS, V_SCR
-                CALL    put_num
+                CALL    put_fix         ; basic_expr.nasm
+                POP     R5
                 POP     R12
                 POP     R11
                 POP     R10
+                SUB     R2, @V_SPOS, V_SCR
+                SUB[M]  R6, R5, R2      ; the blanks before it
+        ?N      JMP     s_scr
+        ?Z      JMP     s_scr
+                CLR     @V_SPOS
+                PUSH    R2
+                MOVE    R1, R5
+                CALL    s_new
+                MOVE    R4, R1
+                POP     R2
+                MOVE    R3, 0x20
+:
+                MOVE    @R4++, R3
+                SUB[M]  R6, R6, 1
+        ?!Z     JMP     :-
+                MOVE    R1, V_SCR
+                JMP     s_copy
 s_scr
                 SUB     R2, @V_SPOS, V_SCR
                 CLR     @V_SPOS
@@ -665,6 +710,120 @@ s_cut
                 SUB     R2, R2, R4
                 CMP     R2, R5
         ?!C     MOVE    R2, R5
+                MOVE    @1[R3], R2
+                RET
+
+; s_block: a new block of R1 characters, of which the string on top
+; becomes the string, its characters to be written: R4 the block's
+; first word, and R1, R2, and R3 the address, the length, and the entry
+; of the string that was on top, read after the sweep. Uses R1-R5.
+s_block
+                CMP     R1, STR_MAX+1
+        ?!C     JMP     err_strlong
+                SUB     R2, @V_SSP, 1
+                OR      R2, R2, TAG_SLOT
+                PUSH    R1
+                CALL    salloc
+                MOVE    R4, R1
+                CALL    s_top
+                POP     R5
+                MOVE    @R3, R4
+                MOVE    @1[R3], R5
+                RET
+
+; STRING$(N, A$): N times A$, one after the other (issue #206)
+f_string
+                CMP     @R8++, T_LPAR
+        ?!Z     JMP     err_syntax
+                CALL    eval_word
+                TST     R1
+        ?N      JMP     err_quant
+                PUSH    R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    sexpr
+                CALL    rpar
+                POP     R6
+                CALL    s_top
+                TST     R6
+        ?Z      MOVE    @1[R3], R0      ; no times: empty
+                TST     R2
+        ?!Z     TST     R6
+        ?Z      RET
+                CMP     R6, STR_MAX+1
+        ?!C     JMP     err_strlong
+                CLR     R1
+                MOVE    R5, R6
+:
+                ADD     R1, R1, R2
+                SUB[M]  R5, R5, 1
+        ?!Z     JMP     :-
+                CALL    s_block
+:
+                PUSH    R1
+                PUSH    R2
+                CALL    s_copy
+                POP     R2
+                POP     R1
+                SUB[M]  R6, R6, 1
+        ?!Z     JMP     :-
+                RET
+
+; UPPER$(A$) and LOWER$(A$): a copy of A$ with its letters in upper case,
+; or in lower case: A to Z, and those of ISO 8859-1, 0xC0 to 0xDE and
+; 0xE0 to 0xFE, but 0xD7 and 0xF7, x and / (issue #206). R6 is the first
+; letter to change, a or A, and R7 what it adds.
+f_upper
+                CALL    fc_block
+                MOVE    R6, 0x61
+                MOVE    R7, 0xFFFFFFE0  ; -32
+                JMP     fc_next
+f_lower
+                CALL    fc_block
+                MOVE    R6, 0x41
+                MOVE    R7, 0x20
+                JMP     fc_next
+fc_block
+                CALL    s_paren
+                CALL    s_top
+                MOVE    R1, R2
+                JMP     s_block
+fc_next
+                SUB[M]  R2, R2, 1
+        ?N      RET
+                MOVE    R3, @R1++
+                SUB     R5, R3, R6
+                CMP     R5, 26
+        ?C      ADD     R3, R3, R7      ; A to Z
+                SUB     R5, R5, 0x7F
+                CMP     R5, 31
+        ?!C     JMP     :+
+                CMP     R5, 23
+        ?!Z     ADD     R3, R3, R7      ; 0xC0 to 0xDE, but 0xD7
+:
+                MOVE    @R4++, R3
+                JMP     fc_next
+
+; TRIM$(A$): A$ without the characters 0 to 32 at its start and at its
+; end, blanks, TAB, CR, and LF among them, a part of it (issue #206)
+f_trim
+                CALL    s_paren
+                CALL    s_top
+ft_start
+                TST     R2
+        ?Z      JMP     ft_set
+                CMP     @R1, 0x21
+        ?!C     JMP     ft_end
+                ADD     R1, R1, 1
+                SUB     R2, R2, 1
+                JMP     ft_start
+ft_end
+                ADD     R4, R1, R2      ; a character above 32 stops it
+                CMP     @-1[R4], 0x21
+        ?C      SUB     R2, R2, 1
+        ?C      JMP     ft_end
+ft_set
+                MOVE    @R3, R1
                 MOVE    @1[R3], R2
                 RET
 

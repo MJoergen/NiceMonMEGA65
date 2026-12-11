@@ -25,10 +25,12 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 **Upgrade notes.**
 
-- `MIN`, `MAX`, `FRAC`, and `FRE` are new keywords of BASIC
+- `MIN`, `MAX`, `FRAC`, `FRE`, `STRING$`, `UPPER$`, `LOWER$`, and
+  `TRIM$` are new keywords of BASIC
   ([#206](https://github.com/MJoergen/NiceMonMEGA65/issues/206)), so a
   saved program with a variable of one of these names, with `%` or
-  not, gets a `Syntax error`. `MIN$` and `MAX$` stay names of strings.
+  not, gets a `Syntax error`. `MIN$` and `MAX$` stay names of strings,
+  and `STRING`, `UPPER`, `LOWER`, and `TRIM` names of numbers.
 - `examples_basic/chess.bas` draws its board as a picture, and lists
   the moves to the right of it, on the screen alone. Line 50,
   `GRAPHIC = 0`, prints the board as text, as before, for a terminal on
@@ -67,6 +69,14 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   sign of `X`, and `FRE(X)`, the words free for the variables, the
   arrays, and the strings
   ([#206](https://github.com/MJoergen/NiceMonMEGA65/issues/206)).
+- BASIC has `STRING$(N, A$)`, `N` times `A$`, `UPPER$(A$)` and
+  `LOWER$(A$)`, `A$` in upper case and in lower case, with the letters
+  of ISO 8859-1, and `TRIM$(A$)`, `A$` without its blanks at both
+  ends. `STR$(X, W, D)` shows `X` in `W` columns with `D` decimals, as
+  C's `%W.Df`, so `STR$(3.14159, 8, 2)` is `"    3.14"`
+  ([#206](https://github.com/MJoergen/NiceMonMEGA65/issues/206)).
+- BASIC's `HELP` has a line on `STR$(X, W, D)` and the new functions
+  of strings.
 
 ## V3.3 (2026-12-10)
 
