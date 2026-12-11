@@ -70,6 +70,89 @@ READY.
 PRINT "["; A$; "]"
 [X  X1.0003.14159265358979]
 READY.
+PRINT 0b101, 0B11111111, 0b0, -0b1, 0b11111111111111111111111111111111, 0b1 + 0x10
+5       255     0       -1      -1      17
+READY.
+PRINT BIN$(5); " "; BIN$(0); " "; BIN$(-1); " "; BIN$(5, 8); " "; BIN$(255, 4); " "; BIN$(0x80000000)
+101 0 11111111111111111111111111111111 00000101 1111 10000000000000000000000000000000
+READY.
+PRINT VAL("0b1010"), VAL("0b102"), VAL(" -0b11"), VAL("0b"), VAL("0B1")
+10      2       -3      0       1
+READY.
+PRINT 0b111111111111111111111111111111111
+Illegal quantity
+READY.
+PRINT 0b12
+Syntax error
+PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
+READY.
+PRINT 0b
+Syntax error
+PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
+READY.
+PRINT BIN$(1, 0)
+Illegal quantity
+READY.
+PRINT BIN$(1, 33)
+Illegal quantity
+READY.
+INPUT X: PRINT X
+? 0b110
+6
+READY.
+20 B = 0b00111100 + 0b1 + 0x00FF + 0b000: PRINT B, BIN$(B, 12)
+LIST
+10 A$ = UPPER$(LOWER$(TRIM$(STRING$(2, " x ")))) + STR$(1, 2, 3) + STR$(PI, 9)
+20 B = 0b00111100 + 0b1 + 0xFF + 0b000: PRINT B, BIN$(B, 12)
+READY.
+RUN
+316     000100111100
+READY.
+A = 1.5: B% = 7: C$ = "HI" + "!": DIM D(3), E%(2, 2), F$(1): D(2) = 9: E%(1, 1) = 42: F$(1) = "XY"
+READY.
+PRINT PEEK(POINTER(A) + 1), PEEK(POINTER(B%) + 1), PEEK(POINTER(E%(1, 1))), PEEK(POINTER(C$)), PEEK(POINTER(C$) + 2), PEEK(POINTER(F$(1)) + 1)
+1073217536      1075576832      42      72      33      89
+READY.
+PRINT POINTER(E%(1, 1)) - POINTER(E%(0, 0)), POINTER(D(2)) - POINTER(D(0)), POINTER(A) >= 0x8000
+4       4       -1
+READY.
+POKE POINTER(E%(2, 2)), 5: PRINT E%(2, 2)
+5
+READY.
+PRINT POINTER(NONE)
+Undefined variable
+READY.
+PRINT POINTER(NONE$)
+Undefined variable
+READY.
+PRINT POINTER(G(1))
+Undefined array
+READY.
+PRINT POINTER(1)
+Syntax error
+PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
+READY.
+PRINT POINTER(A + 1)
+Syntax error
+PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
+READY.
+PRINT POINTER(D(4))
+Bad subscript
+READY.
+30 P = POINTER(A) + POINTER(C$) + POINTER(D(1)) + POINTER(F$(0))
+LIST 30
+30 P = POINTER(A) + POINTER(C$) + POINTER(D(1)) + POINTER(F$(0))
+READY.
+POINTER = 1
+Syntax error; POINTER is a keyword
+READY.
+BIN = 1: PRINT BIN
+1
+READY.
 NEW
 READY.
 10 HIMEM = 0x8400
@@ -91,16 +174,16 @@ READY.
 HALT
 Halted
 Screen:
-|PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
 |READY.
-|10 A$ = UPPER$(LOWER$(TRIM$(STRING$(2, " x ")))) + STR$(1, 2, 3) + STR$(PI, 9)
-|LIST
-|10 A$ = UPPER$(LOWER$(TRIM$(STRING$(2, " x ")))) + STR$(1, 2, 3) + STR$(PI, 9)
+|30 P = POINTER(A) + POINTER(C$) + POINTER(D(1)) + POINTER(F$(0))
+|LIST 30
+|30 P = POINTER(A) + POINTER(C$) + POINTER(D(1)) + POINTER(F$(0))
 |READY.
-|RUN
+|POINTER = 1
+|Syntax error; POINTER is a keyword
 |READY.
-|PRINT "["; A$; "]"
-|[X  X1.0003.14159265358979]
+|BIN = 1: PRINT BIN
+|1
 |READY.
 |NEW
 |READY.

@@ -61,7 +61,10 @@ files (#180), `DOPEN#`, `DCLOSE`, `PRINT#`, `LINE INPUT#`, `SEEK#`,
 `UDP SEND`, `UDP CLOSE`, `UDP$`, `UDPIP$`, and `UDPPORT` (#194),
 and the debugger (#200), whose stage 1, `TRACE`, `STEP`, and the
 line shown at a stop, stage 2, `VARS`, stage 3, `WHERE`, with the
-frames kept after an error, and stage 4, `BREAK`, are written.
+frames kept after an error, and stage 4, `BREAK`, are written, and so
+are the small additions of #206, `MIN`, `MAX`, `FRAC`, `FRE`,
+`STRING$`, `UPPER$`, `LOWER$`, `TRIM$`, `STR$(X, W, D)`, `GETKEY`,
+`SWAP`, `+=` and `-=`, `0b` and `BIN$`, and `POINTER`.
 `doc/BASIC_ROM.md` is the design of BASIC's image from a card's
 `BASIC*.ROM`, which replaces BASIC's part of the ROM at the first
 cold start (#153), of which all five stages are written.

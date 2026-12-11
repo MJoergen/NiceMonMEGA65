@@ -318,7 +318,7 @@ the `K_*` constants of `basic_expr.nasm`:
 | `T_END` | 0 | 0: the end of the line | 0 |
 | `K_SMALL` | 1 | A whole number, 0 to `0xFFFFFF` | 0 |
 | `K_WORD` | 2 | 0 | 1: a signed word, written in decimal |
-| `K_HEX` | 3 | 0 | 1: a signed word, written in hex |
+| `K_HEX` | 3 | 0, or for a number in binary `HEX_BIN`, bit 23, and the count of its digits typed, up to 32, in bits 5..0 | 1: a signed word, written in hex or in binary |
 | `K_NUM` | 4 | The decimal exponent, in bits 15..0 | 4: the double, then 16 digits in BCD |
 | `K_STR` | 5 | The length n | n + 1: the characters, one a word, and a 0 |
 | `K_VAR` | 6 | The variable's offset from `V_PEND` | 0 |

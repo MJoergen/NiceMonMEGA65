@@ -575,7 +575,7 @@ s_num_arg
 ; give a part of their string, which they do not copy.
 SFNS
                 .DAT    f_chr, f_str, f_hex, f_left, f_mid, f_right, f_time, f_err, f_ds, f_http, f_url
-                .DAT    f_dirs, f_udps, f_udpip, f_string, f_upper, f_lower, f_trim
+                .DAT    f_dirs, f_udps, f_udpip, f_string, f_upper, f_lower, f_trim, f_bin
 
 ; CHR$(N): the character of code N, 0 to 255
 f_chr
@@ -650,6 +650,41 @@ s_scr
                 CLR     @V_SPOS
                 MOVE    R1, V_SCR
                 JMP     s_text
+
+; BIN$(X [, N]): the word X in binary, from its first 1, or 0 for 0;
+; with N, 1 to 32, its low N digits, with the zeros in front (issue
+; #206), through put_bits and putc into V_SCR
+f_bin
+                CMP     @R8++, T_LPAR
+        ?!Z     JMP     err_syntax
+                CALL    eval_word
+                PUSH    R1
+                CLR     R5
+                CMP     @R8, T_COMMA
+        ?!Z     JMP     :+
+                MOVE    R8++, R8
+                CALL    eval_word
+                SUB     R2, R1, 1
+                CMP     R2, 32
+        ?!C     JMP     err_quant
+                MOVE    R5, R1
+:
+                CALL    rpar
+                POP     R6
+                TST     R5
+        ?!Z     JMP     fb_put
+                MOVE    R5, 32          ; the digits from the first 1
+:
+                SUB     R2, R5, 1
+                SHR[M]  R0, R6, R2
+        ?!Z     JMP     fb_put
+                SUB     R5, R5, 1
+                CMP     R5, 1
+        ?!Z     JMP     :-
+fb_put
+                MOVE    @V_SPOS, V_SCR
+                CALL    put_bits        ; basic_prog.nasm
+                JMP     s_scr
 
 ; HEX$(X): the word X in 8 digits of hex, in upper case
 f_hex
@@ -980,17 +1015,20 @@ str_num
                 CMP     @R5, 0x30
         ?!Z     JMP     sn_dec
                 AND     R1, @1[R5], 0xDF
+                MOVE    R4, 16          ; the digits' base
                 CMP     R1, 0x58        ; X
+        ?!Z     MOVE    R4, 2
+        ?!Z     CMP     R1, 0x42        ; B
         ?!Z     JMP     sn_dec
                 MOVE    R1, @2[R5]
                 CALL    dval
-                CMP     R2, 16
+                CMP     R2, R4
         ?!C     JMP     sn_dec          ; 0 alone
                 ADD     R5, R5, 2
 :
                 MOVE    R1, @R5
                 CALL    dval
-                CMP     R2, 16
+                CMP     R2, R4
         ?C      MOVE    R5++, R5
         ?C      JMP     :-
                 JMP     sn_tok

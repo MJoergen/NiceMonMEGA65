@@ -221,7 +221,10 @@ exact.
 
 - **Constants** are decimal, such as `5`, `-0.25`, `.5`, `5.`, and
   `1E3`, `1.5E-3`, or `2e+10`, or hex after `0x`, such as `0x1F`,
-  which is a signed word, so `0xFFFFFFFF` is -1. A decimal constant
+  which is a signed word, so `0xFFFFFFFF` is -1, or binary after `0b`,
+  such as `0b00111100`, up to 32 significant digits, also a signed word.
+  `LIST` shows a binary constant with as many digits as were typed, up
+  to 32, so the rows of a font or a sprite line up. A decimal constant
   keeps 16 significant digits, and the 17th rounds the 16th. A letter,
   a digit, or a point right after a constant is a `Syntax error`, and
   one too large for a double an `Overflow`. A constant too small for
@@ -341,7 +344,7 @@ program's text into BASIC and runs it, with no card
 |---|---|
 | `RUN [N]` | Runs the program, from line `N` or from its first, after a `CLR`. |
 | `RUN "NAME" [, "IP"]`, `RUN "NAME", SLOT` | Loads `NAME` as `LOAD "NAME"` does, from the card, the one in `SLOT`, or from the TFTP server at `IP`, and runs it: a BASIC program as `RUN` runs it, and a `.bin` file as `SYS 0x8000` calls it, so `RUN "CHESS.BIN"` starts nice_chess. A program may load and run the next this way. A file that is not there, or that has no line, runs nothing and keeps the program. |
-| `LIST [N] [- [M]]` | Lists the lines from `N` to `M`: `LIST 100`, `LIST 100-200`, `LIST -200`, and `LIST 100-`. The keywords are in upper case, with a blank between two tokens, but before `)`, `,`, `;`, and `:`, after `(` and a sign, and between a function or an array and its `(`. A constant is shown as `PRINT` shows it, and a hex one in hex. The lines in a loop or a block are indented, and the parts of a line have colors (How listings look below). CTRL-C stops it. |
+| `LIST [N] [- [M]]` | Lists the lines from `N` to `M`: `LIST 100`, `LIST 100-200`, `LIST -200`, and `LIST 100-`. The keywords are in upper case, with a blank between two tokens, but before `)`, `,`, `;`, and `:`, after `(` and a sign, and between a function or an array and its `(`. A constant is shown as `PRINT` shows it, a hex one in hex, and a binary one with its digits as typed. The lines in a loop or a block are indented, and the parts of a line have colors (How listings look below). CTRL-C stops it. |
 | `LISTO N` | Sets how `LIST` shows the lines, `N` 0 to 3: 1 indents them, 2 colors them, and the output of `DIS`, `DUMP`, and `HELP`, and 3, the default, does both. 0 shows them plain. Any other `N` is an `Illegal quantity`. |
 | `NEW` | Deletes the program and its variables and arrays. |
 | `DELETE N [- M]` | Deletes the lines from `N` to `M`, as `LIST` takes them: `DELETE 100`, `DELETE 100-200`, `DELETE -200`, and `DELETE 100-`. `DELETE` with a string deletes a file instead (The statements above). |
@@ -574,7 +577,35 @@ moves the numbers of the expression that wait on the FPU's stack aside
 meanwhile, so the routine has all 16 values of the FPU's stack, and
 whatever it leaves there is cleared. A number that is no word, such as
 `1E10`, is an `Illegal quantity`, and more than four numbers are a
-`Syntax error`. CTRL-C is not seen while the routine runs, as for
+`Syntax error`.
+
+`POINTER(V)` is the address of the value of the variable `V`, which a
+program passes to the routine, so that the routine works on BASIC's
+own variables and arrays:
+
+```
+60 DIM F%(8190)
+240 C = USR(0x1C000, POINTER(F%(0)), 8190)
+```
+
+- `POINTER(A%(0))` is the address of the first element of an array
+  with `%`, a word each, row by row, and `POINTER(A(0))` that of an
+  element's double, two words, the low first.
+- `POINTER(A)` and `POINTER(A%)` are the address of the variable's
+  double: a variable with `%` holds its whole number in a double too.
+- `POINTER(A$)` is the address of the string's first character, one a
+  word, and `LEN(A$)` their count.
+- A variable with no value is an `Undefined variable`, and an array
+  that no `DIM` made an `Undefined array`.
+
+The address of a number, or of an array's element, holds while the
+program runs: an edit, and a new name in a line typed, move the
+variables and the arrays. The address of a string's characters holds
+until the program makes a string, as a sweep of the strings moves
+them. So a program passes `POINTER` in the call of `USR`, and does not
+keep it. A routine in C takes a byte offset into its module's memory
+for a pointer, so its entry in assembly turns the address into one
+(`monitor/mon_c.nasm`). CTRL-C is not seen while the routine runs, as for
 `SYS`; the keys typed meanwhile wait for `GET`. A routine that ends
 with `mon_exit` goes back to `READY.`, as from `SYS`. `USR` is a
 keyword, so no variable may be named `USR`.
@@ -783,11 +814,12 @@ A string where a number goes, or a number where a string goes, is a
 |---|---|
 | `LEN(A$)` | The number of characters of `A$`. |
 | `ASC(A$)` | The code of the first character of `A$`. `ASC("")` is an `Illegal quantity`. |
-| `VAL(A$)` | The number at the start of `A$`, after blanks, as `INPUT` reads it, such as `VAL("0x1F")` and `VAL("-3E2X")`, or 0 when there is none. |
+| `VAL(A$)` | The number at the start of `A$`, after blanks, as `INPUT` reads it, such as `VAL("0x1F")`, `VAL("0b101")`, and `VAL("-3E2X")`, or 0 when there is none. |
 | `INSTR(A$, B$ [, N])` | The position of the first `B$` in `A$`, from 1, or 0 when there is none, looked for from position `N` or 1. An empty `B$` is found at `N`. |
 | `CHR$(N)` | The character of code `N`, from 0 to 255. `CHR$(0x80)` to `CHR$(0x99)` print blocks and arrows, which the editor gives no key for: ▀ at `0x80`, ▄ at `0x84`, █ at `0x88`, ▌ at `0x8C`, and ← ↑ → ↓ at `0x90` to `0x93` ([SYSTEM.md](../doc/SYSTEM.md#the-font) has them all). |
 | `STR$(X [, W [, D]])` | The number `X` as `PRINT` shows it, such as `0.333333333333333`. With `W`, from 0 to 255, blanks before it up to `W` characters, so `STR$(7, 3)` is `"  7"`; a longer text stays whole. With `D`, from 0 to 15, `X` rounded to `D` decimals and shown with all of them, as C's `printf` shows it with `%.Df`, so `STR$(3.14159, 8, 2)` is `"    3.14"` and `STR$(2, 0, 2)` is `"2.00"`. A result of 0 has no sign, and a number of more than 15 digits before the point and after it is shown as `PRINT` shows it. |
 | `HEX$(X)` | The word `X` as 8 hex digits in upper case, such as `000000FF`. |
+| `BIN$(X [, N])` | The word `X` in binary, from its first 1, such as `BIN$(5)`, `101`, and `0` for 0; with `N`, from 1 to 32, its low `N` digits with the zeros in front, so `BIN$(5, 8)` is `00000101`. |
 | `LEFT$(A$, N)`, `RIGHT$(A$, N)` | The first and the last `N` characters of `A$`, or all of them when it has fewer. |
 | `MID$(A$, N [, M])` | `M` characters of `A$` from position `N`, from 1, or all of them from `N` on. A position past the end gives `""`. |
 | `TRIM$(A$)` | `A$` without the blanks at its start and at its end, and without the other characters from 0 to 32, such as TAB, CR, and LF. |
@@ -1755,17 +1787,17 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 3314 | 2437 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1880 | 39 |
-| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 2059 | 52 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 3337 | 2459 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1905 | 39 |
+| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 2078 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1363 | 296 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, and UDP | 1768 | 237 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 210 | 44 |
 | `basic_dis.nasm` | The disassembler of `DIS` | 721 | 78 |
 | `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1395 | 5 |
-| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1400 | 11 |
+| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1442 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 973 | 45 |
-| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 652 | 8 |
+| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 680 | 8 |
 | `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 562 | 20 |
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 2280 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 840 | 22 |
@@ -1775,5 +1807,5 @@ table, and `make romsize` writes it again.
 | `mon.nasm` | The stubs of the entries | 48 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 20403 | 3343 |
+| In all | | 20540 | 3365 |
 <!-- /romsize basic -->

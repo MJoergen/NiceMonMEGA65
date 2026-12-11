@@ -1165,10 +1165,13 @@ lt_dec
         ?!Z     MOVE    R8++, R8
                 JMP     putdec
 
-; A number in hex, with 0x and its digits from the first that is not 0
+; A number in hex, with 0x and its digits from the first that is not 0;
+; or in binary, with 0b and as many digits as were typed
 lt_hex
                 MOVE    R1, 0x30
                 CALL    putc
+                AND[M]  R0, R6, HEX_BIN
+        ?!Z     JMP     lt_bin
                 MOVE    R1, 0x78        ; x
                 CALL    putc
                 MOVE    R6, @R8++
@@ -1191,6 +1194,21 @@ lt_hex
                 SUB[M]  R5, R5, 1
         ?!Z     JMP     :-
                 RET
+
+lt_bin
+                MOVE    R1, 0x62        ; b
+                CALL    putc
+                AND     R5, R6, 0x3F
+                MOVE    R6, @R8++
+; put_bits: the low R5 bits of R6 as digits, 0 and 1. Uses R1-R5.
+put_bits
+                SUB[M]  R5, R5, 1
+        ?N      RET
+                SHR     R1, R6, R5
+                AND     R1, R1, 1
+                ADD     R1, R1, 0x30
+                CALL    putc
+                JMP     put_bits
 
 ; A number with a fraction or an exponent: its digits as PRINT writes
 ; them, from those that the token keeps, and the exponent in the token

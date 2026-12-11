@@ -556,6 +556,16 @@ Stage 5 (#116) has strings, as V2 has them, written in
   0 is 0. A result of 0 has no sign, and an `n` above 15, which the
   FPU's 15 digits cannot show, is shown as `PRINT` shows it, in E
   notation from 10^15 on.
+- **Binary, and `POINTER`, of #206** (decided on 2026-12-11): a
+  constant after `0b` is a `K_HEX` token with `HEX_BIN` and the count
+  of its digits typed, up to 32, so `LIST` shows `0b00111100` with its
+  zeros, where a hex constant loses them. `VAL` and `INPUT` take it, as
+  `str_num` tokenizes the number. `BIN$(X [, N])` writes through
+  `put_bits`, `LIST`'s, into `V_SCR`. `POINTER(V)` takes a variable,
+  not an expression, and gives the address of its value, as `lvalue`
+  and `lvalue_s` find it, which `USR` passes to a routine. A C routine
+  turns it into a byte offset in its entry, as `POINTER` has no second
+  form for C.
 - **`TIME$`** is `YYYY-MM-DD HH:MM:SS`, or `""` when the clock is not
   set, and `TIME$ = A$` sets the clock as `TIME` does. A string it
   does not take is `Illegal quantity`.
@@ -2442,6 +2452,9 @@ lines of `HELP`. An assignment with `=` takes the steps it took before,
 as `+=` and `-=` branch off after its test of the `=`, and the
 tokenizer makes the variable of `V += X` in a line typed, as it makes
 that of `V = X`. They leave 2125 free (measured 2026-12-11).
+`0b` and `BIN$`, and `POINTER`, the last of #206, are 137 words more,
+where 120 were guessed, and leave 1988 free (measured 2026-12-11). #206
+is 725 words in all, where 541 were guessed.
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

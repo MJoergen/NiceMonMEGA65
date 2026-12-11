@@ -10,7 +10,9 @@
 ;
 ;   K_SMALL  a whole number of 0 to 0xFFFFFF, in bits 23..0
 ;   K_WORD   a whole number in decimal, a signed word, in the word after
-;   K_HEX    a number in hex, a signed word, in the word after
+;   K_HEX    a number in hex, a signed word, in the word after; or with
+;            HEX_BIN, one in binary, with the count of its digits typed,
+;            up to 32, in bits 5..0, which LIST shows (issue #206)
 ;   K_NUM    any other number: the exponent e in bits 15..0, then the
 ;            double, low word first, then up to 16 digits in BCD, low
 ;            word first, the first digit in bits 31..28 of the second, as
@@ -31,7 +33,8 @@
 ;            0x400002 for FRAME (issue #193), which takes none; with FN_TWO
 ;            and no FPU command, 0x10000 for SCRCHR and 0x20000 for SCRCOL
 ;            (issue #196); with FN_TWO, MIN and MAX; 0x20000 for FRE, and
-;            0x30000 and FMOD for FRAC, which pushes 1 first (issue #206)
+;            0x30000 and FMOD for FRAC, which pushes 1 first, and
+;            0x40000 for POINTER, which takes a variable (issue #206)
 ;   K_NOT    NOT, with its FPU command
 ;   K_KW     a statement: its index in KEYWORDS in bits 15..8, and the
 ;            byte after its keyword, its program of ops, in bits 7..0
@@ -49,7 +52,7 @@
 ;   K_SFN    a function that gives a string, its index in SFNS
 ;            (basic_str.nasm) in bits 7..0: CHR$, STR$, HEX$, LEFT$, MID$,
 ;            RIGHT$, TIME$, ERR$, DS$, HTTP$, URL$, DIR$, UDP$, UDPIP$,
-;            STRING$, UPPER$, LOWER$, and TRIM$ (issue #206)
+;            STRING$, UPPER$, LOWER$, TRIM$, and BIN$ (issue #206)
 ;   K_SNUM   a function of strings that gives a number, its index in
 ;            SNUMS: LEN, ASC, VAL, and INSTR, and USR, which calls a
 ;            routine with words (basic_mach.nasm), RPLAY, and BGET, EOF,
@@ -138,6 +141,7 @@ NO_VAR          .EQU    0xFFFFFF        ; the offset of a name that has no varia
 K_SMALL         .EQU    1               ; the kinds of a token
 K_WORD          .EQU    2
 K_HEX           .EQU    3
+HEX_BIN         .EQU    0x800000        ; in K_HEX's token: a number in binary
 K_NUM           .EQU    4
 K_STR           .EQU    5
 K_VAR           .EQU    6
@@ -201,6 +205,7 @@ T_RND           .EQU    K_FN*K+0x800000
 T_PI            .EQU    K_FN*K+FPU_PI
 T_KEY           .EQU    K_FN*K+0x10000
 T_FRE           .EQU    K_FN*K+0x20000
+T_POINTER       .EQU    K_FN*K+0x40000
 T_FRAC          .EQU    K_FN*K+0x30000+FPU_FMOD
 FPU_FMOD        .EQU    0x1D
 T_FRAME         .EQU    K_FN*K+0x400002
@@ -236,7 +241,7 @@ KW_TOK
                 .DAT    K_FN*K+FN_TWO+0x4F, K_FN*K+FN_TWO+0x46, T_KEY, T_FRAME, T_SCRCHR, T_SCRCOL
                 .DAT    T_OPEN, T_SEND, T_CLOSE, T_UDPS, T_UDPIPS, T_UDPPORT
                 .DAT    K_FN*K+FN_TWO+0x17, K_FN*K+FN_TWO+0x18, T_FRAC, T_FRE
-                .DAT    K_SFN*K+14, K_SFN*K+15, K_SFN*K+16, K_SFN*K+17
+                .DAT    K_SFN*K+14, K_SFN*K+15, K_SFN*K+16, K_SFN*K+17, K_SFN*K+18, T_POINTER
 KW_TOK_END
 
 ; The characters of one-character tokens, each with its token
@@ -680,6 +685,8 @@ tn_kw
                 AND     R2, @1[R5], 0xDF
                 CMP     R2, 0x58        ; X
         ?Z      JMP     tok_hex
+                CMP     R2, 0x42        ; B
+        ?Z      JMP     tok_bin
 :
                 CLR     R1
                 CLR     R2
@@ -846,19 +853,31 @@ tok_line
                 MOVE    @R8++, R0
                 JMP     tok_next
 
-; A number in hex after 0x or 0X, of at most 8 significant digits
+; A number in hex after 0x or 0X, of at most 8 significant digits, or
+; in binary after 0b or 0B, of at most 32 (issue #206): R4 the bits of a
+; digit, R7 the digits' base, and R9 the shift that leaves the bits that
+; would go past 32
 tok_hex
+                MOVE    R4, 4
+                JMP     :+
+tok_bin
+                ONE     R4
+:
+                ONE     R7
+                SHL     R7, R7, R4
+                MOVE    R9, 32
+                SUB     R9, R9, R4
                 ADD     R5, R5, 2
                 MOVE    R6, R5
                 CLR     R3
 :
                 MOVE    R1, @R5
                 CALL    dval
-                CMP     R2, 16
+                CMP     R2, R7
         ?!C     JMP     :+
-                CMP     R3, 0x10000000
-        ?!C     JMP     err_quant       ; 33 bits or more
-                SHL     R3, R3, 4
+                SHR[M]  R0, R3, R9
+        ?!Z     JMP     err_quant       ; 33 bits or more
+                SHL     R3, R3, R4
                 OR      R3, R3, R2
                 MOVE    R5++, R5
                 JMP     :-
@@ -866,10 +885,18 @@ tok_hex
                 CMP     R5, R6
         ?Z      JMP     err_syntax      ; no digits
                 CMP     R2, 36
-        ?C      JMP     err_syntax      ; a letter after it
+        ?C      JMP     err_syntax      ; a letter or a digit after it
                 CMP     @R5, 0x2E
         ?Z      JMP     err_syntax
-                MOVE    @R8++, K_HEX*K
+                MOVE    R1, K_HEX*K
+                CMP     R4, 1
+        ?!Z     JMP     :+
+                SUB     R2, R5, R6      ; the digits typed
+                CMP     R2, 33
+        ?!C     MOVE    R2, 32
+                OR      R1, R2, K_HEX*K+HEX_BIN
+:
+                MOVE    @R8++, R1
                 MOVE    @R8++, R3
                 JMP     tok_next
 
@@ -1044,6 +1071,8 @@ p_fn
         ?Z      JMP     p_frame         ; basic_mach.nasm
                 CMP     R1, T_RSAMPLE
         ?Z      JMP     p_rsample       ; basic_snd.nasm
+                CMP     R1, T_POINTER
+        ?Z      JMP     p_pointer       ; basic_mach.nasm
                 AND[M]  R0, R1, 0x200000
         ?!Z     JMP     p_er            ; ER and EL, basic_trap.nasm
                 PUSH    R1

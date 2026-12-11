@@ -119,6 +119,32 @@ sleep_frame
                 MOVE    R11, GOSUB_TAG+FH_WORDS*SIZE1+FH_MARK+FH_SLEEP
                 JMP     f_call          ; whose RETURN goes on at sleep_wait
 
+; POINTER(V): the address of the value of V, a variable or an element of
+; an array (issue #206): of a number's double, the low word first, of an
+; element's word in an array with %, or of a string's first character,
+; one a word. A variable with no value is an Undefined variable.
+p_pointer
+                CMP     @R8++, T_LPAR
+        ?!Z     JMP     err_syntax
+                SHR     R2, @R8, 24
+                CMP     R2, K_SVAR
+        ?!Z     CMP     R2, K_SARR
+        ?Z      JMP     :+
+                CALL    lv_def
+                AND     R2, R1, 0x3FFFFFFF  ; without INT_VAR and WORD_CELL
+                TST     R1
+        ?!N     CMP     @1[R2], 0xFFFFFFFF
+                JMP     :++
+:
+                CALL    lv_sdef
+                MOVE    R2, @R1
+                CMP     @1[R1], 0xFFFFFFFF
+:
+        ?Z      JMP     err_undef
+                CALL    rpar
+                MOVE    @FPU_X_W, R2
+                RET
+
 ; FRAME: the frame counter, unsigned, on the FPU's stack, which
 ; primary's p_fn comes to
 p_frame

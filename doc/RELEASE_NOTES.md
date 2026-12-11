@@ -26,11 +26,14 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 **Upgrade notes.**
 
 - `MIN`, `MAX`, `FRAC`, `FRE`, `STRING$`, `UPPER$`, `LOWER$`,
-  `TRIM$`, `GETKEY`, and `SWAP` are new keywords of BASIC
+  `TRIM$`, `GETKEY`, `SWAP`, `BIN$`, and `POINTER` are new keywords
+  of BASIC
   ([#206](https://github.com/MJoergen/NiceMonMEGA65/issues/206)), so a
   saved program with a variable of one of these names, with `%` or
   not, gets a `Syntax error`. `MIN$` and `MAX$` stay names of strings,
-  and `STRING`, `UPPER`, `LOWER`, and `TRIM` names of numbers.
+  and `STRING`, `UPPER`, `LOWER`, `TRIM`, and `BIN` names of numbers.
+- A number typed as `0b` and binary digits, which was a `0` and the
+  name of a variable such as `B101`, is a constant in binary.
 - `examples_basic/chess.bas` draws its board as a picture, and lists
   the moves to the right of it, on the screen alone. Line 50,
   `GRAPHIC = 0`, prints the board as text, as before, for a terminal on
@@ -82,8 +85,20 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   which exchanges two numbers or two strings, and `V += X` and
   `V -= X`, and `A$ += B$`
   ([#206](https://github.com/MJoergen/NiceMonMEGA65/issues/206)).
-- `examples_basic/chess.bas` sorts its moves with `SWAP`, the
-  statement, where it had a variable of that name.
+- BASIC takes constants in binary, `0b00111100`, which `LIST` shows
+  with their digits as typed, and `VAL` and `INPUT` take them too.
+  `BIN$(X [, N])` is `X` in binary. `POINTER(V)` is the address of a
+  variable's value, or of an array's element, or of a string's
+  characters, for `USR`
+  ([#206](https://github.com/MJoergen/NiceMonMEGA65/issues/206)).
+- `HELP` has a line on `POINTER`, and `BIN$` in its line of strings.
+- The BASIC examples use the new functions and statements: `chess.bas`,
+  `connect4.bas`, and `gomoku.bas` wait for a key with `GETKEY` and
+  build their blanks with `STRING$`, `gomoku.bas` pads its numbers with
+  `STR$(X, W)`, `tennis.bas` keeps the rackets on the court with `MIN`
+  and `MAX`, and `weather.bas` trims its lines with `TRIM$`.
+  `chess.bas` sorts its moves with `SWAP`, the statement, where it had
+  a variable of that name.
 
 ## V3.3 (2026-12-10)
 

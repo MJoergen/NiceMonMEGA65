@@ -4,6 +4,7 @@ READY.
 help
 SYS A               call the program at A, such as SYS 0x8000; SYS 0 restarts
 USR(A, X, ...)      R1 of the routine at A, called quietly with up to 4 words X
+POINTER(V)          the address of the value of V, A(0), or A$, to pass to USR
 LOAD                enter lines of ADDR WORD in hex, as a .bin file has them
 LOAD "NAME" [, S]   load the program NAME.BAS, or NAME.BIN, from the SD card
 LOAD "NAME", "IP"   load it from the TFTP server at IP
@@ -69,7 +70,7 @@ CHANGE /T/ TO /U/ [, N-M]  replace T with U, asking for each line
 DATA 1, "A,B", C    the items that READ reads, numbers and strings
 READ V, W$, ...     V and W$ the next items of DATA
 RESTORE [N]         READ from the first DATA again, or from line N
-A$ + B$             LEN ASC VAL INSTR CHR$ STR$ HEX$ LEFT$ MID$ RIGHT$ TIME$
+A$ + B$             LEN ASC VAL INSTR CHR$ STR$ HEX$ BIN$ LEFT$ MID$ RIGHT$ TIME$
 STR$(X, W, D)       X in W columns, D decimals; STRING$(N, A$) UPPER$ LOWER$ TRIM$
 HTTP$(H$, P$)       the body of http://H$P$; URL$(S$) S$ encoded for a path
 UDP OPEN [P]        open UDP on port P, or on a free one; UDP shows the port
