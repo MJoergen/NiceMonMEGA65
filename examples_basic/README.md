@@ -498,9 +498,12 @@ seconds:
     VALUE -12, 730 NODES, 1.8 S
 
 A value from 10000 up is a win that the computer has found, and one
-from -10000 down a loss that it cannot avoid. With 6 moves ahead,
-a move takes `niceemu` up to some 530 million steps, and some 50
-million on average over a game, fewer as the board fills up.
+from -10000 down a loss that it cannot avoid. With 6 moves ahead, a
+game of the computer against itself takes 58 seconds on the MEGA65 R6,
+1.5 seconds a move on average, and 5.5 at most, fewer as the board
+fills up. A hard position may take longer: one move of another game
+took 530 million steps in `niceemu`, which would be some 15 seconds on
+the R6.
 
 ### How it works
 
