@@ -17,9 +17,11 @@
 ; from V_PEND, TAG_ARR and the offset of an array's element from V_VEND,
 ; TAG_SLOT and a slot of the strings' stack, or TAG_FRAME and the offset
 ; from V_STOP of a variable's two words that an L frame keeps, for LOCAL
-; and the parameters (basic_struct.nasm). A block is live when its
+; and the parameters (basic_struct.nasm), or TAG_PIN and a channel of
+; TCP less 1 (basic_net.nasm). A block is live when its
 ; owner holds its address and its length, or when its slot is on the
-; strings' stack and holds an address in it. Nothing frees a block: an
+; strings' stack and holds an address in it, or when its channel's word
+; holds its address. Nothing frees a block: an
 ; assignment that replaces a string leaves its old block dead, and so
 ; does the end of a statement for the blocks of its temporaries. The
 ; offsets stay right when an edit moves the variables and the arrays,
@@ -30,9 +32,11 @@
 ; from its top down, and moves each live block up over the dead ones
 ; below it: the back word gives the owner, whose address it sets again,
 ; and each entry of the strings' stack with an address in the block
-; moves with it. A block that does not fit the heap, which a program
-; that SYS ran may leave, ends the sweep, and the blocks below it stay
-; where they are.
+; moves with it. A block of a channel of TCP is pinned: the ROM has its
+; control block, so it stays in its place, the room above it becomes one
+; dead block, and the sweep goes on below it (issue #207). A block that
+; does not fit the heap, which a program that SYS ran may leave, ends
+; the sweep, and the blocks below it stay where they are.
 ;
 ; The strings of an expression are on the strings' stack, V_SSTK, of
 ; SSTK_N entries, each an address and a length, as the numbers are on
@@ -63,7 +67,8 @@ SARG_MAX        .EQU    80              ; the characters of a statement's string
 NUMC_MAX        .EQU    143             ; the characters that str_num looks at
 TAG_ARR         .EQU    0x40000000      ; in a back word: an array's element,
 TAG_SLOT        .EQU    0x80000000      ; or a slot of the strings' stack,
-TAG_FRAME       .EQU    0xC0000000      ; or an L frame's variable, from V_STOP
+TAG_FRAME       .EQU    0xC0000000      ; or an L frame's variable, from V_STOP,
+TAG_PIN         .EQU    0xFFFFFFF0      ; or, plus the channel less 1, a channel of TCP's block
 STR_KINDS       .EQU    0x8E0020        ; the kinds of the tokens that start a string, a bit each
 T_TIMES         .EQU    K_SFN*K+6       ; TIME$
 
@@ -198,6 +203,9 @@ gc_next
                 SUB     R5, R1, R4
                 SUB     R5, R5, 2
                 MOVE    R6, @-1[R1]
+                SUB     R3, R6, TAG_PIN
+                CMP     R3, TCH_N
+        ?C      JMP     gc_pin          ; a channel's
                 CALL    gc_live
         ?!Z     JMP     gc_dead
                 SUB[M]  R8, R2, R1
@@ -228,12 +236,14 @@ gc_keep
 gc_dead
                 MOVE    R1, R5
                 JMP     gc_next
+gc_pin
+                CMP     @V_TCH[R3], R5
+        ?!Z     JMP     gc_dead         ; its channel is closed
+                CALL    gc_hole
+                MOVE    R2, R5          ; it stays
+                JMP     gc_dead
 gc_bad
-                SUB[M]  R3, R2, R1      ; the room above it: a dead block
-        ?Z      JMP     gc_done
-                SUB     R3, R3, 2
-                MOVE    @-2[R2], R3
-                MOVE    @-1[R2], 0xFFFFFFFF
+                CALL    gc_hole
                 JMP     gc_done
 gc_end
                 MOVE    @V_SBOT, R2
@@ -249,6 +259,16 @@ gc_done
                 POP     R3
                 POP     R2
                 POP     R1
+                RET
+
+; gc_hole: the room from the block that ends at R1 up to R2, where the
+; live blocks went, one dead block. Uses R3.
+gc_hole
+                SUB[M]  R3, R2, R1
+        ?Z      RET
+                SUB     R3, R3, 2
+                MOVE    @-2[R2], R3
+                MOVE    @-1[R2], 0xFFFFFFFF
                 RET
 
 ; gc_live: Z when the block at R5, of R4 characters, with the back word
@@ -576,6 +596,7 @@ s_num_arg
 SFNS
                 .DAT    f_chr, f_str, f_hex, f_left, f_mid, f_right, f_time, f_err, f_ds, f_http, f_url
                 .DAT    f_dirs, f_udps, f_udpip, f_string, f_upper, f_lower, f_trim, f_bin
+                .DAT    f_tcps, f_tcpip
 
 ; CHR$(N): the character of code N, 0 to 255
 f_chr
@@ -905,6 +926,7 @@ p_snum
                 JMP     @SNUMS[R1]
 SNUMS
                 .DAT    f_len, f_asc, f_val, f_instr, f_usr, f_rplay, f_bget, f_eof, f_lof
+                .DAT    f_tcpst
 
 ; LEN(A$): its characters
 f_len

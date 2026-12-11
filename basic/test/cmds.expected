@@ -77,6 +77,11 @@ UDP OPEN [P]        open UDP on port P, or on a free one; UDP shows the port
 UDP SEND A$, P, D$  the bytes of D$, a datagram to port P of the address A$
 UDP$                the next datagram, or ""; UDPIP$ and UDPPORT its source
 UDP CLOSE           close UDP, as RUN, NEW, END, and SYS do
+TCP LISTEN#N, P [, R, S]  make channel N, 1 to 4, wait for a peer on port P
+TCP OPEN#N, H$, P [, R, S]  open channel N to port P of the host H$
+TCP SEND#N, A$ [, K]  send A$; with K, send what fits, and K is its bytes
+TCP$(N [, M])       up to M bytes that came, or ""; TCPSTATE(N), TCPIP$(N)
+TCP CLOSE [#N [, 1]]  close channel N, with 1 a reset, or every channel
 ON X GOTO N, M, ...  go on at the line of the X-th number, or GOSUB it
 ON FRAME GOSUB N    call line N before a statement once a frame; ON FRAME OFF
 DEF FNA(X) = E      the function FNA of X, as FNA(2); FNA$ gives a string

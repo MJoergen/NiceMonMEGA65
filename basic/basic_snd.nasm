@@ -63,7 +63,7 @@ FPU_LOG2        .EQU    0x49            ; and LOG2
 V_SNEXT         .EQU    0xFFFFE911      ; for the sound: the earliest end of a note, in the low word of TI,
 V_SON           .EQU    0xFFFFE912      ; the channels whose note has an end, a bit each,
 V_VOL           .EQU    0xFFFFE913      ; VOL, 0 to 15,
-V_SLOAD         .EQU    0xFFFFE914      ; the channels that have their voice, a bit each,
+V_SLOAD         .EQU    0xFFFFE0C7      ; the channels that have their voice, a bit each,
 V_SEND          .EQU    0xFFFFE918      ; and the end of each channel's note, 8 words, to 0xFFFFE91F
 V_SVOICE        .EQU    0xFFFFE000      ; the voice of each channel, 8 words,
 V_INST          .EQU    0xFFFFE008      ; the voices of the instruments 10 to 15, 6 of VOICE words,
@@ -559,22 +559,28 @@ snd_sync
                 JMP     snd_sync
 
 ; key_con: con_key for key, with the flags R1; while it waits for a key
-; and a note has its end, the tick between polls with no wait. Uses
+; and a note has its end, or a channel of TCP is open (basic_net.nasm),
+; the tick and the network's poll between polls with no wait. Uses
 ; R1-R6.
 key_con
                 AND[M]  R0, R1, 1
         ?Z      JMP     CON_KEY         ; no wait
 :
                 TST     @V_SON
-        ?Z      JMP     CON_KEY         ; no end: con_key waits
+        ?!Z     JMP     :+
+                CALL    tch_any
+        ?Z      JMP     CON_KEY         ; no end and no channel: con_key waits
+:
                 PUSH    R1
                 AND     R1, R1, 0xFFFFFFFE
                 CALL    CON_KEY
                 TST     R1
         ?!N     JMP     :+              ; a key
-                CALL    snd_tick
+                TST     @V_SON
+        ?!Z     CALL    snd_tick
+                CALL    tch_poll
                 POP     R1
-                JMP     :-
+                JMP     :--
 :
                 POP     R2
                 RET

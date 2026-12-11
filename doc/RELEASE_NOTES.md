@@ -34,6 +34,11 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   and `STRING`, `UPPER`, `LOWER`, `TRIM`, and `BIN` names of numbers.
 - A number typed as `0b` and binary digits, which was a `0` and the
   name of a variable such as `B101`, is a constant in binary.
+- `TCP`, `LISTEN`, `TCP$`, `TCPSTATE`, and `TCPIP$` are new keywords
+  of BASIC
+  ([#207](https://github.com/MJoergen/NiceMonMEGA65/issues/207)), so a
+  saved program with a variable named `TCP` or `LISTEN` gets a `Syntax
+  error`.
 - `examples_basic/chess.bas` draws its board as a picture, and lists
   the moves to the right of it, on the screen alone. Line 50,
   `GRAPHIC = 0`, prints the board as text, as before, for a terminal on
@@ -106,6 +111,19 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   `DATA` of up to 254 characters fits, where one of more than about
   150 was `Line too long`
   ([#209](https://github.com/MJoergen/NiceMonMEGA65/issues/209)).
+- BASIC talks TCP, on four channels: `TCP LISTEN#N, P` waits for a
+  peer on port `P`, `TCP OPEN#N, H$, P` connects to one, `TCP SEND#N,
+  A$` sends, `TCP$(N)` gives what came, `TCPSTATE(N)` and `TCPIP$(N)`
+  tell the state and the peer, and `TCP CLOSE#N` closes. A program
+  serves a PC's `nc` or talks to a server of its own
+  ([basic/README.md](../basic/README.md#tcp),
+  [#207](https://github.com/MJoergen/NiceMonMEGA65/issues/207)).
+- `HELP` has five lines on TCP.
+- A program that uses the monitor's TCP may read the local port, the
+  peer's port, and the peer's IP address from words 3 to 5 of the
+  control block, `MON_TCP_CB_LPORT`, `MON_TCP_CB_RPORT`, and
+  `MON_TCP_CB_RIP` of `mon.h`
+  ([monitor/README.md](../monitor/README.md#tcp-and-dns)).
 
 ## V3.3 (2026-12-10)
 
@@ -1398,7 +1416,7 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   `nicemon-434506`, and the vendor class `NiceMonMEGA65` and the
   monitor's version. A router that serves DNS then knows the board by
   that name, such as `ping nicemon-434506`
-  ([monitor/README.md](../monitor/README.md#the-network)).
+  ([monitor/README.md](../monitor/README.md#tcp-and-dns)).
 
 - The monitor's `time ntp +01:00` sets the clock from a time server,
   and on the MEGA65 the real-time clock too

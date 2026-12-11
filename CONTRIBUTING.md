@@ -1179,8 +1179,13 @@ computer, and types BASIC's `SAVE "HWTEST", "IP:PORT"` of a program of
 reads it back, which `LIST` must show. `BSAVE` writes 300 words that a
 pause wrote at `0x9000`, whose file must be their lines, and `LOAD`
 reads them back over the words cleared, which a pause reads (#155).
-A firewall of this computer that blocks UDP from the board fails these
-checks. It pauses the monitor over the link on TCP and reads the address again.
+BASIC's `UDP SEND` sends a datagram to a socket of this computer, which
+answers, and `UDP$` must take the answer (#194). A program of `TCP
+LISTEN` that it types must echo 3000 bytes that a socket of this
+computer sends to port 6511, and `TCP OPEN` must connect to a socket
+that listens on this computer, send to it, and take its answer (#207).
+A firewall of this computer that blocks UDP or TCP from the board fails
+these checks. It pauses the monitor over the link on TCP and reads the address again.
 `sim/udp.nasm`, loaded over TCP, must answer a UDP datagram to port 4511
 through the port for Ethernet frames. Then it runs the programs above,
 the monitor's, and the BASIC program, with `nicemon.py run --eth`.

@@ -6,8 +6,10 @@
 // sets 10.0.0.9, reads it back, sends 1000 bytes from an odd address, receives
 // them at another, compares, and closes. Then it listens on port 3010,
 // where the peer connects and sends 200 bytes, which it sends back, and
-// closes. It returns 0, or the number of the step that failed, times
-// 1000, less the error.
+// closes. The control block's public words, the ports and the peer's
+// address, are read once the connection is open, and while the handle
+// listens (issue #207). It returns 0, or the number of the step that
+// failed, times 1000, less the error.
 #include "mon.h"
 
 #define RX 512
@@ -49,6 +51,9 @@ int main(void)
     int s = wait_state(h, MON_TCP_OPEN);
     if (s != MON_TCP_OPEN)
         return fail(4, s);
+    if (cb[MON_TCP_CB_LPORT] < 49152 || cb[MON_TCP_CB_LPORT] > 65535
+        || cb[MON_TCP_CB_RPORT] != 2001 || cb[MON_TCP_CB_RIP] != 0x0A000002)
+        return fail(17, 0);
     unsigned sent = 0, got = 0;
     for (unsigned i = 0; i < 4000000 && got < 1000; i++) {
         if (sent < 1000) {
@@ -76,6 +81,8 @@ int main(void)
     h = mon_tcp_listen(cb, 3010, MON_TCP_SIZES(RX, TX));
     if (h < 0)
         return fail(11, h);
+    if (cb[MON_TCP_CB_LPORT] != 3010 || cb[MON_TCP_CB_RPORT] != 0 || cb[MON_TCP_CB_RIP] != 0)
+        return fail(18, 0);
     got = 0;
     for (unsigned i = 0; i < 4000000 && got < 200; i++) {
         int n = mon_tcp_recv(h, in + 1 + got, 200 - got);
@@ -85,6 +92,9 @@ int main(void)
     }
     if (got != 200)
         return fail(13, 0);
+    if (cb[MON_TCP_CB_LPORT] != 3010 || cb[MON_TCP_CB_RPORT] == 0
+        || cb[MON_TCP_CB_RIP] != 0x0A000002)
+        return fail(19, 0);
     sent = 0;
     for (unsigned i = 0; i < 4000000 && sent < 200; i++) {
         int n = mon_tcp_send(h, in + 1 + sent, 200 - sent);

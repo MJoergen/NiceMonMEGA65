@@ -40,7 +40,7 @@
 ;            byte after its keyword, its program of ops, in bits 7..0
 ;   K_PRT    TAB and SPC, which only PRINT takes
 ;   K_SEP    THEN, ELSE, TO, STEP, WHILE, UNTIL, OFF, and UDP's OPEN, SEND,
-;            and CLOSE
+;            and CLOSE, which TCP takes too, with LISTEN (issue #207)
 ;   K_LINE   a line number after GOTO, GOSUB, RUN, RESTORE, THEN, ELSE,
 ;            TRAP, or RESUME, or in ON's list, in
 ;            bits 23..0, and the address of its line in the word after,
@@ -54,11 +54,13 @@
 ;   K_SFN    a function that gives a string, its index in SFNS
 ;            (basic_str.nasm) in bits 7..0: CHR$, STR$, HEX$, LEFT$, MID$,
 ;            RIGHT$, TIME$, ERR$, DS$, HTTP$, URL$, DIR$, UDP$, UDPIP$,
-;            STRING$, UPPER$, LOWER$, TRIM$, and BIN$ (issue #206)
+;            STRING$, UPPER$, LOWER$, TRIM$, and BIN$ (issue #206), and
+;            TCP$ and TCPIP$ (issue #207)
 ;   K_SNUM   a function of strings that gives a number, its index in
 ;            SNUMS: LEN, ASC, VAL, and INSTR, and USR, which calls a
-;            routine with words (basic_mach.nasm), RPLAY, and BGET, EOF,
-;            and LOF of the files (basic_file.nasm)
+;            routine with words (basic_mach.nasm), RPLAY, BGET, EOF,
+;            and LOF of the files (basic_file.nasm), and TCPSTATE
+;            (basic_net.nasm)
 ;   K_DATA   the text of DATA, as K_REM has it, up to the end of the line
 ;            or a colon that is not in quotes
 ;   K_UFN    a function of DEF FN, as K_VAR (basic_struct.nasm)
@@ -86,9 +88,9 @@
 ; (basic_prog.nasm). A name with ( after it is an array's. The variables go from V_PEND, the end of the
 ; program, to V_VEND. The tokenizer makes a variable for each name of a
 ; line to store (basic_prog.nasm), and in a direct line for a name after
-; GET, INPUT, READ, or RCURSOR, or a comma of INPUT, READ, or RCURSOR,
-; and with = after it at the start of a statement, or after LET, FOR,
-; THEN, or ELSE, and an array's name in a direct line after DIM, or a comma of DIM. Any other name without a variable is a K_VAR of NO_VAR, an
+; GET, INPUT, READ, or RCURSOR, or a comma of INPUT, READ, RCURSOR,
+; DOPEN, or TCP, and with = after it at the start of a statement, or
+; after LET, FOR, THEN, or ELSE, and an array's name in a direct line after DIM, or a comma of DIM. Any other name without a variable is a K_VAR of NO_VAR, an
 ; Undefined variable when it runs, so that a line that only reads a
 ; name, or has a typo, does not write over a program at PROGRAM. The walk
 ; of the table stops at V_VEND and at a length of 0 or above 16, where
@@ -247,6 +249,7 @@ KW_TOK
                 .DAT    T_OPEN, T_SEND, T_CLOSE, T_UDPS, T_UDPIPS, T_UDPPORT
                 .DAT    K_FN*K+FN_TWO+0x17, K_FN*K+FN_TWO+0x18, T_FRAC, T_FRE
                 .DAT    K_SFN*K+14, K_SFN*K+15, K_SFN*K+16, K_SFN*K+17, K_SFN*K+18, T_POINTER
+                .DAT    T_LISTEN, T_TCPS, T_TCPSTATE, T_TCPIPS
 KW_TOK_END
 
 ; The characters of one-character tokens, each with its token
@@ -533,11 +536,12 @@ tv_store
         ?!Z     CMP     R3, K_KW*K+I_RCURSOR*0x100
         ?Z      ONE     R11
                 CMP     R2, T_COMMA     ; and after a comma of INPUT, READ,
-        ?!Z     JMP     :+              ; RCURSOR, or DOPEN, whose W is a name
-                CMP     @V_KW, I_INPUT+1
+        ?!Z     JMP     :+              ; RCURSOR, or DOPEN, whose W is a name,
+                CMP     @V_KW, I_INPUT+1  ; or of TCP, whose K is a variable
         ?!Z     CMP     @V_KW, I_READ+1
         ?!Z     CMP     @V_KW, I_RCURSOR+1
         ?!Z     CMP     @V_KW, I_DOPEN+1
+        ?!Z     CMP     @V_KW, I_TCP+1
         ?Z      ONE     R11
 :
                 ADD     R1, R5, R7

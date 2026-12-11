@@ -1584,8 +1584,9 @@ brk
 ; poll_tick: the end of a note (basic_snd.nasm), and poll_key, for
 ; those that wait. poll: for run, every V_PEVERY statements, dbg_poll
 ; while the debugger is on (basic_dbg.nasm), else poll_key; run ticks
-; the sound itself after it. poll_key: a byte of the console, if one
-; waits: CTRL-C is the break key, at the statement at R8, and another
+; the sound itself after it. poll_key: the network's poll while a
+; channel of TCP is open (basic_net.nasm), and a byte of the console, if
+; one waits: CTRL-C is the break key, at the statement at R8, and another
 ; byte goes into the ring of the keys typed ahead, or is dropped when the
 ; ring is full. Uses R1-R6.
 poll_tick
@@ -1597,6 +1598,7 @@ poll
         ?!Z     JMP     dbg_poll
 poll_key
                 MOVE    @V_POLL, @V_PEVERY  ; 1 while the debugger is on
+                CALL    tch_poll
                 CLR     R1
                 CALL    CON_KEY
                 TST     R1

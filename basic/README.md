@@ -40,7 +40,7 @@ network, and the clock. The sections below have the rest: the numbers,
 with expressions, variables, `PRINT`, `LET`, `POKE`, and `PEEK`
 (Numbers); the lines with numbers, which BASIC keeps and runs, with
 loops, functions, and procedures (Programs); the errors and `TRAP`
-(Errors in a program); the strings, with `HTTP$` and UDP (Strings); the files
+(Errors in a program); the strings, with `HTTP$`, UDP, and TCP (Strings); the files
 that a program reads and writes (Data files); the colors, the cursor,
 and the time (The screen and the time); and the sound (Sound).
 
@@ -949,6 +949,79 @@ A failure is an error, with `DS` and `DS$`
 | 42 | `UDP is not open; UDP OPEN opens it` | `UDP SEND` or `UDP$` while the endpoint is closed. |
 | 44 | `No answer to ARP from the server, or from the gateway` | The host, or the gateway for an address of another network, did not answer. |
 
+### TCP
+
+A program talks to another computer over TCP, a connection that brings
+every byte, in order, such as a chat with a PC or a server of its own.
+A connection is on a channel, 1 to 4. This program waits for a peer on
+port 6510, then sends back each line that comes, until the peer closes:
+
+```
+10 TCP LISTEN#1, 6510
+20 DO: LOOP UNTIL TCPSTATE(1) = 2
+30 PRINT "FROM "; TCPIP$(1)
+40 DO: A$ = TCP$(1): TCP SEND#1, A$: LOOP UNTIL TCPSTATE(1) <> 2
+50 TCP CLOSE#1
+```
+
+On a PC, `nc 192.168.1.66 6510` is such a peer.
+
+| Statement or function | What it does |
+|---|---|
+| `TCP LISTEN#N, P [, R, S]` | Makes channel `N` wait for a peer on the local port `P`. The first peer that connects takes it. It does not wait. |
+| `TCP OPEN#N, H$, P [, R, S]` | Opens channel `N` to port `P` of `H$`: an IP address, such as `"192.168.1.66"`, or a name, which needs a DNS server. It does not wait for the peer's answer. |
+| `TCP SEND#N, A$` | Sends the characters of `A$`, a byte each. It waits while they do not all fit, and after 10 seconds in which the peer takes none, it resets the connection. |
+| `TCP SEND#N, A$, K` | Sends what fits now, and `K` is the number of bytes taken. It does not wait. |
+| `TCP$(N [, M])` | Up to `M` bytes that came, 0 to 255, or 255 without `M`, as a string, or `""` when none wait. It does not wait. |
+| `TCPSTATE(N)` | The state of the channel, below. |
+| `TCPIP$(N)` | The IP address of the peer, or `0.0.0.0` while the channel is closed or listens. |
+| `TCP CLOSE#N` | Sends what waits, then closes the connection. |
+| `TCP CLOSE#N, 1` | Resets the connection, at once. |
+| `TCP CLOSE` | Closes every channel. |
+
+| `TCPSTATE` | The channel |
+|---:|---|
+| 0 | Is closed. |
+| 1 | Connects. Bytes sent now go after the handshake. |
+| 2 | Is open: it sends and receives. |
+| 3 | Has a peer that closed: `TCP$` gives the bytes that are left. |
+| 4 | Closes, after `TCP CLOSE`. |
+| 5 | Listens. Bytes sent now go to the peer once it connects. |
+| Negative | Failed: the number is that of the failure, negative, such as -54 when the peer reset the connection. `TCP CLOSE` closes the channel. |
+
+- `R` and `S` are the sizes in bytes of the channel's two rings, for
+  the bytes received and those to send, 64 to 65535 each, both or
+  none. Without them, each is 512. The rings are in the program's
+  memory, with the strings, so `FRE(0)` gives less while the channel
+  is open.
+- A channel that is closed is no error: `TCP SEND` sends nothing, and
+  `TCP$` gives `""`. `TCP LISTEN` and `TCP OPEN` on a channel that is
+  not closed, in state 4 too, are a `File open`.
+- The network moves only while BASIC looks at it: while a channel is
+  open, BASIC does so between statements, and while it waits for a
+  key, as for `INPUT`.
+- `RUN`, `CLR`, `NEW`, `END`, the end of a program, CTRL-C, an error
+  that no `TRAP` takes, an edit of the program, and `SYS` reset every
+  channel, as they close the files. `STOP` keeps them, for `CONT`.
+- The monitor has 4 connections, which `HTTP$` uses too: with 4
+  channels open, `HTTP$` fails, with `DS` 51.
+- Port 4510 is the debug link's, and no channel listens on it.
+
+A failure is an error, with `DS` and `DS$`
+([Failures](#failures-of-the-files-and-the-network)). A failure of the
+connection later is no error: `TCPSTATE` gives it.
+
+| `DS` | When |
+|---:|---|
+| 40 | `TCP LISTEN` or `TCP OPEN` before `IP` or `DHCP`. |
+| 41 | A port that is 0 or past 65535, or `TCP LISTEN` on port 4510. |
+| 44 | `TCP OPEN` to a host, or a gateway, that does not answer ARP. |
+| 46 | `TCP OPEN` to a name with no DNS server. |
+| 51 | Every connection of the monitor in use. |
+| 53 | Refused: the peer has no program on the port (`TCPSTATE` only). |
+| 54 | Reset by the peer, or by `TCP SEND` after its wait (`TCPSTATE` only). |
+| 55 | No answer from the peer: 15 seconds for `TCP OPEN`, 2 minutes for bytes sent (`TCPSTATE` only). |
+
 ## Data files
 
 A program reads and writes files of its own on the card, text and
@@ -1697,7 +1770,18 @@ the default. It runs these steps in order:
     port again. It opens a free port, and takes and sends with the
     endpoint closed. `END` and `NEW` close it. The checks read what it
     prints, and the ports that the datagrams came from.
-11. **The runs.** The ROM runs once for each test below, with its
+11. **TCP.** `test/tcp.py` runs `TCP LISTEN`, `TCP OPEN`, `TCP SEND`,
+    `TCP CLOSE`, `TCP$`, `TCPSTATE`, and `TCPIP$` against the peers of
+    `tools/lib/tcppeer.py`, in real time, which connect, send, and
+    close when the program asks them with a datagram. It covers a
+    banner sent before a peer connects, `TCP$`'s `M`, two channels on
+    one port, a close by the peer, a reset by the peer, a refused
+    port, an echo on port 7, every error of the arguments, a full
+    ring with `K`, the wait of 10 seconds on a peer that takes nothing,
+    which ends in a reset, a sweep of the strings while a channel is
+    open, all four channels open with `HTTP$`, `TCP CLOSE` alone, and
+    the closes of `END`, `CLR`, `HIMEM`, and an edit.
+12. **The runs.** The ROM runs once for each test below, with its
     keystrokes from an input file that ends with `HALT`, so that the run
     halts. Each run's console output, a few memory words, and the screen
     are compared with `test/NAME.expected`:
@@ -1790,19 +1874,19 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 3337 | 2459 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1929 | 39 |
-| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 2103 | 52 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 3444 | 2558 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1936 | 39 |
+| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 2104 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1363 | 296 |
-| `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, and UDP | 1768 | 237 |
+| `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2122 | 237 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 210 | 44 |
 | `basic_dis.nasm` | The disassembler of `DIS` | 721 | 78 |
 | `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1395 | 5 |
-| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1444 | 11 |
+| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1460 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 973 | 45 |
 | `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 680 | 8 |
 | `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 562 | 20 |
-| `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 2280 | 14 |
+| `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 2285 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 840 | 22 |
 | `basic_dbg.nasm` | The debugger: `TRACE`, `STEP`, the line shown at a stop, `BREAK`, `VARS`, and `WHERE` | 516 | 14 |
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 194 | 5 |
@@ -1810,5 +1894,5 @@ table, and `make romsize` writes it again.
 | `mon.nasm` | The stubs of the entries | 48 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 20591 | 3365 |
+| In all | | 21081 | 3464 |
 <!-- /romsize basic -->

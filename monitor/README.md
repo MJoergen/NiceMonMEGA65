@@ -614,8 +614,16 @@ address in the word window has bits 1..0 clear, and the block lies in
 the program's RAM, at `0x8000` or above, or `tcp_open` and `tcp_listen`
 give `MON_E_TSIZE`. The block is the
 ROM's from `tcp_open` or `tcp_listen` until `tcp_state` gives
-`MON_TCP_FREE`, and the program does not touch it meanwhile. `tcp_state`
-gives the state:
+`MON_TCP_FREE`, and the program does not write it meanwhile. It may
+read three of its words, to know whom it talks to:
+
+| Word | `mon.h` | What it holds |
+|---:|---|---|
+| 3 | `MON_TCP_CB_LPORT` | The local port. |
+| 4 | `MON_TCP_CB_RPORT` | The peer's port, or 0 while the handle listens. |
+| 5 | `MON_TCP_CB_RIP` | The peer's IP address, or 0 while the handle listens. |
+
+`tcp_state` gives the state:
 
 | State | Value | What it means |
 |---|---|---|

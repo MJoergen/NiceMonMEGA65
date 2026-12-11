@@ -73,7 +73,7 @@ used.
 | `0xFFFFE0C4` | `V_PACC` | `basic_snd` | The sharp, 1, or the flat, -1, of its next note |
 | `0xFFFFE0C5` | `V_PDOT` | `basic_snd` | 1 when its next note or rest is dotted |
 | `0xFFFFE0C6` | `V_PNOTE` | `basic_snd` | The voices with a note or a rest since their loop's start, a bit each |
-| `0xFFFFE0C7` | — | | |
+| `0xFFFFE0C7` | `V_SLOAD` | `basic_snd` | The channels that have their voice, a bit each |
 | `0xFFFFE0C8`–`E0CF` | `V_SVOL` | `basic_snd` | The volume of each channel, `U`, 0 to 15 |
 | `0xFFFFE0D0`–`E0D7` | `V_PHEAD` | `basic_snd` | Each voice's next event in its queue |
 | `0xFFFFE0D8`–`E0DF` | `V_PTAIL` | `basic_snd` | Where each voice's next event goes |
@@ -170,8 +170,7 @@ used.
 | `0xFFFFE911` | `V_SNEXT` | `basic_snd` | The sound: the earliest end of a note, in the low word of `TI` |
 | `0xFFFFE912` | `V_SON` | `basic_snd` | The channels whose note has an end, a bit each, and `SND_FEED` while `SAMPLE` has words left |
 | `0xFFFFE913` | `V_VOL` | `basic_snd` | `VOL`, 0 to 15 |
-| `0xFFFFE914` | `V_SLOAD` | `basic_snd` | The channels that have their voice, a bit each |
-| `0xFFFFE915`–`E917` | — | | |
+| `0xFFFFE914`–`E917` | `V_TCH` | `basic_net` | TCP: the block of each of the 4 channels (`TCH_N`) on the heap, or 0 while it is closed |
 | `0xFFFFE918`–`E91F` | `V_SEND` | `basic_snd` | The end of each channel's note |
 | `0xFFFFE920`–`E923` | `V_ENT` | `basic` | `DIR`: an entry of `fs_readname` |
 | `0xFFFFE924`–`EA23` | `V_NAME` | `basic` | `DIR`: the entry's name, 256 words |

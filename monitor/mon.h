@@ -198,6 +198,14 @@ MON_ENTRY(dns_lookup) int mon_dns_lookup(const char *name, unsigned *ip);
 // or so.
 #define MON_TCP_CB_WORDS(rx, tx) (32 + ((rx) + 3) / 4 + ((tx) + 3) / 4)
 #define MON_TCP_SIZES(rx, tx) (((unsigned)(rx) << 16) | (unsigned)(tx))
+// The words of a control block that a program may read while the ROM has
+// it (issue #207): the local port, the peer's port, and the peer's IP
+// address, the peer's two 0 while the handle listens. The rest is the ROM's.
+enum {
+    MON_TCP_CB_LPORT = 3,
+    MON_TCP_CB_RPORT = 4,
+    MON_TCP_CB_RIP = 5,
+};
 enum {
     MON_TCP_FREE = 0,        // the handle is free
     MON_TCP_CONNECTING = 1,  // the handshake; bytes sent go after it

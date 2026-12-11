@@ -824,7 +824,8 @@ ecma55: $(ROM_TEST)
 # test/dis.py
 # checks the rows of DIS against nicedis.py and niceasm first,
 # test/ntp.py NTP, with DHCP and DNS before it, test/web.py HTTP$ and
-# URL$, and test/udp.py UDP's statements, against tools/lib/tcppeer.py,
+# URL$, test/udp.py UDP's statements, and test/tcp.py TCP's, against
+# tools/lib/tcppeer.py,
 # and test/tftp.py TFTP's
 # LOAD and DIR, and test/bench.py runs the benchmarks of bench/ and
 # checks their output. time writes to a copy of super.img, and runs with
@@ -845,6 +846,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	@$(PYTHON) test/tftp.py $(EMU) $(ROM_TEST) test/tftp.expected $(BUILD)/tftp.out
 	@$(PYTHON) test/web.py $(EMU) $(ROM_TEST)
 	@$(PYTHON) test/udp.py $(EMU) $(ROM_TEST)
+	@$(PYTHON) test/tcp.py $(EMU) $(ROM_TEST)
 	@echo 'FFFFFF9E 00020000' > $(BUILD)/ram128k.bin
 	@echo 'FFFFFF9E 00010000' > $(BUILD)/ram64k.bin
 	@printf '$(LOAD_EMU)' > $(BUILD)/load_emu.txt

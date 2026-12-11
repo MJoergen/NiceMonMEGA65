@@ -64,7 +64,9 @@ line shown at a stop, stage 2, `VARS`, stage 3, `WHERE`, with the
 frames kept after an error, and stage 4, `BREAK`, are written, and so
 are the small additions of #206, `MIN`, `MAX`, `FRAC`, `FRE`,
 `STRING$`, `UPPER$`, `LOWER$`, `TRIM$`, `STR$(X, W, D)`, `GETKEY`,
-`SWAP`, `+=` and `-=`, `0b` and `BIN$`, and `POINTER`.
+`SWAP`, `+=` and `-=`, `0b` and `BIN$`, and `POINTER`, and TCP for
+programs (#207), `TCP LISTEN`, `TCP OPEN`, `TCP SEND`, `TCP CLOSE`,
+`TCP$`, `TCPSTATE`, and `TCPIP$`.
 `doc/BASIC_ROM.md` is the design of BASIC's image from a card's
 `BASIC*.ROM`, which replaces BASIC's part of the ROM at the first
 cold start (#153), of which all five stages are written.
@@ -294,8 +296,8 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   typed ahead, `INPUT`, `GET`, the arrays, `HIMEM`, and the indent and
   the colors of `LISTO` (#174), `basic_cmd.nasm`, the routines of the statements
   that were the monitor's commands, and `SAVE` and `LOAD` of a
-  program's text (#60), `DHCP`, `NTP`, TFTP, `HTTP$` and `URL$` (#170), and
-  UDP's statements (#194) in
+  program's text (#60), `DHCP`, `NTP`, TFTP, `HTTP$` and `URL$` (#170),
+  UDP's statements (#194), and TCP's (#207) in
   `basic_net.nasm`, `TIME` in `basic_time.nasm`, `DIS` in
   `basic_dis.nasm`, and the screen editor of stage 7 (#118), with
   `FIND` and `CHANGE` (#162), in `basic_edit.nasm`, and the strings of stage 5 (#116), with

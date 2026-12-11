@@ -1192,6 +1192,61 @@ had the entries, 16 to 19, `udp_open`, `udp_send`, `udp_recv`, and
 - **The RAM**: `V_UDP`, `V_USRC`, and `V_UDST`, 4 words at
   `0xFFFFE895`–`E898`, after the words of `LISTO`.
 
+### TCP
+
+Proposed in [#207](https://github.com/MJoergen/NiceMonMEGA65/issues/207)
+for a program that talks to a PC or serves one, such as a chat or a
+BBS (#208), decided on 2026-12-11 as the issue's "Decided" has it, and
+written in V3.4 in `basic/basic_net.nasm`, in 487 words with the
+keywords' and the help's text, and the hooks in the other files
+(measured 2026-12-11). `basic/README.md`, "TCP", has the language. The
+monitor had the entries, 26 to 31, since #111.
+
+- **Channels 1 to 4**, as the monitor has 4 handles, each a word of
+  `V_TCH`, the address of its block, or 0 while it is closed. The
+  handle is in the block, so a channel keeps its number whichever
+  handle the monitor gave it. `TCP LISTEN` and `TCP OPEN` look at all
+  four with `tcp_state` first, and close those whose handle is free,
+  as the monitor gives out the first free handle, and two channels
+  must not hold one.
+- **`LISTEN`** is a keyword of the kind `K_SEP`, as `OPEN`, `SEND`,
+  and `CLOSE` are. `TCP$` and `TCPIP$` are functions of strings,
+  `K_SFN`, and `TCPSTATE` one of numbers, `K_SNUM`. `TCP`, `LISTEN`,
+  `TCP$`, `TCPSTATE`, and `TCPIP$` are keywords, so no variable has
+  those names (#160). A comma after `TCP` lets the tokenizer make the
+  variable `K` of `TCP SEND#N, A$, K`, as it does after `INPUT`.
+- **The block** is one of the heap, the handle, the control block of
+  32 words, and the two rings, packed: 289 words with the rings of 512
+  bytes. The monitor takes a control block at `0x8000` or above only,
+  so BASIC's own RAM is no place for it. The block's back word is
+  `TAG_PIN` plus the channel's number less 1, and the sweep leaves it
+  in its place while the channel's word has its address, as the ROM
+  writes the rings while the program runs. A close need only clear the
+  word: the next sweep takes the block. Before it makes a block, `TCP
+  LISTEN` and `TCP OPEN` sweep, so the hole of a closed channel's
+  block is free again.
+- **`TCP SEND`** waits, without `K`, with `poll_tick`, as `PLAY`
+  does, so the tick of the sound and the break key go on. It counts 10
+  seconds from the last byte that the ring took, and then resets the
+  connection, so a peer that takes nothing does not hang the program.
+  A handle that listens takes the bytes into its ring, for the peer
+  that comes, so `TCP SEND` does not wait for it.
+- **The polls**: the ROM moves a connection only in an entry of the
+  network, so `poll_key`, between statements, and `key_con`, the wait
+  for a key, call `net_poll` while a channel is open. A program with
+  one channel that listens takes 0.7% more steps: 4,711,450 against
+  4,678,077 for 20000 rounds of `A = A + 1` (measured 2026-12-11).
+- **`TCPIP$`** reads the control block's word 5, the peer's address,
+  which `monitor/README.md` and `mon.h` make public with words 3 and
+  4, the ports, as `MON_TCP_CB_LPORT`, `MON_TCP_CB_RPORT`, and
+  `MON_TCP_CB_RIP`.
+- **The closes** are UDP's, in `prog_drop`, with a reset, as a
+  program that ends has no one to send its last bytes. `bas_warm` and
+  `bas_start` forget the channels, as `mon_exit` and `mon_reset` free
+  the handles.
+- **The RAM**: `V_TCH`, 4 words at `0xFFFFE914`–`E917`, where
+  `V_SLOAD` was, which moved to `0xFFFFE0C7`.
+
 ### Data files
 
 Proposed in #180, and its first version written in V3.1, as its
@@ -1585,6 +1640,8 @@ entries alone (#152). Its workspace is the program's RAM:
 - UDP's statements of #194 take `0xFFFFE895`–`E898`: the program's
   port, the last datagram's source, and the address of `UDP SEND`, and
   `INPUT#`'s channel of #186 is at `0xFFFFE899`.
+- TCP's channels of #207 take `0xFFFFE914`–`E917`, the address of
+  each channel's block.
 - The debugger of #200 takes `0xFFFFE89A`–`E89F`: `V_DON`,
   `V_PEVERY`, `V_DBG`, `V_DSTEP`, and the mark of the line at a stop,
   `V_MARK` and `V_LMARK`, and `0xFFFFE82D`, `V_BSKIP`, and
@@ -2458,6 +2515,9 @@ that of `V = X`. They leave 2125 free (measured 2026-12-11).
 `0b` and `BIN$`, and `POINTER`, the last of #206, are 137 words more,
 where 120 were guessed, and leave 1988 free (measured 2026-12-11). #206
 is 725 words in all, where 541 were guessed.
+The packed text of `REM` and `DATA`, #209, is 51 words more, and
+leaves 1937 free. TCP, #207, is 487 words more, and leaves 1450 free
+(measured 2026-12-11).
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

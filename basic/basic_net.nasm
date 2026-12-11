@@ -6,9 +6,11 @@
 ; .bin file from a TFTP server on the UDP entries as LOAD "NAME.BIN"
 ; reads one from the card, and DIR "IP", its listing (issue #84); and
 ; SAVE "NAME", "IP" and BSAVE "NAME", A, N, "IP", which write a file to
-; the server (issue #155); and UDP OPEN, UDP SEND, UDP CLOSE, UDP$,
-; UDPIP$, and UDPPORT, a program's datagrams (issue #194). They reach the
-; monitor through the entries of the dispatch table alone (issue #152).
+; the server (issue #155); UDP OPEN, UDP SEND, UDP CLOSE, UDP$,
+; UDPIP$, and UDPPORT, a program's datagrams (issue #194); and TCP
+; LISTEN, TCP OPEN, TCP SEND, TCP CLOSE, TCP$, TCPSTATE, and TCPIP$, a
+; program's connections (issue #207). They reach the monitor through the
+; entries of the dispatch table alone (issue #152).
 ;
 ; The statements are routines as those of basic_cmd.nasm are, which
 ; basic.nasm calls with their arguments in R1-R3. IP, which shows and
@@ -131,10 +133,12 @@ f_udps
                 JMP     s_text
 
 ; UDPIP$: the IP address of the last datagram's source, with dots, through
-; putc into V_SCR, or 0.0.0.0 before the first
+; putc into V_SCR, or 0.0.0.0 before the first. s_ip: that of the IP
+; address R5.
 f_udpip
-                MOVE    @V_SPOS, V_SCR
                 MOVE    R5, @V_USRC
+s_ip
+                MOVE    @V_SPOS, V_SCR
                 MOVE    R6, 4           ; the bytes left
 :
                 ROL     R5, R5, 8       ; the top byte to the bottom
@@ -156,20 +160,28 @@ udp_end
                 CLR     R1
                 RET
 
-; prog_drop: UDP's endpoint closed, and then the channels with ch_drop
-; (basic_file.nasm), for drop_run, END, the end of a program, and the
-; break key. Keeps every register, as ch_drop does.
+; prog_drop: UDP's endpoint closed, and the channels of TCP with a reset,
+; and then the channels of the files with ch_drop (basic_file.nasm), for
+; drop_run, END, the end of a program, and the break key. Keeps every
+; register, as ch_drop does.
 prog_drop
-                TST     @V_UDP
-        ?Z      JMP     ch_drop
-                CLR     @V_UDP
                 PUSH    R1
                 PUSH    R2
                 PUSH    R3
                 PUSH    R4
                 PUSH    R5
                 PUSH    R6
+                PUSH    R7
+                PUSH    R8
+                TST     @V_UDP
+        ?Z      JMP     :+
+                CLR     @V_UDP
                 CALL    UDP_CLOSE
+:
+                ONE     R8
+                CALL    tch_each
+                POP     R8
+                POP     R7
                 POP     R6
                 POP     R5
                 POP     R4
@@ -177,6 +189,410 @@ prog_drop
                 POP     R2
                 POP     R1
                 JMP     ch_drop
+
+; TCP's channels for a program (issue #207, doc/BASIC.md, "TCP"): the
+; monitor's 4 connections, entries 26 to 31. Channel N, 1 to 4, has the
+; word V_TCH-1+N: the address of its block, or 0 while it is closed. The
+; block is one of the heap (basic_str.nasm), pinned: its back word is
+; TAG_PIN plus N less 1, and the sweep leaves it in its place while the
+; channel's word has its address, so that the closes need only clear the
+; word. The block is the handle, then the monitor's control block of
+; TCP_CB words, which is the ROM's while the handle is not free, and the
+; two rings, packed. A channel whose handle the monitor has freed, by a
+; close that ended, or by a reset, is closed when tch finds it so. As
+; the monitor gives out the first free handle, TCP LISTEN and TCP OPEN
+; do that for every channel first, so that no two channels have one
+; handle. While a channel is open, poll_key and key_con call net_poll.
+V_TCH           .EQU    0xFFFFE914      ; the block of each channel, or 0, TCH_N words
+TCH_N           .EQU    4               ; the channels, as many as the monitor's connections
+TCP_CB          .EQU    32              ; the words of the monitor's control block before its rings
+TCH_RIP         .EQU    6               ; in a block: the peer's IP address, the control block's word 5
+TCH_RINGS       .EQU    0x02000200      ; the rings without R and S, 512 bytes each
+TCH_WAIT        .EQU    10000000        ; the microseconds that TCP SEND waits for a peer that takes nothing
+TS_LISTEN       .EQU    5               ; the state of a handle that listens
+T_LISTEN        .EQU    K_SEP*K+10      ; the tokens of LISTEN,
+T_TCPS          .EQU    K_SFN*K+19      ; of TCP$,
+T_TCPIPS        .EQU    K_SFN*K+20      ; of TCPIP$,
+T_TCPSTATE      .EQU    K_SNUM*K+9      ; and of TCPSTATE
+
+; TCP LISTEN#N, P [, R, S], TCP OPEN#N, H$, P [, R, S], TCP SEND#N, A$
+; [, K], and TCP CLOSE [#N [, 1]], each a routine below
+st_tcp
+                MOVE    R1, @R8++
+                CMP     R1, T_LISTEN
+        ?Z      JMP     tcp_listen
+                CMP     R1, T_OPEN
+        ?Z      JMP     tcp_open
+                CMP     R1, T_SEND
+        ?Z      JMP     tcp_send
+                CMP     R1, T_CLOSE
+        ?!Z     JMP     err_syntax
+; TCP CLOSE: tcp_close, entry 30, of channel N, with 0 to close or 1 to
+; reset, which closes the channel at once; or without N, of every
+; channel, to close. A closed channel is passed over.
+                CALL    at_end
+        ?!Z     JMP     :+
+                CALL    stmt_end
+                CLR     R8
+                JMP     tch_each        ; which returns to the caller
+:
+                CALL    tch_hash        ; N
+                PUSH    R1
+                CLR     R1
+                CMP     @R8, T_COMMA
+        ?!Z     JMP     :+
+                MOVE    R8++, R8
+                CALL    eval_word       ; 0 or 1
+                CMP     R1, 2
+        ?!C     JMP     err_quant
+:
+                PUSH    R1
+                CALL    stmt_end
+                POP     R8
+                POP     R1
+                CALL    tch
+                TST     R6
+        ?Z      RET                     ; closed
+; tch_close: tcp_close of the channel R7 of the block R6, with R8 0 to
+; close, or 1 to reset, which closes the channel too. Uses R1-R6.
+tch_close
+                TST     R8
+        ?!Z     CLR     @R7
+                MOVE    R1, @R6
+                MOVE    R2, R8
+                JMP     TCP_CLOSE       ; which returns to the caller
+
+; TCP LISTEN: tcp_listen, entry 31, of a new block for channel N, on port
+; P; R10 is P
+tcp_listen
+                CALL    tch_hash        ; N
+                PUSH    R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    eval_word       ; P
+                PUSH    R1
+                CALL    tch_rings
+                MOVE    R2, R1
+                POP     R10
+                POP     R1
+                CALL    tch_new
+                PUSH    R6
+                ADD     R1, R6, 1
+                MOVE    R3, R2
+                MOVE    R2, R10
+                CALL    TCP_LISTEN
+; tch_done: the end of TCP LISTEN and TCP OPEN, with R1 the handle or the
+; failure, raised with io_fail, R7 the channel's word, and its block on
+; the stack: the handle to the block, and the block to the channel
+tch_done
+                POP     R6
+                TST     R1
+        ?N      JMP     io_fail
+                MOVE    @R6, R1
+                MOVE    @R7, R6
+                RET
+
+; TCP OPEN: tcp_open, entry 26, of a new block for channel N, to port P
+; of H$, a name or an IP address, which dns_lookup, entry 25, looks up
+; into V_UDST; R9 is P, and R10 H$
+tcp_open
+                CALL    tch_hash        ; N
+                PUSH    R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                ONE     R12
+                CALL    k_string        ; H$, and a 0 after it
+        ?!Z     JMP     err_syntax
+                PUSH    R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    eval_word       ; P
+                PUSH    R1
+                CALL    tch_rings
+                MOVE    R2, R1
+                POP     R9
+                POP     R10
+                POP     R1
+                CALL    tch_new
+                PUSH    R6
+                PUSH    R2
+                MOVE    R1, R10
+                MOVE    R2, V_UDST
+                CALL    DNS_LOOKUP
+                TST     R1
+        ?!Z     JMP     io_fail
+                POP     R4
+                MOVE    R1, @SP
+                ADD     R1, R1, 1
+                MOVE    R2, @V_UDST
+                MOVE    R3, R9
+                CALL    TCP_OPEN
+                JMP     tch_done
+
+; tch_rings: [, R, S] and the end of the statement: R1 the sizes of the
+; rings as tcp_open takes them, R to receive in bits 31..16 and S to
+; send in 15..0, TCH_RINGS without them, each 64 to 65535, else an
+; Illegal quantity
+tch_rings
+                CALL    at_end
+        ?!Z     JMP     :+
+                MOVE    @V_TP, R8
+                MOVE    R1, TCH_RINGS
+                RET
+:
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    tch_ring        ; R
+                PUSH    R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    tch_ring        ; S
+                PUSH    R1
+                CALL    stmt_end
+                POP     R1
+                POP     R2
+                SHL     R2, R2, 16
+                OR      R1, R1, R2
+                RET
+tch_ring
+                CALL    eval_word
+                SUB     R2, R1, 64
+                CMP     R2, 65536-64
+        ?!C     JMP     err_quant
+                RET
+
+; tch_new: for TCP LISTEN and TCP OPEN, R1 the number of a channel, and
+; R2 the sizes of its rings: every channel whose handle is free closed,
+; File open when that channel is not closed, and else a new block for
+; it, pinned, after a sweep: R6 the block, R7 the channel's word, and R2
+; the sizes. Uses R1-R7.
+tch_new
+                PUSH    R2
+                PUSH    R1
+                CALL    tch_all
+                POP     R1
+                CALL    tch
+                TST     R6
+        ?!Z     JMP     err_fopen
+                MOVE    R2, @SP
+                SHR     R1, R2, 16      ; the words: of the ring received,
+                ADD     R1, R1, 3
+                SHR     R1, R1, 2
+                AND     R2, R2, 0xFFFF  ; of the ring to send,
+                ADD     R2, R2, 3
+                SHR     R2, R2, 2
+                ADD     R1, R1, R2
+                ADD     R1, R1, TCP_CB+1  ; and the handle and the control block
+                ADD     R2, R7, TAG_PIN-V_TCH
+                CALL    gc
+                CALL    salloc
+                MOVE    R6, R1
+                POP     R2
+                RET
+
+; TCP SEND: tcp_send, entry 28, of A$'s characters, a byte each, to
+; channel N. Without K, while they do not all fit, the wait as PLAY's,
+; with poll_tick, up to the end of the connection, or for TCH_WAIT
+; microseconds with no byte taken, after which the connection is reset;
+; but no wait for a handle that listens, whose bytes go to its peer once
+; one connects. With K, no wait, and K the bytes taken. A closed channel
+; takes none. R9 is K's address, or 0, R10 the next byte of A$, R11 the
+; bytes left, and R12 the bytes taken.
+tcp_send
+                CALL    tch_hash        ; N
+                PUSH    R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    sexpr           ; A$
+                CLR     R9
+                CMP     @R8, T_COMMA
+        ?!Z     JMP     :+
+                MOVE    R8++, R8
+                CALL    lvalue          ; K
+                MOVE    R9, R1
+:
+                CALL    stmt_end
+                POP     R1
+                CALL    tch
+                CALL    s_top
+                SUB     @V_SSP, @V_SSP, 1
+                MOVE    R10, R1
+                MOVE    R11, R2
+                CLR     R12
+                TST     R6
+        ?Z      JMP     tsend_end       ; closed
+                MOVE    @V_TTIME, @io.us
+tsend_more
+                MOVE    R6, @R7         ; again, after poll_tick
+                MOVE    R1, @R6
+                MOVE    R2, R10
+                MOVE    R3, R11
+                CALL    TCP_SEND
+                TST     R1
+        ?N      JMP     tsend_end       ; the connection ended
+        ?Z      JMP     :+              ; none fit
+                ADD     R10, R10, R1
+                SUB     R11, R11, R1
+                ADD     R12, R12, R1
+                MOVE    @V_TTIME, @io.us
+:
+                TST     R11
+        ?Z      JMP     tsend_end       ; all sent
+                TST     R9
+        ?!Z     JMP     tsend_end       ; K: no wait
+                MOVE    R6, @R7
+                MOVE    R1, @R6
+                CALL    TCP_STATE
+                CMP     R1, TS_LISTEN
+        ?Z      JMP     tsend_end
+                SUB     R1, @io.us, @V_TTIME
+                CMP     R1, TCH_WAIT
+        ?!C     JMP     :+
+                MOVE    R8, @V_STMT
+                CALL    poll_tick       ; the tick and the break key
+                JMP     tsend_more
+:
+                MOVE    R6, @R7
+                ONE     R8
+                CALL    tch_close       ; a reset
+tsend_end
+                TST     R9
+        ?Z      RET
+                MOVE    @FPU_X_W, R12
+                MOVE    R1, R9
+                JMP     store_var       ; which returns to the caller
+
+; TCP$(N [, M]): up to M bytes that came on channel N, 0 to 255, and 255
+; without M, by tcp_recv, entry 29, which does not wait, into V_TBUF, as
+; a string, or "" when none wait, or when the channel is closed or the
+; connection ended. Uses R1-R7.
+f_tcps
+                CMP     @R8++, T_LPAR
+        ?!Z     JMP     err_syntax
+                CALL    eval_word       ; N
+                PUSH    R1
+                MOVE    R1, STR_MAX
+                CMP     @R8, T_COMMA
+        ?!Z     JMP     :+
+                MOVE    R8++, R8
+                CALL    eval_word       ; M
+                CMP     R1, STR_MAX+1
+        ?!C     JMP     err_quant
+:
+                CALL    rpar
+                MOVE    R3, R1
+                POP     R1
+                PUSH    R3
+                CALL    tch
+                POP     R3
+                CLR     R2
+                TST     R6
+        ?Z      JMP     s_push          ; closed: "", with no block of the heap
+                MOVE    R1, @R6
+                MOVE    R2, V_TBUF
+                CALL    TCP_RECV
+                MOVE    R2, R1
+                MOVE    R1, V_TBUF
+                SUB     R3, R2, 1
+                CMP     R3, STR_MAX
+        ?C      JMP     s_text          ; 1 to 255 bytes
+                CLR     R2
+                JMP     s_push
+
+; TCPSTATE(N): the state of channel N, tch's R1, for p_snum. Uses R1-R7.
+f_tcpst
+                CALL    paren_word
+                CALL    tch
+                MOVE    @FPU_X_W, R1
+                RET
+
+; TCPIP$(N): the IP address of channel N's peer, the control block's word
+; 5, which the monitor makes public, with dots, or 0.0.0.0 while the
+; channel is closed, or listens
+f_tcpip
+                CALL    paren_word
+                CALL    tch
+                CLR     R5
+                TST     R6
+        ?!Z     MOVE    R5, @TCH_RIP[R6]
+                JMP     s_ip
+
+; tch_hash: # and the number at R8, R1, for tch
+tch_hash
+                CMP     @R8++, T_HASH
+        ?!Z     JMP     err_syntax
+                JMP     eval_word       ; which returns to the caller
+
+; tch: R1 the number of a channel, 1 to 4, else an Illegal quantity: R7
+; its word of V_TCH, R6 its block, or 0 when it is closed, and R1 its
+; state, as tcp_state, entry 27, gives it, after a poll, or 0 when it is
+; closed. A channel whose handle is free is closed here, its block back
+; to the heap. tch_at: the same for the channel's word R7. Uses R1-R6.
+tch
+                SUB     R7, R1, 1
+                CMP     R7, TCH_N
+        ?!C     JMP     err_quant
+                ADD     R7, R7, V_TCH
+tch_at
+                MOVE[M] R6, @R7
+        ?Z      JMP     :+
+                MOVE    R1, @R6
+                CALL    TCP_STATE
+                MOVE    R6, @R7
+                TST     R1
+        ?!Z     RET
+                CLR     @R7             ; free
+:
+                CLR     R6
+                CLR     R1
+                RET
+
+; tch_all: tch_at for every channel, so that each whose handle is free is
+; closed. Uses R1-R7.
+tch_all
+                MOVE    R7, V_TCH
+:
+                CALL    tch_at
+                ADD     R7, R7, 1
+                CMP     R7, V_TCH+TCH_N
+        ?!Z     JMP     :-
+                RET
+
+; tch_each: tch_close of every channel that is open, with R8 0 to close,
+; or 1 to reset, for TCP CLOSE alone and prog_drop. Uses R1-R7.
+tch_each
+                MOVE    R7, V_TCH
+:
+                CALL    tch_at
+                TST     R6
+        ?!Z     CALL    tch_close
+                ADD     R7, R7, 1
+                CMP     R7, V_TCH+TCH_N
+        ?!Z     JMP     :-
+                RET
+
+; tch_forget: every channel closed, for bas_warm and bas_start, after
+; the monitor freed every handle
+tch_forget
+                CLR     @V_TCH
+                CLR     @V_TCH+1
+                CLR     @V_TCH+2
+                CLR     @V_TCH+3
+                RET
+
+; tch_any: Z when no channel is open, with R2 0. Uses R2. tch_poll: a
+; poll of the network, net_poll, entry 24, while a channel is open, for
+; poll_key and key_con, which an open channel needs. Uses R1-R6.
+tch_poll
+                CALL    tch_any
+        ?!Z     JMP     NET_POLL        ; which returns to the caller
+                RET
+tch_any
+                MOVE    R2, @V_TCH
+                OR      R2, R2, @V_TCH+1
+                OR      R2, R2, @V_TCH+2
+                OR[M]   R2, R2, @V_TCH+3
+                RET
 
 ; DHCP: net_dhcp, entry 23, and the address, the mask, the gateway, and
 ; the DNS server of net_config, entry 21, and the DHCP server and the

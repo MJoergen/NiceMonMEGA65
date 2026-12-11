@@ -254,6 +254,11 @@ Checks, in this order:
       datagram from port 6510 to this computer, which answers it, and
       UDP$, UDPIP$, and UDPPORT show the answer and its source
       (issue #194)
+    - BASIC's TCP statements, typed over the UART: a program of TCP
+      LISTEN, TCP$, and TCP SEND echoes 3000 bytes that a socket of this
+      computer sends to port 6511, and TCPIP$ shows the socket's
+      address; and TCP OPEN connects to a socket that listens on this
+      computer, sends to it, and TCP$ takes its answer (issue #207)
     - the link over TCP to that address pauses the monitor and reads the
       address, while the monitor still has it
     - sim/udp.nasm, loaded over TCP, answers a UDP datagram to port 4511
@@ -357,6 +362,18 @@ TFTP_ADDR = 0x9000
 TFTP_WORDS = 300
 TFTP_TIME = 30.0
 BAS_UDP_PORT = 6510                     # the port of BASIC's UDP OPEN (#194)
+BAS_TCP_PORT = 6511                     # the port of BASIC's TCP LISTEN (#207)
+BAS_TCP_BYTES = 3000                    # the bytes that BASIC's echo sends back
+# The echo of BASIC's TCP test, typed over the UART: it waits for a peer
+# on BAS_TCP_PORT, sends back what comes, until the peer closes, and then
+# closes
+BAS_TCP_ECHO = [
+    f"10 TCP LISTEN#1, {BAS_TCP_PORT}",
+    "20 DO: S = TCPSTATE(1): LOOP UNTIL S = 2 OR S < 0: N = 0",
+    '30 DO: A$ = TCP$(1): N = N + LEN(A$): IF A$ <> "" THEN TCP SEND#1, A$',
+    "40 LOOP UNTIL TCPSTATE(1) <> 2",
+    '50 PRINT "TCP "; N; " "; TCPIP$(1); " "; TCPSTATE(1): TCP CLOSE#1',
+]
 # The port's status, 0 while it is disabled
 ETH_CSR = 0xFFFFFFC0
 # The longest that BASIC's NTP takes: ARP and DNS, 3 sends of
@@ -3545,6 +3562,81 @@ def test_eth_udp(link: Link, ip: str) -> None:
           "source", rows[:1] == [f"UDP BACK {mine} {port}"], repr(said))
 
 
+def test_eth_basic_tcp(link: Link, ip: str) -> None:
+    """BASIC's TCP statements (issue #207), typed over the UART: the echo
+    of BAS_TCP_ECHO, which a socket of this computer connects to, sends
+    BAS_TCP_BYTES to, reads them back from, and closes; and TCP OPEN
+    from a line typed to a socket that listens on this computer, which
+    answers what it gets."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.connect((ip, 9))
+        mine = probe.getsockname()[0]
+    basic_says(link, "NEW", TFTP_TIME)
+    for line in BAS_TCP_ECHO:
+        text = line.encode()
+        link.send_console(text + b"\r")
+        console_until(link, lambda t: text + b"\r\n" in t, 5.0)
+    link.send_console(b"RUN\r")
+    console_until(link, lambda t: b"RUN\r\n" in t, 5.0)
+    payload = bytes((i * 7 + 3) % 256 for i in range(BAS_TCP_BYTES))
+    back = b""
+    failure = ""
+    try:
+        with socket.create_connection((ip, BAS_TCP_PORT), timeout=5.0) as sock:
+            sock.settimeout(10.0)
+            sock.sendall(payload)
+            while len(back) < len(payload):
+                chunk = sock.recv(4096)
+                if not chunk:
+                    break
+                back += chunk
+            sock.shutdown(socket.SHUT_WR)
+            while sock.recv(4096):
+                pass
+    except OSError as e:
+        failure = f"{e!r}"
+    said = console_until(link, lambda t: READY in t, TFTP_TIME).decode("latin-1")
+    check(f"eth: BASIC's TCP LISTEN, TCP$, and TCP SEND echo {BAS_TCP_BYTES} "
+          "bytes from this computer", not failure and back == payload,
+          failure or f"{len(back)} bytes back, "
+          f"{sum(a != b for a, b in zip(back, payload))} differ, {said!r}")
+    rows = [r for r in said.split("\r\n") if r]
+    check("eth: TCPIP$ is this computer, and TCPSTATE 3 after its close",
+          f"TCP {BAS_TCP_BYTES} {mine} 3" in rows, repr(said))
+    basic_says(link, "NEW", TFTP_TIME)
+    hint = f"; a firewall of this computer may block TCP from {ip}"
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
+        server.bind((mine, 0))
+        server.listen(1)
+        server.settimeout(TFTP_TIME)
+        port = server.getsockname()[1]
+        link.send_console(
+            f'TCP OPEN#2, "{mine}", {port}: DO: LOOP UNTIL TCPSTATE(2) <> 1: '
+            'TCP SEND#2, "HWTEST": DO: A$ = TCP$(2): LOOP UNTIL A$ <> "" OR '
+            'TCPSTATE(2) <> 2: PRINT "TCP "; A$; " "; TCPIP$(2): TCP CLOSE#2\r'.encode())
+        got = b""
+        try:
+            conn, _ = server.accept()
+            with conn:
+                conn.settimeout(10.0)
+                while len(got) < 6:
+                    chunk = conn.recv(64)
+                    if not chunk:
+                        break
+                    got += chunk
+                conn.sendall(b"BACK")
+                while conn.recv(64):
+                    pass
+        except OSError as e:
+            failure = f"{e!r}{hint}"
+        said = console_until(link, lambda t: READY in t, TFTP_TIME).decode("latin-1")
+    check("eth: BASIC's TCP OPEN connects to this computer and TCP SEND "
+          "sends", not failure and got == b"HWTEST", failure or f"{got!r} {said!r}")
+    rows = [r for r in said.split("\r\n") if r]
+    check("eth: BASIC's TCP$ takes the answer, and TCPIP$ is this computer",
+          f"TCP BACK {mine}" in rows, repr(said))
+
+
 def test_eth_frames(link: Link, udp: str, ip: str) -> None:
     """Loads sim/udp.nasm, which answers one UDP datagram to UDP_PORT
     through the port for Ethernet frames, sends it one, up to three times
@@ -3835,6 +3927,7 @@ def test_eth(port: str, baud: int, eth: str,
             check("eth: the requests counted", frames >= 3, str(frames))
             test_eth_tftp(link, ip, tmp)
             test_eth_udp(link, ip)
+            test_eth_basic_tcp(link, ip)
         finally:
             link.close()
         # The UART's link bytes are dropped while this connection is open
