@@ -25,6 +25,10 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 **Upgrade notes.**
 
+- `MIN`, `MAX`, `FRAC`, and `FRE` are new keywords of BASIC
+  ([#206](https://github.com/MJoergen/NiceMonMEGA65/issues/206)), so a
+  saved program with a variable of one of these names, with `%` or
+  not, gets a `Syntax error`. `MIN$` and `MAX$` stay names of strings.
 - `examples_basic/chess.bas` draws its board as a picture, and lists
   the moves to the right of it, on the screen alone. Line 50,
   `GRAPHIC = 0`, prints the board as text, as before, for a terminal on
@@ -58,6 +62,11 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   R6
   ([examples_basic/README.md](../examples_basic/README.md#gomoku-in-basic)).
   It runs on the Nexys4DDR too.
+- BASIC has `MIN(A, B)` and `MAX(A, B)`, the smaller and the larger of
+  two numbers, `FRAC(X)`, the part of `X` after its point, with the
+  sign of `X`, and `FRE(X)`, the words free for the variables, the
+  arrays, and the strings
+  ([#206](https://github.com/MJoergen/NiceMonMEGA65/issues/206)).
 
 ## V3.3 (2026-12-10)
 

@@ -256,6 +256,17 @@ exact.
   `ATAN2(0, 0)` is 0. Both take `Y` first. Each is
   within 1 unit of the last place of the double, and gives the same
   bits on the board as in `niceemu`. `PI` is π, with no parentheses.
+- **`MIN(A, B)` and `MAX(A, B)`** are the smaller and the larger of
+  two numbers, so `MAX(L, MIN(R, X))` keeps `X` between `L` and `R`.
+  They take two numbers, and no list. Each is one command of the FPU.
+- **`FRAC(X)`** is the part of `X` after its point, with the sign of
+  `X`: `FRAC(2.75)` is 0.75, and `FRAC(-2.75)` is -0.75. It is exact.
+- **`FRE(X)`** is the words that are free for the variables, the
+  arrays, and the strings, after a sweep of the strings that no
+  variable holds any more. An element of an array takes two words, or
+  one with `%`, and a string its characters and two more. `X` is not
+  used, so `FRE(0)` is the usual form. The sweep comes first, so a
+  game calls `FRE` at a quiet moment, and not in the middle of a frame.
 - **`RND(X)`** is a random number from 0 to below 1, with 53 random
   bits, all a double holds: each multiple of 2^-53 in that range is as
   likely as the others. `RND` of a positive `X` gives the next number. A negative `X`
@@ -1735,8 +1746,8 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 3225 | 2353 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1658 | 39 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 3229 | 2357 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1680 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 2028 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1363 | 296 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, and UDP | 1768 | 237 |
@@ -1755,5 +1766,5 @@ table, and `make romsize` writes it again.
 | `mon.nasm` | The stubs of the entries | 48 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 19815 | 3259 |
+| In all | | 19841 | 3263 |
 <!-- /romsize basic -->

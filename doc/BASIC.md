@@ -326,7 +326,15 @@ a double, IEEE 754 binary64, on the FPU ([The FPU](#the-fpu)).
   rounds down. `SIN`, `COS`, `TAN`, `ASIN`, `ACOS`, `ATAN`, `LOG`,
   `LOG2`, `LOG10`, `EXP`, and `^` are its functions, each one
   command, and so are `HYPOT(Y, X)` and `ATAN2(Y, X)` (#197), which
-  take Y first, as C and the FPU do, and `PI` is its constant. `LOG` is the natural logarithm,
+  take Y first, as C and the FPU do, and `MIN(A, B)` and
+  `MAX(A, B)` (#206), whose commands take -0 as less than 0, and `PI`
+  is its constant. `FRAC(X)` (#206) is `FMOD` of `X` and 1, which is
+  exact and keeps the sign of `X`, so `FRAC(-2.75)` is -0.75, as
+  BBC BASIC's and C's `modf` give it, and not 0.25, `X - INT(X)`.
+  `FRE(X)` (#206) is V2's name: it sweeps the heap and gives
+  `V_SBOT - V_AEND`, the words from the end of the arrays to the
+  heap's bottom, which the lines, the variables, the arrays, and the
+  strings share. `X` is evaluated and not used, as in V2. `LOG` is the natural logarithm,
   as in V2. `^` multiplies when the exponent is whole, so `10^2` is
   100 and `(-2)^3` is -8, and groups to the left, so `2^3^2` is 64,
   as in V2, BBC BASIC, and ECMA-55.
@@ -2402,6 +2410,9 @@ keywords', the help's, and the question's text, and leave 2780 free
 The fixes of the mark's bar, of a typed line's frames, and of
 `RENUMBER`'s breakpoints are 67 words more, and leave 2713 free
 (measured 2026-12-10).
+`MIN`, `MAX`, `FRAC`, and `FRE`, the first of #206, are 26 words
+more, where 56 were guessed, and leave 2687 free (measured
+2026-12-11).
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

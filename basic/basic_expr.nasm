@@ -30,7 +30,8 @@
 ;            0x10000 for KEY (issue #191), which takes one, as PEEK;
 ;            0x400002 for FRAME (issue #193), which takes none; with FN_TWO
 ;            and no FPU command, 0x10000 for SCRCHR and 0x20000 for SCRCOL
-;            (issue #196)
+;            (issue #196); with FN_TWO, MIN and MAX; 0x20000 for FRE, and
+;            0x30000 and FMOD for FRAC, which pushes 1 first (issue #206)
 ;   K_NOT    NOT, with its FPU command
 ;   K_KW     a statement: its index in KEYWORDS in bits 15..8, and the
 ;            byte after its keyword, its program of ops, in bits 7..0
@@ -194,6 +195,9 @@ T_POW           .EQU    K_OP*K+9*P+0x4E  ; POW, which binds more than the signs
 T_RND           .EQU    K_FN*K+0x800000
 T_PI            .EQU    K_FN*K+FPU_PI
 T_KEY           .EQU    K_FN*K+0x10000
+T_FRE           .EQU    K_FN*K+0x20000
+T_FRAC          .EQU    K_FN*K+0x30000+FPU_FMOD
+FPU_FMOD        .EQU    0x1D
 T_FRAME         .EQU    K_FN*K+0x400002
 T_SCRCHR        .EQU    K_FN*K+FN_TWO+0x10000
 T_SCRCOL        .EQU    K_FN*K+FN_TWO+0x20000
@@ -226,6 +230,7 @@ KW_TOK
                 .DAT    K_SNUM*K+6, K_SNUM*K+7, K_SNUM*K+8, T_DIRS
                 .DAT    K_FN*K+FN_TWO+0x4F, K_FN*K+FN_TWO+0x46, T_KEY, T_FRAME, T_SCRCHR, T_SCRCOL
                 .DAT    T_OPEN, T_SEND, T_CLOSE, T_UDPS, T_UDPIPS, T_UDPPORT
+                .DAT    K_FN*K+FN_TWO+0x17, K_FN*K+FN_TWO+0x18, T_FRAC, T_FRE
 KW_TOK_END
 
 ; The characters of one-character tokens, each with its token
@@ -1028,6 +1033,10 @@ p_fn
         ?Z      JMP     rnd
                 CMP     R1, T_KEY
         ?Z      JMP     p_key
+                CMP     R1, T_FRE
+        ?Z      JMP     p_fre
+                CMP     R1, T_FRAC
+        ?Z      MOVE    @FPU_X_W, 1     ; FRAC(X), FMOD of X and 1
                 AND[M]  R1, R1, 0xFFFF
         ?!Z     MOVE    @FPU_CMD, R1
         ?!Z     RET
@@ -1052,8 +1061,18 @@ p_key
                 SUB     @FPU_X_W, R1, R2
                 RET
 
-; p_two: HYPOT(Y, X) and ATAN2(Y, X), with the token on the stack: Y
-; and X pushed, and the FPU's command on both; or SCRCHR(C, R) and
+; p_fre: FRE(X), with X on the FPU's stack, which it drops: the words
+; free for the variables, the arrays, and the strings, from the end of
+; the arrays to the heap's bottom, after a sweep (issue #206)
+p_fre
+                MOVE    @FPU_CMD, FPU_DROP
+                CALL    gc
+                MOVE    R1, @V_SBOT
+                SUB     @FPU_X_W, R1, @V_AEND
+                RET
+
+; p_two: HYPOT(Y, X), ATAN2(Y, X), MIN(A, B), and MAX(A, B), with the
+; token on the stack: both pushed, and the FPU's command on them; or SCRCHR(C, R) and
 ; SCRCOL(C, R), whose token has no command
 p_two
                 CMP     @R8++, T_LPAR
