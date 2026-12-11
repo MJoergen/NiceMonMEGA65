@@ -301,10 +301,10 @@ and its requests ([CONTRIBUTING.md](../CONTRIBUTING.md#the-examples)).
 `chess.bas` plays chess, and is written in BASIC alone. It is a very
 simple version of [nice_chess](https://github.com/MJoergen/nice_chess),
 the chess program in C, `CHESS.BIN`: it keeps the negamax search with a
-time limit for each move, and a simple evaluation, and leaves out the
-rest, such as the opening book, the transposition table, the levels,
-and the remote play. It knows all the rules of a move: castling, en
-passant, and the promotions to each piece.
+time limit for each move, a simple evaluation, and a small opening
+book, and leaves out the rest, such as the transposition table, the
+levels, and the remote play. It knows all the rules of a move:
+castling, en passant, and the promotions to each piece.
 
 ### Running it
 
@@ -372,6 +372,12 @@ nodes, and the seconds so far:
 
     DEPTH 2, SCORE 15, b8c6, NODES 412, 3.2 S
 
+Its first move as white, and its answer to white's first move, come
+from a small opening book instead, chosen at random, so that the games
+differ. It prints such a move as `BOOK, e7e5`. The book is the `DATA`
+lines before the pieces': a move, and the replies to choose from. A
+move that the book has no line for is searched.
+
 ### How it works
 
 The program uses BASIC's structured statements: the main loop is a
@@ -411,6 +417,11 @@ a ply takes 12 of BASIC's 512 words of frames as it is, for the
 procedure and its `DO` loop. So the quiescence search stops at ply 32,
 `MAXPLY`, where the frames still have room.
 
+The opening book is `FNBOOKMOVE`. It reads the book's `DATA` until
+it finds the last move, or `""` for none, and takes one of its
+replies with `RND(1)`. `RND(0)` at the start makes the numbers differ
+from game to game, as it starts them from the cycle counter.
+
 The evaluation is Tomasz Michniewski's "simplified evaluation
 function": the material, 100 for a pawn, 320 for a knight, 330 for a
 bishop, 500 for a rook, and 900 for a queen, and a bonus for each piece
@@ -432,8 +443,10 @@ it prints with `test/chess.expected`. Then it plays the same moves with
 the board drawn, and compares the board's words of the screen, the
 pieces in the font RAM, and the screen with
 `test/chess_board.expected`. That run sets `HIMEM = 0xDC00`, the
-Nexys4DDR's, as the program fits in that board's memory with only some
-300 words to spare, so the test fails when it grows past them.
+Nexys4DDR's, as the program fits in that board's memory with some
+1400 words to spare, so the test fails when it grows past them. The
+book's choices in the tests come from the cycle counter, which is the
+same in each run of `niceemu`, but changes with the program.
 
 ## Connect Four in BASIC
 
