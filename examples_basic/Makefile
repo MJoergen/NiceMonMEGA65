@@ -39,10 +39,10 @@
 #
 # gomoku.bas is Gomoku on a board of 15 by 15 in BASIC. The test types it
 # into BASIC in niceemu, with no card, sets its board to text, and plays
-# black against it: Z, no cell, which it refuses, H8, h8, taken, and
-# H0, off the board, which it refuses too, then moves until white wins,
-# Y, Q in the new game, and N. The output after RUN, up to the step limit, is
-# compared with test/gomoku.expected. Then it plays the first game with
+# black against it, which looks 3 moves ahead: H8, then h8, taken, and
+# H0, off the board, which it refuses, then moves until white wins, Y, Q
+# in the new game, and N. The output after RUN, up to the step limit,
+# is compared with test/gomoku.expected. Then it plays the first game with
 # the board drawn and the cursor keys, under HIMEM = 0xDC00, the
 # Nexys4DDR's, and compares the board's words of the screen, the lines'
 # and the stone's glyphs in the font RAM, and the screen with
@@ -151,15 +151,15 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST)
 	  -i test/build/connect4_board.in $(ROM_TEST) | sed -n -e '/^ffff0000:/,$$p' > test/build/connect4_board.out
 	@if cmp -s test/connect4_board.expected test/build/connect4_board.out; then echo "PASS connect4_board"; \
 	else echo "FAIL connect4_board"; diff test/connect4_board.expected test/build/connect4_board.out; exit 1; fi
-	{ cat gomoku.bas; printf '30 GRAPHIC = 0\nRUN\nB\nZ\nH8\nh8\nH0\nH9\nH10\nG9\nJ9\nYQ\nN'; } \
+	{ cat gomoku.bas; printf '50 GRAPHIC = 0\nRUN\nB\nH8\nh8\nH0\nH9\nH10\nG9\nJ9\nK9\nYQ\nN'; } \
 	  | tr '\n' '\r' > test/build/gomoku.in
-	$(EMU) --step-time -n 100000000 -i test/build/gomoku.in $(ROM_TEST) \
+	$(EMU) --step-time -n 400000000 -i test/build/gomoku.in $(ROM_TEST) \
 	  | sed -e '1,/^RUN/d' -e '/Stopped at the step limit/{s/Stopped at.*//;q;}' > test/build/gomoku.out
 	@if cmp -s test/gomoku.expected test/build/gomoku.out; then echo "PASS gomoku"; \
 	else echo "FAIL gomoku"; diff test/gomoku.expected test/build/gomoku.out; exit 1; fi
-	{ cat gomoku.bas; printf 'HIMEM = 0xDC00\nRUN\nB\n kkl kkk kkhh \033[Bkkkllll '; } \
+	{ cat gomoku.bas; printf 'HIMEM = 0xDC00\nRUN\nB\n kkl kkkk \033[Bjh kllll llllll '; } \
 	  | tr '\n' '\r' > test/build/gomoku_board.in
-	$(EMU) --step-time -s -n 150000000 -d 0xFFFF0000:1600 -d 0xFFFE1800:448 \
+	$(EMU) --step-time -s -n 400000000 -d 0xFFFF0000:1600 -d 0xFFFE1800:448 \
 	  -i test/build/gomoku_board.in $(ROM_TEST) | sed -n -e '/^ffff0000:/,$$p' > test/build/gomoku_board.out
 	@if cmp -s test/gomoku_board.expected test/build/gomoku_board.out; then echo "PASS gomoku_board"; \
 	else echo "FAIL gomoku_board"; diff test/gomoku_board.expected test/build/gomoku_board.out; exit 1; fi

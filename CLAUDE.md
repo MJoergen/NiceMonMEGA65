@@ -260,7 +260,8 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   the font RAM and as text, tested both ways, and a search that keeps
   the open fours up to date, `gomoku.bas`, Gomoku on a board of 15 by
   15, for two players or against the computer, which scores each free
-  cell by the fives through it, with its board drawn with stones and
+  cell by the fives through it and searches the best of them ahead,
+  with its board drawn with stones and
   lines of the font RAM and as text, tested both ways,
   `twinkle.bas`, a tune on two voices with `PLAY`,
   `tunes.bas`, two more, The Wellerman and Ievan Polkka,

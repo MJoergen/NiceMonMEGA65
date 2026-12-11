@@ -594,16 +594,16 @@ edges have on one side only, and with the line up and down, down
 only, or up only. The stone is a circle, which the program computes a
 row at a time with `SQR`, and the color of its characters makes it
 black or white. The last move has a light background, and the five
-that wins a blue one. The moves and the computer's choices are listed
+that wins a blue one. The moves and the computer's search are listed
 to the right of the board, and the question of the next move is below
 it. The picture is the screen at the end of the test's game in
 `niceemu`, whose seconds are its steps, a million a second. The end of
 the program shows the character ROM again; after CTRL-C,
 `POKE 0xFFFFFF86, 0` does.
 
-Line 30 chooses the board, as in `chess.bas`:
+Line 50 chooses the board, as in `chess.bas`:
 
-    30 GRAPHIC = 1: REM 0 PRINTS THE BOARD AS TEXT
+    50 GRAPHIC = 1: REM 0 PRINTS THE BOARD AS TEXT
 
 With `GRAPHIC = 0`, the program prints the board before each move, as
 text, with `X` for black, `O` for white, and `.` for a free cell, and
@@ -612,21 +612,37 @@ in either case, and RETURN; a cell that is not free, or not on the
 board, asks again. A terminal on the debug link sees the game with
 `GRAPHIC = 0` alone.
 
-After each move of the computer, the program prints the score of the
-cell that it chose, the cells that it scored, and the seconds:
+Lines 30 and 40 set how the computer looks ahead:
 
-    SCORE 30971, 49 CELLS, 0.6 S
+    30 LOOKAHEAD = 3: REM THE MOVES THAT THE COMPUTER LOOKS AHEAD, 1 TO 11
+    40 WIDTH = 8: REM THE CELLS THAT IT TRIES IN EACH POSITION, 1 TO 225
 
-A game of the computer against itself takes 1.2 seconds on the MEGA65
-R6, with the same moves as in `niceemu`: 32 milliseconds a move on
-average, and 57 at most, so the board prints `0 S`. In `niceemu`, with
-`--step-time`, a move takes about a million steps.
+`LOOKAHEAD` counts the moves of both players, its own first, and
+`WIDTH` is how many of the free cells it tries for each, the best
+first (How it works below). More of either plays better, and takes
+longer. With `LOOKAHEAD = 1`, the computer plays the cell of the best
+score at once, with no look ahead. After each move of the computer,
+the program prints the value of the position for the computer, the
+nodes, which are the positions that it searched, and the seconds:
+
+    VALUE 848, 24 NODES, 0.9 S
+
+A value from 10000000 up is a win that the computer has found, and
+one from -10000000 down a loss that it cannot avoid. 9999998 and
+9999999, and their negatives, are a win or a loss that it sees one
+move past its depth: two fours that cannot both be blocked, or a four
+that wins at the next move. With 3 moves ahead, a game of the
+computer against itself takes 35 seconds on the MEGA65 R6, with the
+same moves as in `niceemu`: 1.1 seconds a move on average, and 2.5 at
+most, less once a win is in sight. `niceemu` with `--step-time`
+prints its steps as the seconds, a million a second, about 33 times
+the R6's.
 
 ### How it works
 
 The program has the same shape as `connect4.bas`: the main loop is a
-`DO` and `LOOP`, and each part a procedure, such as `PROCHUMANMOVE`
-and `PROCCOMPUTERMOVE`.
+`DO` and `LOOP`, each part a procedure, such as `PROCHUMANMOVE` and
+`PROCCOMPUTERMOVE`, and the search a function, `FNSEARCH`.
 
 The board is `CELL%(224)`, cell `15 * ROW + COLUMN`, with row 0 at
 the bottom, 0 for a free cell, and 1 or 2 for black's or white's
@@ -638,43 +654,71 @@ of them, from `WINOF%(20 * CELL)` on, with their number in `WINS%`.
 ones, so it tells both counts in one number, 0 to 30. A move,
 `PROCPLAY`, adds 1 or 6 to the kinds of the fives through its cell,
 and a kind of 5 or 30, five stones of one player, is a win.
+`PROCUNPLAY` takes the move back. So a move costs a few statements
+for each of its fives, and never looks at the whole board.
 
-The computer looks at no moves ahead. It scores each free cell within
-2 cells of the stones by the fives through it, and takes the cell of
-the highest score. A five is worth more the more stones of one player
-it holds, and nothing when it holds both players' stones:
+The computer scores each free cell within 2 cells of the stones by
+the fives through it, in `PROCCANDIDATES`. A five is worth more the
+more stones of one player it holds, and nothing when it holds both
+players' stones:
 
 | Stones in the five | 0 | 1 | 2 | 3 | 4 |
 |---|---:|---:|---:|---:|---:|
-| The computer's alone | 7 | 35 | 800 | 15000 | 800000 |
-| The other player's alone | 7 | 15 | 400 | 1800 | 100000 |
+| The side to move's alone | 7 | 35 | 800 | 15000 | 800000 |
+| The other side's alone | 7 | 15 | 400 | 1800 | 100000 |
 
 So, as a rule, a cell that makes five comes first, then one that
-blocks the other player's four, then one that makes a four, and so on.
-The values, a common choice of Gomoku programs, rate the computer's
-own fives above the other player's of the same stones, so it attacks
-when it can, and blocks when it must. `TUPLE%(SIDE, KIND)` holds them
-for each side and kind, so the score of a cell is a sum of 3 to 20
-elements, one `FOR` loop of a statement. Of the cells of equal score,
-the one nearest the middle wins, which `NEARMIDDLE%` adds. The first
+blocks the other side's four, then one that makes a four, and so on.
+The values, a common choice of Gomoku programs, rate the side's own
+fives above the other's of the same stones, so it attacks when it
+can, and blocks when it must. `TUPLE%(SIDE, KIND)` holds them for each
+side and kind, so the score of a cell is a sum of 3 to 20 elements,
+one `FOR` loop of a statement. Of the cells of equal score, the one
+nearest the middle comes first, which `NEARMIDDLE%` adds. The first
 move of the computer, on an empty board, is the middle.
 
+The search is negamax with alpha-beta to the depth of line 30, as in
+`connect4.bas`, but a position of Gomoku has up to 225 moves, too many
+to try them all. So it tries only the `WIDTH` cells of the best score,
+best first, which also makes the cutoffs of alpha-beta come early.
+Scoring the cells is most of the work: about a million steps of
+`niceemu` a position, so a move takes the nodes times that, up to
+some 80 million steps. A win is worth 10000000 plus the moves still to
+look at, so that the computer wins as soon as it can.
+
+At the end of the search, `FNLEAF` values the position with the score
+that `PROCPLAY` keeps up to date: each five with the stones of one
+player alone is worth 1, 10, 100, or 1000 to that player, for 1 to 4
+stones, `WORTH%`, and the score is black's fives less white's. It
+counts the fours and threes of each player too, in `FOURS` and
+`THREES`. A four of the side to move wins at its next move, and two
+fours of the other side cannot both be blocked. Else the side to move
+gets 300 for each of its threes, `TURNBONUS`, as it may make a four of
+one now, while the other side must answer. Matches of the computer
+against itself, from a few openings, showed what each part is worth:
+with the bonus, 3 moves ahead won 7 games of 8 against the score
+alone, and without it 5.
+
+The search calls itself for each move, and its depth is limited by
+BASIC's 512 words of frames, so `PROCPLAY` and `PROCUNPLAY` keep their
+variables in the program's, without `LOCAL`. 11 moves ahead fit, and
+12 are `Out of memory`.
+
 As a rule, the computer blocks the fours and threes that it sees, and
-makes its own, but it loses to two threats at once, such as two open
-threes, as it cannot block both.
+makes its own, but 3 moves ahead do not see every threat of two
+threes at once, and 8 cells may leave out the move that answers one.
 
 `make -C examples_basic test` types the program into BASIC in
-`niceemu`, prints the board as text with line 30, and plays black
-against the computer: `Z`, no cell, which it refuses, `H8`, `h8`,
-taken, and `H0`, off the board, which it refuses too, then moves until
-the computer wins, then `Y` for another game, `Q`, and `N`. It
-compares what the program prints with `test/gomoku.expected`. Then it
-plays the first game with the board drawn, with the cursor keys and
-`H`, `J`, `K`, and `L`, and compares the board's words of the screen,
-the lines and the stone in the font RAM, and the screen with
-`test/gomoku_board.expected`. That run sets `HIMEM = 0xDC00`, the
-Nexys4DDR's, so the test fails if the program outgrows that board's
-memory.
+`niceemu`, prints the board as text with line 50, and plays black
+against the computer: `H8`, then `h8`, taken, and `H0`, off the board,
+which it refuses, then moves until the computer wins, then `Y` for
+another game, `Q`, and `N`. It compares what the program prints with
+`test/gomoku.expected`. Then it plays the first game with the board
+drawn, with the cursor keys and `H`, `J`, `K`, and `L`, and compares
+the board's words of the screen, the lines and the stone in the font
+RAM, and the screen with `test/gomoku_board.expected`. That run sets
+`HIMEM = 0xDC00`, the Nexys4DDR's, so the test fails if the program
+outgrows that board's memory.
 
 ## A tune in BASIC
 

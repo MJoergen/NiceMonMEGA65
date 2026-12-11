@@ -53,7 +53,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   the computer, or the computer against itself, on a board drawn with
   stones and lines of a font of its own, where the cursor keys choose
   a move, or as text, where a move is typed, such as `H8`. The
-  computer takes some 30 milliseconds a move on the R6
+  computer looks 3 moves ahead at the 8 best cells of each position,
+  which lines 30 and 40 change, and takes 1.1 seconds a move on the
+  R6
   ([examples_basic/README.md](../examples_basic/README.md#gomoku-in-basic)).
   It runs on the Nexys4DDR too.
 
