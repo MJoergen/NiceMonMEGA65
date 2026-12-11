@@ -48,6 +48,14 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   or as text. The computer looks 6 moves ahead, which line 30 changes
   ([examples_basic/README.md](../examples_basic/README.md#connect-four-in-basic)).
   It runs on the Nexys4DDR too.
+- `examples_basic/gomoku.bas` plays Gomoku, five in a row on a board
+  of 15 by 15, in BASIC alone, for two players, or a player against
+  the computer, or the computer against itself, on a board drawn with
+  stones and lines of a font of its own, where the cursor keys choose
+  a move, or as text, where a move is typed, such as `H8`. The
+  computer takes some 30 milliseconds a move on the R6
+  ([examples_basic/README.md](../examples_basic/README.md#gomoku-in-basic)).
+  It runs on the Nexys4DDR too.
 
 ## V3.3 (2026-12-10)
 

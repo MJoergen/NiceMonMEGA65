@@ -15,6 +15,7 @@ alone in [examples_nasm/](../examples_nasm/README.md).
 | `weather.bas` | A weather display, which fetches with `HTTP$` ([The weather display in BASIC](#the-weather-display-in-basic), below). |
 | `chess.bas` | A chess program in BASIC alone, which plays a legal game against a player or against itself on a board drawn with pieces of its own font ([Chess in BASIC](#chess-in-basic), below). |
 | `connect4.bas` | Connect Four in BASIC alone, for two players, or a player against the computer, on a board drawn with discs of its own font ([Connect Four in BASIC](#connect-four-in-basic), below). |
+| `gomoku.bas` | Gomoku, five in a row on a board of 15 by 15, in BASIC alone, for two players, or a player against the computer, on a board drawn with stones of its own font ([Gomoku in BASIC](#gomoku-in-basic), below). |
 | `twinkle.bas` | Twinkle, Twinkle, Little Star on two voices, with `PLAY`, and its verse on the screen ([A tune in BASIC](#a-tune-in-basic), below). |
 | `tunes.bas` | Two tunes on two voices, The Wellerman and Ievan Polkka, with `PLAY` ([Two more tunes](#two-more-tunes), below). |
 | `mandelbrot.bas` | The Mandelbrot set in the chunky mode, 160×128 pixels, with `POKE` ([The Mandelbrot set](#the-mandelbrot-set), below). |
@@ -109,8 +110,9 @@ ends with `HALT`, which stops the emulator when the program ends, and
     make -C examples_basic test
 
 runs `sieve.bas`, with `sieve.bin` on a card, `chess.bas`,
-`connect4.bas`, `twinkle.bas`, `tunes.bas`, `mandelbrot.bas`, `mandelc.bas`, with
-`mandelc.bin` on a card, and `tennis.bas` in `niceemu`, and compares
+`connect4.bas`, `gomoku.bas`, `twinkle.bas`, `tunes.bas`,
+`mandelbrot.bas`, `mandelc.bas`, with `mandelc.bin` on a card, and
+`tennis.bas` in `niceemu`, and compares
 what each prints, or for `tennis.bas` the screen, with its file in
 `test/`. It needs mtools and `mkfs.fat` for the
 card. `make weathertest` at the top runs it, and `weather.bas` against
@@ -549,6 +551,130 @@ drawn, and compares the board's words of the screen, the disc in the
 font RAM, and the screen with `test/connect4_board.expected`. That run
 sets `HIMEM = 0xDC00`, the Nexys4DDR's, so the test fails if the
 program outgrows that board's memory.
+
+## Gomoku in BASIC
+
+`gomoku.bas` plays Gomoku, five in a row, and is written in BASIC
+alone. Two players, black and white, take turns to put a stone of
+their color on a free cell of a board of 15 by 15. Black starts. The
+first to get five stones in a line, across, up, or diagonally, wins,
+and a full board is a draw. A line of more than five wins too. Either
+player, or both, or neither, may be the computer.
+
+### Running it
+
+1. Copy `gomoku.bas` to the folder `NICE` of the SD card. The
+   examples' zip of each release has it.
+2. On the board, at BASIC's `READY.`, type `RUN "GOMOKU"`.
+3. Answer `B` to play black against the computer, `W` to play white,
+   `T` for two players at one keyboard, or `N` to watch the computer
+   play itself.
+
+`make load FILE=examples_basic/gomoku.bas ETH=IP ARGS=--bas` types
+the program from the PC instead.
+
+A cell has a name, its column, `A` to `O` from the left, and its row,
+`1` to `15` from the bottom, so `H8` is the middle. On the drawn
+board, the cursor keys, or `H`, `J`, `K`, and `L` as in vim, move a
+green cursor, and SPACE or RETURN puts the stone there. The cursor
+starts on the last move, or in the middle. `Q` stops the game. At the
+end of a game, `Y` starts another, and `N` ends the program and clears
+the screen.
+
+![The screen of gomoku.bas, where the computer, white, has won](images/gomoku.png)
+
+A cell is 2 by 1 characters, 32 by 32 pixels, with the lines of the
+grid through its middle, and a stone over them. At its start, the
+program copies the character ROM to the font RAM
+([SYSTEM.md](../doc/SYSTEM.md#the-font)), draws the lines and the
+stone there over the codes `0xC0` to `0xCD`, the letters `À` to `Í`,
+and shows the font RAM. The lines come in 12 glyphs, the left and the
+right half of a cell, with or without the line across, which the
+edges have on one side only, and with the line up and down, down
+only, or up only. The stone is a circle, which the program computes a
+row at a time with `SQR`, and the color of its characters makes it
+black or white. The last move has a light background, and the five
+that wins a blue one. The moves and the computer's choices are listed
+to the right of the board, and the question of the next move is below
+it. The picture is the screen at the end of the test's game in
+`niceemu`, whose seconds are its steps, a million a second. The end of
+the program shows the character ROM again; after CTRL-C,
+`POKE 0xFFFFFF86, 0` does.
+
+Line 30 chooses the board, as in `chess.bas`:
+
+    30 GRAPHIC = 1: REM 0 PRINTS THE BOARD AS TEXT
+
+With `GRAPHIC = 0`, the program prints the board before each move, as
+text, with `X` for black, `O` for white, and `.` for a free cell, and
+the five that wins in lower case. A move is then typed, such as `H8`,
+in either case, and RETURN; a cell that is not free, or not on the
+board, asks again. A terminal on the debug link sees the game with
+`GRAPHIC = 0` alone.
+
+After each move of the computer, the program prints the score of the
+cell that it chose, the cells that it scored, and the seconds:
+
+    SCORE 30971, 49 CELLS, 0.6 S
+
+A game of the computer against itself takes 1.2 seconds on the MEGA65
+R6, with the same moves as in `niceemu`: 32 milliseconds a move on
+average, and 57 at most, so the board prints `0 S`. In `niceemu`, with
+`--step-time`, a move takes about a million steps.
+
+### How it works
+
+The program has the same shape as `connect4.bas`: the main loop is a
+`DO` and `LOOP`, and each part a procedure, such as `PROCHUMANMOVE`
+and `PROCCOMPUTERMOVE`.
+
+The board is `CELL%(224)`, cell `15 * ROW + COLUMN`, with row 0 at
+the bottom, 0 for a free cell, and 1 or 2 for black's or white's
+stone. The board has 572 fives in a line, which `PROCSETUP` lists at
+the start: `FIVESTART%` and `FIVESTEP%` have the first cell of each
+and the step to the next, and `WINOF%` the fives of each cell, 3 to 20
+of them, from `WINOF%(20 * CELL)` on, with their number in `WINS%`.
+`KIND%(FIVE)` is the black stones in a five plus 6 times the white
+ones, so it tells both counts in one number, 0 to 30. A move,
+`PROCPLAY`, adds 1 or 6 to the kinds of the fives through its cell,
+and a kind of 5 or 30, five stones of one player, is a win.
+
+The computer looks at no moves ahead. It scores each free cell within
+2 cells of the stones by the fives through it, and takes the cell of
+the highest score. A five is worth more the more stones of one player
+it holds, and nothing when it holds both players' stones:
+
+| Stones in the five | 0 | 1 | 2 | 3 | 4 |
+|---|---:|---:|---:|---:|---:|
+| The computer's alone | 7 | 35 | 800 | 15000 | 800000 |
+| The other player's alone | 7 | 15 | 400 | 1800 | 100000 |
+
+So, as a rule, a cell that makes five comes first, then one that
+blocks the other player's four, then one that makes a four, and so on.
+The values, a common choice of Gomoku programs, rate the computer's
+own fives above the other player's of the same stones, so it attacks
+when it can, and blocks when it must. `TUPLE%(SIDE, KIND)` holds them
+for each side and kind, so the score of a cell is a sum of 3 to 20
+elements, one `FOR` loop of a statement. Of the cells of equal score,
+the one nearest the middle wins, which `NEARMIDDLE%` adds. The first
+move of the computer, on an empty board, is the middle.
+
+As a rule, the computer blocks the fours and threes that it sees, and
+makes its own, but it loses to two threats at once, such as two open
+threes, as it cannot block both.
+
+`make -C examples_basic test` types the program into BASIC in
+`niceemu`, prints the board as text with line 30, and plays black
+against the computer: `Z`, no cell, which it refuses, `H8`, `h8`,
+taken, and `H0`, off the board, which it refuses too, then moves until
+the computer wins, then `Y` for another game, `Q`, and `N`. It
+compares what the program prints with `test/gomoku.expected`. Then it
+plays the first game with the board drawn, with the cursor keys and
+`H`, `J`, `K`, and `L`, and compares the board's words of the screen,
+the lines and the stone in the font RAM, and the screen with
+`test/gomoku_board.expected`. That run sets `HIMEM = 0xDC00`, the
+Nexys4DDR's, so the test fails if the program outgrows that board's
+memory.
 
 ## A tune in BASIC
 

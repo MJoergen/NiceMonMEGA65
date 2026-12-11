@@ -105,7 +105,7 @@ header is the authoritative address map.
     make tftpd [TFTP_DIR=d] [TFTP_PORT=69] # tools/nicemon.py tftpd for BASIC's LOAD and DIR, with listings for DIR "IP", "*.BIN"; ARGS=--write for SAVE and BSAVE (#155)
     make tftptest         # nicemon.py tftpd, and BASIC's TFTP in niceemu --eth-udp against it, no board
     make tcptest          # the monitor's TCP in niceemu against tools/lib/tcppeer.py, and its timers with --step-time, no board
-    make weathertest      # examples_c/weather.c (#128): its parse on the host, and the program in niceemu against tools/lib/tcppeer.py, and so examples_basic/weather.bas, and make -C examples_nasm test and make -C examples_basic test (sieve.bas, chess.bas, connect4.bas, twinkle.bas, tunes.bas, mandelbrot.bas, mandelc.bas, tennis.bas) in niceemu, no board
+    make weathertest      # examples_c/weather.c (#128): its parse on the host, and the program in niceemu against tools/lib/tcppeer.py, and so examples_basic/weather.bas, and make -C examples_nasm test and make -C examples_basic test (sieve.bas, chess.bas, connect4.bas, gomoku.bas, twinkle.bas, tunes.bas, mandelbrot.bas, mandelc.bas, tennis.bas) in niceemu, no board
     make sdcard CMD=ls    # the board's SD card over the link: ls [PATH], get NAME [DEST], put SRC [NAME], del NAME, mkdir [PATH], --slot N format (ETH= or PORT=); a NAME may be a path, GAMES/CHESS.BIN (#168)
     make sdnbd            # the board's SD card as a disk over NBD, for nbd-client and a mount on Linux; holds the core until Ctrl-C (ETH= or PORT=)
     make sdtest           # nicemon.py sd and nbd on niceemu --link with images that mtools made, no board
@@ -258,7 +258,11 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `chess_pieces.py` (Pillow), `connect4.bas`, Connect Four for two
   players or against the computer, with its board drawn with a disc of
   the font RAM and as text, tested both ways, and a search that keeps
-  the open fours up to date, `twinkle.bas`, a tune on two voices with `PLAY`,
+  the open fours up to date, `gomoku.bas`, Gomoku on a board of 15 by
+  15, for two players or against the computer, which scores each free
+  cell by the fives through it, with its board drawn with stones and
+  lines of the font RAM and as text, tested both ways,
+  `twinkle.bas`, a tune on two voices with `PLAY`,
   `tunes.bas`, two more, The Wellerman and Ievan Polkka,
   `mandelbrot.bas`, the Mandelbrot set in the chunky mode, and
   `mandelc.bas`, the same with its inner loop in C, `mandelc.c`, which
