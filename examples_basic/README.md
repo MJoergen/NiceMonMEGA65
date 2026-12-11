@@ -14,6 +14,7 @@ alone in [examples_nasm/](../examples_nasm/README.md).
 | `sieve.bas`, `sieve.nasm` | BASIC and machine code together: the program counts primes in BASIC, and then again with a routine of machine code, `sieve.bin`, assembled from `sieve.nasm`, that it loads beside it and calls with `USR`, and compares the times ([BASIC with machine code](#basic-with-machine-code), below). |
 | `weather.bas` | A weather display, which fetches with `HTTP$` ([The weather display in BASIC](#the-weather-display-in-basic), below). |
 | `chess.bas` | A chess program in BASIC alone, which plays a legal game against a player or against itself on a board drawn with pieces of its own font ([Chess in BASIC](#chess-in-basic), below). |
+| `connect4.bas` | Connect Four in BASIC alone, for two players, or a player against the computer, on a board drawn with discs of its own font ([Connect Four in BASIC](#connect-four-in-basic), below). |
 | `twinkle.bas` | Twinkle, Twinkle, Little Star on two voices, with `PLAY`, and its verse on the screen ([A tune in BASIC](#a-tune-in-basic), below). |
 | `tunes.bas` | Two tunes on two voices, The Wellerman and Ievan Polkka, with `PLAY` ([Two more tunes](#two-more-tunes), below). |
 | `mandelbrot.bas` | The Mandelbrot set in the chunky mode, 160×128 pixels, with `POKE` ([The Mandelbrot set](#the-mandelbrot-set), below). |
@@ -108,7 +109,7 @@ ends with `HALT`, which stops the emulator when the program ends, and
     make -C examples_basic test
 
 runs `sieve.bas`, with `sieve.bin` on a card, `chess.bas`,
-`twinkle.bas`, `tunes.bas`, `mandelbrot.bas`, `mandelc.bas`, with
+`connect4.bas`, `twinkle.bas`, `tunes.bas`, `mandelbrot.bas`, `mandelc.bas`, with
 `mandelc.bin` on a card, and `tennis.bas` in `niceemu`, and compares
 what each prints, or for `tennis.bas` the screen, with its file in
 `test/`. It needs mtools and `mkfs.fat` for the
@@ -431,6 +432,120 @@ pieces in the font RAM, and the screen with
 `test/chess_board.expected`. That run sets `HIMEM = 0xDC00`, the
 Nexys4DDR's, as the program fits in that board's memory with only some
 300 words to spare, so the test fails when it grows past them.
+
+## Connect Four in BASIC
+
+`connect4.bas` plays Connect Four, and is written in BASIC alone. Two
+players take turns to drop a disc into one of the 7 columns of a board
+that stands upright, 6 cells high, and the disc falls to the lowest
+free cell. Red starts. The first to get four discs in a line, across,
+up, or diagonally, wins, and a full board is a draw. Either player, or
+both, or neither, may be the computer.
+
+### Running it
+
+1. Copy `connect4.bas` to the folder `NICE` of the SD card. The
+   examples' zip of each release has it.
+2. On the board, at BASIC's `READY.`, type `RUN "CONNECT4"`.
+3. Answer `R` to play red against the computer, `Y` to play yellow,
+   `B` for two players at one keyboard, or `N` to watch the computer
+   play itself.
+
+`make load FILE=examples_basic/connect4.bas ETH=IP ARGS=--bas` types
+the program from the PC instead.
+
+A move is a key, `1` to `7`, for the column, with no RETURN. A full
+column and the other keys are ignored, and `Q` stops the game. At the
+end of a game, `Y` starts another, and `N` ends the program and clears
+the screen.
+
+![The screen of connect4.bas, where the computer, yellow, has won](images/connect4.png)
+
+The board is drawn after each move, and the disc falls into its
+column. The four discs that win have a light background. The moves
+and the computer's search are listed to the right of the board, and
+the question of the next move is below it. The picture is the screen
+at the end of a game in `niceemu`, whose seconds are the PC's.
+
+A cell is 6 by 3 characters, 96 by 96 pixels, and its disc 18
+characters of a font of the program's own. At its start, the program
+copies the character ROM to the font RAM
+([SYSTEM.md](../doc/SYSTEM.md#the-font)), draws a disc there over the
+codes `0xC0` to `0xD1`, the letters `À` to `Ñ`, and shows the font RAM.
+The disc is a circle, which the program computes a row at a time with
+`SQR`. The color of a character makes it red, yellow, or a black hole
+in the blue board. The end of the program shows the character ROM
+again; after CTRL-C, `POKE 0xFFFFFF86, 0` does.
+
+Line 40 chooses the board, as in `chess.bas`:
+
+    40 GRAPHIC = 1: REM 0 PRINTS THE BOARD AS TEXT
+
+With `GRAPHIC = 0`, the program prints the board after each move, as
+text, with `R` for red, `Y` for yellow, and `.` for an empty cell, and
+the four that win in lower case. A terminal on the debug link sees
+the game with `GRAPHIC = 0` alone.
+
+Line 30 sets how many moves the computer looks ahead, 1 to 12:
+
+    30 LOOKAHEAD = 6: REM THE MOVES THAT THE COMPUTER LOOKS AHEAD, 1 TO 12
+
+More moves ahead play better, and take longer. After each move of the
+computer, the program prints the value of the position for the
+computer, the nodes, which are the positions that it searched, and the
+seconds:
+
+    VALUE -12, 730 NODES, 1.8 S
+
+A value from 10000 up is a win that the computer has found, and one
+from -10000 down a loss that it cannot avoid. With 6 moves ahead,
+a move takes `niceemu` up to some 530 million steps, and some 50
+million on average over a game, fewer as the board fills up.
+
+### How it works
+
+The program has the same shape as `chess.bas`: the main loop is a
+`DO` and `LOOP`, each part a procedure, such as `PROCHUMANMOVE` and
+`PROCCOMPUTERMOVE`, and the search a function, `FNSEARCH`.
+
+The board is `CELL%(41)`, cell `7 * ROW + COLUMN`, with row 0 at the
+bottom, 0 for an empty cell, and 1 or 2 for red's or yellow's disc.
+`HEIGHT%` holds the discs in each column, so a move is only its
+column. The board has 69 fours in a line, which `PROCSETUP` lists at
+the start: `FOURCELL%` has the 4 cells of each, and `FOURSOF%` the
+fours of each cell, 3 to 13 of them.
+
+`COUNT%(PLAYER, FOUR)` counts each player's discs in each four. A
+four that holds the discs of one player alone is worth 1, 4, or 16 to
+that player, for 1, 2, or 3 discs, and a four with both players' discs
+is worth nothing. The score is red's fours less yellow's. A move,
+`PROCPLAY`, changes only the counts and the values of the fours
+through its cell, and a fourth disc in a four is a win. `PROCUNPLAY`
+takes the move back. So a move costs a few statements for each of its
+fours, and the search never looks at the whole board. The fours favor
+the middle columns, as more of them pass through the middle.
+
+The search is negamax with alpha-beta to the depth of line 30. It
+tries the columns from the middle out, 4, 3, 5, 2, 6, 1, 7, as the
+middle ones are often the best, which makes the cutoffs of alpha-beta
+come early. A win is worth 10000 plus the moves still to look at, so
+that the computer wins as soon as it can, and loses as late as it can.
+`FNSEARCH` calls itself for each move. Its depth is limited by BASIC's
+512 words of frames, which its parameters, its `LOCAL`s, and its `FOR`
+loop take, so `PROCPLAY` and `PROCUNPLAY` keep their variables in the
+program's, without `LOCAL`, which is faster too. 12 moves ahead fit,
+and 13 are `Out of memory`.
+
+`make -C examples_basic test` types the program into BASIC in
+`niceemu`, looks 4 moves ahead with line 30, prints the board as text
+with line 40, and plays red against the computer: a key that is no
+column, then column 1 until the computer wins, then `Y` for another
+game, a move, `Q`, and `N`. It compares what the program prints with
+`test/connect4.expected`. Then it plays the first game with the board
+drawn, and compares the board's words of the screen, the disc in the
+font RAM, and the screen with `test/connect4_board.expected`. That run
+sets `HIMEM = 0xDC00`, the Nexys4DDR's, so the test fails if the
+program outgrows that board's memory.
 
 ## A tune in BASIC
 

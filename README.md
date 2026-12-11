@@ -131,6 +131,7 @@ are in [examples_basic/](examples_basic/README.md):
 | Program | What it is |
 |---|---|
 | `chess.bas` | A chess program in BASIC alone, which plays a legal game against you or against itself |
+| `connect4.bas` | Connect Four in BASIC alone, for two players, or against the computer |
 | `twinkle.bas` | Twinkle, Twinkle, Little Star on two voices, with `PLAY`, and its verse on the screen |
 | `tunes.bas` | Two more tunes on two voices, The Wellerman and Ievan Polkka |
 | `mandelbrot.bas` | The Mandelbrot set in the MEGA65's chunky mode, 160×128 pixels |

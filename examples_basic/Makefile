@@ -27,6 +27,16 @@
 # compares the board's words of the screen, the pieces' glyphs in the
 # font RAM, and the screen with test/chess_board.expected.
 #
+# connect4.bas is Connect Four in BASIC. The test types it into BASIC
+# in niceemu, with no card, sets the computer's look-ahead to 4 moves and
+# its board to text, and plays red against it: a key that is no column,
+# column 1 until yellow wins, the keys after the game, which the
+# question of another game skips, Y, a move, Q, and N. The output after
+# RUN is compared with test/connect4.expected. Then it plays the first
+# game with the board drawn, under HIMEM = 0xDC00, the Nexys4DDR's, and
+# compares the board's words of the screen, the disc's glyphs in the
+# font RAM, and the screen with test/connect4_board.expected.
+#
 # twinkle.bas plays Twinkle, Twinkle, Little Star on two voices with
 # PLAY. The test types it into BASIC in niceemu, with --step-time and
 # --wav, compares the verse that it prints with test/twinkle.expected,
@@ -61,8 +71,9 @@
 # limit, the game's end, is compared with test/tennis.expected.
 #
 # make          builds build/sieve.bin and build/mandelc.bin
-# make test     runs sieve.bas, chess.bas twice, twinkle.bas, tunes.bas,
-#               mandelbrot.bas, mandelc.bas, and tennis.bas in niceemu
+# make test     runs sieve.bas, chess.bas twice, connect4.bas twice,
+#               twinkle.bas, tunes.bas, mandelbrot.bas, mandelc.bas, and
+#               tennis.bas in niceemu
 # make clean    removes build/ and test/build/
 #
 # Needs Python 3, and for mandelc.bin clang with the wasm32 target and
@@ -115,6 +126,18 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST)
 	  -i test/build/chess_board.in $(ROM_TEST) | sed -n -e '/^ffff0000:/,$$p' > test/build/chess_board.out
 	@if cmp -s test/chess_board.expected test/build/chess_board.out; then echo "PASS chess_board"; \
 	else echo "FAIL chess_board"; diff test/chess_board.expected test/build/chess_board.out; exit 1; fi
+	{ cat connect4.bas; printf '30 LOOKAHEAD = 4\n40 GRAPHIC = 0\nRUN\nR\nx11111111Y4QNHALT\n'; } \
+	  | tr '\n' '\r' > test/build/connect4.in
+	$(EMU) --step-time -n 100000000 -i test/build/connect4.in $(ROM_TEST) \
+	  | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' > test/build/connect4.out
+	@if cmp -s test/connect4.expected test/build/connect4.out; then echo "PASS connect4"; \
+	else echo "FAIL connect4"; diff test/connect4.expected test/build/connect4.out; exit 1; fi
+	{ cat connect4.bas; printf 'HIMEM = 0xDC00\n30 LOOKAHEAD = 4\nRUN\nR\nx1111111'; } \
+	  | tr '\n' '\r' > test/build/connect4_board.in
+	$(EMU) --step-time -s -n 100000000 -d 0xFFFF0000:1920 -d 0xFFFE1800:576 \
+	  -i test/build/connect4_board.in $(ROM_TEST) | sed -n -e '/^ffff0000:/,$$p' > test/build/connect4_board.out
+	@if cmp -s test/connect4_board.expected test/build/connect4_board.out; then echo "PASS connect4_board"; \
+	else echo "FAIL connect4_board"; diff test/connect4_board.expected test/build/connect4_board.out; exit 1; fi
 	{ cat twinkle.bas; printf 'RUN\nHALT\n'; } | tr '\n' '\r' > test/build/twinkle.in
 	$(EMU) -s -n 60000000 --step-time --wav test/build/twinkle.wav -i test/build/twinkle.in \
 	  $(ROM_TEST) | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' > test/build/twinkle.out

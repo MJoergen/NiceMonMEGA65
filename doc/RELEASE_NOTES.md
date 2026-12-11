@@ -42,6 +42,12 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ([examples_basic/README.md](../examples_basic/README.md#chess-in-basic)).
   It runs on the Nexys4DDR too, and its test checks that it fits in
   that board's memory.
+- `examples_basic/connect4.bas` plays Connect Four, in BASIC alone, for
+  two players, or a player against the computer, or the computer
+  against itself, on a board drawn with a disc of a font of its own,
+  or as text. The computer looks 6 moves ahead, which line 30 changes
+  ([examples_basic/README.md](../examples_basic/README.md#connect-four-in-basic)).
+  It runs on the Nexys4DDR too.
 
 ## V3.3 (2026-12-10)
 

@@ -1,0 +1,147 @@
+CONNECT FOUR IN BASIC
+PLAY RED, WHO STARTS, YELLOW, BOTH, OR NONE
+(R/Y/B/N)? R
+RED STARTS
+
+ . . . . . . .
+ . . . . . . .
+ . . . . . . .
+ . . . . . . .
+ . . . . . . .
+ . . . . . . .
+ 1 2 3 4 5 6 7
+RED, PRESS 1 TO 7, OR Q TO STOP
+RED PLAYS 1
+
+ . . . . . . .
+ . . . . . . .
+ . . . . . . .
+ . . . . . . .
+ . . . . . . .
+ R . . . . . .
+ 1 2 3 4 5 6 7
+VALUE -6, 107 NODES, 6.8 S
+YELLOW PLAYS 3
+
+ . . . . . . .
+ . . . . . . .
+ . . . . . . .
+ . . . . . . .
+ . . . . . . .
+ R . Y . . . .
+ 1 2 3 4 5 6 7
+RED, PRESS 1 TO 7, OR Q TO STOP
+RED PLAYS 1
+
+ . . . . . . .
+ . . . . . . .
+ . . . . . . .
+ . . . . . . .
+ R . . . . . .
+ R . Y . . . .
+ 1 2 3 4 5 6 7
+VALUE -5, 117 NODES, 8.5 S
+YELLOW PLAYS 1
+
+ . . . . . . .
+ . . . . . . .
+ . . . . . . .
+ Y . . . . . .
+ R . . . . . .
+ R . Y . . . .
+ 1 2 3 4 5 6 7
+RED, PRESS 1 TO 7, OR Q TO STOP
+RED PLAYS 1
+
+ . . . . . . .
+ . . . . . . .
+ R . . . . . .
+ Y . . . . . .
+ R . . . . . .
+ R . Y . . . .
+ 1 2 3 4 5 6 7
+VALUE -2, 92 NODES, 5.5 S
+YELLOW PLAYS 4
+
+ . . . . . . .
+ . . . . . . .
+ R . . . . . .
+ Y . . . . . .
+ R . . . . . .
+ R . Y Y . . .
+ 1 2 3 4 5 6 7
+RED, PRESS 1 TO 7, OR Q TO STOP
+RED PLAYS 1
+
+ . . . . . . .
+ R . . . . . .
+ R . . . . . .
+ Y . . . . . .
+ R . . . . . .
+ R . Y Y . . .
+ 1 2 3 4 5 6 7
+VALUE 10002, 108 NODES, 8.7 S
+YELLOW PLAYS 5
+
+ . . . . . . .
+ R . . . . . .
+ R . . . . . .
+ Y . . . . . .
+ R . . . . . .
+ R . Y Y Y . .
+ 1 2 3 4 5 6 7
+RED, PRESS 1 TO 7, OR Q TO STOP
+RED PLAYS 1
+
+ R . . . . . .
+ R . . . . . .
+ R . . . . . .
+ Y . . . . . .
+ R . . . . . .
+ R . Y Y Y . .
+ 1 2 3 4 5 6 7
+VALUE 10004, 46 NODES, 4.3 S
+YELLOW PLAYS 2
+
+ R . . . . . .
+ R . . . . . .
+ R . . . . . .
+ Y . . . . . .
+ R . . . . . .
+ R y y y y . .
+ 1 2 3 4 5 6 7
+YELLOW WINS
+ANOTHER GAME? (Y/N)
+RED STARTS
+
+ . . . . . . .
+ . . . . . . .
+ . . . . . . .
+ . . . . . . .
+ . . . . . . .
+ . . . . . . .
+ 1 2 3 4 5 6 7
+RED, PRESS 1 TO 7, OR Q TO STOP
+RED PLAYS 4
+
+ . . . . . . .
+ . . . . . . .
+ . . . . . . .
+ . . . . . . .
+ . . . . . . .
+ . . . R . . .
+ 1 2 3 4 5 6 7
+VALUE -9, 97 NODES, 6.3 S
+YELLOW PLAYS 4
+
+ . . . . . . .
+ . . . . . . .
+ . . . . . . .
+ . . . . . . .
+ . . . Y . . .
+ . . . R . . .
+ 1 2 3 4 5 6 7
+RED, PRESS 1 TO 7, OR Q TO STOP
+ANOTHER GAME? (Y/N)
+READY.
+HALT
