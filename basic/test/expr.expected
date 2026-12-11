@@ -72,10 +72,12 @@ READY.
 LET 5 = 2
 Syntax error
 LET V = X           set the variable V, or V$ to a string; LET may be left out
+LET V += X          add X to V, and V -= X subtracts it; A$ += B$ adds B$ to A$
 READY.
 LET
 Syntax error
 LET V = X           set the variable V, or V$ to a string; LET may be left out
+LET V += X          add X to V, and V -= X subtracts it; A$ += B$ adds B$ to A$
 READY.
 C
 Syntax error; HELP lists the statements
@@ -97,6 +99,7 @@ READY.
 D =
 Syntax error
 LET V = X           set the variable V, or V$ to a string; LET may be left out
+LET V += X          add X to V, and V -= X subtracts it; A$ += B$ adds B$ to A$
 READY.
 ? D
 Undefined variable

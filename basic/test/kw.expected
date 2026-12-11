@@ -88,6 +88,7 @@ READY.
 RUN
 Syntax error; PI is a keyword in 10
 LET V = X           set the variable V, or V$ to a string; LET may be left out
+LET V += X          add X to V, and V -= X subtracts it; A$ += B$ adds B$ to A$
 READY.
 10 RCURSOR A, CURSOR
 RUN

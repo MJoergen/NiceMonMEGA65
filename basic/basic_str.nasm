@@ -301,7 +301,7 @@ gl_frame
 ; new block. Uses R1-R7.
 store_str
                 MOVE    R7, R1
-                SUB     R6, R1, @V_PEND
+                SUB     R6, R1, @V_PEND  ; the back word, as s_tag gives it
                 CMP     R1, @V_VEND
         ?!C     SUB     R6, R1, @V_VEND
         ?!C     OR      R6, R6, TAG_ARR
@@ -407,6 +407,9 @@ sp_var
                 CMP     R1, NO_VAR
         ?Z      JMP     err_undef
                 ADD     R1, R1, @V_PEND
+; s_var: the string of the descriptor at R1 on top; one never assigned
+; is an Undefined variable. Uses R1-R3.
+s_var
                 MOVE    R2, @1[R1]
                 CMP     R2, 0xFFFFFFFF
         ?Z      JMP     err_undef
@@ -1108,17 +1111,91 @@ lvalue_s
 st_sassign
                 CMP     R2, K_SARR
         ?!Z     CMP     @1[R8], T_EQ
+        ?Z      JMP     :+
+                CALL    is_opeq         ; A$ += B$
         ?!Z     JMP     err_unknown
+:
                 MOVE    @V_KW, I_LET+1  ; for the lines of HELP of LET
 assign_str
                 CALL    lvalue_s
                 CMP     @R8++, T_EQ
-        ?!Z     JMP     err_syntax
+        ?!Z     JMP     as_sop
                 PUSH    R1
                 CALL    sexpr
                 POP     R1
+as_sstore
                 CALL    store_str
                 JMP     stmt_end
+; as_sop: A$ += B$ (issue #206), with R8 after +=: A$, B$, and the two
+; joined; -= of a string is a Type mismatch
+as_sop
+                MOVE    R3, @-1[R8]
+                CMP     R3, T_SUBEQ
+        ?Z      JMP     err_type
+                CMP     R3, T_ADDEQ
+        ?!Z     JMP     err_syntax
+                PUSH    R1
+                CALL    s_var
+                CALL    sexpr
+                CALL    s_concat
+                POP     R1
+                JMP     as_sstore
+
+; lv_sdef: lvalue_s, where a name with no variable, of a line typed, is
+; an Undefined variable. Uses R1-R12.
+lv_sdef
+                MOVE    R1, @R8
+                SHR     R2, R1, 24
+                AND     R1, R1, 0xFFFFFF
+                CMP     R2, K_SVAR
+        ?Z      CMP     R1, NO_VAR
+        ?Z      JMP     err_undef
+                JMP     lvalue_s
+
+; SWAP V$, W$: the descriptors of the two strings exchanged, and the back
+; words of their blocks with them, with no copy (issue #206)
+swap_str
+                CALL    lv_sdef
+                PUSH    R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                SHR     R2, @R8, 24
+                CMP     R2, K_SVAR
+        ?!Z     CMP     R2, K_SARR
+        ?!Z     JMP     err_type
+                CALL    lv_sdef
+                PUSH    R1
+                CALL    stmt_end
+                POP     R7
+                POP     R1
+                CMP     @1[R1], 0xFFFFFFFF
+        ?!Z     CMP     @1[R7], 0xFFFFFFFF
+        ?Z      JMP     err_undef
+                MOVE    R2, @R1
+                MOVE    R3, @1[R1]
+                MOVE    @R1, @R7
+                MOVE    @1[R1], @1[R7]
+                MOVE    @R7, R2
+                MOVE    @1[R7], R3
+                CALL    s_back
+                MOVE    R1, R7
+; s_back: the back word of the block of the descriptor at R1, when its
+; string is the whole of a block, set to the descriptor's. Uses R2-R6.
+s_back
+                MOVE[M] R3, @1[R1]
+        ?Z      RET
+                ADD     R2, R3, @R1     ; the length's word
+                CMP     @R2, R3
+        ?!Z     RET
+; s_tag: R6 the back word of a block of the descriptor at R1, a
+; variable's or an element's, as store_str has it, to @1[R2]
+s_tag
+                SUB     R6, R1, @V_PEND
+                CMP     R1, @V_VEND
+        ?!C     SUB     R6, R1, @V_VEND
+        ?!C     OR      R6, R6, TAG_ARR
+                MOVE    @1[R2], R6
+                RET
 
 ; GET A$: A$ the next key typed ahead, or an empty string when there is
 ; none, with no wait
@@ -1130,6 +1207,7 @@ get_str
                 CALL    key
                 TST     R1
         ?N      JMP     :+
+gs_set
                 PUSH    R1
                 ONE     R1
                 CALL    s_new

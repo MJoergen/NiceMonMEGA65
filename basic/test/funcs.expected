@@ -105,6 +105,7 @@ READY.
 A = PI(1)
 Syntax error
 LET V = X           set the variable V, or V$ to a string; LET may be left out
+LET V += X          add X to V, and V -= X subtracts it; A$ += B$ adds B$ to A$
 READY.
 ? RND
 Syntax error

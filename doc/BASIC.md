@@ -2434,7 +2434,14 @@ more, where 56 were guessed, and leave 2687 free (measured
 `TRIM$`, and `STR$(X, W, D)`, are 279 words more, where 185 were
 guessed: 166 of `basic_str.nasm`, 85 of `put_fix` and the tokens,
 and 28 of `basic.nasm`, the keywords and a line of `HELP`. They leave 2408
-free (measured 2026-12-11).
+free (measured 2026-12-11). The statements of #206, `GETKEY`,
+`SWAP`, `+=`, and `-=`, are 283 words more, where 180 were guessed:
+115 of `basic_expr.nasm`, 80 of `basic_str.nasm`, 31 of
+`basic_prog.nasm`, and 57 of `basic.nasm`, the keywords and three
+lines of `HELP`. An assignment with `=` takes the steps it took before,
+as `+=` and `-=` branch off after its test of the `=`, and the
+tokenizer makes the variable of `V += X` in a line typed, as it makes
+that of `V = X`. They leave 2125 free (measured 2026-12-11).
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

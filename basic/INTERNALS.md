@@ -323,7 +323,7 @@ the `K_*` constants of `basic_expr.nasm`:
 | `K_STR` | 5 | The length n | n + 1: the characters, one a word, and a 0 |
 | `K_VAR` | 6 | The variable's offset from `V_PEND` | 0 |
 | `K_OP` | 7 | Bit 23 for a division, the precedence in bits 22..16, and the FPU's command in bits 15..0 | 0 |
-| `K_PUNCT` | 8 | The character: `(`, `)`, `,`, `;`, `:`, or `#` | 0 |
+| `K_PUNCT` | 8 | The character: `(`, `)`, `,`, `;`, `:`, or `#`; or for `+=` and `-=`, the FPU's `ADD` or `SUB` in bits 23..16 and the two characters in bits 15..0, the first low | 0 |
 | `K_FN` | 9 | The function's FPU command, or a code of its own | 0 |
 | `K_NOT` | 10 | `NOT`'s FPU command | 0 |
 | `K_KW` | 11 | A statement: its index in bits 15..8, its ops in bits 7..0 | 0 |

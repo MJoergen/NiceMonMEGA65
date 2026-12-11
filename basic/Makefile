@@ -443,6 +443,17 @@ LOAD_TAIL = \rload\r9001 7\003sys 0x8000\rdump 0x9000, 4\rdump 0x1DBFF, 1\rhalt\
 # of 0 with no sign, and E notation past 15 digits, and its errors; LIST
 # of them; and a loop under a low HIMEM, whose sweeps come while
 # STRING$, UPPER$, and LOWER$ make their blocks.
+# swap: the statements of issue #206, test/swap.bas typed line by line,
+# with --step-time. += and -= of a number, of an element with % and
+# without, whose subscripts are evaluated once, and of a string; their
+# errors: -= of a string, a variable with no value, an Overflow, the
+# wrong type, and a % that does not fit. SWAP of numbers, of a number
+# and a %, which is cut, of strings, and of elements, and its errors;
+# a sweep after it, which finds each block's owner, and a loop of SWAP
+# and += under a low HIMEM; LIST of them. GETKEY of a string and of a
+# number, which take the keys typed ahead, its errors, and its wait, in
+# which ON FRAME's handler runs, and CTRL-C breaks, after which CONT
+# waits again, until the handler's HALT.
 # listo: LIST's indent and colors (issue #174), test/listo.bas typed line
 # by line. LISTO 1, 2, 0, and 3, and 4, -1, and none, its errors; a
 # program with FOR, NEXT J, I, a block IF with ELSE, DO, LOOP, a FOR
@@ -676,7 +687,7 @@ SND_HEAD = 10 SOUND 7, 880, 0\r20 GOTO 20\rRUN\r\003NEW\r
 # the voice's queue with its L, and goes on; loops of 127 and of 200
 # notes, which the queue cannot hold, each an Illegal quantity,
 # trapped, whose notes play once; and a loop after them. LIST of the
-# tokens.
+# tokens. It takes more than MAX_STEPS.
 # sample: the sample player of issue #178, test/sample.bas typed line
 # by line, with --step-time and --pcm-wav, whose samples test/wav.py
 # shows as snd's. SAMPLE and RSAMPLE with too few and too many
@@ -840,6 +851,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	@tr '\n' '\r' < test/int.bas > $(BUILD)/int.txt
 	@tr '\n' '\r' < test/kw.bas > $(BUILD)/kw.txt
 	@tr '\n' '\r' < test/sfn.bas > $(BUILD)/sfn.txt
+	@tr '\n' '\r' < test/swap.bas > $(BUILD)/swap.txt
 	@tr '\n' '\r' < test/spr.bas > $(BUILD)/spr.txt
 	@{ tr '\n' '\r' < test/char.bas; printf 'HALT\r'; } > $(BUILD)/char.txt
 	@{ tr '\n' '\r' < test/listo.bas; printf 'HALT\r'; } > $(BUILD)/listo.txt
@@ -868,18 +880,19 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	@{ printf '$(LOAD_HEAD)'; head -n 3 $(MON)/build/hello.bin | awk '{ printf "%s\r\n", $$0 }'; \
 	  tail -n +4 $(MON)/build/hello.bin; printf '$(LOAD_TAIL)'; } > $(BUILD)/load.txt
 	@fail=0; \
-	for t in cmds basic expr funcs prog keys edit long move view redo lines arr str struct proc mach frame snd inst play loop sample wav snd_none trap int kw sfn spr char dbg find listo usr load load_emu load_64k time files data; do \
+	for t in cmds basic expr funcs prog keys edit long move view redo lines arr str struct proc mach frame snd inst play loop sample wav snd_none trap int kw sfn swap spr char dbg find listo usr load load_emu load_64k time files data; do \
 	  opts=; sd=; base0=; \
 	  steps=$(MAX_STEPS); case $$t in \
 	    cmds) prog=; dump='$(DUMP_cmds)';; \
 	    basic) prog=; dump='$(DUMP_basic)';; \
 	    expr) prog=; dump='$(DUMP_expr)';; \
 	    funcs|prog|keys|edit|long|move|lines|arr|struct|proc|trap|int|kw|sfn|spr|char|find|listo) prog=; dump=;; \
-	    str|mach|frame) prog=; dump=; opts=--step-time;; \
+	    str|mach|frame|swap) prog=; dump=; opts=--step-time;; \
 	    dbg) prog=; dump=; opts=--step-time; steps=$(MAX_STEPS_LONG);; \
 	    sample) prog=; dump=; opts="--step-time --pcm-wav $(BUILD)/$$t.wav";; \
 	    wav) prog=; dump=; base0=$(MON)/build/fat/super.img; opts="--step-time --pcm-wav $(BUILD)/$$t.wav";; \
-	    snd|inst|play|loop) prog=; dump=; opts="--step-time --wav $(BUILD)/$$t.wav";; \
+	    snd|inst|play) prog=; dump=; opts="--step-time --wav $(BUILD)/$$t.wav";; \
+	    loop) prog=; dump=; opts="--step-time --wav $(BUILD)/$$t.wav"; steps=$(MAX_STEPS_LONG);; \
 	    snd_none) prog=; dump=; opts=--no-sound;; \
 	    redo) prog=; dump='$(DUMP_redo)';; \
 	    view) prog=; dump='$(DUMP_view)';; \

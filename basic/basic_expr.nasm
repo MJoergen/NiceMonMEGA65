@@ -175,6 +175,8 @@ T_RPAR          .EQU    K_PUNCT*K+0x29
 T_COMMA         .EQU    K_PUNCT*K+0x2C
 T_SEMI          .EQU    K_PUNCT*K+0x3B
 T_COLON         .EQU    K_PUNCT*K+0x3A
+T_ADDEQ         .EQU    K_PUNCT*K+0x10*0x10000+0x3D2B  ; += and ADD, -= and SUB, whose
+T_SUBEQ         .EQU    K_PUNCT*K+0x11*0x10000+0x3D2D  ; characters LIST shows (issue #206)
 T_OR            .EQU    K_OP*K+1*P+0x61  ; the operators, by precedence
 T_XOR           .EQU    K_OP*K+1*P+0x62
 T_AND           .EQU    K_OP*K+2*P+0x60
@@ -285,6 +287,15 @@ tok_next
                 MOVE    R3, @1[R5]      ; the next character
                 CMP     R1, 0x3C        ; <
         ?Z      JMP     tok_less
+                CMP     R3, 0x3D        ; += and -=
+        ?!Z     JMP     :+
+                MOVE    R4, T_ADDEQ
+                CMP     R1, 0x2B
+        ?!Z     MOVE    R4, T_SUBEQ
+        ?!Z     CMP     R1, 0x2D
+        ?Z      MOVE    R5++, R5
+        ?Z      JMP     tok_put
+:
                 CMP     R1, 0x3E        ; >
         ?Z      JMP     tok_more
                 MOVE    R3, PUNCTS
@@ -481,6 +492,7 @@ tv_store
                 AND     R3, R2, 0xFFFFFF00  ; READ, or RCURSOR, or after a comma of DOPEN, or with = after it, at the
                 CMP     R3, K_KW*K+I_INPUT*0x100  ; start of a statement
         ?!Z     CMP     R3, K_KW*K+I_GET*0x100
+        ?!Z     CMP     R3, K_KW*K+I_GETKEY*0x100
         ?!Z     CMP     R3, K_KW*K+I_READ*0x100
         ?!Z     CMP     R3, K_KW*K+I_RCURSOR*0x100
         ?Z      ONE     R11
@@ -511,8 +523,14 @@ tv_store
         ?Z      ONE     R11
                 JMP     :+
 tv_eq
-                CMP     @R1, 0x3D       ; =
-        ?!Z     JMP     :+
+                CMP     @R1, 0x3D       ; =, or += and -=
+        ?Z      JMP     :+
+                CMP     @1[R1], 0x3D
+        ?!Z     JMP     :++
+                CMP     @R1, 0x2B
+        ?!Z     CMP     @R1, 0x2D
+        ?!Z     JMP     :++
+:
                 CMP     R8, V_TOK
         ?Z      ONE     R11
                 MOVE    R2, @-1[R8]
@@ -1204,17 +1222,106 @@ st_let
 st_assign
                 CMP     R2, K_ARR
         ?!Z     CMP     @1[R8], T_EQ
-        ?!Z     JMP     err_unknown
+        ?!Z     JMP     sa_op
+sa_let
                 MOVE    @V_KW, I_LET+1  ; for the lines of HELP of LET
 assign
                 CALL    lvalue
                 CMP     @R8++, T_EQ
-        ?!Z     JMP     err_syntax
+        ?!Z     JMP     as_op
                 PUSH    R1
                 CALL    eval_num
                 POP     R1
+as_store
                 CALL    store_var
                 JMP     stmt_end
+; as_op: V += X and V -= X (issue #206), with R8 after their token: V,
+; X, and ADD or SUB
+as_op
+                MOVE    R3, @-1[R8]
+                CMP     R3, T_ADDEQ
+        ?!Z     CMP     R3, T_SUBEQ
+        ?!Z     JMP     err_syntax
+                PUSH    R1
+                PUSH    R3
+                CALL    load_var
+                CALL    eval_num
+                POP     R3
+                SHR     R3, R3, 16
+                AND     @FPU_CMD, R3, 0xFF
+                CALL    check_flags
+                POP     R1
+                JMP     as_store
+
+; sa_op: V += X, else an unknown statement; is_opeq: Z when the token
+; after R8 is += or -=. Uses R3.
+sa_op
+                CALL    is_opeq
+        ?Z      JMP     sa_let
+                JMP     err_unknown
+is_opeq
+                MOVE    R3, @1[R8]
+                CMP     R3, T_ADDEQ
+        ?!Z     CMP     R3, T_SUBEQ
+                RET
+
+; lv_def: lvalue of a number's variable or element at R8, where a
+; string's is a Type mismatch, and a name with no variable, of a line
+; typed, an Undefined variable. Uses R1-R12.
+lv_def
+                MOVE    R1, @R8
+                SHR     R2, R1, 24
+                CMP     R2, K_SVAR
+        ?!Z     CMP     R2, K_SARR
+        ?Z      JMP     err_type
+                AND     R1, R1, 0xFFFFFF
+                CMP     R2, K_VAR
+        ?Z      CMP     R1, NO_VAR
+        ?Z      JMP     err_undef
+                JMP     lvalue
+
+; load_var: the value of the variable or the element at R1, as lvalue
+; gives it, on the FPU's stack; a variable never assigned is an
+; Undefined variable. Uses R2.
+load_var
+                TST     R1
+        ?N      JMP     :+
+                AND     R2, R1, 0x3FFFFFFF
+                CMP     @1[R2], 0xFFFFFFFF
+        ?Z      JMP     err_undef
+                MOVE    @FPU_X_LO, @R2
+                MOVE    @FPU_X_HI, @1[R2]
+                RET
+:
+                AND     R2, R1, 0x7FFFFFFF  ; a word, of an array with %
+                MOVE    @FPU_X_W, @R2
+                RET
+
+; SWAP V, W: the values of the two variables or elements exchanged, each
+; stored as an assignment stores it; SWAP V$, W$ in basic_str.nasm,
+; swap_str (issue #206)
+st_swap
+                SHR     R2, @R8, 24
+                CMP     R2, K_SVAR
+        ?!Z     CMP     R2, K_SARR
+        ?Z      JMP     swap_str
+                CALL    lv_def
+                PUSH    R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    lv_def
+                PUSH    R1
+                CALL    stmt_end
+                MOVE    R1, @1[SP]
+                CALL    load_var
+                MOVE    R1, @SP
+                CALL    load_var
+                POP     R3
+                POP     R1
+                PUSH    R3
+                CALL    store_var       ; V the value of W
+                POP     R1
+                JMP     store_var       ; and W that of V
 
 ; POKE A, X: X to the word at A
 bas_poke

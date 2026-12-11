@@ -1263,8 +1263,8 @@ lt_var
 
 ; ( ) , ; and :
 lt_punct
-                AND     R1, R6, 0xFF
-                JMP     putc
+                AND     R5, R6, 0xFFFF  ; and the = of += and -=
+                JMP     lt_chars
 
 ; A block's THEN or ELSE, as the THEN or ELSE of one line, without its
 ; word
@@ -1305,11 +1305,11 @@ lt_sym
                 CMP     @R1++, R6
                 MOVE    R5, @R1++
         ?!Z     JMP     :-
-:
+lt_chars
                 AND     R1, R5, 0xFF
                 CALL    putc
                 SHR[M]  R5, R5, 8
-        ?!Z     JMP     :-
+        ?!Z     JMP     lt_chars
                 RET
 ; The operators that are no keywords, each with its characters
 SYMS
@@ -1334,6 +1334,7 @@ st_get
                 CALL    key
                 TST     R1
         ?N      CLR     R1
+get_set
                 MOVE    @FPU_X_W, R1
                 POP     R1
 ; store_var: the FPU's X to the variable at R1, as lvalue gives it, and
@@ -1372,6 +1373,42 @@ set_num
 to_whole
                 CALL    x_word
                 MOVE    @FPU_X_W, R1
+                RET
+
+; GETKEY V and GETKEY V$: as GET, but with a wait for a key (issue
+; #206): with none typed ahead, the statement runs again, and run runs
+; the sound's tick, ON FRAME's handler, and the break key in between, so
+; that CONT after CTRL-C waits again
+st_getkey
+                SHR     R2, @R8, 24
+                CMP     R2, K_SVAR
+        ?!Z     CMP     R2, K_SARR
+        ?Z      JMP     :+
+                CALL    lvalue
+                PUSH    R1
+                CALL    gk_key
+        ?!N     JMP     get_set
+                JMP     gk_none
+:
+                CALL    lvalue_s
+                PUSH    R1
+                CALL    gk_key
+        ?!N     JMP     gs_set          ; basic_str.nasm
+gk_none
+                POP     R1
+                MOVE    @V_TP, @V_STMT  ; again
+                RET
+; gk_key: the end of the statement, and R1 the key typed ahead, or N;
+; CTRL-C, which the console gives it before poll sees it, is a break at
+; the statement, which CONT runs again
+gk_key
+                CALL    stmt_end
+                CLR     R1
+                CALL    key
+                CMP     R1, 3
+        ?Z      MOVE    R8, @V_STMT
+        ?Z      JMP     brk
+                TST     R1
                 RET
 
 ; INPUT ["PROMPT";] V [, W$ ...]: the prompt and ? , and a line of items,

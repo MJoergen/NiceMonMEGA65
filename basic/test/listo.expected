@@ -193,6 +193,8 @@ HALT                halt the core
 HELP                the statements
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
 LET V = X           set the variable V, or V$ to a string; LET may be left out
+LET V += X          add X to V, and V -= X subtracts it; A$ += B$ adds B$ to A$
+SWAP V, W           exchange the values of V and W, two numbers or two strings
 POKE A, X           write X to the word at A, which PEEK(A) reads
 RUN [N]             run the program, from line N or its first, after CLR
 RUN "NAME" [, S]    load NAME and run it; NAME.BIN at 0x8000
@@ -219,6 +221,7 @@ BREAK OFF [N]       no breakpoint at line N, or none at all
 REM TEXT            a remark, the rest of the line
 INPUT ["P";] V, ...  the items of a line typed into V, ..., after the prompt P
 GET V               V the code of the next key typed, 0 when none; V$ the key
+GETKEY V            wait for a key, and V its code; V$ the key
 DIM A(N), B$(N, M)  the arrays A of N + 1 elements, B$ of N + 1 rows of M + 1
 HIMEM = A           the top of the program, its variables, and arrays; and CLR
 AUTO [N] [, S]      number the lines typed from N, by S; a number alone ends it
