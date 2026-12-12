@@ -12,8 +12,8 @@ For those who write programs, or control the board from a PC:
   uses the screen and the keyboard. Start here.
 - [SYSTEM.md](SYSTEM.md) has the address map, the screen and the font,
   the keyboard, the Nexys4DDR's devices, the Ethernet station with the
-  port for frames, the SD card slots, and the I2C bus with the MEGA65's
-  real-time clock.
+  port for frames, the SD card slots, the I2C bus with the MEGA65's
+  real-time clock, and the differences between the boards.
 - [DEBUG_LINK.md](DEBUG_LINK.md) has the debug link, which is remote
   control: the words used for it, such as hold, pause, and step, the
   control register, the UART's baud rate, and the link over TCP.

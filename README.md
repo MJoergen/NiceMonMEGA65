@@ -622,6 +622,11 @@ board's USB cable, with
 starts BASIC when it is switched on, with a USB keyboard in its
 USB HID port (see [synth/](synth/README.md#building)).
 
+The board has less memory than the MEGA65, and no HDMI, pictures,
+sprites, sample player, or real-time clock.
+[SYSTEM.md](doc/SYSTEM.md#the-differences-between-the-boards) lists all
+the differences.
+
 ## Documentation
 
 - [doc/](doc/README.md) has the reference documents: how to write

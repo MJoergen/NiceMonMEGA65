@@ -3,8 +3,9 @@
 This is the system that a program sees on the MEGA65 R3 and R6, and on
 the Nexys4DDR: the address map, the screen and the font, the keyboard,
 the Nexys4DDR's devices, the Ethernet station, which every board has,
-with the port for frames, the SD card slots, the sound, and the I2C
-bus, with the MEGA65's real-time clock.
+with the port for frames, the SD card slots, the sound, the I2C
+bus, with the MEGA65's real-time clock, and at the end a list of
+[the differences between the boards](#the-differences-between-the-boards).
 [PROGRAMMING.md](PROGRAMMING.md) says how to write a program for it, and
 [EMULATOR.md](EMULATOR.md) lists where it differs from `niceemu`.
 
@@ -870,3 +871,47 @@ R1, with the command of a read of 1 byte from register 1 of the chip at
                     AND[M]  R0, @0xFFFFFF98, 2
             ?!Z     JMP     :-
                     AND     R1, @0xFFFFFF99, 0xFF
+
+## The differences between the boards
+
+The MEGA65 R3 and R6 are the main boards, and the Nexys4DDR has a
+smaller and slower FPGA, and other devices. This is what differs for a
+user or a program:
+
+| What | MEGA65 R3 and R6 | Nexys4DDR |
+|---|---|---|
+| System clock | 100 MHz | 90 MHz |
+| [RAM](#stack-heap-and-variables) | 128K words | 64K words |
+| The program and the stack, under the monitor | 88K words | 24K words |
+| BASIC's default [`HIMEM`](../basic/README.md#programs) | `0x1DC00` | `0xDC00` |
+| BASIC's part of the ROM | Takes writes, so a card's `BASIC*.ROM` ([BASIC_ROM.md](BASIC_ROM.md)) or the host can replace it | Takes no writes, so it is always the bitstream's |
+| Video output | VGA and HDMI | VGA, with 4 bits per color |
+| [The screen's memory](#the-screen) | 32K words | 8K words |
+| The history of the rows that left the screen | 377 rows | 70 rows |
+| [The chunky mode](#the-chunky-mode), and [the bitmap mode](#the-bitmap-mode) with its palette | Yes | No: `GRAPHIC 1`, `GRAPHIC 2`, and `PALETTE` are BASIC's error 120, `No graphics` |
+| [The sprites](#the-sprites) | 128 | None: their statements are BASIC's error 119, `No sprites` |
+| [The sound](#the-sound)'s sources | The synthesizer and the sample player | The synthesizer alone: `SAMPLE` is BASIC's error 116, `No sample player` |
+| The sound's output | Stereo, on the audio jack and HDMI | Mono, on the audio jack |
+| [Keyboard](#the-keyboard) | The MEGA65's own | A USB keyboard, as PS/2 |
+| Keys typed while the core's input is full | Lost when pressed and released in that time | Lost |
+| The key of [the on-board debugger](DEBUGGER.md) | MEGA and HELP | Scroll Lock; the buttons and the seven-segment display are the debugger's too while it has the focus |
+| LEDs, RGB LEDs, seven-segment display, buttons, and switches at `0xFFFFFF90`–`96` | Read 0, and take no write | [Yes](#the-nexys4ddrs-devices) |
+| [SD card slots](#the-sd-card-slots) | 2, with a clock of 25 MHz | 1, with a clock of 22.5 MHz, and its power switched |
+| [Real-time clock](#the-i2c-bus) | Yes: the ROM sets the clock of the time of day from it | None: `TIME`, `NTP`, or a program sets the clock |
+| Other chips on the I2C bus | EEPROMs | A temperature sensor |
+| [MAC address](#the-ethernet-station) after reset | `02:4E:49:43:45:03` on the R3, and `02:4E:49:43:45:06` on the R6 | `02:4E:49:43:45:0A` |
+| The flash that the board starts from | A core file in a slot | A bitstream, with jumper JP1 on QSPI |
+
+The R3 and the R6 differ in three more ways:
+
+- The R6's audio jack has a DAC, and the R3's a 1-bit modulator and a
+  filter (see [The sound](#the-sound)).
+- The R3's SD card slot 1 has no card detect and no write protect (see
+  [The SD card slots](#the-sd-card-slots)).
+- Their real-time clocks are different chips (see
+  [The I2C bus](#the-i2c-bus)). The ROM and `TIME` handle both.
+
+The rest is the same on every board: the core with its FPU, the text and
+the fonts, the keys held down, the Ethernet station, the debug link with
+its 4 breakpoints and 4 watchpoints, the monitor, and BASIC, but for the
+errors above.
