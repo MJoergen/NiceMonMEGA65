@@ -14,7 +14,7 @@
 # ../rom.mk has the ROM: its two images, assembled apart, their sources,
 # VERSION, and FOLDER. This image is the cat of BAS_SOURCES (basic.nasm,
 # the files that its header lists, and its copies of the monitor's
-# common.nasm, monlib.nasm, and mon.nasm), build/version.nasm, and
+# common.nasm, and of its parts of monlib.nasm and mon.nasm), build/version.nasm, and
 # build/basic_folder.nasm, its texts with the folder FOLDER's name. It
 # starts at BASIC_BASE, 0x2800, with the two vectors that the monitor
 # jumps to. The tests here are those of BASIC's statements, their

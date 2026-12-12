@@ -437,10 +437,10 @@ assembled apart (#152): the monitor's from 0, and BASIC's from
 <!-- romsize layout -->
 | Part | Address | Words |
 |---|---|---:|
-| The monitor | `0x0000`–`0x20BB` | 8380 |
-| Free | `0x20BC`–`0x27FF` | 1860 |
-| BASIC | `0x2800`–`0x7A7E` | 21119 |
-| Free | `0x7A7F`–`0x7FFF` | 1409 |
+| The monitor | `0x0000`–`0x2082` | 8323 |
+| Free | `0x2083`–`0x27FF` | 1917 |
+| BASIC | `0x2800`–`0x79F1` | 20978 |
+| Free | `0x79F2`–`0x7FFF` | 1550 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order
@@ -460,12 +460,12 @@ ROM is built:
 | `monitor_tcp.nasm` | TCP | 1902 | 0 |
 | `monitor_clock.nasm` | The clock: `clock_set`, the dates of files, and the real-time clock | 262 | 0 |
 | `monitor_basic.nasm` | The loader of BASIC's image from a card | 596 | 51 |
-| `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 188 | 5 |
-| `monlib.nasm` | The routines that programs join | 205 | 0 |
-| `mon.nasm` | The stubs of the entries | 48 | 0 |
+| `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 178 | 3 |
+| `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 205 | 0 |
+| `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `build/folder.nasm` | The folder's name | 3 | 3 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 8380 | 71 |
+| In all | | 8323 | 69 |
 <!-- /romsize monitor -->
 
 
@@ -515,7 +515,8 @@ order:
 
 1. `monitor.nasm`, `monitor_sd.nasm`, `monitor_fat.nasm`,
    `monitor_eth.nasm`, `monitor_tcp.nasm`, `monitor_clock.nasm`,
-   `monitor_basic.nasm`, `common.nasm`, `monlib.nasm`, and `mon.nasm`.
+   `monitor_basic.nasm`, `common.nasm`, `monlib.nasm`, and the
+   monitor's part of `mon.nasm`.
 2. `build/folder.nasm`, the card's folder (README.md, "Files"), as an
    8.3 name.
 3. `build/version.nasm`, which defines `VERSION`, the text of the
@@ -530,10 +531,19 @@ BASIC's, in this order:
    `basic_edit.nasm`, `basic_str.nasm`, `basic_struct.nasm`,
    `basic_mach.nasm`, `basic_trap.nasm`, `basic_snd.nasm`,
    `basic_file.nasm`, and `basic_dbg.nasm`, then
-   `common.nasm`, `monlib.nasm`, and `mon.nasm`.
+   `common.nasm`, and BASIC's parts of `monlib.nasm` and `mon.nasm`.
 2. `../basic/build/basic_folder.nasm`, the texts with the folder's name,
    of `DIR` and of error 29.
 3. `../basic/build/version.nasm`.
+
+A program joins `monlib.nasm` and `mon.nasm` whole. An image joins the
+part of each that it calls, the lines up to the comment "The ROM's part
+ends here", which `rom.mk` copies to `build/rom/` of the image. Of
+`mon.nasm` that is the names of the entries and the stub `_mon_putc`,
+which the routines of `monlib.nasm` call, and none of the other stubs,
+as an image calls the entries by their addresses. Of `monlib.nasm` it
+is all but `_io_gets`, which BASIC does not call. The monitor joins
+`monlib.nasm` whole, as `con_getline` is `_io_gets`.
 
 The generated files are written only when they change, so that the
 ROM, and a bitstream with it, is not built again for nothing. The build

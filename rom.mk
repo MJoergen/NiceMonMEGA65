@@ -20,7 +20,7 @@
 #
 # The assembler has no include, so each image is the cat of its sources,
 # MON_SOURCES or BAS_SOURCES, with its copies of the files that both
-# share, SHARED, then its build/version.nasm, which defines VERSION, the
+# share, SHARED, or its part of one, then its build/version.nasm, which defines VERSION, the
 # string of the banner, and the folder FOLDER's name: the monitor's
 # build/folder.nasm, its 8.3 name, and BASIC's build/basic_folder.nasm,
 # its texts.
@@ -32,12 +32,25 @@ BAS_ROM_TOOL = $(ROOT)/tools/basic_rom.py
 BAS_ROM  = $(PYTHON) $(BAS_ROM_TOOL)
 # Checks the table of an image's RAM in its INTERNALS.md against the .EQUs
 RAM_MAP  = $(PYTHON) $(ROOT)/tools/ram_map.py
-SHARED   = $(addprefix $(ROOT)/monitor/,common.nasm monlib.nasm mon.nasm)
+# Programs join monlib.nasm and mon.nasm whole. An image joins the part
+# that it calls, the lines of the file up to the one that starts with
+# ROM_PART_END: of mon.nasm the .EQUs and the stub _mon_putc, which
+# monlib.nasm calls, and none of the other stubs, and BASIC, which reads
+# no line with _io_gets, monlib.nasm without it. The monitor joins
+# monlib.nasm whole, for con_getline. The parts are files of each
+# image's build, build/rom/mon.nasm and build/rom/monlib.nasm, with the
+# names of the files they are of.
+ROM_PART_END = ^; The ROM.s part ends here
+MON_PARTS = $(ROOT)/monitor/build/rom/mon.nasm
+BAS_PARTS = $(addprefix $(ROOT)/basic/build/rom/,monlib.nasm mon.nasm)
+SHARED   = $(addprefix $(ROOT)/monitor/,common.nasm monlib.nasm mon.nasm) $(MON_PARTS) $(BAS_PARTS)
 MON_SOURCES = $(addprefix $(ROOT)/monitor/,monitor.nasm monitor_sd.nasm monitor_fat.nasm \
-                monitor_eth.nasm monitor_tcp.nasm monitor_clock.nasm monitor_basic.nasm) $(SHARED)
+                monitor_eth.nasm monitor_tcp.nasm monitor_clock.nasm monitor_basic.nasm \
+                common.nasm monlib.nasm) $(MON_PARTS)
 BAS_SOURCES = $(addprefix $(ROOT)/basic/,basic.nasm basic_expr.nasm basic_prog.nasm basic_cmd.nasm basic_net.nasm \
                 basic_time.nasm basic_dis.nasm basic_edit.nasm basic_str.nasm basic_struct.nasm basic_mach.nasm \
-                basic_trap.nasm basic_snd.nasm basic_file.nasm basic_dbg.nasm) $(SHARED)
+                basic_trap.nasm basic_snd.nasm basic_file.nasm basic_dbg.nasm) \
+                $(ROOT)/monitor/common.nasm $(BAS_PARTS)
 
 VERSION ?= $(shell git -C $(ROOT) describe --tags --always --dirty 2>/dev/null || echo unknown)
 # The folder of the card's root directory that holds NiceMon's files
@@ -91,6 +104,18 @@ $(ROOT)/build/rom.bin $(ROOT)/build/rom_test.bin: $(ROOT)/build/rom%.bin: FORCE
 	@mkdir -p $(ROOT)/build
 	@cat $(ROOT)/monitor/build/monitor_image$*.bin $(ROOT)/basic/build/basic_image$*.bin > $@.$$$$.new; \
 	  if cmp -s $@.$$$$.new $@; then rm $@.$$$$.new; else mv $@.$$$$.new $@; fi
+
+# An image's part of monlib.nasm or mon.nasm: its lines up to ROM_PART_END,
+# which the file must have
+ROM_PART = mkdir -p $(@D) && \
+  { grep -q '$(ROM_PART_END)' $< || { echo "$<: no line $(ROM_PART_END)"; exit 1; }; } && \
+  sed -n '/$(ROM_PART_END)/q;p' $< > $@
+# The rest of such a file, from that line on, on stdout
+ROM_REST = sed -n '/$(ROM_PART_END)/,$$p'
+$(ROOT)/monitor/build/rom/%.nasm: $(ROOT)/monitor/%.nasm
+	@$(ROM_PART)
+$(ROOT)/basic/build/rom/%.nasm: $(ROOT)/monitor/%.nasm
+	@$(ROM_PART)
 
 .PHONY: FORCE
 .DEFAULT_GOAL := $(ROM_GOAL)

@@ -2,9 +2,9 @@
 ; "The dispatch table"): the console's input, and strings and numbers on
 ; the monitor's outputs. They are not in the dispatch table: this file is
 ; joined after a program, with mon.nasm, whose stubs they call, and the
-; monitor joins it too. The routines follow the C ABI of
-; nice_cpu/runtime/ABI.md: the arguments in R1-R4, the result in R1, R1-R6
-; changed, and R7-R13 kept. Their names start with _io_, so that they do
+; ROM's images join it too, BASIC's without _io_gets. The routines follow
+; the C ABI of nice_cpu/runtime/ABI.md: the arguments in R1-R4, the result
+; in R1, R1-R6 changed, and R7-R13 kept. Their names start with _io_, so that they do
 ; not clash with nice_cpu's runtime or C library, and the .EQU names with
 ; io., so that they do not clash with a program's.
 
@@ -131,6 +131,11 @@ _io_getc.soon
         ?N      JMP     :-
                 MOVE[M] R1, R0
                 RET
+
+; The ROM's part ends here (../rom.mk), for BASIC's image: it joins the
+; lines above alone, as it reads no line with _io_gets, and has an
+; editor of its own. The monitor's image joins the whole file, for
+; con_getline.
 
 ; _io_gets: a line into the buffer at R1, up to R2 characters, one per
 ; word, and a 0 word after them, so the buffer has R2 + 1 words. R1 = the

@@ -14,7 +14,7 @@
 # ../rom.mk has the ROM: its two images, assembled apart (issue #152),
 # their sources, VERSION, and FOLDER. This image is the cat of
 # MON_SOURCES (monitor.nasm, the files that its header lists,
-# common.nasm, monlib.nasm, and mon.nasm), build/version.nasm, and
+# common.nasm, monlib.nasm, and its part of mon.nasm), build/version.nasm, and
 # build/folder.nasm, the folder FOLDER's 8.3 name. The monitor is
 # assembly only, so it needs Python alone. The tests here are those of the
 # monitor's code, the HAL, the line, the cards and FAT32, the network,
@@ -96,10 +96,15 @@ $(BUILD)/arp.bin: $(BUILD)/monitor_image_test.bin test/arp.nasm
 	@$(ASM) -o $(BUILD)/arp_full.bin $(BUILD)/arp_all.nasm
 	@grep -v '^0000[0-7]' $(BUILD)/arp_full.bin > $@
 
+# The stubs of mon.nasm, which the monitor's image leaves out (../rom.mk),
+# for the tests below, which call the entries through them
+$(BUILD)/mon_stubs.nasm: mon.nasm | $(BUILD)
+	@$(ROM_REST) mon.nasm > $@
+
 # The test of the UDP entries, test/udp.nasm, built as arp.bin is, so that
-# it reaches the monitor's variables by name
-$(BUILD)/udp.bin: $(BUILD)/monitor_image_test.bin test/udp.nasm
-	@cat $(BUILD)/monitor_test_all.nasm test/udp.nasm > $(BUILD)/udp_all.nasm
+# it reaches the monitor's variables by name, with the stubs after it
+$(BUILD)/udp.bin: $(BUILD)/monitor_image_test.bin test/udp.nasm $(BUILD)/mon_stubs.nasm
+	@cat $(BUILD)/monitor_test_all.nasm test/udp.nasm $(BUILD)/mon_stubs.nasm > $(BUILD)/udp_all.nasm
 	@$(ASM) -o $(BUILD)/udp_full.bin $(BUILD)/udp_all.nasm
 	@grep -v '^0000[0-7]' $(BUILD)/udp_full.bin > $@
 
@@ -108,8 +113,8 @@ $(BUILD)/udp.bin: $(BUILD)/monitor_image_test.bin test/udp.nasm
 # net_dhcp, which test/dhcp.py runs, test/dns.nasm, dns_lookup, which
 # test/dns.py runs, and test/lease.nasm, the lease's renewal, which
 # test/lease.py runs, all built as udp.bin is
-$(BUILD)/net.bin $(BUILD)/netdhcp.bin $(BUILD)/dns.bin $(BUILD)/lease.bin $(BUILD)/tcp.bin $(BUILD)/tcpt.bin: $(BUILD)/%.bin: $(BUILD)/monitor_image_test.bin test/%.nasm
-	@cat $(BUILD)/monitor_test_all.nasm test/$*.nasm > $(BUILD)/$*_all.nasm
+$(BUILD)/net.bin $(BUILD)/netdhcp.bin $(BUILD)/dns.bin $(BUILD)/lease.bin $(BUILD)/tcp.bin $(BUILD)/tcpt.bin: $(BUILD)/%.bin: $(BUILD)/monitor_image_test.bin test/%.nasm $(BUILD)/mon_stubs.nasm
+	@cat $(BUILD)/monitor_test_all.nasm test/$*.nasm $(BUILD)/mon_stubs.nasm > $(BUILD)/$*_all.nasm
 	@$(ASM) -o $(BUILD)/$*_full.bin $(BUILD)/$*_all.nasm
 	@grep -v '^0000[0-7]' $(BUILD)/$*_full.bin > $@
 
@@ -521,7 +526,7 @@ romsize: $(ROM_TEST)
 # checks it against the .EQUs of the sources, the words below the I/O
 # page; BASIC's are checked by ../basic/Makefile
 fmt:
-	@$(FMT) $(MON_SOURCES) test/hello.nasm test/sd.nasm test/arp.nasm test/fpu.nasm \
+	@$(FMT) $(filter-out $(MON_PARTS),$(MON_SOURCES)) mon.nasm test/hello.nasm test/sd.nasm test/arp.nasm test/fpu.nasm \
 	  test/fs.nasm test/fsw.nasm test/hal16.nasm test/hal17.nasm test/hal18.nasm test/links.nasm test/udp.nasm test/net.nasm test/netdhcp.nasm \
 	  test/dns.nasm test/lease.nasm test/tcp.nasm test/tcpt.nasm test/tcphw.nasm mon_c.nasm
 	@$(RAM_MAP) INTERNALS.md "## The monitor's RAM" MON_RAM MON_RAM+MON_VARS-0x100 \

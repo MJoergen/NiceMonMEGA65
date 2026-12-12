@@ -8,7 +8,7 @@
 ; basic_struct.nasm, basic_mach.nasm, basic_trap.nasm,
 ; basic_snd.nasm, basic_file.nasm, and basic_dbg.nasm, and the
 ; monitor's common.nasm, monlib.nasm, and mon.nasm, of which BASIC has
-; copies of its own.
+; copies of its own, of the last two the parts that it calls.
 ;
 ; This file has the main loop, the scanner of a statement's items, and
 ; BASIC's keywords, messages, and help, packed with .ASCII_B and read

@@ -1,7 +1,7 @@
 ; What the monitor and BASIC share, which the Makefile joins into each
 ; of the two images, the monitor's and BASIC's (monitor.nasm's header): the addresses of the devices that both use,
 ; the packed texts of puts_b, the IP addresses of get_ip and put_ip,
-; rest_blank, and the conversions of a date and a time of the clock
+; and the conversions of a date and a time of the clock
 ; (issue #152). Its routines call the monitor through the entries of the
 ; dispatch table, and monlib.nasm, as a program does, so that each side
 ; may take them as they are.
@@ -65,11 +65,6 @@ CLK_WORDS       .EQU    13
 SD_SELECT       .EQU    0xFFFFFFA4      ; the selected slot
 SD_LAST         .EQU    0xFFFFFFA5      ; the card's last sector, while it is ready
 
-; puts_crlf: the string at R1, one character a word, and CR LF
-puts_crlf
-                CALL    _io_puts
-                JMP     _io_crlf        ; which returns to the caller
-
 ; puts_b: the packed text at the word address R1, up to its 0 byte, as
 ; _io_puts reads it in the byte window. Uses R1.
 puts_b
@@ -81,10 +76,6 @@ puts_b
 puts_b_crlf
                 CALL    puts_b
                 JMP     _io_crlf        ; which returns to the caller
-
-S_UCOMMA
-                .ASCII_B ', '
-S_UGAP          .ASCII_B '  '
 
 ; get_ip: the IP address at R1, four decimal numbers of 0 to 255 with dots
 ; between them: R1 the address, R2 = 1, and R3 after it, or R2 = 0 when
@@ -142,14 +133,6 @@ put_ip
                 JMP     :-
 :               POP     R8
                 POP     R7
-                RET
-
-; rest_blank: Z when the line from R3 has only blanks. Uses R3.
-rest_blank
-                CMP     @R3, 0x20
-        ?Z      MOVE    R3++, R3
-        ?Z      JMP     rest_blank
-                TST     @R3
                 RET
 
 ; clk_check: Z when the date and the time at CLK_I of the block R8 are

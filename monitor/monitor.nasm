@@ -118,7 +118,9 @@
 ; _io_puthex, _io_putdec, _io_gethex, _io_gets, and _io_getc, are in
 ; monlib.nasm, which the Makefile joins after the files of each image,
 ; with mon.nasm and build/version.nasm, which defines VERSION, the string
-; of the banner and of DHCP's request.
+; of the banner and of DHCP's request. An image joins the part of
+; monlib.nasm and of mon.nasm that it calls (../rom.mk): BASIC's has no
+; _io_gets, and of the stubs both have _mon_putc alone.
 
 PC              .EQU    R15
 
@@ -251,9 +253,10 @@ SCR_MAX         .EQU    0x7FFF          ; the largest display offset
 ; The dispatch table (README.md, "The dispatch table"). Entries are only
 ; ever added at the end. The comment of each entry is its number, its
 ; address, its name in mon.nasm and mon.h where that differs from its
-; label, and the file of the routine. mon.nasm is joined to the monitor
-; too, for monlib.nasm, so the labels of the routines have no _ in front
-; of them, such as udp_open, as the names of its stubs, such as
+; label, and the file of the routine. mon.nasm's names and its stub
+; _mon_putc are joined to the monitor too, for monlib.nasm, and the
+; tests join its other stubs, so the labels of the routines have no _
+; in front of them, such as udp_open, as the names of its stubs, such as
 ; _udp_open, would clash with them.
                 MOVE    PC, mon_reset   ; 0 at 0x00, monitor.nasm
                 MOVE    PC, mon_exit    ; 1 at 0x02, monitor.nasm

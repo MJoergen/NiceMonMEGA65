@@ -9,7 +9,9 @@
 ; _scr_cls, are labels of the same stubs, for the programs that use them.
 ; _mon_scr_getx and _mon_scr_gety are for C, which takes one result: the
 ; column, or the row, of scr_getxy.
-; The monitor joins this file too, for the routines of monlib.nasm.
+; The ROM's two images join the lines up to "The ROM's part ends here"
+; alone (../rom.mk): the .EQUs, and _mon_putc, which the routines of
+; monlib.nasm call, and which is the first stub for that.
 
 MON_RESET       .EQU    0x00
 MON_EXIT        .EQU    0x02
@@ -122,14 +124,16 @@ MON_ROM_HIDE    .EQU    0xFFFFFF9D
 MON_HIDE_BASIC  .EQU    1
 MON_HIDE_ALL    .EQU    2
 
+_mon_putc
+                JMP     MON_PUTC
+; The ROM's part ends here (../rom.mk): its images join the lines above
+; alone, as they call the entries by their addresses, and no stub below.
 _mon_reset
                 JMP     MON_RESET
 _mon_exit
                 JMP     MON_EXIT
 _mon_version
                 JMP     MON_VERSION
-_mon_putc
-                JMP     MON_PUTC
 _mon_out
                 JMP     MON_OUT
 _mon_scr_cls

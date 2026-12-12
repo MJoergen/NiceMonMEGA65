@@ -1678,8 +1678,9 @@ for a card too, `build/basic.rom`
 `basic_edit.nasm`, `basic_str.nasm`, `basic_struct.nasm`,
 `basic_mach.nasm`, `basic_trap.nasm`, `basic_snd.nasm`,
 `basic_file.nasm`, and `basic_dbg.nasm`, BASIC's copies of the
-monitor's `common.nasm`, `monlib.nasm`, and `mon.nasm`, the version,
-and the texts with the card's folder. `basic.nasm`'s header says what
+monitor's `common.nasm`, and of the parts of `monlib.nasm` and
+`mon.nasm` that it calls ([monitor/INTERNALS.md](../monitor/INTERNALS.md#the-build)),
+the version, and the texts with the card's folder. `basic.nasm`'s header says what
 each file has, and "Its words" below has the words of each.
 
 The image starts with its header, after the two vectors: a magic word,
@@ -1916,8 +1917,9 @@ has those in use and those free. These are its words, by the source
 they come from, in the order that the Makefile joins them. The column
 "Text" counts the words of the texts, which are part of "Words", packed
 four characters a word with `.ASCII_B`. `common.nasm`, `monlib.nasm`,
-and `mon.nasm` are BASIC's copies of the monitor's files, and the
-version is that of the tests, `V9.9`. `make -C monitor test` checks the
+and `mon.nasm` are BASIC's copies of the monitor's files, the last two
+of the parts that it calls, and the version is that of the tests,
+`V9.9`. `make -C monitor test` checks the
 table, and `make romsize` writes it again.
 
 <!-- romsize basic -->
@@ -1926,7 +1928,7 @@ table, and `make romsize` writes it again.
 | `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 3519 | 2640 |
 | `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1940 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 2072 | 52 |
-| `basic_cmd.nasm` | The routines of the statements that were the commands | 1406 | 296 |
+| `basic_cmd.nasm` | The routines of the statements that were the commands | 1420 | 298 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2074 | 237 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 210 | 44 |
 | `basic_dis.nasm` | The disassembler of `DIS` | 704 | 78 |
@@ -1938,10 +1940,10 @@ table, and `make romsize` writes it again.
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 2239 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 815 | 22 |
 | `basic_dbg.nasm` | The debugger: `TRACE`, `STEP`, the line shown at a stop, `BREAK`, `VARS`, and `WHERE` | 505 | 14 |
-| `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 188 | 5 |
-| `monlib.nasm` | The routines that programs join | 205 | 0 |
-| `mon.nasm` | The stubs of the entries | 48 | 0 |
+| `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 178 | 3 |
+| `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 107 | 0 |
+| `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 21119 | 3549 |
+| In all | | 20978 | 3549 |
 <!-- /romsize basic -->

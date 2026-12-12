@@ -75,8 +75,8 @@ ROM_PARTS = {
     "monitor_clock.nasm": "The clock: `clock_set`, the dates of files, and the real-time clock",
     "monitor_basic.nasm": "The loader of BASIC's image from a card",
     "common.nasm": "What the monitor and BASIC share: texts, IP addresses, and dates",
-    "monlib.nasm": "The routines that programs join",
-    "mon.nasm": "The stubs of the entries",
+    "monlib.nasm": "The routines that programs join, in BASIC's image without `_io_gets`",
+    "mon.nasm": "Of the stubs of the entries, that of `mon_putc` alone",
     "folder.nasm": "The folder's name",
     "basic_folder.nasm": "The texts with the folder's name: `DIR`'s, and the error of a "
                          "card without it",

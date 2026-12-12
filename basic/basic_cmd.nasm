@@ -35,6 +35,25 @@ DIR_NAME        .EQU    24              ; DIR's column of the sizes
 FBUF_BYTES      .EQU    128             ; the bytes of a read of LOAD, the words of V_FBUF
 ROW_WORDS       .EQU    4               ; the words of a row of DUMP
 
+; puts_crlf: the string at R1, one character a word, and CR LF
+puts_crlf
+                CALL    _io_puts
+                JMP     _io_crlf        ; which returns to the caller
+
+; rest_blank: Z when the line from R3 has only blanks. Uses R3.
+rest_blank
+                CMP     @R3, 0x20
+        ?Z      MOVE    R3++, R3
+        ?Z      JMP     rest_blank
+                TST     @R3
+                RET
+
+; The texts that the statements share, packed: a comma and a blank, and
+; two blanks
+S_UCOMMA
+                .ASCII_B ', '
+S_UGAP          .ASCII_B '  '
+
 ; CLS: scr_cls, entry 5. VER: the versions of the monitor and BASIC, and that of
 ; the table, major.minor, from mon_version, entry 2.
 st_ver
@@ -343,9 +362,11 @@ load_del
                 DEC     R6, R6
                 CMP     R6, V_LINE+LINE_MAX
         ?Z      JMP     load_key        ; the 0x7F, which is not shown
-                MOVE    R1, _io_gets.rub
+                MOVE    R1, S_RUB
                 CALL    _io_puts
                 JMP     load_key
+; BS, a blank, and BS, which take a character off the screen, one a word
+S_RUB           .DAT    8, 0x20, 8, 0
 ; An ESC: with a [ or an O within io.t_esc, a sequence, whose bytes up to
 ; its final one, 0x40 to 0x7E, are dropped; another byte is dropped with
 ; the ESC.

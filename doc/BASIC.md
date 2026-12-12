@@ -2560,6 +2560,17 @@ from 21510 to 21119, and 157 fewer in the monitor's, from 8537 to
 8380. They take the steps and set the flags of the forms they replace,
 and leave BASIC 1409 words free, and the monitor 1860 (measured
 2026-12-12).
+An image joined the files that it shares with programs whole, and so
+had routines that it never calls. Each now joins its part of
+`mon.nasm`, the names of the entries and the stub `_mon_putc` without
+the other stubs, 47 words, and BASIC `monlib.nasm` without `_io_gets`,
+98 words, as it reads a line with an editor of its own, less the 4 of
+the text that takes a character off the screen, now its `S_RUB`.
+`puts_crlf`, `rest_blank`, and two texts, which BASIC alone uses, went
+from `common.nasm` to `basic_cmd.nasm`, 10 words fewer in the monitor.
+BASIC's image is 141 words smaller, 20978, and the monitor's 57, 8323,
+which leaves BASIC 1550 words free, and the monitor 1917 (measured
+2026-12-12).
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

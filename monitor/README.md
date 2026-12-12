@@ -93,13 +93,14 @@ each, and the words that are free:
 | `monitor_clock.nasm` | `clock_set`, the dates of files, and the real-time clock |
 | `monitor_basic.nasm` | The load of BASIC's image from a card's `BASIC*.ROM` at the first cold start |
 | `common.nasm` | What the monitor and BASIC share: the devices' addresses, the packed texts, IP addresses, and the conversions of dates |
-| `monlib.nasm` | The routines that programs join, which the statements use too |
-| `mon.nasm` | The stubs through which a program calls the entries |
+| `monlib.nasm` | The routines that programs join, which the monitor and BASIC's statements use too |
+| `mon.nasm` | The names of the entries, and the stubs through which a program calls them, of which the ROM has that of `mon_putc` alone |
 | `build/folder.nasm` and `build/version.nasm` | The card's folder and the version, which the Makefile writes |
 
 BASIC's image is the files of [../basic](../basic/README.md#building),
-then its own copies of `common.nasm`, `monlib.nasm`, and `mon.nasm`,
-its texts with the folder's name, and the version.
+then its own copies of `common.nasm`, of `monlib.nasm` without
+`_io_gets`, and of `mon.nasm` up to the stub of `mon_putc`, its texts
+with the folder's name, and the version.
 
 `mon.h` has the entries' declarations for C, all but that of
 `mon_reset`, and is no part of the ROM.
