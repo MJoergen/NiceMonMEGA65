@@ -189,6 +189,10 @@ Checks, in this order:
       the chunky mode and the bitmap mode and read the pixels and the
       palette back on the MEGA65, and give No graphics on the
       Nexys4DDR; on both, READY. shows the text again
+    - BASIC's STR$ with decimals: a line typed prints 0.05 with one
+      decimal as 0.1, as C does, the number just below it as 0.0, and a
+      true half, 0.5 with none, as 0, which BASIC tells apart by the
+      FPU's XMUL and the class of its error
     - BASIC's ON FRAME GOSUB (#193): a program's handler, which counts,
       is called once for each frame of the board's display, about 30 in
       half a second, while the program waits on FRAME, and while it
@@ -2884,6 +2888,28 @@ def test_basic_graphic(link: Link, board: str) -> None:
           rows[:1] == ["MODE 0"], repr(said))
 
 
+# Numbers at a half of their last decimal, and beside it: 0.05 is above
+# the half of 0.1 in binary, the number below it is not, 0.5 is a half,
+# which rounds to the even 0, and 5E-16 takes the largest scale, 10^16
+STR_LINE = ('PRINT "STR "; STR$(0.05, 0, 1); " "; STR$(-0.005, 0, 2); " "; '
+            'STR$(0.05 - 1E-17, 0, 1); " "; STR$(0.5, 0, 0); " "; '
+            'STR$(0.04, 0, 1); " "; STR$(5E-16, 0, 15)')
+STR_SAYS = "STR 0.1 -0.01 0.0 0 0.0 0.000000000000001"
+
+
+def test_basic_str(link: Link) -> None:
+    """BASIC's STR$(X, W, D) at a half of its last decimal, with BASIC at
+    READY.: STR_LINE prints STR_SAYS, C's results. BASIC takes |X| times
+    10^(D+1) with the FPU's XMUL, the product and its error, and rounds
+    by the error's class where the product is 5, so the line tests the
+    command and the class on the board's FPU, which no other check
+    does."""
+    said = basic_says(link, STR_LINE, 5.0)
+    rows = [r for r in said.split("\r\n") if r]
+    check("BASIC's STR$ rounds a half of its last decimal as C does, by "
+          "the FPU's XMUL", rows[:1] == [STR_SAYS], repr(said))
+
+
 # Two characters at column 70 of row 20, yellow on blue, read back (#196)
 CHAR_LINE = ('CHAR 70, 20, "HW", 7, 6: PRINT "CHAR "; SCRCHR(70, 20); " "; '
              'SCRCHR(71, 20); " "; HEX$(SCRCOL(71, 20))')
@@ -4112,6 +4138,7 @@ def main() -> None:
                 test_basic_frame(link)
                 test_basic_char(link)
                 test_basic_graphic(link, board)
+                test_basic_str(link)
                 test_basic_loop(link)
                 test_basic_append(link, fat)
                 test_basic_move(link)

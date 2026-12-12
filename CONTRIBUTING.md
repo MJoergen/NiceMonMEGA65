@@ -1166,6 +1166,10 @@ A line with `GRAPHIC`, `DOT`, `RDOT`, and `PALETTE` (#204) must read
 back a pixel of each mode and the palette's color on the MEGA65, where
 `GRAPHIC 1` and `PALETTE` must answer `No graphics` on the Nexys4DDR,
 and the mode word must read 0 after `READY.` on both.
+A line with `STR$` and decimals must print 0.05 with one decimal as
+0.1, as C does, the number just below it as 0.0, and 0.5 with none as
+0: BASIC tells them apart with the FPU's `XMUL`, which no other check
+runs on the board.
 
 With `ETH=IP`, as in `make hwtest PORT=/dev/ttyUSB1 ETH=192.168.1.65`, and the board's
 Ethernet port on this computer's network, it tests the Ethernet station
