@@ -2553,6 +2553,13 @@ where about 300 were guessed: 236 of `basic_mach.nasm`, 87 of
 calls at the stops. They leave 1116 free (measured 2026-12-12).
 The half of `STR$`'s last decimal by `XMUL` is 24 words more, and
 leaves 1092 free (measured 2026-12-12).
+The one-word forms of an instruction with the constant 1, `DEC x, y`
+for `SUB x, y, 1`, `ONE x` for `MOVE x, 1`, and `MOVE Rx++, y` for
+`ADD Rx, y, 1` without `[M]`, are 391 words fewer in BASIC's image,
+from 21510 to 21119, and 157 fewer in the monitor's, from 8537 to
+8380. They take the steps and set the flags of the forms they replace,
+and leave BASIC 1409 words free, and the monitor 1860 (measured
+2026-12-12).
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

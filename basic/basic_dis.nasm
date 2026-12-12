@@ -33,7 +33,7 @@ st_dis
                 CALL    hue_on
 dis_row
                 MOVE    R9, @R7
-                ADD     R12, R7, 1
+                MOVE    R12++, R7
                 AND     R1, R9, 0x0C000000
                 CMP     R1, 0x0C000000
         ?Z      JMP     dis_ctrl
@@ -49,7 +49,7 @@ dis_row
                 AND     R1, @V_UF[R11], 0x30
                 CMP     R1, 0x30
         ?Z      MOVE    @V_UC[R11], @R12++
-                ADD     R11, R11, 1
+                MOVE    R11++, R11
                 CMP     R11, 3
         ?!Z     JMP     :-
 ; RET, the first half of a CALL, another pseudo-instruction, or another
@@ -70,7 +70,7 @@ dis_row
                 AND     R3, R2, 0x00003F80
                 CMP     R3, 0x00001800  ; s0 a constant alone, the long
         ?Z      JMP     dis_find        ; form of a one-word CALL
-                MOVE    R4, 1           ; the words of the MOVE
+                ONE     R4              ; the words of the MOVE
                 SHR     R3, R2, 7
                 AND     R3, R3, 0x30
                 CMP     R3, 0x30
@@ -94,7 +94,7 @@ dis_find
                 CMP     R3, @R2++       ; the value
         ?Z      JMP     dis_print
                 ADD     R2, R2, 3
-                ADD     R10, R10, 1
+                MOVE    R10++, R10
                 CMP     R10, 5+U_PSEUDOS
         ?!Z     JMP     :-
                 CLR     R10
@@ -107,11 +107,11 @@ dis_ctrl
                 AND[M]  R1, R1, 0x1F    ; the command
         ?!Z     JMP     :+
                 AND[M]  R0, R9, 0x001FFFFF
-        ?Z      MOVE    R10, 1          ; HALT
+        ?Z      ONE     R10             ; HALT
                 JMP     dis_print
 :               SUB     R1, R1, 4
                 CMP     R1, 3
-        ?C      MOVE    R10, 1          ; JMP, JMPR, or CALL
+        ?C      ONE     R10             ; JMP, JMPR, or CALL
 ; The address, the words, blanks for the words that the instruction does
 ; not have, and the text of its kind
 dis_print
@@ -137,7 +137,7 @@ dis_print
         ?Z      JMP     :+
                 MOVE    R1, S_UBLANK
                 CALL    puts_b
-                ADD     R11, R11, 1
+                MOVE    R11++, R11
                 JMP     :-
 :
                 CLR     R1
@@ -159,7 +159,7 @@ dis_insn
                 CMP     R2, 3
         ?Z      JMP     :+
                 OR      R3, R3, @V_UF[R2]
-                ADD     R2, R2, 1
+                MOVE    R2++, R2
                 JMP     :-
 :
                 TST     R3
@@ -191,7 +191,7 @@ dis_cmd         MOVE    R1, R9
                 AND[M]  R0, R9, 0x00100000
         ?!Z     OR      R1, R1, 0xFFE00000  ; a distance back
                 ADD     R1, R1, R12
-                MOVE    R2, 1
+                ONE     R2
                 CALL    u_hex
                 JMP     dis_end
 ; Kind 2, RET
@@ -241,7 +241,7 @@ dis_pseudo
 ; The end of the row, and the next instruction
 dis_end         CALL    _io_crlf
                 MOVE    R7, R12
-                SUB[M]  R8, R8, 1
+                DEC[M]  R8, R8
         ?!Z     JMP     dis_row
                 MOVE    @V_UNEXT, R7
                 JMP     hue_off         ; which returns to the caller
@@ -278,9 +278,9 @@ u_stmt_op
                 MOVE    R2, @V_UC[R10]
                 CLR     R3
                 TST     R10
-        ?Z      MOVE    R3, 1           ; the dest
+        ?Z      ONE     R3              ; the dest
                 CALL    u_op
-                ADD     R10, R10, 1
+                MOVE    R10++, R10
                 CMP     R10, @V_UNOPS
         ?Z      RET
                 CLR     R1
@@ -310,7 +310,7 @@ u_unused_f
                 TST     R11
         ?!Z     MOVE    R1, S_UCOMMA
         ?!Z     CALL    puts_b
-                MOVE    R11, 1
+                ONE     R11
                 MOVE    R1, @U_FIELDS[R10]
                 CALL    puts_b
                 MOVE    R1, @V_UF[R10]
@@ -318,7 +318,7 @@ u_unused_f
                 CLR     R3
                 CALL    u_op
 :
-                ADD     R10, R10, 1
+                MOVE    R10++, R10
                 JMP     u_unused_f
 
 ; u_dat: .DAT, the words from R7 up to R12 in hex, and the ; of the
@@ -419,7 +419,7 @@ u_op_const
                 CALL    puts_b
                 PUSH    R5
                 MOVE    R1, R6
-                MOVE    R2, 1
+                ONE     R2
                 CALL    u_hex
                 AND[M]  R1, @SP++, 0xF  ; the register
         ?Z      RET                     ; R0: the constant alone
@@ -452,7 +452,7 @@ u_hex
                 AND[M]  R0, R5, 0xF0000000
         ?!Z     JMP     :+
                 SHL     R5, R5, 4       ; a leading zero
-                SUB     R6, R6, 1
+                DEC     R6, R6
                 JMP     :-
 :
                 ROL     R5, R5, 4       ; the top digit to the bottom
@@ -461,7 +461,7 @@ u_hex
                 CMP     R1, 0x3A
         ?!C     ADD     R1, R1, 0x27    ; a to f
                 CALL    MON_PUTC
-                SUB[M]  R6, R6, 1
+                DEC[M]  R6, R6
         ?!Z     JMP     :-
                 RET
 

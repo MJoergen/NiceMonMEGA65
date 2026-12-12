@@ -164,7 +164,7 @@ enter_num
                 SUB     R4, R9, 2
 :
                 MOVE    @R1++, @R2++
-                SUB[M]  R4, R4, 1
+                DEC[M]  R4, R4
         ?!Z     JMP     :-
 ; clear_cache: the addresses of the lines of the K_LINE and K_BLK tokens cleared,
 ; and those of the functions' DEFs (basic_struct.nasm),
@@ -222,13 +222,13 @@ mem_move
                 TST     R4
         ?Z      RET
                 MOVE    @--R2, @--R3
-                SUB     R4, R4, 1
+                DEC     R4, R4
                 JMP     :-
 mm_down
                 TST     R4
         ?Z      RET
                 MOVE    @R2++, @R1++
-                SUB     R4, R4, 1
+                DEC     R4, R4
                 JMP     mm_down
 
 ; tok_skip: R8 after the token at R8 and the words that its kind has,
@@ -360,7 +360,7 @@ tg_frame
                 CMP     R4, 0x4C        ; L and N have no token
         ?!Z     CMP     R4, 0x4E
         ?Z      JMP     tg_next
-                ADD     R5, R1, 1       ; the word of the token, and its line's after it
+                MOVE    R5++, R1        ; the word of the token, and its line's after it
                 CMP     R4, 0x46        ; F
         ?Z      ADD     R5, R1, 6
                 TST     @1[R5]
@@ -432,7 +432,7 @@ run_prog
 ; program, or calls a .bin file at 0x8000. R11 has bit 2 for a SLOT, as
 ; bas_op leaves it for LOAD.
 run_file
-                ADD     R1, R8, 1       ; the name
+                MOVE    R1++, R8        ; the name
                 CALL    tok_skip
                 CLR     R4              ; no server
                 CLR     R11             ; and no slot
@@ -442,7 +442,7 @@ run_file
                 SHR     R3, @R8, 24
                 CMP     R3, K_STR
         ?!Z     JMP     :+
-                ADD     R4, R8, 1       ; the server
+                MOVE    R4++, R8        ; the server
                 CALL    tok_skip
                 JMP     :++
 :
@@ -623,11 +623,11 @@ if_false
                 TST     R9
         ?Z      MOVE    R8++, R8
         ?Z      JMP     if_then
-                SUB     R9, R9, 1
+                DEC     R9, R9
 :
                 AND     R2, R1, 0xFFFFFF00
                 CMP     R2, K_KW*K+I_IF*0x100
-        ?Z      ADD     R9, R9, 1
+        ?Z      MOVE    R9++, R9
                 CALL    tok_skip
                 JMP     :--
 :
@@ -655,7 +655,7 @@ st_for
                 CALL    eval_num        ; the step
                 JMP     :++
 :
-                MOVE    @FPU_X_W, 1
+                ONE     @FPU_X_W
 :
                 CALL    stmt_end
                 MOVE    R1, R10
@@ -890,15 +890,15 @@ list_pre
 
 ; num_width: R2 the digits of R1, 1 to 5, for a line's number
 num_width
-                MOVE    R2, 1
+                ONE     R2
                 CMP     R1, 10
-        ?!C     ADD     R2, R2, 1
+        ?!C     MOVE    R2++, R2
                 CMP     R1, 100
-        ?!C     ADD     R2, R2, 1
+        ?!C     MOVE    R2++, R2
                 CMP     R1, 1000
-        ?!C     ADD     R2, R2, 1
+        ?!C     MOVE    R2++, R2
                 CMP     R1, 10000
-        ?!C     ADD     R2, R2, 1
+        ?!C     MOVE    R2++, R2
                 RET
 
 ; list_deep: V_LDEP plus R2, and not below 0. Uses R2.
@@ -947,7 +947,7 @@ lc_tok
         ?!Z     CMP     R3, K_KW*K+I_ENDPROC*0x100
         ?Z      CALL    lc_close
                 CMP     R3, K_KW*K+I_NEXT*0x100
-        ?Z      MOVE    R6, 1
+        ?Z      ONE     R6
         ?Z      CALL    lc_close
                 CMP     R3, K_KW*K+I_DEF*0x100
         ?Z      CALL    lc_def
@@ -957,18 +957,18 @@ lc_end
                 MOVE    R2, R4
                 RET
 lc_open
-                ADD     R4, R4, 1
-                MOVE    R5, 1
+                MOVE    R4++, R4
+                ONE     R5
                 RET
 lc_close
-                SUB     R4, R4, 1
+                DEC     R4, R4
                 TST     R5
-        ?Z      ADD     R1, R1, 1
+        ?Z      MOVE    R1++, R1
                 RET
 ; lc_def: a DEF at R8 opens one, unless it is a FN on one line, with =
 ; after its name and its parameters. Uses R2 and R3.
 lc_def
-                ADD     R2, R8, 1
+                MOVE    R2++, R8
                 SHR     R3, @R2, 24
                 CMP     R3, K_UFN
         ?!Z     CMP     R3, K_SFNU
@@ -1038,7 +1038,7 @@ list_one
                 CALL    num_width
                 SUB     R6, @V_LNW, R2  ; the blanks before the number
 :
-                SUB[M]  R6, R6, 1
+                DEC[M]  R6, R6
         ?N      JMP     :+
                 CALL    put_blank
                 JMP     :-
@@ -1049,7 +1049,7 @@ list_one
                 CALL    putdec
                 CALL    put_blank
 :
-                SUB[M]  R7, R7, 1
+                DEC[M]  R7, R7
         ?N      JMP     :+
                 CALL    put_blank
                 JMP     :-
@@ -1194,7 +1194,7 @@ lt_hex
                 SHR[M]  R1, R6, 28
         ?!Z     JMP     :+
                 SHL     R6, R6, 4
-                SUB     R5, R5, 1
+                DEC     R5, R5
                 JMP     :-
 :
                 ROL     R6, R6, 4
@@ -1203,7 +1203,7 @@ lt_hex
                 CMP     R1, 0x3A
         ?!C     ADD     R1, R1, 7       ; A to F
                 CALL    putc
-                SUB[M]  R5, R5, 1
+                DEC[M]  R5, R5
         ?!Z     JMP     :-
                 RET
 
@@ -1214,7 +1214,7 @@ lt_bin
                 MOVE    R6, @R8++
 ; put_bits: the low R5 bits of R6 as digits, 0 and 1. Uses R1-R5.
 put_bits
-                SUB[M]  R5, R5, 1
+                DEC[M]  R5, R5
         ?N      RET
                 SHR     R1, R6, R5
                 AND     R1, R1, 1
@@ -1287,7 +1287,7 @@ lt_var
                 SHL     R5, R5, 2
                 ADD     R5, R5, TEXT_B
 :
-                SUB[M]  R6, R6, 1
+                DEC[M]  R6, R6
         ?N      JMP     :+
                 MOVE    R1, @R5++
                 CALL    putc
@@ -1475,7 +1475,7 @@ st_input
                 ADD     R3, R8, R2
                 CMP     @2[R3], T_SEMI
         ?!Z     JMP     in_syntax
-                ADD     R1, R8, 1
+                MOVE    R1++, R8
                 ADD     R8, R3, 3
                 CALL    _io_puts        ; the prompt
 :
@@ -1545,9 +1545,9 @@ in_arr
                 MOVE[M] R1, @R8
         ?Z      JMP     in_syntax
                 CMP     R1, T_LPAR
-        ?Z      ADD     R4, R4, 1
+        ?Z      MOVE    R4++, R4
                 CMP     R1, T_RPAR
-        ?Z      SUB     R4, R4, 1
+        ?Z      DEC     R4, R4
                 CALL    tok_skip
                 TST     R4
         ?!Z     JMP     :-
@@ -1566,7 +1566,7 @@ in_redo
                 JMP     st_input
 ; in_break: CTRL-C in INPUT's line, a break at INPUT
 in_break
-                SUB     R8, @V_REDO, 1
+                DEC     R8, @V_REDO
                 CLR     @V_REDO
 
 ; brk: the break key, before the statement at R8, which CONT goes on
@@ -1612,7 +1612,7 @@ poll_key
 ; ring_put: R1 into the ring, or dropped when it is full. Uses R2 and R3.
 ring_put
                 MOVE    R3, @V_RHEAD
-                ADD     R2, R3, 1
+                MOVE    R2++, R3
                 AND     R2, R2, RING-1
                 CMP     R2, @V_RTAIL
         ?Z      RET                     ; the ring is full
@@ -1631,7 +1631,7 @@ key
         ?Z      JMP     key_con         ; the ring is empty (basic_snd.nasm)
 key_ring
                 MOVE    R1, @V_RING[R2]
-                ADD     R2, R2, 1
+                MOVE    R2++, R2
                 AND     @V_RTAIL, R2, RING-1
                 OR[M]   R0, R1, 0x100   ; Z clear
                 RET
@@ -1791,7 +1791,7 @@ st_dim
                 MOVE    @MPU_A, R4
                 MOVE    @MPU_B, R5
                 TST     R5
-        ?Z      MOVE    @MPU_B, 1
+        ?Z      ONE     @MPU_B
                 TST     @MPU_HI
         ?!Z     JMP     err_memory
                 MOVE    R7, @MPU_LO     ; the elements
@@ -1812,7 +1812,7 @@ st_dim
                 TST     R7
         ?Z      JMP     :+
                 MOVE    @R3++, R0
-                SUB     R7, R7, 1
+                DEC     R7, R7
                 JMP     :-
 :
                 MOVE    @V_AEND, R3
@@ -1825,7 +1825,7 @@ dim_size
                 CALL    eval_word
                 TST     R1
         ?N      JMP     err_quant
-                ADD     R1, R1, 1
+                MOVE    R1++, R1
                 RET
 
 ; HIMEM = A: the top of BASIC's memory A, and a CLR. An A below the end

@@ -217,7 +217,7 @@ rtc_write
                 MOVE    R1, RTC_ISLTIME
                 CALL    i2c_w
                 MOVE    R1, RTC_ISLCTL
-                MOVE    R2, 1
+                ONE     R2
                 JMP     i2c_w1          ; which returns to the caller
 
 ; clk_bcd: R6 = the three fields from R4 in BCD, a byte each, the first in
@@ -231,7 +231,7 @@ clk_bcd
                 SHL     R1, @io.mpu_udivq, 4
                 OR      R6, R6, R1
                 OR      R6, R6, @io.mpu_udivr
-                SUB[M]  R3, R3, 1
+                DEC[M]  R3, R3
         ?!Z     JMP     :-
                 RET
 

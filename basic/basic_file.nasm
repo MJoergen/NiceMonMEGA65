@@ -183,12 +183,12 @@ pf_item
                 JMP     :+
 pf_str
                 CALL    s_top
-                SUB     @V_SSP, @V_SSP, 1
+                DEC     @V_SSP, @V_SSP
 :
                 MOVE    R11, R1
                 MOVE    R12, R2
 :
-                SUB[M]  R12, R12, 1
+                DEC[M]  R12, R12
         ?N      JMP     pf_item
                 MOVE    R1, @R11++
                 MOVE    R9, R10
@@ -223,7 +223,7 @@ pf_tab
                 SUB[M]  R7, R7, @6[R10]
         ?N      CLR     R7
 :
-                SUB[M]  R7, R7, 1
+                DEC[M]  R7, R7
         ?N      JMP     pf_item
                 MOVE    R1, 0x20
                 MOVE    R9, R10
@@ -299,7 +299,7 @@ st_bput
                 POP     R7              ; K
                 POP     R10             ; X
                 POP     R1
-                SUB     R2, R7, 1
+                DEC     R2, R7
                 CMP     R2, 4
         ?!C     JMP     err_quant
                 CALL    ch_wr
@@ -307,7 +307,7 @@ st_bput
                 AND     R1, R10, 0xFF
                 CALL    ch_put
                 SHR     R10, R10, 8
-                SUB[M]  R7, R7, 1
+                DEC[M]  R7, R7
         ?!Z     JMP     :-
                 RET
 
@@ -355,7 +355,7 @@ li_char
                 CMP     R1, 0x0D
         ?Z      JMP     li_cr
                 CMP     R10, V_NAME+STR_MAX
-        ?Z      SUB     @2[R9], @2[R9], 1  ; a longer line: put back
+        ?Z      DEC     @2[R9], @2[R9]  ; a longer line: put back
         ?Z      RET
                 MOVE    @R10++, R1
                 CALL    ch_byte
@@ -393,7 +393,7 @@ st_seek
                 CALL    ch_rd
                 TST     R10
         ?N      JMP     err_quant
-                SUB     R1, @R9, 1
+                DEC     R1, @R9
                 MOVE    R2, R10
                 CALL    FS_SEEK
                 TST     R1
@@ -420,7 +420,7 @@ f_bget
                 CALL    eval_word       ; K
 :
                 CALL    rpar
-                SUB     R2, R1, 1
+                DEC     R2, R1
                 CMP     R2, 4
         ?!C     JMP     err_quant
                 SHL     R7, R1, 3       ; the bits to read
@@ -469,7 +469,7 @@ f_lof
         ?Z      MOVE    R1, @V_DSIZE
         ?Z      JMP     :+
                 CALL    ch_open
-                SUB     R1, @R9, 1
+                DEC     R1, @R9
                 MOVE    R2, V_ENT       ; the position and the size
                 CALL    FS_SIZE
                 TST     R1
@@ -511,12 +511,12 @@ f_dirs
         ?Z      JMP     dirs_slot
                 CALL    sexpr           ; PAT
                 CALL    s_top
-                SUB     @V_SSP, @V_SSP, 1
+                DEC     @V_SSP, @V_SSP
                 CMP     R2, DPAT_MAX+1
         ?!C     JMP     err_strlong
                 MOVE    R3, V_DPAT
 :
-                SUB[M]  R2, R2, 1
+                DEC[M]  R2, R2
         ?N      JMP     :+
                 MOVE    @R3++, @R1++
                 JMP     :-
@@ -551,7 +551,7 @@ dirs_rpar
 dirs_next
                 MOVE[M] R1, @V_DHAND
         ?Z      JMP     dirs_none
-                SUB     R1, R1, 1
+                DEC     R1, R1
                 MOVE    R2, V_ENT
                 MOVE    R3, V_NAME
                 CALL    FS_READNAME
@@ -561,7 +561,7 @@ dirs_next
                 MOVE    R1, V_NAME
                 CMP     @R1, 0x2E       ; .
         ?Z      CMP     @1[R1], 0x2E    ; ..
-        ?Z      ADD     R1, R1, 1
+        ?Z      MOVE    R1++, R1
                 CMP     @R1, 0x2E
         ?Z      TST     @1[R1]
         ?Z      JMP     dirs_next       ; . or ..
@@ -576,7 +576,7 @@ dirs_next
                 MOVE    R1, V_NAME
 :
                 TST     @R1
-        ?!Z     ADD     R1, R1, 1
+        ?!Z     MOVE    R1++, R1
         ?!Z     JMP     :-
                 SHR     R2, @V_ENT+2, 24  ; the attributes
                 AND[M]  R0, R2, 0x10
@@ -609,7 +609,7 @@ wild_go
                 MOVE    R3, @R2
                 CMP     R3, 0x2A        ; *
         ?!Z     JMP     :+
-                ADD     R2, R2, 1
+                MOVE    R2++, R2
                 MOVE    R5, R2
                 MOVE    R6, R1
                 JMP     wild_go
@@ -630,16 +630,16 @@ wild_back
                 TST     R5
         ?Z      JMP     wild_no
                 MOVE    R2, R5
-                ADD     R6, R6, 1
+                MOVE    R6++, R6
                 MOVE    R1, R6
                 JMP     wild_go
 wild_one
-                ADD     R1, R1, 1
-                ADD     R2, R2, 1
+                MOVE    R1++, R1
+                MOVE    R2++, R2
                 JMP     wild_go
 wild_end
                 CMP     @R2, 0x2A
-        ?Z      ADD     R2, R2, 1
+        ?Z      MOVE    R2++, R2
         ?Z      JMP     wild_end
                 TST     @R2             ; Z when the pattern ends too
                 RET
@@ -652,7 +652,7 @@ dirs_close
                 MOVE[M] R1, @V_DHAND
         ?Z      RET
                 CLR     @V_DHAND
-                SUB     R1, R1, 1
+                DEC     R1, R1
                 JMP     FS_CLOSE        ; which returns to the caller
 
 ; ch_addr: R9 the state of channel R1, which must be 1 or 2, or an
@@ -675,7 +675,7 @@ ch_open
         ?Z      JMP     err_fnopen
                 RET
 ch_addr
-                SUB     R1, R1, 1
+                DEC     R1, R1
                 CMP     R1, 2
         ?!C     JMP     err_quant
                 SHL     R1, R1, 3
@@ -701,7 +701,7 @@ ch_byte
 ; entry 11: Z at the end of the file, when it gives no byte. A failure
 ; closes the channel, and is raised with io_fail. Uses R1-R6.
 ch_fill
-                SUB     R1, @R9, 1
+                DEC     R1, @R9
                 MOVE    R2, @4[R9]
                 MOVE    R3, CBUF
                 CALL    FS_READ
@@ -719,7 +719,7 @@ ch_fill
 ; raised with io_fail. Uses R1-R6.
 ch_put
                 MOVE    R2, @6[R9]      ; the column, 0 to 79
-                ADD     R2, R2, 1
+                MOVE    R2++, R2
                 CMP     R2, 80
         ?Z      CLR     R2
                 CMP     R1, 0x0A
@@ -755,7 +755,7 @@ ch_flush
         ?Z      JMP     :+
                 MOVE    @2[R9], R2
                 PUSH    R3
-                SUB     R1, @R9, 1
+                DEC     R1, @R9
                 CALL    FS_WRITE
                 POP     R3
                 TST     R1
@@ -777,7 +777,7 @@ ch_close
                 TST     @1[R9]
         ?!Z     CALL    ch_flush
                 PUSH    R1
-                SUB     R1, @R9, 1
+                DEC     R1, @R9
                 CLR     @R9
                 CALL    FS_CLOSE
                 POP     R2

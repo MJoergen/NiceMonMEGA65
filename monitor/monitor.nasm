@@ -361,7 +361,7 @@ mon_reset
                 CLR     @SCR_CTL
                 MOVE    @SCR_OFFS, 0xFFFFFFFF
                 AND     R1, @SCR_OFFS, SCR_MAX
-                ADD     R1, R1, 1
+                MOVE    R1++, R1
                 MOVE    @V_HSIZE, R1
                 SUB[M]  R2, R1, PIC_WORDS  ; after a picture's words, which BASIC's
         ?C      SUB[M]  R2, R1, SCR_WORDS  ; GRAPHIC shows, or after the text's
@@ -610,7 +610,7 @@ mon_putc
                 ADD     R2, R2, R3
                 ADD     R2, R2, @V_COL
                 OR      @SCREEN[R2], R1, @V_COLOR
-                ADD     R1, @V_COL, 1
+                MOVE    R1++, @V_COL
                 CMP     R1, 80
         ?!Z     MOVE    @V_COL, R1
         ?!Z     JMP     putc_cur
@@ -620,7 +620,7 @@ putc_wrap
                 CALL    putc_next
                 MOVE    R1, @V_ROW
                 MOVE    @V_WRAP, R1
-                MOVE    R2, 1
+                ONE     R2
                 SHL     R2, R2, R1
                 OR      @V_LINKS, @V_LINKS, R2
                 JMP     putc_cur
@@ -644,7 +644,7 @@ putc_line
 ; LF: the next row starts a line of its own, its bit of V_LINKS cleared
 putc_lf         CALL    putc_next
                 MOVE    R1, @V_ROW
-                MOVE    R2, 1
+                ONE     R2
                 SHL     R2, R2, R1
                 NOT     R2, R2
                 AND     @V_LINKS, @V_LINKS, R2
@@ -653,7 +653,7 @@ putc_lf         CALL    putc_next
 ; after the last, and V_LINKS with them. Uses R1-R4.
 putc_next
                 CLR     @V_COL
-                ADD     R1, @V_ROW, 1
+                MOVE    R1++, @V_ROW
                 CMP     R1, ROWS
         ?!Z     MOVE    @V_ROW, R1
         ?!Z     RET
@@ -661,7 +661,7 @@ putc_next
 ; the memory has room for one
                 TST     @V_HCAP
         ?Z      JMP     putc_scroll
-                ADD     R2, @V_HHEAD, 1
+                MOVE    R2++, @V_HHEAD
                 SHL     R3, R2, 6
                 SHL     R2, R2, 4
                 ADD     R2, R2, R3      ; 80 * (V_HHEAD + 1)
@@ -671,12 +671,12 @@ putc_next
                 MOVE    R4, 80
 :
                 MOVE    @R2++, @R3++
-                SUB[M]  R4, R4, 1
+                DEC[M]  R4, R4
         ?!Z     JMP     :-
-                SUB[M]  R1, @V_HHEAD, 1
-        ?C      SUB     R1, @V_HCAP, 1  ; from slot 0 to the last
+                DEC[M]  R1, @V_HHEAD
+        ?C      DEC     R1, @V_HCAP     ; from slot 0 to the last
                 MOVE    @V_HHEAD, R1
-                ADD     R1, @V_HCOUNT, 1
+                MOVE    R1++, @V_HCOUNT
                 CMP     @V_HCAP, R1
         ?!C     MOVE    @V_HCOUNT, R1
 putc_scroll
@@ -686,13 +686,13 @@ putc_scroll
                 MOVE    R3, SCREEN+80
                 MOVE    R4, SCR_WORDS-80  ; rows 1 to ROWS-1 to rows 0 to ROWS-2
 :               MOVE    @R2++, @R3++
-                SUB[M]  R4, R4, 1
+                DEC[M]  R4, R4
         ?!Z     JMP     :-
                 OR      R3, @V_COLOR, 0x20
                 MOVE    R4, 80          ; the last row blank
 :
                 MOVE    @R2++, R3
-                SUB[M]  R4, R4, 1
+                DEC[M]  R4, R4
         ?!Z     JMP     :-
                 RET
 ; The cursor's registers from the variables
@@ -711,13 +711,13 @@ putc_ctl
                 CMP     R1, 0x09
         ?!Z     RET                     ; another control code: nothing
                 OR      R1, @V_COL, 7   ; TAB: the next multiple of 8
-                ADD     R1, R1, 1
+                MOVE    R1++, R1
                 CMP     R1, 80
         ?!C     JMP     putc_wrap       ; past the last column
                 MOVE    @V_COL, R1
                 JMP     putc_cur
 :               MOVE[M] R1, @V_COL
-        ?!Z     SUB     @V_COL, R1, 1
+        ?!Z     DEC     @V_COL, R1
                 JMP     putc_cur
 
 ; mon_out: entry 4. R1 the outputs of mon_putc, bit 0 the line and bit 1
@@ -831,7 +831,7 @@ getline_drop
                 CALL    hist_leave
                 JMP     getline_key
 getline_row_up
-                MOVE    R3, 1
+                ONE     R3
                 JMP     :+
 getline_up
                 MOVE    R3, PAGE
@@ -839,7 +839,7 @@ getline_up
                 CALL    hist_up
                 JMP     getline_key
 getline_row_down
-                MOVE    R3, 1
+                ONE     R3
                 JMP     :+
 getline_down
                 MOVE    R3, PAGE
@@ -966,10 +966,10 @@ hist_leave
 ; (V_HHEAD + 1), with three reversals: all of them, the first D, and the
 ; rest. R4 is B, R5 is D, and R6 the words of the ring. Uses R1-R6.
 hist_turn
-                ADD     R1, @V_HHEAD, 1
+                MOVE    R1++, @V_HHEAD
                 CMP     R1, @V_HCAP
         ?Z      CLR     R1
-                SUB     @V_HHEAD, @V_HCAP, 1
+                DEC     @V_HHEAD, @V_HCAP
                 SHL     R2, R1, 6
                 SHL     R5, R1, 4
                 ADD[M]  R5, R5, R2
@@ -991,14 +991,14 @@ hist_turn
 ; hist_rev: the words from R1 up to R2, which is after the last, in the
 ; reverse order. Uses R1-R3.
 hist_rev
-                SUB     R2, R2, 1       ; the last word
+                DEC     R2, R2          ; the last word
 :
                 CMP     R1, R2
         ?!C     RET                     ; the two have met
                 MOVE    R3, @R1
                 MOVE    @R1++, @R2
                 MOVE    @R2, R3
-                SUB     R2, R2, 1
+                DEC     R2, R2
                 JMP     :-
 
 ; bin_line: entry 33, a line of a .bin file (nice_cpu's ISA.md §10.4):
@@ -1091,18 +1091,18 @@ bin_parse
                 TST     @R3
         ?Z      JMP     parse_blank     ; blanks only
 :
-                SUB     R4, R2, 1
+                DEC     R4, R2
                 CMP     R4, 8
         ?!C     JMP     parse_bad       ; no digit, or more than 8
                 MOVE    R6, R1
                 MOVE    R1, R3
                 CALL    _io_gethex      ; R1 the word
-                SUB     R4, R2, 1
+                DEC     R4, R2
                 CMP     R4, 8
         ?!C     JMP     parse_bad
 :
                 CMP     @R3, 0x20
-        ?Z      ADD     R3, R3, 1
+        ?Z      MOVE    R3++, R3
         ?Z      JMP     :-
                 TST     @R3
         ?!Z     JMP     parse_bad       ; more after the word

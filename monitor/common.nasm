@@ -106,19 +106,19 @@ get_ip_num
                 ADD     R4, R4, R2
                 CMP     R4, 256
         ?!C     JMP     get_ip_bad
-                ADD     R3, R3, 1
+                MOVE    R3++, R3
                 JMP     :-
 :
                 CMP     R3, R5
         ?Z      JMP     get_ip_bad      ; a number without digits
                 SHL     R1, R1, 8
                 OR      R1, R1, R4
-                SUB[M]  R6, R6, 1
-        ?Z      MOVE    R2, 1
+                DEC[M]  R6, R6
+        ?Z      ONE     R2
         ?Z      RET
                 CMP     @R3, 0x2E       ; .
         ?!Z     JMP     get_ip_bad
-                ADD     R3, R3, 1
+                MOVE    R3++, R3
                 JMP     get_ip_num
 get_ip_bad
                 CLR     R2
@@ -135,7 +135,7 @@ put_ip
 :               ROL     R8, R8, 8       ; the top byte to the bottom
                 AND     R1, R8, 0xFF
                 CALL    _io_putdec
-                SUB[M]  R7, R7, 1
+                DEC[M]  R7, R7
         ?Z      JMP     :+
                 MOVE    R1, 0x2E
                 CALL    MON_PUTC
@@ -147,7 +147,7 @@ put_ip
 ; rest_blank: Z when the line from R3 has only blanks. Uses R3.
 rest_blank
                 CMP     @R3, 0x20
-        ?Z      ADD     R3, R3, 1
+        ?Z      MOVE    R3++, R3
         ?Z      JMP     rest_blank
                 TST     @R3
                 RET

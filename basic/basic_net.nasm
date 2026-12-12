@@ -86,7 +86,7 @@ st_udp
                 TST     R1
         ?!Z     JMP     io_fail
                 CALL    s_top           ; R1 D$, and R2 its length
-                SUB     @V_SSP, @V_SSP, 1
+                DEC     @V_SSP, @V_SSP
                 MOVE    R3, R1
                 MOVE    R4, R2
                 MOVE    R1, @V_UDST
@@ -144,7 +144,7 @@ s_ip
                 ROL     R5, R5, 8       ; the top byte to the bottom
                 AND     R1, R5, 0xFF
                 CALL    putdec
-                SUB[M]  R6, R6, 1
+                DEC[M]  R6, R6
         ?Z      JMP     s_scr
                 MOVE    R1, 0x2E        ; .
                 CALL    putc
@@ -277,7 +277,7 @@ tcp_listen
                 POP     R1
                 CALL    tch_new
                 PUSH    R6
-                ADD     R1, R6, 1
+                MOVE    R1++, R6
                 MOVE    R3, R2
                 MOVE    R2, R10
                 CALL    TCP_LISTEN
@@ -323,7 +323,7 @@ tcp_open
         ?!Z     JMP     io_fail
                 POP     R4
                 MOVE    R1, @SP
-                ADD     R1, R1, 1
+                MOVE    R1++, R1
                 MOVE    R2, @V_UDST
                 MOVE    R3, R9
                 CALL    TCP_OPEN
@@ -415,7 +415,7 @@ tcp_send
                 POP     R1
                 CALL    tch
                 CALL    s_top
-                SUB     @V_SSP, @V_SSP, 1
+                DEC     @V_SSP, @V_SSP
                 MOVE    R10, R1
                 MOVE    R11, R2
                 CLR     R12
@@ -493,7 +493,7 @@ f_tcps
                 CALL    TCP_RECV
                 MOVE    R2, R1
                 MOVE    R1, V_TBUF
-                SUB     R3, R2, 1
+                DEC     R3, R2
                 CMP     R3, STR_MAX
         ?C      JMP     s_text          ; 1 to 255 bytes
                 CLR     R2
@@ -529,7 +529,7 @@ tch_hash
 ; closed. A channel whose handle is free is closed here, its block back
 ; to the heap. tch_at: the same for the channel's word R7. Uses R1-R6.
 tch
-                SUB     R7, R1, 1
+                DEC     R7, R1
                 CMP     R7, TCH_N
         ?!C     JMP     err_quant
                 ADD     R7, R7, V_TCH
@@ -553,7 +553,7 @@ tch_all
                 MOVE    R7, V_TCH
 :
                 CALL    tch_at
-                ADD     R7, R7, 1
+                MOVE    R7++, R7
                 CMP     R7, V_TCH+TCH_N
         ?!Z     JMP     :-
                 RET
@@ -566,7 +566,7 @@ tch_each
                 CALL    tch_at
                 TST     R6
         ?!Z     CALL    tch_close
-                ADD     R7, R7, 1
+                MOVE    R7++, R7
                 CMP     R7, V_TCH+TCH_N
         ?!Z     JMP     :-
                 RET
@@ -652,7 +652,7 @@ st_ntp
                 MOVE    R1, R2
 :
                 CMP     @R1, 0x20
-        ?Z      ADD     R1, R1, 1
+        ?Z      MOVE    R1++, R1
         ?Z      JMP     :-
                 CALL    clock_zone
         ?!Z     JMP     ntp_bad
@@ -684,7 +684,7 @@ ntp_query
                 MOVE    R2, 48
 :
                 CLR     @R1++
-                SUB[M]  R2, R2, 1
+                DEC[M]  R2, R2
         ?!Z     JMP     :-
                 MOVE    @V_NTPQ, 0x23   ; version 4, mode 3
                 MOVE    R1, @io.us      ; the transmit timestamp
@@ -721,7 +721,7 @@ ntp_wait
                 SUB     R1, @io.us, R10
                 CMP     R1, NTP_WAIT
         ?C      JMP     ntp_wait
-                SUB[M]  R7, R7, 1
+                DEC[M]  R7, R7
         ?!Z     JMP     ntp_send
                 MOVE    R1, E_NTPTIME
 ntp_off
@@ -769,7 +769,7 @@ ntp_parse
 :
                 CMP     @R1++, @R3++
         ?!Z     JMP     ntp_skip        ; another originate timestamp
-                SUB[M]  R4, R4, 1
+                DEC[M]  R4, R4
         ?!Z     JMP     :-
                 MOVE[M] R1, @V_NTPA+1   ; the stratum
         ?Z      MOVE    R1, E_NTPKOD
@@ -784,14 +784,14 @@ ntp_parse
                 MOVE    R4, 8
 :
                 OR      R3, R3, @R1++
-                SUB[M]  R4, R4, 1
+                DEC[M]  R4, R4
         ?!Z     JMP     :-
                 TST     R3
         ?Z      JMP     ntp_untrusted
                 CLR     R1
                 RET
 ntp_skip
-                MOVE    R1, 1
+                ONE     R1
                 RET
 ntp_untrusted
                 MOVE    R1, E_NTPBAD
@@ -806,7 +806,7 @@ get32
 :
                 SHL     R1, R1, 8
                 OR      R1, R1, @R2++
-                SUB[M]  R3, R3, 1
+                DEC[M]  R3, R3
         ?!Z     JMP     :-
                 RET
 
@@ -817,7 +817,7 @@ put32
 :
                 ROL     R1, R1, 8
                 AND     @R2++, R1, 0xFF
-                SUB[M]  R3, R3, 1
+                DEC[M]  R3, R3
         ?!Z     JMP     :-
                 RET
 
@@ -843,7 +843,7 @@ st_tftp
                 MOVE    @V_TLIST, R3
                 ONE     @V_TOP          ; an RRQ
                 CALL    tftp_req
-                MOVE    @V_TBLK, 1
+                ONE     @V_TBLK
                 CALL    bin_init
 tftp_try
                 MOVE    R7, TFTP_TRIES
@@ -884,7 +884,7 @@ tftp_wait
                 OR      R4, R4, @V_TBUF+3
                 CMP     R4, @V_TBLK
         ?Z      JMP     :+
-                ADD     R4, R4, 1
+                MOVE    R4++, R4
                 AND     R4, R4, 0xFFFF
                 CMP     R4, @V_TBLK
         ?!Z     JMP     tftp_wait
@@ -899,7 +899,7 @@ tftp_wait
                 CMP     R7, @V_TEND
         ?Z      JMP     :+
                 MOVE    R1, @V_TBUF+4[R7]
-                ADD     R7, R7, 1
+                MOVE    R7++, R7
                 CALL    bin_char
                 JMP     :-
 :
@@ -909,7 +909,7 @@ tftp_wait
                 SHR     @V_TPKT+2, R1, 8
                 AND     @V_TPKT+3, R1, 0xFF
                 MOVE    @V_TLEN, 4
-                ADD     R1, R1, 1
+                MOVE    R1++, R1
                 AND     @V_TBLK, R1, 0xFFFF
                 CMP     @V_TEND, 512
         ?!C     JMP     tftp_try        ; a full block, so more follow
@@ -928,7 +928,7 @@ tftp_time
                 SUB     R1, @io.us, @V_TTIME
                 CMP     R1, TFTP_WAIT
         ?C      JMP     tftp_wait
-                SUB[M]  R7, R7, 1
+                DEC[M]  R7, R7
         ?!Z     JMP     tftp_send
                 MOVE    R1, E_TNOANS
                 JMP     tftp_end
@@ -948,7 +948,7 @@ tftp_req
                 CLR     @V_LSTATS+5     ; and no line read, for load_part
 :
                 CMP     @R1, 0x20
-        ?Z      ADD     R1, R1, 1
+        ?Z      MOVE    R1++, R1
         ?Z      JMP     :-
                 CALL    get_ip
                 TST     R2
@@ -957,7 +957,7 @@ tftp_req
                 MOVE    @V_TPORT, TFTP_PORT
                 CMP     @R3, 0x3A       ; :
         ?!Z     JMP     tftp_ip
-                ADD     R3, R3, 1
+                MOVE    R3++, R3
                 CLR     R4              ; the port
                 MOVE    R5, R3          ; where it starts
 :
@@ -970,7 +970,7 @@ tftp_req
                 ADD     R4, R4, R2
                 CMP     R4, 0x10000
         ?!C     JMP     tftp_bad
-                ADD     R3, R3, 1
+                MOVE    R3++, R3
                 JMP     :-
 :
                 CMP     R3, R5
@@ -1049,7 +1049,7 @@ tput_open
                 TST     R1
         ?!Z     JMP     tftp_end
                 MOVE    @V_OPEN, 0xFFFFFFFE
-                MOVE    @V_TBLK, 1
+                ONE     @V_TBLK
                 CLR     @V_TEND
                 POP     R8
                 POP     R7
@@ -1108,7 +1108,7 @@ tput_time
                 SUB     R1, @io.us, @V_TTIME
                 CMP     R1, TFTP_WAIT
         ?C      JMP     tput_wait
-                SUB[M]  R7, R7, 1
+                DEC[M]  R7, R7
         ?!Z     JMP     tput_send
                 MOVE    R1, E_TNOANS
                 RET
@@ -1126,7 +1126,7 @@ tput_block
                 CALL    tput_xfer
                 TST     R1
         ?!Z     RET
-                ADD     R2, @V_TBLK, 1
+                MOVE    R2++, @V_TBLK
                 AND     @V_TBLK, R2, 0xFFFF
                 CLR     @V_TEND
                 RET
@@ -1145,7 +1145,7 @@ tput_bytes
         ?Z      JMP     :+
                 MOVE    R1, @V_TEND
                 MOVE    @V_TBUF+4[R1], @R5++
-                ADD     R1, R1, 1
+                MOVE    R1++, R1
                 MOVE    @V_TEND, R1
                 CMP     R1, 512
         ?!Z     JMP     :-
@@ -1283,7 +1283,7 @@ f_http
         ?Z      JMP     h_host          ; no port
                 CMP     @R1++, 0x3A     ; :
         ?!Z     JMP     :-
-                SUB     R5, R1, 1       ; the colon
+                DEC     R5, R1          ; the colon
                 CMP     R1, R12
         ?Z      JMP     err_quant       ; a port without digits
                 CLR     R2
@@ -1404,10 +1404,10 @@ h_end
         ?Z      JMP     :+
                 CMP     @-1[R3], 10     ; LF
         ?!Z     JMP     :+
-                SUB[M]  R5, R5, 1
+                DEC[M]  R5, R5
         ?Z      JMP     :+
                 CMP     @-2[R3], 13     ; CR
-        ?Z      SUB     R5, R5, 1
+        ?Z      DEC     R5, R5
 :
                 CMP     R5, STR_MAX+1
         ?!C     JMP     err_strlong
@@ -1488,7 +1488,7 @@ h_byte
                 TST     R2
         ?Z      JMP     :+
                 CMP     @V_TPKT-1[R2], 13  ; CR
-        ?Z      SUB     R2, R2, 1
+        ?Z      DEC     R2, R2
 :
                 TST     @V_HSTAT
         ?Z      JMP     h_first
@@ -1505,7 +1505,7 @@ h_byte
                 CMP     R3, R2
         ?Z      JMP     :+
                 MOVE    @R4++, @V_TPKT[R3]
-                ADD     R3, R3, 1
+                MOVE    R3++, R3
                 JMP     :-
 :
                 SUB     @V_HDS, R4, V_HDST
@@ -1525,7 +1525,7 @@ h_clen
                 ADD     R5, R5, R4
                 SHL     R4, R4, 2
                 ADD     R4, R4, R5
-                ADD     R3, R3, 1
+                MOVE    R3++, R3
                 JMP     :-
 :
                 CMP     R3, R6
@@ -1542,13 +1542,13 @@ h_first
         ?Z      JMP     h_nothttp
                 CMP     @V_TPKT[R3], R4
         ?!Z     JMP     h_nothttp
-                ADD     R3, R3, 1
+                MOVE    R3++, R3
                 JMP     :-
 :
                 CMP     R3, R2
         ?Z      JMP     h_nothttp
                 CMP     @V_TPKT[R3], 0x20
-                ADD     R3, R3, 1
+                MOVE    R3++, R3
         ?!Z     JMP     :-
                 CLR     R4
                 MOVE    R5, 3
@@ -1562,8 +1562,8 @@ h_first
                 ADD     R6, R6, R4
                 SHL     R4, R4, 2
                 ADD     R4, R4, R6
-                ADD     R3, R3, 1
-                SUB[M]  R5, R5, 1
+                MOVE    R3++, R3
+                DEC[M]  R5, R5
         ?!Z     JMP     :-
                 TST     R4
         ?Z      JMP     h_nothttp
@@ -1581,7 +1581,7 @@ h_hend
 h_body
                 MOVE[M] R2, @V_HCL
         ?N      JMP     :+
-                SUB     @V_HCL, R2, 1
+                DEC     @V_HCL, R2
 :
                 CMP     @V_HSTAT, 200
         ?Z      JMP     h_utf8
@@ -1609,7 +1609,7 @@ h_utf8
                 AND     R4, R1, 0x3F
                 OR      R1, R3, R4
                 MOVE    @V_HCP, R1
-                SUB     R2, R2, 1
+                DEC     R2, R2
                 MOVE    @V_HNEED, R2
                 TST     R2
         ?!Z     RET
@@ -1625,7 +1625,7 @@ h_lead
         ?C      JMP     h_put           ; ASCII
                 CMP     R1, 0xC0
         ?C      JMP     h_q             ; a byte that starts no sequence
-                MOVE    R2, 1
+                ONE     R2
                 AND     R3, R1, 0x1F
                 CMP     R1, 0xE0
         ?C      JMP     :+
@@ -1688,14 +1688,14 @@ h_hdr
         ?C      ADD     R5, R5, 0x20    ; in lower case
                 CMP     R5, R4
         ?!Z     RET
-                ADD     R3, R3, 1
+                MOVE    R3++, R3
                 JMP     :-
 :
                 CMP     R3, R2
         ?Z      RET                     ; Z
                 CMP     @V_TPKT[R3], 0x20
         ?!Z     JMP     h_yes
-                ADD     R3, R3, 1
+                MOVE    R3++, R3
                 JMP     :-
 :
                 CMP     R0, 1           ; not Z
@@ -1713,7 +1713,7 @@ f_url
                 CALL    s_top
                 CLR     R5              ; the characters of the result
 :
-                SUB[M]  R2, R2, 1
+                DEC[M]  R2, R2
         ?N      JMP     :+
                 MOVE    R6, @R1++
                 CALL    url_kind
@@ -1722,7 +1722,7 @@ f_url
 :
                 CMP     R5, STR_MAX+1
         ?!C     JMP     err_strlong
-                SUB     R2, @V_SSP, 1
+                DEC     R2, @V_SSP
                 OR      R2, R2, TAG_SLOT
                 MOVE    R1, R5
                 CALL    salloc
@@ -1732,7 +1732,7 @@ f_url
                 MOVE    @1[R3], R5
                 MOVE    R5, R1
 :
-                SUB[M]  R2, R2, 1
+                DEC[M]  R2, R2
         ?N      RET
                 MOVE    R6, @R5++
                 CALL    url_kind
@@ -1756,7 +1756,7 @@ url_kind
                 MOVE    R7, 6
                 CMP     R6, 0x80
         ?!C     RET
-                MOVE    R7, 1
+                ONE     R7
                 OR      R3, R6, 0x20
                 SUB     R3, R3, 0x61
                 CMP     R3, 26

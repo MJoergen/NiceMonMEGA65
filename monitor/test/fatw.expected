@@ -10,7 +10,7 @@ Words saved: 2, 00008000 to 00008001
 READY.
 dir
 Directory of NICE in slot 0
-HELLO.BIN                      14490
+HELLO.BIN                      14382
 test.BIN                          36
 Files: 2, directories: 0
 READY.
@@ -72,7 +72,7 @@ Syntax error; HELP lists the statements
 READY.
 dir 1
 Directory of NICE in slot 1
-HELLO.BIN                      14490
+HELLO.BIN                      14382
 Files: 1, directories: 0
 READY.
 bsave "full.bin", 0x8000, 256
@@ -80,7 +80,7 @@ File error 30, the card or the folder is full
 READY.
 dir
 Directory of NICE in slot 1
-HELLO.BIN                      14490
+HELLO.BIN                      14382
 full.bin                        1536
 Files: 2, directories: 0
 READY.
@@ -92,7 +92,7 @@ Words saved: 2, 00008000 to 00008001
 READY.
 dir
 Directory of NICE in slot 1
-HELLO.BIN                      14490
+HELLO.BIN                      14382
 full.bin                          36
 Files: 2, directories: 0
 READY.
@@ -104,7 +104,7 @@ Screen:
 |READY.
 |dir 1
 |Directory of NICE in slot 1
-|HELLO.BIN                      14490
+|HELLO.BIN                      14382
 |Files: 1, directories: 0
 |READY.
 |bsave "full.bin", 0x8000, 256
@@ -112,7 +112,7 @@ Screen:
 |READY.
 |dir
 |Directory of NICE in slot 1
-|HELLO.BIN                      14490
+|HELLO.BIN                      14382
 |full.bin                        1536
 |Files: 2, directories: 0
 |READY.
@@ -124,7 +124,7 @@ Screen:
 |READY.
 |dir
 |Directory of NICE in slot 1
-|HELLO.BIN                      14490
+|HELLO.BIN                      14382
 |full.bin                          36
 |Files: 2, directories: 0
 |READY.
@@ -152,7 +152,7 @@ FAT entries changed: 29
   4-32: each the next, the last 0FFFFFFF -> 00000000
 FAT 2: the same changes
 NICE C3 entry 2:
-  was "HELLO   BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 4 size 14490
+  was "HELLO   BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 4 size 14382
   now "HELLO   BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 0 size 0
 NICE C3 entry 3:
   was zeros

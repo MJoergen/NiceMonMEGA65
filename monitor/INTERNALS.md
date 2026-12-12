@@ -437,10 +437,10 @@ assembled apart (#152): the monitor's from 0, and BASIC's from
 <!-- romsize layout -->
 | Part | Address | Words |
 |---|---|---:|
-| The monitor | `0x0000`–`0x2158` | 8537 |
-| Free | `0x2159`–`0x27FF` | 1703 |
-| BASIC | `0x2800`–`0x7C05` | 21510 |
-| Free | `0x7C06`–`0x7FFF` | 1018 |
+| The monitor | `0x0000`–`0x20BB` | 8380 |
+| Free | `0x20BC`–`0x27FF` | 1860 |
+| BASIC | `0x2800`–`0x7A7E` | 21119 |
+| Free | `0x7A7F`–`0x7FFF` | 1409 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order
@@ -453,19 +453,19 @@ ROM is built:
 <!-- romsize monitor -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 922 | 0 |
-| `monitor_sd.nasm` | The sector routines | 63 | 0 |
-| `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2401 | 0 |
-| `monitor_eth.nasm` | The network, and its entries | 1885 | 10 |
-| `monitor_tcp.nasm` | TCP | 1939 | 0 |
-| `monitor_clock.nasm` | The clock: `clock_set`, the dates of files, and the real-time clock | 264 | 0 |
-| `monitor_basic.nasm` | The loader of BASIC's image from a card | 604 | 51 |
-| `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 194 | 5 |
-| `monlib.nasm` | The routines that programs join | 212 | 0 |
+| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 899 | 0 |
+| `monitor_sd.nasm` | The sector routines | 61 | 0 |
+| `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2372 | 0 |
+| `monitor_eth.nasm` | The network, and its entries | 1842 | 10 |
+| `monitor_tcp.nasm` | TCP | 1902 | 0 |
+| `monitor_clock.nasm` | The clock: `clock_set`, the dates of files, and the real-time clock | 262 | 0 |
+| `monitor_basic.nasm` | The loader of BASIC's image from a card | 596 | 51 |
+| `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 188 | 5 |
+| `monlib.nasm` | The routines that programs join | 205 | 0 |
 | `mon.nasm` | The stubs of the entries | 48 | 0 |
 | `build/folder.nasm` | The folder's name | 3 | 3 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 8537 | 71 |
+| In all | | 8380 | 71 |
 <!-- /romsize monitor -->
 
 

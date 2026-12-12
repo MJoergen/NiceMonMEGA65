@@ -59,8 +59,8 @@ dbg_set
                 OR[M]   R1, R1, @V_NBRK
                 MOVE    @V_DON, R1
         ?Z      JMP     :+
-                MOVE    @V_PEVERY, 1
-                MOVE    @V_POLL, 1
+                ONE     @V_PEVERY
+                ONE     @V_POLL
                 RET
 :
                 MOVE    @V_PEVERY, POLL_EVERY
@@ -85,7 +85,7 @@ dbg_poll
         ?Z      RET                     ; direct mode
                 MOVE[M] R2, @V_DSTEP
         ?Z      JMP     :+
-                SUB[M]  @V_DSTEP, R2, 1
+                DEC[M]  @V_DSTEP, R2
         ?Z      JMP     dbg_stop        ; else the statement that STEP runs
 :
                 ADD     R2, R1, 2
@@ -99,7 +99,7 @@ dbg_poll
                 MOVE    R5, V_BRK
                 MOVE    R6, @V_NBRK
 :
-                SUB[M]  R6, R6, 1
+                DEC[M]  R6, R6
         ?N      JMP     dbg_tron
                 CMP     @R5++, R4
         ?!Z     JMP     :-
@@ -195,7 +195,7 @@ dbg_show
 ; and is reversed from here, or a colon or ELSE ends it. Uses R1.
 list_mark
                 CMP     R8, @V_MARK
-        ?Z      MOVE    @V_LMARK, 1
+        ?Z      ONE     @V_LMARK
         ?Z      RET
                 MOVE    R1, @R8
                 CMP     R1, T_COLON
@@ -268,7 +268,7 @@ vars_str
                 SUB     R12, R10, 3
                 ONE     R5
 :
-                SUB[M]  R12, R12, 1
+                DEC[M]  R12, R12
         ?N      JMP     :+
                 MOVE    R1, @R7++
                 CALL    putc
@@ -293,7 +293,7 @@ vars_arr
                 MOVE    R1, HUE_NUM
                 CALL    hue
                 ADD     R10, @R9, @V_VEND  ; the data: the sizes
-                SUB     R1, @R10, 1
+                DEC     R1, @R10
                 CALL    putdec
                 CLR     R1
                 CALL    hue
@@ -304,7 +304,7 @@ vars_arr
                 CALL    put_blank
                 MOVE    R1, HUE_NUM
                 CALL    hue
-                SUB     R1, @1[R10], 1
+                DEC     R1, @1[R10]
                 CALL    putdec
                 CLR     R1
                 CALL    hue
@@ -451,12 +451,12 @@ brk_off
                 CALL    stmt_end
                 CALL    brk_find
         ?Z      RET                     ; none at line N
-                SUB     @V_NBRK, @V_NBRK, 1
+                DEC     @V_NBRK, @V_NBRK
 :
                 CMP     R1, V_BRK+BRK_MAX-1
         ?!C     JMP     dbg_set         ; the rest moved down
                 MOVE    @R1, @1[R1]
-                ADD     R1, R1, 1
+                MOVE    R1++, R1
                 JMP     :-
 brk_list
                 CALL    stmt_end
@@ -466,7 +466,7 @@ brk_list
 :
                 MOVE    R1, @R9++
                 CALL    putdec
-                SUB[M]  R10, R10, 1
+                DEC[M]  R10, R10
         ?Z      JMP     _io_crlf        ; which returns to run_next
                 CALL    put_blank
                 JMP     :-
@@ -481,7 +481,7 @@ brk_find
         ?Z      RET
                 CMP     @R1, R10
         ?Z      JMP     :+
-                ADD     R1, R1, 1
+                MOVE    R1++, R1
                 JMP     :-
 :
                 CMP     R0, 1           ; not Z
@@ -496,7 +496,7 @@ brk_renum
                 MOVE    R2, V_BRK       ; and where it is kept
                 MOVE    R6, @V_NBRK
 :
-                SUB[M]  R6, R6, 1
+                DEC[M]  R6, R6
         ?N      JMP     :+
                 MOVE    R3, @R5++
                 CALL    rn_new

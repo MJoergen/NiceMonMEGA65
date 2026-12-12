@@ -49,7 +49,7 @@ _io_puthex
                 CMP     R1, 0x3A
         ?!C     ADD     R1, R1, 7       ; A to F
                 CALL    _mon_putc
-                SUB[M]  R8, R8, 1
+                DEC[M]  R8, R8
         ?!Z     JMP     :-
                 POP     R8
                 POP     R7
@@ -65,13 +65,13 @@ _io_putdec
 :
                 MOVE    @io.mpu_a, R1
                 PUSH    @io.mpu_udivr
-                ADD     R7, R7, 1
+                MOVE    R7++, R7
                 MOVE[M] R1, @io.mpu_udivq
         ?!Z     JMP     :-
 :
                 ADD     R1, @R13++, 0x30
                 CALL    _mon_putc
-                SUB[M]  R7, R7, 1
+                DEC[M]  R7, R7
         ?!Z     JMP     :-
                 POP     R7
                 RET
@@ -86,7 +86,7 @@ _io_gethex
                 CLR     R2
 :
                 CMP     @R3, 0x20
-        ?Z      ADD     R3, R3, 1
+        ?Z      MOVE    R3++, R3
         ?Z      JMP     :-
 _io_gethex.loop
                 MOVE    R4, @R3
@@ -101,8 +101,8 @@ _io_gethex.loop
 :
                 SHL     R1, R1, 4
                 OR      R1, R1, R5
-                ADD     R2, R2, 1
-                ADD     R3, R3, 1
+                MOVE    R2++, R2
+                MOVE    R3++, R3
                 JMP     _io_gethex.loop
 
 ; _io_getc: R1 = the next byte of the console, which it waits for. A read
@@ -189,7 +189,7 @@ _io_gets.have
 _io_gets.del
                 CMP     R9, R7
         ?Z      JMP     _io_gets.next   ; nothing before the cursor
-                SUB     R9, R9, 1
+                DEC     R9, R9
                 MOVE    R1, _io_gets.rub
                 CALL    _io_puts
                 JMP     _io_gets.next

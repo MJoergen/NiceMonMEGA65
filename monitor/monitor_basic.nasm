@@ -132,7 +132,7 @@ bl_next
                 CALL    bl_choose
                 TST     @BL_FOUND
         ?Z      JMP     bl_done         ; none: the bitstream's BASIC
-                MOVE    @BL_BUSY, 1
+                ONE     @BL_BUSY
                 CALL    bl_stage
                 TST     R1
         ?Z      JMP     bl_ok
@@ -144,7 +144,7 @@ bl_next
                 MOVE    R1, R7
                 CALL    bl_reason
                 CALL    bl_zero
-                MOVE    @BL_TRIED, 1
+                ONE     @BL_TRIED
                 MOVE    @BL_LV, @BL_BV
                 MOVE    @BL_LO, @BL_BO
                 JMP     bl_next
@@ -171,7 +171,7 @@ bl_ok
                 MOVE    R4, BASIC_BASE
 :
                 MOVE    @R4++, @R3++
-                SUB[M]  R2, R2, 1
+                DEC[M]  R2, R2
         ?!Z     JMP     :-
 :
                 CMP     R4, PROGRAM
@@ -255,7 +255,7 @@ ch_key
                 CMP     R9, @BL_BO
         ?!C     JMP     ch_entry        ; not before it
 ch_take
-                MOVE    @BL_FOUND, 1
+                ONE     @BL_FOUND
                 MOVE    @BL_BV, R8
                 MOVE    @BL_BO, R9
                 MOVE    @BL_BSLOT, @BL_SLOT
@@ -269,7 +269,7 @@ ch_close
                 MOVE    R1, @BL_DIR
                 CALL    fs_close
 ch_next_slot
-                ADD     R1, @BL_SLOT, 1
+                MOVE    R1++, @BL_SLOT
                 MOVE    @BL_SLOT, R1
                 CMP     R1, 2
         ?!Z     JMP     ch_slot
@@ -328,7 +328,7 @@ bh_line
                 CMP     R6, R3
         ?!Z     JMP     bh_bad          ; out of place
                 MOVE    @BL_HDR[R7], R2
-                ADD     R7, R7, 1
+                MOVE    R7++, R7
                 CMP     R7, BAS_H_WORDS
         ?!Z     JMP     bh_line
                 CALL    bl_close
@@ -446,7 +446,7 @@ bl_whole
                 ADD     R3, R4, BASIC_BASE
 :
                 ADD     R1, R1, @R3++
-                SUB[M]  R2, R2, 1
+                DEC[M]  R2, R2
         ?!Z     JMP     :-
                 TST     R1
         ?!Z     MOVE    R1, BL_E_SUM
@@ -505,7 +505,7 @@ bl_getc
                 MOVE    @BL_N, R1
                 MOVE    @BL_P, BL_BUF
 :
-                SUB     @BL_N, @BL_N, 1
+                DEC     @BL_N, @BL_N
                 MOVE    R1, @BL_P
                 ADD     @BL_P, R1, 1
                 MOVE    R1, @R1

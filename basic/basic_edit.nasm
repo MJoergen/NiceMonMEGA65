@@ -75,7 +75,7 @@ gl_key
                 TST     R6              ; what DHCP gets, which goes over the
         ?Z      JMP     :++             ; line from its start (con_key)
 :
-                MOVE    R1, 1           ; wait
+                ONE     R1              ; wait
 :
                 CALL    key
                 TST     @V_EKEY
@@ -132,9 +132,9 @@ gl_ins
 gl_room
                 CMP     R5, R6
         ?C      ONE     @V_EMOV         ; within the text, not at its end
-                ADD     R1, R1, 1
+                MOVE    R1++, R1
                 SUB     R2, R4, R3
-                ADD     R2, R2, 1
+                MOVE    R2++, R2
                 CALL    ed_x80
                 CMP     R1, R2
         ?!C     CALL    ed_grow         ; the last row would be full
@@ -148,7 +148,7 @@ gl_room
         ?C      JMP     :+
         ?Z      JMP     :+
                 MOVE    @R2, @-1[R2]
-                SUB     R2, R2, 1
+                DEC     R2, R2
                 JMP     :-
 :
                 OR      @R1, R8, @V_ECOL
@@ -157,7 +157,7 @@ gl_room
                 MOVE    R1, R8          ; at the end, to the line as well
                 CALL    ed_line
 :
-                ADD     R1, R5, 1
+                MOVE    R1++, R5
                 CALL    ed_to
                 JMP     gl_key
 ; DEL and BS: the character left of the cursor deleted, and the text
@@ -178,7 +178,7 @@ gl_del
                 CMP     R1, R2
         ?Z      JMP     :+
                 MOVE    @-1[R1], @R1
-                ADD     R1, R1, 1
+                MOVE    R1++, R1
                 JMP     :-
 :
                 OR      @-1[R2], @V_ECOL, 0x20
@@ -194,7 +194,7 @@ gl_del
                 MOVE    R1, 0x08
                 CALL    ed_line
 :
-                SUB     R1, R5, 1
+                DEC     R1, R5
                 CALL    ed_to
                 JMP     gl_key
 ; CTRL-C: a break at INPUT, else ^C after the line's text, or at the
@@ -237,7 +237,7 @@ gl_tab
                 CMP     R1, 80
         ?C      JMP     :+
                 SUB     R1, R1, 80
-                ADD     R2, R2, 1
+                MOVE    R2++, R2
                 JMP     :-
 :
                 MOVE    @V_ESC, R1
@@ -327,12 +327,12 @@ gl_up
                 TST     R7
         ?!Z     JMP     :+              ; rows back: a row up
                 CALL    ed_ext
-                SUB     R2, R3, 1       ; the row above the line's first
+                DEC     R2, R3          ; the row above the line's first
                 TST     R2
         ?!N     JMP     gl_line
                 JMP     gl_row          ; the scrollback's newest
 :
-                SUB     R2, R2, 1
+                DEC     R2, R2
                 JMP     gl_row
 ; The cursor key down: the logical line below on the screen, but nothing
 ; at its last, or the row below in the scrollback, and from its last row
@@ -343,12 +343,12 @@ gl_down
                 TST     R7
         ?!Z     JMP     :+              ; rows back: a row down
                 CALL    ed_ext
-                ADD     R2, R4, 1       ; the row after the line's last
+                MOVE    R2++, R4        ; the row after the line's last
                 CMP     R2, ROWS
         ?C      JMP     gl_line
                 JMP     gl_key          ; the screen's last line: nothing
 :
-                ADD     R2, R2, 1
+                MOVE    R2++, R2
                 JMP     gl_row
 ; The cursor key left: a position back in the logical line, but not
 ; before its start, or before INPUT's answer (ed_floor), and a column
@@ -358,7 +358,7 @@ gl_left
                 CALL    gl_cur
                 TST     R7
         ?Z      JMP     :+
-                SUB[M]  R1, R1, 1
+                DEC[M]  R1, R1
         ?C      JMP     gl_key          ; at the row's start
                 JMP     gl_put
 :
@@ -366,7 +366,7 @@ gl_left
                 CALL    ed_floor
                 CMP     R9, R5
         ?!C     JMP     gl_key          ; at the line's start
-                SUB     R1, R5, 1
+                DEC     R1, R5
                 JMP     gl_pos
 ; The cursor key right: a position on in the logical line, up to the end
 ; of its text, but within its last row, and likewise in the scrollback's
@@ -385,19 +385,19 @@ gl_right
                 POP     R3
                 CMP     R3, R1
         ?!C     JMP     gl_key          ; at it
-                ADD     R1, R3, 1
+                MOVE    R1++, R3
                 JMP     gl_put
 :
                 CALL    ed_ext
                 SUB     R2, R4, R3
-                ADD     R2, R2, 1
+                MOVE    R2++, R2
                 CALL    ed_x80
-                SUB     R2, R2, 1       ; the line's last position,
+                DEC     R2, R2          ; the line's last position,
                 CMP     R6, R2
         ?C      MOVE    R2, R6          ; or the end of its text
                 CMP     R5, R2
         ?!C     JMP     gl_key          ; at it, or past it
-                ADD     R1, R5, 1
+                MOVE    R1++, R5
                 JMP     gl_pos
 ; HOME: the screen's top left
 gl_home
@@ -452,9 +452,9 @@ gl_line
                 CMP     R6, R1
         ?C      MOVE    R1, R6
                 SUB     R2, R4, R3
-                ADD     R2, R2, 1
+                MOVE    R2++, R2
                 CALL    ed_x80
-                SUB     R2, R2, 1       ; the line's last position
+                DEC     R2, R2          ; the line's last position
                 CMP     R2, R1
         ?C      MOVE    R1, R2
 ; gl_pos: the cursor to the position R1 of the logical line from the
@@ -465,7 +465,7 @@ gl_pos
                 CMP     R1, 80
         ?C      JMP     :+
                 SUB     R1, R1, 80
-                ADD     R2, R2, 1
+                MOVE    R2++, R2
                 JMP     :-
 :
                 PUSH    R1
@@ -557,11 +557,11 @@ gl_col
 :
                 CMP     R3, R1
         ?Z      JMP     :+
-                SUB     R3, R3, 1
+                DEC     R3, R3
                 AND     R4, @R3, 0xFF
                 CMP     R4, 0x21
         ?C      JMP     :-              ; a blank, or a control code's
-                ADD     R3, R3, 1
+                MOVE    R3++, R3
 :
                 SUB     R1, R3, R1
                 CMP     R1, 80
@@ -707,34 +707,34 @@ ed_ext
                 SHR     R4, R6, R3      ; up while a row goes on from the row above
                 AND[M]  R0, R4, 1
         ?Z      JMP     :+
-                SUB     R3, R3, 1
+                DEC     R3, R3
                 ADD     R5, R5, 80
                 JMP     :-
 :
                 MOVE    R4, R2
 :
-                ADD     R1, R4, 1       ; down while the next goes on from it
+                MOVE    R1++, R4        ; down while the next goes on from it
                 CMP     R1, ROWS
         ?Z      JMP     :+
                 SHR     R1, R6, R1
                 AND[M]  R0, R1, 1
         ?Z      JMP     :+
-                ADD     R4, R4, 1
+                MOVE    R4++, R4
                 JMP     :-
 :
                 MOVE    R1, R3
                 CALL    ed_row
                 MOVE    R6, R1          ; the line's first word
-                ADD     R1, R4, 1
+                MOVE    R1++, R4
                 CALL    ed_row          ; the word after the line
 :
                 CMP     R1, R6
         ?Z      JMP     :+
-                SUB     R1, R1, 1
+                DEC     R1, R1
                 AND     R2, @R1, 0xFF
                 CMP     R2, 0x21
         ?C      JMP     :-              ; a blank, or a control code's
-                ADD     R1, R1, 1
+                MOVE    R1++, R1
 :
                 SUB     R6, R1, R6
                 RET
@@ -773,7 +773,7 @@ gl_copy
 ; count toward EDIT_MAX. Uses R1, R2, and R5.
 ed_copy_sq
                 PUSH    R4
-                MOVE    R4, 1           ; before the line's text
+                ONE     R4              ; before the line's text
                 JMP     ec_go
 ed_copy
                 PUSH    R4
@@ -809,7 +809,7 @@ ec_text
 ec_put
                 MOVE    @R1++, R3
 ec_next
-                SUB[M]  R5, R5, 1
+                DEC[M]  R5, R5
         ?!Z     JMP     ec_char
 ec_end
                 CLR     @R1
@@ -840,7 +840,7 @@ es_char
                 CMP     R4, 1
         ?Z      MOVE    R4, 2           ; the blank after the number, kept
         ?Z      JMP     es_char
-                SUB     R1, R1, 1
+                DEC     R1, R1
                 JMP     es_char
 es_text
                 CMP     R4, 2
@@ -848,7 +848,7 @@ es_text
                 SUB     R3, R3, 0x30
                 CMP     R3, 10
         ?!C     JMP     es_end
-                MOVE    R4, 1
+                ONE     R4
                 JMP     es_char
 es_end
                 POP     R5
@@ -865,19 +865,19 @@ ed_grow
                 CMP     R4, ROWS-1
         ?!Z     JMP     :+
                 CALL    ed_scroll
-                SUB     R3, R3, 1
+                DEC     R3, R3
                 JMP     eg_link
 :
                 PUSH    R5
                 PUSH    R6
-                ADD     R1, R4, 1
+                MOVE    R1++, R4
                 CALL    ed_row
                 MOVE    R5, R1          ; the new row's first word
                 MOVE    R6, SCR_LAST
 :
                 CMP     R6, R5          ; the rows from it down by one
         ?Z      JMP     :+
-                SUB     R6, R6, 1
+                DEC     R6, R6
                 MOVE    @80[R6], @R6
                 JMP     :-
 :
@@ -885,29 +885,29 @@ ed_grow
                 MOVE    R2, 80
 :
                 MOVE    @R5++, R1       ; the new row blank
-                SUB[M]  R2, R2, 1
+                DEC[M]  R2, R2
         ?!Z     JMP     :-
                 NOT     R1, R0
                 CALL    SCR_LINKS
                 MOVE    R5, 2
                 SHL     R5, R5, R4
-                SUB     R5, R5, 1
+                DEC     R5, R5
                 AND     R6, R1, R5      ; the bits of the rows to R4,
-                ADD     R2, R4, 1
+                MOVE    R2++, R4
                 SHR     R1, R1, R2
-                ADD     R2, R2, 1
+                MOVE    R2++, R2
                 SHL     R1, R1, R2      ; and those below, a row down
                 OR      R1, R1, R6
                 CALL    SCR_LINKS
                 POP     R6
                 POP     R5
-                ADD     R4, R4, 1
+                MOVE    R4++, R4
 ; eg_link: the bit of row R4 set, which goes on from the row above. Uses
 ; R1 and R2.
 eg_link
                 NOT     R1, R0
                 CALL    SCR_LINKS
-                MOVE    R2, 1
+                ONE     R2
                 SHL     R2, R2, R4
                 OR      R1, R1, R2
                 JMP     SCR_LINKS
@@ -929,7 +929,7 @@ ed_scroll
                 CALL    MON_PUTC
                 POP     R1
                 CALL    MON_OUT
-                SUB     @V_ESR, @V_ESR, 1
+                DEC     @V_ESR, @V_ESR
                 POP     R4
                 POP     R3
                 RET
@@ -954,7 +954,7 @@ ed_to
                 CMP     R1, 80
         ?C      JMP     SCR_MOVETO
                 SUB     R1, R1, 80
-                ADD     R2, R2, 1
+                MOVE    R2++, R2
                 JMP     :-
 
 ; ed_row: R1 = the word of the screen of column 0 of row R1. Uses R2.
@@ -1002,7 +1002,7 @@ st_dellines
         ?Z      JMP     err_syntax      ; no range
                 CALL    stmt_end
                 CALL    drop_run
-                ADD     R3, R11, 1
+                MOVE    R3++, R11
                 CALL    find_line
                 MOVE    R12, R1         ; the first line after M
                 MOVE    R3, R10
@@ -1058,13 +1058,13 @@ st_renum
 :
                 CMP     R1, @V_PEND
         ?!C     JMP     :+
-                ADD     R9, R9, 1
+                MOVE    R9++, R9
                 ADD     R1, R1, @R1
                 JMP     :-
 :
                 MOVE    R1, R10         ; the last number
 :
-                SUB[M]  R9, R9, 1
+                DEC[M]  R9, R9
         ?C      JMP     :+              ; no line, or the last
         ?Z      JMP     :+
                 ADD     R1, R1, R11
@@ -1204,10 +1204,10 @@ st_find
                 CLR     R12             ; FIND
                 JMP     :+
 st_change
-                MOVE    R12, 1          ; CHANGE
+                ONE     R12             ; CHANGE
 :
                 MOVE    @V_FMODE, R12
-                ADD     R5, R8, 1       ; the text after the keyword
+                MOVE    R5++, R8        ; the text after the keyword
                 CALL    tok_skip
                 MOVE    @V_TP, R8
                 CALL    fd_blanks
@@ -1273,7 +1273,7 @@ fd_line
                 MOVE    @V_FLIT, FIND_LIT
                 MOVE    @V_SPOS, FIND_TXT
                 CALL    list_one        ; into FIND_TXT
-                SUB     @V_FEND, @V_SPOS, 1  ; at its LF
+                DEC     @V_FEND, @V_SPOS  ; at its LF
                 CLR     @V_SPOS
                 CLR     @V_FLIT
                 CALL    fd_search
@@ -1291,7 +1291,7 @@ fd_line
         ?Z      JMP     fd_chg          ; after *
                 MOVE    R1, S_FCHG
                 CALL    puts_b
-                MOVE    R1, 1
+                ONE     R1
                 CALL    key             ; waits
                 AND     R1, R1, 0xFF
                 CMP     R1, 3           ; CTRL-C
@@ -1330,7 +1330,7 @@ fc_char
 :
                 MOVE    R3, @V_FNEW     ; a match: the new text
                 ADD     R4, R4, @V_FLEN
-                SUB     R4, R4, 1
+                DEC     R4, R4
 :
                 MOVE[M] R1, @R3++
         ?Z      JMP     fc_char
@@ -1338,7 +1338,7 @@ fc_char
                 JMP     :-
 :
                 MOVE    @R5, R0
-                SUB     @V_LNUM, @V_FNUM, 1  ; the line's number
+                DEC     @V_LNUM, @V_FNUM  ; the line's number
                 MOVE    R5, V_LINE
                 CALL    enter_num
                 JMP     fd_line
@@ -1414,13 +1414,13 @@ fs_pos
                 MOVE    R4++, R4
                 JMP     fs_pos
 :
-                ADD     R7, R7, 1
+                MOVE    R7++, R7
                 OR      @R4, @R4, FIND_BEG
                 MOVE    R5, @V_FLEN
 :
                 OR      @R4, @R4, FIND_HIT
                 MOVE    R4++, R4
-                SUB[M]  R5, R5, 1
+                DEC[M]  R5, R5
         ?!Z     JMP     :-
                 JMP     fs_pos
 

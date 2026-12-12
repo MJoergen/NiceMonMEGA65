@@ -51,7 +51,7 @@ sd_read
                 MOVE    @R2++, @R4++
                 CMP     R4, SD_BUF+8
         ?!Z     JMP     :-
-                ADD     R3, R3, 1
+                MOVE    R3++, R3
                 CMP     R3, 16
         ?!Z     JMP     :--
                 RET                     ; R1 is 0
@@ -67,7 +67,7 @@ sd_write
                 MOVE    @R4++, @R2++
                 CMP     R4, SD_BUF+8
         ?!Z     JMP     :-
-                ADD     R3, R3, 1
+                MOVE    R3++, R3
                 CMP     R3, 16
         ?!Z     JMP     :--
                 MOVE    @SD_LBA, R1

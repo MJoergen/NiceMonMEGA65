@@ -329,7 +329,7 @@ kind
                 CALL    ld16
                 CMP     R1, 512
         ?!Z     JMP     kind_no
-                SUB     R1, R5, 1
+                DEC     R1, R5
                 AND[M]  R0, R1, R5
         ?!Z     JMP     kind_no         ; not a power of 2
                 CMP     R5, 1
@@ -359,7 +359,7 @@ kind
                 CMP     @io.mpu_udivq, R8
         ?C      JMP     fail16          ; fatsz > (total - fixed) / nfats
 :               ADD     R2, R2, R8
-                SUB[M]  R7, R7, 1
+                DEC[M]  R7, R7
         ?!Z     JMP     :-
                 CMP     R2, R9
         ?!C     JMP     fail16          ; total <= meta
@@ -464,7 +464,7 @@ mount_fat
                 MOVE    R3, @FATBUF+9
                 MOVE    @V_FATSZ, R3
 :               ADD     R1, R1, R3
-                SUB[M]  R2, R2, 1
+                DEC[M]  R2, R2
         ?!Z     JMP     :-
                 MOVE    @V_DATA, R1
                 MOVE    @V_ROOT, @FATBUF+11
@@ -474,7 +474,7 @@ mount_fat
                 CMP     R11, R2
         ?C      JMP     fail26          ; past the partition
                 SUB     R4, @SD_LAST, R10
-                SUB     R5, R2, 1
+                DEC     R5, R2
                 CMP     R4, R5
         ?C      JMP     fail26          ; past the card
                 ADD     R2, R2, R10
@@ -488,8 +488,8 @@ mount_fat
                 MOVE    @V_TOP, R2
                 AND     R1, @FATBUF+12, 0xFFFF  ; FSInfo, from 1 to below rsvd
                 SHR     R2, @FATBUF+3, 16
-                SUB     R2, R2, 1
-                SUB     R3, R1, 1
+                DEC     R2, R2
+                DEC     R3, R1
                 CLR     R4
                 CMP     R3, R2
         ?C      ADD     R4, R1, R10
@@ -679,7 +679,7 @@ sum
         ?C      OR      R6, R6, 0x80
                 ADD     R6, R6, R1
                 AND     R6, R6, 0xFF
-                SUB[M]  R5, R5, 1
+                DEC[M]  R5, R5
         ?!Z     JMP     :-
                 RET
 
@@ -750,13 +750,13 @@ path
                 MOVE    R5, R2
                 MOVE    @V_FOLD, @V_DIR
                 CMP     @R1, 0x2F
-        ?Z      ADD     R1, R1, 1       ; a leading /
+        ?Z      MOVE    R1++, R1        ; a leading /
 path_part
                 CALL    getpart
         ?Z      JMP     path_last
                 TST     @V_WLEN
         ?Z      JMP     fail20          ; an empty part, as in //
-                ADD     R1, R1, 1       ; over the /
+                MOVE    R1++, R1        ; over the /
                 CALL    path_dir
                 JMP     path_part
 path_last
@@ -804,7 +804,7 @@ getpart
         ?!C     JMP     fail20
                 MOVE    @R2++, R4
                 MOVE    R3++, R3
-                ADD     R1, R1, 1
+                MOVE    R1++, R1
                 JMP     :-
 :               CLR     @R2
                 MOVE    @V_WLEN, R3
@@ -868,7 +868,7 @@ n83_char
         ?Z      JMP     n83_no          ; too long
                 CALL    stb
 n83_next
-                SUB[M]  R6, R6, 1
+                DEC[M]  R6, R6
         ?!Z     JMP     n83_char
                 CMP     R2, R10
         ?Z      JMP     n83_no          ; the part is empty
@@ -980,7 +980,7 @@ entry_next
         ?!Z     SUB     R8, R8, R3
         ?!Z     SUB     R8, R8, R3
         ?!Z     SUB     R8, R8, R3      ; 13 k
-                SUB     R5, R3, 1
+                DEC     R5, R3
                 CMP     R5, 20
         ?!C     MOVE    R3, R12         ; k from 1 to 20, or one no R9 is
                 CMP     R3, R9
@@ -1013,7 +1013,7 @@ entry_next
                 CMP     R5, 13
         ?!Z     JMP     :-
 :               POP     R12
-                SUB     R9, R9, 1
+                DEC     R9, R9
                 JMP     entry_next
 entry_83
                 AND[M]  R0, R2, 0x08
@@ -1026,7 +1026,7 @@ entry_83
                 CALL    sum
                 CMP     R6, R11
         ?!Z     JMP     :+
-                SUB     R1, R8, 1
+                DEC     R1, R8
                 CMP     R1, 255
         ?!C     JMP     :+
                 CLR     @LNAME[R8]
@@ -1223,7 +1223,7 @@ open_append
                 CALL    start
                 MOVE    @F_ELBA[R12], @DIRF+F_LBA
                 SUB     @F_EOFF[R12], R10, DIRF+F_BUF
-                SUB[M]  R1, R6, 1
+                DEC[M]  R1, R6
         ?C      JMP     :+              ; an empty file: the borrow, as a size has 32 bits
                 MOVE    @R12, R1        ; its last byte
                 CALL    seekx
@@ -1339,7 +1339,7 @@ set
                 MOVE    R2, FATBUF
                 CALL    wr
                 ADD     R5, R5, @V_FATSZ
-                SUB[M]  R6, R6, 1
+                DEC[M]  R6, R6
         ?!Z     JMP     :-
                 POP     @V_FATLBA
                 RET
@@ -1362,7 +1362,7 @@ search_sec
                 MOVE    R1, R5
                 CALL    fatsec
                 OR      R2, R5, 127
-                ADD     R2, R2, 1       ; the end of the sector,
+                MOVE    R2++, R2        ; the end of the sector,
                 CMP     @V_TOP, R2
         ?C      MOVE    R2, @V_TOP      ; or of the volume,
                 SUB     R3, R2, R5
@@ -1394,7 +1394,7 @@ take
                 TST     R1
         ?!Z     CALL    set
                 POP     R1
-                ADD     R1, R1, 1
+                MOVE    R1++, R1
                 CMP     R1, @V_TOP
         ?!C     MOVE    R1, 2
                 MOVE    @V_HINT, R1
@@ -1435,7 +1435,7 @@ longok
 :               MOVE    R1, @R5++
                 CALL    isbad
         ?C      JMP     fail20
-                SUB[M]  R6, R6, 1
+                DEC[M]  R6, R6
         ?!Z     JMP     :-
                 CMP     R1, 0x20
         ?!Z     CMP     R1, 0x2E
@@ -1549,7 +1549,7 @@ nn_tail
 :               POP     R1
                 ADD     R1, R1, 0x30
                 CALL    stb
-                SUB[M]  R9, R9, 1
+                DEC[M]  R9, R9
         ?!Z     JMP     :-
 :               CMP     R2, 4*V_N+8
         ?Z      JMP     :+
@@ -1582,7 +1582,7 @@ zero
                 MOVE    R2, 128
 zeron
                 CLR     @R1++
-                SUB[M]  R2, R2, 1
+                DEC[M]  R2, R2
         ?!Z     JMP     zeron
                 RET
 
@@ -1621,7 +1621,7 @@ make_zero
                 MOVE    R2, SEC
                 CALL    wr
                 MOVE    R9++, R9
-                SUB[M]  R10, R10, 1
+                DEC[M]  R10, R10
         ?!Z     JMP     make_zero
                 MOVE    R1, @F_CLUS[R12]
                 MOVE    R2, R11
@@ -1945,7 +1945,7 @@ put_copy
                 PUSH    R6
 :               MOVE    R1, @R9++
                 CALL    stb
-                SUB[M]  R6, R6, 1
+                DEC[M]  R6, R6
         ?!Z     JMP     :-
                 POP     R6
                 ADD     R5, R5, R6
@@ -2044,7 +2044,7 @@ comp_b
         ?!Z     JMP     :+
                 CMP     R4, R7
         ?C      ONE     R6              ; a word before the blank
-                ADD     R4, R7, 1
+                MOVE    R4++, R7
 :               MOVE    R7++, R7
                 JMP     :--
 :               ADD     R4, R4, R5      ; p
@@ -2085,7 +2085,7 @@ comp_b
 :               TST     R3
         ?Z      JMP     :+
                 MOVE    @R2++, @R1++
-                SUB     R3, R3, 1
+                DEC     R3, R3
                 JMP     :-
 :               CLR     @V_T+5
                 CLR     @V_T+6
@@ -2106,7 +2106,7 @@ comp_entry
         ?Z      JMP     :+
                 CALL    ucmp
         ?!Z     JMP     comp_entry
-                SUB     R6, R6, 1
+                DEC     R6, R6
                 JMP     :-
 :               SHR     R1, @2[R10], 24
                 AND     R7, R1, 0x10    ; a directory
@@ -2128,7 +2128,7 @@ comp_entry
 :               TST     R3
         ?Z      JMP     :+
                 MOVE    @R2++, @R1++
-                SUB     R3, R3, 1
+                DEC     R3, R3
                 JMP     :-
 :               MOVE    R1, LNAME
 :               MOVE[M] @R2++, @R1++
@@ -2179,7 +2179,7 @@ comp_end
         ?Z      JMP     :+
                 CMP     @R3++, @R4++
         ?!Z     MOVE    R7, @V_T+2
-                SUB     R6, R6, 1
+                DEC     R6, R6
                 JMP     :-
 :               ADD     R1, @V_T, R5
                 ADD     R1, R1, @V_T+6
@@ -2188,7 +2188,7 @@ comp_end
         ?!Z     JMP     :+
                 ADD     R1, R1, 2       ; the quote and the blank,
                 TST     @V_T+9
-        ?!Z     SUB     R1, R1, 1       ; or a directory's /
+        ?!Z     DEC     R1, R1          ; or a directory's /
 :               CMP     @V_T+1, R1
         ?C      JMP     comp_cur        ; no room
                 MOVE    R6, R7

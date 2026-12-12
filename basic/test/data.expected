@@ -527,7 +527,7 @@ NEW
 READY.
 DOPEN#1, "LF.TXT": DIR 1
 Directory of NICE in slot 1
-HELLO.BIN                      14490
+HELLO.BIN                      14382
 Files: 1, directories: 0
 READY.
 ? EOF(1)
@@ -559,7 +559,7 @@ Screen:
 |READY.
 |DOPEN#1, "LF.TXT": DIR 1
 |Directory of NICE in slot 1
-|HELLO.BIN                      14490
+|HELLO.BIN                      14382
 |Files: 1, directories: 0
 |READY.
 |? EOF(1)

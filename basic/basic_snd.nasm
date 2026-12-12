@@ -170,7 +170,7 @@ st_vol
                 CALL    snd_voice
                 CALL    snd_tl
 :
-                ADD     R7, R7, 1
+                MOVE    R7++, R7
                 CMP     R7, SND_CHANNELS
         ?!Z     JMP     :--
                 RET
@@ -292,17 +292,17 @@ snd_key
                 CMP     R11, 768
         ?C      JMP     :+
                 SUB     R11, R11, 768
-                ADD     R2, R2, 1
+                MOVE    R2++, R2
                 JMP     :-
 :
                 SHR     R3, R11, 6      ; the semitone, 0 for C# to 11 for C,
                 MOVE    R4, R3          ; whose note is R3 + R3 / 3
                 CMP     R3, 3
-        ?!C     ADD     R4, R4, 1
+        ?!C     MOVE    R4++, R4
                 CMP     R3, 6
-        ?!C     ADD     R4, R4, 1
+        ?!C     MOVE    R4++, R4
                 CMP     R3, 9
-        ?!C     ADD     R4, R4, 1
+        ?!C     MOVE    R4++, R4
                 SHL     R2, R2, 4       ; KC
                 OR      R2, R2, R4
                 ADD     R1, R7, 0x28
@@ -362,7 +362,7 @@ play_stop
 :
                 CALL    snd_off
                 MOVE    @V_PHEAD[R3], @V_PTAIL[R3]  ; an empty queue
-                ADD     R3, R3, 1
+                MOVE    R3++, R3
                 CMP     R3, SND_CHANNELS
         ?!Z     JMP     :-
                 RET
@@ -421,7 +421,7 @@ snd_tch
                 CALL    snd_next
                 POP     R3
 :
-                ADD     R3, R3, 1
+                MOVE    R3++, R3
                 CMP     R3, SND_CHANNELS
         ?!Z     JMP     snd_tch
                 CALL    snd_sync
@@ -437,7 +437,7 @@ snd_tch
                 CMP     R2, R4
         ?C      MOVE    R4, R2
 :
-                ADD     R3, R3, 1
+                MOVE    R3++, R3
                 SHL     R6, R6, 1
                 CMP     R3, SND_CHANNELS
         ?!Z     JMP     :--
@@ -470,7 +470,7 @@ snd_nx
                 SHL     R5, R3, 7       ; the event,
                 ADD     R5, R5, R4
                 MOVE    R5, @V_PQ[R5]
-                ADD     R4, R4, 1
+                MOVE    R4++, R4
                 AND     @V_PHEAD[R3], R4, PQ_SIZE-1
                 SHR     R1, R5, 16      ; its kind,
                 SHR     R2, R5, 8
@@ -490,7 +490,7 @@ snd_nx
                 MOVE    R10, R3
                 TST     R1
         ?!Z     JMP     :+
-                SUB     R11, R2, 1      ; a note, in 64ths of a semitone from C#0
+                DEC     R11, R2         ; a note, in 64ths of a semitone from C#0
                 SHL     R11, R11, 6
                 PUSH    R12
                 CALL    snd_key
@@ -552,7 +552,7 @@ snd_sync
                 CALL    snd_next
                 POP     R3
 :
-                ADD     R3, R3, 1
+                MOVE    R3++, R3
                 CMP     R3, SND_CHANNELS
         ?!Z     JMP     :--
                 POP     R1
@@ -627,7 +627,7 @@ snd_drop
                 NOT     R1, R1
                 AND     @V_SLOAD, @V_SLOAD, R1
 :
-                ADD     R3, R3, 1
+                MOVE    R3++, R3
                 CMP     R3, SND_CHANNELS
         ?!Z     JMP     :--
                 RET
@@ -693,7 +693,7 @@ st_env
                 OR      @12[R7], R1, R4
                 MOVE    @20[R7], R5
 :
-                ADD     R7, R7, 1
+                MOVE    R7++, R7
                 SHR[M]  R2, R2, 1
         ?!Z     JMP     :--
                 JMP     snd_drop
@@ -724,7 +724,7 @@ st_instr
         ?Z      JMP     err_array
                 MOVE    R12, 2          ; a double's words,
                 AND[M]  R0, @2[R1], WHOLE
-        ?!Z     MOVE    R12, 1          ; or a whole number's
+        ?!Z     ONE     R12             ; or a whole number's
                 ADD     R11, @R1, @V_VEND  ; the data: the sizes,
                 CALL    stmt_end
                 TST     @1[R11]
@@ -752,10 +752,10 @@ st_instr
                 AND     R2, R2, 0xFF
                 ADD     R2, R2, R5
                 OR      @R2, @R2, R1    ; in its register
-                ADD     R6, R6, 1
+                MOVE    R6++, R6
                 CMP     R6, SND_FIELDS+11
         ?!Z     JMP     :-
-                ADD     R7, R7, 1
+                MOVE    R7++, R7
                 CMP     R7, 4
         ?!Z     JMP     :--
                 CALL    snd_elem        ; CON
@@ -832,7 +832,7 @@ snd_load
                 SHL     R2, R3, 8
                 OR      @OPM_WRITE, R2, @R4++
                 ADD     R3, R3, 8
-                SUB[M]  R5, R5, 1
+                DEC[M]  R5, R5
         ?!Z     JMP     :-
 ; snd_tl: the TLs of the carriers of the voice R6 in the channel R7, with
 ; VOL and the channel's volume, PLAY's U: (15 - VOL) * 4 and (15 - U) * 4
@@ -907,7 +907,7 @@ st_play
                 CLR     R1
 :
                 MOVE    @V_PLOOP[R1], @V_PTAIL[R1]  ; where each voice's L goes back to
-                ADD     R1, R1, 1
+                MOVE    R1++, R1
                 CMP     R1, SND_CHANNELS
         ?!Z     JMP     :-
                 CLR     R1
@@ -923,9 +923,9 @@ st_play
                 CLR     @V_PACC
                 CLR     @V_PDOT
                 CALL    play_str
-                SUB     @V_SSP, @V_SSP, 1
+                DEC     @V_SSP, @V_SSP
                 POP     R1
-                ADD     R1, R1, 1
+                MOVE    R1++, R1
                 CMP     @R8, T_COMMA
         ?!Z     JMP     stmt_end
                 MOVE    R8++, R8
@@ -992,14 +992,14 @@ play_str
                 JMP     play_str
 play_sym
                 CMP     R1, 0x23        ; #, a sharp
-        ?Z      MOVE    @V_PACC, 1
+        ?Z      ONE     @V_PACC
         ?Z      JMP     play_str
                 CMP     R1, 0x24        ; $, a flat
         ?Z      MOVE    @V_PACC, -1
         ?Z      JMP     play_str
                 CMP     R1, 0x2E        ; ., a dotted note
         ?!Z     JMP     err_syntax
-                MOVE    @V_PDOT, 1
+                ONE     @V_PDOT
                 JMP     play_str
 play_len
                 MOVE    @V_PLEN[R3], R2
@@ -1012,7 +1012,7 @@ play_note
                 SUB     R5, R1, 0x41
                 ADD     R2, R2, @PLAY_NOTES[R5]
                 ADD     R2, R2, @V_PACC
-                SUB     R4, R2, 1
+                DEC     R4, R2
                 CMP     R4, 96
         ?!C     JMP     err_quant
                 SHL     R1, R2, 8
@@ -1040,7 +1040,7 @@ play_loop
                 AND     @V_PNOTE, @V_PNOTE, R2
                 MOVE[M] R1, @V_PLOOP[R3]  ; the loop's start, which the queue must
         ?N      JMP     err_quant       ; still hold, and after the L too
-                ADD     R2, @V_PTAIL[R3], 1
+                MOVE    R2++, @V_PTAIL[R3]
                 AND     R2, R2, PQ_SIZE-1
                 CMP     R2, R1
         ?Z      JMP     err_quant
@@ -1053,7 +1053,7 @@ play_loop
 play_v
                 MOVE    R1, SND_CHANNELS+1
                 CALL    play_num
-                SUB[M]  R1, R1, 1
+                DEC[M]  R1, R1
         ?N      JMP     err_quant       ; V0
                 MOVE    @V_PCH, R1
                 CLR     @V_PACC
@@ -1096,7 +1096,7 @@ play_num
                 ADD     R2, R2, R3
                 CMP     R2, 1000
         ?!C     JMP     err_quant
-                ADD     R4, R4, 1
+                MOVE    R4++, R4
                 JMP     :-
 :
                 POP     R1
@@ -1118,7 +1118,7 @@ play_push
 :
                 MOVE    R3, @V_PCH
                 MOVE    R4, @V_PTAIL[R3]
-                ADD     R5, R4, 1
+                MOVE    R5++, R4
                 AND     R5, R5, PQ_SIZE-1
                 CMP     R5, @V_PHEAD[R3]
         ?!Z     JMP     :+
@@ -1223,7 +1223,7 @@ smp_close
 ; the error Bad WAV file. R7 is a chunk's id, R9 the format plus 1 once
 ; fmt was read, and R10 a chunk's size.
 smp_wav
-                MOVE    R12, 1
+                ONE     R12
                 CALL    k_string        ; R1 the name, and a 0 after it
                 PUSH    R1
                 MOVE    R1, -1          ; no slot
@@ -1301,7 +1301,7 @@ wav_fmt
         ?!Z     JMP     wav_bad
                 MOVE    R3, V_WBUF+2    ; 1 or 2 channels,
                 CALL    wav_le16
-                SUB     R9, R1, 1
+                DEC     R9, R1
                 CMP     R9, 2
         ?!C     JMP     wav_bad
                 MOVE    R3, V_WBUF+4    ; the rate,
@@ -1320,14 +1320,14 @@ wav_fmt
         ?!Z     JMP     wav_bad
 :
                 MOVE    @V_WFMT, R9
-                ADD     R9, R9, 1
+                MOVE    R9++, R9
                 AND     R10, R10, 1     ; its pad byte
                 JMP     :--
 wav_data
                 TST     R9
         ?Z      JMP     wav_bad         ; no fmt before it
                 MOVE    R1, @V_WFMT     ; its samples
-                ADD     R1, R1, 1
+                MOVE    R1++, R1
                 SHR     R1, R1, 1       ; 4 bytes of 16-bit stereo, 2 of 16-bit or stereo, 1 else
                 SHR     R10, R10, R1
                 MOVE    @V_SLEFT, R10
@@ -1373,10 +1373,10 @@ wav_le16
                 ADD     R3, R3, R4
                 CLR     R1
 :
-                SUB     R3, R3, 1
+                DEC     R3, R3
                 SHL     R1, R1, 8
                 OR      R1, R1, @R3
-                SUB[M]  R4, R4, 1
+                DEC[M]  R4, R4
         ?!Z     JMP     :-
                 RET
 
@@ -1402,8 +1402,8 @@ snd_feed
                 TST     R2
         ?Z      JMP     smp_save
                 MOVE    @PCM_DATA, @R3++
-                SUB     R4, R4, 1
-                SUB     R2, R2, 1
+                DEC     R4, R4
+                DEC     R2, R2
                 JMP     :-
 smp_16
                 TST     R4              ; 1, two of 16 bits
@@ -1418,7 +1418,7 @@ smp_16
                 SHR     R6, R1, 16      ; and the second
                 SHL     R1, R6, 16
                 OR      @PCM_DATA, R1, R6
-                SUB     R4, R4, 1
+                DEC     R4, R4
                 SUB     R2, R2, 2
                 JMP     smp_16
 smp_8
@@ -1431,7 +1431,7 @@ smp_8
                 CALL    smp_byte
                 CALL    smp_byte
                 CALL    smp_byte
-                SUB     R4, R4, 1
+                DEC     R4, R4
                 SUB     R2, R2, 4
                 JMP     smp_8
 ; smp_byte: the sample of bits 7..0 of R1, unsigned, so that 128 is 0,
@@ -1462,7 +1462,7 @@ wav_feed
                 PUSH    R9
                 PUSH    R10
                 MOVE    R7, @V_WFMT
-                ADD     R10, R7, 1
+                MOVE    R10++, R7
                 SHR     R10, R10, 1
 wf_chunk
                 MOVE[M] R9, @V_SLEFT
@@ -1495,7 +1495,7 @@ wf_chunk
 :
                 MOVE    R1, @R3++       ; 8-bit mono
                 CALL    smp_byte
-                SUB[M]  R9, R9, 1
+                DEC[M]  R9, R9
         ?!Z     JMP     :-
                 JMP     wf_chunk
 wf_8s
@@ -1506,7 +1506,7 @@ wf_8s
                 XOR     R6, R6, 0x80
                 SHL     R6, R6, 8
                 OR      @PCM_DATA, R5, R6
-                SUB[M]  R9, R9, 1
+                DEC[M]  R9, R9
         ?!Z     JMP     wf_8s
                 JMP     wf_chunk
 wf_16m
@@ -1516,7 +1516,7 @@ wf_16m
                 ADD     R3, R3, 2
                 SHL     R6, R5, 16
                 OR      @PCM_DATA, R5, R6
-                SUB[M]  R9, R9, 1
+                DEC[M]  R9, R9
         ?!Z     JMP     wf_16m
                 JMP     wf_chunk
 wf_16s
@@ -1529,7 +1529,7 @@ wf_16s
                 OR      R5, R5, @2[R3]
                 ADD     R3, R3, 4
                 MOVE    @PCM_DATA, R5
-                SUB[M]  R9, R9, 1
+                DEC[M]  R9, R9
         ?!Z     JMP     wf_16s
                 JMP     wf_chunk
 wf_end
@@ -1589,7 +1589,7 @@ f_rplay
                 PUSH    R1
                 CALL    rpar
                 POP     R3
-                SUB     R3, R3, 1
+                DEC     R3, R3
                 CMP     R3, SND_CHANNELS
         ?!C     JMP     err_quant
                 SHR     R1, @V_PON, R3
@@ -1606,8 +1606,8 @@ f_rplay
                 ADD     R1, R5, R4
                 SHR     R1, @R1, 16
                 CMP     R1, 2           ; a note, 0, or a rest, 1
-        ?C      ADD     R2, R2, 1
-                ADD     R4, R4, 1
+        ?C      MOVE    R2++, R2
+                MOVE    R4++, R4
                 AND     R4, R4, PQ_SIZE-1
                 JMP     :-
 :
@@ -1800,7 +1800,7 @@ snd_forget
                 MOVE    @V_PLEN[R2], 8  ; quarter notes,
                 MOVE    @V_SVOL[R2], 15  ; the full volume,
                 MOVE    @V_SVOICE[R2], SND_PIANO  ; and instrument 0, as BASIC 7's T0
-                ADD     R2, R2, 1
+                MOVE    R2++, R2
                 CMP     R2, SND_CHANNELS
         ?!Z     JMP     :-
                 RET

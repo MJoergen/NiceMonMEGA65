@@ -753,7 +753,7 @@ tok_digit
                 OR[M]   R0, R3, R12
         ?!Z     JMP     :+
                 TST     R6              ; a leading 0
-        ?!Z     SUB     R4, R4, 1
+        ?!Z     DEC     R4, R4
                 JMP     tok_digit
 :
                 CMP     R3, 16
@@ -765,7 +765,7 @@ tok_digit
                 OR      R2, R2, R12
                 MOVE    R3++, R3
                 TST     R6
-        ?!Z     SUB     R4, R4, 1
+        ?!Z     DEC     R4, R4
                 JMP     tok_digit
 :
                 TST     R7              ; a digit after the 16th
@@ -833,7 +833,7 @@ tok_digits
         ?!Z     MOVE    R4++, R4
 :
                 ADD     R4, R4, R3      ; the exponent of the first digit
-                SUB     R4, R4, 1
+                DEC     R4, R4
                 TST     R3
         ?Z      CLR     R4
 :
@@ -948,11 +948,11 @@ bcd_inc
         ?Z      JMP     :+
                 CMP     R6, 9
         ?Z      AND     R2, R2, 0xFFFFFFF0
-        ?!Z     ADD     R2, R2, 1
+        ?!Z     MOVE    R2++, R2
         ?!Z     CLR     R12
 :
                 ROR     R2, R2, 4
-                SUB[M]  R11, R11, 1
+                DEC[M]  R11, R11
         ?!Z     JMP     :--
                 RET
 
@@ -1001,7 +1001,7 @@ expr_op
         ?C      JMP     :+              ; it binds less
                 MOVE    R8++, R8
                 PUSH    R1
-                ADD     R9, R3, 1
+                MOVE    R9++, R3
                 CALL    expr
                 POP     R1
                 AND[M]  R0, R1, P_DIVIDES
@@ -1125,7 +1125,7 @@ p_fn
                 CMP     R1, T_FRE
         ?Z      JMP     p_fre
                 CMP     R1, T_FRAC
-        ?Z      MOVE    @FPU_X_W, 1     ; FRAC(X), FMOD of X and 1
+        ?Z      ONE     @FPU_X_W        ; FRAC(X), FMOD of X and 1
                 AND[M]  R1, R1, 0xFFFF
         ?!Z     MOVE    @FPU_CMD, R1
         ?!Z     RET
@@ -1205,7 +1205,7 @@ rnd
         ?!Z     JMP     :+
                 MOVE    R2, @V_RND      ; the next step alone
                 MOVE    R3, @V_RND+1
-                MOVE    R4, 1
+                ONE     R4
                 JMP     :++
 :
                 XOR     R2, R2, RND_SEED_LO
@@ -1229,7 +1229,7 @@ rnd
                 XOR     R3, R3, R1
                 SHL     R1, R2, 17
                 XOR     R2, R2, R1
-                SUB[M]  R4, R4, 1
+                DEC[M]  R4, R4
         ?!Z     JMP     :-
                 MOVE    @V_RND, R2
                 MOVE    @V_RND+1, R3
@@ -1434,11 +1434,11 @@ pr_next
                 JMP     st_print
 pr_str
                 CALL    s_top
-                SUB     @V_SSP, @V_SSP, 1
+                DEC     @V_SSP, @V_SSP
                 MOVE    R5, R1
                 MOVE    R6, R2
 :
-                SUB[M]  R6, R6, 1
+                DEC[M]  R6, R6
         ?N      JMP     st_print
                 MOVE    R1, @R5++
                 CALL    putc
@@ -1461,7 +1461,7 @@ pr_tab
         ?Z      JMP     st_print
                 MOVE    R1, 0x20
                 CALL    MON_PUTC
-                SUB     R7, R7, 1
+                DEC     R7, R7
                 JMP     :-
 
 ; put_num: X, taken off the FPU's stack, as %.15G writes it: DIGITS 15
@@ -1497,7 +1497,7 @@ put_bcd
                 SHL     R3, R2, 28
                 OR      R1, R1, R3
                 SHR     R2, R2, 4
-                SUB     R11, R11, 1
+                DEC     R11, R11
                 JMP     :-
 :
                 ADD     R1, R7, 4
@@ -1505,7 +1505,7 @@ put_bcd
         ?!C     JMP     pn_exp
                 TST     R7
         ?N      JMP     pn_small
-                ADD     R12, R7, 1      ; the digits before the point
+                MOVE    R12++, R7       ; the digits before the point
                 SUB     R11, R11, R12
                 CALL    put_digits
                 TST     R11
@@ -1523,7 +1523,7 @@ pn_small
         ?Z      JMP     :+
                 MOVE    R1, 0x30
                 CALL    putc
-                SUB     R12, R12, 1
+                DEC     R12, R12
                 JMP     :-
 :
                 MOVE    R12, R11
@@ -1531,7 +1531,7 @@ pn_small
 pn_exp
                 ONE     R12
                 CALL    put_digits
-                SUB[M]  R11, R11, 1
+                DEC[M]  R11, R11
         ?!Z     CALL    pn_frac
                 MOVE    R1, 0x45        ; E
                 CALL    putc
@@ -1561,7 +1561,7 @@ put_digits
                 SHL     R10, R10, 4
                 ADD     R1, R1, 0x30
                 CALL    putc
-                SUB     R12, R12, 1
+                DEC     R12, R12
                 JMP     :-
 
 ; put_fix: X, taken off the FPU's stack, rounded to R2 decimals, 0 to
@@ -1587,10 +1587,10 @@ put_fix
                 MOVE    @FPU_CMD, FPU_DUP
                 MOVE    @FPU_CMD, FPU_DIGITS15
                 ADD     R5, R11, @FPU_X_W
-                ADD     R5, R5, 1       ; n
+                MOVE    R5++, R5        ; n
                 MOVE    @FPU_CMD, FPU_DROP
                 MOVE    @FPU_CMD, FPU_DROP
-                SUB[M]  R0, R5, 1
+                DEC[M]  R0, R5
         ?N      JMP     pf_small
                 CMP     R5, 16
         ?!C     JMP     put_num
@@ -1629,9 +1629,9 @@ pf_drop
 :
                 TST     R7
         ?N      ADD     R11, R11, R7
-        ?N      ADD     R11, R11, 1     ; the digits after the zeros
+        ?N      MOVE    R11++, R11      ; the digits after the zeros
         ?N      JMP     pn_small
-                ADD     R12, R7, 1
+                MOVE    R12++, R7
                 CALL    put_digits
                 TST     R11
         ?!Z     JMP     pn_frac
@@ -1755,7 +1755,7 @@ err
         ?!Z     JMP     main
                 MOVE[M] R1, @V_KW
         ?Z      JMP     main
-                SUB     R1, R1, 1
+                DEC     R1, R1
                 CALL    kw_addr         ; the statement's keyword
                 MOVE    R7, R3
                 MOVE    R8, HELP

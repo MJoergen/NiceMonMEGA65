@@ -97,9 +97,9 @@ dump_row
                 CALL    MON_PUTC
                 MOVE    R1, @R7++
                 CALL    _io_puthex
-                SUB[M]  R8, R8, 1
+                DEC[M]  R8, R8
         ?Z      JMP     :+
-                SUB[M]  R9, R9, 1
+                DEC[M]  R9, R9
         ?!Z     JMP     :-
                 CALL    _io_crlf
                 JMP     dump_row
@@ -121,7 +121,7 @@ st_ip
         ?Z      JMP     ip_show         ; no address
 :
                 CMP     @R1, 0x20
-        ?Z      ADD     R1, R1, 1
+        ?Z      MOVE    R1++, R1
         ?Z      JMP     :-
                 CALL    get_ip
                 TST     R2
@@ -192,7 +192,7 @@ st_mac
                 MOVE    R9, 6
 :
                 CMP     @R2, 0x20
-        ?Z      ADD     R2, R2, 1
+        ?Z      MOVE    R2++, R2
         ?Z      JMP     :-
                 MOVE    R10, R2
 mac_byte
@@ -201,7 +201,7 @@ mac_byte
                 MOVE    R1, R10
                 CALL    _io_gethex
                 MOVE    R10, R3
-                SUB     R2, R2, 1
+                DEC     R2, R2
                 CMP     R2, 2
         ?!C     JMP     mac_bad         ; no digit, or more than two
                 SHR     R4, R8, 24      ; R7:R8 shifted by a byte, and R1 in
@@ -209,15 +209,15 @@ mac_byte
                 OR      R7, R7, R4
                 SHL     R8, R8, 8
                 OR      R8, R8, R1
-                SUB[M]  R9, R9, 1
+                DEC[M]  R9, R9
         ?Z      JMP     :+
                 CMP     @R10, 0x3A      ; :
         ?!Z     JMP     mac_bad
-                ADD     R10, R10, 1
+                MOVE    R10++, R10
                 JMP     mac_byte
 :
                 CMP     @R10, 0x20      ; blanks, then the end of the line
-        ?Z      ADD     R10, R10, 1
+        ?Z      MOVE    R10++, R10
         ?Z      JMP     :-
                 TST     @R10
         ?!Z     JMP     mac_bad
@@ -240,7 +240,7 @@ mac_show
                 CALL    mac_digit
                 SHR     R1, R7, 24
                 CALL    mac_digit
-                SUB[M]  R9, R9, 1
+                DEC[M]  R9, R9
         ?Z      JMP     :+
                 SHR     R4, R8, 24
                 SHL     R7, R7, 8
@@ -340,7 +340,7 @@ load_key
 load_del
                 CMP     R6, V_LINE
         ?Z      JMP     load_key        ; nothing before the cursor
-                SUB     R6, R6, 1
+                DEC     R6, R6
                 CMP     R6, V_LINE+LINE_MAX
         ?Z      JMP     load_key        ; the 0x7F, which is not shown
                 MOVE    R1, _io_gets.rub
@@ -386,7 +386,7 @@ bin_init
                 MOVE    R2, 7
 :
                 CLR     @R1++
-                SUB[M]  R2, R2, 1
+                DEC[M]  R2, R2
         ?!Z     JMP     :-
                 MOVE    R1, V_LINE
                 MOVE    R2, V_LINE+LINE_MAX
@@ -451,7 +451,7 @@ bc_digit
                 MOVE    R2++, R2
                 JMP     bc_digit
 bc_blank
-                ADD     R2, R2, 1
+                MOVE    R2++, R2
                 CMP     R2, R6
         ?Z      RET                     ; and after the blank after its number
 bc_keep
@@ -500,7 +500,7 @@ list_row
 :
                 CMP     R2, R1
         ?Z      JMP     puts_crlf       ; empty, or digits alone
-                SUB     R2, R2, 1
+                DEC     R2, R2
                 SUB     R3, @R2, 0x30
                 CMP     R3, 10
         ?C      JMP     :-              ; a digit
@@ -510,7 +510,7 @@ list_row
                 CMP     R2, R1
         ?Z      JMP     puts_crlf       ; no name
                 CMP     @-1[R2], 0x20
-        ?Z      SUB     R2, R2, 1
+        ?Z      DEC     R2, R2
         ?Z      JMP     :-
                 PUSH    @R2             ; the name's end, a 0 for now
                 PUSH    R2
@@ -598,7 +598,7 @@ load_summary
                 CALL    _io_putdec
                 MOVE    R1, S_LFORM
                 CALL    puts_b
-                SUB     R1, @V_LSTATS+6, 1
+                DEC     R1, @V_LSTATS+6
                 CALL    _io_puthex
                 JMP     _io_crlf        ; which returns to the caller
 
@@ -654,7 +654,7 @@ st_dir
                 TST     R7
         ?Z      JMP     :++
                 CMP     @R7, 0x2F
-        ?Z      ADD     R7, R7, 1       ; without a leading /
+        ?Z      MOVE    R7++, R7        ; without a leading /
                 TST     @R7
         ?Z      JMP     :++
                 MOVE    R1, 0x2F
@@ -736,14 +736,14 @@ decimal
                 MOVE    R6, 12
                 MOVE    @io.mpu_b, 10
 :               MOVE    @io.mpu_a, R1
-                SUB     R6, R6, 1
+                DEC     R6, R6
                 MOVE[M] R1, @io.mpu_udivq
         ?!Z     JMP     :-
 :               TST     R6
         ?Z      JMP     :+
                 MOVE    R1, 0x20
                 CALL    MON_PUTC
-                SUB     R6, R6, 1
+                DEC     R6, R6
                 JMP     :-
 :               MOVE    R1, R5
                 JMP     _io_putdec
@@ -783,7 +783,7 @@ load_read
 load_byte
                 MOVE    R1, @R10++
                 CALL    bin_char
-                SUB[M]  R9, R9, 1
+                DEC[M]  R9, R9
         ?!Z     JMP     load_byte
                 JMP     load_read
 :
@@ -826,7 +826,7 @@ st_save
                 MOVE    R1, S_LTO
                 CALL    puts_b
                 ADD     R1, R9, R10
-                SUB     R1, R1, 1
+                DEC     R1, R1
                 CALL    _io_puthex
 :
                 JMP     _io_crlf        ; which returns to the caller
@@ -850,7 +850,7 @@ save_lines
                 MOVE    @R2++, 0x0A
                 MOVE    @V_SPOS, R2
                 MOVE    R12++, R12
-                SUB     R7, R7, 1
+                DEC     R7, R7
                 CMP     R2, V_FBUF+FBUF_BYTES-17
         ?!C     CALL    flush           ; no room for 18 bytes more
                 TST     @V_SERR
@@ -949,7 +949,7 @@ text_lines
 out_file
                 TST     R2
         ?!Z     JMP     :+
-                MOVE    R2, 1           ; to write
+                ONE     R2              ; to write
                 CALL    FS_OPEN
                 TST     R1
         ?N      JMP     io_fail
@@ -965,7 +965,7 @@ out_file
                 CLR     @V_SPOS
                 TST     @V_OPEN
         ?N      JMP     tput_close      ; which returns to the caller
-                SUB     R1, @V_OPEN, 1
+                DEC     R1, @V_OPEN
                 CLR     @V_OPEN
                 CALL    FS_CLOSE
                 MOVE[M] R2, @V_SERR
@@ -989,7 +989,7 @@ flush
                 PUSH    R5
                 PUSH    R6
                 PUSH    R3
-                SUB     R1, @V_OPEN, 1
+                DEC     R1, @V_OPEN
                 MOVE    R2, V_FBUF
                 CALL    FS_WRITE
                 POP     R3
@@ -1020,7 +1020,7 @@ putc
         ?C      RET
                 TST     @V_FLIT
         ?Z      JMP     flush
-                SUB     @V_SPOS, R2, 1  ; FIND's line, cut
+                DEC     @V_SPOS, R2     ; FIND's line, cut
                 RET
 :
                 TST     @V_FPOS
@@ -1036,13 +1036,13 @@ putdec
 :
                 MOVE    @io.mpu_a, R1
                 PUSH    @io.mpu_udivr
-                ADD     R7, R7, 1
+                MOVE    R7++, R7
                 MOVE[M] R1, @io.mpu_udivq
         ?!Z     JMP     :-
 :
                 ADD     R1, @R13++, 0x30
                 CALL    putc
-                SUB[M]  R7, R7, 1
+                DEC[M]  R7, R7
         ?!Z     JMP     :-
                 POP     R7
                 RET
@@ -1068,7 +1068,7 @@ files_end
         ?Z      JMP     h_close         ; which returns to the caller
                 TST     R1
         ?N      JMP     udp_end         ; which returns to the caller, basic_net.nasm
-                SUB     R1, R1, 1
+                DEC     R1, R1
                 JMP     FS_CLOSE        ; which returns to the caller
 
 ; hex8: R1 in 8 hex digits in lower case at R2, one a word, which moves
@@ -1081,7 +1081,7 @@ hex8
                 CMP     R3, 0x3A
         ?!C     ADD     R3, R3, 0x27
                 MOVE    @R2++, R3
-                SUB[M]  R4, R4, 1
+                DEC[M]  R4, R4
         ?!Z     JMP     :-
                 RET
 
@@ -1113,7 +1113,7 @@ load_row
                 MOVE    R2, 80
 :
                 MOVE    @R1++, R3
-                SUB[M]  R2, R2, 1
+                DEC[M]  R2, R2
         ?!Z     JMP     :-
                 CLR     R1
                 MOVE    R2, R7

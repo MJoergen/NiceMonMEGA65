@@ -278,7 +278,7 @@ run
         ?Z      JMP     run_eol
                 CMP     R1, T_ELSE
         ?Z      JMP     run_else
-                SUB[M]  @V_POLL, @V_POLL, 1
+                DEC[M]  @V_POLL, @V_POLL
         ?Z      CALL    poll            ; the break key, and the debugger's hook
                 TST     @V_SON
         ?!Z     CALL    snd_tick        ; the end of a note (basic_snd.nasm)
@@ -358,7 +358,7 @@ run_else
 run_eol
                 MOVE[M] R1, @V_CUR
         ?Z      JMP     main            ; direct mode
-                ADD     R1, R8, 1       ; the next line
+                MOVE    R1++, R8        ; the next line
                 CMP     R1, @V_PEND
         ?!C     JMP     run_end         ; the program's end
                 MOVE    @V_CUR, R1
@@ -407,7 +407,7 @@ kw_addr
                 MOVE    R4, @R3++
                 CALL    kw_ends
         ?!C     JMP     :-
-                SUB     R1, R1, 1
+                DEC     R1, R1
                 JMP     :--
 
 ; kw_ends: C when R4, the byte of a keyword before R3, ends it: a byte
@@ -417,7 +417,7 @@ kw_addr
 kw_ends
                 CMP     R4, 0x41        ; A
         ?!C     RET                     ; a letter
-                SUB     R2, @R3, 1
+                DEC     R2, @R3
                 CMP     0x3F, R2        ; the byte after is 0 or from A
                 RET
 
@@ -480,7 +480,7 @@ k_string
                 ADD     R2, R8, R2
                 CMP     @2[R2], T_PLUS
         ?Z      JMP     :+
-                ADD     R1, R8, 1
+                MOVE    R1++, R8
                 ADD     R8, R2, 2
                 CMP     R0, R0          ; Z
                 RET
@@ -575,7 +575,7 @@ bas_dir
 ; Uses R1-R6.
 ip_like
                 CMP     @R1, 0x20
-        ?Z      ADD     R1, R1, 1
+        ?Z      MOVE    R1++, R1
         ?Z      JMP     ip_like
                 CALL    get_ip
                 TST     R2
@@ -672,7 +672,7 @@ name_copy
                 MOVE    R1, V_BLINE
                 TST     R5
         ?!Z     RET
-                SUB     R4, R4, 1       ; over the 0
+                DEC     R4, R4          ; over the 0
                 CMP     R4, R1
         ?Z      RET                     ; an empty name
                 CMP     @-1[R4], 0x2F
@@ -776,7 +776,7 @@ hl_char
         ?!Z     JMP     :+
                 CMP     R10, 1
         ?Z      JMP     hl_put0         ; the string's end, put in HUE_STR
-                MOVE    R10, 1
+                ONE     R10
                 CLR     R11
                 MOVE    R1, HUE_STR
                 CALL    hue
@@ -786,26 +786,26 @@ hl_char
         ?Z      JMP     hl_put
                 CMP     R1, 0x20
         ?!Z     JMP     :+++
-                ADD     R1, R9, 1
+                MOVE    R1++, R9
                 CMP     @R1, 0x20
         ?!Z     JMP     hl_user         ; one blank, in the syntax
                 MOVE    R10, 2          ; two blanks: the text
                 CLR     R1
                 CALL    hue
                 SUB     R6, R9, R12
-                ADD     R6, R6, 1       ; the column after the first blank
+                MOVE    R6++, R6        ; the column after the first blank
                 MOVE    R1, 0x20
                 CALL    MON_PUTC
 :
                 MOVE    R1, 0x20
                 CALL    MON_PUTC
-                ADD     R6, R6, 1
+                MOVE    R6++, R6
                 CMP     R6, HELP_COL
         ?C      JMP     :-
 :
                 CMP     @R9, 0x20       ; past the text's blanks
         ?!Z     JMP     hl_char
-                ADD     R9, R9, 1
+                MOVE    R9++, R9
                 JMP     :-
 :
                 TST     @V_LCOL
@@ -817,7 +817,7 @@ hl_char
 :
                 TST     R11
         ?!Z     JMP     hl_put          ; more of the name
-                MOVE    R11, 1
+                ONE     R11
                 MOVE    R3, TEXT_B+4*OPS+KEYWORDS
 :
                 MOVE    R5, R9

@@ -282,7 +282,7 @@ io_hex
                 CMP     R1, 0x3A
         ?!C     ADD     R1, R1, 7       ; A to F
                 CALL    putc
-                SUB[M]  R5, R5, 1
+                DEC[M]  R5, R5
         ?!Z     JMP     io_hex
                 RET
 :
@@ -368,7 +368,7 @@ io_kod
                 CMP     R2, 0x5F
         ?!C     MOVE    R1, 0x3F        ; ?
                 CALL    putc
-                SUB[M]  R5, R5, 1
+                DEC[M]  R5, R5
         ?!Z     JMP     :-
                 RET
 
@@ -408,9 +408,9 @@ ds_pack
 :
                 SHL     R1, R1, 8
                 MOVE[M] R2, @R5
-        ?!Z     ADD     R5, R5, 1       ; which stays at the 0
+        ?!Z     MOVE    R5++, R5        ; which stays at the 0
                 OR      R1, R1, R2
-                SUB[M]  R4, R4, 1
+                DEC[M]  R4, R4
         ?!Z     JMP     :-
                 MOVE    @R6++, R1
                 CMP     R6, V_DSS+DSS_WORDS
@@ -431,7 +431,7 @@ ds_get
                 AND[M]  R2, R1, 0xFF
         ?Z      JMP     :+
                 MOVE    @R6++, R2
-                SUB[M]  R4, R4, 1
+                DEC[M]  R4, R4
         ?!Z     JMP     :-
                 JMP     :--
 :

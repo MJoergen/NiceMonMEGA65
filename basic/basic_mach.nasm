@@ -267,14 +267,14 @@ ch_write
                 ADD     R4, R4, R3
                 ADD     R4, R4, SCREEN
 :
-                SUB[M]  R2, R2, 1
+                DEC[M]  R2, R2
         ?N      RET
                 CMP     R5, 80
         ?C      AND     R3, @R1, 0xFF   ; a column on the screen
         ?C      ADD     R6, R4, R5
         ?C      OR      @R6, R10, R3
                 MOVE    R1++, R1
-                ADD     R5, R5, 1
+                MOVE    R5++, R5
                 JMP     :-
 
 ; ch_color: R1 the color 0 to 15 at R8, as a screen word's 12 bits, else
@@ -430,12 +430,12 @@ f_usr
                 CMP     R7, R6          ; a 0 for each X not given,
         ?Z      JMP     :+
                 PUSH    R0
-                SUB     R7, R7, 1
+                DEC     R7, R7
                 JMP     :-
 :
                 CALL    x_word          ; then the Xs from the last, and A
                 PUSH    R1
-                SUB[M]  R6, R6, 1
+                DEC[M]  R6, R6
         ?!Z     JMP     :-
                 POP     R5              ; A
                 POP     R1
@@ -452,7 +452,7 @@ f_usr
         ?C      JMP     err_complex     ; no room for the numbers that pend
                 MOVE    R7, R6
 :
-                SUB[M]  R7, R7, 1       ; which go to the processor's stack,
+                DEC[M]  R7, R7          ; which go to the processor's stack,
         ?N      JMP     :+
                 PUSH    @FPU_X_LO
                 PUSH    @FPU_X_HI
@@ -477,7 +477,7 @@ f_usr
                 MOVE    @FPU_CMD, FPU_CLEAR  ; what the routine left
                 POP     R6              ; the numbers that pend, back,
 :
-                SUB[M]  R6, R6, 1
+                DEC[M]  R6, R6
         ?N      JMP     :+
                 POP     R2
                 POP     R1
@@ -613,7 +613,7 @@ st_sprcolor
                 CMP     @R8++, T_COMMA
         ?!Z     JMP     err_syntax
                 CALL    eval_word       ; I
-                SUB     R2, R1, 1
+                DEC     R2, R1
                 CMP     R2, 15
         ?!C     JMP     err_quant
                 ADD     R10, R10, R1
@@ -635,7 +635,7 @@ rgb
         ?!C     JMP     err_quant
                 SHL     R11, R11, 8
                 OR      R11, R11, R1
-                SUB[M]  R12, R12, 1
+                DEC[M]  R12, R12
         ?!Z     JMP     :-
                 JMP     stmt_end        ; which returns to the caller
 
@@ -685,16 +685,16 @@ spr_word
 :
                 SHL     R3, R3, 4
                 OR      R3, R3, R2
-                SUB[M]  R4, R4, 1
+                DEC[M]  R4, R4
         ?!Z     JMP     :---
                 PUSH    R3
-                SUB[M]  R12, R12, 1
+                DEC[M]  R12, R12
         ?!Z     JMP     spr_word
                 TST     @R11            ; 32 characters, no more
         ?!Z     JMP     err_quant
                 MOVE    R12, 4
 :
-                SUB     R12, R12, 1
+                DEC     R12, R12
                 ADD     R1, R10, R12
                 POP     @SPR_BITMAP[R1]
                 TST     R12
@@ -733,7 +733,7 @@ st_graphic
         ?Z      RET
                 MOVE    R1, PIC_WORDS
 :
-                SUB     R1, R1, 1
+                DEC     R1, R1
                 CLR     @SCREEN[R1]
                 TST     R1
         ?!Z     JMP     :-
@@ -741,7 +741,7 @@ st_graphic
         ?!Z     RET
                 MOVE    R5, 16          ; BASIC 65's 16 colors, each 4 bits to 8
 :
-                SUB     R5, R5, 1
+                DEC     R5, R5
                 MOVE    R1, @PALETTE[R5]
                 CLR     R2
                 MOVE    R3, 3
@@ -753,7 +753,7 @@ st_graphic
                 SHL     R4, R4, 4
                 OR      R2, R2, R4
                 SHL     R1, R1, 4
-                SUB[M]  R3, R3, 1
+                DEC[M]  R3, R3
         ?!Z     JMP     :-
                 MOVE    @GR_PAL[R5], R2
                 TST     R5

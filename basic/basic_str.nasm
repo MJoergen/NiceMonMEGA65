@@ -104,7 +104,7 @@ s_top
 
 ; s_copy: R2 words from R1 to R4, after which R1 and R4 point
 s_copy
-                SUB[M]  R2, R2, 1
+                DEC[M]  R2, R2
         ?N      RET
                 MOVE    @R4++, @R1++
                 JMP     s_copy
@@ -215,15 +215,15 @@ gc_next
                 ADD     R11, R4, 2
 :
                 MOVE    @--R10, @--R9
-                SUB[M]  R11, R11, 1
+                DEC[M]  R11, R11
         ?!Z     JMP     :-
                 TST     R7
         ?!Z     ADD     @R7, @R7, R8
                 MOVE    R11, @V_SSP     ; the entries with an address in the block
                 MOVE    R10, V_SSTK
-                ADD     R3, R4, 1
+                MOVE    R3++, R4
 :
-                SUB[M]  R11, R11, 1
+                DEC[M]  R11, R11
         ?N      JMP     gc_keep
                 SUB     R9, @R10, R5
                 CMP     R9, R3
@@ -287,7 +287,7 @@ gc_live
         ?!Z     ADD     R7, R10, @V_VEND
         ?!Z     MOVE    R11, @V_AEND
 gl_owner
-                ADD     R9, R7, 1
+                MOVE    R9++, R7
                 CMP     R9, R11
         ?!C     JMP     gl_no           ; past the table, or the arrays
                 CMP     @R7, R5
@@ -299,7 +299,7 @@ gl_slot
         ?!C     JMP     gl_no
                 DBL     R10, R10
                 SUB     R9, @V_SSTK[R10], R5
-                ADD     R11, R4, 1
+                MOVE    R11++, R4
                 CMP     R9, R11
         ?!C     JMP     gl_no
                 CMP     R0, R0          ; Z
@@ -331,7 +331,7 @@ store_str
                 ADD     R4, R1, R2      ; the length's word, if the whole of a block
                 CMP     @R4, R2
         ?!Z     JMP     ss_copy
-                SUB     R5, @V_SSP, 1
+                DEC     R5, @V_SSP
                 OR      R5, R5, TAG_SLOT
                 CMP     @1[R4], R5
         ?!Z     JMP     ss_copy
@@ -339,7 +339,7 @@ store_str
 ss_set
                 MOVE    @R7, R1
                 MOVE    @1[R7], R2
-                SUB     @V_SSP, @V_SSP, 1
+                DEC     @V_SSP, @V_SSP
                 RET
 ss_copy
                 PUSH    R7
@@ -365,7 +365,7 @@ s_own
         ?C      RET
                 CMP     R1, @V_STOP
         ?!C     RET
-                SUB     R5, @V_SSP, 1
+                DEC     R5, @V_SSP
                 OR      R5, R5, TAG_SLOT
                 ADD     R4, R1, R2      ; the length's word, if the whole of a block
                 CMP     @R4, R2
@@ -475,7 +475,7 @@ s_concat
                 MOVE    R2, R7
                 CALL    s_copy          ; X
 s_drop
-                SUB     @V_SSP, @V_SSP, 1
+                DEC     @V_SSP, @V_SSP
                 RET
 
 ; s_compare: the strings Y and X on top compared by their codes, and
@@ -496,8 +496,8 @@ s_compare
                 MOVE    R3, @R4++
                 CMP     R3, @R1++
         ?!Z     JMP     :+
-                SUB     R5, R5, 1
-                SUB     R2, R2, 1
+                DEC     R5, R5
+                DEC     R2, R2
                 JMP     :-
 :
         ?C      NOT     R6, R0
@@ -524,7 +524,7 @@ s_cmpop
 ; first token, which must be compared with another, where a comparison
 ; binds: at the precedence R9 of a comparison or below
 p_scmp
-                SUB     R8, R8, 1
+                DEC     R8, R8
                 CMP     R9, PREC_NOT+1
         ?!C     JMP     err_type
                 CALL    sexpr
@@ -662,7 +662,7 @@ fs_rpar
                 MOVE    R3, 0x20
 :
                 MOVE    @R4++, R3
-                SUB[M]  R6, R6, 1
+                DEC[M]  R6, R6
         ?!Z     JMP     :-
                 MOVE    R1, V_SCR
                 JMP     s_copy
@@ -685,7 +685,7 @@ f_bin
         ?!Z     JMP     :+
                 MOVE    R8++, R8
                 CALL    eval_word
-                SUB     R2, R1, 1
+                DEC     R2, R1
                 CMP     R2, 32
         ?!C     JMP     err_quant
                 MOVE    R5, R1
@@ -696,10 +696,10 @@ f_bin
         ?!Z     JMP     fb_put
                 MOVE    R5, 32          ; the digits from the first 1
 :
-                SUB     R2, R5, 1
+                DEC     R2, R5
                 SHR[M]  R0, R6, R2
         ?!Z     JMP     fb_put
-                SUB     R5, R5, 1
+                DEC     R5, R5
                 CMP     R5, 1
         ?!Z     JMP     :-
 fb_put
@@ -723,7 +723,7 @@ f_hex
                 CMP     R2, 0x3A
         ?!C     ADD     R2, R2, 7       ; A to F
                 MOVE    @R4++, R2
-                SUB[M]  R3, R3, 1
+                DEC[M]  R3, R3
         ?!Z     JMP     :-
                 RET
 
@@ -746,7 +746,7 @@ f_right
                 JMP     s_cut
 f_mid
                 CALL    s_num_arg
-                SUB[M]  R1, R1, 1
+                DEC[M]  R1, R1
         ?N      JMP     err_quant       ; I = 0
                 PUSH    R1
                 MOVE    R1, STR_MAX
@@ -779,7 +779,7 @@ s_cut
 s_block
                 CMP     R1, STR_MAX+1
         ?!C     JMP     err_strlong
-                SUB     R2, @V_SSP, 1
+                DEC     R2, @V_SSP
                 OR      R2, R2, TAG_SLOT
                 PUSH    R1
                 CALL    salloc
@@ -815,7 +815,7 @@ f_string
                 MOVE    R5, R6
 :
                 ADD     R1, R1, R2
-                SUB[M]  R5, R5, 1
+                DEC[M]  R5, R5
         ?!Z     JMP     :-
                 CALL    s_block
 :
@@ -824,7 +824,7 @@ f_string
                 CALL    s_copy
                 POP     R2
                 POP     R1
-                SUB[M]  R6, R6, 1
+                DEC[M]  R6, R6
         ?!Z     JMP     :-
                 RET
 
@@ -848,7 +848,7 @@ fc_block
                 MOVE    R1, R2
                 JMP     s_block
 fc_next
-                SUB[M]  R2, R2, 1
+                DEC[M]  R2, R2
         ?N      RET
                 MOVE    R3, @R1++
                 SUB     R5, R3, R6
@@ -873,13 +873,13 @@ ft_start
         ?Z      JMP     ft_set
                 CMP     @R1, 0x21
         ?!C     JMP     ft_end
-                ADD     R1, R1, 1
-                SUB     R2, R2, 1
+                MOVE    R1++, R1
+                DEC     R2, R2
                 JMP     ft_start
 ft_end
                 ADD     R4, R1, R2      ; a character above 32 stops it
                 CMP     @-1[R4], 0x21
-        ?C      SUB     R2, R2, 1
+        ?C      DEC     R2, R2
         ?C      JMP     ft_end
 ft_set
                 MOVE    @R3, R1
@@ -932,7 +932,7 @@ SNUMS
 f_len
                 CALL    s_paren
                 CALL    s_top
-                SUB     @V_SSP, @V_SSP, 1
+                DEC     @V_SSP, @V_SSP
                 MOVE    @FPU_X_W, R2
                 RET
 
@@ -941,7 +941,7 @@ f_len
 f_asc
                 CALL    s_paren
                 CALL    s_top
-                SUB     @V_SSP, @V_SSP, 1
+                DEC     @V_SSP, @V_SSP
                 TST     R2
         ?Z      JMP     err_quant
                 MOVE    @FPU_X_W, @R1
@@ -951,7 +951,7 @@ f_asc
 f_val
                 CALL    s_paren
                 CALL    s_top
-                SUB     @V_SSP, @V_SSP, 1
+                DEC     @V_SSP, @V_SSP
                 CALL    str_num
         ?!C     MOVE    @FPU_X_W, R0
                 RET
@@ -974,7 +974,7 @@ f_instr
         ?Z      JMP     err_quant
 :
                 CALL    rpar
-                SUB     R6, R1, 1       ; the offset in A$
+                DEC     R6, R1          ; the offset in A$
                 CALL    s_top           ; B$
                 MOVE    R4, @-2[R3]     ; A$
                 MOVE    R5, @-1[R3]
@@ -993,9 +993,9 @@ fi_at
                 ADD     R9, R1, R7
                 MOVE    R9, @R9
                 CMP     R9, @R3++
-        ?!Z     ADD     R6, R6, 1
+        ?!Z     MOVE    R6++, R6
         ?!Z     JMP     fi_at
-                ADD     R7, R7, 1
+                MOVE    R7++, R7
                 JMP     :-
 :
                 ADD     @FPU_X_W, R6, 1
@@ -1065,7 +1065,7 @@ sn_dec
                 AND     R1, @R5, 0xDF
                 CMP     R1, 0x45        ; E
         ?!Z     JMP     sn_tok
-                ADD     R4, R5, 1
+                MOVE    R4++, R5
                 CMP     @R4, 0x2B
         ?!Z     CMP     @R4, 0x2D
         ?Z      MOVE    R4++, R4
@@ -1116,7 +1116,7 @@ sn_digits
                 CMP     R1, 10
         ?!C     RET
                 MOVE    R5++, R5
-                ADD     R3, R3, 1
+                MOVE    R3++, R3
                 JMP     sn_digits
 
 ; s_zero: the string on top copied to R1 with a 0 after it, for a
@@ -1126,7 +1126,7 @@ s_zero
                 MOVE    R4, R1
                 PUSH    R1
                 CALL    s_top
-                SUB     @V_SSP, @V_SSP, 1
+                DEC     @V_SSP, @V_SSP
                 CMP     R2, SARG_MAX+1
         ?!C     JMP     err_strlong
                 CALL    s_copy
@@ -1311,7 +1311,7 @@ item_b
         ?Z      RET
                 CMP     @-1[R7], 0x20
         ?!Z     JMP     it_ok
-                SUB     R7, R7, 1
+                DEC     R7, R7
                 JMP     :-
 it_quote
                 ONE     R4
@@ -1436,7 +1436,7 @@ data_item
 di_scan
                 MOVE[M] R1, @R8
         ?!Z     JMP     :+
-                ADD     R1, R8, 1       ; the next line
+                MOVE    R1++, R8        ; the next line
                 CMP     R1, @V_PEND
         ?!C     JMP     err_data
                 ADD     R8, R1, 2

@@ -108,7 +108,7 @@ dhcp_try
                 CMP     R1, DHCP_ACK
         ?Z      JMP     :++
 :
-                SUB[M]  R7, R7, 1
+                DEC[M]  R7, R7
         ?!Z     JMP     dhcp_try
                 MOVE    R7, E_NODHCP
                 JMP     :++
@@ -220,7 +220,7 @@ bg_time
 bg_ack
                 CALL    dhcp_commit
                 CLR     @V_BSTATE
-                MOVE    R1, 1
+                ONE     R1
                 RET
 bg_stop
                 CLR     @V_BSTATE
@@ -271,11 +271,11 @@ eth_recv
                 MOVE    R5, ETH_BUF
 :
                 MOVE    @R1++, @R5++
-                SUB[M]  R3, R3, 1
+                DEC[M]  R3, R3
         ?Z      JMP     :+
                 CMP     R5, ETH_BUF+8
         ?!Z     JMP     :-
-                ADD     R4, R4, 1
+                MOVE    R4++, R4
                 JMP     :--
 :
                 CLR     @ETH_RX_LEN     ; the frame released
@@ -296,11 +296,11 @@ eth_send
                 MOVE    R5, ETH_BUF
 :
                 MOVE    @R5++, @R1++
-                SUB[M]  R3, R3, 1
+                DEC[M]  R3, R3
         ?Z      JMP     :+
                 CMP     R5, ETH_BUF+8
         ?!Z     JMP     :-
-                ADD     R4, R4, 1
+                MOVE    R4++, R4
                 JMP     :--
 :
                 MOVE    @ETH_TX_LEN, R2
@@ -332,7 +332,7 @@ ip_csum
                 ADD     R4, R4, R6
                 AND     R5, R5, 0xFFFF
                 ADD     R4, R4, R5
-                SUB[M]  R3, R3, 1
+                DEC[M]  R3, R3
         ?!Z     JMP     :-
                 SHR     R5, R4, 16      ; the carries added back in, twice
                 AND     R4, R4, 0xFFFF
@@ -363,7 +363,7 @@ rx_long
                 SHL     R1, R1, 3
                 SHL     R3, @V_RXF[R2], R1
                 SUB     R1, 32, R1      ; a shift of 32 gives 0
-                ADD     R2, R2, 1
+                MOVE    R2++, R2
                 SHR     R1, @V_RXF[R2], R1
                 OR      R1, R1, R3
                 RET
@@ -394,7 +394,7 @@ arp_look
         ?!Z     JMP     arp_found
                 TST     R8
         ?Z      JMP     arp_none
-                SUB     R8, R8, 1
+                DEC     R8, R8
                 MOVE    R1, R7
                 CALL    arp_request
                 MOVE    R9, @io.us      ; when it was sent
@@ -564,7 +564,7 @@ net_off
 :
                 TST     @R1
         ?!Z     JMP     :+              ; a handle
-                ADD     R1, R1, 1
+                MOVE    R1++, R1
                 CMP     R1, V_TCB+TCP_HANDLES
         ?!Z     JMP     :-
                 CLR     @ETH_CSR
@@ -665,7 +665,7 @@ net_frame
                 MOVE    @R2++, @R1++
                 CMP     R1, ETH_BUF+8
         ?!Z     JMP     :-
-                ADD     R3, R3, 1
+                MOVE    R3++, R3
                 CMP     R3, NHDR_CHUNKS
         ?!Z     JMP     :--
                 CMP     R7, 42
@@ -728,7 +728,7 @@ net_frame
                 SUB     R1, R2, 9       ; the bytes of data, less 1
                 CMP     R1, UDP_MAX
         ?!C     JMP     net_drop        ; no data, or too long
-                ADD     R7, R1, 1       ; the bytes of data
+                MOVE    R7++, R1        ; the bytes of data
                 MOVE    R1, V_RXF
                 CALL    eth_recv
                 MOVE    @V_ULEN, R7     ; held, and the frames after it wait
@@ -748,7 +748,7 @@ net_arp
 net_drop
                 CLR     @ETH_RX_LEN     ; released
 net_next
-                SUB[M]  R8, R8, 1
+                DEC[M]  R8, R8
         ?!Z     JMP     net_frame
 net_frames_none
                 CLR     R1
@@ -874,7 +874,7 @@ udp_send
                 TST     @V_UPORT
         ?Z      MOVE    R1, E_UCLOSED
         ?Z      RET
-                SUB     R5, R2, 1
+                DEC     R5, R2
                 CMP     R5, 0xFFFF
         ?!C     MOVE    R1, E_PORT
         ?!C     RET
@@ -925,16 +925,16 @@ udp_word
         ?Z      JMP     :+
                 AND     R1, @R9++, 0xFF
                 OR      R2, R2, R1
-                SUB     R6, R6, 1
+                DEC     R6, R6
 :
-                SUB[M]  R4, R4, 1
+                DEC[M]  R4, R4
         ?!Z     JMP     :--
 udp_put
                 SHR     R1, R5, 3
                 OR      @ETH_CHUNK, R1, ETH_TXBUF
                 AND     R1, R5, 7
                 MOVE    @ETH_BUF[R1], R2
-                ADD     R5, R5, 1
+                MOVE    R5++, R5
                 JMP     udp_word
 udp_go
                 ADD     @ETH_TX_LEN, R10, 42
@@ -1031,7 +1031,7 @@ udp_recv
                 ADD     R1, R6, 4*UDP_HDR
                 CALL    rx_byte
                 MOVE    @R7++, R1
-                ADD     R6, R6, 1
+                MOVE    R6++, R6
                 CMP     R6, R8
         ?!Z     JMP     :-
                 MOVE    R1, R8
@@ -1082,7 +1082,7 @@ dhcp_send
                 MOVE    R2, DHCP_WORDS
 :
                 CLR     @R1++
-                SUB[M]  R2, R2, 1
+                DEC[M]  R2, R2
         ?!Z     JMP     :-
                 MOVE    R1, V_TXF
                 MOVE    R2, 0x0800
@@ -1103,7 +1103,7 @@ dhcp_send
                 MOVE    R6, 4*71        ; the byte of the first option
                 MOVE    R1, 53
                 CALL    dhcp_put
-                MOVE    R1, 1
+                ONE     R1
                 CALL    dhcp_put
                 AND     R1, R5, 0xFF
                 CALL    dhcp_put
@@ -1176,7 +1176,7 @@ dhcp_put
                 SHL     R3, R3, 3       ; 24 for the first byte of a word
                 SHL     R1, R1, R3
                 OR      @R2, @R2, R1
-                ADD     R6, R6, 1
+                MOVE    R6++, R6
                 RET
 
 ; dhcp_addr: the option R1 of the address R4, 4 bytes, put at R6, unless
@@ -1193,7 +1193,7 @@ dhcp_addr
                 ROL     R4, R4, 8       ; the top byte to the bottom
                 AND     R1, R4, 0xFF
                 CALL    dhcp_put
-                SUB[M]  R5, R5, 1
+                DEC[M]  R5, R5
         ?!Z     JMP     :-
                 POP     R5
                 RET
@@ -1203,7 +1203,7 @@ dhcp_addr
 dhcp_code
                 CALL    dhcp_put
                 MOVE    R4, R6
-                ADD     R6, R6, 1
+                MOVE    R6++, R6
                 RET
 
 ; dhcp_str: the string at R5, up to its 0, put at R6, as long as the
@@ -1222,7 +1222,7 @@ dhcp_str
 ; Uses R1-R3, and R5.
 dhcp_len
                 SUB     R1, R6, R4
-                SUB     R1, R1, 1
+                DEC     R1, R1
                 MOVE    R5, R6
                 MOVE    R6, R4
                 CALL    dhcp_put
@@ -1340,11 +1340,11 @@ dhcp_opt
                 MOVE    R1, R7
                 CALL    rx_byte
                 MOVE[M] R6, R1          ; the option's code
-        ?Z      ADD     R7, R7, 1       ; a pad
+        ?Z      MOVE    R7++, R7        ; a pad
         ?Z      JMP     dhcp_opt
                 CMP     R6, 255
         ?Z      JMP     dhcp_parse_end
-                ADD     R1, R7, 1
+                MOVE    R1++, R7
                 CMP     R1, R8
         ?!C     JMP     dhcp_parse_end  ; no length
                 CALL    rx_byte
@@ -1417,7 +1417,7 @@ dhcp_parse_end
 ; renewed, or none, forgets the lease. Uses R1-R6.
 lease_take
                 MOVE    R4, @V_PLEASE
-                SUB     R1, R4, 1
+                DEC     R1, R4
                 CMP     R1, 0xFFFFFFFE
         ?!C     JMP     lease_forget    ; 0 or 0xFFFFFFFF
                 MOVE    @V_LSRV, @V_PSRV
@@ -1437,7 +1437,7 @@ lease_take
         ?Z      SHR     R1, R4, 1
                 CALL    lease_ticks
                 ADD     @V_LNEXT, R5, R1
-                MOVE    @V_LEASE, 1
+                ONE     @V_LEASE
                 AND[M]  R0, @ETH_CSR, ETH_ON
         ?Z      RET
                 JMP     lease_arm       ; which returns to the caller
@@ -1464,7 +1464,7 @@ lease_arm
                 SHL     R3, R3, 20
                 CALL    net_clock
                 ADD     @V_LDUE, R1, R3
-                MOVE    @V_LARM, 1
+                ONE     @V_LARM
                 JMP     tcp_rearm       ; which returns to the caller
 
 ; lease_due: for net_due, the housekeeping deadline, due: at the end, the
@@ -1572,7 +1572,7 @@ dns_lookup
                 MOVE    R2, DHCP_WORDS
 :
                 CLR     @R1++
-                SUB[M]  R2, R2, 1
+                DEC[M]  R2, R2
         ?!Z     JMP     :-
                 CALL    net_clock
                 AND     @V_QID, R1, 0xFFFF
@@ -1586,7 +1586,7 @@ dns_lookup
                 OR      @V_TXF+UDP_HDR, R1, 0x0100  ; the ID, a query, RD
                 MOVE    @V_TXF+UDP_HDR+1, 0x00010000  ; one question
                 MOVE    R4, DNS_NAME    ; the length of the label
-                ADD     R6, R4, 1       ; the next byte
+                MOVE    R6++, R4        ; the next byte
 dns_char
                 SUB     R1, R6, DNS_NAME
                 CMP     R1, 256
@@ -1606,7 +1606,7 @@ dns_dot
         ?Z      JMP     dns_badname     ; a label of 0 bytes
                 CALL    dhcp_len
                 MOVE    R4, R6
-                ADD     R6, R6, 1
+                MOVE    R6++, R6
                 JMP     dns_char
 :
                 SUB     R1, R6, R4
@@ -1617,16 +1617,16 @@ dns_dot
                 JMP     :++             ; a dot at the end: the 0 is there
 :
                 CALL    dhcp_len
-                ADD     R6, R6, 1       ; the 0 that ends the name
+                MOVE    R6++, R6        ; the 0 that ends the name
 :
                 SUB     R1, R6, DNS_NAME
                 CMP     R1, 256
         ?!C     JMP     dns_badname     ; more than 255 bytes, so 253 with no dots at the ends
-                ADD     R6, R6, 1
-                MOVE    R1, 1           ; type A
+                MOVE    R6++, R6
+                ONE     R1              ; type A
                 CALL    dhcp_put
-                ADD     R6, R6, 1
-                MOVE    R1, 1           ; class IN
+                MOVE    R6++, R6
+                ONE     R1              ; class IN
                 CALL    dhcp_put
                 SUB     R10, R6, 2      ; the bytes of the frame
 ; The next hop, and the headers. V_NWAIT keeps the network on through
@@ -1668,7 +1668,7 @@ dns_wait
                 SUB     R1, @io.us, R9
                 CMP     R1, DNS_WAIT
         ?C      JMP     dns_wait
-                SUB[M]  R7, R7, 1
+                DEC[M]  R7, R7
         ?!Z     JMP     dns_send
                 MOVE    R1, E_DNSTIME
 dns_off
@@ -1699,7 +1699,7 @@ dns_end
 dns_parse
                 PUSH    R7
                 ADD     R5, R1, 2
-                MOVE    R1, 1
+                ONE     R1
                 CMP     @V_RXF+7, @V_DNS
         ?!Z     JMP     dns_parse_end
                 SHR     R2, @V_RXF+9, 16
@@ -1736,7 +1736,7 @@ dns_parse
                 ADD     R6, R6, 4       ; the type and the class
 dns_record
                 MOVE    R1, E_DNSNAME
-                SUB[M]  R4, R4, 1
+                DEC[M]  R4, R4
         ?C      JMP     dns_parse_end   ; no record of type A
                 CALL    dns_skip
         ?!Z     JMP     dns_fail
@@ -1780,12 +1780,12 @@ dns_skip
         ?!C     JMP     :++             ; at the end
                 MOVE    R1, R6
                 CALL    rx_byte
-                ADD     R6, R6, 1
+                MOVE    R6++, R6
                 TST     R1
         ?Z      RET                     ; the 0 that ends it
                 CMP     R1, 0xC0
         ?C      JMP     :+
-                ADD     R6, R6, 1       ; a pointer, which ends it
+                MOVE    R6++, R6        ; a pointer, which ends it
                 CMP     R5, R6
         ?C      JMP     :++
                 TST     R0
@@ -1796,7 +1796,7 @@ dns_skip
                 ADD     R6, R6, R1
                 JMP     dns_skip
 :
-                MOVE[M] R1, 1
+                ONE[M]  R1
                 RET
 
 S_BGDHCP

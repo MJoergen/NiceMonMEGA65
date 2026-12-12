@@ -82,7 +82,7 @@ on_x
                 SHR     R3, @R8, 24
                 CMP     R3, K_LINE
         ?!Z     JMP     err_syntax
-                SUB[M]  R1, R1, 1
+                DEC[M]  R1, R1
         ?Z      MOVE    R10, R8
                 ADD     R8, R8, 2
                 CMP     @R8, T_COMMA
@@ -163,8 +163,8 @@ s_ufn
                 PUSH    R8
                 CMP     @R10, T_EQ
         ?!Z     JMP     fc_body
-                ADD     R8, R10, 1      ; DEF FNNAME(...) = X
-                ADD     R1, SP, 1
+                MOVE    R8++, R10       ; DEF FNNAME(...) = X
+                MOVE    R1++, SP
                 MOVE    R1, @R1
                 CALL    fn_eq
 fc_end
@@ -194,7 +194,7 @@ fc_body
                 MOVE    @1[R1], @V_SBASE
                 MOVE    @2[R1], @V_CUR
                 MOVE    @3[R1], @V_SSB
-                ADD     R2, SP, 1
+                MOVE    R2++, SP
                 MOVE    @4[R1], @R2     ; the kind
                 MOVE    @5[R1], R4
                 MOVE    @6[R1], @V_STMT  ; for TRAP: the call's statement,
@@ -203,7 +203,7 @@ fc_body
                 ADD     R3, R3, R1
                 ADD     R3, R3, FN_WORDS
 :
-                SUB[M]  R4, R4, 1
+                DEC[M]  R4, R4
         ?N      JMP     :+
                 SUB     R3, R3, 2
                 MOVE    @R3, @FPU_X_LO
@@ -258,7 +258,7 @@ st_fnret
                 MOVE    R4, @5[R1]      ; the numbers that pended
                 ADD     R5, R1, FN_WORDS
 :
-                SUB[M]  R4, R4, 1
+                DEC[M]  R4, R4
         ?N      JMP     :+
                 MOVE    @FPU_X_LO, @R5++
                 MOVE    @FPU_X_HI, @R5++
@@ -353,7 +353,7 @@ fa_frame
                 PUSH    R10
                 ADD     R1, R12, R12    ; the L frame, 3 words a parameter
                 ADD     R1, R1, R12
-                ADD     R1, R1, 1
+                MOVE    R1++, R1
                 MOVE    R9, R1
                 CALL    frame_new
                 SHL     R9, R9, 16
@@ -362,11 +362,11 @@ fa_frame
                 ADD     R2, SP, 2       ; the parameters again
                 MOVE    R10, @R2
                 MOVE    R10, @R10
-                ADD     R10, R10, 1     ; past (
-                ADD     R1, R1, 1
+                MOVE    R10++, R10      ; past (
+                MOVE    R1++, R1
                 MOVE    R6, R12
 :
-                SUB[M]  R6, R6, 1
+                DEC[M]  R6, R6
         ?N      JMP     fa_bind
                 MOVE    R2, @R10
                 ADD     R10, R10, 2     ; and its , or )
@@ -376,7 +376,7 @@ fa_frame
 fa_bind
                 MOVE    R10, R1         ; the arguments into them, the last first
 :
-                SUB[M]  R12, R12, 1
+                DEC[M]  R12, R12
         ?N      JMP     :++
                 SUB     R10, R10, 3
                 MOVE    R2, @R10
@@ -417,7 +417,7 @@ save_var
         ?Z      RET
                 ADD     R3, R3, @1[R1]  ; the block's length word
                 SUB     R5, R1, @V_STOP
-                ADD     R5, R5, 1
+                MOVE    R5++, R5
                 OR      R5, R5, TAG_FRAME
                 MOVE    @1[R3], R5
                 RET
@@ -439,7 +439,7 @@ uw_frame
                 SHR     R3, @R2, 24
                 CMP     R3, 0x4C        ; L
         ?!Z     JMP     uw_next
-                ADD     R2, R2, 1
+                MOVE    R2++, R2
 uw_var
                 CMP     R2, R7
         ?!C     JMP     uw_next
@@ -559,7 +559,7 @@ st_local
                 CMP     @R6, T_COMMA
         ?Z      MOVE    R6++, R6
         ?Z      JMP     :-
-                ADD     R1, R7, 1
+                MOVE    R1++, R7
                 MOVE    R6, R1
                 CALL    frame_new
                 SHL     R6, R6, 16
@@ -776,10 +776,10 @@ sl_tok
 :
                 AND     R2, R2, 0xFFFFFF00
                 CMP     R2, K_KW*K+I_DO*0x100
-        ?Z      ADD     R4, R4, 1
+        ?Z      MOVE    R4++, R4
                 CMP     R2, K_KW*K+I_LOOP*0x100
         ?!Z     JMP     :+
-                SUB[M]  R4, R4, 1
+                DEC[M]  R4, R4
         ?N      JMP     sl_found
 :
                 CALL    tok_skip
@@ -856,7 +856,7 @@ bs_endif
                 AND     R2, R2, 0xFFFFFF00
                 CMP     R2, K_KW*K+I_ENDIF*0x100
         ?!Z     JMP     bs_last
-                SUB[M]  R4, R4, 1
+                DEC[M]  R4, R4
         ?N      JMP     bs_found
 bs_last
                 ADD     R8, R1, 2       ; its last token
@@ -869,7 +869,7 @@ bs_last
                 JMP     :-
 :
                 CMP     @R5, T_BTHEN
-        ?Z      ADD     R4, R4, 1
+        ?Z      MOVE    R4++, R4
                 ADD     R1, R1, @R1
                 JMP     bs_line
 bs_found

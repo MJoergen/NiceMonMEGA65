@@ -148,7 +148,7 @@ tcp_open
                 TST     @E_IP
         ?Z      JMP     topen_end
                 MOVE    R11, E_PORT
-                SUB     R1, R9, 1
+                DEC     R1, R9
                 CMP     R1, 0xFFFF
         ?!C     JMP     topen_end       ; 0, or past 65535
                 MOVE    R11, E_TSIZE
@@ -168,7 +168,7 @@ tcp_open
                 MOVE    @CB_LPORT[R7], R1
                 MOVE    @R11, R7        ; taken, so that the network stays on through the ARP
                 CALL    net_on
-                ADD     R1, R8, 1
+                MOVE    R1++, R8
                 CMP     R1, 2
         ?C      JMP     topen_noroute   ; 0 or 255.255.255.255
                 MOVE    R1, R8
@@ -248,7 +248,7 @@ tcp_slot
 :
                 TST     @R1
         ?Z      JMP     :+
-                ADD     R1, R1, 1
+                MOVE    R1++, R1
                 CMP     R1, V_TCB+TCP_HANDLES
         ?!Z     JMP     :-
                 MOVE[M] R1, R0
@@ -263,7 +263,7 @@ tcp_slot
 tcp_lport
                 MOVE    R1, @V_TCPORT
 tlport_next
-                ADD     R1, R1, 1
+                MOVE    R1++, R1
                 CMP     R1, 0x10000
         ?!C     MOVE    R1, 0xC000
                 MOVE    R2, V_TCB
@@ -417,7 +417,7 @@ tcp_recv
                 MOVE    R5, R9
                 CALL    tcp_get
                 MOVE    @CB_RXHEAD[R7], R2
-                MOVE    @V_TCWORK, 1    ; the window, which may open
+                ONE     @V_TCWORK       ; the window, which may open
                 MOVE    R1, R9
 trecv_end
                 POP     R9
@@ -517,7 +517,7 @@ tcp_listen
                 TST     @E_IP
         ?Z      JMP     tlisten_end
                 MOVE    R10, E_PORT
-                SUB     R1, R8, 1
+                DEC     R1, R8
                 CMP     R1, 0xFFFF
         ?!C     JMP     tlisten_end     ; 0, or past 65535
                 CMP     R8, TCP_LINK
@@ -557,7 +557,7 @@ tcp_drop
 :
                 CMP     @R1, R7
         ?Z      CLR     @R1
-                ADD     R1, R1, 1
+                MOVE    R1++, R1
                 CMP     R1, V_TCB+TCP_HANDLES
         ?!Z     JMP     :-
                 CLR     @CB_CHECK[R7]
@@ -654,11 +654,11 @@ tcp_put
                 CMP     R2, R3
         ?!C     SUB     R2, R2, R3
 :
-                SUB[M]  R5, R5, 1
+                DEC[M]  R5, R5
         ?C      RET
                 ADD     R6, R1, R2
                 MOVE    @R6, @R4++
-                ADD     R2, R2, 1
+                MOVE    R2++, R2
                 CMP     R2, R3
         ?Z      CLR     R2
                 JMP     :-
@@ -667,11 +667,11 @@ tcp_put
 ; bytes, from its byte R2, to the byte address R4. R2 = the ring's byte
 ; after them. Uses R1-R6.
 tcp_get
-                SUB[M]  R5, R5, 1
+                DEC[M]  R5, R5
         ?C      RET
                 ADD     R6, R1, R2
                 MOVE    @R4++, @R6
-                ADD     R2, R2, 1
+                MOVE    R2++, R2
                 CMP     R2, R3
         ?Z      CLR     R2
                 JMP     tcp_get
@@ -712,7 +712,7 @@ trearm_next
         ?!N     JMP     trearm_skip     ; not nearer
 :
                 MOVE    @V_NDUE, R1
-                MOVE    @V_NARM, 1
+                ONE     @V_NARM
 trearm_skip
                 CMP     R2, V_TCB+TCP_HANDLES
         ?!Z     JMP     trearm_next
@@ -820,7 +820,7 @@ tout_loop
                 MOVE[M] R2, @CB_WND[R7]
         ?!Z     JMP     :+
                 AND[M]  R0, @CB_FLAGS[R7], TF_PROBE
-        ?!Z     MOVE    R2, 1
+        ?!Z     ONE     R2
 :
                 CMP     R2, @CB_CWND[R7]
         ?!C     MOVE    R2, @CB_CWND[R7]
@@ -870,10 +870,10 @@ tout_end
 ; past it, and CB_MAX with it; a segment from CB_MAX is timed, if none is.
 ; Uses R1-R6, and R9.
 tout_seg
-                ADD     R10, R10, 1
+                MOVE    R10++, R10
                 ADD     R9, R2, R5
                 AND[M]  R0, R4, TH_SYN+TH_FIN
-        ?!Z     ADD     R9, R9, 1
+        ?!Z     MOVE    R9++, R9
                 CMP     R2, @CB_MAX[R7]
         ?!Z     JMP     :+              ; sent again
                 AND[M]  R0, @CB_FLAGS[R7], TF_RTT
@@ -996,7 +996,7 @@ tcp_count
                 MOVE    R3, @CB_STATE[R3]
                 SUB     R3, R3, TS_SYNSENT
                 CMP     R3, TS_SYNRCVD
-        ?C      ADD     R1, R1, 1
+        ?C      MOVE    R1++, R1
 :
                 CMP     R2, V_TCB+TCP_HANDLES
         ?!Z     JMP     :--
@@ -1065,7 +1065,7 @@ tcp_emit
 :
                 MOVE    R2, @V_TCH[R10]
                 CALL    tcp_sum16
-                ADD     R10, R10, 1
+                MOVE    R10++, R10
                 CMP     R10, R9
         ?!Z     JMP     :-
 :
@@ -1101,9 +1101,9 @@ temit_word
                 OR      R2, R2, @R5++
                 CMP     R5, R6
         ?Z      MOVE    R5, R4
-                SUB     R3, R3, 1
+                DEC     R3, R3
 :
-                SUB[M]  R11, R11, 1
+                DEC[M]  R11, R11
         ?!Z     JMP     :--
                 CALL    tcp_sum16
                 CALL    tx_word
@@ -1133,7 +1133,7 @@ tx_word
                 OR      @ETH_CHUNK, R1, ETH_TXBUF
                 AND     R1, R10, 7
                 MOVE    @ETH_BUF[R1], R2
-                ADD     R10, R10, 1
+                MOVE    R10++, R10
                 RET
 
 ; tcp_sum16: the two halves of R2 added to R12. Uses R1.
@@ -1218,7 +1218,7 @@ tin_est
         ?Z      JMP     tin_acc
                 MOVE    R1, R11
                 CMP     R1, 1
-        ?C      MOVE    R1, 1
+        ?C      ONE     R1
                 CMP     R12, R1
         ?!C     JMP     tin_end         ; outside the window
                 MOVE    R1, E_TRESET
@@ -1321,7 +1321,7 @@ tin_fin
 tin_synsent
                 AND[M]  R0, R8, TH_ACK
         ?Z      JMP     tin_noack
-                ADD     R1, @CB_UNA[R7], 1
+                MOVE    R1++, @CB_UNA[R7]
                 CMP     @V_NHDR+11, R1
         ?Z      JMP     tin_noack
                 AND[M]  R0, R8, TH_RST
@@ -1346,7 +1346,7 @@ tin_noack
                 AND     R1, R8, TH_SYN+TH_ACK
                 CMP     R1, TH_SYN+TH_ACK
         ?!Z     JMP     tin_end         ; a SYN alone, or no SYN
-                ADD     R1, R9, 1
+                MOVE    R1++, R9
                 MOVE    @CB_RNXT[R7], R1
                 MOVE    @CB_EDGE[R7], R1
                 CALL    tcp_optmss
@@ -1368,7 +1368,7 @@ tin_synrcvd
         ?!Z     JMP     tin_est
                 AND[M]  R0, R8, TH_SYN
         ?Z      JMP     :+
-                ADD     R1, R9, 1
+                MOVE    R1++, R9
                 CMP     R1, @CB_RNXT[R7]
         ?!Z     JMP     tin_end
                 MOVE    @CB_NXT[R7], @CB_UNA[R7]  ; for tcp_out, from tcp_work
@@ -1376,7 +1376,7 @@ tin_synrcvd
 :
                 AND[M]  R0, R8, TH_ACK
         ?Z      JMP     tin_end
-                ADD     R1, @CB_UNA[R7], 1
+                MOVE    R1++, @CB_UNA[R7]
                 CMP     @V_NHDR+11, R1
         ?!Z     JMP     tin_ackrst
                 MOVE    @CB_STATE[R7], TS_ESTAB
@@ -1413,9 +1413,9 @@ tin_rst
 :
                 ADD     R3, R9, R10
                 AND[M]  R0, R8, TH_SYN
-        ?!Z     ADD     R3, R3, 1
+        ?!Z     MOVE    R3++, R3
                 AND[M]  R0, R8, TH_FIN
-        ?!Z     ADD     R3, R3, 1
+        ?!Z     MOVE    R3++, R3
                 CLR     R2
                 MOVE    R4, TH_RST*0x10000+TH_ACK*0x10000
 :
@@ -1432,7 +1432,7 @@ tin_listen
                 CALL    tcp_peer
         ?Z      JMP     tin_end
                 CALL    tcp_isn
-                ADD     R1, R9, 1
+                MOVE    R1++, R9
                 MOVE    @CB_RNXT[R7], R1
                 MOVE    @CB_EDGE[R7], R1
                 CALL    tcp_optmss
@@ -1444,7 +1444,7 @@ tin_listen
                 ADD     @CB_GIVEUP[R7], R1, TCP_SYNTIME
                 MOVE    @CB_FLAGS[R7], TF_PASSIVE+TF_GIVEUP
 tin_work
-                MOVE    @V_TCWORK, 1
+                ONE     @V_TCWORK
 tin_end
                 POP     R12
                 POP     R11
@@ -1470,7 +1470,7 @@ tcp_rxsum
                 MOVE    @ETH_CHUNK, R1
                 AND     R1, R3, 7
                 MOVE    R2, @ETH_BUF[R1]
-                ADD     R3, R3, 1
+                MOVE    R3++, R3
                 CMP     R4, 4
         ?!C     JMP     :+
                 SUB     R1, 4, R4       ; the last word, its bytes past the segment left out
@@ -1529,7 +1529,7 @@ tlfind_next
         ?Z      JMP     tlfind_skip
                 CMP     @CB_LPORT[R7], R5
         ?!Z     JMP     tlfind_skip
-                MOVE    R6, 1
+                ONE     R6
                 CMP     @CB_STATE[R7], TS_LISTEN
         ?!Z     JMP     tlfind_skip
                 MOVE[M] R7, R7
@@ -1547,7 +1547,7 @@ tlfind_skip
 ; Uses R1-R3.
 tcp_peer
                 MOVE    R2, @V_NHDR+7
-                ADD     R3, R2, 1
+                MOVE    R3++, R2
                 CMP     R3, 2
         ?C      JMP     tpeer_no        ; 0 or 255.255.255.255
                 SHR     R3, R2, 28
@@ -1675,16 +1675,16 @@ ttake_word
                 MOVE    @ETH_CHUNK, R1
                 AND     R1, R3, 7
                 MOVE    R2, @ETH_BUF[R1]
-                ADD     R3, R3, 1
+                MOVE    R3++, R3
                 MOVE    R1, 4
 :
                 ROL     R2, R2, 8       ; the next byte, big-endian, to bits 7..0
                 MOVE    @R5++, R2       ; which the byte window writes
                 CMP     R5, R6
         ?Z      MOVE    R5, R4
-                SUB[M]  R11, R11, 1
+                DEC[M]  R11, R11
         ?Z      RET
-                SUB[M]  R1, R1, 1
+                DEC[M]  R1, R1
         ?!Z     JMP     :-
                 JMP     ttake_word
 
@@ -1706,10 +1706,10 @@ topt_next
                 TST     R1
         ?Z      JMP     topt_end        ; the end of the options
                 CMP     R1, 1
-        ?Z      ADD     R4, R4, 1       ; a NOP
+        ?Z      MOVE    R4++, R4        ; a NOP
         ?Z      JMP     topt_next
                 MOVE    R3, R1          ; the kind
-                ADD     R1, R4, 1
+                MOVE    R1++, R4
                 CALL    q_byte          ; the length
                 CMP     R1, 2
         ?C      JMP     topt_end
