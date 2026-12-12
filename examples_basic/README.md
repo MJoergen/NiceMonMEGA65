@@ -821,7 +821,7 @@ The picture takes 8.0 seconds on the MEGA65 R6, and 298 seconds in
 
 | | Time |
 |---|---:|
-| MEGA65 R6, V3.4 | 8027 ms |
+| MEGA65 R6, V3.3.1 | 8027 ms |
 | `niceemu`, a microsecond an instruction | 298293 ms |
 
 Nearly all of it is the inner loop, lines 250 to 290, which
@@ -843,7 +843,7 @@ no example here, for comparison. It was timed in V3.3, when the program
 set each pixel with `POKE`, which took 1.4 seconds more in `niceemu`
 and 30 to 40 ms more on the board than `DOT`:
 
-| Inner loop | MEGA65 R6, V3.4 | `niceemu`, a microsecond an instruction |
+| Inner loop | MEGA65 R6, V3.3.1 | `niceemu`, a microsecond an instruction |
 |---|---:|---:|
 | BASIC, `mandelbrot.bas` | 8027 ms | 298293 ms |
 | C, `mandelc.bas` | 1275 ms | 35896 ms |

@@ -1222,7 +1222,7 @@ had the entries, 16 to 19, `udp_open`, `udp_send`, `udp_recv`, and
 Proposed in [#207](https://github.com/MJoergen/NiceMonMEGA65/issues/207)
 for a program that talks to a PC or serves one, such as a chat or a
 BBS (#208), decided on 2026-12-11 as the issue's "Decided" has it, and
-written in V3.4 in `basic/basic_net.nasm`, in 487 words with the
+written in V3.3.1 in `basic/basic_net.nasm`, in 487 words with the
 keywords' and the help's text, and the hooks in the other files
 (measured 2026-12-11). `basic/README.md`, "TCP", has the language. The
 monitor had the entries, 26 to 31, since #111.
