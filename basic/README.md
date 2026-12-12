@@ -146,7 +146,7 @@ view scrolls with it. A row of the history cannot be changed or
 entered. Any key but these moves shows the screen again, with the
 cursor where it was, and goes on to the line, RETURN too. So does
 Page Down back to the screen. Page Down on the screen moves the cursor
-to its last row. The history has 377 rows on
+to its last row. The history has 153 rows on
 the MEGA65 and 70 on the Nexys4DDR. `CLS` leaves it, as `clear` in a
 terminal does, and the cold start empties it. `niceemu` has no display
 offset, so there the history is kept but not shown.
