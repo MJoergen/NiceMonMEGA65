@@ -816,12 +816,12 @@ array `C%`, so the loop of the pixels only looks them up. Line 350,
 `GRAPHIC 0`, shows the text again, cleared, before the time is
 printed.
 
-The picture takes 8.1 seconds on the MEGA65 R6, and 298 seconds in
+The picture takes 8.0 seconds on the MEGA65 R6, and 298 seconds in
 `niceemu`'s test, which counts a microsecond for each instruction:
 
 | | Time |
 |---|---:|
-| MEGA65 R6, V3.3 | 8068 ms |
+| MEGA65 R6, V3.4 | 8027 ms |
 | `niceemu`, a microsecond an instruction | 298293 ms |
 
 Nearly all of it is the inner loop, lines 250 to 290, which
@@ -839,13 +839,15 @@ built from `mandelc.c`. The rest is BASIC as before: the colors, the
 loops over the pixels, and the `DOT` of each. It takes 1.3 seconds
 on the MEGA65 R6, 6 times as fast as `mandelbrot.bas`. The last row is
 a routine for the same loop written by hand in NICE assembly, which is
-no example here, for comparison:
+no example here, for comparison. It was timed in V3.3, when the program
+set each pixel with `POKE`, which took 1.4 seconds more in `niceemu`
+and 30 to 40 ms more on the board than `DOT`:
 
-| Inner loop | MEGA65 R6, V3.3 | `niceemu`, a microsecond an instruction |
+| Inner loop | MEGA65 R6, V3.4 | `niceemu`, a microsecond an instruction |
 |---|---:|---:|
-| BASIC, `mandelbrot.bas` | 8068 ms | 298293 ms |
-| C, `mandelc.bas` | 1302 ms | 35896 ms |
-| NICE assembly by hand | 999 ms | 28267 ms |
+| BASIC, `mandelbrot.bas` | 8027 ms | 298293 ms |
+| C, `mandelc.bas` | 1275 ms | 35896 ms |
+| NICE assembly by hand, V3.3 | 999 ms | 28267 ms |
 
 In `niceemu`, the iterations of all the pixels take about 280 seconds
 in BASIC and about 18 in C, so the C runs the loop about 15 times as
