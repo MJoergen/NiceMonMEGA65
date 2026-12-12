@@ -2571,6 +2571,19 @@ from `common.nasm` to `basic_cmd.nasm`, 10 words fewer in the monitor.
 BASIC's image is 141 words smaller, 20978, and the monitor's 57, 8323,
 which leaves BASIC 1550 words free, and the monitor 1917 (measured
 2026-12-12).
+The lines of `HELP` were the largest text of the image: 143 lines of
+8961 characters, packed four a word in 2361 words, and a table of 144
+words with the address of each. They are now `basic/help.txt`, which
+`tools/basic_help.py` encodes by pairs, as [basic/README.md](../basic/README.md#building)
+tells: 4956 bytes with their 160 pairs, 1319 words, one after the
+other with no table. `help_lines` and `help_code` decode a line into
+80 words of the stack, 33 words of code, less the 18 that the walks
+of the table took. BASIC's image is 1171 words smaller, 19807, and
+leaves 2721 free (measured 2026-12-12). A Syntax error in a statement
+decodes every line to find those of its keyword, about 88000 steps
+more than the walk of the table took, which the tests of the sound
+show as 88 ms of silence at a microsecond a step, and which is one
+to three milliseconds on a board.
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

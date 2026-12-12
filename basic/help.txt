@@ -1,0 +1,154 @@
+; The lines of BASIC's HELP, a line each, in the order that HELP lists
+; them. tools/basic_help.py encodes them for the ROM, as basic/Makefile
+; runs it, so a line is edited here, and nowhere else. A line that
+; starts with a ; is a comment. Every other line is shown as it is:
+;
+; - Its syntax ends at two blanks, and the text after them starts in
+;   column 20, or two blanks after a longer syntax (help_line of
+;   basic.nasm), so two blanks are all that a line needs there.
+; - A Syntax error prints the lines that start with the statement's
+;   keyword, so each line of a statement starts with it.
+; - A line has at most 80 characters, of printable ASCII.
+SYS A  call the program at A, such as SYS 0x8000; SYS 0 restarts
+USR(A, X, ...)  R1 of the routine at A, called quietly with up to 4 words X
+POINTER(V)  the address of the value of V, A(0), or A$, to pass to USR
+LOAD  enter lines of ADDR WORD in hex, as a .bin file has them
+LOAD "NAME" [, S]  load the program NAME.BAS, or NAME.BIN, from the SD card
+LOAD "NAME", "IP"  load it from the TFTP server at IP
+SAVE "NAME" [, S]  save the program as the text NAME.BAS
+BSAVE "NAME", A, N [, S]  save N words from A as the .bin file NAME
+SAVE "NAME", "IP"  save it to the TFTP server at IP (nicemon.py tftpd --write)
+BSAVE "NAME", A, N, "IP"  save the words to the TFTP server at IP
+DELETE "NAME" [, S]  delete the file NAME of the SD card
+DELETE N [- M]  delete the lines from N to M
+DIR [S]  list the files of the card in slot S, or of the one mounted
+DIR "PATH"  list the files of the folder PATH, such as "GAMES/OLD"
+DIR "IP" [, "PAT"]  list the files of nicemon.py tftpd at IP, or those of PAT
+  S, a slot, mounts its card first, for the statements after it too
+DUMP [A] [, N]  show N words from A, in hex, or the next ones
+DIS [A] [, N]  disassemble N instructions from A, or the next ones
+IP ["A.B.C.D"]  show the IP address, or set it, such as "192.168.1.65"
+DHCP  get the IP address from a DHCP server
+MAC ["MAC"]  show the MAC address, or set it, "02:4E:49:43:45:01"
+BAUD [RATE]  show the UART baud rate, or set it, such as 921600
+TIME ["D T"]  show the local time, or set it, "2026-11-11 14:30:00"
+NTP ["S"] [, "Z"]  set it from time server S, Z local time less UTC, "+01:00"
+CLS  clear the screen
+VER  the version
+HALT  halt the core
+HELP  the statements
+PRINT X; "T", ...  print numbers and strings, ; and , between them; ? is PRINT
+LET V = X  set the variable V, or V$ to a string; LET may be left out
+LET V += X  add X to V, and V -= X subtracts it; A$ += B$ adds B$ to A$
+SWAP V, W  exchange the values of V and W, two numbers or two strings
+POKE A, X  write X to the word at A, which PEEK(A) reads
+RUN [N]  run the program, from line N or its first, after CLR
+RUN "NAME" [, S]  load NAME and run it; NAME.BIN at 0x8000
+RUN "NAME", "IP"  load NAME from the TFTP server at IP and run it
+LIST [N] [- M]  list the lines of the program, those from N to M
+LISTO N  1 indents LIST, 2 colors LIST, DIS, DUMP, DIR, HELP; 3 both
+NEW  delete the program and its variables
+CLR  clear the variables
+GOTO N  go on at line N
+GOSUB N  go on at line N, and back after it at RETURN
+RETURN  go back after the last GOSUB
+IF X THEN S ELSE T  S when X is not 0, else T; each statements or a line N
+FOR V = A TO B  V from A to B, by 1 or by STEP C after B, up to NEXT
+NEXT [V]  the loop of FOR again, or its end
+END  end the program
+STOP  stop the program, which CONT goes on with
+CONT  go on after STOP, END, or the break key
+STEP  after a stop, run one statement, and stop again
+TRACE ON | OFF  print [N], the number of each line, as the program comes to it
+VARS  list the variables with their values, and the arrays with their sizes
+WHERE  list the GOSUBs, PROCs, FNs, FORs, and DOs that run, the last first
+BREAK [N]  stop before line N, as STOP does; BREAK alone lists them
+BREAK OFF [N]  no breakpoint at line N, or none at all
+REM TEXT  a remark, the rest of the line
+INPUT ["P";] V, ...  the items of a line typed into V, ..., after the prompt P
+GET V  V the code of the next key typed, 0 when none; V$ the key
+GETKEY V  wait for a key, and V its code; V$ the key
+DIM A(N), B$(N, M)  the arrays A of N + 1 elements, B$ of N + 1 rows of M + 1
+HIMEM = A  the top of the program, its variables, and arrays; and CLR
+AUTO [N] [, S]  number the lines typed from N, by S; a number alone ends it
+RENUMBER [N] [, S]  number the lines from N, by S, and the jumps with them
+FIND /T/ [, N-M]  list the lines that hold the text T; with "T", in strings
+CHANGE /T/ TO /U/ [, N-M]  replace T with U, asking for each line
+DATA 1, "A,B", C  the items that READ reads, numbers and strings
+READ V, W$, ...  V and W$ the next items of DATA
+RESTORE [N]  READ from the first DATA again, or from line N
+A$ + B$  LEN ASC VAL INSTR CHR$ STR$ HEX$ BIN$ LEFT$ MID$ RIGHT$ TIME$
+STR$(X, W, D)  X in W columns, D decimals; STRING$(N, A$) UPPER$ LOWER$ TRIM$
+HTTP$(H$, P$)  the body of http://H$P$; URL$(S$) S$ encoded for a path
+UDP OPEN [P]  open UDP on port P, or on a free one; UDP shows the port
+UDP SEND A$, P, D$  the bytes of D$, a datagram to port P of the address A$
+UDP$  the next datagram, or ""; UDPIP$ and UDPPORT its source
+UDP CLOSE  close UDP, as RUN, NEW, END, and SYS do
+TCP LISTEN#N, P [, R, S]  make channel N, 1 to 4, wait for a peer on port P
+TCP OPEN#N, H$, P [, R, S]  open channel N to port P of the host H$
+TCP SEND#N, A$ [, K]  send A$; with K, send what fits, and K is its bytes
+TCP$(N [, M])  up to M bytes that came, or ""; TCPSTATE(N), TCPIP$(N)
+TCP CLOSE [#N [, 1]]  close channel N, with 1 a reset, or every channel
+ON X GOTO N, M, ...  go on at the line of the X-th number, or GOSUB it
+ON FRAME GOSUB N  call line N before a statement once a frame; ON FRAME OFF
+DEF FNA(X) = E  the function FNA of X, as FNA(2); FNA$ gives a string
+DO [WHILE X]  the statements up to LOOP while X, or DO UNTIL X
+LOOP [UNTIL X]  back to DO, until X, or LOOP WHILE X
+EXIT  on after the LOOP of the latest DO
+IF X THEN  the lines up to ELSE or ENDIF when X, with THEN last
+ELSE ... ENDIF  the lines up to ENDIF when not, each first in its line
+DEF PROCA(X)  the lines up to ENDPROC, run by PROCA(2)
+DEF FNA(X)  the lines up to = E, whose E is the value of FNA(2)
+LOCAL X, Y$  X 0 and Y$ empty in a PROC or FN, until it ends
+SLEEP S  wait S seconds, such as 0.5; TI is the microseconds counted
+FOREGROUND N  the color of the characters, 0 to 15, or of R, G, B 0 to 15
+BACKGROUND N  their background, likewise; 0 black, 1 white, 6 blue
+CURSOR ON | OFF  show the cursor, or hide it
+CURSOR C, R [, S]  the cursor to column C, row R; S 0 solid, 1 blinking
+RCURSOR C, R  C and R the column and the row of the cursor
+CHAR C, R, A$ [, F [, B]]  A$ at column C, row R, in colors 0 to 15; no cursor
+SCRCHR(C, R)  the character at column C, row R; SCRCOL(C, R) its colors
+TRAP N  on an error, go on at line N; TRAP alone, stop at errors
+RESUME [NEXT | N]  after TRAP: the statement again, the one after it, or line N
+ER, EL, ERR$(N)  the last error's number and line, and the text of error N
+DS, DS$  the last file or network failure: its number and text
+DOPEN#N, "NAME" [, W] [, S]  open the file NAME as channel N, 1 or 2; W writes
+APPEND#N, "NAME" [, S]  open the file NAME as channel N to write at its end
+DCLOSE [#N]  close channel N, or every channel; a file written is done
+PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
+INPUT#N, V, W$, ...  the items of the next line of channel N, as INPUT
+LINE INPUT#N, A$  A$ the next line of channel N, up to a CR, a LF, or CR LF
+GET#N, A$  A$ the next byte of channel N as a character, "" at the end
+BPUT#N, X [, K]  K bytes of X to channel N, 1 to 4, low first; 1 without K
+SEEK#N, P  the next read of channel N from byte P, the first byte 0
+BGET(N [, K])  K bytes of channel N, 1 to 4, low first; EOF(N) -1 at end
+DIR$("PATH" [, "*.TXT"] [, S]), DIR$  the first name in PATH, then the next
+LOF(N)  the bytes of channel N's file; LOF(0): of DIR$'s last name
+OPM R, V  write V to the register R of the sound chip, a YM2151
+SOUND C, F, D [, I] F Hz on channel C, 0-7, for D seconds, 0 held; instrument I
+SOUND [C, 0]  release channel C, or every channel
+VOL N  the volume of the sound, 0 to 15
+ENVELOPE N, A, D, S, R [, CON, FB]  instrument N, 10 to 15: carriers and CON
+INSTRUMENT N, P()  instrument N, 10 to 15, from P(0) to P(45)
+PLAY "S1", ...  voices 1-8 play: V O T U, A-G # $, W H Q I S ., R M L
+PLAY  stop the music
+TEMPO N  PLAY's tempo, 1 to 255: a whole note is 19.22 / N seconds
+RPLAY(V)  the notes and rests that voice V of PLAY, 1 to 8, has to play
+SAMPLE A, N, R [, M] N words at A at R Hz; M: 0 stereo, 1 16-bit, 2 8-bit mono
+SAMPLE "NAME" [, S]  play the WAV file NAME.WAV of the card, PCM, 8 or 16 bits
+SAMPLE  stop the sample player
+RSAMPLE  the samples that SAMPLE has left to play
+SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
+SPRITE N, OFF  hide sprite N; SPRITE OFF hides all the sprites
+MOVSPR N, X, Y  the top left of sprite N to X, Y, on a grid of 640 by 512
+SPRCOLOR N, I, R, G, B  color I, 1 to 15, of sprite N: R, G, B each 0 to 255
+SPRDEF B, R, A$  row R, 0 to 31, of bitmap B: 32 hex digits, . for 0, clear
+KEY(N)  -1 while the key with USB HID ID N is held, else 0
+FRAME  the frames that the screen has shown, about 60 a second
+GRAPHIC N [, CLR]  0 text, 1 chunky 160x128, 2 bitmap 320x256; CLR clears it
+DOT X, Y, C  pixel X, Y to C: 0xRGB in mode 1, color 0 to 255 in mode 2
+RDOT(X, Y)  the color of pixel X, Y, as DOT takes it
+PALETTE I, R, G, B  color I, 0 to 255, of mode 2: R, G, B each 0 to 255
+CRSR keys, HOME  move the cursor; RETURN takes the line it is in
+CRSR up at the top  scroll back a row; CRSR up and down then move it by a row
+PgUp PgDn  scroll back; on the MEGA65 CTRL and MEGA with CRSR up, down

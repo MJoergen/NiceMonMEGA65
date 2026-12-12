@@ -439,8 +439,8 @@ assembled apart (#152): the monitor's from 0, and BASIC's from
 |---|---|---:|
 | The monitor | `0x0000`–`0x2082` | 8323 |
 | Free | `0x2083`–`0x27FF` | 1917 |
-| BASIC | `0x2800`–`0x79F1` | 20978 |
-| Free | `0x79F2`–`0x7FFF` | 1550 |
+| BASIC | `0x2800`–`0x755E` | 19807 |
+| Free | `0x755F`–`0x7FFF` | 2721 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order
@@ -532,9 +532,12 @@ BASIC's, in this order:
    `basic_mach.nasm`, `basic_trap.nasm`, `basic_snd.nasm`,
    `basic_file.nasm`, and `basic_dbg.nasm`, then
    `common.nasm`, and BASIC's parts of `monlib.nasm` and `mon.nasm`.
-2. `../basic/build/basic_folder.nasm`, the texts with the folder's name,
+2. `../basic/build/basic_help.nasm`, the lines of `HELP`, which
+   `tools/basic_help.py` encodes from `../basic/help.txt`
+   ([basic/README.md](../basic/README.md#building)).
+3. `../basic/build/basic_folder.nasm`, the texts with the folder's name,
    of `DIR` and of error 29.
-3. `../basic/build/version.nasm`.
+4. `../basic/build/version.nasm`.
 
 A program joins `monlib.nasm` and `mon.nasm` whole. An image joins the
 part of each that it calls, the lines up to the comment "The ROM's part

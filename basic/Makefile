@@ -14,7 +14,9 @@
 # ../rom.mk has the ROM: its two images, assembled apart, their sources,
 # VERSION, and FOLDER. This image is the cat of BAS_SOURCES (basic.nasm,
 # the files that its header lists, and its copies of the monitor's
-# common.nasm, and of its parts of monlib.nasm and mon.nasm), build/version.nasm, and
+# common.nasm, and of its parts of monlib.nasm and mon.nasm),
+# build/basic_help.nasm, the lines of HELP, which ../tools/basic_help.py
+# encodes from help.txt, build/version.nasm, and
 # build/basic_folder.nasm, its texts with the folder FOLDER's name. It
 # starts at BASIC_BASE, 0x2800, with the two vectors that the monitor
 # jumps to. The tests here are those of BASIC's statements, their
@@ -50,10 +52,10 @@ all: $(BUILD)/basic.rom
 BAS_FILL      = --version '$(VERSION)'
 BAS_FILL_test = --version V9.9 --keep
 $(BUILD)/basic_image.bin $(BUILD)/basic_image_test.bin: $(BUILD)/basic_image%.bin: \
-    $(BAS_SOURCES) $(BUILD)/version%.nasm $(BUILD)/basic_folder.nasm $(ROM_TOOLS) \
+    $(BAS_SOURCES) $(BUILD)/version%.nasm $(BUILD)/basic_folder.nasm $(BUILD)/basic_help.nasm $(ROM_TOOLS) \
     $(BAS_ROM_TOOL) | $(BUILD)
 	@$(CHECK_TEXTS) $(filter-out $(SHARED),$(BAS_SOURCES))
-	@cat $(BAS_SOURCES) $(BUILD)/basic_folder.nasm $(BUILD)/version$*.nasm > $(BUILD)/basic$*_all.nasm
+	@cat $(BAS_SOURCES) $(BUILD)/basic_help.nasm $(BUILD)/basic_folder.nasm $(BUILD)/version$*.nasm > $(BUILD)/basic$*_all.nasm
 	@$(ASM) -o $(BUILD)/basic_asm$*.bin $(BUILD)/basic$*_all.nasm
 	@$(CHECK_END) $(BUILD)/basic_asm$*.bin $(ROM_END)
 	@$(BAS_ROM) fill $(BUILD)/basic_asm$*.bin $@ $(BAS_FILL$*)
@@ -71,6 +73,12 @@ $(BUILD)/version_test.nasm: FORCE | $(BUILD)
 
 $(BUILD)/basic_folder.nasm: FORCE | $(BUILD)
 	@$(call WRITE_NEW,$(FOLDER_TEXTS),$@)
+
+# The lines of HELP, help.txt, encoded by pairs for the image, which
+# help_lines of basic.nasm decodes
+BAS_HELP_TOOL = $(ROOT)/tools/basic_help.py
+$(BUILD)/basic_help.nasm: help.txt $(BAS_HELP_TOOL) | $(BUILD)
+	@$(PYTHON) $(BAS_HELP_TOOL) help.txt $@
 
 # What the tests share with the monitor's: hello.bin, which load loads,
 # and the cards that time, files, and data write, super.img and full.img

@@ -72,6 +72,7 @@ describes.
 | `romsize.py` | Measures the words of the ROM and of the demo, and writes or checks their tables in `monitor/INTERNALS.md`, `basic/README.md`, and `demo/README.md`. |
 | `ram_map.py` | Checks the tables of the monitor's RAM and BASIC's in `monitor/INTERNALS.md` and `basic/INTERNALS.md` against the sources. |
 | `basic_rom.py` | Fills in the header of BASIC's image after assembly, and checks an image, such as a `BASIC*.ROM` file for a card. |
+| `basic_help.py` | Encodes the lines of BASIC's `HELP`, `basic/help.txt`, by pairs, as assembly for BASIC's image. |
 | `screenshot.py` | Runs a program in `niceemu` and draws its screen as a PNG picture, as the display shows it, in its mode and with its sprites, and with `--debugger` the on-board debugger's strip over its last rows. With a link option, it draws a board's screen, read over the link. |
 | `bump.py` | Moves nice_cpu to a tag, builds the R6 and Nexys4DDR bitstreams, and writes the badge files and `verified.json`. |
 | `release.py` | Builds, tests, and publishes a release (see [RELEASE.md](../doc/RELEASE.md)). |

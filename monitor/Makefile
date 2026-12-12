@@ -515,7 +515,8 @@ BAS_BUILD = $(ROOT)/basic/build
 ROMSIZE = $(PYTHON) ../tools/romsize.py rom --doc INTERNALS.md --basic-doc ../basic/README.md \
             --monitor $(BUILD)/monitor_image_test.bin $(MON_SOURCES) $(BUILD)/folder.nasm \
               $(BUILD)/version_test.nasm \
-            --basic $(BAS_BUILD)/basic_asm_test.bin $(BAS_SOURCES) $(BAS_BUILD)/basic_folder.nasm \
+            --basic $(BAS_BUILD)/basic_asm_test.bin $(BAS_SOURCES) $(BAS_BUILD)/basic_help.nasm \
+              $(BAS_BUILD)/basic_folder.nasm \
               $(BAS_BUILD)/version_test.nasm
 
 romsize: $(ROM_TEST)

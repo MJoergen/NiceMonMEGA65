@@ -239,7 +239,9 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `monitor/INTERNALS.md` and `basic/README.md` and the demo's in
   `demo/README.md`, which the tests of the monitor and the demo
   check), `basic_rom.py` (the header of BASIC's image, filled in and
-  checked, for the ROM and for a card's file, #153), `ram_map.py`
+  checked, for the ROM and for a card's file, #153), `basic_help.py`
+  (the lines of BASIC's `HELP`, `basic/help.txt`, encoded by pairs
+  for its image), `ram_map.py`
   (the tables of the monitor's RAM and BASIC's in their
   `INTERNALS.md`, checked against the `.EQU`s), `screenshot.py`
   (a program's screen in niceemu, or a board's over the link, as a PNG,
@@ -287,7 +289,8 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   vectors, the cold start and the warm start, are all the monitor knows
   of it. `basic/`: BASIC
   (`basic.nasm`, the vectors, the main loop (#54, stage 1 #112), its
-  scanner of a line (#115), its keywords, messages, and help, and the
+  scanner of a line (#115), its keywords and messages, the decoder of
+  `HELP`'s lines, which are `help.txt`, a line each, and the
   map of its RAM, `basic_expr.nasm`, the numbers of stage 2 (#113):
   the tokenizer of a line, the expressions on the FPU, the variables,
   the errors, and `PRINT`, `LET`, and `POKE`, with the functions of
@@ -333,7 +336,8 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   files (#109), and the clock from the real-time clock at the cold
   start (#105), the loader of BASIC's image from a card's `BASIC*.ROM`
   in `monitor_basic.nasm` (#153), and in `common.nasm` what both images share, each with
-  a copy of its own, with `BASIC_BASE` and the vectors), all of
+  a copy of its own, with `BASIC_BASE` and the vectors, and of
+  `monlib.nasm` and `mon.nasm` the part that it calls, `rom.mk`), all of
   it assembly, with no C in the ROM (#149; its tests need clang for
   their programs in C, and mtools, `mkfs.fat`, and `sfdisk`), the
   routines that

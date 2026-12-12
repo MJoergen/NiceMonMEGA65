@@ -1758,19 +1758,8 @@ err
                 DEC     R1, R1
                 CALL    kw_addr         ; the statement's keyword
                 MOVE    R7, R3
-                MOVE    R8, HELP
-:
-                MOVE[M] R12, @R8++
-        ?Z      JMP     main
-                DBL     R5, R12
-                DBL     R5, R5
-                ADD     R5, R5, TEXT_B
-                MOVE    R3, R7
-                CALL    match
-        ?!Z     JMP     :-
-                MOVE    R1, R12
-                CALL    help_line       ; no colors, after hue_off
-                JMP     :-
+                CALL    help_lines      ; its lines, with no colors, after hue_off
+                JMP     main
 
 S_DIVZERO
                 .ASCII_B 'Division by zero'

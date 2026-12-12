@@ -8,7 +8,8 @@ monitor's and BASIC's (issue #152), and each has a table. The script
 joins the sources of each as the Makefile does, with a label in front of each part and of each run of .ASCII
 strings, with the .DAT 0 that ends a packed one, assembles them with
 niceasm.py --symbols, and takes each part's words from the labels'
-addresses. The words it assembles must
+addresses. The encoded lines of HELP, build/basic_help.nasm, are text
+though they are .DAT words. The words it assembles must
 be those of the build's .bin, or it fails, so a label never moves a
 word.
 
@@ -44,7 +45,7 @@ NICEASM = os.path.join(REPO, "nice_cpu", "assembler", "niceasm.py")
 ROM_PARTS = {
     "monitor.nasm": "The dispatch table, the HAL, and the cold start",
     "basic.nasm": "The vectors, the header, the main loop, the scanner, the keywords, the messages, "
-                  "and the help",
+                  "and the decoder of `HELP`'s lines",
     "basic_expr.nasm": "The numbers: the tokenizer, the expressions, the functions, the "
                        "variables, the errors, `PRINT`, `LET`, and `POKE`",
     "basic_prog.nasm": "The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the "
@@ -78,10 +79,14 @@ ROM_PARTS = {
     "monlib.nasm": "The routines that programs join, in BASIC's image without `_io_gets`",
     "mon.nasm": "Of the stubs of the entries, that of `mon_putc` alone",
     "folder.nasm": "The folder's name",
+    "basic_help.nasm": "The lines of `HELP`, encoded by pairs from `help.txt`",
     "basic_folder.nasm": "The texts with the folder's name: `DIR`'s, and the error of a "
                          "card without it",
     "version_test.nasm": "The version in the banner, the tests' `V9.9`",
 }
+# The sources whose .DAT words are text: the lines of HELP, encoded
+# (tools/basic_help.py)
+TEXT_PARTS = {"basic_help.nasm"}
 # The sources that are nice_cpu's
 NICE_CPU_SOURCES = {"demo.nasm"}
 # The demo's parts: the label that starts each, what it is, and whether
@@ -134,11 +139,14 @@ class Marker:
         self.parts: list[tuple[str, str]] = []
         self.runs = 0
         self.in_run = False
+        self.dat_text = False
 
-    def part(self, source: str, what: str) -> None:
+    def part(self, source: str, what: str, text: bool = False) -> None:
+        """A new part, whose .DAT words are text too with text."""
         self.end_run()
         self.lines.append(f"ZZP_{len(self.parts)}\n")
         self.parts.append((source, what))
+        self.dat_text = text
 
     def end_run(self) -> None:
         if self.in_run:
@@ -150,7 +158,8 @@ class Marker:
         # A .DAT 0 right after a text is its end, the 0 byte of a packed
         # text whose length is a multiple of 4 (monitor/monitor.nasm)
         is_text = re.match(r"^\S*\s+\.ASCII", line) is not None or (
-            self.in_run and re.match(r"^\s+\.DAT\s+0\s*(;.*)?$", line) is not None)
+            self.in_run and re.match(r"^\s+\.DAT\s+0\s*(;.*)?$", line) is not None) or (
+            self.dat_text and re.match(r"^\S*\s+\.DAT\b", line) is not None)
         if is_text and not self.in_run:
             self.lines.append(f"ZZT_{self.runs}_{len(self.parts) - 1}\n")
             self.in_run = True
@@ -219,7 +228,8 @@ def image_table(bin_path: str, sources: list[str]) -> tuple[list[str], int, int]
     """The table of an image, and its first address and its end."""
     marker = Marker()
     for path in sources:
-        marker.part(source_name(path), ROM_PARTS[os.path.basename(path)])
+        base = os.path.basename(path)
+        marker.part(source_name(path), ROM_PARTS[base], base in TEXT_PARTS)
         for line in open(path):
             marker.line(line)
     parts = marker.measure(bin_path)

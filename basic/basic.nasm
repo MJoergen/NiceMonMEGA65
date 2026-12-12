@@ -11,8 +11,11 @@
 ; copies of its own, of the last two the parts that it calls.
 ;
 ; This file has the main loop, the scanner of a statement's items, and
-; BASIC's keywords, messages, and help, packed with .ASCII_B and read
-; through the byte window, so that they take no RAM. Stage 1 (issue #112)
+; BASIC's keywords and messages, packed with .ASCII_B and read
+; through the byte window, so that they take no RAM. The lines of HELP
+; are in help.txt, which ../tools/basic_help.py encodes by pairs into
+; build/basic_help.nasm, joined after these files, and help_lines here
+; decodes. Stage 1 (issue #112)
 ; is the shell: the monitor's commands as statements, on the routines
 ; that the commands had, in basic_cmd.nasm, basic_dis.nasm,
 ; basic_net.nasm, and basic_time.nasm, with the scanner of issue #115.
@@ -747,14 +750,57 @@ bas_delete
 ; HELP: the lines of the statements, in LISTO's colors
 st_help
                 CALL    hue_on
-                MOVE    R7, HELP
-:
-                MOVE[M] R1, @R7++
-        ?Z      JMP     hue_off         ; which returns to run_next
-                CALL    help_line
-                JMP     :-
+                CLR     R7              ; every line
+                CALL    help_lines
+                JMP     hue_off         ; which returns to run_next
 
-; help_line: the line of HELP at R1, packed, and CR LF. Its syntax ends
+; help_lines: the lines of HELP, or with R7 not 0 those that start with
+; the keyword at the byte address R7, as a Syntax error prints them
+; (err). The lines are encoded by pairs (../tools/basic_help.py, which
+; writes build/basic_help.nasm from help.txt): bytes at HELP, each
+; line's up to a 0 byte, and a 0 byte after the last. Each line is
+; decoded into HELP_WORDS words of the stack, a character a word and a
+; 0, where match and help_line read it. Uses R1-R6 and R8-R12.
+help_lines
+                MOVE    R8, TEXT_B+4*HELP  ; the next byte
+                SUB     SP, SP, HELP_WORDS
+hls_line
+                MOVE    R2, SP
+:
+                MOVE[M] R1, @R8++
+        ?Z      JMP     :+
+                CALL    help_code
+                JMP     :-
+:
+                CLR     @R2
+                CMP     R2, SP
+        ?Z      ADD     SP, SP, HELP_WORDS  ; no character: the end
+        ?Z      RET
+                MOVE    R5, SP
+                MOVE[M] R3, R7
+        ?!Z     CALL    match
+                MOVE    R1, SP
+        ?Z      CALL    help_line
+                JMP     hls_line
+
+; help_code: the characters of the code R1 of a line of HELP to R2++, a
+; character a word. A code below HELP_PAIR is a character less
+; HELP_CHAR, and one from it up is a pair of codes at HELP_PAIRS, two
+; bytes, the second code first, each a character or a pair again, which
+; nest a few deep. Uses R1.
+help_code
+                CMP     R1, HELP_PAIR
+        ?C      ADD     @R2++, R1, HELP_CHAR
+        ?C      RET
+                DBL     R1, R1
+                ADD     R1, R1, TEXT_B+4*HELP_PAIRS-2*HELP_PAIR
+                PUSH    @R1++           ; the second code, for later
+                MOVE    R1, @R1
+                CALL    help_code       ; the first code's characters
+                POP     R1
+                JMP     help_code       ; which returns to the caller
+
+; help_line: the line of HELP at R1, a character a word, and CR LF. Its syntax ends
 ; at two blanks, and blanks up to column HELP_COL, two at least, come
 ; before the text after it, so that the texts keep two blanks alone
 ; (#198). In LISTO's colors, the syntax has the keywords in the user's
@@ -762,9 +808,8 @@ st_help
 ; text after it is in the user's color. Uses R1-R6 and R9-R12.
 HELP_COL        .EQU    20              ; the column of the texts
 help_line
-                SHL     R9, R1, 2
-                ADD     R9, R9, TEXT_B  ; the next byte
-                MOVE    R12, R9         ; column 0
+                MOVE    R9, R1          ; the next character
+                MOVE    R12, R1         ; column 0
                 CLR     R10             ; 0 in the syntax, 1 in a string, 2 after
                 CLR     R11             ; not 0 in a name
 hl_char
@@ -970,208 +1015,5 @@ S_DOTBAS
                 .DAT    0
 
 ; The lines of HELP, which a Syntax error also prints, those that start
-; with the statement's keyword and a blank
-HELP            .DAT    H_SYS, H_USR, H_PTR, H_L, H_LOAD, H_TFTP, H_SAVET, H_SAVE, H_TFTPS, H_TFTPB, H_DEL, H_DELL, H_DIR, H_DIRP, H_TFTPL, H_SLOT, H_D, H_U
-                .DAT    H_I, H_ID, H_M, H_B, H_T, H_TN, H_C, H_V, H_H, H_Q, H_PR, H_LET, H_LETA, H_SWAP
-                .DAT    H_POKE, H_RUN, H_RUNF, H_RUNT, H_LIST, H_LISTO, H_NEW, H_CLR, H_GOTO, H_GOSUB, H_RET, H_IF
-                .DAT    H_FOR, H_NEXT, H_END, H_STOP, H_CONT, H_STEP, H_TRACE, H_VARS, H_WHERE, H_BREAK, H_BOFF, H_REM, H_INPUT, H_GET, H_GETK, H_DIM, H_HIMEM, H_AUTO, H_REN, H_FIND, H_CHANGE
-                .DAT    H_DATA, H_READ, H_REST, H_STR, H_STRF, H_HTTP, H_UDP, H_UDPS, H_UDPR, H_UDPC, H_TCPL, H_TCPO, H_TCPS, H_TCPR, H_TCPC, H_ON, H_ONF, H_DEF, H_DO, H_LOOP, H_EXIT
-                .DAT    H_BIF, H_ELSE, H_PROC, H_FNL, H_LOCAL, H_SLEEP, H_FG, H_BG, H_CUR, H_CURP, H_RCUR, H_CHAR, H_SCRCHR
-                .DAT    H_TRAP, H_RESUME, H_ER, H_DS
-                .DAT    H_DOPEN, H_APPEND, H_DCLOSE, H_PRF, H_INF, H_LINE, H_GETF, H_BPUT, H_SEEK, H_BGET, H_DIRS, H_LOF, H_OPM, H_SOUND, H_SOUNDR, H_VOL, H_ENV, H_INSTR, H_PLAY, H_PLAYS, H_TEMPO, H_RPLAY, H_SAMPLE, H_SAMPLEW, H_SAMPLES, H_RSAMPLE
-                .DAT    H_SPRITE, H_SPROFF, H_MOVSPR, H_SPRCOL, H_SPRDEF, H_KEY, H_FRAME, H_GRAPH, H_DOT, H_RDOT, H_PAL
-                .DAT    H_P, H_PU, H_PG, 0
-H_SYS           .ASCII_B 'SYS A  call the program at A, such as SYS 0x8000; SYS 0 restarts'
-                .DAT    0
-H_USR           .ASCII_B 'USR(A, X, ...)  R1 of the routine at A, called quietly with up to 4 words X'
-H_PTR           .ASCII_B 'POINTER(V)  the address of the value of V, A(0), or A$, to pass to USR'
-H_L             .ASCII_B 'LOAD  enter lines of ADDR WORD in hex, as a .bin file has them'
-H_LOAD          .ASCII_B 'LOAD "NAME" [, S]  load the program NAME.BAS, or NAME.BIN, from the SD card'
-H_TFTP          .ASCII_B 'LOAD "NAME", "IP"  load it from the TFTP server at IP'
-H_SAVET         .ASCII_B 'SAVE "NAME" [, S]  save the program as the text NAME.BAS'
-                .DAT    0
-H_SAVE          .ASCII_B 'BSAVE "NAME", A, N [, S]  save N words from A as the .bin file NAME'
-H_TFTPS         .ASCII_B 'SAVE "NAME", "IP"  save it to the TFTP server at IP (nicemon.py tftpd --write)'
-H_TFTPB         .ASCII_B 'BSAVE "NAME", A, N, "IP"  save the words to the TFTP server at IP'
-H_DEL           .ASCII_B 'DELETE "NAME" [, S]  delete the file NAME of the SD card'
-                .DAT    0
-H_DELL          .ASCII_B 'DELETE N [- M]  delete the lines from N to M'
-                .DAT    0
-H_DIR           .ASCII_B 'DIR [S]  list the files of the card in slot S, or of the one mounted'
-                .DAT    0
-H_DIRP          .ASCII_B 'DIR "PATH"  list the files of the folder PATH, such as "GAMES/OLD"'
-H_SLOT          .ASCII_B '  S, a slot, mounts its card first, for the statements after it too'
-H_TFTPL         .ASCII_B 'DIR "IP" [, "PAT"]  list the files of nicemon.py tftpd at IP, or those of PAT'
-H_D             .ASCII_B 'DUMP [A] [, N]  show N words from A, in hex, or the next ones'
-H_U             .ASCII_B 'DIS [A] [, N]  disassemble N instructions from A, or the next ones'
-H_I             .ASCII_B 'IP ["A.B.C.D"]  show the IP address, or set it, such as "192.168.1.65"'
-H_ID            .ASCII_B 'DHCP  get the IP address from a DHCP server'
-H_M             .ASCII_B 'MAC ["MAC"]  show the MAC address, or set it, "02:4E:49:43:45:01"'
-H_B             .ASCII_B 'BAUD [RATE]  show the UART baud rate, or set it, such as 921600'
-H_T             .ASCII_B 'TIME ["D T"]  show the local time, or set it, "2026-11-11 14:30:00"'
-H_TN            .ASCII_B 'NTP ["S"] [, "Z"]  set it from time server S, Z local time less UTC, "+01:00"'
-H_C             .ASCII_B 'CLS  clear the screen'
-H_V             .ASCII_B 'VER  the version'
-                .DAT    0
-H_H             .ASCII_B 'HALT  halt the core'
-H_Q             .ASCII_B 'HELP  the statements'
-                .DAT    0
-H_PR            .ASCII_B 'PRINT X; "T", ...  print numbers and strings, ; and , between them; ? is PRINT'
-H_LET           .ASCII_B 'LET V = X  set the variable V, or V$ to a string; LET may be left out'
-H_LETA          .ASCII_B 'LET V += X  add X to V, and V -= X subtracts it; A$ += B$ adds B$ to A$'
-H_SWAP          .ASCII_B 'SWAP V, W  exchange the values of V and W, two numbers or two strings'
-H_POKE          .ASCII_B 'POKE A, X  write X to the word at A, which PEEK(A) reads'
-                .DAT    0
-H_RUN           .ASCII_B 'RUN [N]  run the program, from line N or its first, after CLR'
-H_RUNF          .ASCII_B 'RUN "NAME" [, S]  load NAME and run it; NAME.BIN at 0x8000'
-H_RUNT          .ASCII_B 'RUN "NAME", "IP"  load NAME from the TFTP server at IP and run it'
-H_LIST          .ASCII_B 'LIST [N] [- M]  list the lines of the program, those from N to M'
-                .DAT    0
-H_LISTO         .ASCII_B 'LISTO N  1 indents LIST, 2 colors LIST, DIS, DUMP, DIR, HELP; 3 both'
-                .DAT    0
-H_NEW           .ASCII_B 'NEW  delete the program and its variables'
-H_CLR           .ASCII_B 'CLR  clear the variables'
-                .DAT    0
-H_GOTO          .ASCII_B 'GOTO N  go on at line N'
-H_GOSUB         .ASCII_B 'GOSUB N  go on at line N, and back after it at RETURN'
-H_RET           .ASCII_B 'RETURN  go back after the last GOSUB'
-                .DAT    0
-H_IF            .ASCII_B 'IF X THEN S ELSE T  S when X is not 0, else T; each statements or a line N'
-H_FOR           .ASCII_B 'FOR V = A TO B  V from A to B, by 1 or by STEP C after B, up to NEXT'
-                .DAT    0
-H_NEXT          .ASCII_B 'NEXT [V]  the loop of FOR again, or its end'
-H_END           .ASCII_B 'END  end the program'
-                .DAT    0
-H_STOP          .ASCII_B 'STOP  stop the program, which CONT goes on with'
-H_CONT          .ASCII_B 'CONT  go on after STOP, END, or the break key'
-H_STEP          .ASCII_B 'STEP  after a stop, run one statement, and stop again'
-H_TRACE         .ASCII_B 'TRACE ON | OFF  print [N], the number of each line, as the program comes to it'
-H_VARS          .ASCII_B 'VARS  list the variables with their values, and the arrays with their sizes'
-H_WHERE         .ASCII_B 'WHERE  list the GOSUBs, PROCs, FNs, FORs, and DOs that run, the last first'
-H_BREAK         .ASCII_B 'BREAK [N]  stop before line N, as STOP does; BREAK alone lists them'
-H_BOFF          .ASCII_B 'BREAK OFF [N]  no breakpoint at line N, or none at all'
-H_REM           .ASCII_B 'REM TEXT  a remark, the rest of the line'
-                .DAT    0
-H_INPUT         .ASCII_B 'INPUT ["P";] V, ...  the items of a line typed into V, ..., after the prompt P'
-H_GET           .ASCII_B 'GET V  V the code of the next key typed, 0 when none; V$ the key'
-                .DAT    0
-H_GETK          .ASCII_B 'GETKEY V  wait for a key, and V its code; V$ the key'
-                .DAT    0
-H_DIM           .ASCII_B 'DIM A(N), B$(N, M)  the arrays A of N + 1 elements, B$ of N + 1 rows of M + 1'
-H_HIMEM         .ASCII_B 'HIMEM = A  the top of the program, its variables, and arrays; and CLR'
-H_AUTO          .ASCII_B 'AUTO [N] [, S]  number the lines typed from N, by S; a number alone ends it'
-H_REN           .ASCII_B 'RENUMBER [N] [, S]  number the lines from N, by S, and the jumps with them'
-H_FIND          .ASCII_B 'FIND /T/ [, N-M]  list the lines that hold the text T; with "T", in strings'
-H_CHANGE
-                .ASCII_B 'CHANGE /T/ TO /U/ [, N-M]  replace T with U, asking for each line'
-H_DATA          .ASCII_B 'DATA 1, "A,B", C  the items that READ reads, numbers and strings'
-                .DAT    0
-H_READ          .ASCII_B 'READ V, W$, ...  V and W$ the next items of DATA'
-                .DAT    0
-H_REST          .ASCII_B 'RESTORE [N]  READ from the first DATA again, or from line N'
-H_STR           .ASCII_B 'A$ + B$  LEN ASC VAL INSTR CHR$ STR$ HEX$ BIN$ LEFT$ MID$ RIGHT$ TIME$'
-H_STRF          .ASCII_B 'STR$(X, W, D)  X in W columns, D decimals; STRING$(N, A$) UPPER$ LOWER$ TRIM$'
-H_HTTP          .ASCII_B 'HTTP$(H$, P$)  the body of http://H$P$; URL$(S$) S$ encoded for a path'
-H_UDP           .ASCII_B 'UDP OPEN [P]  open UDP on port P, or on a free one; UDP shows the port'
-H_UDPS          .ASCII_B 'UDP SEND A$, P, D$  the bytes of D$, a datagram to port P of the address A$'
-H_UDPR          .ASCII_B 'UDP$  the next datagram, or ""; UDPIP$ and UDPPORT its source'
-H_UDPC          .ASCII_B 'UDP CLOSE  close UDP, as RUN, NEW, END, and SYS do'
-H_TCPL          .ASCII_B 'TCP LISTEN#N, P [, R, S]  make channel N, 1 to 4, wait for a peer on port P'
-H_TCPO          .ASCII_B 'TCP OPEN#N, H$, P [, R, S]  open channel N to port P of the host H$'
-H_TCPS          .ASCII_B 'TCP SEND#N, A$ [, K]  send A$; with K, send what fits, and K is its bytes'
-H_TCPR          .ASCII_B 'TCP$(N [, M])  up to M bytes that came, or ""; TCPSTATE(N), TCPIP$(N)'
-H_TCPC          .ASCII_B 'TCP CLOSE [#N [, 1]]  close channel N, with 1 a reset, or every channel'
-H_ON            .ASCII_B 'ON X GOTO N, M, ...  go on at the line of the X-th number, or GOSUB it'
-H_ONF           .ASCII_B 'ON FRAME GOSUB N  call line N before a statement once a frame; ON FRAME OFF'
-H_DEF           .ASCII_B 'DEF FNA(X) = E  the function FNA of X, as FNA(2); FNA$ gives a string'
-H_DO            .ASCII_B 'DO [WHILE X]  the statements up to LOOP while X, or DO UNTIL X'
-H_LOOP          .ASCII_B 'LOOP [UNTIL X]  back to DO, until X, or LOOP WHILE X'
-                .DAT    0
-H_EXIT          .ASCII_B 'EXIT  on after the LOOP of the latest DO'
-                .DAT    0
-H_BIF           .ASCII_B 'IF X THEN  the lines up to ELSE or ENDIF when X, with THEN last'
-H_ELSE          .ASCII_B 'ELSE ... ENDIF  the lines up to ENDIF when not, each first in its line'
-H_PROC          .ASCII_B 'DEF PROCA(X)  the lines up to ENDPROC, run by PROCA(2)'
-H_FNL           .ASCII_B 'DEF FNA(X)  the lines up to = E, whose E is the value of FNA(2)'
-H_LOCAL         .ASCII_B 'LOCAL X, Y$  X 0 and Y$ empty in a PROC or FN, until it ends'
-                .DAT    0
-H_SLEEP         .ASCII_B 'SLEEP S  wait S seconds, such as 0.5; TI is the microseconds counted'
-                .DAT    0
-H_FG            .ASCII_B 'FOREGROUND N  the color of the characters, 0 to 15, or of R, G, B 0 to 15'
-H_BG            .ASCII_B 'BACKGROUND N  their background, likewise; 0 black, 1 white, 6 blue'
-H_CUR           .ASCII_B 'CURSOR ON | OFF  show the cursor, or hide it'
-                .DAT    0
-H_CURP          .ASCII_B 'CURSOR C, R [, S]  the cursor to column C, row R; S 0 solid, 1 blinking'
-H_RCUR          .ASCII_B 'RCURSOR C, R  C and R the column and the row of the cursor'
-H_CHAR          .ASCII_B 'CHAR C, R, A$ [, F [, B]]  A$ at column C, row R, in colors 0 to 15; no cursor'
-H_SCRCHR
-                .ASCII_B 'SCRCHR(C, R)  the character at column C, row R; SCRCOL(C, R) its colors'
-H_TRAP          .ASCII_B 'TRAP N  on an error, go on at line N; TRAP alone, stop at errors'
-                .DAT    0
-H_RESUME
-                .ASCII_B 'RESUME [NEXT | N]   after TRAP: the statement again, the one after it, or line N'
-                .DAT    0
-H_ER            .ASCII_B "ER, EL, ERR$(N)     the last error's number and line, and the text of error N"
-H_DS            .ASCII_B "DS, DS$             the last file or network failure: its number and text"
-H_DOPEN         .ASCII_B 'DOPEN#N, "NAME" [, W] [, S]  open the file NAME as channel N, 1 or 2; W writes'
-H_APPEND
-                .ASCII_B 'APPEND#N, "NAME" [, S]  open the file NAME as channel N to write at its end'
-H_DCLOSE
-                .ASCII_B 'DCLOSE [#N]         close channel N, or every channel; a file written is done'
-H_PRF           .ASCII_B 'PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT'
-H_INF           .ASCII_B 'INPUT#N, V, W$, ...  the items of the next line of channel N, as INPUT'
-H_LINE          .ASCII_B 'LINE INPUT#N, A$  A$ the next line of channel N, up to a CR, a LF, or CR LF'
-H_GETF          .ASCII_B 'GET#N, A$  A$ the next byte of channel N as a character, "" at the end'
-H_BPUT          .ASCII_B 'BPUT#N, X [, K]  K bytes of X to channel N, 1 to 4, low first; 1 without K'
-H_BGET          .ASCII_B 'BGET(N [, K])  K bytes of channel N, 1 to 4, low first; EOF(N) -1 at end'
-                .DAT    0
-H_DIRS          .ASCII_B 'DIR$("PATH" [, "*.TXT"] [, S]), DIR$  the first name in PATH, then the next'
-H_SEEK          .ASCII_B 'SEEK#N, P  the next read of channel N from byte P, the first byte 0'
-H_LOF           .ASCII_B "LOF(N)              the bytes of channel N's file; LOF(0): of DIR$'s last name"
-H_OPM           .ASCII_B 'OPM R, V  write V to the register R of the sound chip, a YM2151'
-H_SOUND         .ASCII_B 'SOUND C, F, D [, I] F Hz on channel C, 0-7, for D seconds, 0 held; instrument I'
-H_SOUNDR
-                .ASCII_B 'SOUND [C, 0]        release channel C, or every channel'
-                .DAT    0
-H_VOL           .ASCII_B 'VOL N  the volume of the sound, 0 to 15'
-H_ENV           .ASCII_B 'ENVELOPE N, A, D, S, R [, CON, FB]  instrument N, 10 to 15: carriers and CON'
-                .DAT    0
-H_INSTR         .ASCII_B 'INSTRUMENT N, P()  instrument N, 10 to 15, from P(0) to P(45)'
-H_PLAY          .ASCII_B 'PLAY "S1", ...  voices 1-8 play: V O T U, A-G # $, W H Q I S ., R M L'
-H_PLAYS         .ASCII_B 'PLAY  stop the music'
-                .DAT    0
-H_TEMPO         .ASCII_B "TEMPO N             PLAY's tempo, 1 to 255: a whole note is 19.22 / N seconds"
-H_RPLAY         .ASCII_B 'RPLAY(V)  the notes and rests that voice V of PLAY, 1 to 8, has to play'
-                .DAT    0
-H_SAMPLE
-                .ASCII_B 'SAMPLE A, N, R [, M] N words at A at R Hz; M: 0 stereo, 1 16-bit, 2 8-bit mono'
-H_SAMPLEW
-                .ASCII_B 'SAMPLE "NAME" [, S]  play the WAV file NAME.WAV of the card, PCM, 8 or 16 bits'
-H_SAMPLES
-                .ASCII_B 'SAMPLE              stop the sample player'
-H_RSAMPLE
-                .ASCII_B 'RSAMPLE             the samples that SAMPLE has left to play'
-                .DAT    0
-H_SPRITE
-                .ASCII_B 'SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N'
-                .DAT    0
-H_SPROFF
-                .ASCII_B 'SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites'
-H_MOVSPR
-                .ASCII_B 'MOVSPR N, X, Y      the top left of sprite N to X, Y, on a grid of 640 by 512'
-H_SPRCOL
-                .ASCII_B 'SPRCOLOR N, I, R, G, B  color I, 1 to 15, of sprite N: R, G, B each 0 to 255'
-                .DAT    0
-H_SPRDEF
-                .ASCII_B 'SPRDEF B, R, A$     row R, 0 to 31, of bitmap B: 32 hex digits, . for 0, clear'
-H_KEY           .ASCII_B 'KEY(N)              -1 while the key with USB HID ID N is held, else 0'
-H_FRAME         .ASCII_B 'FRAME               the frames that the screen has shown, about 60 a second'
-H_GRAPH         .ASCII_B 'GRAPHIC N [, CLR]   0 text, 1 chunky 160x128, 2 bitmap 320x256; CLR clears it'
-H_DOT           .ASCII_B 'DOT X, Y, C         pixel X, Y to C: 0xRGB in mode 1, color 0 to 255 in mode 2'
-H_RDOT          .ASCII_B 'RDOT(X, Y)          the color of pixel X, Y, as DOT takes it'
-                .DAT    0
-H_PAL           .ASCII_B 'PALETTE I, R, G, B  color I, 0 to 255, of mode 2: R, G, B each 0 to 255'
-H_P             .ASCII_B 'CRSR keys, HOME  move the cursor; RETURN takes the line it is in'
-                .DAT    0
-H_PU            .ASCII_B 'CRSR up at the top  scroll back a row; CRSR up and down then move it by a row'
-H_PG            .ASCII_B 'PgUp PgDn  scroll back; on the MEGA65 CTRL and MEGA with CRSR up, down'
+; with the statement's keyword and a blank, are in help.txt, a line
+; each, and in the image encoded, as build/basic_help.nasm

@@ -1680,8 +1680,20 @@ for a card too, `build/basic.rom`
 `basic_file.nasm`, and `basic_dbg.nasm`, BASIC's copies of the
 monitor's `common.nasm`, and of the parts of `monlib.nasm` and
 `mon.nasm` that it calls ([monitor/INTERNALS.md](../monitor/INTERNALS.md#the-build)),
-the version, and the texts with the card's folder. `basic.nasm`'s header says what
-each file has, and "Its words" below has the words of each.
+the lines of `HELP`, the version, and the texts with the card's folder.
+`basic.nasm`'s header says what each file has, and "Its words" below
+has the words of each.
+
+The lines of `HELP` are in `help.txt`, a line each, as they are shown,
+in `HELP`'s order, and that is the file to edit. They are the largest
+text of the image, so `../tools/basic_help.py` encodes them by pairs
+into `build/basic_help.nasm`, in little more than half their bytes: a
+byte of a line is a character, or a pair of two such bytes, which is
+again a character or a pair, and the script makes a pair of the two
+that most often stand side by side, 160 times. `help_lines` of
+`basic.nasm` decodes a line into words of the stack, and shows it.
+The script fails when a line has more than 80 characters, or one that
+is not printable ASCII, or when its bytes do not decode to the lines.
 
 The image starts with its header, after the two vectors: a magic word,
 the interface, the length, a checksum, the address of the version
@@ -1918,15 +1930,16 @@ they come from, in the order that the Makefile joins them. The column
 "Text" counts the words of the texts, which are part of "Words", packed
 four characters a word with `.ASCII_B`. `common.nasm`, `monlib.nasm`,
 and `mon.nasm` are BASIC's copies of the monitor's files, the last two
-of the parts that it calls, and the version is that of the tests,
-`V9.9`. `make -C monitor test` checks the
+of the parts that it calls, the words of `build/basic_help.nasm` are
+all text, the encoded lines of `HELP` and their pairs, and the version
+is that of the tests, `V9.9`. `make -C monitor test` checks the
 table, and `make romsize` writes it again.
 
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 3519 | 2640 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1940 | 39 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 1041 | 279 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1928 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 2072 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1420 | 298 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2074 | 237 |
@@ -1943,7 +1956,8 @@ table, and `make romsize` writes it again.
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 178 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 107 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
+| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1319 | 1319 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 20978 | 3549 |
+| In all | | 19807 | 2507 |
 <!-- /romsize basic -->
