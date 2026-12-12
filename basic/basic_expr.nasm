@@ -113,6 +113,8 @@ FPU_STATUS      .EQU    0xFFFFFF8D      ; the depth, the flags in bits 11..8, an
 FPU_CLEAR       .EQU    0x101           ; the commands: CLEAR 1, the stack and the flags,
 FPU_DROP        .EQU    0x03            ; DROP,
 FPU_NEG         .EQU    0x15            ; NEG,
+FPU_ABS         .EQU    0x16            ; ABS,
+FPU_XMUL        .EQU    0x1E            ; XMUL,
 FPU_NOT         .EQU    0x63            ; NOT,
 FPU_SCALE10     .EQU    0x39            ; SCALE10,
 FPU_DIGITS15    .EQU    0x0F3A          ; DIGITS 15,
@@ -1565,10 +1567,12 @@ put_digits
 ; put_fix: X, taken off the FPU's stack, rounded to R2 decimals, 0 to
 ; 15, and written with all of them, as C's %.Df: DIGITS n, n the digits
 ; before the point and R2, which may round up to one digit more, as 9.996
-; does to 10.00. When n is above 15, as PRINT writes it; when n is 0 or
-; less, X rounds to 10^-R2 or to 0, as its digits are above 5 or not,
-; and a half to 0, as DIGITS rounds a tie to even. A result of 0 has no
-; sign (issue #206). With R2 < 0, put_num. Uses
+; does to 10.00. When n is above 15, as PRINT writes it; when n is below
+; 0, X rounds to 0; and when n is 0, to 10^-R2 or to 0, as |X| 10^(R2+1)
+; is above 5 or not, and a half to 0, as DIGITS rounds a tie to even.
+; XMUL gives that product exactly, rounded and with its error, as 15
+; digits do not tell 0.05, which is above the half, from a half. A
+; result of 0 has no sign (issue #206). With R2 < 0, put_num. Uses
 ; R1-R7 and R9-R12.
 put_fix
                 TST     R2
@@ -1585,8 +1589,6 @@ put_fix
                 ADD     R5, R11, @FPU_X_W
                 ADD     R5, R5, 1       ; n
                 MOVE    @FPU_CMD, FPU_DROP
-                MOVE    R4, @FPU_X_HI   ; the digits
-                MOVE    R6, @FPU_X_LO
                 MOVE    @FPU_CMD, FPU_DROP
                 SUB[M]  R0, R5, 1
         ?N      JMP     pf_small
@@ -1602,7 +1604,18 @@ put_fix
 pf_small
                 TST     R5
         ?!Z     JMP     pf_drop         ; n < 0: 0
-                CMP     R4, 0x50000000
+                MOVE    @FPU_CMD, FPU_ABS
+                MOVE    @FPU_X_W, 1
+                ADD     @FPU_X_W, R11, 1
+                MOVE    @FPU_CMD, FPU_SCALE10  ; 10^(D+1), which is exact
+                MOVE    @FPU_CMD, FPU_XMUL  ; |X| 10^(D+1), and its error,
+                MOVE    R1, @FPU_STATUS
+                MOVE    @FPU_CMD, FPU_DROP
+                MOVE    R4, @FPU_X_HI
+                MOVE    R6, @FPU_X_LO
+                AND[M]  R0, R1, FPU_ZERO+FPU_NEGATIVE
+        ?Z      OR      R6, R6, 1       ; which, above 0, is a bit more
+                CMP     R4, 0x40140000  ; against 5
         ?Z      TST     R6
         ?Z      JMP     pf_drop         ; a half, to the even 0
         ?!C     MOVE    R9, 0x10000000  ; 10^-D

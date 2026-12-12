@@ -552,10 +552,14 @@ Stage 5 (#116) has strings, as V2 has them, written in
   digits before the point plus `D`, which rounds once and correctly,
   and a carry, as of 9.996 to 10.00, comes back as 1 and zeros with
   the exponent one higher, so one more digit is shown. An `n` of 0 is
-  10^-D or 0, as the digits are above a half or not, and an `n` below
-  0 is 0. A result of 0 has no sign, and an `n` above 15, which the
-  FPU's 15 digits cannot show, is shown as `PRINT` shows it, in E
-  notation from 10^15 on.
+  10^-D or 0, as `X` is above a half of 10^-D or not, and an `n` below
+  0 is 0. For an `n` of 0 the FPU has no digits to ask for, and its 15
+  digits do not tell: 0.05 is a little above the half of 0.1 in
+  binary, and C shows it as 0.1. So `put_fix` takes |X| · 10^(D+1)
+  with `XMUL`, the product rounded and its error, which are exact, and
+  compares them with 5. A result of 0 has no sign, and an `n` above
+  15, which the FPU's 15 digits cannot show, is shown as `PRINT` shows
+  it, in E notation from 10^15 on.
 - **Binary, and `POINTER`, of #206** (decided on 2026-12-11): a
   constant after `0b` is a `K_HEX` token with `HEX_BIN` and the count
   of its digits typed, up to 32, so `LIST` shows `0b00111100` with its
@@ -2547,6 +2551,8 @@ leaves 1937 free. TCP, #207, is 487 words more, and leaves 1450 free
 where about 300 were guessed: 236 of `basic_mach.nasm`, 87 of
 `basic.nasm`, the keywords and four lines of `HELP`, and 8 of the
 calls at the stops. They leave 1116 free (measured 2026-12-12).
+The half of `STR$`'s last decimal by `XMUL` is 24 words more, and
+leaves 1092 free (measured 2026-12-12).
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

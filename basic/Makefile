@@ -439,7 +439,8 @@ LOAD_TAIL = \rload\r9001 7\003sys 0x8000\rdump 0x9000, 4\rdump 0x1DBFF, 1\rhalt\
 # and of an empty one, and its errors; UPPER$ and LOWER$ of the letters
 # of ISO 8859-1, but x and /, and of an empty string; TRIM$ of blanks,
 # TAB, CR, and LF, and of a string of them alone; STR$ with a width and
-# decimals, rounded as C's printf, with a carry, ties to even, a result
+# decimals, rounded as C's printf, with a carry, ties to even, 0.05 to
+# one decimal, above the half in binary, and a number just below, a result
 # of 0 with no sign, and E notation past 15 digits, and its errors; LIST
 # of them; and a loop under a low HIMEM, whose sweeps come while
 # STRING$, UPPER$, and LOWER$ make their blocks.
