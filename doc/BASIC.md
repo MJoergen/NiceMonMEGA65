@@ -467,7 +467,7 @@ these do not say otherwise.
 
 - **`LISTO N`**, BBC BASIC's name, sets two bits: bit 0 indents and
   right-aligns the line numbers, and bit 1 colors `LIST`, `DIS`,
-  `DUMP`, and `HELP`. The default is 3, which a cold start sets and
+  `DUMP`, `HELP`, and, since V3.3.1, the names of `DIR`. The default is 3, which a cold start sets and
   `NEW` keeps. `LISTO` is a new keyword, so a program with a variable
   of that name breaks (#160), and the release notes say so.
 - **The indent is computed, never stored.** A line stores its tokens

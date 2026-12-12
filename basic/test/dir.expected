@@ -1,0 +1,146 @@
+NiceMon V9.9, BASIC V9.9
+HELP lists the statements
+READY.
+10 CLS: DIR "KINDS"
+20 FOR R = 0 TO 11: A = 0xFFFF0000 + 80 * R
+30 PRINT HEX$(PEEK(A)); " "; HEX$(PEEK(A + 3)); " "; HEX$(PEEK(A + 35)): NEXT
+RUN
+Directory of NICE/KINDS in slot 0
+OLD.BAS                        <DIR>
+GAME.BAS                           1
+prog.bin                           2
+BASIC9.ROM                         3
+Song.Wav                           4
+NOTES.TXT                          5
+BAS                                6
+A name longer than 24 characters.bas
+                                   7
+X.BASE                             8
+Files: 8, directories: 1
+000FFF44 000FFF65 000FFF20
+00099F4F 00099F2E 00099F3E
+0009F947 0009F945 000FFF31
+000FF070 000FF067 000FFF32
+000F9F42 000F9F49 000FFF33
+0000FF53 0000FF67 000FFF34
+000FFF4E 000FFF45 000FFF35
+000FFF42 000FFF20 000FFF36
+0009F941 0009F961 0009F973
+0009F920 0009F920 000FFF37
+000FFF58 000FFF41 000FFF38
+000FFF46 000FFF65 000FFF20
+READY.
+LISTO 1
+READY.
+RUN
+Directory of NICE/KINDS in slot 0
+OLD.BAS                        <DIR>
+GAME.BAS                           1
+prog.bin                           2
+BASIC9.ROM                         3
+Song.Wav                           4
+NOTES.TXT                          5
+BAS                                6
+A name longer than 24 characters.bas
+                                   7
+X.BASE                             8
+Files: 8, directories: 1
+000FFF44 000FFF65 000FFF20
+000FFF4F 000FFF2E 000FFF3E
+000FFF47 000FFF45 000FFF31
+000FFF70 000FFF67 000FFF32
+000FFF42 000FFF49 000FFF33
+000FFF53 000FFF67 000FFF34
+000FFF4E 000FFF45 000FFF35
+000FFF42 000FFF20 000FFF36
+000FFF41 000FFF61 000FFF73
+000FFF20 000FFF20 000FFF37
+000FFF58 000FFF41 000FFF38
+000FFF46 000FFF65 000FFF20
+READY.
+LISTO 3
+READY.
+BACKGROUND 14: FOREGROUND 7
+READY.
+RUN
+Directory of NICE/KINDS in slot 0
+OLD.BAS                        <DIR>
+GAME.BAS                           1
+prog.bin                           2
+BASIC9.ROM                         3
+Song.Wav                           4
+NOTES.TXT                          5
+BAS                                6
+A name longer than 24 characters.bas
+                                   7
+X.BASE                             8
+Files: 8, directories: 1
+99FFF044 99FFF065 99FFF020
+99FFF04F 99FFF02E 99FFF03E
+99F9F947 99F9F945 99FFF031
+99FFF070 99FFF067 99FFF032
+99FF9F42 99FF9F49 99FFF033
+99F0FF53 99F0FF67 99FFF034
+99FFF04E 99FFF045 99FFF035
+99FFF042 99FFF020 99FFF036
+99F9F941 99F9F961 99F9F973
+99F9F920 99F9F920 99FFF037
+99FFF058 99FFF041 99FFF038
+99FFF046 99FFF065 99FFF020
+READY.
+FOREGROUND 1: BACKGROUND 0
+READY.
+DIR "KINDS": PRINT HEX$(PEEK(0xFFFF0000))
+Directory of NICE/KINDS in slot 0
+OLD.BAS                        <DIR>
+GAME.BAS                           1
+prog.bin                           2
+BASIC9.ROM                         3
+Song.Wav                           4
+NOTES.TXT                          5
+BAS                                6
+A name longer than 24 characters.bas
+                                   7
+X.BASE                             8
+Files: 8, directories: 1
+99F9F920
+READY.
+DIR "NONE"
+File error 21, no such file
+READY.
+HALT
+Halted
+Screen:
+|99FF9F42 99FF9F49 99FFF033
+|99F0FF53 99F0FF67 99FFF034
+|99FFF04E 99FFF045 99FFF035
+|99FFF042 99FFF020 99FFF036
+|99F9F941 99F9F961 99F9F973
+|99F9F920 99F9F920 99FFF037
+|99FFF058 99FFF041 99FFF038
+|99FFF046 99FFF065 99FFF020
+|READY.
+|FOREGROUND 1: BACKGROUND 0
+|READY.
+|DIR "KINDS": PRINT HEX$(PEEK(0xFFFF0000))
+|Directory of NICE/KINDS in slot 0
+|OLD.BAS                        <DIR>
+|GAME.BAS                           1
+|prog.bin                           2
+|BASIC9.ROM                         3
+|Song.Wav                           4
+|NOTES.TXT                          5
+|BAS                                6
+|A name longer than 24 characters.bas
+|                                   7
+|X.BASE                             8
+|Files: 8, directories: 1
+|99F9F920
+|READY.
+|DIR "NONE"
+|File error 21, no such file
+|READY.
+|HALT
+|Halted
+U at the halt 000000
+exit 0

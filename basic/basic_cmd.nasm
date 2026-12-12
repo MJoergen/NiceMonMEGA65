@@ -485,11 +485,81 @@ bin_eol
         ?!Z     JMP     bas_eol
                 MOVE    R1, V_LINE
                 TST     @V_TLIST
-        ?!Z     JMP     puts_crlf       ; a line of a listing, shown
+        ?!Z     JMP     list_row        ; a line of a listing, shown
                 CMP     R6, V_LINE
         ?!Z     JMP     bin_call        ; which returns to the caller
                 ADD     @V_LSTATS+5, @V_LSTATS+5, 1  ; an empty line, passed over
                 RET
+
+; list_row: the line of a listing of TFTP at R1, V_LINE, up to the 0 at
+; R6, shown, with its file's name in its color. The name ends at the
+; blanks before the size, the digits at the line's end; in a line with
+; no size it is all of the line. Uses R1-R6.
+list_row
+                MOVE    R2, R6
+:
+                CMP     R2, R1
+        ?Z      JMP     puts_crlf       ; empty, or digits alone
+                SUB     R2, R2, 1
+                SUB     R3, @R2, 0x30
+                CMP     R3, 10
+        ?C      JMP     :-              ; a digit
+                CMP     @R2, 0x20
+        ?!Z     MOVE    R2, R6          ; no size
+:
+                CMP     R2, R1
+        ?Z      JMP     puts_crlf       ; no name
+                CMP     @-1[R2], 0x20
+        ?Z      SUB     R2, R2, 1
+        ?Z      JMP     :-
+                PUSH    @R2             ; the name's end, a 0 for now
+                PUSH    R2
+                CLR     @R2
+                CLR     R2
+                CALL    put_name
+                CALL    hue_off
+                POP     R1
+                POP     @R1
+                JMP     puts_crlf       ; which returns to the caller
+
+; put_name: the name at R1, a character a word up to a 0, in the color
+; R2, or for an R2 of 0 in that of its extension in EXT_HUES, in either
+; case, or in the user's for any other, when LISTO's bit 1 is set. The
+; color stays until hue_off. Uses R1-R6.
+put_name
+                PUSH    R1
+                TST     R2
+        ?!Z     JMP     pn_put
+:
+                MOVE[M] R3, @R1++
+        ?Z      JMP     :+
+                SHL     R2, R2, 8       ; the last four characters
+                OR      R2, R2, R3
+                JMP     :-
+:
+                OR      R3, R2, 0x20202020  ; in lower case, and the . as it is
+                MOVE    R1, EXT_HUES
+:
+                MOVE[M] R2, @R1++
+        ?Z      JMP     pn_put          ; the end: the user's color
+                CMP     R2, R3
+                MOVE    R2, @R1++
+        ?!Z     JMP     :-
+pn_put
+                PUSH    R2
+                CALL    hue_on
+                POP     R1
+                CALL    hue
+                POP     R1
+                JMP     _io_puts        ; which returns to the caller
+
+; The extensions that have a color, in ASCII, and their colors, and a 0
+EXT_HUES
+                .DAT    0x2E626173, HUE_NUM  ; .bas, light green
+                .DAT    0x2E62696E, HUE_STR  ; .bin, yellow
+                .DAT    0x2E726F6D, HUE_ROM  ; .rom, light magenta
+                .DAT    0x2E776176, HUE_REM  ; .wav, cyan
+                .DAT    0
 
 ; The end of the load: the row blank again, the outputs back, the words
 ; written, and the lines skipped
@@ -555,7 +625,9 @@ load_part
 ; its name, the long name or the 8.3 name, in DIR_NAME columns and its
 ; size in decimal in 12, and for each directory, its name and <DIR>,
 ; then the numbers of both. A name of DIR_NAME characters or more has a
-; row of its own. R8 is the folder's handle, and R9 and R10 count the
+; row of its own. With LISTO's bit 1, a file's name has the color of its
+; extension (put_name), and a directory's name and <DIR> have HUE_NAME,
+; on the screen. R8 is the folder's handle, and R9 and R10 count the
 ; files and the directories.
 st_dir
                 PUSH    R4              ; the path
@@ -604,12 +676,15 @@ dir_row
                 TST     R1
         ?N      JMP     fs_close_fail
         ?Z      JMP     dir_end
+                SHR     R2, @V_ENT+2, 24  ; the attributes
+                AND[M]  R2, R2, 0x10
+        ?!Z     MOVE    R2, HUE_NAME    ; a directory
+                MOVE    R1, V_NAME
+                CALL    put_name
                 MOVE    R7, V_NAME
-:               MOVE[M] R1, @R7++
-        ?Z      JMP     :+
-                CALL    MON_PUTC
-                JMP     :-
-:               SUB     R7, R7, V_NAME+1
+:               TST     @R7++
+        ?!Z     JMP     :-
+                SUB     R7, R7, V_NAME+1
                 CMP     R7, DIR_NAME
         ?!C     CLR     R7
         ?!C     CALL    _io_crlf
@@ -624,9 +699,11 @@ dir_row
         ?Z      JMP     :+
                 MOVE    R1, S_DIRTAG
                 CALL    puts_b
+                CALL    hue_off
                 MOVE    R10++, R10
                 JMP     :++
-:               MOVE    R1, @V_ENT+3    ; the size
+:               CALL    hue_off
+                MOVE    R1, @V_ENT+3    ; the size
                 CALL    decimal
                 MOVE    R9++, R9
 :               CALL    _io_crlf

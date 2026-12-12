@@ -61,7 +61,7 @@ V_RING          .EQU    0xFFFFED70      ; the ring, RING words
 V_FLINE         .EQU    0xFFFFED6D      ; the K_LINE token of ON FRAME's handler, or 0 for none,
 V_FLAST         .EQU    0xFFFFED6E      ; the frame counter when the handler was called last,
 V_FIN           .EQU    0xFFFFED6F      ; and the handler's frame, while it runs
-V_LISTO         .EQU    0xFFFFE890      ; LISTO's bits: 1 indents LIST, 2 colors LIST, DIS, DUMP, and HELP
+V_LISTO         .EQU    0xFFFFE890      ; LISTO's bits: 1 indents LIST, 2 colors LIST, DIS, DUMP, DIR, and HELP
 V_LCOL          .EQU    0xFFFFE891      ; while they color: the user's color, with bit 0 set, else 0,
 V_LHUE          .EQU    0xFFFFE892      ; and the color set now
 V_LREQ          .EQU    0xFFFFEE31      ; the color that hue was asked for last, for FIND's mark
@@ -72,7 +72,8 @@ HUE_LINE        .EQU    0x888           ; LISTO's colors: line numbers and addre
 HUE_NUM         .EQU    0x9F9           ; numbers, light green,
 HUE_NAME        .EQU    0x99F           ; names and registers, light blue,
 HUE_STR         .EQU    0xFF0           ; strings and DATA, yellow,
-HUE_REM         .EQU    0x0FF           ; and REM, cyan; 0 is the user's color
+HUE_REM         .EQU    0x0FF           ; REM, cyan,
+HUE_ROM         .EQU    0xF9F           ; and DIR's .ROM files, light magenta; 0 is the user's color
 V_AEND          .EQU    0xFFFFED65      ; the end of the arrays' data
 V_SBASE         .EQU    0xFFFFED68      ; SP where the statements run, STACK but in a FN over lines,
 V_ELIM          .EQU    0xFFFFED69      ; the SP below which an expression is too deep,
@@ -788,7 +789,7 @@ list_from
                 MOVE    R9, R1
                 JMP     list_line
 
-; LISTO N: how LIST, DIS, DUMP, and HELP look, N 0 to 3: bit 0 indents
+; LISTO N: how LIST, DIS, DUMP, DIR, and HELP look, N 0 to 3: bit 0 indents
 ; LIST's lines in blocks and right-aligns their numbers, also in a file
 ; of SAVE, and bit 1 colors them on the screen. A cold start sets 3.
 st_listo

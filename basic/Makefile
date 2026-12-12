@@ -229,6 +229,12 @@ FUNCS = ? SIN(0), COS(0), TAN(0), ATAN(1) * 4, PI\r? ASIN(1), ACOS(-1), LOG(EXP(
 # that is not blank has no number, which it takes too, as the NEW has
 # not come; and LOAD of BAD.BAS, which fails after its first line, and
 # which it does not take. DIR lists the files.
+# dir: the colors of DIR, test/dir.bas typed line by line, on a copy of
+# super.img with the files of test/dir_card.py. A program lists the
+# folder KINDS and reads with PEEK the colors on the screen of each row's
+# name and size, or <DIR>, with LISTO 3 and LISTO 1, and with BACKGROUND
+# 14, light blue as the folders, which are then in the color of
+# FOREGROUND; then a DIR of a folder that is not there.
 # data: the data files of issues #180 and #186, test/data.in typed line by line,
 # on a copy of super.img with the files of test/data_card.py in slot 0,
 # and a copy of full.img, a card with 3 clusters free, in slot 1. A file
@@ -846,7 +852,7 @@ ecma55: $(ROM_TEST)
 # the card holds that the image did not (fat_tool.py diff, the dates
 # masked) and the order of its sector writes, from a second run with -t
 # (fat_tool.py order).
-test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas test/sample.bas test/wav.bas test/wav_card.py test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/frame.bas test/trap.bas test/int.bas test/kw.bas test/spr.bas test/char.bas test/graphic.bas test/dbg.bas test/find.bas test/pack.bas test/listo.bas test/usr.bas test/files.in test/files_card.py test/data.in test/data_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img $(MON)/build/fat/full.img
+test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas test/sample.bas test/wav.bas test/wav_card.py test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/frame.bas test/trap.bas test/int.bas test/kw.bas test/spr.bas test/char.bas test/graphic.bas test/dbg.bas test/find.bas test/pack.bas test/listo.bas test/usr.bas test/files.in test/files_card.py test/dir.bas test/dir_card.py test/data.in test/data_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img $(MON)/build/fat/full.img
 	@test '$(FOLDER_UC)' = NICE || { echo "make test needs FOLDER=NICE, not $(FOLDER)"; exit 1; }
 	@$(BAS_ROM) check $(BUILD)/basic_image_test.bin > $(BUILD)/header.out
 	@if grep -qx '$(BUILD)/basic_image_test.bin: $(HEADER_TEST)' $(BUILD)/header.out; \
@@ -882,6 +888,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	@{ tr '\n' '\r' < test/char.bas; printf 'HALT\r'; } > $(BUILD)/char.txt
 	@{ tr '\n' '\r' < test/graphic.bas; printf 'HALT\r'; } > $(BUILD)/graphic.txt
 	@{ tr '\n' '\r' < test/listo.bas; printf 'HALT\r'; } > $(BUILD)/listo.txt
+	@{ tr '\n' '\r' < test/dir.bas; printf 'HALT\r'; } > $(BUILD)/dir.txt
 	@{ tr '\n' '\r' < test/dbg.bas; printf '$(DBG_TAIL)'; } > $(BUILD)/dbg.txt
 	@{ tr '\n' '\r' < test/find.bas; printf '$(FIND_TAIL)'; } > $(BUILD)/find.txt
 	@{ tr '\n' '\r' < test/pack.bas; printf '$(PACK_TAIL)'; } > $(BUILD)/pack.txt
@@ -908,7 +915,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	@{ printf '$(LOAD_HEAD)'; head -n 3 $(MON)/build/hello.bin | awk '{ printf "%s\r\n", $$0 }'; \
 	  tail -n +4 $(MON)/build/hello.bin; printf '$(LOAD_TAIL)'; } > $(BUILD)/load.txt
 	@fail=0; \
-	for t in cmds basic expr funcs prog keys edit long move view redo lines arr str struct proc mach frame snd inst play loop sample wav snd_none trap int kw sfn swap spr char graphic dbg find pack listo usr load load_emu load_64k time files data; do \
+	for t in cmds basic expr funcs prog keys edit long move view redo lines arr str struct proc mach frame snd inst play loop sample wav snd_none trap int kw sfn swap spr char graphic dbg find pack listo usr load load_emu load_64k time files dir data; do \
 	  opts=; sd=; base0=; \
 	  steps=$(MAX_STEPS); case $$t in \
 	    cmds) prog=; dump='$(DUMP_cmds)';; \
@@ -930,12 +937,14 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	    load_64k) prog=$(BUILD)/ram64k.bin; dump='$(DUMP_load_64k)';; \
 	    time) prog=; dump=; base0=$(MON)/build/fat/super.img; opts=--step-time;; \
 	    files) prog=; dump=; base0=$(MON)/build/fat/super.img; opts=--step-time;; \
+	    dir) prog=; dump=; base0=$(MON)/build/fat/super.img;; \
 	    data) prog=; dump=; base0=$(MON)/build/fat/super.img; steps=$(MAX_STEPS_LONG);; \
 	    pack) prog=; dump=; base0=$(MON)/build/fat/super.img;; \
 	  esac; \
 	  card() { if [ -n "$$base0" ]; then \
 	    cp --sparse=always $$base0 $(BUILD)/$${t}0.img; sd="--sd0 $(BUILD)/$${t}0.img"; fi; \
 	    if [ $$t = files ]; then $(PYTHON) test/files_card.py $(BUILD)/files0.img; fi; \
+	    if [ $$t = dir ]; then $(PYTHON) test/dir_card.py $(BUILD)/dir0.img; fi; \
 	    if [ $$t = wav ]; then $(PYTHON) test/wav_card.py $(BUILD)/wav0.img; fi; \
 	    if [ $$t = data ]; then $(PYTHON) test/data_card.py $(BUILD)/data0.img; \
 	      cp --sparse=always $(MON)/build/fat/full.img $(BUILD)/data1.img; \

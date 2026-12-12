@@ -139,6 +139,11 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   `TRAP` takes ([basic/README.md](../basic/README.md#pictures),
   [#204](https://github.com/MJoergen/NiceMonMEGA65/issues/204)).
 - `HELP` has four lines on the pictures.
+- BASIC's `DIR` shows the names in colors by their kind, of the SD card
+  and of a TFTP server: folders in light blue, `.BAS` in light green,
+  `.BIN` in yellow, `.ROM` in light magenta, and `.WAV` in cyan.
+  `LISTO 1` turns the colors off, with those of `LIST`
+  ([basic/README.md](../basic/README.md#how-listings-look)).
 - `examples_basic/mandelbrot.bas` and `mandelc.bas` draw with `GRAPHIC`
   and `DOT`, where they wrote the screen's words with `POKE`.
   `chess.bas`, `connect4.bas`, and `gomoku.bas` have `DRAWN = 0` for

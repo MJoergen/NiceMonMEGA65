@@ -29,14 +29,16 @@ the next runs with it, each line waiting for the frames sent before it
 - exact: a file of 512 bytes, 25 lines ended by CR LF and 37 empty
   lines, whose DATA 2 is empty.
 - empty: an empty file, one empty DATA 1.
-The runs list, with the input LIST, DIR "10.0.0.2", "*.bin", and port,
+The runs list, with the input LIST, CLS and DIR "10.0.0.2", "*.bin", and port,
 with PORT, LOAD "prog.bin", "10.0.0.2:6969", have ports of their own, which a run
 with only the ARP reply gives first: list gets a listing as
 tools/lib/tftpd.py sends it, which is shown, and port gets the first block
 of PROG from the RRQ to port 6969. The listing has a name in UTF-8, whose
 bytes from 0x80 are dropped, one with a control code and a DEL, which
 are dropped too, so that no 0x7F goes to a terminal, and a line of 81
-characters, of which 77 are shown.
+characters, of which 77 are shown; names with a blank, with no size,
+and digits alone. The input then reads the colors of each row's name and
+size from the screen with PEEK.
 The runs bas and basbad, with the inputs BAS and BASBAD, have ports of
 their own too: bas loads a program's text, PROG.BAS, as LOAD "prog",
 "10.0.0.2" asks for it, with lines ended by CR LF, and lists and runs it
@@ -93,7 +95,9 @@ from typing import List, Optional, Tuple
 MAC = bytes.fromhex("024E49434500")      # the station's after reset
 SERVER_MAC = bytes.fromhex("0A0000000002")
 RUN = b'ip "10.0.0.9"\rload "prog.bin", "10.0.0.2"\rdump 0x9000, 4\rhalt\r'
-LIST = b'ip "10.0.0.9"\rdir "10.0.0.2", "*.bin"\rhalt\r'
+LIST = (b'ip "10.0.0.9"\rcls: dir "10.0.0.2", "*.bin"\r'
+        b'for r = 0 to 9: a = 0xffff0000 + 80 * r: '
+        b'print hex$(peek(a)); " "; hex$(peek(a + 34)): next\rhalt\r')
 PORT = b'ip "10.0.0.9"\rload "prog.bin", "10.0.0.2:6969"\rdump 0x9000, 4\rhalt\r'
 BAS = b'ip "10.0.0.9"\rload "prog", "10.0.0.2"\rlist\rrun\rhalt\r'
 BASBAD = b'ip "10.0.0.9"\rload "bad", "10.0.0.2"\rlist\rhalt\r'
@@ -123,7 +127,8 @@ WBRK = (b'ip "10.0.0.9"\r' + REM_LINES[:4 * 128] + b'save "t", "10.0.0.2"\r\x03'
 LISTING = b"".join(f"{n:<24} {size:>10}\n".encode() for n, size in (
     ("demo.bin", 41022), ("hello.bin", 13374), ("a-long-name-of-a-program.bin", 7),
     ("bl\u00e5b\u00e6r.bin", 12), ("ctl\x01del\x7f.bin", 3),
-    ("a-name-of-70-characters-" + "x" * 42 + ".bin", 1234567890)))
+    ("a-name-of-70-characters-" + "x" * 42 + ".bin", 1234567890),
+    ("Game 2.BAS", 5), ("old.rom", 80))) + b"tune.wav\n123\n"
 STEPS = 40_000_000
 TID = 3456
 PORT_AT = 34                             # the client's port in a frame sent

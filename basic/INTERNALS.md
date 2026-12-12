@@ -134,7 +134,7 @@ used.
 | `0xFFFFE84F` | `V_ETC` | `basic` | The cursor's column then |
 | `0xFFFFE850`–`E86F` | `V_SSTK` | `basic_str` | The strings' stack, 16 entries (`SSTK_N`) of 2 words |
 | `0xFFFFE870`–`E88F` | `V_SCR` | `basic_str` | The characters of `STR$` and `TIME$`, which `putc` writes |
-| `0xFFFFE890` | `V_LISTO` | `basic_prog` | `LISTO`'s bits: 1 indents `LIST`, 2 colors `LIST`, `DIS`, `DUMP`, and `HELP` |
+| `0xFFFFE890` | `V_LISTO` | `basic_prog` | `LISTO`'s bits: 1 indents `LIST`, 2 colors `LIST`, `DIS`, `DUMP`, `DIR`, and `HELP` |
 | `0xFFFFE891` | `V_LCOL` | `basic_prog` | While they color: the user's color, with bit 0 set, else 0 |
 | `0xFFFFE892` | `V_LHUE` | `basic_prog` | The color set now |
 | `0xFFFFE893` | `V_LDEP` | `basic_prog` | `LIST`: the depth of the blocks |

@@ -258,13 +258,29 @@ READY.
 ip "10.0.0.9"
 IP address 10.0.0.9
 READY.
-dir "10.0.0.2", "*.bin"
+cls: dir "10.0.0.2", "*.bin"
 demo.bin                      41022
 hello.bin                     13374
 a-long-name-of-a-program.bin          7
 blbr.bin                       12
 ctldel.bin                      3
 a-name-of-70-characters-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.bin 123456
+Game 2.BAS                        5
+old.rom                          80
+tune.wav
+123
+READY.
+for r = 0 to 9: a = 0xffff0000 + 80 * r: print hex$(peek(a)); " "; hex$(peek(a + 34)): next
+000FF064 000FFF32
+000FF068 000FFF34
+000FF061 000FFF20
+000FF062 000FFF20
+000FF063 000FFF20
+000FF061 000FF078
+0009F947 000FFF35
+000F9F6F 000FFF30
+0000FF74 000FFF20
+000FFF31 000FFF20
 READY.
 halt
 Halted

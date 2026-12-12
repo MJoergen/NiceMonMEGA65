@@ -39,7 +39,7 @@ RUN [N]             run the program, from line N or its first, after CLR
 RUN "NAME" [, S]    load NAME and run it; NAME.BIN at 0x8000
 RUN "NAME", "IP"    load NAME from the TFTP server at IP and run it
 LIST [N] [- M]      list the lines of the program, those from N to M
-LISTO N             1 indents LIST, 2 colors LIST, DIS, DUMP, and HELP; 3 both
+LISTO N             1 indents LIST, 2 colors LIST, DIS, DUMP, DIR, HELP; 3 both
 NEW                 delete the program and its variables
 CLR                 clear the variables
 GOTO N              go on at line N

@@ -1027,7 +1027,8 @@ H_RUNF          .ASCII_B 'RUN "NAME" [, S]  load NAME and run it; NAME.BIN at 0x
 H_RUNT          .ASCII_B 'RUN "NAME", "IP"  load NAME from the TFTP server at IP and run it'
 H_LIST          .ASCII_B 'LIST [N] [- M]  list the lines of the program, those from N to M'
                 .DAT    0
-H_LISTO         .ASCII_B 'LISTO N  1 indents LIST, 2 colors LIST, DIS, DUMP, and HELP; 3 both'
+H_LISTO         .ASCII_B 'LISTO N  1 indents LIST, 2 colors LIST, DIS, DUMP, DIR, HELP; 3 both'
+                .DAT    0
 H_NEW           .ASCII_B 'NEW  delete the program and its variables'
 H_CLR           .ASCII_B 'CLR  clear the variables'
                 .DAT    0
