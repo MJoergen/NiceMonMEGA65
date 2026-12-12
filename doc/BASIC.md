@@ -2584,6 +2584,11 @@ decodes every line to find those of its keyword, about 88000 steps
 more than the walk of the table took, which the tests of the sound
 show as 88 ms of silence at a microsecond a step, and which is one
 to three milliseconds on a board.
+What is left to save is in the instruction set: three words of ten of
+BASIC's code are constant words, 4827, and a constant inside the
+instruction word, the idea of
+[nice_cpu#252](https://github.com/MJoergen/nice_cpu/issues/252), would
+save about 2700 of them.
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left
