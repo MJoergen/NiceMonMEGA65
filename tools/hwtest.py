@@ -185,6 +185,10 @@ Checks, in this order:
       give No sprites on the Nexys4DDR
     - BASIC's CHAR (#196) writes two characters in yellow on blue, which
       SCRCHR and SCRCOL read back from the screen's words
+    - BASIC's pictures (#204): GRAPHIC, DOT, RDOT, and PALETTE draw in
+      the chunky mode and the bitmap mode and read the pixels and the
+      palette back on the MEGA65, and give No graphics on the
+      Nexys4DDR; on both, READY. shows the text again
     - BASIC's ON FRAME GOSUB (#193): a program's handler, which counts,
       is called once for each frame of the board's display, about 30 in
       half a second, while the program waits on FRAME, and while it
@@ -2849,6 +2853,37 @@ def test_basic_sprites(link: Link, board: str) -> None:
               rows[:1] == ["No sprites"], repr(said))
 
 
+# A pixel of each mode and a color of the palette, read back (#204)
+GRAPHIC_LINE = ('GRAPHIC 1: DOT 3, 100, 0xF80: A = RDOT(3, 100): '
+                'GRAPHIC 2, CLR: PALETTE 9, 1, 2, 3: DOT 5, 200, 9: '
+                'PRINT "GRAPHIC "; A; " "; RDOT(5, 200); " "; '
+                'HEX$(PEEK(0xFFFD2009)); " "; PEEK(0xFFFFFF87)')
+
+
+def test_basic_graphic(link: Link, board: str) -> None:
+    """BASIC's GRAPHIC, DOT, RDOT, and PALETTE (#204), with BASIC at
+    READY.: on the MEGA65, GRAPHIC_LINE prints the color of a pixel of
+    the chunky mode, that of one of the bitmap mode, the palette's word
+    that PALETTE wrote, and the mode word, 2; on the Nexys4DDR, which
+    has no pictures, GRAPHIC 1 and PALETTE give the error No graphics.
+    Then the mode word reads 0 on both, as READY. shows the text."""
+    if board == "mega65":
+        said = basic_says(link, GRAPHIC_LINE, 5.0)
+        rows = [r for r in said.split("\r\n") if r]
+        check("BASIC's GRAPHIC, DOT, RDOT, and PALETTE draw and read back",
+              rows[:1] == ["GRAPHIC 3968 9 00010203 2"], repr(said))
+    else:
+        for cmd in ("GRAPHIC 1", "PALETTE 1, 2, 3, 4"):
+            said = basic_says(link, cmd, 5.0)
+            rows = [r for r in said.split("\r\n") if r]
+            check(f"BASIC's {cmd.split()[0]}: No graphics on the Nexys4DDR",
+                  rows[:1] == ["No graphics"], repr(said))
+    said = basic_says(link, 'PRINT "MODE "; PEEK(0xFFFFFF87)', 5.0)
+    rows = [r for r in said.split("\r\n") if r]
+    check("BASIC's READY. shows the text after a picture",
+          rows[:1] == ["MODE 0"], repr(said))
+
+
 # Two characters at column 70 of row 20, yellow on blue, read back (#196)
 CHAR_LINE = ('CHAR 70, 20, "HW", 7, 6: PRINT "CHAR "; SCRCHR(70, 20); " "; '
              'SCRCHR(71, 20); " "; HEX$(SCRCOL(71, 20))')
@@ -4076,6 +4111,7 @@ def main() -> None:
                 test_basic_sprites(link, board)
                 test_basic_frame(link)
                 test_basic_char(link)
+                test_basic_graphic(link, board)
                 test_basic_loop(link)
                 test_basic_append(link, fat)
                 test_basic_move(link)

@@ -22,6 +22,7 @@ SP              .EQU    R13
 SCREEN          .EQU    0xFFFF0000      ; 80 x ROWS words, the character in bits 7..0
 ROWS            .EQU    32              ; the screen's rows, as nice_cpu's NICE_SCREEN_ROWS
 SCR_WORDS       .EQU    80*ROWS         ; the screen's words, from SCREEN
+PIC_WORDS       .EQU    20480           ; the words of a picture, from SCREEN: 160 x 128 in the chunky mode, 320 x 256 bytes in the bitmap mode
 TEXT_B          .EQU    0x20000000      ; the byte window: byte A of the memory at TEXT_B+A
 E_IP            .EQU    0xFFFFFFB0      ; the network station's IP address, NET_IP, the first byte in bits 31..24
 E_MACH          .EQU    0xFFFFFFB1      ; the first two bytes of its MAC address, in bits 15..0

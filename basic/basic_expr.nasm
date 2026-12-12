@@ -218,6 +218,7 @@ FPU_FMOD        .EQU    0x1D
 T_FRAME         .EQU    K_FN*K+0x400002
 T_SCRCHR        .EQU    K_FN*K+FN_TWO+0x10000
 T_SCRCOL        .EQU    K_FN*K+FN_TWO+0x20000
+T_RDOT          .EQU    K_FN*K+FN_TWO+0x30000
 FN_TWO          .EQU    0x100000        ; a function of two arguments
 T_TAB           .EQU    K_PRT*K
 T_SPC           .EQU    K_PRT*K+1
@@ -249,7 +250,7 @@ KW_TOK
                 .DAT    T_OPEN, T_SEND, T_CLOSE, T_UDPS, T_UDPIPS, T_UDPPORT
                 .DAT    K_FN*K+FN_TWO+0x17, K_FN*K+FN_TWO+0x18, T_FRAC, T_FRE
                 .DAT    K_SFN*K+14, K_SFN*K+15, K_SFN*K+16, K_SFN*K+17, K_SFN*K+18, T_POINTER
-                .DAT    T_LISTEN, T_TCPS, T_TCPSTATE, T_TCPIPS
+                .DAT    T_LISTEN, T_TCPS, T_TCPSTATE, T_TCPIPS, T_RDOT
 KW_TOK_END
 
 ; The characters of one-character tokens, each with its token
@@ -1158,8 +1159,8 @@ p_fre
                 RET
 
 ; p_two: HYPOT(Y, X), ATAN2(Y, X), MIN(A, B), and MAX(A, B), with the
-; token on the stack: both pushed, and the FPU's command on them; or SCRCHR(C, R) and
-; SCRCOL(C, R), whose token has no command
+; token on the stack: both pushed, and the FPU's command on them; or SCRCHR(C, R),
+; SCRCOL(C, R), and RDOT(X, Y), whose token has no command
 p_two
                 CMP     @R8++, T_LPAR
         ?!Z     JMP     err_syntax
@@ -1172,7 +1173,7 @@ p_two
                 CALL    rpar
                 POP     R1
                 AND[M]  R2, R1, 0xFFFF
-        ?Z      JMP     p_scr           ; SCRCHR and SCRCOL, basic_mach.nasm
+        ?Z      JMP     p_scr           ; SCRCHR, SCRCOL, and RDOT, basic_mach.nasm
                 MOVE    @FPU_CMD, R2
                 RET
 
@@ -1727,6 +1728,7 @@ err
                 MOVE    R7, R1
                 CALL    hue_off         ; the user's color, after a listing's
                 CALL    trap            ; ER and EL, and the TRAP's line (basic_trap.nasm)
+                CALL    gr_stop         ; the text, before the message (basic_mach.nasm)
                 PUSH    R7
                 CALL    tr_level        ; the frames as a TRAP's handler has them, for WHERE,
                 POP     R7

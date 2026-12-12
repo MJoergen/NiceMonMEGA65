@@ -702,10 +702,11 @@ BASIC uses the FPU's.
 - **`FOREGROUND N`** and **`BACKGROUND N`** take BASIC 65's 16
   colors, the C65's palette at its start, and **`FOREGROUND R, G,
   B`** any of the 4096 that a screen word has. Three numbers keep the
-  16 apart from the small values of red, green, and blue. There is no
-  `PALETTE`, as a screen word holds its color, so a new palette would
-  change only the characters printed after it, and no `BORDER`, as
-  the display has no border.
+  16 apart from the small values of red, green, and blue. The text
+  has no `PALETTE`, as a screen word holds its color, so a new palette
+  would change only the characters printed after it; the bitmap mode's
+  palette has its own (#204, below). There is no `BORDER`, as the
+  display has no border.
 - **`CURSOR [ON | OFF] [, C, R [, S]]`** and **`RCURSOR C, R`** are
   BASIC 65's. The place goes through `scr_moveto`, which stops it at
   the last column and row, so it follows #183's 32 rows. `ON`, `OFF`,
@@ -811,6 +812,30 @@ BASIC uses the FPU's.
   screen. They are tokens of the functions of two arguments, `FN_TWO`
   with no FPU command. Three new keywords, in 150 words with their
   help (measured 2026-12-03).
+- **`GRAPHIC N [, CLR]`, `DOT X, Y, C`, `RDOT(X, Y)`, and `PALETTE I,
+  R, G, B`** (#204, decided on 2026-12-11) show the chunky mode and the
+  bitmap mode, and set and read their pixels, so that a program needs
+  no `POKE` or `PEEK` for a picture. The names are BASIC 65's but
+  `RDOT`, which follows `RCURSOR` and `RPLAY`. `GRAPHIC` writes bits
+  7..0 of the mode word, keeps bit 8, the sprites, and reads the word
+  back: a board without the mode is the new error 120, `No graphics`,
+  which a `TRAP` takes, as `No sprites` is 119. `CLR` clears the
+  picture's 20480 words, and in the bitmap mode sets colors 0 to 15 of
+  the palette to the 16 of `FOREGROUND N`. `DOT`'s color is one number,
+  `0xRGB` in the chunky mode and 0 to 255 in the bitmap mode, which
+  keeps the parse of a pixel short; `DOT X, Y, R, G, B` can come
+  later. `DOT` clips, as `CHAR` does, so that `LINE` and `CIRCLE` can
+  use its routine later, and `RDOT` off the picture is an `Illegal
+  quantity`, as `SCRCHR` is. Both address the pixel from `0xFFFF0000`,
+  as BASIC keeps the display offset off. A picture's first 2560 words
+  are the text's, so the end of a run, an error, the break key,
+  `STOP`, `END`, and the debugger's stops show the text and clear it
+  before the message, and `CONT` and `STEP` show the mode again, from
+  `V_GMODE`; `READY.` shows the text too, after a line typed. The
+  monitor's history starts after the picture's words, 153 rows on the
+  MEGA65 instead of 377, so that a picture never writes over it, for
+  BASIC and for every program. Four new keywords, in 331 words with
+  their help, where about 300 were guessed (measured 2026-12-12).
 
 ### Sound
 
@@ -2289,8 +2314,9 @@ Each has an issue, under #54.
     The display offset has no statement. `KEY(N)`, #191, followed in
     V3.2, in `basic/basic_expr.nasm`, the sprites' statements,
     #192, in `basic/basic_mach.nasm`, `ON FRAME`, #193, in
-    `basic/basic_prog.nasm`, and `CHAR`, `SCRCHR`, and `SCRCOL`,
-    #196, in `basic/basic_mach.nasm`.
+    `basic/basic_prog.nasm`, `CHAR`, `SCRCHR`, and `SCRCOL`,
+    #196, and the graphics modes' `GRAPHIC`, `DOT`, `RDOT`, and
+    `PALETTE`, #204, in `basic/basic_mach.nasm`.
 11. Later, in no order: statements for the network, after #111,
     the first of which, `HTTP$` and `URL$`, #170, are written in
     V2.6, as [HTTP](#http) has them; the indent and the colors of
@@ -2517,7 +2543,10 @@ where 120 were guessed, and leave 1988 free (measured 2026-12-11). #206
 is 725 words in all, where 541 were guessed.
 The packed text of `REM` and `DATA`, #209, is 51 words more, and
 leaves 1937 free. TCP, #207, is 487 words more, and leaves 1450 free
-(measured 2026-12-11).
+(measured 2026-12-11). The graphics modes, #204, are 331 words more,
+where about 300 were guessed: 236 of `basic_mach.nasm`, 87 of
+`basic.nasm`, the keywords and four lines of `HELP`, and 8 of the
+calls at the stops. They leave 1116 free (measured 2026-12-12).
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

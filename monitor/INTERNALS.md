@@ -189,18 +189,22 @@ of [DEVICES.md §7](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.m
 
 ## The scrollback
 
-The history is a ring of rows in the screen's memory past its 2560
-words, from the top of the memory down. Before `mon_putc` moves the rows
-up, it copies row 0 into the ring. The cold start finds the size of the
-memory from the display offset, which a board keeps only in the bits
-that address the memory: 32768 words on the MEGA65 and 8192 on the
-Nexys4DDR, so one ROM serves every board. `k` rows back is the
-display offset `size - 80k`, which wraps to row 0 of the screen. The
-cursor moves `k` rows down the display with its row, and is off when
-that row is below the screen (issue #173). The first key that scrolls
-back turns the ring so that its newest row is the last of the memory.
-In `niceemu` the display offset is plain memory, so all its bits are
-kept: the history has 377 rows there, which `DUMP` and `--dump` read.
+The history is a ring of rows in the screen's memory, from the top of
+the memory down to the end of the 20480 words of a picture of the
+chunky mode or the bitmap mode, so that a picture leaves it (issue
+#204). On a memory too small for a picture, it goes down to the end of
+the screen's 2560 words. Before `mon_putc` moves the rows up, it copies
+row 0 into the ring. The cold start finds the size of the memory from
+the display offset, which a board keeps only in the bits that address
+the memory: 32768 words on the MEGA65, with 153 rows of history, and
+8192 on the Nexys4DDR, with 70, so one ROM serves every board. `k` rows
+back is the display offset `size - 80k`, which wraps to row 0 of the
+screen. The cursor moves `k` rows down the display with its row, and
+is off when that row is below the screen (issue #173). The first key
+that scrolls back turns the ring so that its newest row is the last of
+the memory. In `niceemu` the display offset is plain memory, so all its
+bits are kept: the history has 153 rows there, which `DUMP` and
+`--dump` read.
 
 ## The loader of BASIC
 
@@ -285,7 +289,7 @@ first word and the last. A word that shares the words of another, as
 | `0xFFFFF003` | `V_OUT` | `monitor` | The outputs: bit 0 the line, bit 1 the screen |
 | `0xFFFFF004` | `V_LINKS` | `monitor` | The rows that go on from the row above, bit r for row r (`scr_links`) |
 | `0xFFFFF005` | `V_HSIZE` | `monitor` | The words of the screen's memory |
-| `0xFFFFF006` | `V_HCAP` | `monitor` | The rows of the scrollback, after the `ROWS` of the screen |
+| `0xFFFFF006` | `V_HCAP` | `monitor` | The rows of the scrollback, after the words of a picture, `PIC_WORDS`, or the `ROWS` of the screen |
 | `0xFFFFF007` | `V_HHEAD` | `monitor` | The slot of the next row, slot i at `SCREEN` + `V_HSIZE` - 80 (i + 1) |
 | `0xFFFFF008` | `V_HCOUNT` | `monitor` | The rows kept, up to `V_HCAP` |
 | `0xFFFFF009` | `V_BACK` | `monitor` | The rows shown back, 0 for the screen |
@@ -433,10 +437,10 @@ assembled apart (#152): the monitor's from 0, and BASIC's from
 <!-- romsize layout -->
 | Part | Address | Words |
 |---|---|---:|
-| The monitor | `0x0000`–`0x2155` | 8534 |
-| Free | `0x2156`–`0x27FF` | 1706 |
-| BASIC | `0x2800`–`0x7A58` | 21081 |
-| Free | `0x7A59`–`0x7FFF` | 1447 |
+| The monitor | `0x0000`–`0x2158` | 8537 |
+| Free | `0x2159`–`0x27FF` | 1703 |
+| BASIC | `0x2800`–`0x7BA3` | 21412 |
+| Free | `0x7BA4`–`0x7FFF` | 1116 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order
@@ -449,7 +453,7 @@ ROM is built:
 <!-- romsize monitor -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 919 | 0 |
+| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 922 | 0 |
 | `monitor_sd.nasm` | The sector routines | 63 | 0 |
 | `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2401 | 0 |
 | `monitor_eth.nasm` | The network, and its entries | 1885 | 10 |
@@ -461,7 +465,7 @@ ROM is built:
 | `mon.nasm` | The stubs of the entries | 48 | 0 |
 | `build/folder.nasm` | The folder's name | 3 | 3 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 8534 | 71 |
+| In all | | 8537 | 71 |
 <!-- /romsize monitor -->
 
 
@@ -565,8 +569,9 @@ steps in order:
    overlap.
 2. **The scrollback.** `test/ring.py` checks the ring of the history at
    three sizes of the screen's memory: 32768 words, as in `niceemu` and
-   on the MEGA65, 8192, as on the Nexys4DDR, and 4096, the fewest that
-   a board can have, with room for 19 rows. For each, it reads the
+   on the MEGA65, with 153 rows after a picture's words, 8192, as on
+   the Nexys4DDR, with 70, and 4096, the fewest that a board can have,
+   with room for 19 rows. For each, it reads the
    rows a board would show from a dump of the memory, and compares
    them with the console output. It does this
    with the history partly filled and gone round, and after Page Up, Page

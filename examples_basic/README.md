@@ -18,7 +18,7 @@ alone in [examples_nasm/](../examples_nasm/README.md).
 | `gomoku.bas` | Gomoku, five in a row on a board of 15 by 15, in BASIC alone, for two players, or a player against the computer, on a board drawn with stones of its own font ([Gomoku in BASIC](#gomoku-in-basic), below). |
 | `twinkle.bas` | Twinkle, Twinkle, Little Star on two voices, with `PLAY`, and its verse on the screen ([A tune in BASIC](#a-tune-in-basic), below). |
 | `tunes.bas` | Two tunes on two voices, The Wellerman and Ievan Polkka, with `PLAY` ([Two more tunes](#two-more-tunes), below). |
-| `mandelbrot.bas` | The Mandelbrot set in the chunky mode, 160×128 pixels, with `POKE` ([The Mandelbrot set](#the-mandelbrot-set), below). |
+| `mandelbrot.bas` | The Mandelbrot set in the chunky mode, 160×128 pixels, with `GRAPHIC` and `DOT` ([The Mandelbrot set](#the-mandelbrot-set), below). |
 | `mandelc.bas`, `mandelc.c` | The same picture, with its inner loop in C, a routine, `mandelc.bin`, built from `mandelc.c` through WebAssembly, that the program loads beside it and calls with `USR` ([BASIC with C](#basic-with-c), below). |
 | `tennis.bas` | A tennis game against the computer, with sprites, the keys held down, and sound ([Tennis in BASIC](#tennis-in-basic), below). |
 
@@ -353,12 +353,12 @@ whether `chess.bas` has the pieces that it draws.
 
 Line 50 chooses the board:
 
-    50 GRAPHIC = 1: REM 0 PRINTS THE BOARD AS TEXT
+    50 DRAWN = 1: REM 0 PRINTS THE BOARD AS TEXT
 
-With `GRAPHIC = 0`, the program prints the board after each move, as
+With `DRAWN = 0`, the program prints the board after each move, as
 text, with white's pieces in upper case and black's in lower case, and
 prints the moves below it. Only the screen has the picture, so a
-terminal on the debug link sees the game with `GRAPHIC = 0` alone.
+terminal on the debug link sees the game with `DRAWN = 0` alone.
 
 The program thinks 10 seconds on a move. Line 30 sets that, and line
 40 the deepest search, in plies, which a test may lower:
@@ -494,12 +494,12 @@ again; after CTRL-C, `POKE 0xFFFFFF86, 0` does.
 
 Line 40 chooses the board, as in `chess.bas`:
 
-    40 GRAPHIC = 1: REM 0 PRINTS THE BOARD AS TEXT
+    40 DRAWN = 1: REM 0 PRINTS THE BOARD AS TEXT
 
-With `GRAPHIC = 0`, the program prints the board after each move, as
+With `DRAWN = 0`, the program prints the board after each move, as
 text, with `R` for red, `Y` for yellow, and `.` for an empty cell, and
 the four that win in lower case. A terminal on the debug link sees
-the game with `GRAPHIC = 0` alone.
+the game with `DRAWN = 0` alone.
 
 Line 30 sets how many moves the computer looks ahead, 1 to 12:
 
@@ -616,14 +616,14 @@ the program shows the character ROM again; after CTRL-C,
 
 Line 50 chooses the board, as in `chess.bas`:
 
-    50 GRAPHIC = 1: REM 0 PRINTS THE BOARD AS TEXT
+    50 DRAWN = 1: REM 0 PRINTS THE BOARD AS TEXT
 
-With `GRAPHIC = 0`, the program prints the board before each move, as
+With `DRAWN = 0`, the program prints the board before each move, as
 text, with `X` for black, `O` for white, and `.` for a free cell, and
 the five that wins in lower case. A move is then typed, such as `H8`,
 in either case, and RETURN; a cell that is not free, or not on the
 board, asks again. A terminal on the debug link sees the game with
-`GRAPHIC = 0` alone.
+`DRAWN = 0` alone.
 
 Lines 30 and 40 set how the computer looks ahead:
 
@@ -807,24 +807,22 @@ and the program prints how long it took. Copy it to the card and type
 `RUN "MANDELBROT"`, or load it from the PC, as `twinkle.bas` above. The
 Nexys4DDR has no chunky mode, and there the program says so and ends.
 
-It writes the pixels with `POKE`, as BASIC has no statement for them
-([SYSTEM.md](../doc/SYSTEM.md#the-chunky-mode)). Line 180 writes 1 to
-the mode word at `0xFFFFFF87`, and line 190 reads it back, as 0 means
-that the board has no chunky mode. The pixel in column `X` and row `Y`
-is the word at `0xFFFF0000 + 160 * Y + X`, and its color is bits 31..20
-of the word, red, green, and blue, 4 bits each. Lines 80 to 160 make
-the colors once, in the array `C%`, so the loop of the pixels only
-looks them up. A word with bit 31 set is negative, as a `%` variable
-and `POKE` take a signed word, so line 140 takes 2^32 away from a
-color whose red is 8 or more.
+Line 180, `GRAPHIC 1`, shows the chunky mode. On a board without it,
+`GRAPHIC 1` is the error `No graphics`, which the `TRAP` of line 170
+takes to line 400. Line 300, `DOT X, Y, C`, sets the pixel in column
+`X` and row `Y` to the color `C`, a number `0xRGB` with 4 bits each of
+red, green, and blue. Lines 80 to 160 make the colors once, in the
+array `C%`, so the loop of the pixels only looks them up. Line 350,
+`GRAPHIC 0`, shows the text again, cleared, before the time is
+printed.
 
-The picture takes 8.1 seconds on the MEGA65 R6, and 299 seconds in
+The picture takes 8.1 seconds on the MEGA65 R6, and 298 seconds in
 `niceemu`'s test, which counts a microsecond for each instruction:
 
 | | Time |
 |---|---:|
 | MEGA65 R6, V3.3 | 8068 ms |
-| `niceemu`, a microsecond an instruction | 299453 ms |
+| `niceemu`, a microsecond an instruction | 298293 ms |
 
 Nearly all of it is the inner loop, lines 250 to 290, which
 `mandelc.bas` below does in C.
@@ -838,20 +836,20 @@ the picture is done, and compares what it prints, the time, with
 `mandelc.bas` draws the picture of `mandelbrot.bas`, with its inner
 loop, the iterations of one pixel, in a routine of C, `mandelc.bin`,
 built from `mandelc.c`. The rest is BASIC as before: the colors, the
-loops over the pixels, and the `POKE` of each. It takes 1.3 seconds
+loops over the pixels, and the `DOT` of each. It takes 1.3 seconds
 on the MEGA65 R6, 6 times as fast as `mandelbrot.bas`. The last row is
 a routine for the same loop written by hand in NICE assembly, which is
 no example here, for comparison:
 
 | Inner loop | MEGA65 R6, V3.3 | `niceemu`, a microsecond an instruction |
 |---|---:|---:|
-| BASIC, `mandelbrot.bas` | 8068 ms | 299453 ms |
-| C, `mandelc.bas` | 1302 ms | 37262 ms |
+| BASIC, `mandelbrot.bas` | 8068 ms | 298293 ms |
+| C, `mandelc.bas` | 1302 ms | 35896 ms |
 | NICE assembly by hand | 999 ms | 28267 ms |
 
 In `niceemu`, the iterations of all the pixels take about 280 seconds
 in BASIC and about 18 in C, so the C runs the loop about 15 times as
-fast. BASIC's own work of each pixel, about 19 seconds for all of
+fast. BASIC's own work of each pixel, about 18 seconds for all of
 them, stays, and is half of the time of `mandelc.bas`. The routine by
 hand runs the loop about twice as fast as the C, as it keeps the point
 on the FPU's stack throughout, where the translated code pushes the

@@ -1162,6 +1162,10 @@ them in real time with no underrun, while the Nexys4DDR must answer
 `No sample player`. A line with `MOVSPR`, `SPRITE`, and `SPRITE OFF`
 (#192) must leave the sprites' words and bit 8 of the mode word as
 they say on the MEGA65, and answer `No sprites` on the Nexys4DDR.
+A line with `GRAPHIC`, `DOT`, `RDOT`, and `PALETTE` (#204) must read
+back a pixel of each mode and the palette's color on the MEGA65, where
+`GRAPHIC 1` and `PALETTE` must answer `No graphics` on the Nexys4DDR,
+and the mode word must read 0 after `READY.` on both.
 
 With `ETH=IP`, as in `make hwtest PORT=/dev/ttyUSB1 ETH=192.168.1.65`, and the board's
 Ethernet port on this computer's network, it tests the Ethernet station

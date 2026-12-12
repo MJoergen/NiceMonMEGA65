@@ -6,8 +6,9 @@ Usage: test/ring.py NICEEMU MONITOR.bin:WORDS ...
 
 Each MONITOR.bin is the monitor of the tests, built to take WORDS as the
 size of the screen's memory (Makefile): 32768, as niceemu and the MEGA65
-have it, 8192, as the Nexys4DDR has, and 4096, the fewest that a board
-can have, which leaves room for 19 rows of history. For each, the
+have it, with 153 rows of history after the 20480 words of a picture,
+8192, as the Nexys4DDR has, with 70 after the screen's rows, and 4096,
+the fewest that a board can have, which leaves room for 19 rows. For each, the
 monitor runs with DUMP 0x8000, N, for an N whose rows fill part of the
 history and one whose rows go round its ring, and
 with Page Up more times than there are rows back, then the same and
@@ -46,6 +47,7 @@ SCR_Y = 0xFFFFFF82
 SCR_OFFS = 0xFFFFFF85
 CURSOR_ON = 0x40            # SCR_CTL's bit that shows the cursor
 ROWS, COLS = 32, 80
+PICTURE = 20480             # the words of a picture, after which the history starts
 PAGE = ROWS - 2             # the rows of a Page Up (basic_edit.nasm, PAGE)
 HIST_SHOWN = 0x400          # SCR_CTL while the history is shown
 PAGE_UP, PAGE_DOWN = b"\x1b[5~", b"\x1b[6~"
@@ -97,6 +99,14 @@ def run(emu: str, monitor: str, words: int, keys: bytes,
     return text, mem
 
 
+def history(words: int) -> int:
+    """The rows of the history: after the words of a picture, when the
+    memory has room for them (issue #204), else after the screen's."""
+    if words >= PICTURE:
+        return (words - PICTURE) // COLS
+    return max(0, (words - ROWS * COLS) // COLS)
+
+
 def shown(mem: dict[int, int], words: int) -> list[str]:
     """The rows a board shows: the 2560 words from the display offset, if
     it is on, modulo the size of the memory, with a blank for a word that
@@ -120,7 +130,7 @@ def expected(text: list[str], back: int) -> list[str]:
 
 
 def test(emu: str, monitor: str, words: int, tmp: str) -> None:
-    hcap = max(0, (words - ROWS * COLS) // COLS)
+    hcap = history(words)
     for count in COUNTS[words]:
         base = f"dump 0x8000, 0x{count:X}\r".encode()
         ups = PAGE_UP * 20
@@ -164,7 +174,7 @@ def test(emu: str, monitor: str, words: int, tmp: str) -> None:
 
 def test_rows(emu: str, monitor: str, words: int, tmp: str) -> None:
     """The cursor keys up and down, a row of the history at a time."""
-    hcap = max(0, (words - ROWS * COLS) // COLS)
+    hcap = history(words)
     count = COUNTS[words][0]
     base = f"dump 0x8000, 0x{count:X}\r".encode() + HOME
     text, _ = run(emu, monitor, words, base, tmp)

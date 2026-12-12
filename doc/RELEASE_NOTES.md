@@ -39,9 +39,20 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ([#207](https://github.com/MJoergen/NiceMonMEGA65/issues/207)), so a
   saved program with a variable named `TCP` or `LISTEN` gets a `Syntax
   error`.
+- `GRAPHIC`, `DOT`, `RDOT`, and `PALETTE` are new keywords of BASIC
+  ([#204](https://github.com/MJoergen/NiceMonMEGA65/issues/204)), so a
+  saved program with a variable of one of these names gets a `Syntax
+  error`.
+- When a BASIC program that showed a picture ends, stops, or has an
+  error, BASIC shows the text again, cleared, before its message, also
+  when the program set the mode word with `POKE`.
+- The monitor's history of the rows that left the screen keeps 153
+  rows on the MEGA65, where it kept 377, as a picture of the chunky
+  mode or the bitmap mode no longer writes over it. The Nexys4DDR keeps
+  70, as before.
 - `examples_basic/chess.bas` draws its board as a picture, and lists
   the moves to the right of it, on the screen alone. Line 50,
-  `GRAPHIC = 0`, prints the board as text, as before, for a terminal on
+  `DRAWN = 0`, prints the board as text, as before, for a terminal on
   the debug link. Copy `chess.bas` to the card again.
 - While `chess.bas` runs, the letters `À` to `ï`, the codes `0xC0` to
   `0xEF`, show as its pieces, and so they do after CTRL-C, until `POKE
@@ -119,6 +130,19 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ([basic/README.md](../basic/README.md#tcp),
   [#207](https://github.com/MJoergen/NiceMonMEGA65/issues/207)).
 - `HELP` has five lines on TCP.
+- BASIC shows the chunky mode and the bitmap mode of the MEGA65 with
+  `GRAPHIC 1` and `GRAPHIC 2`, sets a pixel with `DOT X, Y, C`, reads
+  one with `RDOT(X, Y)`, and sets the bitmap mode's colors with
+  `PALETTE I, R, G, B`. `GRAPHIC 2, CLR` clears the picture and gives
+  it the 16 colors of `FOREGROUND`. On the Nexys4DDR, which has no
+  pictures, `GRAPHIC 1` is the error 120, `No graphics`, which a
+  `TRAP` takes ([basic/README.md](../basic/README.md#pictures),
+  [#204](https://github.com/MJoergen/NiceMonMEGA65/issues/204)).
+- `HELP` has four lines on the pictures.
+- `examples_basic/mandelbrot.bas` and `mandelc.bas` draw with `GRAPHIC`
+  and `DOT`, where they wrote the screen's words with `POKE`.
+  `chess.bas`, `connect4.bas`, and `gomoku.bas` have `DRAWN = 0` for
+  the board as text, where they had `GRAPHIC = 0`.
 - A program that uses the monitor's TCP may read the local port, the
   peer's port, and the peer's IP address from words 3 to 5 of the
   control block, `MON_TCP_CB_LPORT`, `MON_TCP_CB_RPORT`, and

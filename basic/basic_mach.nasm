@@ -45,6 +45,16 @@
 ; monitor after SYS hides them, as it writes 0 to the mode word. Each
 ; statement first checks that the system has the sprites, as a board
 ; without them, the Nexys4DDR, has RAM in the block for video.
+;
+; GRAPHIC, DOT, RDOT, and PALETTE (issue #204) show the chunky mode and
+; the bitmap mode of the mode word's bits 7..0, and write and read their
+; pixels in the PIC_WORDS words from SCREEN, which the text's words begin.
+; The end of a run shows the text again, before its message, and clears
+; it, as it holds the top of the picture: gr_stop, which err, brk, STOP,
+; END, and the debugger's stops call, keeps the mode in V_GMODE for CONT
+; and STEP, and main's gr_text clears what a line typed showed. A board
+; without the modes, the Nexys4DDR, keeps 0 in the mode word, which
+; GRAPHIC and PALETTE try, and which is the error No graphics.
 
 TIME_LO         .EQU    0xFFFFFF44      ; the microsecond counter, bits 31..0, which a read snaps
 TIME_HI         .EQU    0xFFFFFF45      ; and bits 63..32 of the snapshot
@@ -66,6 +76,9 @@ SPR_CTL         .EQU    0xFFFD0001      ; its control word at 2N: bit 31 shows i
 SPR_PAL         .EQU    0xFFFD1000      ; its palette at 16N,
 SPR_BITMAP      .EQU    0xFFFD4000      ; and bitmap B at 128B, 4 words a row
 SPR_N           .EQU    128             ; the sprites, and the bitmaps
+GR_MODES        .EQU    0xFF            ; the mode word's bits of the mode: 0 the text, 1 the chunky mode, 2 the bitmap mode
+GR_PAL          .EQU    0xFFFD2000      ; the bitmap mode's palette, 256 words of 0x00RRGGBB
+V_GMODE         .EQU    0xFFFFEE3D      ; the mode at the last stop, which CONT and STEP show again
 USR_ARGS        .EQU    4               ; USR's words after A, in R1 to R4
 
 ; TI: the microsecond counter, on the FPU's stack, which primary's p_fn
@@ -277,8 +290,10 @@ ch_color
 ; and R1 the token: the character of the screen's word at column C of
 ; row R, or its colors, bits 31..8, the background's red, green, and
 ; blue times 4096 plus the foreground's. Off the screen is an Illegal
-; quantity.
+; quantity. RDOT's token goes on to p_rdot.
 p_scr
+                CMP     R1, T_RDOT
+        ?Z      JMP     p_rdot
                 PUSH    R1
                 CALL    x_word          ; R
                 MOVE    R3, R1
@@ -602,6 +617,14 @@ st_sprcolor
                 CMP     R2, 15
         ?!C     JMP     err_quant
                 ADD     R10, R10, R1
+                CALL    rgb
+                MOVE    @SPR_PAL[R10], R11
+                RET
+
+; rgb: R11 the color of the red, the green, and the blue at R8, each
+; after a comma and 0 to 255, as 0x00RRGGBB, and the statement's end.
+; Uses R1-R7, R9, and R12.
+rgb
                 CLR     R11
                 MOVE    R12, 3
 :
@@ -614,9 +637,7 @@ st_sprcolor
                 OR      R11, R11, R1
                 SUB[M]  R12, R12, 1
         ?!Z     JMP     :-
-                CALL    stmt_end
-                MOVE    @SPR_PAL[R10], R11
-                RET
+                JMP     stmt_end        ; which returns to the caller
 
 ; SPRDEF B, R, A$: row R, 0 to 31, of bitmap B from the 32 characters of
 ; A$, a pixel's color each, from the left: a hex digit, or . for 0,
@@ -681,3 +702,218 @@ spr_word
                 RET
 
 S_NOSPR         .ASCII_B 'No sprites'
+
+; GRAPHIC N [, CLR]: mode N of the mode word shown, 0 the text, 1 the
+; chunky mode, 2 the bitmap mode, and the sprites' bit kept. A mode that
+; does not read back is the error No graphics, and the mode word as it
+; was. With CLR, the picture black, its PIC_WORDS words 0, and in the
+; bitmap mode the palette's colors 0 to 15 those of FOREGROUND N; GRAPHIC
+; 0 clears the text when it leaves a picture, and with CLR always. R10 is
+; N, and R11 1 with CLR.
+st_graphic
+                CALL    eval_word
+                CMP     R1, 3
+        ?!C     JMP     err_quant
+                MOVE    R10, R1
+                CLR     R11
+                CMP     @R8, T_COMMA
+        ?!Z     JMP     :+
+                MOVE    R8++, R8
+                AND     R1, @R8++, 0xFFFFFF00
+                CMP     R1, K_KW*K+I_CLR*0x100
+        ?!Z     JMP     err_syntax
+                ONE     R11
+:
+                CALL    stmt_end
+                TST     R10
+        ?Z      JMP     gr_zero
+                CALL    gr_try
+        ?!Z     JMP     err_nogr
+                TST     R11
+        ?Z      RET
+                MOVE    R1, PIC_WORDS
+:
+                SUB     R1, R1, 1
+                CLR     @SCREEN[R1]
+                TST     R1
+        ?!Z     JMP     :-
+                CMP     R10, 2
+        ?!Z     RET
+                MOVE    R5, 16          ; BASIC 65's 16 colors, each 4 bits to 8
+:
+                SUB     R5, R5, 1
+                MOVE    R1, @PALETTE[R5]
+                CLR     R2
+                MOVE    R3, 3
+:
+                SHR     R4, R1, 8
+                AND     R4, R4, 15
+                SHL     R2, R2, 8
+                OR      R2, R2, R4
+                SHL     R4, R4, 4
+                OR      R2, R2, R4
+                SHL     R1, R1, 4
+                SUB[M]  R3, R3, 1
+        ?!Z     JMP     :-
+                MOVE    @GR_PAL[R5], R2
+                TST     R5
+        ?!Z     JMP     :--
+                RET
+gr_zero
+                AND[M]  R0, @SCR_MODE, GR_MODES
+        ?!Z     ONE     R11             ; a picture's end
+                AND     @SCR_MODE, @SCR_MODE, SPR_SHOW
+                TST     R11
+        ?!Z     JMP     gr_cls
+                RET
+
+; gr_try: mode R10 written to the mode word, with the sprites' bit kept,
+; and Z when it reads back so, else the mode word as it was in it again.
+; R2 is the mode word as it was. Uses R1 and R2.
+gr_try
+                MOVE    R2, @SCR_MODE
+                AND     R1, R2, SPR_SHOW
+                OR      R1, R1, R10
+                MOVE    @SCR_MODE, R1
+                CMP     R1, @SCR_MODE
+        ?!Z     MOVE    @SCR_MODE, R2
+                RET
+
+; gr_stop: at a run's end or stop, before its message, the mode in
+; V_GMODE for CONT and STEP, and gr_text. gr_text: the text shown and
+; cleared, if a picture is, the sprites' bit kept, for main. gr_cls: the
+; text cleared, as CLS does, but with the cursor as it was. Uses R1 and
+; R3.
+gr_stop
+                AND     @V_GMODE, @SCR_MODE, GR_MODES
+gr_text
+                AND[M]  R0, @SCR_MODE, GR_MODES
+        ?Z      RET
+                AND     @SCR_MODE, @SCR_MODE, SPR_SHOW
+gr_cls
+                PUSH    @SCR_CTL
+                CALL    SCR_CLS
+                POP     @SCR_CTL
+                RET
+
+; gr_cont: the mode of the last stop shown again, for CONT. Uses R1.
+gr_cont
+                AND     R1, @SCR_MODE, SPR_SHOW
+                OR      @SCR_MODE, R1, @V_GMODE
+                RET
+
+; DOT X, Y, C: the pixel at column X and row Y of the picture shown set
+; to C: in the chunky mode a color 0xRGB of 0 to 4095, its word's bits
+; 31..20, with the rest 0, and in the bitmap mode an index of 0 to 255
+; into the palette, its byte. A pixel off the picture is not written, and
+; another C is an Illegal quantity.
+st_dot
+                CALL    eval_word       ; X
+                PUSH    R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    eval_word       ; Y
+                PUSH    R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    eval_word       ; C
+                MOVE    R10, R1
+                CALL    stmt_end
+                POP     R5
+                POP     R4
+                CALL    gr_addr
+                CMP     R10, R6
+        ?!C     JMP     err_quant
+                TST     R7              ; off the picture: nothing
+        ?Z      RET
+                CMP     R3, 2
+        ?Z      JMP     :+
+                SHL     R10, R10, 20
+                MOVE    @R1, R10
+                RET
+:
+                MOVE    R3, 0xFF        ; the word's other three pixels stay
+                SHL     R3, R3, R2
+                NOT     R3, R3
+                AND     R3, R3, @R1
+                SHL     R10, R10, R2
+                OR      @R1, R3, R10
+                RET
+
+; p_rdot: RDOT(X, Y), with X and Y on the FPU's stack: the color of the
+; pixel at column X and row Y, as DOT takes it. Off the picture is an
+; Illegal quantity.
+p_rdot
+                CALL    x_word          ; Y
+                MOVE    R5, R1
+                CALL    x_word          ; X
+                MOVE    R4, R1
+                CALL    gr_addr
+                TST     R7
+        ?Z      JMP     err_quant
+                SHR     R1, @R1, R2
+                CMP     R3, 2
+        ?Z      AND     R1, R1, 0xFF
+                MOVE    @FPU_X_W, R1
+                RET
+
+; gr_addr: the pixel at column R4 and row R5 of the picture shown: R1
+; its word, R2 the shift of its bits, R3 the mode, 1 or 2, R6 its count
+; of colors, and R7 1 when the pixel is on the picture, else 0. The text
+; is the error No graphics. Uses R1-R3, R6, and R7.
+gr_addr
+                CLR     R7
+                AND     R3, @SCR_MODE, GR_MODES
+                CMP     R3, 1
+        ?Z      JMP     :+
+                CMP     R3, 2
+        ?!Z     JMP     err_nogr
+                MOVE    R6, 256         ; the bitmap mode: byte X mod 4 of
+                CMP     R5, 256         ; word 80 Y + X / 4
+        ?C      CMP     R4, 320
+        ?C      ONE     R7
+                SHL     R1, R5, 6
+                SHL     R2, R5, 4
+                ADD     R1, R1, R2
+                SHR     R2, R4, 2
+                ADD     R1, R1, R2
+                ADD     R1, R1, SCREEN
+                AND     R2, R4, 3
+                SHL     R2, R2, 3
+                RET
+:
+                MOVE    R6, 4096        ; the chunky mode: word 160 Y + X,
+                CMP     R5, 128         ; the color in bits 31..20
+        ?C      CMP     R4, 160
+        ?C      ONE     R7
+                SHL     R1, R5, 7
+                SHL     R2, R5, 5
+                ADD     R1, R1, R2
+                ADD     R1, R1, R4
+                ADD     R1, R1, SCREEN
+                MOVE    R2, 20
+                RET
+
+; PALETTE I, R, G, B: color I, 0 to 255, of the bitmap mode's palette,
+; its red, green, and blue each 0 to 255, in any mode, when the system
+; has the bitmap mode, else the error No graphics. R10 is I.
+st_palette
+                MOVE    R10, 2
+                CALL    gr_try
+        ?!Z     JMP     err_nogr
+                MOVE    @SCR_MODE, R2
+                CALL    eval_word
+                CMP     R1, 256
+        ?!C     JMP     err_quant
+                MOVE    R10, R1
+                CALL    rgb
+                MOVE    @GR_PAL[R10], R11
+                RET
+
+; err_nogr: the error No graphics, of a statement that needs a picture,
+; or a system without the modes
+err_nogr
+                MOVE    R1, S_NOGR
+                JMP     err
+
+S_NOGR          .ASCII_B 'No graphics'

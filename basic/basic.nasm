@@ -219,6 +219,7 @@ main_auto
                 CLR     @V_SSB
                 CALL    files_end       ; what an error or the break key left open
                 CALL    hue_off         ; and the colors of a listing
+                CALL    gr_text         ; and the text, which a line typed hid (basic_mach.nasm)
                 CLR     @V_CUR          ; direct mode
                 CLR     @V_DSTEP        ; no STEP that an END or an error ended
                 CLR     @V_SSP          ; no strings
@@ -868,8 +869,9 @@ ACTS
                 .DAT    st_char+65536*st_udp, st_bput+65536*st_append
                 .DAT    st_trace+65536*st_vars, st_where+65536*st_break
                 .DAT    st_find+65536*st_change, st_getkey+65536*st_swap
-                .DAT    st_tcp
+                .DAT    st_tcp+65536*st_graphic, st_dot+65536*st_palette
 I_DELETE        .EQU    4               ; the index of DELETE,
+I_CLR           .EQU    20              ; of CLR, also after GRAPHIC,
 I_PRINT         .EQU    25              ; the index of PRINT, the first statement without ops,
 I_LET           .EQU    26              ; of LET,
 I_RUN           .EQU    27              ; of RUN,
@@ -901,7 +903,7 @@ I_FIND          .EQU    84              ; of FIND,
 I_CHANGE        .EQU    85              ; of CHANGE,
 I_GETKEY        .EQU    86              ; of GETKEY,
 I_TCP           .EQU    88              ; of TCP,
-N_STMT          .EQU    89              ; and of AND, the first keyword that is no statement
+N_STMT          .EQU    92              ; and of AND, the first keyword that is no statement
 H_ACTS          .EQU    0x40000000+4*ACTS
 ; The routines of the items, by the kind of an op, which bas_op calls
 KINDS
@@ -948,7 +950,7 @@ OP_SKIP         .EQU    1
 OP_F            .EQU    8
 KEYWORDS        .EQU    40              ; the first keyword's byte in OPS
 OPS
-                .ASCII_B 'FJN@N@EHNHLHNFANFJEJNFJFLCNHNJLHLHFLCNHNSYS+LOAD5SAVE6BSAVE=DELETE6DIR-IP DHCP"MAC TIME NTP0BAUD#DUMP%DIS%CLS"VER"HELP"HALT"POKE)NEW"CLR"END"STOP"CONT"RETURN"PRINT"LET"RUN"LIST"GOTO"GOSUB"IF"FOR"NEXT"REM"INPUT"GET"DIM"HIMEM"AUTO"RENUMBER"DATA"READ"RESTORE"DEF"ON"DO"LOOP"EXIT"ENDIF"ENDPROC"LOCAL"SLEEP"FOREGROUND"BACKGROUND"CURSOR"RCURSOR"TRAP"RESUME"LISTO"OPM"SOUND"VOL"ENVELOPE"INSTRUMENT"PLAY"TEMPO"SAMPLE"DOPEN"DCLOSE"LINE"SEEK"SPRITE"MOVSPR"SPRCOLOR"SPRDEF"CHAR"UDP"BPUT"APPEND"TRACE"VARS"WHERE"BREAK"FIND"CHANGE"GETKEY"SWAP"TCP"AND"OR"XOR"NOT"DIV"MOD"ABS"SGN"INT"SQR"PEEK"SIN"COS"TAN"ASIN"ACOS"ATAN"LOG"LOG2"LOG10"EXP"RND"PI"TAB"SPC"THEN"ELSE"TO"STEP"WHILE"UNTIL"LEN"ASC"VAL"INSTR"CHR$"STR$"HEX$"LEFT$"MID$"RIGHT$"TIME$"TI"OFF"ER"EL"ERR$"DS"DS$"HTTP$"URL$"USR"RPLAY"RSAMPLE"BGET"EOF"LOF"DIR$"HYPOT"ATAN2"KEY"FRAME"SCRCHR"SCRCOL"OPEN"SEND"CLOSE"UDP$"UDPIP$"UDPPORT"MIN"MAX"FRAC"FRE"STRING$"UPPER$"LOWER$"TRIM$"BIN$"POINTER"LISTEN"TCP$"TCPSTATE"TCPIP$"'
+                .ASCII_B 'FJN@N@EHNHLHNFANFJEJNFJFLCNHNJLHLHFLCNHNSYS+LOAD5SAVE6BSAVE=DELETE6DIR-IP DHCP"MAC TIME NTP0BAUD#DUMP%DIS%CLS"VER"HELP"HALT"POKE)NEW"CLR"END"STOP"CONT"RETURN"PRINT"LET"RUN"LIST"GOTO"GOSUB"IF"FOR"NEXT"REM"INPUT"GET"DIM"HIMEM"AUTO"RENUMBER"DATA"READ"RESTORE"DEF"ON"DO"LOOP"EXIT"ENDIF"ENDPROC"LOCAL"SLEEP"FOREGROUND"BACKGROUND"CURSOR"RCURSOR"TRAP"RESUME"LISTO"OPM"SOUND"VOL"ENVELOPE"INSTRUMENT"PLAY"TEMPO"SAMPLE"DOPEN"DCLOSE"LINE"SEEK"SPRITE"MOVSPR"SPRCOLOR"SPRDEF"CHAR"UDP"BPUT"APPEND"TRACE"VARS"WHERE"BREAK"FIND"CHANGE"GETKEY"SWAP"TCP"GRAPHIC"DOT"PALETTE"AND"OR"XOR"NOT"DIV"MOD"ABS"SGN"INT"SQR"PEEK"SIN"COS"TAN"ASIN"ACOS"ATAN"LOG"LOG2"LOG10"EXP"RND"PI"TAB"SPC"THEN"ELSE"TO"STEP"WHILE"UNTIL"LEN"ASC"VAL"INSTR"CHR$"STR$"HEX$"LEFT$"MID$"RIGHT$"TIME$"TI"OFF"ER"EL"ERR$"DS"DS$"HTTP$"URL$"USR"RPLAY"RSAMPLE"BGET"EOF"LOF"DIR$"HYPOT"ATAN2"KEY"FRAME"SCRCHR"SCRCOL"OPEN"SEND"CLOSE"UDP$"UDPIP$"UDPPORT"MIN"MAX"FRAC"FRE"STRING$"UPPER$"LOWER$"TRIM$"BIN$"POINTER"LISTEN"TCP$"TCPSTATE"TCPIP$"RDOT"'
                 .DAT    0
 
 S_HINT          .ASCII_B 'HELP lists the statements'
@@ -977,7 +979,7 @@ HELP            .DAT    H_SYS, H_USR, H_PTR, H_L, H_LOAD, H_TFTP, H_SAVET, H_SAV
                 .DAT    H_BIF, H_ELSE, H_PROC, H_FNL, H_LOCAL, H_SLEEP, H_FG, H_BG, H_CUR, H_CURP, H_RCUR, H_CHAR, H_SCRCHR
                 .DAT    H_TRAP, H_RESUME, H_ER, H_DS
                 .DAT    H_DOPEN, H_APPEND, H_DCLOSE, H_PRF, H_INF, H_LINE, H_GETF, H_BPUT, H_SEEK, H_BGET, H_DIRS, H_LOF, H_OPM, H_SOUND, H_SOUNDR, H_VOL, H_ENV, H_INSTR, H_PLAY, H_PLAYS, H_TEMPO, H_RPLAY, H_SAMPLE, H_SAMPLEW, H_SAMPLES, H_RSAMPLE
-                .DAT    H_SPRITE, H_SPROFF, H_MOVSPR, H_SPRCOL, H_SPRDEF, H_KEY, H_FRAME
+                .DAT    H_SPRITE, H_SPROFF, H_MOVSPR, H_SPRCOL, H_SPRDEF, H_KEY, H_FRAME, H_GRAPH, H_DOT, H_RDOT, H_PAL
                 .DAT    H_P, H_PU, H_PG, 0
 H_SYS           .ASCII_B 'SYS A  call the program at A, such as SYS 0x8000; SYS 0 restarts'
                 .DAT    0
@@ -1163,6 +1165,11 @@ H_SPRDEF
                 .ASCII_B 'SPRDEF B, R, A$     row R, 0 to 31, of bitmap B: 32 hex digits, . for 0, clear'
 H_KEY           .ASCII_B 'KEY(N)              -1 while the key with USB HID ID N is held, else 0'
 H_FRAME         .ASCII_B 'FRAME               the frames that the screen has shown, about 60 a second'
+H_GRAPH         .ASCII_B 'GRAPHIC N [, CLR]   0 text, 1 chunky 160x128, 2 bitmap 320x256; CLR clears it'
+H_DOT           .ASCII_B 'DOT X, Y, C         pixel X, Y to C: 0xRGB in mode 1, color 0 to 255 in mode 2'
+H_RDOT          .ASCII_B 'RDOT(X, Y)          the color of pixel X, Y, as DOT takes it'
+                .DAT    0
+H_PAL           .ASCII_B 'PALETTE I, R, G, B  color I, 0 to 255, of mode 2: R, G, B each 0 to 255'
 H_P             .ASCII_B 'CRSR keys, HOME  move the cursor; RETURN takes the line it is in'
                 .DAT    0
 H_PU            .ASCII_B 'CRSR up at the top  scroll back a row; CRSR up and down then move it by a row'

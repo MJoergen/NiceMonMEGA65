@@ -105,6 +105,7 @@ dbg_poll
         ?!Z     JMP     :-
                 MOVE    @V_CONT, R8     ; a breakpoint: Break in N
                 MOVE    @V_CONTL, @V_CUR
+                CALL    gr_stop         ; the text, before the message (basic_mach.nasm)
                 MOVE    R1, S_BREAK
                 CALL    put_msg
                 CALL    dbg_show
@@ -119,6 +120,7 @@ dbg_stop
                 MOVE    @V_CONT, R8
                 MOVE    @V_CONTL, @V_CUR
                 CALL    dbg_set
+                CALL    gr_stop         ; the text, before the line (basic_mach.nasm)
                 CALL    dbg_show
                 JMP     main
 

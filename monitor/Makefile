@@ -204,7 +204,7 @@ RESET = sys 0\rsys 0x8000\rhalt\r
 # to the screen's first row and its last (issue #187), so that dump goes
 # there, and the line, after the move, again after a CR; dump
 # 0x8000, 0x700, the zeros of the empty RAM, 448 rows, which fill the
-# history of 377 rows and go round its ring; two Page Ups and a Page
+# history of 153 rows and go round its ring; two Page Ups and a Page
 # Down, which turn the ring and show 31 rows back; and ver, which shows
 # the screen again.
 SCROLL = \033[5~\033[6~dump 0x8000, 0x700\r\033[5~\033[5~\033[6~ver\rhalt\r
@@ -305,11 +305,11 @@ DUMP_clock    = -d 0xFFFFFF46:4
 # For scroll the variables and the screen's registers, and the last four
 # digits of the address that starts a row of the history (the words 4 to
 # 7 of the row): the rows of 8684 and 8680 that Page Up turned to slots 0
-# and 1, the row of 8688 in slot 376, the first of the five rows that
-# ver and halt added at the bottom of the ring, and the oldest, of 80B8,
-# in slot 371.
+# and 1, the row of 8688 in slot 152, the first of the five rows that
+# ver and halt added at the bottom of the ring, and the oldest, of 8438,
+# in slot 147.
 DUMP_scroll  = -d 0xFFFFF000:4 -d 0xFFFFF005:6 -d 0xFFFFFF80:6 -d 0xFFFF7FB4:4 -d 0xFFFF7F64:4 \
-               -d 0xFFFF0A34:4 -d 0xFFFF0BC4:4
+               -d 0xFFFF5034:4 -d 0xFFFF51C4:4
 DUMP_hello   = -d 0xFFFF01B8:13 -d 0xFFFFFF80:1 -d 0xFFFFFF86:1 -d 0xFFFE1000:1
 DUMP_hello_c = -d 0xFFFF01B8:12
 # For sd_write the results of test/sd.nasm's calls

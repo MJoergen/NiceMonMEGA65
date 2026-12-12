@@ -789,7 +789,7 @@ and from 100 on for the others:
 | 24 | `File data` | 117 | `Bad WAV file` |
 | 25 | `Formula too complex` | 118 | `Input past end` |
 | 26 | `Can't continue` | 119 | `No sprites` |
-| 27 | `Undefined function` | | |
+| 27 | `Undefined function` | 120 | `No graphics` |
 | 31 | `Can't resume` | | |
 
 `Syntax error; HELP lists the statements` is 11 too. 109 to 111 come
@@ -1233,6 +1233,49 @@ The MEGA65's other keys are in
 [SYSTEM.md](../doc/SYSTEM.md#the-keys-held-down). In `niceemu`, the
 keys of its window are held, and without the window none is. `KEY` is
 a keyword, so it is no name of a variable.
+
+### Pictures
+
+Besides the text, the MEGA65 shows two kinds of picture: the chunky
+mode, 160 by 128 pixels in any of 4096 colors, and the bitmap mode, 320
+by 256 pixels in the 256 colors of a palette, a table of colors that a
+program sets. The Nexys4DDR has neither: there `GRAPHIC 1`, `GRAPHIC
+2`, and `PALETTE` are the error 120, `No graphics`.
+
+| Statement | What it does |
+|---|---|
+| `GRAPHIC N [, CLR]` | Shows the text for `N` 0, the chunky mode for 1, and the bitmap mode for 2. With `CLR`, the picture becomes black, and in the bitmap mode colors 0 to 15 of the palette become the 16 colors of `FOREGROUND N`, so that `DOT X, Y, 2` is red with no `PALETTE`. `GRAPHIC 0` clears the text when it leaves a picture, and with `CLR` always. |
+| `DOT X, Y, C` | Sets the pixel in column `X` and row `Y`, both from 0 at the top left, to the color `C`. In the chunky mode, `C` is a number `0xRGB`, with red, green, and blue each 0 to 15, so that `0xF80` is orange; it is not one of the 16 colors of `FOREGROUND N`. In the bitmap mode, `C` is a color of the palette, 0 to 255. A pixel off the picture is not set, so a shape may lie partly off it. |
+| `RDOT(X, Y)` | The color of the pixel in column `X` and row `Y`, as `DOT` takes it. |
+| `PALETTE I, R, G, B` | Sets color `I`, 0 to 255, of the bitmap mode's palette, with red, green, and blue each 0 to 255. It works while the text shows, so a program sets its colors before it shows the picture. The palette is black at power-up. |
+
+A mode or a color past its limits, and a pixel of `RDOT` off the
+picture, are an `Illegal quantity`. `DOT` and `RDOT` while the text
+shows are the error 120, `No graphics`.
+
+A picture and the text share the screen's memory: the text is the top
+16 rows of the chunky mode's pixels, and the top 32 of the bitmap
+mode's. So `PRINT` while a picture shows writes into the top of the
+picture, and so do `TRACE` and `INPUT`. When a program ends, stops, or
+has an error, BASIC shows the text and clears it before it prints its
+message, so that the message can be read. `CONT` and `STEP` show the
+picture again, with the message in its top rows. A line typed without
+a number shows its picture only until `READY.`. `GRAPHIC` leaves the
+sprites as they are.
+
+This draws a red line in the bitmap mode, and shows the text again
+when a key is pressed. A board without the mode goes to line 100:
+
+```
+10 TRAP 100: GRAPHIC 2, CLR: TRAP
+20 FOR I = 0 TO 255: DOT I, I, 2: NEXT
+30 GETKEY K$: GRAPHIC 0: END
+100 PRINT "NO BITMAP MODE"
+```
+
+The words of the pictures are in
+[SYSTEM.md](../doc/SYSTEM.md#the-chunky-mode), for `POKE`. `GRAPHIC`,
+`DOT`, `RDOT`, and `PALETTE` are keywords.
 
 ### Sprites
 
@@ -1821,6 +1864,7 @@ the default. It runs these steps in order:
 | `int` | The ROM alone, with `test/int.bas` typed | The names with `%`: a value cut toward zero, the largest and smallest word, and a value past them; `%` in a function's and a procedure's name; arrays with `%` of one and two dimensions, and their errors; `INPUT`, with a value past a word and a subscript outside, `GET`, `FOR`, `RCURSOR`, `READ`, `LOCAL`, and the parameters into them; `A`, `A%`, and `A$` side by side, `LIST`, and the layout of an array with `%` in memory. |
 | `spr` | The ROM alone, with `test/spr.bas` typed | `MOVSPR`, `SPRITE`, `SPRCOLOR`, `SPRDEF`, and `SPRITE OFF`, each read back from the words of the block for video and the mode word; their errors, which leave the words as they were; and a program whose `END` leaves its sprite shown. |
 | `char` | The ROM, with `test/char.bas` typed | `CHAR` with `CHR$(0)` and `CHR$(13)`, the cursor left where it was, its colors, the columns and rows off the screen, and the last row, which does not scroll; `SCRCHR` and `SCRCOL`; their errors and `LIST`. |
+| `graphic` | The ROM, with `test/graphic.bas` typed | `GRAPHIC`, `DOT`, `RDOT`, and `PALETTE` in each mode, read back from the screen's words, the palette, and the mode word; `GRAPHIC 2, CLR`'s palette; the pixels off the picture; the sprites' bit kept; the text at `READY.`; their errors; a program that stops in the chunky mode, `CONT`, `END` in the bitmap mode, and `LIST`; an error that `TRAP` takes, which keeps the picture; and CTRL-C in a picture. |
 | `kw` | The ROM alone, with `test/kw.bas` typed | A keyword where a variable's name goes, named in its `Syntax error`, at the start of a statement, in a direct line and in a program, and in `FOR`, `NEXT`'s list, `READ`, `INPUT`, `DIM`, `GET`, `LET`, `RCURSOR`, a `DEF`'s parameters, and `LOCAL`; a number, a `+`, and an item of `DATA` that does not fit, which name none; and one trapped, as error 11. |
 | `sfn` | The ROM alone, with `test/sfn.bas` typed | `STRING$`, `UPPER$`, `LOWER$`, `TRIM$`, and `STR$` with a width and decimals, rounded as C's `printf`, their errors, `LIST` of them, and a loop under a low `HIMEM` whose sweeps come while they make their strings. |
 | `swap` | The ROM, with `--step-time` and `test/swap.bas` typed | `+=` and `-=` of numbers, elements, and strings, `SWAP` of each, their errors, a sweep after `SWAP`, a loop of both under a low `HIMEM`, `LIST` of them, and `GETKEY`, typed ahead and with a wait, in which `ON FRAME`'s handler runs and CTRL-C breaks, after which `CONT` waits again. |
@@ -1874,9 +1918,9 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 3444 | 2558 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1936 | 39 |
-| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 2104 | 52 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the help | 3531 | 2639 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1938 | 39 |
+| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 2107 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1363 | 296 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2122 | 237 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 210 | 44 |
@@ -1884,15 +1928,15 @@ table, and `make romsize` writes it again.
 | `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1395 | 5 |
 | `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1460 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 973 | 45 |
-| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 680 | 8 |
-| `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 562 | 20 |
+| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 916 | 11 |
+| `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 563 | 20 |
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 2285 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 840 | 22 |
-| `basic_dbg.nasm` | The debugger: `TRACE`, `STEP`, the line shown at a stop, `BREAK`, `VARS`, and `WHERE` | 516 | 14 |
+| `basic_dbg.nasm` | The debugger: `TRACE`, `STEP`, the line shown at a stop, `BREAK`, `VARS`, and `WHERE` | 518 | 14 |
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 194 | 5 |
 | `monlib.nasm` | The routines that programs join | 212 | 0 |
 | `mon.nasm` | The stubs of the entries | 48 | 0 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 21081 | 3464 |
+| In all | | 21412 | 3548 |
 <!-- /romsize basic -->

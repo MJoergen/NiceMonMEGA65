@@ -91,8 +91,10 @@
 ; the history, a ring of rows in the rest of the screen's memory, from its
 ; top down. The cold start finds the size of the memory from the display
 ; offset, which keeps only the bits that address it on a board, and all of
-; them in niceemu, where it is plain memory: 32768 words at most, 377 rows
-; of history, 70 on the Nexys4DDR. Before a line is typed,
+; them in niceemu, where it is plain memory: 32768 words at most. The
+; history starts after the 20480 words of a picture, so that a picture
+; leaves it: 153 rows, and 70 on the Nexys4DDR, whose 8192 words hold no
+; picture, after the screen's rows. Before a line is typed,
 ; the cursor keys up and down, ESC [ A and ESC [ B, show the history a row
 ; further back or forward, and Page Up and Page Down a page, through the
 ; display offset: k rows back is the offset 32768 - 80 k, which wraps to
@@ -352,15 +354,19 @@ mon_reset
                 MOVE    @V_OUT, OUT_LINE+OUT_SCREEN
 ; The size of the screen's memory, from the bits of the display offset
 ; that it keeps, with the offset off, and the rows of history that fit
-; after the ROWS of the screen. The math unit divides (nice_cpu's DEVICES.md
+; after the words of a picture, PIC_WORDS, so that a picture of the
+; chunky mode or the bitmap mode leaves them (issue #204), or after the
+; ROWS of the screen on a memory too small for a picture. The math unit divides (nice_cpu's DEVICES.md
 ; §2).
                 CLR     @SCR_CTL
                 MOVE    @SCR_OFFS, 0xFFFFFFFF
                 AND     R1, @SCR_OFFS, SCR_MAX
                 ADD     R1, R1, 1
                 MOVE    @V_HSIZE, R1
-                SUB[M]  R1, R1, SCR_WORDS
-        ?C      CLR     R1
+                SUB[M]  R2, R1, PIC_WORDS  ; after a picture's words, which BASIC's
+        ?C      SUB[M]  R2, R1, SCR_WORDS  ; GRAPHIC shows, or after the text's
+        ?C      CLR     R2
+                MOVE    R1, R2
                 MOVE    @io.mpu_a, R1
                 MOVE    @io.mpu_b, 80
                 MOVE    @V_HCAP, @io.mpu_udivq

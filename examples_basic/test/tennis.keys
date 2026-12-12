@@ -1,8 +1,9 @@
 # The keys of tennis.bas's test, for niceemu --keys: LEFT held for 10
-# frames from frame 2200. It changes the game, which ends CPU WINS 7-0,
-# where it ends 7-1 with no key. Line 320's RND(0) seeds the numbers
-# with the cycle counter, so the game changes with the time that BASIC
-# takes to type the program in: a change to the tokenizer may need
-# another frame here (2000 until the keywords of issue #206).
-2200 LEFT down
-2210 LEFT up
+# frames from frame 1000. It changes the game, which ends CPU WINS 7-0,
+# where it is 1-5 at the step limit with the key from frame 2050 on.
+# Line 320's RND(0) seeds the numbers with the cycle counter, so the
+# game changes with the time that BASIC takes to type the program in: a
+# change to the tokenizer may need another frame here (2000 until the
+# keywords of issue #206, and 2200 until those of issue #204).
+1000 LEFT down
+1010 LEFT up

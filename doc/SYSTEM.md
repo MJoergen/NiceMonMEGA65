@@ -311,6 +311,12 @@ the board has the mode, and 0 that it has not, as on the Nexys4DDR,
 whose 8192 words of the screen hold no picture. `niceemu --window` shows
 the mode too, but without the display offset.
 
+The monitor keeps its history of the rows that left the screen in the
+words after a picture's 20480, so a picture leaves it. BASIC shows the
+chunky mode and the bitmap mode, and sets their pixels, with `GRAPHIC`,
+`DOT`, `RDOT`, and `PALETTE`, and no `POKE`
+([basic/README.md](../basic/README.md#pictures)).
+
 ### The bitmap mode
 
 In the bitmap mode, mode 2 of `0xFFFFFF87`, the program's 32 rows show

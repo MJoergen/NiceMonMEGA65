@@ -127,7 +127,7 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST)
 	  $(ROM_TEST) | sed -e '/^Halted/,$$d' > test/build/sieve.out
 	@if cmp -s test/sieve.expected test/build/sieve.out; then echo "PASS sieve"; \
 	else echo "FAIL sieve"; diff test/sieve.expected test/build/sieve.out; exit 1; fi
-	{ cat chess.bas; printf '30 THINKSECONDS = 2\n50 GRAPHIC = 0\nRUN\nW\ne2e4\ne2e5\nd2d4\ng1f3\n'; } \
+	{ cat chess.bas; printf '30 THINKSECONDS = 2\n50 DRAWN = 0\nRUN\nW\ne2e4\ne2e5\nd2d4\ng1f3\n'; } \
 	  | tr '\n' '\r' > test/build/chess.in
 	$(EMU) --step-time -n 90000000 -i test/build/chess.in $(ROM_TEST) \
 	  | sed -e '1,/^RUN/d' -e '/Stopped at the step limit/{s/Stopped at.*//;q;}' > test/build/chess.out
@@ -139,7 +139,7 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST)
 	  -i test/build/chess_board.in $(ROM_TEST) | sed -n -e '/^ffff0000:/,$$p' > test/build/chess_board.out
 	@if cmp -s test/chess_board.expected test/build/chess_board.out; then echo "PASS chess_board"; \
 	else echo "FAIL chess_board"; diff test/chess_board.expected test/build/chess_board.out; exit 1; fi
-	{ cat connect4.bas; printf '30 LOOKAHEAD = 4\n40 GRAPHIC = 0\nRUN\nR\nx11111111Y4QNHALT\n'; } \
+	{ cat connect4.bas; printf '30 LOOKAHEAD = 4\n40 DRAWN = 0\nRUN\nR\nx11111111Y4QNHALT\n'; } \
 	  | tr '\n' '\r' > test/build/connect4.in
 	$(EMU) --step-time -n 100000000 -i test/build/connect4.in $(ROM_TEST) \
 	  | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' > test/build/connect4.out
@@ -151,7 +151,7 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST)
 	  -i test/build/connect4_board.in $(ROM_TEST) | sed -n -e '/^ffff0000:/,$$p' > test/build/connect4_board.out
 	@if cmp -s test/connect4_board.expected test/build/connect4_board.out; then echo "PASS connect4_board"; \
 	else echo "FAIL connect4_board"; diff test/connect4_board.expected test/build/connect4_board.out; exit 1; fi
-	{ cat gomoku.bas; printf '50 GRAPHIC = 0\nRUN\nB\nH8\nh8\nH0\nH9\nH10\nG9\nJ9\nK9\nYQ\nN'; } \
+	{ cat gomoku.bas; printf '50 DRAWN = 0\nRUN\nB\nH8\nh8\nH0\nH9\nH10\nG9\nJ9\nK9\nYQ\nN'; } \
 	  | tr '\n' '\r' > test/build/gomoku.in
 	$(EMU) --step-time -n 400000000 -i test/build/gomoku.in $(ROM_TEST) \
 	  | sed -e '1,/^RUN/d' -e '/Stopped at the step limit/{s/Stopped at.*//;q;}' > test/build/gomoku.out

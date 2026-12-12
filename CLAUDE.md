@@ -47,7 +47,8 @@ stage 9, the errors (#120), with `TRAP`, `RESUME`, `ER`, `EL`, and
 `SLEEP`, the colors, and the cursor, and `USR` (#179), and `KEY`
 (#191), and the sprites' statements (#192), and `ON FRAME GOSUB`
 and `FRAME` (#193), and `CHAR`, `SCRCHR`, and `SCRCOL` (#196),
-and the sound
+and the graphics modes' `GRAPHIC`, `DOT`, `RDOT`, and `PALETTE`
+(#204), and the sound
 (#178), whose stage 1, `OPM`, `SOUND`, `VOL`, and the tick, stage
 2, the instruments, `ENVELOPE`, and `INSTRUMENT`, stage 3, the
 music, `PLAY`, `TEMPO`, and `RPLAY`, stage 4, the samples from
@@ -309,7 +310,8 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, and `RCURSOR`
   of stage 10 (#121), `USR` (#179), and `SPRITE`, `MOVSPR`,
   `SPRCOLOR`, and `SPRDEF` (#192), and `CHAR`, `SCRCHR`, and `SCRCOL`
-  (#196), in `basic_mach.nasm`, and
+  (#196), and `GRAPHIC`, `DOT`, `RDOT`, and `PALETTE` (#204), in
+  `basic_mach.nasm`, and
   `ON FRAME GOSUB`'s handler (#193), called by `run` in
   `basic_prog.nasm`, and
   `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`,

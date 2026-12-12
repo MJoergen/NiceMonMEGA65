@@ -728,6 +728,7 @@ st_end
                 MOVE    @V_CONTL, @V_CUR
                 CLR     @V_FLINE        ; no ON FRAME handler
                 CALL    prog_drop
+                CALL    gr_stop         ; the mode for CONT (basic_mach.nasm)
                 JMP     main
 
 ; STOP: Break in N, which CONT goes on after; nothing in direct mode
@@ -736,13 +737,14 @@ st_stop
         ?Z      RET
                 MOVE    @V_CONT, @V_TP
                 MOVE    @V_CONTL, @V_CUR
+                CALL    gr_stop         ; the text, before the message (basic_mach.nasm)
                 MOVE    R1, S_BREAK
                 CALL    put_msg
                 CALL    dbg_show        ; the line (basic_dbg.nasm)
                 JMP     main
 
 ; CONT: on after STOP or END, unless the program was edited or an error
-; came since
+; came since, in the mode of the stop
 st_cont
                 MOVE[M] R1, @V_CONTL
         ?Z      JMP     err_cont
@@ -750,7 +752,7 @@ st_cont
                 MOVE    @V_TP, @V_CONT
                 MOVE    @V_BSKIP, @V_CONT  ; no breakpoint's stop there (basic_dbg.nasm)
                 CLR     @V_CONTL        ; until the next STOP or END
-                RET
+                JMP     gr_cont         ; the mode of the stop (basic_mach.nasm)
 
 ; NEW: no program, no variables, and the sound reset
 st_new
@@ -1576,6 +1578,7 @@ brk
                 CALL    prog_drop
                 CALL    hue_off         ; the user's color, after a listing's
                 CALL    snd_reset       ; no note goes on sounding
+                CALL    gr_stop         ; the text, before the message (basic_mach.nasm)
                 MOVE    R1, S_BREAK
                 CALL    put_msg
                 CALL    dbg_show        ; the line (basic_dbg.nasm)

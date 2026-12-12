@@ -104,7 +104,8 @@ the order of the numbers. Any other line runs at once, such as
 Keywords are in either case, and numbers in decimal, or in hex after
 `0x`. [basic/README.md](basic/README.md#the-statements) has the others:
 the strings, the data files, `HTTP$`, UDP, and TCP, the colors, the cursor,
-the sprites, and the sound, `PLAY`, `SOUND`, and `SAMPLE`.
+the pictures, `GRAPHIC` and `DOT`, the sprites, and the sound, `PLAY`,
+`SOUND`, and `SAMPLE`.
 
 The screen is the editor. The cursor keys move over the lines on it,
 and RETURN takes the line that the cursor is in, so a line that `LIST`

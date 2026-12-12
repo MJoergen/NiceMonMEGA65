@@ -300,10 +300,14 @@ SPRCOLOR N, I, R, G, B  color I, 1 to 15, of sprite N: R, G, B each 0 to 255
 SPRDEF B, R, A$     row R, 0 to 31, of bitmap B: 32 hex digits, . for 0, clear
 KEY(N)              -1 while the key with USB HID ID N is held, else 0
 FRAME               the frames that the screen has shown, about 60 a second
+GRAPHIC N [, CLR]   0 text, 1 chunky 160x128, 2 bitmap 320x256; CLR clears it
+DOT X, Y, C         pixel X, Y to C: 0xRGB in mode 1, color 0 to 255 in mode 2
+RDOT(X, Y)          the color of pixel X, Y, as DOT takes it
+PALETTE I, R, G, B  color I, 0 to 255, of mode 2: R, G, B each 0 to 255
 CRSR keys, HOME     move the cursor; RETURN takes the line it is in
 CRSR up at the top  scroll back a row; CRSR up and down then move it by a row
 PgUp PgDn           scroll back; on the MEGA65 CTRL and MEGA with CRSR up, down
-00099F50 000FFF73 000FFF4C 000FF022
+00099F50 000FFF73 000FFF56 000FFF20
 READY.
 RUN 985
  50 PRINT LEN(A$); HEX$(I); SIN(I); B
