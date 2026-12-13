@@ -44,6 +44,12 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   line numbers. The lines with the settings of `weather.bas`,
   `chess.bas`, `connect4.bas`, and `gomoku.bas` keep theirs.
 
+**Fixed.**
+
+- `LIST` no longer ends the indent of a procedure at an early exit, as
+  in `IF A = 0 THEN ENDPROC`. That line and those after it were one
+  level too far out, also in a file that `SAVE` wrote.
+
 ## V3.3.1 (2026-12-13)
 
 **Upgrade notes.**

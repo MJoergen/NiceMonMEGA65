@@ -654,12 +654,17 @@ These open a level: `FOR`, `DO`, an `IF` whose `THEN` ends its line,
 and the `DEF` of a procedure or of a function over lines. These close
 one: `NEXT`, and one more for each name after the first in `NEXT J, I`,
 `LOOP`, `ENDIF`, `ENDPROC`, and an `=` that starts a line, which ends a
-function over lines. An `ELSE` that starts a line is one level out. A
+function over lines. An `ENDPROC` after an `IF` on the same line leaves
+the procedure early, and closes none. An `ELSE` that starts a line is
+one level out. A
 line that closes a level before it opens one is one level out, so
 `NEXT` lines up with its `FOR`. A loop on one line, such as `FOR I = 1
 TO 3: PRINT I: NEXT`, changes nothing. The indent is at most 16 blanks,
 and a program that jumps out of a loop, with two `NEXT`s for one `FOR`,
-may show some lines a level too far out, but never less than none.
+or that has an `ENDPROC` on a line of its own inside a block `IF`, may
+show some lines a level too far out, but never less than none. A
+procedure whose last `ENDPROC` follows an `IF` on its line leaves the
+lines after it a level too far in.
 
 The indent is only for the eye. BASIC drops the blanks before a line's
 number and after it when the line is entered, so a listed line that is
@@ -1912,7 +1917,7 @@ the default. It runs these steps in order:
 | `long` | The ROM alone | The editor's limit: a listed line of 254 characters, right-aligned in 255 columns, changed at its last character and entered again, and one of 255, which is `Line too long` and stays as it was. |
 | `move` | The ROM alone | The cursor keys as vim's: CRSR← at a line's start and after `INPUT`'s prompt, CRSR→ at the end of a line's text, CRSR↑ and CRSR↓ over a line of three rows and a short line with the column kept, CRSR↑ from a line's second row, and CRSR↓ at the screen's last line. |
 | `view` | The ROM alone | The history as vim's buffer: Page Up and Page Down back to the screen, a key and RETURN after Page Up, which go back to the cursor's place, CRSR↑ from the screen into the history and CRSR↓ back, and Page Up to the history's first row, where CRSR↑ does nothing. It ends at the step limit, with the cursor's registers and the display offset dumped. |
-| `listo` | The ROM alone, with `test/listo.bas` typed | `LISTO` 0 to 3 and its errors, 8 among them; the indent of `FOR`, `NEXT J, I`, `DO`, `LOOP`, block `IF`s with `ELSE`, `DEF PROC`, `ENDPROC`, and a `FN` over lines with its `=`, from the start and from a line in the middle; a `FOR` with two `NEXT`s; and the colors of `LIST`, `DUMP`, `DIS`, and `HELP`, read back from the screen's words, with `LEN`, `HEX$`, and `SIN` as keywords, not names, with a background of a syntax color, and with the colors off; and an answer of `INPUT` that keeps the blanks after its number. |
+| `listo` | The ROM alone, with `test/listo.bas` typed | `LISTO` 0 to 3 and its errors, 8 among them; the indent of `FOR`, `NEXT J, I`, `DO`, `LOOP`, block `IF`s with `ELSE`, `DEF PROC`, `ENDPROC`, also after an `IF` on its line, and a `FN` over lines with its `=`, from the start and from a line in the middle; a `FOR` with two `NEXT`s; and the colors of `LIST`, `DUMP`, `DIS`, and `HELP`, read back from the screen's words, with `LEN`, `HEX$`, and `SIN` as keywords, not names, with a background of a syntax color, and with the colors off; and an answer of `INPUT` that keeps the blanks after its number. |
 | `sect` | The ROM, with a copy of the card without partitions, and `test/sect.bas` typed | The sections: the empty lines of `LISTO` 4 to 7, after a jump of 11 and not of 10, and at neither end of a range; lines marked with 1 to 4 hashtags, and those that are no marks; `RENUMBER` of them, with the jumps, the breakpoints, a marked first line, `N` and `S`, and an overflow by the rounding alone, which changes nothing; `FIND` with no empty lines; `SAVE`, the file, and `LOAD`; and no program. |
 | `lines` | The ROM alone | `DELETE` of a range, a line, and up to a line, `RENUMBER` with the jumps forward and back, a target that is no line, the overflow and a step of 0, and `AUTO`, ended by a number alone and by CTRL-C. |
 | `redo` | The ROM alone | The check at entry: a line of two rows that the tokenizer refuses is shown again after `READY.`, with the cursor at the error, as the input ends there and no key waits; it runs until the step limit. |
@@ -1998,7 +2003,7 @@ table, and `make romsize` writes it again.
 |---|---|---:|---:|
 | `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 1042 | 279 |
 | `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1928 | 39 |
-| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 2125 | 52 |
+| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 2135 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1488 | 308 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2074 | 237 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 210 | 44 |
@@ -2017,5 +2022,5 @@ table, and `make romsize` writes it again.
 | `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1329 | 1329 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 19952 | 2527 |
+| In all | | 19962 | 2527 |
 <!-- /romsize basic -->

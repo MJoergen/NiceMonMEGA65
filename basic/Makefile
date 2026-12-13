@@ -520,7 +520,8 @@ LOAD_TAIL = \rload\r9001 7\003sys 0x8000\rdump 0x9000, 4\rdump 0x1DBFF, 1\rhalt\
 # listo: LIST's indent and colors (issue #174), test/listo.bas typed line
 # by line. LISTO 1, 2, 0, and 3, and 4, -1, and none, its errors; a
 # program with FOR, NEXT J, I, a block IF with ELSE, DO, LOOP, a FOR
-# with two NEXTs, a PROC, and FNs on one line and over lines, listed
+# with two NEXTs, PROCs, one with an ENDPROC after an IF on its line,
+# which closes no level, and FNs on one line and over lines, listed
 # whole and from lines in the middle, and run; and a program that reads
 # with PEEK the colors that LIST, DUMP, DIS, and HELP left on the
 # screen: of a line number, REM, a keyword, a name, a number, a string,
@@ -980,7 +981,8 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	    cmds) prog=; dump='$(DUMP_cmds)';; \
 	    basic) prog=; dump='$(DUMP_basic)';; \
 	    expr) prog=; dump='$(DUMP_expr)';; \
-	    funcs|prog|keys|edit|long|move|lines|arr|struct|proc|trap|int|kw|sfn|spr|char|graphic|find|listo) prog=; dump=;; \
+	    funcs|prog|keys|edit|long|move|lines|arr|struct|proc|trap|int|kw|sfn|spr|char|graphic|find) prog=; dump=;; \
+	    listo) prog=; dump=; steps=$(MAX_STEPS_LONG);; \
 	    str|mach|frame|swap) prog=; dump=; opts=--step-time;; \
 	    dbg) prog=; dump=; opts=--step-time; steps=$(MAX_STEPS_LONG);; \
 	    sample) prog=; dump=; opts="--step-time --pcm-wav $(BUILD)/$$t.wav";; \

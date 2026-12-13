@@ -919,13 +919,14 @@ list_deep
 ; those that it closes. FOR, DO, a block's THEN, and the DEF of a FN or a
 ; PROC over lines open one; NEXT and each comma after its variable, LOOP,
 ; ENDIF, ENDPROC, and an = that starts the line, the end of a FN over
-; lines, close one; and a block's ELSE closes one and opens one. Uses
-; R1-R8.
+; lines, close one; and a block's ELSE closes one and opens one. An
+; ENDPROC after an IF on its line leaves the procedure early, and closes
+; none. Uses R1-R8.
 list_count
                 CLR     R1              ; closed before one opened
                 CLR     R4              ; opened less closed
                 CLR     R5              ; 1 once one opened
-                CLR     R6              ; 1 in a NEXT
+                CLR     R6              ; bit 0 in a NEXT, bit 1 after an IF
                 ADD     R8, R9, 2
                 CMP     @R8, T_EQ
         ?Z      CALL    lc_close
@@ -934,10 +935,10 @@ lc_tok
         ?Z      JMP     lc_end
                 CMP     R7, T_COLON
         ?!Z     CMP     R7, T_ELSE
-        ?Z      CLR     R6
+        ?Z      AND     R6, R6, 2
                 CMP     R7, T_COMMA
         ?!Z     JMP     :+
-                TST     R6
+                AND[M]  R0, R6, 1
         ?!Z     CALL    lc_close
 :
                 CMP     R7, T_BELSE
@@ -950,10 +951,14 @@ lc_tok
         ?Z      CALL    lc_open
                 CMP     R3, K_KW*K+I_LOOP*0x100
         ?!Z     CMP     R3, K_KW*K+I_ENDIF*0x100
-        ?!Z     CMP     R3, K_KW*K+I_ENDPROC*0x100
+        ?Z      CALL    lc_close
+                CMP     R3, K_KW*K+I_IF*0x100
+        ?Z      OR      R6, R6, 2
+                CMP     R3, K_KW*K+I_ENDPROC*0x100
+        ?Z      AND[M]  R0, R6, 2
         ?Z      CALL    lc_close
                 CMP     R3, K_KW*K+I_NEXT*0x100
-        ?Z      ONE     R6
+        ?Z      OR      R6, R6, 1
         ?Z      CALL    lc_close
                 CMP     R3, K_KW*K+I_DEF*0x100
         ?Z      CALL    lc_def

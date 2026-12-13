@@ -478,6 +478,10 @@ these do not say otherwise.
   open one. `NEXT`, and one more for each comma of its list, `LOOP`,
   `ENDIF`, `ENDPROC`, and an `=` that starts a line, the end of a `FN`
   over lines, close one, and a block's `ELSE` closes one and opens one.
+  Since V3.4, an `ENDPROC` after an `IF` on its line closes none, as it
+  leaves the procedure early: before, the rest of the procedure was a
+  level too far out. One on a line of its own in a block `IF` still
+  closes one, as a line is counted without those before it.
   A line's indent is the depth less the levels that it closes before
   it opens one. The depth is never below 0, and the indent is at most
   16 blanks.
@@ -2610,8 +2614,9 @@ more than the walk of the table took, which the tests of the sound
 show as 88 ms of silence at a microsecond a step, and which is one
 to three milliseconds on a board.
 The sections of `LIST` and `RENUMBER`, #221, are 66 words more, where
-50 to 70 were guessed, to 19952, and leave 2576 free (measured
-2026-12-13).
+50 to 70 were guessed, to 19952. An `ENDPROC` after an `IF`, which
+`LIST` no longer takes for the end of a procedure, is 10 words, to
+19962, and leaves 2566 free (measured 2026-12-13).
 What is left to save is in the instruction set: three words of ten of
 BASIC's code are constant words, 4827, and a constant inside the
 instruction word, the idea of
