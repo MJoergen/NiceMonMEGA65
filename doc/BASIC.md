@@ -757,10 +757,9 @@ lines, with their loops inside the code. 1000 rounds of the loop of
 `mandelbrot.bas` take 84717 steps, and 1189963 as lines, 14 times as
 many. The picture takes 38604 ms in `niceemu` with the loop compiled,
 `examples_basic/mandelfn.bas`, 298293 ms as `mandelbrot.bas`, and 35896
-ms with the loop in C, `mandelc.bas`. On the R6, code written by a
-script as stage 2 was to write it drew the picture in 1744 ms with the
-checks, and in 1543 ms without, where BASIC took 8020 ms and the C 1274
-ms (measured 2026-12-13).
+ms with the loop in C, `mandelc.bas`. On the R6 it takes 1620 ms, where
+BASIC takes 8008 ms and the C 1274 ms. Code with no checks, written by
+a script and called with `USR`, took 1543 ms (measured 2026-12-13).
 
 ### The machine
 

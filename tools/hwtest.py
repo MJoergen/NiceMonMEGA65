@@ -196,6 +196,10 @@ Checks, in this order:
       decimal as 0.1, as C does, the number just below it as 0.0, and a
       true half, 0.5 with none, as 0, which BASIC tells apart by the
       FPU's XMUL and the class of its error
+    - BASIC's COMPILE (#219): a program's function over lines gives the
+      same compiled as its lines, at least 4 times as fast, an error in
+      the code has its line, and CTRL-C breaks the code of a loop without
+      end
     - BASIC's ON FRAME GOSUB (#193): a program's handler, which counts,
       is called once for each frame of the board's display, about 30 in
       half a second, while the program waits on FRAME, and while it
@@ -3084,6 +3088,59 @@ def test_basic_loop(link: Link) -> None:
           ok, repr(said))
 
 
+# A compiled function over lines (#219): the sum of the iterations of 8
+# points of the Mandelbrot set, as its lines and compiled, whether the
+# code is at least 4 times as fast, and an error in it, at its line; and
+# FNL, a loop without end
+COMPILE_PROGRAM = [
+    '10 M = 60: DV = 0: TRAP 80: GOSUB 60: A = S: U = T',
+    '20 COMPILE FNM, FNE, FNL: GOSUB 60',
+    '30 PRINT "COMPILED "; A; " "; S; " "; U > 4 * T',
+    '40 PRINT FNE(1): END',
+    '60 S = 0: T = TI: FOR I = 0 TO 7: S = S + FNM(I / 8 - 0.7, 0.4): NEXT: T = TI - T: RETURN',
+    '80 PRINT ER; " "; EL: RESUME NEXT',
+    '100 DEF FNM(A, B)',
+    '110 X = 0: Y = 0: P = 0: Q = 0: N = 0',
+    '120 DO WHILE N < M AND P + Q <= 4',
+    '130 Y = 2 * X * Y + B: X = P - Q + A: P = X * X: Q = Y * Y: N += 1',
+    '140 LOOP',
+    '150 IF P + Q <= 4 THEN = M ELSE = N',
+    '200 DEF FNE(X)',
+    '210 X = X + 1',
+    '220 = X / DV',
+    '300 DEF FNL(X)',
+    '310 DO: X = X + 1',
+    '320 LOOP',
+]
+
+
+def test_basic_compile(link: Link) -> None:
+    """BASIC's COMPILE (#219), with BASIC at READY.: COMPILE_PROGRAM typed
+    after a NEW and run. The code gives what the lines give, in less than
+    a fourth of their time, and an error in it has its line; and CTRL-C
+    breaks the code of a loop without end."""
+    basic_says(link, "NEW", 5.0)
+    for line in COMPILE_PROGRAM:
+        text = line.encode()
+        link.send_console(text + b"\r")
+        console_until(link, lambda t: text + b"\r\n" in t, 5.0)
+    said = basic_says(link, "RUN", 10.0)
+    rows = [r.split() for r in said.split("\r\n") if r]
+    ok = (len(rows) >= 2 and len(rows[0]) == 4 and rows[0][0] == "COMPILED" and
+          rows[0][1] == rows[0][2] and rows[0][3] == "-1" and rows[1] == ["20", "220"])
+    check("BASIC's COMPILE: a function's code gives what its lines give, 4 "
+          "times as fast, and its error's line", ok, repr(said))
+    link.take_console()
+    link.send_console(b"PRINT FNL(1)\r")
+    console_until(link, lambda t: b"FNL(1)\r\n" in t, 5.0)
+    time.sleep(0.2)
+    link.send_console(b"\x03")
+    text = console_until(link, lambda t: READY in t, 5.0)
+    check("CTRL-C breaks the compiled code of a loop without end",
+          b"Break in 310" in text and READY in text, repr(text))
+    basic_says(link, "NEW", 5.0)
+
+
 def comparisons(tmp: str) -> list[tuple[str, list[str], bool]]:
     """The programs that test_run compares, assembled into tmp, with their
     options and input files."""
@@ -4167,6 +4224,7 @@ def main() -> None:
                 test_basic_graphic(link, board)
                 test_basic_str(link)
                 test_basic_loop(link)
+                test_basic_compile(link)
                 test_basic_append(link, fat)
                 test_basic_move(link)
                 baud = line_fast(link, uart, args.baud)

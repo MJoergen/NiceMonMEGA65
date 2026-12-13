@@ -1175,6 +1175,10 @@ A line with `STR$` and decimals must print 0.05 with one decimal as
 0.1, as C does, the number just below it as 0.0, and 0.5 with none as
 0: BASIC tells them apart with the FPU's `XMUL`, which no other check
 runs on the board.
+A program with `COMPILE` (#219) must print the same from a function
+over lines before and after it, at least 4 times as fast after it, and
+the line of an error in the code, and CTRL-C must break the code of a
+loop without end.
 
 With `ETH=IP`, as in `make hwtest PORT=/dev/ttyUSB1 ETH=192.168.1.65`, and the board's
 Ethernet port on this computer's network, it tests the Ethernet station

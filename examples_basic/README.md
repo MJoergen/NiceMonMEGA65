@@ -859,9 +859,14 @@ the PC. Without line 40 the picture is the same, but slower.
 [basic/README.md](../basic/README.md#compiled-functions) says what
 `COMPILE` takes.
 
-In `niceemu`'s test, at a microsecond an instruction, the picture takes
-38.6 seconds, where `mandelbrot.bas` takes 298.3 and `mandelc.bas`
-35.9. About 18 seconds of each are BASIC's own work of the pixels.
+The picture takes 1.6 seconds on the MEGA65 R6, 5 times as fast as
+`mandelbrot.bas`:
+
+| Inner loop | MEGA65 R6 | `niceemu`, a microsecond an instruction |
+|---|---:|---:|
+| BASIC, `mandelbrot.bas` | 8008 ms | 298293 ms |
+| Compiled, `mandelfn.bas` | 1620 ms | 38604 ms |
+| C, `mandelc.bas`, below | 1275 ms | 35896 ms |
 
 `make -C examples_basic test` runs it as `mandelbrot.bas`, with
 `test/mandelfn.expected`, whose sum of the pixels is the same.
