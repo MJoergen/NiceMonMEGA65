@@ -175,7 +175,7 @@ names. TAG is the release, such as `V1.2`.
 | [nice_chess](https://github.com/MJoergen/nice_chess) | A chess engine in C, with the board on the screen | `RUN "nice_chess-TAG.bin"` |
 | [nice_othello](https://github.com/MJoergen/nice_othello) | An Othello engine in C, which learned to play by playing itself | `RUN "nice_othello-TAG.bin"` |
 | [nice_touchdown](https://github.com/MJoergen/nice_touchdown) | TouchDown, a game of pawns on boards from 4×4 to 12×6, against an engine | `RUN "touchdown.bin"` |
-| [nice_mandelbrot](https://github.com/MJoergen/nice_mandelbrot) | The Mandelbrot set in C, in the chunky mode | `RUN "nice_mandelbrot_1.2.bin"`, with the release's version |
+| [nice_mandelbrot](https://github.com/MJoergen/nice_mandelbrot) | The Mandelbrot set in C, in the bitmap mode | `RUN "nice_mandelbrot_1.3.bin"`, with the release's version |
 | [nice_mp3](https://github.com/MJoergen/nice_mp3) | An MP3 player, which browses the card's folders and plays MP3 and WAV files | `RUN "MP3"` |
 
 Each program's README says what it needs, and which of its files run
