@@ -10,8 +10,10 @@ frames go to tcppeer's peer, the host 10.0.0.2. BASIC's IP "10.0.0.9"
 gives the address, and PROGRAM, typed before its RUN, tells the peer
 what to do with datagrams to its port 99, from UDP's endpoint on port
 6600: C, a connection to a port where BASIC listens, whose peer sends
-P and its name once it is open; S, bytes to send on it; F, its FIN; and
-R, its RST. A peer that gets the board's FIN after its own answers with
+P and its name once it is open; S, bytes to send on it; F, its FIN; R,
+its RST; and A, to take the board's FIN, which a peer that closed first
+holds until then, so that the program sees the state 4 of its TCP CLOSE
+however slow niceemu is. It then acknowledges the FIN, and answers with
 the datagram D and its name. The peer also echoes on port 7, where it
 answers no SYN before the datagram O, so that the program sees the
 state 1 of its TCP OPEN however slow niceemu is, and refuses port 81.
@@ -52,7 +54,7 @@ import threading
 from typing import Dict, List, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
-from lib.tcppeer import BOARD_IP, Conn, Peer, Script, Segment  # noqa: E402
+from lib.tcppeer import BOARD_IP, FIN, Conn, Peer, Script, Segment  # noqa: E402
 
 STEPS = 4_000_000_000
 CTRL = 99                               # the peer's port of the datagrams that drive it
@@ -78,7 +80,7 @@ PROGRAM = [
     '150 TCP SEND#2, "TO" + X$: TCP SEND#3, "TO" + Y$',
     '160 IF X$ = "PB" THEN NB = 2: NC = 3 ELSE NB = 3: NC = 2',
     '170 C$ = "FB": GOSUB 820: N = NB: W = 3: GOSUB 800: PRINT "["; TCP$(NB); "] "; TCPSTATE(NB)',
-    '180 TCP CLOSE#NB: PRINT TCPSTATE(NB): GOSUB 830',
+    '180 TCP CLOSE#NB: PRINT TCPSTATE(NB): C$ = "AB": GOSUB 820: GOSUB 830',
     '190 TCP LISTEN#4, 6512: PRINT D$; " "; TCPSTATE(NB); " "; TCPSTATE(4); " ["; TCP$(NB); "]"',
     '200 C$ = "RC": GOSUB 820: DO: S = TCPSTATE(NC): LOOP UNTIL S < 0: PRINT S',
     '210 TCP SEND#NC, "X", K: PRINT K; " ["; TCP$(NC); "] "; TCPIP$(NC)',
@@ -217,13 +219,16 @@ class Client(Script):
     its name once the connection is open, and the datagram D and its name
     once the board's FIN came after its own. With deaf, it announces a
     window of 0, and passes over every segment with data, so that the
-    board's ring to send stays full."""
+    board's ring to send stays full. After its own FIN it holds the
+    board's, until the datagram A."""
 
     def __init__(self, peer: Peer, name: str, deaf: bool) -> None:
         self.peer = peer
         self.name = name
         self.deaf = deaf
         self.window = 0 if deaf else 8192
+        self.takes_fin = False
+        self.held: Optional[Segment] = None
 
     def on_open(self, c: Conn) -> None:
         c.send(b"P" + self.name.encode())
@@ -233,7 +238,15 @@ class Client(Script):
         to_board(self.peer, b"D" + self.name.encode())
 
     def on_segment(self, c: Conn, s: Segment) -> bool:
+        if s.flags & FIN and c.fin_sent and not self.takes_fin:
+            self.held = s
+            return False
         return not (self.deaf and s.data)
+
+    def take_fin(self, c: Conn) -> None:
+        self.takes_fin = True
+        if self.held is not None:
+            c.take(self.held)
 
 
 class Echo(Script):
@@ -281,6 +294,10 @@ def main() -> None:
             clients[name].close()
         elif op == "R":
             clients[name].rst()
+        elif op == "A":
+            client = clients[name].script
+            assert isinstance(client, Client)
+            client.take_fin(clients[name])
         elif op == "O":
             Echo.answers = True
             for c in peer.conns_on(7):
