@@ -38,7 +38,9 @@ from typing import List, Tuple
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
 from lib.tcppeer import BOARD_IP, Peer  # noqa: E402
 
-STEPS = 400_000_000
+# A guard only, as the program halts: it waits about 3 seconds of the host's
+# time for an ARP that no one answers, so a fast host needs more steps (#220)
+STEPS = 4_000_000_000
 # The program, whose lines are typed before RUN, so that no key is typed
 # while UDP$ polls, which would take them into the ring of the keys typed
 # ahead. Line 800 waits for a datagram, and line 900 prints each error,

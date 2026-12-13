@@ -11,7 +11,8 @@ weather_test.c). The card in slot 0 has NICE/WEATHER.CFG with the server
 the address. Each case runs to a step limit, then reads the screen's
 words with --dump, as --screen shows no code above 0x7E, and checks its
 rows, and the request that the peer got. It checks first that the program fits
-in the Nexys4DDR's memory.
+in the Nexys4DDR's memory. The case without a DHCP server runs with
+--step-time, as it waits for a timeout, and not for the peer (issue #220).
 
 Then it runs weather.bas the same way, with WEATHER.BAS on the card
 instead, and the monitor of the tests alone: the keys load the program,
@@ -20,11 +21,11 @@ of weather.c, but for the row of the keys and the settings, which the
 program's lines hold, and the texts of the errors, which are BASIC's
 DS$. The request is HTTP$'s, with BASIC's User-Agent.
 
-It prints a line for each check, and last how many passed, and exits with
-status 1 when one fails. niceemu must be built, with make -C
-nice_cpu/emulator build, and so must the program, with make -C examples_c,
-and the ROM of the tests, with make
-build/rom_test.bin.
+It prints a line for each check, and the screen of a run at its first check
+that fails, and last how many passed, and exits with status 1 when one
+fails. niceemu must be built, with make -C nice_cpu/emulator build, and so
+must the program, with make -C examples_c, and the ROM of the tests, with
+make build/rom_test.bin.
 mkfs.fat and mtools make the card. Only the Python standard library is
 used.
 """
@@ -51,8 +52,14 @@ ROWS = 32  # the screen's, as nice.h's NICE_SCREEN_ROWS
 FONT_RAM = 0xFFFE0000
 FONT_BASE = 0xFFFFFF86  # 0 shows the character ROM
 # The steps of a case: about 3 seconds of the host, far more than a fetch
-# from the peer takes, and less than the 60 s before a fetch again.
+# from the peer takes, and less than the 60 s before a fetch again. The
+# host's speed sets how long they last, so a case that waits for a timeout
+# of the ROM runs with --step-time instead, where both clocks are the steps.
 STEPS = 100_000_000
+# The steps of the case without a DHCP server, with --step-time: its error
+# is there after about 30 million, 8 million of them DHCP's timeout, and the
+# fetch again, 60 million later, clears it
+DHCP_STEPS = 50_000_000
 # The codes of weather_parse.h's glyphs, those of the character ROM, are
 # the low byte of their code points, U+2580 to U+258F and U+2190 to U+2199
 
@@ -61,15 +68,22 @@ REQUEST = ("GET /Copenhagen?format=%l|%C|%t|%w|%h&m&M HTTP/1.0\r\nHost: 10.0.0.2
 
 passed = 0
 failed = 0
+last: Optional["Run"] = None  # the run whose screen a failed check prints, once
 
 
 def check(name: str, ok: bool, detail: str = "") -> None:
-    global passed, failed
+    global passed, failed, last
     print(f"[{'PASS' if ok else 'FAIL'}] {name}" + ("" if ok or not detail else f": {detail}"))
     if ok:
         passed += 1
-    else:
-        failed += 1
+        return
+    failed += 1
+    if last is not None:
+        print("  The screen at the end of the run, its rows that are not blank:")
+        for n, row in enumerate(last.rows):
+            if row:
+                print(f"  {n:2}: {row}")
+        last = None
 
 
 class Http(Script):
@@ -154,6 +168,8 @@ class Run:
         self.font_base = words.get(FONT_BASE, -1)
         self.rows = ["".join(char(w) for w in self.words[80 * r:80 * r + 80]).rstrip()
                      for r in range(ROWS)]
+        global last
+        last = self
 
     def row(self, r: int) -> str:
         return self.rows[r].strip()
@@ -354,9 +370,10 @@ def basic_cases(tmp: str) -> None:
 
     # A name with an IP address but no DNS server, as after IP: the
     # program types DHCP, which the peer, with no DHCP server, leaves
-    # unanswered
+    # unanswered. DHCP gives up after 8 seconds, the steps' with --step-time,
+    # so that the host's speed does not matter (#220)
     r = Run(tmp, BAS_KEYS + '100 SERVER$ = "wttr.in": PORT = 80\rRUN\r', None, None,
-            steps=400_000_000, basic=True)
+            steps=DHCP_STEPS, basic=True, opts=["--step-time"])
     check("weather.bas, no DNS server: DHCP, for one",
           again(r, "No answer from a DHCP server"), r.row(ROW_ERROR))
 
@@ -375,8 +392,10 @@ def basic_cases(tmp: str) -> None:
     keys = (BAS_KEYS + '90 PLACE$ = "St. Z" + CHR$(252) + "rich/a~b" + CHR$(9) + "c"\r'
             '110 UNITS$ = "u"\r100 SERVER$ = "10.0.0.2": PORT = 8080\rRUN\r')
     r = Run(tmp, keys, None, answer("ok.http"), basic=True)
-    r2 = Run(tmp, keys.replace("8080", "80"), None, answer("ok.http"), basic=True)
-    script = r2.script
+    check("weather.bas: the port 8080, where the peer, on 80, refuses",
+          again(r, "The server refused the connection"), r.row(ROW_ERROR))
+    r = Run(tmp, keys.replace("8080", "80"), None, answer("ok.http"), basic=True)
+    script = r.script
     assert script is not None
     want_req = ("GET /St.%20Z%C3%BCrich%2Fa~b%09c?format=%l|%C|%t|%w|%h&u HTTP/1.0\r\n"
                 "Host: 10.0.0.2\r\nUser-Agent: NiceMon-BASIC/V9.9\r\n"
@@ -384,8 +403,6 @@ def basic_cases(tmp: str) -> None:
     check("weather.bas: a place with a blank, a slash, a u with umlaut, in UTF-8, and a "
           "TAB, as %09, and the units u, without &M", script.request == want_req,
           repr(script.request))
-    check("weather.bas: the port 8080, where the peer, on 80, refuses",
-          again(r, "The server refused the connection"), r.row(ROW_ERROR))
 
     r = Run(tmp, BAS_RUN + "qPRINT 42\rHALT\r", None, answer("ok.http"), basic=True)
     check("weather.bas: Q ends it, back to BASIC", re.search(
