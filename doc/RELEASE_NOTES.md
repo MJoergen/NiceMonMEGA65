@@ -29,6 +29,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   then a blank or the end of the line, a round number
   ([#221](https://github.com/MJoergen/NiceMonMEGA65/issues/221)). A
   program that has such a line already gets other numbers than before.
+- `COMPILE` is a new keyword of BASIC
+  ([#219](https://github.com/MJoergen/NiceMonMEGA65/issues/219)), so a
+  saved program with a variable named `COMPILE` gets a `Syntax error`.
 
 **New.**
 

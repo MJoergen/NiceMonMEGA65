@@ -511,15 +511,34 @@ point into their string, with no copy. Any other string is a block of
 the heap: its characters, one a word, its length, and a back word that
 names its owner. The owner is a variable, by its offset, an element of
 an array, by its offset with `0x40000000`, or an entry of the stack of
-strings while an expression runs, with `0x80000000`. An assignment
+strings while an expression runs, with `0x80000000`. A block of a
+channel of TCP has `0xFFFFFFF0` and the channel less 1, and that of a
+compiled function `0xE0000000` and the function's offset. An assignment
 keeps a new block as the variable's, and copies any other string, a
 constant too, into a block.
 
 The heap grows down from the frames to the end of the arrays. A block
 is never freed. When the room runs out, one sweep goes down the heap
 and moves each live block up, a block whose owner still points to it,
-and sets its owner's address again. `CLR`, `RUN`, `NEW`, and `HIMEM`
+and sets its owner's address again. The blocks of TCP and of compiled
+functions stay in their place, and the room above one is lost until a
+sweep after it is gone. `CLR`, `RUN`, `NEW`, and `HIMEM`
 empty the heap. An edit keeps it.
+
+### Compiled functions
+
+The entry of a function of `DEF FN` has `0x400` in its length. Its low
+word is the address of the `DEF`'s token after the name, and its high
+word the address of the `DEF`'s line, or `0xFFFFFFFF` until a call
+found them. `CLR` and an edit set it back.
+
+`COMPILE` makes a block of the heap and sets the high word to its
+address with bit 31 set. The block has the address of the `DEF`'s line,
+and then the code. A number is a push on the FPU's stack, a variable
+a test for a value and a push, with its address in the code, and an
+operator a command of the FPU, with a test for 0 before a division. The
+code ends with a jump to `check_flags`, which returns to the call or
+raises the error. `basic_comp.nasm` writes it.
 
 ## LIST
 

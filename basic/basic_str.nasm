@@ -18,10 +18,11 @@
 ; TAG_SLOT and a slot of the strings' stack, or TAG_FRAME and the offset
 ; from V_STOP of a variable's two words that an L frame keeps, for LOCAL
 ; and the parameters (basic_struct.nasm), or TAG_PIN and a channel of
-; TCP less 1 (basic_net.nasm). A block is live when its
+; TCP less 1 (basic_net.nasm), or TAG_CODE and the offset of a compiled
+; function's entry from V_PEND (basic_comp.nasm). A block is live when its
 ; owner holds its address and its length, or when its slot is on the
 ; strings' stack and holds an address in it, or when its channel's word
-; holds its address. Nothing frees a block: an
+; or its function's entry holds its address. Nothing frees a block: an
 ; assignment that replaces a string leaves its old block dead, and so
 ; does the end of a statement for the blocks of its temporaries. The
 ; offsets stay right when an edit moves the variables and the arrays,
@@ -34,7 +35,8 @@
 ; and each entry of the strings' stack with an address in the block
 ; moves with it. A block of a channel of TCP is pinned: the ROM has its
 ; control block, so it stays in its place, the room above it becomes one
-; dead block, and the sweep goes on below it (issue #207). A block that
+; dead block, and the sweep goes on below it (issue #207). So is the
+; code of a compiled function (issue #219). A block that
 ; does not fit the heap, which a program that SYS ran may leave, ends
 ; the sweep, and the blocks below it stay where they are.
 ;
@@ -68,6 +70,7 @@ NUMC_MAX        .EQU    143             ; the characters that str_num looks at
 TAG_ARR         .EQU    0x40000000      ; in a back word: an array's element,
 TAG_SLOT        .EQU    0x80000000      ; or a slot of the strings' stack,
 TAG_FRAME       .EQU    0xC0000000      ; or an L frame's variable, from V_STOP,
+TAG_CODE        .EQU    0xE0000000      ; or, plus its entry's offset from V_PEND, a compiled function's,
 TAG_PIN         .EQU    0xFFFFFFF0      ; or, plus the channel less 1, a channel of TCP's block
 STR_KINDS       .EQU    0x8E0020        ; the kinds of the tokens that start a string, a bit each
 T_TIMES         .EQU    K_SFN*K+6       ; TIME$
@@ -206,6 +209,9 @@ gc_next
                 SUB     R3, R6, TAG_PIN
                 CMP     R3, TCH_N
         ?C      JMP     gc_pin          ; a channel's
+                SUB     R3, R6, TAG_CODE
+                CMP     R3, 0x1000000
+        ?C      JMP     gc_code         ; a compiled function's
                 CALL    gc_live
         ?!Z     JMP     gc_dead
                 SUB[M]  R8, R2, R1
@@ -236,9 +242,15 @@ gc_keep
 gc_dead
                 MOVE    R1, R5
                 JMP     gc_next
+gc_code
+                ADD     R3, R3, @V_PEND  ; the entry
+                OR      R9, R5, CODE_FN
+                CMP     @1[R3], R9
+                JMP     :+
 gc_pin
                 CMP     @V_TCH[R3], R5
-        ?!Z     JMP     gc_dead         ; its channel is closed
+:
+        ?!Z     JMP     gc_dead         ; its channel is closed, or its function forgotten
                 CALL    gc_hole
                 MOVE    R2, R5          ; it stays
                 JMP     gc_dead

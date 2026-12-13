@@ -24,7 +24,8 @@
 ; address of the token after the name in its DEF in the place of the
 ; double's low word, and the DEF's line in its high word, once a call
 ; found the DEF in the program; until then its high word is 0xFFFFFFFF,
-; as CLR, RUN, and an edit set it again.
+; as CLR, RUN, and an edit set it again. COMPILE makes it the address of
+; the function's code (basic_comp.nasm).
 ;
 ; A call evaluates an argument for each parameter, a number on the FPU's
 ; stack or a string on the strings' stack, and then pushes an L frame,
@@ -161,6 +162,8 @@ s_ufn
                 MOVE    R9, S_FN
                 CALL    fn_args
                 PUSH    R8
+                TST     R11
+        ?N      JMP     fc_code
                 CMP     @R10, T_EQ
         ?!Z     JMP     fc_body
                 MOVE    R8++, R10       ; DEF FNNAME(...) = X
@@ -177,6 +180,12 @@ fc_end
                 POP     R11
                 POP     R10
                 RET
+; fc_code: a compiled function: its code, after the first word of the
+; block that R11 has with bit 31 set (basic_comp.nasm)
+fc_code
+                SUB     R11, R11, CODE_FN-1
+                CALL    R11
+                JMP     fc_end
 ; fc_body: a function over lines: a FN frame, with the numbers that pend
 ; on the FPU's stack, and its lines from R10, the DEF's line R11, up to
 ; its =, which returns from fn_body
@@ -302,19 +311,13 @@ fa_name
 ; its arguments at R8: its DEF, found once, an argument for each of its
 ; parameters, a number's or a string's, evaluated, and an L frame with
 ; the parameters' values, which then hold the arguments. R8 after the
-; call, R10 after the DEF's parameters, and R11 the DEF's line. The
+; call, R10 after the DEF's parameters, and R11 the DEF's line, or the
+; block of a compiled function with CODE_FN (basic_comp.nasm). The
 ; message R9 when no DEF has it, Undefined function or procedure, and a
 ; Syntax error when the arguments do not match the parameters. Uses
 ; R1-R12.
 fn_args
-                MOVE    R10, R1
-                AND     R1, R1, 0xFFFFFF
-                CMP     R1, NO_VAR
-        ?Z      MOVE    R1, R9
-        ?Z      JMP     err
-                ADD     R11, R1, @V_PEND  ; the entry
-                CMP     @1[R11], 0xFFFFFFFF
-        ?Z      CALL    fn_find
+                CALL    fn_entry
                 PUSH    R11
                 MOVE    R10, @R11       ; the DEF's tokens after its name
                 CLR     R12             ; the parameters
@@ -393,7 +396,21 @@ fa_bind
                 POP     R10
                 POP     R8
                 POP     R11
-                MOVE    R11, @1[R11]    ; the DEF's line
+                MOVE    R11, @1[R11]    ; the DEF's line, or its code
+                RET
+
+; fn_entry: R11 the entry of the function or the procedure of the token
+; R1, with its DEF found, or the message R9 when no DEF has it. Keeps
+; R8. Uses R1-R3 and R10.
+fn_entry
+                MOVE    R10, R1
+                AND     R1, R1, 0xFFFFFF
+                CMP     R1, NO_VAR
+        ?Z      MOVE    R1, R9
+        ?Z      JMP     err
+                ADD     R11, R1, @V_PEND
+                CMP     @1[R11], 0xFFFFFFFF
+        ?Z      JMP     fn_find         ; which returns to the caller
                 RET
 
 ; save_var: the variable of the token R2, K_VAR or K_SVAR, into the three
@@ -513,6 +530,8 @@ st_proc
                 MOVE    R1, @R8++
                 MOVE    R9, S_PROC
                 CALL    fn_args
+                TST     R11             ; FNNAME, compiled, as a statement: the
+        ?N      MOVE    R11, @-0x80000000[R11]  ; line that its block has
                 CALL    stmt_end
                 POP     R1
                 MOVE    @1[R1], R8

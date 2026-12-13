@@ -462,8 +462,8 @@ assembled apart (#152): the monitor's from 0, and BASIC's from
 |---|---|---:|
 | The monitor | `0x0000`–`0x20F6` | 8439 |
 | Free | `0x20F7`–`0x27FF` | 1801 |
-| BASIC | `0x2800`–`0x75F9` | 19962 |
-| Free | `0x75FA`–`0x7FFF` | 2566 |
+| BASIC | `0x2800`–`0x7737` | 20280 |
+| Free | `0x7738`–`0x7FFF` | 2248 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order
@@ -553,7 +553,7 @@ BASIC's, in this order:
    `basic_net.nasm`, `basic_time.nasm`, `basic_dis.nasm`,
    `basic_edit.nasm`, `basic_str.nasm`, `basic_struct.nasm`,
    `basic_mach.nasm`, `basic_trap.nasm`, `basic_snd.nasm`,
-   `basic_file.nasm`, and `basic_dbg.nasm`, then
+   `basic_file.nasm`, `basic_dbg.nasm`, and `basic_comp.nasm`, then
    `common.nasm`, and BASIC's parts of `monlib.nasm` and `mon.nasm`.
 2. `../basic/build/basic_help.nasm`, the lines of `HELP`, which
    `tools/basic_help.py` encodes from `../basic/help.txt`

@@ -29,7 +29,10 @@ FRE measures, for a peer whose window stays 0: TCP SEND with K takes
 64 bytes, and without K waits 10 seconds and resets. It sweeps the heap
 while a channel is open, with a hole above the block and strings below
 it, which the bytes after it show unmoved, and again after the channel
-closed. With all four channels open HTTP$ fails, and TCP CLOSE alone
+closed, with the code of a function of COMPILE (issue #219) above the
+block and of another below it, whose values are right after it. The
+second is pinned too, so the words of the closed channel's block and of
+the dead strings above it stay taken, 370 with its own. With all four channels open HTTP$ fails, and TCP CLOSE alone
 closes them. Last, END, CLR, and HIMEM close a channel, which lines
 typed keep from line to line. The checks read what RUN and the lines
 after it print, a line each, and what each of the peer's connections
@@ -99,16 +102,20 @@ PROGRAM = [
     '410 C$ = "CZ 6514 0": GOSUB 820: N = NC: W = 2: GOSUB 800: L = 2: GOSUB 810',
     '420 TCP SEND#NC, STRING$(100, "Z"), K: PRINT K',
     '430 T = TI: TCP SEND#NC, "Y": PRINT TCPSTATE(NC); " "; INT((TI - T) / 1000000)',
-    '440 A$ = STRING$(40, "A"): X$ = STRING$(20, "X"): B$ = "": F = FRE(0)',
+    '440 A$ = STRING$(40, "A"): X$ = STRING$(20, "X"): B$ = "": COMPILE FNC: F = FRE(0)',
     '450 TCP LISTEN#NC, 6515: X$ = "": B$ = STRING$(40, "B")',
     '460 G = FRE(0): PRINT F - G; " "; A$ = STRING$(40, "A"); " "; B$ = STRING$(40, "B")',
+    '465 COMPILE FND',
     '470 C$ = "CQ 6515 1": GOSUB 820: N = NC: W = 2: GOSUB 800: L = 2: GOSUB 810',
     '480 TCP SEND#NC, M$ + "!": PRINT M$; " "; TCPIP$(NC)',
     '490 TCP CLOSE#NC, 1: B$ = "": PRINT TCPSTATE(NC); " "; F - FRE(0)',
+    '495 PRINT FNC(5); " "; FND(5)',
     '500 FOR I = 1 TO 4: TCP CLOSE#I, 1: TCP LISTEN#I, 6516: NEXT',
     '510 PRINT HTTP$("10.0.0.2", "/")',
     '520 TCP CLOSE: PRINT TCPSTATE(1); " "; TCPSTATE(4)',
     '530 TCP LISTEN#1, 6517: END',
+    '600 DEF FNC(X) = X * 2',
+    '610 DEF FND(X) = X * 3',
     '800 DO: S = TCPSTATE(N): LOOP UNTIL S = W: RETURN',
     '810 M$ = "": DO: M$ = M$ + TCP$(N): LOOP UNTIL LEN(M$) >= L: RETURN',
     '820 UDP SEND "10.0.0.2", 99, C$: RETURN',
@@ -168,7 +175,8 @@ WANT = [
     "0 10",
     "333 -1 -1",
     "PQ 10.0.0.2",
-    "0 -22",
+    "0 370",
+    "10 15",
     "E 113 51 Network error 51",
     "0 0",
     "READY.",

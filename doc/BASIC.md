@@ -706,6 +706,42 @@ PROC`, with `LOCAL`, `DO` and `LOOP`, and the block `IF`.
   ENDIF`. An `IF ... THEN` with nothing after it did nothing before;
   now it starts a block. In a direct line it runs nothing after.
 
+### The compiler
+
+`COMPILE FNA [, FNB ...]` (#219, decided on 2026-12-13) turns a function
+of `DEF FN` into machine code in `basic/basic_comp.nasm`. Stage 1, the
+functions on one line, an expression of numbers, is written.
+
+- **A statement with no value.** The function's own call runs the code,
+  so the program has no address to keep, and prints the same with and
+  without its `COMPILE`.
+- **The same bits and the same checks.** The compiler walks the tokens
+  as the evaluator does and writes the instructions that the evaluator
+  runs, on the FPU's stack, with the test for a variable with no value,
+  that of a divisor, and that of the FPU's flags. No switch turns them
+  off.
+- **The code is a pinned block of the heap**, which the function's entry
+  owns. An edit forgets it, as the addresses of the variables in it
+  move.
+- **Two walks**, the first of which only counts the words and finds what
+  is `Can't compile`, so a failure changes nothing.
+- **The gain.** In steps of `niceemu` for each call, less those of `Y =
+  I` (measured 2026-12-13):
+
+| Body | As its line | Compiled |
+|---|---:|---:|
+| `X` | 247 | 204 |
+| `X * X + 1` | 330 | 211 |
+| `((X + 1) * X - 3) * X + SQR(X * X + 4) / 2` | 683 | 235 |
+| `X * X + ...`, 8 products | 958 | 279 |
+
+The call is about 200 of them, so the gain comes with stage 2, the
+functions over lines, with their loops inside the code. On the R6, the
+code that stage 2 is to write for the loop of `mandelbrot.bas`, as a
+routine of `USR`, draws the picture in 1543 ms, and in 1744 ms with the
+checks, where BASIC takes 8020 ms and the C of `mandelc.bas` 1274 ms
+(measured 2026-12-13).
+
 ### The machine
 
 Stage 10 (#121) is written, in `basic/basic_mach.nasm` (decided on
@@ -2355,7 +2391,8 @@ Each has an issue, under #54.
     files, #180, whose first version is written in V3.1, as
     [Data files](#data-files) has it; and the debugger, #200, whose
     four stages are written in V3.3, as [The debugger](#the-debugger)
-    has it.
+    has it; and the compiler, #219, whose stage 1 is written for V3.4,
+    as [The compiler](#the-compiler) has it.
 
 ## What the stages need of the monitor
 
@@ -2617,6 +2654,10 @@ The sections of `LIST` and `RENUMBER`, #221, are 66 words more, where
 50 to 70 were guessed, to 19952. An `ENDPROC` after an `IF`, which
 `LIST` no longer takes for the end of a procedure, is 10 words, to
 19962, and leaves 2566 free (measured 2026-12-13).
+The first stage of `COMPILE`, #219, the functions on one line, is 318
+words more, where 400 to 500 were guessed: 262 of `basic_comp.nasm`, 17
+of `VARS`, 13 of the call, 12 of the sweep, 11 of `HELP`, and 3 of the
+keyword and the error. It leaves 2248 free (measured 2026-12-13).
 What is left to save is in the instruction set: three words of ten of
 BASIC's code are constant words, 4827, and a constant inside the
 instruction word, the idea of

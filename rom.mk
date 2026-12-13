@@ -49,7 +49,7 @@ MON_SOURCES = $(addprefix $(ROOT)/monitor/,monitor.nasm monitor_sd.nasm monitor_
                 common.nasm monlib.nasm) $(MON_PARTS)
 BAS_SOURCES = $(addprefix $(ROOT)/basic/,basic.nasm basic_expr.nasm basic_prog.nasm basic_cmd.nasm basic_net.nasm \
                 basic_time.nasm basic_dis.nasm basic_edit.nasm basic_str.nasm basic_struct.nasm basic_mach.nasm \
-                basic_trap.nasm basic_snd.nasm basic_file.nasm basic_dbg.nasm) \
+                basic_trap.nasm basic_snd.nasm basic_file.nasm basic_dbg.nasm basic_comp.nasm) \
                 $(ROOT)/monitor/common.nasm $(BAS_PARTS)
 
 VERSION ?= $(shell git -C $(ROOT) describe --tags --always --dirty 2>/dev/null || echo unknown)

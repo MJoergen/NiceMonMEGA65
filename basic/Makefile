@@ -522,6 +522,20 @@ LOAD_TAIL = \rload\r9001 7\003sys 0x8000\rdump 0x9000, 4\rdump 0x1DBFF, 1\rhalt\
 # number, which take the keys typed ahead, its errors, and its wait, in
 # which ON FRAME's handler runs, and CTRL-C breaks, after which CONT
 # waits again, until the handler's HALT.
+# compile: COMPILE of a function on one line (issue #219, stage 1),
+# test/compile.bas typed line by line, with --step-time. Each kind of
+# constant, operator, and function, none, one, two, and four parameters,
+# one with %, and one with the name of a variable, as its line and then
+# compiled; the words that the code takes, that it takes fewer steps,
+# and that a second COMPILE takes none; each error, both ways, under a
+# TRAP, with the parameter set back; what does not compile, each Can't
+# compile, with the function still running as its line; the errors of
+# COMPILE, typed; VARS, which lists the compiled functions, after a new
+# variable, an edit, RENUMBER, CLR, HIMEM, RUN, and NEW; the words that
+# an edit gives back; Out of memory, with the function as it was; and a
+# loop of strings under a low HIMEM, whose sweeps leave the code of two
+# functions in its place. It is last, as a program that runs that long
+# takes only 31 keys typed ahead.
 # listo: LIST's indent and colors (issue #174), test/listo.bas typed line
 # by line. LISTO 1, 2, 0, and 3, and 4, -1, and none, its errors; a
 # program with FOR, NEXT J, I, a block IF with ELSE, DO, LOOP, a FOR
@@ -919,12 +933,12 @@ ecma55: $(ROM_TEST)
 # cards no other test writes, so that they run side by side. make test
 # runs them all, also after one that fails (-k), and prints the lines of
 # each together (-O).
-SCRIPT_TESTS = header dis numbers functions bench ntp tftp web udp tcp
+SCRIPT_TESTS = header dis numbers functions compiled bench ntp tftp web udp tcp
 BASIC_TESTS  = cmds basic expr funcs prog keys edit long move view redo \
                lines arr str struct proc mach frame snd inst play loop \
                sample wav snd_none trap int kw sfn swap spr char graphic dbg \
                find pack listo sect usr load load_emu load_64k time files \
-               dir data cd enter
+               dir data cd enter compile
 TESTS        = $(SCRIPT_TESTS) $(BASIC_TESTS)
 
 test:
@@ -949,6 +963,9 @@ test-numbers:
 
 test-functions:
 	@$(PYTHON) test/functions.py $(EMU) $(ROM_TEST)
+
+test-compiled:
+	@$(PYTHON) test/compile.py $(EMU) $(ROM_TEST)
 
 test-bench:
 	@$(PYTHON) test/bench.py $(EMU) $(ROM_TEST) $(BENCH)
@@ -995,11 +1012,11 @@ INPUT_load = printf '$(LOAD_HEAD)'; \
 # The options of niceemu, OPTS_NAME, the step limit where it is not
 # MAX_STEPS, STEPS_NAME, the program after the ROM, PROG_NAME, and the
 # card that slot 0 gets a copy of, BASE0_NAME
-$(foreach t,str mach frame swap dbg time files sect cd enter,$(eval OPTS_$(t) = --step-time))
+$(foreach t,str mach frame swap dbg time files sect cd enter compile,$(eval OPTS_$(t) = --step-time))
 $(foreach t,sample wav,$(eval OPTS_$(t) = --step-time --pcm-wav $(BUILD)/$(t).wav))
 $(foreach t,snd inst play loop,$(eval OPTS_$(t) = --step-time --wav $(BUILD)/$(t).wav))
 OPTS_snd_none = --no-sound
-$(foreach t,listo dbg loop data,$(eval STEPS_$(t) = $(MAX_STEPS_LONG)))
+$(foreach t,listo dbg loop data compile,$(eval STEPS_$(t) = $(MAX_STEPS_LONG)))
 PROG_usr      = $(BUILD)/usr.bin
 PROG_load     = $(BUILD)/ram128k.bin
 PROG_load_64k = $(BUILD)/ram64k.bin

@@ -207,7 +207,8 @@ list_mark
 ; 3.5, I% = 7, and N$ = "HELLO", a string cut with ... at the row's
 ; end, and the arrays that DIM made as DIM writes them, B(10, 5), in
 ; the order of the table of names, and in LIST's colors with LISTO's
-; bit 1. A name with no value, an array with no DIM, and a function of
+; bit 1, and each compiled function as COMPILE writes it, COMPILE FNA. A
+; name with no value, an array with no DIM, and any other function of
 ; DEF FN are left out. The break key stops it, as it stops LIST.
 ; Uses R1-R12.
 VARS_ROW        .EQU    78              ; the last column of a string's closing quote
@@ -222,15 +223,27 @@ vars_next
                 CMP     @1[R9], 0xFFFFFFFF
         ?Z      JMP     vars_skip       ; no value, or no DIM
                 AND[M]  R0, R11, FUNC
-        ?!Z     JMP     vars_skip
+        ?Z      JMP     :+
+                TST     @1[R9]
+        ?!N     JMP     vars_skip       ; a function that is not compiled
+:
                 MOVE    R8, @V_TP       ; the break key goes on after VARS
                 CALL    poll_tick
+                AND[M]  R0, R11, FUNC
+        ?Z      JMP     :+
+                CLR     R1
+                CALL    hue
+                MOVE    R1, S_VCOMP
+                CALL    puts_b
+:
                 MOVE    R1, HUE_NAME
                 CALL    hue
                 SUB     R6, R9, @V_PEND
                 CALL    lt_var          ; the name, with $ or %
                 CLR     R1
                 CALL    hue
+                AND[M]  R0, R11, FUNC
+        ?!Z     JMP     vars_eol
                 AND[M]  R0, R11, ARRAY
         ?!Z     JMP     vars_arr
                 MOVE    R1, 0x20
@@ -400,6 +413,9 @@ WH_KINDS
                 .DAT    0x47000002+S_WGOSUB*0x100, 0x50000002+S_WPROC*0x100
                 .DAT    0x4E000002+S_WFN*0x100, 0x46000007+S_WFOR*0x100
                 .DAT    0x44000002+S_WDO*0x100, 0
+S_VCOMP
+                .ASCII_B 'COMPILE '
+                .DAT    0
 S_WGOSUB
                 .ASCII_B 'GOSUB'
 S_WONF          .ASCII_B 'ON FRAME'
