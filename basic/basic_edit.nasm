@@ -1049,31 +1049,24 @@ get_ns
 
 ; RENUMBER [N] [, S]: the lines numbered from N, by S, and the line
 ; numbers after GOTO, GOSUB, RUN, THEN, and ELSE with them; a number of
-; no line is kept. When the last number would be past LINE_LAST, nothing
-; changes, and it is an Illegal quantity. Then main. Uses R1-R11.
+; no line is kept. A line that starts a section (sect_mark of
+; basic_prog.nasm), but the first, gets a round number (issue #221).
+; When a number would be past LINE_LAST, nothing changes, and it is an
+; Illegal quantity. Then main. Uses R1-R12.
 st_renum
                 CALL    get_ns
-                CLR     R9              ; the lines
-                MOVE    R1, PROGRAM
+                MOVE    R1, PROGRAM     ; first, does every number fit?
+                MOVE    R4, R10
 :
                 CMP     R1, @V_PEND
         ?!C     JMP     :+
-                MOVE    R9++, R9
-                ADD     R1, R1, @R1
-                JMP     :-
-:
-                MOVE    R1, R10         ; the last number
-:
-                DEC[M]  R9, R9
-        ?C      JMP     :+              ; no line, or the last
-        ?Z      JMP     :+
-                ADD     R1, R1, R11
-                CMP     R1, LINE_LAST+1
+                CMP     R4, LINE_LAST+1
         ?!C     JMP     err_quant
+                CALL    rn_step
                 JMP     :-
 :
                 CALL    drop_run
-                MOVE    R7, PROGRAM     ; first the line numbers of the jumps,
+                MOVE    R7, PROGRAM     ; then the line numbers of the jumps,
 rn_line
                 CMP     R7, @V_PEND
         ?!C     JMP     rn_nums
@@ -1101,8 +1094,7 @@ rn_nums
                 CMP     R1, @V_PEND
         ?!C     JMP     :+
                 MOVE    @1[R1], R4
-                ADD     R4, R4, R11
-                ADD     R1, R1, @R1
+                CALL    rn_step
                 JMP     :-
 :
                 CALL    clear_cache
@@ -1110,7 +1102,7 @@ rn_nums
 
 ; rn_new: for RENUMBER from R10 by R11, R4 the new number of the line
 ; R3, from its place, and Z; or R3 when there is no such line, which is
-; kept, and not Z. Uses R1.
+; kept, and not Z. Uses R1 and R12.
 rn_new
                 MOVE    R1, PROGRAM
                 MOVE    R4, R10
@@ -1119,13 +1111,33 @@ rn_new
         ?!C     JMP     :+
                 CMP     @1[R1], R3
         ?Z      RET
-                ADD     R4, R4, R11
-                ADD     R1, R1, @R1
+                CALL    rn_step
                 JMP     :-
 :
                 MOVE    R4, R3
                 CMP     R0, 1           ; not Z
                 RET
+
+; rn_step: for RENUMBER by R11, from the line at R1 with the new number
+; R4 to the next: R1 that line, and R4 its new number, R4 plus R11, and
+; when it starts a section, rounded up to a multiple of 10 to the power
+; of its hashtags. Uses R12.
+rn_step
+                ADD     R1, R1, @R1
+                ADD     R4, R4, R11
+                CMP     R1, @V_PEND
+        ?!C     RET                     ; no next line
+                CALL    sect_mark
+        ?Z      RET
+                MOVE    R12, @RN_ROUND-1[R12]
+                ADD     R4, R4, R12
+                DEC     R4, R4
+                MOVE    @MPU_A, R4
+                MOVE    @MPU_B, R12
+                SUB     R4, R4, @MPU_UREM
+                RET
+RN_ROUND
+                .DAT    10, 100, 1000, 10000
 
 ; AUTO [N] [, S]: main_line types the number of each line, N first, then
 ; the number of the line stored last plus S. A line of a number alone, or

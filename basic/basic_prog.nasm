@@ -61,12 +61,13 @@ V_RING          .EQU    0xFFFFED70      ; the ring, RING words
 V_FLINE         .EQU    0xFFFFED6D      ; the K_LINE token of ON FRAME's handler, or 0 for none,
 V_FLAST         .EQU    0xFFFFED6E      ; the frame counter when the handler was called last,
 V_FIN           .EQU    0xFFFFED6F      ; and the handler's frame, while it runs
-V_LISTO         .EQU    0xFFFFE890      ; LISTO's bits: 1 indents LIST, 2 colors LIST, DIS, DUMP, DIR, and HELP
+V_LISTO         .EQU    0xFFFFE890      ; LISTO's bits: 1 indents LIST, 2 colors LIST, DIS, DUMP, DIR, and HELP, 4 LIST's empty lines
 V_LCOL          .EQU    0xFFFFE891      ; while they color: the user's color, with bit 0 set, else 0,
 V_LHUE          .EQU    0xFFFFE892      ; and the color set now
 V_LREQ          .EQU    0xFFFFEE31      ; the color that hue was asked for last, for FIND's mark
 V_LDEP          .EQU    0xFFFFE893      ; for LIST: the depth of the blocks,
 V_LNW           .EQU    0xFFFFE894      ; and the digits of the last line's number
+GAP             .EQU    10              ; for LISTO's bit 2: a larger step of the numbers is a gap
 LIST_INDENT     .EQU    16              ; the blanks of an indent at most
 HUE_LINE        .EQU    0x888           ; LISTO's colors: line numbers and addresses, gray,
 HUE_NUM         .EQU    0x9F9           ; numbers, light green,
@@ -101,7 +102,8 @@ FPU_ADD         .EQU    0x10
 MPU_A           .EQU    0xFFFFFF20      ; the math unit: A,
 MPU_B           .EQU    0xFFFFFF21      ; B,
 MPU_LO          .EQU    0xFFFFFF24      ; and A times B, unsigned, bits 31..0,
-MPU_HI          .EQU    0xFFFFFF25      ; and 63..32
+MPU_HI          .EQU    0xFFFFFF25      ; and 63..32,
+MPU_UREM        .EQU    0xFFFFFF29      ; and the remainder of A / B, unsigned
 RING            .EQU    32              ; the keys typed ahead that the ring holds
 POLL_EVERY      .EQU    64              ; the statements from one poll to the next
 
@@ -776,7 +778,9 @@ st_rem
 ; and a function's name before its (, and after a sign that is no
 ; operator on two numbers. With LISTO's bit 0, the lines in a block are
 ; indented a blank for each block, and the numbers are right-aligned,
-; and with its bit 1 the tokens are in their colors on the screen.
+; and with its bit 1 the tokens are in their colors on the screen. With
+; its bit 2, an empty line is between two lines listed when the second's
+; number is more than GAP above the first's, or it starts a section.
 st_list
                 CALL    get_range
                 CALL    stmt_end
@@ -789,12 +793,14 @@ list_from
                 MOVE    R9, R1
                 JMP     list_line
 
-; LISTO N: how LIST, DIS, DUMP, DIR, and HELP look, N 0 to 3: bit 0 indents
+; LISTO N: how LIST, DIS, DUMP, DIR, and HELP look, N 0 to 7: bit 0 indents
 ; LIST's lines in blocks and right-aligns their numbers, also in a file
-; of SAVE, and bit 1 colors them on the screen. A cold start sets 3.
+; of SAVE, bit 1 colors them on the screen, and bit 2 puts an empty line
+; between LIST's sections, also in a file (issue #221). A cold start sets
+; 3.
 st_listo
                 CALL    eval_word
-                CMP     R1, 4
+                CMP     R1, 8
         ?!C     JMP     err_quant
                 MOVE    R11, R1
                 CALL    stmt_end
@@ -1020,8 +1026,54 @@ list_line
                 MOVE    R8, @V_TP       ; the break key goes on after LIST
                 CALL    poll_tick
                 CALL    list_one
+                ADD     R10, @1[R9], GAP
                 ADD     R9, R9, @R9
+                AND[M]  R0, @V_LISTO, 4
+        ?Z      JMP     list_line
+                CMP     R9, @V_PEND     ; an empty line before the next line,
+        ?!C     JMP     hue_off
+                CMP     R11, @1[R9]     ; when it is listed too,
+        ?C      JMP     hue_off
+                CMP     R10, @1[R9]     ; after a gap in the numbers,
+        ?C      JMP     :+
+                MOVE    R1, R9
+                CALL    sect_mark       ; or when it starts a section
+        ?Z      JMP     list_line
+:
+                CALL    list_eol
                 JMP     list_line
+
+; sect_mark: R12 the hashtags of the line at R1 when it starts a section
+; (issue #221), and not Z; else 0, and Z. Such a line starts with REM,
+; blanks or none, 1 to 4 hashtags, and then a blank or the line's end.
+sect_mark
+                AND     R12, @2[R1], 0xFFFFFF00
+                CMP     R12, K_KW*K+I_REM*0x100
+                MOVE    R12, R0
+        ?!Z     JMP     :+++
+                PUSH    R2
+                ADD     R2, R1, 4       ; the text, after its K_REM token
+                SHL     R2, R2, 2
+                ADD     R2, R2, TEXT_B
+:
+                CMP     @R2, 0x20
+        ?Z      MOVE    R2++, R2
+        ?Z      JMP     :-
+:
+                CMP     @R2, 0x23       ; #
+        ?Z      MOVE    R2++, R2
+        ?Z      MOVE    R12++, R12
+        ?Z      JMP     :-
+                TST     @R2
+        ?!Z     CMP     @R2, 0x20
+        ?!Z     CLR     R12
+                CMP     R12, 5
+        ?!C     CLR     R12
+                POP     R2
+:
+                TST     R12
+                RET
+
 ; list_one: the line at R9, after list_pre, and CR LF. Uses R1-R8, R10,
 ; and R12.
 list_one

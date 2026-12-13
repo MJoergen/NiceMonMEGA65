@@ -67,7 +67,9 @@ are the small additions of #206, `MIN`, `MAX`, `FRAC`, `FRE`,
 `STRING$`, `UPPER$`, `LOWER$`, `TRIM$`, `STR$(X, W, D)`, `GETKEY`,
 `SWAP`, `+=` and `-=`, `0b` and `BIN$`, and `POINTER`, and TCP for
 programs (#207), `TCP LISTEN`, `TCP OPEN`, `TCP SEND`, `TCP CLOSE`,
-`TCP$`, `TCPSTATE`, and `TCPIP$`.
+`TCP$`, `TCPSTATE`, and `TCPIP$`, and the sections of `LIST` and
+`RENUMBER` (#221), `LISTO`'s bit 2 and lines marked `REM ##`, as those
+of `examples_basic/`.
 `doc/BASIC_ROM.md` is the design of BASIC's image from a card's
 `BASIC*.ROM`, which replaces BASIC's part of the ROM at the first
 cold start (#153), of which all five stages are written.

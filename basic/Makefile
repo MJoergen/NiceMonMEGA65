@@ -362,6 +362,17 @@ EDIT = cls\rPOKE 0xFFFF00FA, 88\rPRINT 1\rPOKE 0xFFFF0235, 88: INPUT A: PRINT A\
 # and 220, and the line of 240 alone ends it; AUTO, 10 and 10, ends at
 # CTRL-C. A GOTO to a line that is not there keeps its number.
 LINES = 10 PRINT "A"\r20 GOTO 40\r30 PRINT "C"\r40 GOSUB 60: IF 1 THEN 70\r50 END\r60 RETURN\r70 PRINT "Z": GOTO 50\rRENUMBER 100, 5\rLIST\rRUN\rDELETE 105-110\rLIST\rDELETE 130\rDELETE -100\rLIST\rRENUMBER\rLIST\rRENUMBER 65535\rRENUMBER 1, 0\rDELETE\rDELETE 50-10\rLIST\rAUTO 200, 20\rPRINT 1\rPRINT 2\r\rLIST\rNEW\rAUTO\rREM X\r\003LIST\r5 GOTO 999\rRENUMBER 1000\rLIST\rHALT\r
+# sect: the sections of LIST and RENUMBER (issue #221), test/sect.bas
+# typed line by line, on a card. The empty lines of LISTO's bit 2, alone
+# and with the others, after a jump of 11 and not of 10, and not at the
+# start or the end of a range, and LISTO 8, an Illegal quantity. LIST
+# of lines marked with 1 to 4 hashtags, and of those that are no marker,
+# 5 and more, REM #195:, and a REM that is not first. RENUMBER of them,
+# with the jumps forward and back, a target that is no line, a marked
+# first line, and breakpoints; again, which changes no number; with N
+# and S; and past 65535 only by the rounding, which changes nothing.
+# FIND, which shows no empty lines; SAVE, whose file has them, and LOAD
+# of it, the same program; and RENUMBER with no program.
 # long: the editor's limit of 254 characters. Lines 100 and 1000, each
 # 28 times ?1, which LIST writes as PRINT 1, so that line 100 lists with
 # 254 characters and line 1000 with 255. Line 100 takes 255 columns, as
@@ -897,7 +908,7 @@ ecma55: $(ROM_TEST)
 # the card holds that the image did not (fat_tool.py diff, the dates
 # masked) and the order of its sector writes, from a second run with -t
 # (fat_tool.py order).
-test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas test/sample.bas test/wav.bas test/wav_card.py test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/frame.bas test/trap.bas test/int.bas test/kw.bas test/spr.bas test/char.bas test/graphic.bas test/dbg.bas test/find.bas test/pack.bas test/listo.bas test/usr.bas test/files.in test/files_card.py test/dir.bas test/dir_card.py test/data.in test/data_card.py test/cd.in test/enter.in test/enter_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img $(MON)/build/fat/full.img $(MON)/build/fat/path.img $(MON)/build/fat/cwd.img
+test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas test/sample.bas test/wav.bas test/wav_card.py test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/frame.bas test/trap.bas test/int.bas test/kw.bas test/spr.bas test/char.bas test/graphic.bas test/dbg.bas test/find.bas test/pack.bas test/listo.bas test/sect.bas test/usr.bas test/files.in test/files_card.py test/dir.bas test/dir_card.py test/data.in test/data_card.py test/cd.in test/enter.in test/enter_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img $(MON)/build/fat/full.img $(MON)/build/fat/path.img $(MON)/build/fat/cwd.img
 	@test '$(FOLDER_UC)' = NICE || { echo "make test needs FOLDER=NICE, not $(FOLDER)"; exit 1; }
 	@$(BAS_ROM) check $(BUILD)/basic_image_test.bin > $(BUILD)/header.out
 	@if grep -qx '$(BUILD)/basic_image_test.bin: $(HEADER_TEST)' $(BUILD)/header.out; \
@@ -933,6 +944,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	@{ tr '\n' '\r' < test/char.bas; printf 'HALT\r'; } > $(BUILD)/char.txt
 	@{ tr '\n' '\r' < test/graphic.bas; printf 'HALT\r'; } > $(BUILD)/graphic.txt
 	@{ tr '\n' '\r' < test/listo.bas; printf 'HALT\r'; } > $(BUILD)/listo.txt
+	@{ tr '\n' '\r' < test/sect.bas; printf 'HALT\r'; } > $(BUILD)/sect.txt
 	@{ tr '\n' '\r' < test/dir.bas; printf 'HALT\r'; } > $(BUILD)/dir.txt
 	@{ tr '\n' '\r' < test/dbg.bas; printf '$(DBG_TAIL)'; } > $(BUILD)/dbg.txt
 	@{ tr '\n' '\r' < test/find.bas; printf '$(FIND_TAIL)'; } > $(BUILD)/find.txt
@@ -962,7 +974,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	@{ printf '$(LOAD_HEAD)'; head -n 3 $(MON)/build/hello.bin | awk '{ printf "%s\r\n", $$0 }'; \
 	  tail -n +4 $(MON)/build/hello.bin; printf '$(LOAD_TAIL)'; } > $(BUILD)/load.txt
 	@fail=0; \
-	for t in cmds basic expr funcs prog keys edit long move view redo lines arr str struct proc mach frame snd inst play loop sample wav snd_none trap int kw sfn swap spr char graphic dbg find pack listo usr load load_emu load_64k time files dir data cd enter; do \
+	for t in cmds basic expr funcs prog keys edit long move view redo lines arr str struct proc mach frame snd inst play loop sample wav snd_none trap int kw sfn swap spr char graphic dbg find pack listo sect usr load load_emu load_64k time files dir data cd enter; do \
 	  opts=; sd=; base0=; \
 	  steps=$(MAX_STEPS); case $$t in \
 	    cmds) prog=; dump='$(DUMP_cmds)';; \
@@ -984,6 +996,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	    load_64k) prog=$(BUILD)/ram64k.bin; dump='$(DUMP_load_64k)';; \
 	    time) prog=; dump=; base0=$(MON)/build/fat/super.img; opts=--step-time;; \
 	    files) prog=; dump=; base0=$(MON)/build/fat/super.img; opts=--step-time;; \
+	    sect) prog=; dump=; base0=$(MON)/build/fat/super.img; opts=--step-time;; \
 	    dir) prog=; dump=; base0=$(MON)/build/fat/super.img;; \
 	    data) prog=; dump=; base0=$(MON)/build/fat/super.img; steps=$(MAX_STEPS_LONG);; \
 	    pack) prog=; dump=; base0=$(MON)/build/fat/super.img;; \
@@ -1025,6 +1038,9 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	      $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/files0.img; \
 	      for f in PROG.BAS T.TXT EMPTY.BAS IND.BAS; do echo "$$f:"; \
 	        mtype -i $(BUILD)/files0.img ::NICE/$$f | od -An -c; done; fi; \
+	    if [ $$t = sect ]; then \
+	      $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/sect0.img; \
+	      echo "SECT.BAS:"; mtype -i $(BUILD)/sect0.img ::NICE/SECT.BAS; fi; \
 	    if [ $$t = data ]; then \
 	      $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/data0.img; \
 	      $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/data1.img; \

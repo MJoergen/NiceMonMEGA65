@@ -22,6 +22,13 @@ alone in [examples_nasm/](../examples_nasm/README.md).
 | `mandelc.bas`, `mandelc.c` | The same picture, with its inner loop in C, a routine, `mandelc.bin`, built from `mandelc.c` through WebAssembly, that the program loads beside it and calls with `USR` ([BASIC with C](#basic-with-c), below). |
 | `tennis.bas` | A tennis game against the computer, with sprites, the keys held down, and sound ([Tennis in BASIC](#tennis-in-basic), below). |
 
+Each section of a program starts with a line marked `REM ##`. On a
+board with V3.4 or later, `LISTO 7` before `LIST` shows an empty line
+before each, and `RENUMBER` keeps their round numbers
+([basic/README.md](../basic/README.md#how-listings-look)). Older
+versions take the marks as remarks. The files have the empty lines too,
+which `LOAD` passes over.
+
 ## The tools
 
 A program needs nothing but a board with the core, as BASIC is in the
@@ -206,7 +213,7 @@ program alone, and it goes on with the next line. A `.bin` file built
 for `0x8000`, where BASIC's program starts, would end it instead
 ([basic/README.md](../basic/README.md#machine-code-beside-a-program)).
 
-Line 240, `C = USR(0xB000, SIZE)`, calls the routine at `0xB000` with
+Line 330, `C = USR(0xB000, SIZE)`, calls the routine at `0xB000` with
 the size in R1, and gives the count that the routine leaves in R1, so
 the routine is a C function, `int sieve(int size)`
 ([basic/README.md](../basic/README.md#machine-code-beside-a-program)).
@@ -761,7 +768,7 @@ program from the PC instead.
 `PLAY` takes a string of notes for each voice, and plays them while the
 program goes on ([basic/README.md](../basic/README.md#music)). Voice 1 has the tune on
 the piano, instrument 0, and voice 2 a bass line an octave lower on the
-guitar, instrument 5, a little softer, `U11`. Line 40 sets them, and
+guitar, instrument 5, a little softer, `U11`. Line 120 sets them, and
 each voice keeps them for the rest of the tune.
 
 Each `DATA` line has a line of the verse, the tune's notes for it, and
@@ -815,12 +822,12 @@ and the program prints how long it took. Copy it to the card and type
 `RUN "MANDELBROT"`, or load it from the PC, as `twinkle.bas` above. The
 Nexys4DDR has no chunky mode, and there the program says so and ends.
 
-Line 180, `GRAPHIC 1`, shows the chunky mode. On a board without it,
-`GRAPHIC 1` is the error `No graphics`, which the `TRAP` of line 170
-takes to line 400. Line 300, `DOT X, Y, C`, sets the pixel in column
+Line 220, `GRAPHIC 1`, shows the chunky mode. On a board without it,
+`GRAPHIC 1` is the error `No graphics`, which the `TRAP` of line 210
+takes to line 510. Line 340, `DOT X, Y, C`, sets the pixel in column
 `X` and row `Y` to the color `C`, a number `0xRGB` with 4 bits each of
-red, green, and blue. Lines 80 to 160 make the colors once, in the
-array `C%`, so the loop of the pixels only looks them up. Line 350,
+red, green, and blue. Lines 130 to 190 make the colors once, in the
+array `C%`, so the loop of the pixels only looks them up. Line 390,
 `GRAPHIC 0`, shows the text again, cleared, before the time is
 printed.
 
@@ -832,7 +839,7 @@ The picture takes 8.0 seconds on the MEGA65 R6, and 298 seconds in
 | MEGA65 R6, V3.3.1 | 8027 ms |
 | `niceemu`, a microsecond an instruction | 298293 ms |
 
-Nearly all of it is the inner loop, lines 250 to 290, which
+Nearly all of it is the inner loop, lines 290 to 330, which
 `mandelc.bas` below does in C.
 
 `make -C examples_basic test` runs it in `niceemu`, presses a key when
@@ -886,9 +893,9 @@ counts for it, and both routines are mostly such commands.
 `mandelc.c` is one function, `int mandel(int crfix, int cifix, int
 maxit)`, which iterates z = z² + c from z = 0 and returns the number
 of iterations after which |z|² > 4, or 0 when z stays within for
-`maxit` of them. `USR` passes whole words only, so line 250 passes the
+`maxit` of them. `USR` passes whole words only, so line 290 passes the
 point c scaled by 2^28, and the function scales it back to doubles.
-Lines 25 and 250 are the `HIMEM`, the `LOAD`, and the `USR` of
+Lines 30 and 290 are the `HIMEM`, the `LOAD`, and the `USR` of
 `sieve.bas` ([How it works](#how-it-works), above).
 
 The Makefile builds `mandelc.bin` in three steps:
@@ -972,7 +979,7 @@ from the block `CHR$(0x88)`. The ball and the two players are sprites
 a time with `SPRDEF`. The game computes in the sprites' coordinates,
 640×512, in which a character is 8 wide and 16 high.
 
-**The frames.** The handler of `ON FRAME GOSUB`, line 9000, runs at
+**The frames.** The handler of `ON FRAME GOSUB`, line 3500, runs at
 the start of each of the 60 frames a second. It moves the three
 sprites with `MOVSPR` and counts the frame in `HTICK`. The main loop,
 from line 550, waits until `HTICK` changes, then reads the keys with
@@ -1008,5 +1015,5 @@ under 6 ms at most, well within the 16.7 ms of a frame.
 
 `make -C examples_basic test` types the program into BASIC in `niceemu`
 with `--step-time` and holds LEFT for a few frames with `--keys
-test/tennis.keys`. The computer wins the game 7-0, and the test
+test/tennis.keys`. The computer wins the game 7-1, and the test
 compares the screen at the end with `test/tennis.expected`.

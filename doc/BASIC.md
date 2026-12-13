@@ -465,9 +465,10 @@ these do not say otherwise.
 #174, decided on 2026-11-24. The user's guide is in
 [basic/README.md](../basic/README.md#how-listings-look).
 
-- **`LISTO N`**, BBC BASIC's name, sets two bits: bit 0 indents and
-  right-aligns the line numbers, and bit 1 colors `LIST`, `DIS`,
-  `DUMP`, `HELP`, and, since V3.3.1, the names of `DIR`. The default is 3, which a cold start sets and
+- **`LISTO N`**, BBC BASIC's name, sets three bits: bit 0 indents and
+  right-aligns the line numbers, bit 1 colors `LIST`, `DIS`,
+  `DUMP`, `HELP`, and, since V3.3.1, the names of `DIR`, and bit 2,
+  since V3.4, shows the sections, below. The default is 3, which a cold start sets and
   `NEW` keeps. `LISTO` is a new keyword, so a program with a variable
   of that name breaks (#160), and the release notes say so.
 - **The indent is computed, never stored.** A line stores its tokens
@@ -488,6 +489,18 @@ these do not say otherwise.
   numbers gray, names light blue, numbers light green, strings and
   `DATA` yellow, `REM` cyan, and the rest the user's color. A color
   that is the background's is the user's instead.
+- **The sections** (#221, decided on 2026-12-13): with bit 2, an empty
+  line is between two listed lines when the second's number is more than
+  10 above the first's, or when the second is marked: a `REM` that
+  starts the line, 1 to 4 hashtags, and a blank or the line's end. It
+  is off by default, and `SAVE` writes the empty lines, as it writes
+  the indent.
+- **`RENUMBER` keeps the marked sections**: it rounds the number of a
+  marked line, but the first, up to a multiple of 10 to the power of its
+  hashtags. `LIST` looks at the mark too, as the rounding may leave no
+  gap: after 1190 comes 1200. A mark before each `DEF` was turned down,
+  as `RENUMBER` would have to look ahead from each `REM`, and functions
+  of one line would each be a section.
 
 How it is built, in `basic_prog.nasm`:
 
@@ -495,6 +508,11 @@ How it is built, in `basic_prog.nasm`:
   their levels, so `LIST 100-200` starts at the right depth, and finds
   the last line's number for the width. `list_count` counts the levels
   of a line, with `tok_skip`.
+- `list_line` compares the number of each line with the next one's, and
+  `sect_mark` finds the mark in the packed text of the `REM`.
+  `RENUMBER` computes each new number with `rn_step`, in its check for
+  an overflow, for the jumps and the breakpoints, and for the lines, so
+  the three agree, and an overflow changes nothing.
 - `hue_on` keeps the user's color in `V_LCOL`, with bit 0 set, and
   `hue` sets a color of the table with `scr_color`, only when it
   changes. `hue_off` sets the user's color again at the end of a
@@ -2591,6 +2609,9 @@ decodes every line to find those of its keyword, about 88000 steps
 more than the walk of the table took, which the tests of the sound
 show as 88 ms of silence at a microsecond a step, and which is one
 to three milliseconds on a board.
+The sections of `LIST` and `RENUMBER`, #221, are 66 words more, where
+50 to 70 were guessed, to 19952, and leave 2576 free (measured
+2026-12-13).
 What is left to save is in the instruction set: three words of ten of
 BASIC's code are constant words, 4827, and a constant inside the
 instruction word, the idea of

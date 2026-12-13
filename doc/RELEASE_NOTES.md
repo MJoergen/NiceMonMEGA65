@@ -21,6 +21,29 @@ The release candidates pinned these:
 
 nice_cpu's `RC01` and `RC03` have no tag here.
 
+## V3.4 (unreleased)
+
+**Upgrade notes.**
+
+- `RENUMBER` gives a line that starts with `REM` and 1 to 4 hashtags,
+  then a blank or the end of the line, a round number
+  ([#221](https://github.com/MJoergen/NiceMonMEGA65/issues/221)). A
+  program that has such a line already gets other numbers than before.
+
+**New.**
+
+- BASIC's `LIST` shows the sections of a program, with an empty line
+  before each, after `LISTO 7`. A section starts where the line numbers
+  jump by more than 10, and at a line marked as `REM ## THE TITLE`.
+  `RENUMBER` gives a marked line the next multiple of 10, 100, 1000, or
+  10000, by its 1 to 4 hashtags, so the sections stay. It is off by
+  default
+  ([#221](https://github.com/MJoergen/NiceMonMEGA65/issues/221),
+  [basic/README.md](../basic/README.md#how-listings-look)).
+- The examples in BASIC have their sections marked with `##`, and new
+  line numbers. The lines with the settings of `weather.bas`,
+  `chess.bas`, `connect4.bas`, and `gomoku.bas` keep theirs.
+
 ## V3.3.1 (2026-12-13)
 
 **Upgrade notes.**

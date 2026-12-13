@@ -44,7 +44,7 @@ KNIGHT = 0x265E
 SIZE = 64        # the pixels of a square, across and down
 BOTTOM = 59      # the row below each piece
 WIDTH = 120      # the most characters of a string of DATA
-HEADER = 'REM THE PIECES, PAWN TO KING, FROM DEJAVU SANS'
+HEADER = 'THE PIECES, PAWN TO KING, FROM DEJAVU SANS'
 
 
 def draw(font: ImageFont.FreeTypeFont, symbol: int,
