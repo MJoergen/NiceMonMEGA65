@@ -79,7 +79,8 @@ reading with `DIR` and `LOAD`, and its writing with `SAVE` and `DELETE`
 inside `NICE`, `LOAD "GAMES/CHESS.BIN"`, in the ROM and the tools
 (#168), and the current folder of the card, which the monitor keeps
 as text, with its entries `fs_chdir` and `fs_cwd`, table 1.11, and
-BASIC's `CD` (#217).
+BASIC's `CD` (#217), and which `LOAD` and `RUN` of a program by a path
+set to its folder (#218).
 `doc/` also has `CODING_STYLE.md`,
 `RELEASE.md`, and `RELEASE_NOTES.md`; the root keeps only `README.md`,
 `CONTRIBUTING.md`, and this file.

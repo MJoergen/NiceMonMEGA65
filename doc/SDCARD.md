@@ -355,6 +355,13 @@ and must be formatted. FAT12 and FAT16 are rejected with a message.
     leading `/` is error -33, also the empty name of a folder, until
     `fs_chdir` of `/`. It is an error of its own, as "no
     such file" for a `DIR` or a `SAVE` would not say what is wrong.
+  - BASIC's `LOAD "GAMES/CHESS"` and `RUN` of a path set it to the
+    file's folder once the file is open, with `fs_chdir` of the name up
+    to its last `/` (#218), so that a program finds the files beside
+    it, and `SAVE "CHESS"` writes the file that was loaded.
+    `LOAD "GAMES/PONG.BIN"`, whose words may be for the program that
+    loads them, and the other statements leave it. This is BASIC's
+    alone: `fs_open` sets nothing.
   - `nicemon.py sd` does not follow it: it reads and writes FAT32 on
     the host, with its paths from `NICE`. Nor does the loader of
     `BASIC*.ROM`, which mounts first.
@@ -494,7 +501,8 @@ that ends in `.BIN` is a `.bin` file, as before. `DIR` lists the
 directory, and `DIR "PATH"` a folder inside it, and every name may be a
 path, `LOAD "GAMES/CHESS.BIN"` (#168). `CD "PATH"` sets the current
 folder, where the names with no leading `/` are looked up, and `DIR`
-with no path lists it (#217). The text format is the one that a host pastes into the
+with no path lists it (#217). `LOAD` and `RUN` of a program by a path
+set it to the program's folder (#218). The text format is the one that a host pastes into the
 console, so a program moves between a PC, the console, and the card in
 one format, as the plan for BASIC wants. There are no device numbers
 and no Commodore DOS. [basic/README.md](../basic/README.md#the-statements)
@@ -584,5 +592,6 @@ ROM is developed in niceemu and needs no board.
 | `nicemon.py sd format`, which writes a new FAT32 to a card (#142) | Done in V2.4 |
 | Paths to the folders inside `NICE`, in the ROM and the tools (#168) | Done in V2.5.1 |
 | The current folder, `fs_chdir`, `fs_cwd`, and BASIC's `CD` (#217) | Done in V3.3.1 |
+| BASIC's `LOAD` and `RUN` of a path, which enter its folder (#218) | Done in V3.3.1 |
 | `tools/lib/sdnbd.py`, the whole card as a block device of a Linux host over NBD, for a mount, while the core is held | Done |
 | BASIC's `SAVE`, `LOAD`, and `DIR` | Done in V2.3.2 |

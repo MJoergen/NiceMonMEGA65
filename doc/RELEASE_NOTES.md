@@ -51,8 +51,15 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   saved program with a variable named `CD` gets a `Syntax error`.
 - A statement of BASIC with a slot, such as `DIR 0` or `LOAD "X.BIN",
   0`, sets the current folder of the card back to `NICE`. Until a
-  `CD`, nothing changes: the current folder is `NICE`, where the names
-  were looked up before.
+  `CD`, or a `LOAD` or `RUN` of a path, nothing changes: the current
+  folder is `NICE`, where the names were looked up before.
+- `LOAD` and `RUN` of a BASIC program by a path, such as
+  `RUN "GAMES/CHESS"`, and `RUN` of a `.bin` file by one, go into its
+  folder
+  ([#218](https://github.com/MJoergen/NiceMonMEGA65/issues/218)), and
+  the names after it start there. A program in a folder that names a
+  file of `NICE`, and a second `RUN "GAMES/CHESS"`, need a `/` before
+  the name now: `RUN "/GAMES/CHESS"`.
 - The dispatch table is 1.11, with 46 entries. A card's `BASIC*.ROM`
   of this release counts them, so an older core passes it over and
   starts its own BASIC. A program built with `mon.nasm` is 2 words
@@ -172,11 +179,15 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   `DELETE`, `DOPEN#`, `APPEND#`, `DIR$`, and `SAMPLE` then work in
   that folder, and TAB completes its names. A name that starts with a
   `/`, such as `LOAD "/GAMES/CHESS"`, starts in `NICE`, wherever you
-  are. So a program in a folder of its own finds the files beside it:
-  with the examples in `NICE/EXAMPLES`, `CD "EXAMPLES"` and
-  `RUN "MANDELC"` run `mandelc.bas`, which loads `MANDELC.BIN` by its
-  name alone, where `RUN "EXAMPLES/MANDELC"` fails with `File error
-  21` ([basic/README.md](../basic/README.md#the-statements)).
+  are ([basic/README.md](../basic/README.md#the-statements)).
+- `LOAD` and `RUN` of a program by a path go into its folder
+  ([#218](https://github.com/MJoergen/NiceMonMEGA65/issues/218)), so a
+  program in a folder of its own finds the files beside it: with the
+  examples in `NICE/EXAMPLES`, `RUN "EXAMPLES/MANDELC"` runs
+  `mandelc.bas`, which loads `MANDELC.BIN` by its name alone. After
+  `LOAD "GAMES/CHESS"`, `SAVE "CHESS"` writes the file that was
+  loaded. `LOAD "GAMES/PONG.BIN"` and the other statements stay in the
+  folder where they were.
 - `DIR`'s first row names the folder that it lists with its whole
   path, `Directory of NICE/GAMES/OLD in slot 0`, also for
   `DIR "OLD"` in `GAMES`.
@@ -191,7 +202,8 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   current folder, where it was `NICE`. `fs_mount` sets `NICE`
   ([monitor/README.md](../monitor/README.md#files)).
 - The README's steps for the examples copy them into a folder of
-  their own, `NICE/EXAMPLES`, with a `CD "EXAMPLES"` before `RUN`.
+  their own, `NICE/EXAMPLES`, and run one with
+  `RUN "EXAMPLES/CHESS"`.
 
 ## V3.3 (2026-12-10)
 

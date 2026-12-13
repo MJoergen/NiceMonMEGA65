@@ -2391,6 +2391,9 @@ file statements `SEEK#` and `LOF` of #180. `V3.3.1` adds the entries
 `DIR`'s header (#217): the current folder is the monitor's, as its
 `path` walks it before each name, so the statements of files follow
 it with no change of their own, and BASIC has `CD` alone, 55 words.
+`LOAD` and `RUN` of a program by a path call `fs_chdir` too, once the
+file is open, so that the program's folder is the current one (#218),
+24 words.
 
 BASIC then reads its line with a routine of its own, the ring first,
 and `con_getline` stays for the programs. The break poll is `con_key`

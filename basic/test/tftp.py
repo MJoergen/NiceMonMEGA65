@@ -40,10 +40,12 @@ characters, of which 77 are shown; names with a blank, with no size,
 and digits alone. The input then reads the colors of each row's name and
 size from the screen with PEEK.
 The runs bas and basbad, with the inputs BAS and BASBAD, have ports of
-their own too: bas loads a program's text, PROG.BAS, as LOAD "prog",
-"10.0.0.2" asks for it, with lines ended by CR LF, and lists and runs it
-(issue #60); basbad gets a text whose second line has no number, which
-ends the load there, and shows the line, with the first line loaded.
+their own too: bas loads a program's text, games/prog.BAS, as LOAD
+"games/prog", "10.0.0.2" asks for it, with lines ended by CR LF, shows
+with CD that the card's current folder stays NICE (issue #218), and
+lists and runs it (issue #60); basbad gets a text whose second line has
+no number, which ends the load there, and shows the line, with the
+first line loaded.
 The runs of the writes (issue #155) have ports of their own too, each
 from a run with only the ARP reply, which is the run wnone: its WRQ
 goes TFTP_TRIES times, and the SAVE says that the server did not
@@ -99,7 +101,7 @@ LIST = (b'ip "10.0.0.9"\rcls: dir "10.0.0.2", "*.bin"\r'
         b'for r = 0 to 9: a = 0xffff0000 + 80 * r: '
         b'print hex$(peek(a)); " "; hex$(peek(a + 34)): next\rhalt\r')
 PORT = b'ip "10.0.0.9"\rload "prog.bin", "10.0.0.2:6969"\rdump 0x9000, 4\rhalt\r'
-BAS = b'ip "10.0.0.9"\rload "prog", "10.0.0.2"\rlist\rrun\rhalt\r'
+BAS = b'ip "10.0.0.9"\rload "games/prog", "10.0.0.2"\rcd\rlist\rrun\rhalt\r'
 BASBAD = b'ip "10.0.0.9"\rload "bad", "10.0.0.2"\rlist\rhalt\r'
 BAS_TEXT = b'10 print "from tftp"\r\n20 end\r\n'
 BASBAD_TEXT = b'10 print "before"\nx\n20 print "after"\n'

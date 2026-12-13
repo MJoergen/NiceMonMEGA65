@@ -80,7 +80,7 @@ There are three ways to use the system:
    release. On an SD card, make the folder `NICE`, and inside it a
    folder `EXAMPLES`, and copy the zip's files into that (see
    [The SD cards](#the-sd-cards)). Put the card in the board, and type
-   `CD "EXAMPLES"` and RETURN, and then `RUN "CHESS"` and RETURN.
+   `RUN "EXAMPLES/CHESS"` and RETURN.
    [The examples](#the-examples) says what each one does.
 
 ## On its own
@@ -145,13 +145,13 @@ are in [examples_basic/](examples_basic/README.md):
 | `sieve.bas` | Counts primes in BASIC, then again with a routine of machine code that it calls with `USR`, and compares the times |
 
 Copy the zip's files into a folder of the card, such as `EXAMPLES`
-inside `NICE`. `CD "EXAMPLES"` goes into it, and `RUN "CHESS"` runs a
-program there; BASIC adds the `.BAS`. `LOAD "CHESS"` loads it, to list
-it and change it first. `weather.bas` needs the Ethernet port on a
-network with a DHCP server. `sieve.bas` and `mandelc.bas` load their
-routines of machine code, `sieve.bin` and `mandelc.bin`, by their
-names alone, so they need those files beside them, and the `CD` into
-their folder first. With the files in `NICE` itself, no `CD` is needed.
+inside `NICE`. `RUN "EXAMPLES/CHESS"` runs a program there, and BASIC
+adds the `.BAS`. It also goes into the folder, so the next one is
+`RUN "TENNIS"`, with its name alone, and `DIR` lists them all.
+`LOAD "CHESS"` loads a program, to list it and change it first.
+`weather.bas` needs the Ethernet port on a network with a DHCP server.
+`sieve.bas` and `mandelc.bas` load their routines of machine code,
+`sieve.bin` and `mandelc.bin`, so they need those files beside them.
 
 The `.bin` files are programs in C, from
 [examples_c/](examples_c/README.md), and in NICE assembly, from
@@ -222,8 +222,12 @@ folder, which is then the current folder: `DIR`, `LOAD`, `SAVE`, and
 the others work there, so `RUN "CHESS"` runs the same program, and a
 program finds the files beside it by their names alone. `CD ".."` goes
 back out, `CD "/"` back to `NICE`, and `CD` alone shows where you are.
-A name that starts with a `/`, such as `"/GAMES/CHESS"`, starts in
-`NICE`, wherever you are. BASIC makes no folder. A PC makes one, or
+`RUN` and `LOAD` of a program in a folder go into it too, so after
+`LOAD "GAMES/CHESS"`, `SAVE "CHESS"` writes the same file, and the
+next program there is `RUN "PONG"`. `RUN "GAMES/PONG"` would then look
+for a folder `GAMES` inside `GAMES`. A name that starts with a `/`,
+such as `RUN "/GAMES/PONG"`, starts in `NICE`, wherever you are. BASIC
+makes no folder. A PC makes one, or
 `make sdcard ETH=192.168.1.65 CMD="mkdir GAMES"`.
 
 A BASIC program reads and writes files of its own with `DOPEN#`,

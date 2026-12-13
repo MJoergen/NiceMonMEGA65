@@ -76,11 +76,11 @@ list and change it before `RUN`. BASIC adds the `.BAS`.
 
 The examples may be in a folder of their own inside `NICE`, such as
 `EXAMPLES`, which a PC makes, or `nicemon.py sd mkdir EXAMPLES`. Then
-`CD "EXAMPLES"` goes into it first, and the names stay as they are:
-`RUN "CHESS"`. `sieve.bas` and `mandelc.bas` load their routines of
-machine code by their names alone, `LOAD "SIEVE.BIN"`, which is a file
-of the current folder, so they run in any folder that has both of
-their files, after the `CD` into it.
+`RUN "EXAMPLES/CHESS"` runs one, and goes into the folder, so the next
+is `RUN "SIEVE"`, with its name alone. `sieve.bas` and `mandelc.bas`
+load their routines of machine code by their names alone,
+`LOAD "SIEVE.BIN"`, which is a file of the current folder, so they run
+in any folder that has both of their files.
 
 **From the PC, over the debug link.** `--bas` types the program into
 BASIC and runs it, with no card

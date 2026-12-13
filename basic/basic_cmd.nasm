@@ -827,15 +827,21 @@ decimal
 ; before it written. The reads start at 0 and a sector has 512 bytes,
 ; so an error of a sector or a cluster comes at the start of a read, and
 ; no byte before it is lost. basic.nasm has checked the name's .BIN,
-; or set V_LBAS for a program's text, whose lines bas_eol stores. R8 is
-; the handle, R9 the bytes left of a read, and R10 the next.
+; or set V_LBAS for a program's text, whose lines bas_eol stores. A
+; program, a text or what RUN loads, whose name has a / sets the current
+; folder to its file's, once the file is open (issue #218, load_enter).
+; R8 is the handle, R9 the bytes left of a read, and R10 the next.
 st_load
+                MOVE    R9, R1          ; the name
                 CLR     R2              ; to read
                 CALL    FS_OPEN
                 TST     R1
         ?N      JMP     io_fail
                 MOVE    R8, R1          ; the handle
-                ADD     @V_OPEN, R1, 1  ; for files_end, at an error of a line
+                TST     @V_LBAS
+        ?Z      TST     @V_RUNF
+        ?!Z     CALL    load_enter      ; not the words of LOAD "NAME.BIN"
+                ADD     @V_OPEN, R8, 1  ; for files_end, at an error of a line
                 CALL    bin_init
                 CLR     @V_TLIST        ; no listing
 load_read
@@ -865,6 +871,33 @@ load_byte
         ?!N     JMP     load_summary
                 CALL    load_part
                 JMP     io_fail
+
+; load_enter: the current folder set to that of the name R9, with
+; fs_chdir, entry 44, of the name up to its last /, and with it, as / is
+; NICE for /NAME; a name with no / changes nothing. The character after
+; the / is a 0 for the call alone, as the name may be a string of the
+; program's line. An error closes the file R8, before a line of it is
+; read, and is raised with io_fail. Uses R1-R7 and R10.
+load_enter
+                MOVE    R1, R9
+                CLR     R10             ; no /
+:
+                MOVE[M] R2, @R1++
+        ?Z      JMP     :+
+                CMP     R2, 0x2F
+        ?Z      MOVE    R10, R1         ; after the /
+                JMP     :-
+:
+                TST     R10
+        ?Z      RET
+                MOVE    R7, @R10
+                CLR     @R10
+                MOVE    R1, R9
+                CALL    FS_CHDIR
+                MOVE    @R10, R7
+                TST     R1
+        ?N      JMP     fs_close_fail
+                RET
 
 ; BSAVE "NAME", ADDR, N [, "IP"]: R1 the name, R2 ADDR, R3 N, and R4 the
 ; string of the TFTP server, or 0. The N words from ADDR written with

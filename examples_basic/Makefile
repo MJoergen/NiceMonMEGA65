@@ -8,8 +8,9 @@
 # 0xB000, the program's HIMEM. The test runs sieve.bas in
 # niceemu with the monitor of the tests, ../build/rom_test.bin, and a
 # card in slot 0 with both in the folder EXAMPLES of its folder NICE,
-# after CD "EXAMPLES", so that the program's LOAD "SIEVE.BIN" finds the
-# routine beside it (issue #217), with --step-time, so that TI counts a
+# with RUN "EXAMPLES/SIEVE", which enters the folder, so that the
+# program's LOAD "SIEVE.BIN" finds the routine beside it (issue #218),
+# with --step-time, so that TI counts a
 # microsecond a step, and compares the output with test/sieve.expected.
 #
 # weather.bas is the weather display in BASIC, which fetches with
@@ -123,7 +124,7 @@ $(MANDELC): mandelc.c mandelc_entry.nasm $(NICEWASM) $(NICEASM) | $(BUILD)
 	$(PYTHON) $(NICE_CPU)/assembler/niceasm.py -o $@ $(BUILD)/mandelc.nasm
 
 test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST)
-	printf 'CD "EXAMPLES"\rRUN "SIEVE"\rHALT\r' > test/build/sieve.in
+	printf 'RUN "EXAMPLES/SIEVE"\rHALT\r' > test/build/sieve.in
 	$(EMU) -s -n 100000000 --step-time --sd0 test/build/sieve.img -i test/build/sieve.in \
 	  $(ROM_TEST) | sed -e '/^Halted/,$$d' > test/build/sieve.out
 	@if cmp -s test/sieve.expected test/build/sieve.out; then echo "PASS sieve"; \
@@ -185,7 +186,7 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST)
 	  $(ROM_TEST) | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' > test/build/mandelbrot.out
 	@if cmp -s test/mandelbrot.expected test/build/mandelbrot.out; then echo "PASS mandelbrot"; \
 	else echo "FAIL mandelbrot"; diff test/mandelbrot.expected test/build/mandelbrot.out; exit 1; fi
-	printf 'CD "EXAMPLES"\rRUN "MANDELC"\r \rHALT\r' > test/build/mandelc.in
+	printf 'RUN "EXAMPLES/MANDELC"\r \rHALT\r' > test/build/mandelc.in
 	$(EMU) -s -n 100000000 --step-time --sd0 test/build/mandelc.img -i test/build/mandelc.in \
 	  $(ROM_TEST) | sed -e '/^Halted/,$$d' > test/build/mandelc.out
 	@if cmp -s test/mandelc.expected test/build/mandelc.out; then echo "PASS mandelc"; \
