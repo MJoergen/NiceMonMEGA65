@@ -8,7 +8,9 @@
 # make test     checks the layout of the sources and the table of BASIC's
 #               RAM in INTERNALS.md, and runs the ROM of the tests,
 #               ../build/rom_test.bin, in niceemu with the inputs below,
-#               and compares the output with test/*.expected
+#               and compares the output with test/*.expected; with -j
+#               it runs the tests side by side
+# make test-dbg runs one test, here dbg, of those that TESTS below lists
 # make clean    removes build/
 #
 # ../rom.mk has the ROM: its two images, assembled apart, their sources,
@@ -40,7 +42,7 @@ MON_TEST = $(MON)/test
 FOLDER_TEXTS = ($(call PACKED,E_FS29,no folder $(FOLDER_UC) on the card); \
   $(call PACKED,S_DIROF,Directory of $(FOLDER_UC)))
 
-.PHONY: all test bench ecma55 fmt clean
+.PHONY: all test check-folder bench ecma55 fmt clean
 
 all: $(BUILD)/basic.rom
 
@@ -82,10 +84,13 @@ $(BUILD)/basic_help.nasm: help.txt $(BAS_HELP_TOOL) | $(BUILD)
 
 # What the tests share with the monitor's: hello.bin, which load loads,
 # and the cards that time, files, and data write, super.img and full.img
-# of ../monitor/test/fat_image.py, and those of cd, path.img and cwd.img
-$(MON)/build/hello.bin $(MON)/build/fat/super.img $(MON)/build/fat/full.img \
-$(MON)/build/fat/path.img $(MON)/build/fat/cwd.img: FORCE
-	@$(MAKE) -s --no-print-directory -C $(MON) $(@:$(MON)/%=%)
+# of ../monitor/test/fat_image.py, and those of cd, path.img and cwd.img.
+# One make builds them all, after the ROM's, as two that run at once in
+# the monitor's folder would write the same files.
+MON_SHARED = $(addprefix $(MON)/build/,hello.bin fat/super.img fat/full.img \
+               fat/path.img fat/cwd.img)
+$(MON_SHARED) &: FORCE | $(ROM_TEST)
+	@$(MAKE) -s --no-print-directory -C $(MON) $(MON_SHARED:$(MON)/%=%)
 
 # The words that u disassembles in test/dis.py, at 0x8000, which never run
 $(BUILD)/dis.bin: test/dis.nasm $(TOOLS) | $(BUILD)
@@ -909,159 +914,171 @@ ecma55: $(ROM_TEST)
 # the card holds that the image did not (fat_tool.py diff, the dates
 # masked) and the order of its sector writes, from a second run with -t
 # (fat_tool.py order).
-test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas test/sample.bas test/wav.bas test/wav_card.py test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/frame.bas test/trap.bas test/int.bas test/kw.bas test/spr.bas test/char.bas test/graphic.bas test/dbg.bas test/find.bas test/pack.bas test/listo.bas test/sect.bas test/usr.bas test/files.in test/files_card.py test/dir.bas test/dir_card.py test/data.in test/data_card.py test/cd.in test/enter.in test/enter_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img $(MON)/build/fat/full.img $(MON)/build/fat/path.img $(MON)/build/fat/cwd.img
+#
+# Each test is a target of its own, test-NAME, whose files in build/ and
+# cards no other test writes, so that they run side by side. make test
+# runs them all, also after one that fails (-k), and prints the lines of
+# each together (-O).
+SCRIPT_TESTS = header dis numbers functions bench ntp tftp web udp tcp
+BASIC_TESTS  = cmds basic expr funcs prog keys edit long move view redo \
+               lines arr str struct proc mach frame snd inst play loop \
+               sample wav snd_none trap int kw sfn swap spr char graphic dbg \
+               find pack listo sect usr load load_emu load_64k time files \
+               dir data cd enter
+TESTS        = $(SCRIPT_TESTS) $(BASIC_TESTS)
+
+test:
+	@$(MAKE) -k -Otarget --no-print-directory fmt $(TESTS:%=test-%)
+
+.PHONY: $(TESTS:%=test-%)
+$(TESTS:%=test-%): check-folder $(ROM_TEST)
+
+check-folder:
 	@test '$(FOLDER_UC)' = NICE || { echo "make test needs FOLDER=NICE, not $(FOLDER)"; exit 1; }
+
+test-header:
 	@$(BAS_ROM) check $(BUILD)/basic_image_test.bin > $(BUILD)/header.out
 	@if grep -qx '$(BUILD)/basic_image_test.bin: $(HEADER_TEST)' $(BUILD)/header.out; \
 	then echo "PASS basic header"; else echo "FAIL basic header"; cat $(BUILD)/header.out; exit 1; fi
+
+test-dis: $(BUILD)/dis.bin
 	@$(PYTHON) test/dis.py $(EMU) $(ROM_TEST) $(BUILD)/dis.bin
+
+test-numbers:
 	@$(PYTHON) test/print_numbers.py $(EMU) $(ROM_TEST)
+
+test-functions:
 	@$(PYTHON) test/functions.py $(EMU) $(ROM_TEST)
+
+test-bench:
 	@$(PYTHON) test/bench.py $(EMU) $(ROM_TEST) $(BENCH)
-	@$(PYTHON) test/ntp.py $(EMU) $(ROM_TEST) test/ntp.expected $(BUILD)/ntp.out
-	@$(PYTHON) test/tftp.py $(EMU) $(ROM_TEST) test/tftp.expected $(BUILD)/tftp.out
-	@$(PYTHON) test/web.py $(EMU) $(ROM_TEST)
-	@$(PYTHON) test/udp.py $(EMU) $(ROM_TEST)
-	@$(PYTHON) test/tcp.py $(EMU) $(ROM_TEST)
-	@echo 'FFFFFF9E 00020000' > $(BUILD)/ram128k.bin
-	@echo 'FFFFFF9E 00010000' > $(BUILD)/ram64k.bin
-	@printf '$(LOAD_EMU)' > $(BUILD)/load_emu.txt
-	@printf '$(LOAD_64K)' > $(BUILD)/load_64k.txt
-	@printf '$(CMDS)' > $(BUILD)/cmds.txt
-	@printf '$(BASIC)' > $(BUILD)/basic.txt
-	@printf '$(EXPR)' > $(BUILD)/expr.txt
-	@printf '$(FUNCS)' > $(BUILD)/funcs.txt
-	@printf '$(TIME)' > $(BUILD)/time.txt
-	@tr '\n' '\r' < test/prog.bas > $(BUILD)/prog.txt
-	@tr '\n' '\r' < test/arr.bas > $(BUILD)/arr.txt
-	@tr '\n' '\r' < test/str.bas > $(BUILD)/str.txt
-	@tr '\n' '\r' < test/struct.bas > $(BUILD)/struct.txt
-	@tr '\n' '\r' < test/proc.bas > $(BUILD)/proc.txt
-	@tr '\n' '\r' < test/int.bas > $(BUILD)/int.txt
-	@tr '\n' '\r' < test/kw.bas > $(BUILD)/kw.txt
-	@tr '\n' '\r' < test/sfn.bas > $(BUILD)/sfn.txt
-	@tr '\n' '\r' < test/swap.bas > $(BUILD)/swap.txt
-	@tr '\n' '\r' < test/spr.bas > $(BUILD)/spr.txt
-	@{ tr '\n' '\r' < test/char.bas; printf 'HALT\r'; } > $(BUILD)/char.txt
-	@{ tr '\n' '\r' < test/graphic.bas; printf 'HALT\r'; } > $(BUILD)/graphic.txt
-	@{ tr '\n' '\r' < test/listo.bas; printf 'HALT\r'; } > $(BUILD)/listo.txt
-	@{ tr '\n' '\r' < test/sect.bas; printf 'HALT\r'; } > $(BUILD)/sect.txt
-	@{ tr '\n' '\r' < test/dir.bas; printf 'HALT\r'; } > $(BUILD)/dir.txt
-	@{ tr '\n' '\r' < test/dbg.bas; printf '$(DBG_TAIL)'; } > $(BUILD)/dbg.txt
-	@{ tr '\n' '\r' < test/find.bas; printf '$(FIND_TAIL)'; } > $(BUILD)/find.txt
-	@{ tr '\n' '\r' < test/pack.bas; printf '$(PACK_TAIL)'; } > $(BUILD)/pack.txt
-	@{ tr '\n' '\r' < test/usr.bas; printf 'HALT\r'; } > $(BUILD)/usr.txt
-	@{ tr '\n' '\r' < test/frame.bas; printf 'HALT\r'; } > $(BUILD)/frame.txt
-	@{ tr '\n' '\r' < test/mach.bas; printf '$(MACH_TAIL)'; } > $(BUILD)/mach.txt
-	@{ tr '\n' '\r' < test/trap.bas; printf '$(TRAP_TAIL)'; } > $(BUILD)/trap.txt
-	@{ printf '$(SND_HEAD)'; tr '\n' '\r' < test/snd.bas; } > $(BUILD)/snd.txt
-	@printf '$(SND_NONE)' > $(BUILD)/snd_none.txt
-	@{ tr '\n' '\r' < test/inst.bas; printf 'HALT\r'; } > $(BUILD)/inst.txt
-	@{ tr '\n' '\r' < test/play.bas; printf 'HALT\r'; } > $(BUILD)/play.txt
-	@{ tr '\n' '\r' < test/loop.bas; printf 'HALT\r'; } > $(BUILD)/loop.txt
-	@{ tr '\n' '\r' < test/sample.bas; printf 'HALT\r'; } > $(BUILD)/sample.txt
-	@{ tr '\n' '\r' < test/wav.bas; printf 'HALT\r'; } > $(BUILD)/wav.txt
-	@tr '\n' '\r' < test/files.in > $(BUILD)/files.txt
-	@tr '\n' '\r' < test/data.in > $(BUILD)/data.txt
-	@tr '\n' '\r' < test/cd.in > $(BUILD)/cd.txt
-	@tr '\n' '\r' < test/enter.in > $(BUILD)/enter.txt
-	@printf '$(KEYS)' > $(BUILD)/keys.txt
-	@printf '$(EDIT)' > $(BUILD)/edit.txt
-	@printf '$(LONG)' > $(BUILD)/long.txt
-	@printf '$(MOVE)' > $(BUILD)/move.txt
-	@printf '$(VIEW)' > $(BUILD)/view.txt
-	@printf '$(REDO)' > $(BUILD)/redo.txt
-	@printf '$(LINES)' > $(BUILD)/lines.txt
-	@{ printf '$(LOAD_HEAD)'; head -n 3 $(MON)/build/hello.bin | awk '{ printf "%s\r\n", $$0 }'; \
-	  tail -n +4 $(MON)/build/hello.bin; printf '$(LOAD_TAIL)'; } > $(BUILD)/load.txt
-	@fail=0; \
-	for t in cmds basic expr funcs prog keys edit long move view redo lines arr str struct proc mach frame snd inst play loop sample wav snd_none trap int kw sfn swap spr char graphic dbg find pack listo sect usr load load_emu load_64k time files dir data cd enter; do \
-	  opts=; sd=; base0=; \
-	  steps=$(MAX_STEPS); case $$t in \
-	    cmds) prog=; dump='$(DUMP_cmds)';; \
-	    basic) prog=; dump='$(DUMP_basic)';; \
-	    expr) prog=; dump='$(DUMP_expr)';; \
-	    funcs|prog|keys|edit|long|move|lines|arr|struct|proc|trap|int|kw|sfn|spr|char|graphic|find) prog=; dump=;; \
-	    listo) prog=; dump=; steps=$(MAX_STEPS_LONG);; \
-	    str|mach|frame|swap) prog=; dump=; opts=--step-time;; \
-	    dbg) prog=; dump=; opts=--step-time; steps=$(MAX_STEPS_LONG);; \
-	    sample) prog=; dump=; opts="--step-time --pcm-wav $(BUILD)/$$t.wav";; \
-	    wav) prog=; dump=; base0=$(MON)/build/fat/super.img; opts="--step-time --pcm-wav $(BUILD)/$$t.wav";; \
-	    snd|inst|play) prog=; dump=; opts="--step-time --wav $(BUILD)/$$t.wav";; \
-	    loop) prog=; dump=; opts="--step-time --wav $(BUILD)/$$t.wav"; steps=$(MAX_STEPS_LONG);; \
-	    snd_none) prog=; dump=; opts=--no-sound;; \
-	    redo) prog=; dump='$(DUMP_redo)';; \
-	    view) prog=; dump='$(DUMP_view)';; \
-	    usr) prog=$(BUILD)/usr.bin; dump=;; \
-	    load) prog=$(BUILD)/ram128k.bin; dump='$(DUMP_load)';; \
-	    load_emu) prog=; dump='$(DUMP_load_emu)';; \
-	    load_64k) prog=$(BUILD)/ram64k.bin; dump='$(DUMP_load_64k)';; \
-	    time) prog=; dump=; base0=$(MON)/build/fat/super.img; opts=--step-time;; \
-	    files) prog=; dump=; base0=$(MON)/build/fat/super.img; opts=--step-time;; \
-	    sect) prog=; dump=; base0=$(MON)/build/fat/super.img; opts=--step-time;; \
-	    dir) prog=; dump=; base0=$(MON)/build/fat/super.img;; \
-	    data) prog=; dump=; base0=$(MON)/build/fat/super.img; steps=$(MAX_STEPS_LONG);; \
-	    pack) prog=; dump=; base0=$(MON)/build/fat/super.img;; \
-	    cd|enter) prog=; dump=; base0=$(MON)/build/fat/path.img; opts=--step-time;; \
-	  esac; \
-	  card() { if [ -n "$$base0" ]; then \
-	    cp --sparse=always $$base0 $(BUILD)/$${t}0.img; sd="--sd0 $(BUILD)/$${t}0.img"; fi; \
-	    if [ $$t = files ]; then $(PYTHON) test/files_card.py $(BUILD)/files0.img; fi; \
-	    if [ $$t = dir ]; then $(PYTHON) test/dir_card.py $(BUILD)/dir0.img; fi; \
-	    if [ $$t = wav ]; then $(PYTHON) test/wav_card.py $(BUILD)/wav0.img; fi; \
-	    if [ $$t = data ]; then $(PYTHON) test/data_card.py $(BUILD)/data0.img; \
-	      cp --sparse=always $(MON)/build/fat/full.img $(BUILD)/data1.img; \
-	      sd="$$sd --sd1 $(BUILD)/data1.img"; fi; \
-	    if [ $$t = cd ]; then \
-	      cp --sparse=always $(MON)/build/fat/cwd.img $(BUILD)/cd1.img; \
-	      sd="$$sd --sd1 $(BUILD)/cd1.img"; fi; \
-	    if [ $$t = enter ]; then \
-	      cp --sparse=always $(MON)/build/fat/super.img $(BUILD)/enter1.img; \
-	      $(PYTHON) test/enter_card.py $(MON)/build/hello.bin $(BUILD)/enter0.img $(BUILD)/enter1.img; \
-	      sd="$$sd --sd1 $(BUILD)/enter1.img"; fi; }; \
-	  card; \
-	  cat $(ROM_TEST) $$prog > $(BUILD)/$$t.full.bin; \
-	  $(EMU) -s -n $$steps -i $(BUILD)/$$t.txt $$dump $$opts $$sd $(BUILD)/$$t.full.bin \
-	    > $(BUILD)/$$t.raw; status=$$?; \
-	  { sed -e '/^Halted (HALT)/,/^R12 /d' \
-	      -e '/Stopped at the step limit/,/^R12 /{/Stopped/!d;s/Stopped at the step limit.*/Stopped at the step limit/;}' \
-	      $(BUILD)/$$t.raw; \
-	    sed -n 's/.* R14 ..\(......\) .*/U at the halt \1/p' $(BUILD)/$$t.raw; \
-	    echo "exit $$status"; \
-	    if [ $$t = time ]; then \
-	      $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/time0.img; \
-	      echo "Dates in NICE:"; mdir -i $(BUILD)/time0.img ::NICE | grep -E '^(old|new|y1970) '; \
-	      $(PYTHON) $(MON_TEST)/fat_tool.py diff --mask-times $$base0 $(BUILD)/time0.img; \
-	      card; \
-	      $(EMU) -t -n $(MAX_STEPS) -i $(BUILD)/$$t.txt $$opts $$sd $(BUILD)/$$t.full.bin | \
-	        $(PYTHON) $(MON_TEST)/fat_tool.py order --sd0 $$base0; fi; \
-	    if [ $$t = snd ] || [ $$t = inst ] || [ $$t = play ] || [ $$t = loop ] || [ $$t = sample ] || [ $$t = wav ]; then $(PYTHON) test/wav.py $(BUILD)/$$t.wav; fi; \
-	    if [ $$t = files ]; then \
-	      $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/files0.img; \
-	      for f in PROG.BAS T.TXT EMPTY.BAS IND.BAS; do echo "$$f:"; \
-	        mtype -i $(BUILD)/files0.img ::NICE/$$f | od -An -c; done; fi; \
-	    if [ $$t = sect ]; then \
-	      $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/sect0.img; \
-	      echo "SECT.BAS:"; mtype -i $(BUILD)/sect0.img ::NICE/SECT.BAS; fi; \
-	    if [ $$t = data ]; then \
-	      $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/data0.img; \
-	      $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/data1.img; \
-	      for f in OUT.TXT W2.TXT E.TXT END.TXT STOP.TXT BRK.TXT P.TXT COL.TXT NEWAPP.TXT IN.TXT; do echo "$$f:"; \
-	        mtype -i $(BUILD)/data0.img ::NICE/$$f | od -An -c; done; \
-	      mtype -i $(BUILD)/data0.img ::NICE/ALL.BIN | $(PYTHON) -c 'import sys; d = sys.stdin.buffer.read(); \
-	        print("ALL.BIN:", "the bytes 0 to 255" if d == bytes(range(256)) else d.hex())'; \
-	      echo "BIG.TXT:"; mtype -i $(BUILD)/data1.img ::NICE/BIG.TXT | wc -c; fi; \
-	    if [ $$t = cd ]; then \
-	      $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/cd0.img; \
-	      $(PYTHON) $(MON_TEST)/fat_tool.py diff $$base0 $(BUILD)/cd0.img; \
-	      cmp $(MON)/build/fat/cwd.img $(BUILD)/cd1.img && echo "Slot 1's card as it was"; fi; \
-	    if [ $$t = enter ]; then \
-	      $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/enter0.img; \
-	      for f in X.BAS GAMES/X.BAS; do echo "$$f:"; mtype -i $(BUILD)/enter0.img ::NICE/$$f; done; fi; } \
-	    > $(BUILD)/$$t.out; \
-	  if cmp -s test/$$t.expected $(BUILD)/$$t.out; then echo "PASS basic $$t"; \
-	  else echo "FAIL basic $$t"; diff test/$$t.expected $(BUILD)/$$t.out; fail=1; fi; \
-	done; exit $$fail
+
+test-ntp test-tftp: test-%:
+	@$(PYTHON) test/$*.py $(EMU) $(ROM_TEST) test/$*.expected $(BUILD)/$*.out
+
+test-web test-udp test-tcp: test-%:
+	@$(PYTHON) test/$*.py $(EMU) $(ROM_TEST)
+
+# The commands that write the input of each of BASIC_TESTS: the lines of
+# test/NAME.bas, each ended with CR, unless INPUT_NAME has others
+TYPED      = tr '\n' '\r' < test/$*.bas
+TYPED_HALT = $(TYPED); printf 'HALT\r'
+TYPED_IN   = tr '\n' '\r' < test/$*.in
+$(foreach t,char graphic listo sect dir usr frame inst play loop sample wav,\
+  $(eval INPUT_$(t) = $$(TYPED_HALT)))
+$(foreach t,files data cd enter,$(eval INPUT_$(t) = $$(TYPED_IN)))
+INPUT_cmds = printf '$(CMDS)'
+INPUT_basic = printf '$(BASIC)'
+INPUT_expr = printf '$(EXPR)'
+INPUT_funcs = printf '$(FUNCS)'
+INPUT_time = printf '$(TIME)'
+INPUT_keys = printf '$(KEYS)'
+INPUT_edit = printf '$(EDIT)'
+INPUT_long = printf '$(LONG)'
+INPUT_move = printf '$(MOVE)'
+INPUT_view = printf '$(VIEW)'
+INPUT_redo = printf '$(REDO)'
+INPUT_lines = printf '$(LINES)'
+INPUT_load_emu = printf '$(LOAD_EMU)'
+INPUT_load_64k = printf '$(LOAD_64K)'
+INPUT_snd_none = printf '$(SND_NONE)'
+INPUT_dbg = $(TYPED); printf '$(DBG_TAIL)'
+INPUT_find = $(TYPED); printf '$(FIND_TAIL)'
+INPUT_pack = $(TYPED); printf '$(PACK_TAIL)'
+INPUT_mach = $(TYPED); printf '$(MACH_TAIL)'
+INPUT_trap = $(TYPED); printf '$(TRAP_TAIL)'
+INPUT_snd = printf '$(SND_HEAD)'; $(TYPED)
+INPUT_load = printf '$(LOAD_HEAD)'; \
+  head -n 3 $(MON)/build/hello.bin | awk '{ printf "%s\r\n", $$0 }'; \
+  tail -n +4 $(MON)/build/hello.bin; printf '$(LOAD_TAIL)'
+
+# The options of niceemu, OPTS_NAME, the step limit where it is not
+# MAX_STEPS, STEPS_NAME, the program after the ROM, PROG_NAME, and the
+# card that slot 0 gets a copy of, BASE0_NAME
+$(foreach t,str mach frame swap dbg time files sect cd enter,$(eval OPTS_$(t) = --step-time))
+$(foreach t,sample wav,$(eval OPTS_$(t) = --step-time --pcm-wav $(BUILD)/$(t).wav))
+$(foreach t,snd inst play loop,$(eval OPTS_$(t) = --step-time --wav $(BUILD)/$(t).wav))
+OPTS_snd_none = --no-sound
+$(foreach t,listo dbg loop data,$(eval STEPS_$(t) = $(MAX_STEPS_LONG)))
+PROG_usr      = $(BUILD)/usr.bin
+PROG_load     = $(BUILD)/ram128k.bin
+PROG_load_64k = $(BUILD)/ram64k.bin
+$(foreach t,wav time files sect dir data pack,$(eval BASE0_$(t) = $(MON)/build/fat/super.img))
+$(foreach t,cd enter,$(eval BASE0_$(t) = $(MON)/build/fat/path.img))
+
+$(BUILD)/ram128k.bin: | $(BUILD)
+	@echo 'FFFFFF9E 00020000' > $@
+
+$(BUILD)/ram64k.bin: | $(BUILD)
+	@echo 'FFFFFF9E 00010000' > $@
+
+# What a test needs but the ROM
+$(foreach t,$(BASIC_TESTS),$(eval test-$(t): $(PROG_$(t)) $(BASE0_$(t))))
+test-load: $(MON)/build/hello.bin
+test-data: $(MON)/build/fat/full.img
+test-cd: $(MON)/build/fat/cwd.img
+test-enter: $(MON)/build/hello.bin $(MON)/build/fat/super.img
+
+$(BASIC_TESTS:%=test-%): test-%:
+	@{ $(or $(INPUT_$*),$(TYPED)); } > $(BUILD)/$*.txt
+	@t=$*; opts='$(OPTS_$*)'; base0=$(BASE0_$*); sd=; \
+	card() { if [ -n "$$base0" ]; then \
+	  cp --sparse=always $$base0 $(BUILD)/$${t}0.img; sd="--sd0 $(BUILD)/$${t}0.img"; fi; \
+	  if [ $$t = files ]; then $(PYTHON) test/files_card.py $(BUILD)/files0.img; fi; \
+	  if [ $$t = dir ]; then $(PYTHON) test/dir_card.py $(BUILD)/dir0.img; fi; \
+	  if [ $$t = wav ]; then $(PYTHON) test/wav_card.py $(BUILD)/wav0.img; fi; \
+	  if [ $$t = data ]; then $(PYTHON) test/data_card.py $(BUILD)/data0.img; \
+	    cp --sparse=always $(MON)/build/fat/full.img $(BUILD)/data1.img; \
+	    sd="$$sd --sd1 $(BUILD)/data1.img"; fi; \
+	  if [ $$t = cd ]; then \
+	    cp --sparse=always $(MON)/build/fat/cwd.img $(BUILD)/cd1.img; \
+	    sd="$$sd --sd1 $(BUILD)/cd1.img"; fi; \
+	  if [ $$t = enter ]; then \
+	    cp --sparse=always $(MON)/build/fat/super.img $(BUILD)/enter1.img; \
+	    $(PYTHON) test/enter_card.py $(MON)/build/hello.bin $(BUILD)/enter0.img $(BUILD)/enter1.img; \
+	    sd="$$sd --sd1 $(BUILD)/enter1.img"; fi; }; \
+	card; \
+	cat $(ROM_TEST) $(PROG_$*) > $(BUILD)/$$t.full.bin; \
+	$(EMU) -s -n $(or $(STEPS_$*),$(MAX_STEPS)) -i $(BUILD)/$$t.txt $(DUMP_$*) $$opts $$sd $(BUILD)/$$t.full.bin \
+	  > $(BUILD)/$$t.raw; status=$$?; \
+	{ sed -e '/^Halted (HALT)/,/^R12 /d' \
+	    -e '/Stopped at the step limit/,/^R12 /{/Stopped/!d;s/Stopped at the step limit.*/Stopped at the step limit/;}' \
+	    $(BUILD)/$$t.raw; \
+	  sed -n 's/.* R14 ..\(......\) .*/U at the halt \1/p' $(BUILD)/$$t.raw; \
+	  echo "exit $$status"; \
+	  if [ $$t = time ]; then \
+	    $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/time0.img; \
+	    echo "Dates in NICE:"; mdir -i $(BUILD)/time0.img ::NICE | grep -E '^(old|new|y1970) '; \
+	    $(PYTHON) $(MON_TEST)/fat_tool.py diff --mask-times $$base0 $(BUILD)/time0.img; \
+	    card; \
+	    $(EMU) -t -n $(MAX_STEPS) -i $(BUILD)/$$t.txt $$opts $$sd $(BUILD)/$$t.full.bin | \
+	      $(PYTHON) $(MON_TEST)/fat_tool.py order --sd0 $$base0; fi; \
+	  if [ $$t = snd ] || [ $$t = inst ] || [ $$t = play ] || [ $$t = loop ] || [ $$t = sample ] || [ $$t = wav ]; then $(PYTHON) test/wav.py $(BUILD)/$$t.wav; fi; \
+	  if [ $$t = files ]; then \
+	    $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/files0.img; \
+	    for f in PROG.BAS T.TXT EMPTY.BAS IND.BAS; do echo "$$f:"; \
+	      mtype -i $(BUILD)/files0.img ::NICE/$$f | od -An -c; done; fi; \
+	  if [ $$t = sect ]; then \
+	    $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/sect0.img; \
+	    echo "SECT.BAS:"; mtype -i $(BUILD)/sect0.img ::NICE/SECT.BAS; fi; \
+	  if [ $$t = data ]; then \
+	    $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/data0.img; \
+	    $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/data1.img; \
+	    for f in OUT.TXT W2.TXT E.TXT END.TXT STOP.TXT BRK.TXT P.TXT COL.TXT NEWAPP.TXT IN.TXT; do echo "$$f:"; \
+	      mtype -i $(BUILD)/data0.img ::NICE/$$f | od -An -c; done; \
+	    mtype -i $(BUILD)/data0.img ::NICE/ALL.BIN | $(PYTHON) -c 'import sys; d = sys.stdin.buffer.read(); \
+	      print("ALL.BIN:", "the bytes 0 to 255" if d == bytes(range(256)) else d.hex())'; \
+	    echo "BIG.TXT:"; mtype -i $(BUILD)/data1.img ::NICE/BIG.TXT | wc -c; fi; \
+	  if [ $$t = cd ]; then \
+	    $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/cd0.img; \
+	    $(PYTHON) $(MON_TEST)/fat_tool.py diff $$base0 $(BUILD)/cd0.img; \
+	    cmp $(MON)/build/fat/cwd.img $(BUILD)/cd1.img && echo "Slot 1's card as it was"; fi; \
+	  if [ $$t = enter ]; then \
+	    $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/enter0.img; \
+	    for f in X.BAS GAMES/X.BAS; do echo "$$f:"; mtype -i $(BUILD)/enter0.img ::NICE/$$f; done; fi; } \
+	  > $(BUILD)/$$t.out; \
+	if cmp -s test/$$t.expected $(BUILD)/$$t.out; then echo "PASS basic $$t"; \
+	else echo "FAIL basic $$t"; diff test/$$t.expected $(BUILD)/$$t.out; exit 1; fi
 
 # The layout of the sources, as nice_cpu's nicefmt checks it, and the
 # table of BASIC's RAM in INTERNALS.md, as ../tools/ram_map.py checks it

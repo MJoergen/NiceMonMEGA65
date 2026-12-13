@@ -253,7 +253,9 @@ It prints a `PASS` line for each testbench, and a `FAIL` line with the log
 for one that fails. If one fails, run it alone with `make -C sim <name>`,
 such as `make -C sim tb_kbd`. `make -j test` runs all the testbenches
 side by side, in the time of `tb_basload`, the longest, and then runs
-the demo under the monitor, the monitor, and BASIC in `niceemu`. `make
+the demo under the monitor, the monitor, and BASIC in `niceemu`. BASIC's
+tests run side by side too, and `make -C basic test-NAME` runs one of
+them ([basic/README.md](basic/README.md#testing)). `make
 -C sim test` runs the testbenches in turn. `make lint` checks the VHDL against
 [CODING_STYLE.md](doc/CODING_STYLE.md) with vsg.
 

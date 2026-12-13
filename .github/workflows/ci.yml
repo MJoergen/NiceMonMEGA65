@@ -70,7 +70,7 @@ jobs:
       # nice_cpu's demo under the monitor, the monitor, and BASIC, on niceemu
       - run: make -C demo test
       - run: make -C monitor test
-      - run: make -C basic test
+      - run: make -C basic -j4 test
       - run: make linktest
       - run: make screenshottest
       - run: make tftptest

@@ -12,8 +12,9 @@ what to do with datagrams to its port 99, from UDP's endpoint on port
 6600: C, a connection to a port where BASIC listens, whose peer sends
 P and its name once it is open; S, bytes to send on it; F, its FIN; and
 R, its RST. A peer that gets the board's FIN after its own answers with
-the datagram D and its name. The peer also echoes on port 7, and
-refuses port 81.
+the datagram D and its name. The peer also echoes on port 7, where it
+answers no SYN before the datagram O, so that the program sees the
+state 1 of its TCP OPEN however slow niceemu is, and refuses port 81.
 
 The program listens on channel 1, sends a banner while it listens,
 and reads the peer's bytes with TCP$ and its M, 0 too; it listens with
@@ -80,7 +81,7 @@ PROGRAM = [
     '210 TCP SEND#NC, "X", K: PRINT K; " ["; TCP$(NC); "] "; TCPIP$(NC)',
     '220 TCP CLOSE#NC: PRINT TCPSTATE(NC); " "; TCPIP$(NC)',
     '230 TCP OPEN#NC, "10.0.0.2", 7: PRINT TCPSTATE(NC); " "; TCPIP$(NC)',
-    '240 N = NC: W = 2: GOSUB 800: TCP SEND#NC, "PING": L = 4: GOSUB 810: PRINT M$',
+    '240 C$ = "O": GOSUB 820: N = NC: W = 2: GOSUB 800: TCP SEND#NC, "PING": L = 4: GOSUB 810: PRINT M$',
     '250 TCP CLOSE#NC: W = 0: GOSUB 800: PRINT "CLOSED"',
     '260 TCP OPEN#NC, "10.0.0.2", 81: DO: S = TCPSTATE(NC): LOOP UNTIL S < 0: PRINT S',
     '270 TCP CLOSE#NC: PRINT TCPSTATE(NC)',
@@ -228,7 +229,12 @@ class Client(Script):
 
 
 class Echo(Script):
-    """A server that sends back what it gets."""
+    """A server that sends back what it gets, and that answers a SYN once
+    the datagram O has come."""
+    answers = False
+
+    def on_syn(self, c: Conn, s: Segment) -> bool:
+        return Echo.answers
 
     def on_data(self, c: Conn, data: bytes) -> None:
         c.send(data)
@@ -267,6 +273,10 @@ def main() -> None:
             clients[name].close()
         elif op == "R":
             clients[name].rst()
+        elif op == "O":
+            Echo.answers = True
+            for c in peer.conns_on(7):
+                c.syn_ack()
 
     peer.on_udp = on_udp
     peer.emu_port = free_port()

@@ -1785,7 +1785,15 @@ has the version `V9.9`. The tests of the monitor's code are those of
 `make -C monitor test` ([monitor/INTERNALS.md](../monitor/INTERNALS.md#the-tests)),
 which builds what these share with them: `hello.bin`, the cards'
 images, and the scripts of `monitor/test`. The test needs `FOLDER=NICE`,
-the default. It runs these steps in order:
+the default.
+
+Each test is a target of its own, `test-NAME`, so `make -C basic -j
+test` runs them side by side, in the time of the longest, `ntp`, and
+`make -C basic test-dbg` runs one alone. The names are `header`, `dis`,
+`numbers`, `functions`, `bench`, `ntp`, `tftp`, `web`, `udp`, and `tcp`
+for steps 2 to 11 below, and those of the table for step 12. Step 1 is
+`make -C basic fmt`. After a test that fails, the others still run, and
+make names the target that failed. These are the steps:
 
 1. **The layout.** nice_cpu's `nicefmt` checks the sources and
    `test/dis.nasm`. `tools/ram_map.py` checks the table of
@@ -1893,7 +1901,8 @@ the default. It runs these steps in order:
 11. **TCP.** `test/tcp.py` runs `TCP LISTEN`, `TCP OPEN`, `TCP SEND`,
     `TCP CLOSE`, `TCP$`, `TCPSTATE`, and `TCPIP$` against the peers of
     `tools/lib/tcppeer.py`, in real time, which connect, send, and
-    close when the program asks them with a datagram. It covers a
+    close when the program asks them with a datagram, as the echo on
+    port 7 waits for one before it accepts. It covers a
     banner sent before a peer connects, `TCP$`'s `M`, two channels on
     one port, a close by the peer, a reset by the peer, a refused
     port, an echo on port 7, every error of the arguments, a full
