@@ -97,7 +97,10 @@ is a file; put into them, with SRC's name for a path that ends in /,
 and del through a path, which fsck.fat, mdir, and mtype check. Then the
 ROM of the tests lists the folder that the tool made, loads the file
 that the tool put, and saves one into the folder of a long name, which
-the tool reads back.
+the tool reads back. Then CD goes into the folder (#217), the tool puts
+a file there, by its path from NICE, and LOAD of its plain name finds
+it, and DIR lists it, as the current folder stands when the monitor
+mounts the card again.
 
 It prints a line for each check, and last how many passed, and exits with
 status 1 when one fails. niceemu must be built first, with make -C
@@ -1506,12 +1509,38 @@ def test_paths(imgs: dict[str, str], tmp: str) -> None:
             out = console(link, 'BSAVE "SUB/A LONG FOLDER/R", 0x8000, 2')
             check("BSAVE into the folder of a long name",
                   "Words saved: 2" in out, repr(out))
+            out = console(link, 'CD "SUB/DEEP"') + console(link, "CD")
+            check("CD into the folder that the tool made (#217)",
+                  "NICE/SUB/DEEP\r\n" in out and "rror" not in out,
+                  repr(out))
         finally:
             link.close()
         r = emu.tool("get", "SUB/A long folder/R.BIN", "-")
         check("the tool reads the file that the ROM wrote",
               r.returncode == 0 and
               r.stdout.upper().startswith(b"00008000 12345678"), text(r))
+        # The tool's paths start in NICE, whatever the current folder is,
+        # and its put leaves the card not ready, so the monitor mounts
+        # again: the current folder, which is text, stands (#217)
+        cur = os.path.join(tmp, "cur.bin")
+        with open(cur, "w") as f:
+            f.write("8000 0BADCAFE\n")
+        r = emu.tool("put", cur, "SUB/DEEP/CUR.BIN")
+        check("put into the monitor's current folder, by its path from NICE",
+              r.returncode == 0 and "started again" not in
+              r.stderr.decode(), text(r))
+        link = emu.link()
+        try:
+            out = console(link, 'LOAD "CUR.BIN"')
+            check("LOAD by the plain name after the put: the current folder "
+                  "stands", "Words loaded: 1, 00008000 to 00008000" in out,
+                  repr(out))
+            out = console(link, "DIR")
+            check("and DIR lists it", "Directory of NICE/SUB/DEEP in" in out
+                  and row("CUR.BIN", 14) in out and row("x.bin", 28) in out,
+                  repr(out))
+        finally:
+            link.close()
     finally:
         emu.close()
     check_card(img, "after the monitor's writes through paths")

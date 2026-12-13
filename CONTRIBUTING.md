@@ -1123,7 +1123,10 @@ same with a directory's name, which the monitor must end with a `/`
 NOT COVERED. When `NICE` has a folder inside it, the host walks to it
 by its path and reads the smallest file in it, as the monitor's paths
 do (issue #168), unless that file has more than 1 MiB, which is NOT
-COVERED, and `DIR "NAME"` must list it as the host does; a card with none
+COVERED, and `DIR "NAME"` must list it as the host does; then
+`CD "NAME"` makes it the current folder, which `CD` alone must name
+and `DIR` with no path must list the same, and after `CD "/"`, `DIR`
+must list `NICE` again (issue #217). A card with none
 is NOT COVERED there. On a card with `NICE`, `nicemon.py sd mkdir` must also say that
 the folder is there already, and write nothing, which a write function
 that only counts shows. A card without `NICE` is NOT COVERED there, as
@@ -1315,7 +1318,9 @@ line is gone. Then come the paths to the folders
 inside `NICE`: `ls` of a folder, `get`, `put`, and `del` through a
 path, `mkdir` of a folder inside `NICE`, the errors of each kind of bad
 path, and the monitor of the tests, which lists the folder that the
-tool made, and loads and saves files in it. Then `nicemon.py nbd` serves a card while
+tool made, and loads and saves files in it, and, after `CD` into it,
+loads by its plain name a file that the tool put there (issue #217).
+Then `nicemon.py nbd` serves a card while
 `sim/sdhold.nasm` runs, to a client of NBD in the script: an
 `NBD_OPT_GO` whose list of requests is cut short, which is refused, the
 handshake with `NBD_OPT_GO` and with `NBD_OPT_EXPORT_NAME`, reads of

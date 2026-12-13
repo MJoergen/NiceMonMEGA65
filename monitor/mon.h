@@ -101,12 +101,15 @@ int mon_fs_mount(unsigned slot);
 
 // A file of the folder NICE of the card's root directory opened, with
 // mode 0 to read, with mode 1 to write, made or truncated (table 1.2), or
-// with mode 2 a folder: NICE itself, whose name is empty or /, or one
-// inside it by its path, or with mode 3 to append, at the file's end,
-// which is made when it is not there (table 1.10, MON_FS_APPEND). The name is its long name, up to 255
-// characters, or its 8.3 name, in either case (table 1.4), and may be a
-// path, GAMES/CHESS.BIN, of the folders inside NICE. Two may be open at
-// once. A handle, 0 or 1, or an error.
+// with mode 2 a folder: the current folder, whose name is empty, NICE
+// itself, whose name is /, or one by its path, or with mode 3 to append,
+// at the file's end, which is made when it is not there (table 1.10,
+// MON_FS_APPEND). The name is its long name, up to 255 characters, or its
+// 8.3 name, in either case (table 1.4), and may be a path,
+// GAMES/CHESS.BIN, of the folders inside NICE. A name with no leading /
+// starts in the current folder, which is NICE until mon_fs_chdir sets
+// another (table 1.11), and one with a leading / in NICE. Two may be
+// open at once. A handle, 0 or 1, or an error.
 int mon_fs_open(unsigned name, int mode);
 
 // Up to n bytes of a file read, one per word from buf. The number read, 0
@@ -365,6 +368,26 @@ int mon_fs_seek(int handle, unsigned pos);
 // write, both are the bytes it has, from table 1.10 on. 0, or an error.
 // Entry 43.
 int mon_fs_size(int handle, unsigned buf);
+
+// The current folder, of table 1.11 (issue #217), where a name with no
+// leading / starts. A program checks that mon_version is 0x0001000B or
+// more. It is a path inside NICE, and NICE itself after the cold start
+// and after mon_fs_mount. A program's return keeps it.
+
+// The current folder set to the folder of a path, as mode 2 of
+// mon_fs_open takes it: GAMES, GAMES/, or /GAMES. A path with no leading
+// / goes on from the current folder, / is NICE, and .. alone is the
+// folder above, which is an error in NICE. The path is walked first, so
+// an error leaves the current folder as it was. 0, or an error: -33 when
+// the current folder itself is not on the card, as after a swap, which a
+// path with a leading / gets around. Entry 44 (monitor/README.md,
+// "Files").
+int mon_fs_chdir(unsigned path);
+
+// The current folder's path inside NICE, one character per word up to a
+// 0 word, written to the 256 words from buf, with no / at its start or
+// its end: GAMES/OLD. Its length, 0 in NICE. Entry 45.
+int mon_fs_cwd(unsigned buf);
 
 // The modes of mon_fs_open
 enum {

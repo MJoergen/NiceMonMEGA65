@@ -235,14 +235,15 @@ staging area and loads again; a host's clear zeroes it.
 all of the ROM is. The order of its sector writes is in its header, and
 the tests pin it (The tests, below).
 
-- **Entries.** The entries 9 to 15, 20, 42, and 43 of the dispatch
+- **Entries.** The entries 9 to 15, 20, and 42 to 45 of the dispatch
   table jump to `fs_mount` to `fs_delete`, `fs_readname`, `fs_seek`,
-  and `fs_size`. BASIC's `DIR`, `LOAD`, `SAVE`, and `DELETE`, and its
-  data files, are BASIC's, on these entries, as a program's files
-  are. The monitor's TAB, in `con_getline` and `fs_complete`, entry
+  `fs_size`, `fs_chdir`, and `fs_cwd`. BASIC's `DIR`, `LOAD`, `SAVE`,
+  `DELETE`, and `CD`, and its data files, are BASIC's, on these
+  entries, as a program's files are. The monitor's TAB, in `con_getline` and `fs_complete`, entry
   40, calls `fat_complete` by its label. Each sets R6 to its body
   and goes to `fat_call`, which saves R7-R12 and SP, so the body uses
-  every register.
+  every register; but `fs_cwd`, which copies the text and reads no
+  card.
 - **Errors.** A routine that meets an error jumps to `fat_fail` with
   the negative error in R1, which takes SP back to that of `fat_call`
   and returns R1 from the entry. So no routine checks the result of
@@ -255,19 +256,38 @@ the tests pin it (The tests, below).
   R1-R4, when a mount stood and no file was open at the start, so the
   retry mounts again; with a file open, its handle is gone, and the
   error goes to the caller.
+- **The current folder** (issue #217) is text in `CWD`, 256 words,
+  its path inside `NICE`, a character a word, with no `/` at its start
+  or its end, and empty for `NICE` itself. `path` walks its parts, each
+  a directory, before those of a name with no leading `/`, with R5
+  negative, so that a part that is not there, or is a file, is error
+  -33 (`path_no`), and not the -21 or -22 of the name's own parts.
+  `fs_chdir`, `chdir_b`, checks the new text's length, walks the path
+  with `path` in mode 2, and only then writes the text: the path
+  after the current text and a `/`, or in its place for a leading
+  `/`. `..` alone, `chdir_up`, cuts the text at its last `/`, and
+  reads no card. The entry `fs_mount` is `mount_b`, which clears the
+  text when the system has the slot, and goes on into `mount`; the
+  mounts of `mounted`, the ROM's own, come to `mount`, and keep it.
+  It is text, and not the folder's cluster, as a cluster dies with
+  the mount ([doc/SDCARD.md](../doc/SDCARD.md), "The file system").
 - **The RAM.** The state is in the variables from `FAT_RAM`,
-  `0xFFFFF980`, up to below the I/O page
+  `0xFFFFF880`, up to below the I/O page
   ([The monitor's RAM](#the-monitors-ram)): the mounted
   volume, the sector of the FAT in `FATBUF`, a sector `SEC`, the names
-  `LNAME` and `WANT`, a character a word, and the folder `DIRF` and the
-  two files, each with its sector. Only the cold start clears it, with
-  `fat_reset`, so a program's return keeps the mount and the open
-  files.
+  `LNAME` and `WANT`, a character a word, the current folder's text,
+  `CWD`, and the folder `DIRF` and the two files, each with its
+  sector. Only the cold start clears it, with `fat_reset`, so a
+  program's return keeps the mount, the open files, and the current
+  folder.
 - **The stack.** The entries run on the caller's stack. The deepest
   of the file entries, `fs_open` of a name down a path, takes 28 words
   of it with the return address, as measured in `niceemu`, the 6 that
   `fat_call` keeps for a retry among them. TAB, `fs_complete`, takes
-  36 for a name down a path.
+  36 for a name down a path, and `fs_chdir` 29. A current folder adds
+  nothing to them, as `path` keeps the name and its mode in `V_PNAME`
+  and `V_PMODE`, and not on the stack, while it walks the folder's
+  text.
 
 ## The monitor's RAM
 
@@ -383,8 +403,9 @@ first word and the last. A word that shares the words of another, as
 | `0xFFFFF70B` | `BL_BO` | `monitor_basic` | The chosen file's ordinal |
 | `0xFFFFF70C` | `BL_BSLOT` | `monitor_basic` | The chosen file's slot |
 | `0xFFFFF70D` | `BL_BUSY` | `monitor_basic` | Not 0 while the staging area or the ROM has part of a load |
-| `0xFFFFF70E`–`F97F` | — | | |
-| `0xFFFFF980`–`FEFF` | `FAT_RAM` | `monitor` | Over `V_MOUNTED` to `V_T`: FAT32's state, which `fat_reset` clears at the cold start |
+| `0xFFFFF70E`–`F87F` | — | | |
+| `0xFFFFF880`–`FEFF` | `FAT_RAM` | `monitor` | Over `CWD` to `V_T`: FAT32's state, which `fat_reset` clears at the cold start |
+| `0xFFFFF880`–`F97F` | `CWD` | `monitor` | The current folder's path inside `FOLDER`, a character a word, up to a 0 word, with no `/` at its start or its end, and empty for `FOLDER` itself (#217) |
 | `0xFFFFF980` | `V_MOUNTED` | `monitor` | Not 0 while a card is mounted, in the slot `V_SLOT` |
 | `0xFFFFF981` | `V_EVER` | `monitor` | Not 0 once a mount was tried since the cold start |
 | `0xFFFFF982` | `V_SLOT` | `monitor` | The slot of the mount |
@@ -411,7 +432,9 @@ first word and the last. A word that shares the words of another, as
 | `0xFFFFF999` | `V_LOWER` | `monitor` | The lower-case flags of its byte 12 |
 | `0xFFFFF99A` | `V_NL` | `monitor` | The long-name entries of a new one |
 | `0xFFFFF99B` | `V_FOLD` | `monitor` | The first cluster of the folder of a name's last part, which `path` walks to from `V_DIR` |
-| `0xFFFFF99C`–`F9AF` | — | | |
+| `0xFFFFF99C` | `V_PNAME` | `monitor` | `path`'s name and its mode, while it walks the current folder's text, |
+| `0xFFFFF99D` | `V_PMODE` | `monitor` | kept here, and not on the stack, which the entries take no more of for it |
+| `0xFFFFF99E`–`F9AF` | — | | |
 | `0xFFFFF9B0`–`FA2F` | `FATBUF` | `monitor` | A sector of the FAT, 128 words |
 | `0xFFFFFA30`–`FB2F` | `SEC` | `monitor` | A sector for FSInfo, an entry, or zeros, and TAB's and `LOAD`'s line, 256 words |
 | `0xFFFFFB30`–`FC2F` | `LNAME` | `monitor` | The name of the entry found last, a character a word, up to a 0 |
@@ -437,10 +460,10 @@ assembled apart (#152): the monitor's from 0, and BASIC's from
 <!-- romsize layout -->
 | Part | Address | Words |
 |---|---|---:|
-| The monitor | `0x0000`–`0x2082` | 8323 |
-| Free | `0x2083`–`0x27FF` | 1917 |
-| BASIC | `0x2800`–`0x755E` | 19807 |
-| Free | `0x755F`–`0x7FFF` | 2721 |
+| The monitor | `0x0000`–`0x20F6` | 8439 |
+| Free | `0x20F7`–`0x27FF` | 1801 |
+| BASIC | `0x2800`–`0x7595` | 19862 |
+| Free | `0x7596`–`0x7FFF` | 2666 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order
@@ -453,9 +476,9 @@ ROM is built:
 <!-- romsize monitor -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 899 | 0 |
+| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 903 | 0 |
 | `monitor_sd.nasm` | The sector routines | 61 | 0 |
-| `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2372 | 0 |
+| `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2484 | 0 |
 | `monitor_eth.nasm` | The network, and its entries | 1842 | 10 |
 | `monitor_tcp.nasm` | TCP | 1902 | 0 |
 | `monitor_clock.nasm` | The clock: `clock_set`, the dates of files, and the real-time clock | 262 | 0 |
@@ -465,7 +488,7 @@ ROM is built:
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `build/folder.nasm` | The folder's name | 3 | 3 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 8323 | 69 |
+| In all | | 8439 | 69 |
 <!-- /romsize monitor -->
 
 
@@ -724,7 +747,7 @@ The suites of `test/fat_runs.py`, step 7:
 |---|---|
 | `fatstate` | What `SYS 0` and a program's return keep: a handle across the cold start, both handles left open, so that `LOAD`, `SAVE`, and `DIR` give error 23 while TAB works, the mount of slot 1 forgotten, and `DIR 0`, which mounts again and closes a program's handle. |
 | `fatload` | `LOAD`'s lines (`lines.img`): CR LF, blank lines only, a chain cut after its second cluster, whose summary comes before the error, and lines of every kind, with bytes that are not printable ASCII and blanks and text after 76 characters, and the words of `V_LSTATS`. |
-| `fattab` | TAB: after a quote, in either case, an alias, words after blanks and strings, a list of 23 names; with slot 1 mounted (`tab1.img`), a directory, with a `/`, names that end at the line's end or past it, and a list of 36 names, more than the screen's 32 rows; and after `SAVE` and `DELETE` (issue #145). |
+| `fattab` | TAB: after a quote, in either case, an alias, words after blanks and strings, a list of 23 names; with slot 1 mounted (`tab1.img`), a directory, with a `/`, names that end at the line's end or past it, and a list of 36 names, more than the screen's 32 rows; and after `SAVE` and `DELETE` (issue #145). And in the current folder, after `CD`: a file and a folder of it, a name of `NICE` after a `/`, and nothing on a card without the folder (`path.img` and `cwd.img`, issue #217). |
 | `fatdrop` | The mount dropped under open files when `SD_SELECT` changes, and `fs_mount` under a file open to write. |
 | `fatchain` | Damaged chains (`chains.img`): a chain cut, a size past the chain, cluster 0, the last cluster, one past it, a bad mark, a loop; their reads, deletes, and a `SAVE` over one. |
 | `fatlfn` | Long names of 13 and 26 characters; damaged entries (`lfnx.img`): 0x05, orphans, a label, a broken set, a name of 256 characters; and deletes of long names across a sector and a cluster. |
@@ -736,6 +759,8 @@ The suites of `test/fat_runs.py`, step 7:
 | `fatapi` | The entries' small cases: names and modes, reads of 0 bytes, a file open twice, words above 0xFF written, a directory handle's sector, a directory in mode 1, the order of the errors, and `fs_delete` of a file open to write. |
 | `fatpath` | Paths to the folders inside `NICE` (`path.img`, issue #168): `fs_open`, `fs_delete`, and mode 2 two levels deep, in either case, with long names and their 8.3 names, and the errors -20, -21, and -22 of each kind of bad path; BASIC's `DIR`, `LOAD`, `SAVE`, `BSAVE`, `RUN`, and `DELETE` through paths, `SAVE` into `V2.0`, which gets `.BAS`, and names with an empty last part, such as `SAVE "GAMES/"`, which get no extension and are error 20; and TAB down a path, with none after `//`, which is no path. |
 | `fatseek` | `fs_seek` and `fs_size` (`seek.img`, issue #184), in files whose bytes tell their positions: seeks on, back, to 0, to the last byte, to the size, past it, and to `0xFFFFFFFF`, across a sector and a cluster, in a file of 293 clusters in a row and in one with the same clusters linked in another order, which crosses the FAT's sectors, at `F_CPOS` and the byte before it; a file of whole clusters, an empty file, and a chain that breaks before the size, which is error -26 at the read; error -24 for a folder, a file opened to write, and no handle; two files at once; and -28 when the mount was dropped. |
+| `fatappend` | Mode 3 of `fs_open`, to append, and `fs_size` of a file opened to write (`lfn.img` and `seek.img`, issue #186): appends to a new file, inside a sector, at a sector's end inside a cluster, at a cluster's end, and of nothing, `fs_size` while it is written, and the errors; and appends to a file of 293 clusters, to whole clusters, to an empty file, to a broken chain, and to a chain in another order. |
+| `fatcwd` | The current folder (`path.img`, with `cwd.img`, whose `GAMES` is a file, in slot 1, issue #217): `fs_chdir` down one level and two, with and without a leading `/`, with a `/` at its end, by a long name and by its 8.3 name, `..` up, and -20 in `NICE`; `fs_cwd`'s text and length after each; files opened, written, appended, and deleted by plain names, and those of `NICE` by `/NAME`; the empty name of mode 2; the errors -20, -21, and -22, and a text that would pass 255 characters, which keep the folder; `fs_mount`, which sets `NICE`, also of a slot with no card, and of a slot that is not there, which keeps the folder; a mount that the ROM does on its own, which keeps it; and a card without the folder, -33, with `/NAME` and `fs_chdir` of `/` working. |
 
 `make test FAT_SUITES=fatapi` runs one suite; `FAT_SUITES=` none.
 
@@ -801,7 +826,7 @@ run with `SOURCE_DATE_EPOCH` and `TZ=UTC`, so that every date is
 The suites of `test/fat_runs.py` have more images, which
 `test/fat_image.py` makes from those with `test/fat_tool.py`, by
 changing bytes: `lines.img`, `tab1.img`, `chains.img`, `lfnx.img`,
-`rows.img`, `bigdir.img`, `path.img`, the 31 `m_*.img` of `fatmount`, the `i_*.img`
+`rows.img`, `bigdir.img`, `path.img`, `cwd.img`, the 31 `m_*.img` of `fatmount`, the `i_*.img`
 of `fatinfo`, and `spc8.img`, `spc64.img`, and `fat1.img`, which
 `mkfs.fat` makes with those geometries. The comments in
 `test/fat_image.py` say what each holds.
@@ -880,3 +905,11 @@ step needs a card prepared on a PC with a folder `NICE` that holds
 9. **A card from a camera or a phone**, with names outside ASCII: `DIR`
    shows `?` for each such character, and `DELETE` with the name as
    `DIR` shows it, with the `?`, deletes such a file.
+10. **The current folder across a swap** (issue #217), which the
+    tests model with a poke of `V_SLOT`. On a card with `NICE/GAMES`,
+    `CD "GAMES"`, and `DIR` lists the folder. Push in a card without
+    it: `DIR` gives `File error 33, the current folder is not on the
+    card`, `DIR "/"` lists `NICE`, and after `CD "/"`, `DIR` does too.
+    With the first card in again, and `CD "GAMES"`, `make sdcard
+    CMD="put FILE GAMES/"` writes a file over the link, and `LOAD` of
+    its plain name finds it.

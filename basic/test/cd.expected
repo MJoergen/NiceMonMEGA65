@@ -1,0 +1,361 @@
+NiceMon V9.9, BASIC V9.9
+HELP lists the statements
+READY.
+CD
+NICE
+READY.
+CD "GAMES"
+READY.
+CD
+NICE/GAMES
+READY.
+DIR
+Directory of NICE/GAMES in slot 0
+OLD                            <DIR>
+CHESS.BIN                         18
+Files: 1, directories: 1
+READY.
+DIR "OLD"
+Directory of NICE/GAMES/OLD in slot 0
+PONG.BIN                          18
+Files: 1, directories: 0
+READY.
+DIR "/"
+Directory of NICE in slot 0
+HELLO.BIN                      14418
+GAMES                          <DIR>
+My Games                       <DIR>
+V2.0                           <DIR>
+FILE.TXT                          13
+Files: 2, directories: 3
+READY.
+DIR "/V2.0"
+Directory of NICE/V2.0 in slot 0
+Files: 0, directories: 0
+READY.
+LOAD "CHESS.BIN"
+Words loaded: 1, 00009000 to 00009000
+READY.
+DUMP 0x9000, 1
+00009000 0000C0DE
+READY.
+LOAD "HELLO.BIN"
+File error 21, no such file
+READY.
+10 PRINT "IN GAMES"
+SAVE "P"
+READY.
+NEW
+READY.
+LOAD "P"
+READY.
+LIST
+10 PRINT "IN GAMES"
+READY.
+RUN "P"
+IN GAMES
+READY.
+BSAVE "W", 0x9000, 1
+Words saved: 1, 00009000 to 00009000
+READY.
+DIR
+Directory of NICE/GAMES in slot 0
+OLD                            <DIR>
+CHESS.BIN                         18
+P.BAS                             20
+W.BIN                             18
+Files: 3, directories: 1
+READY.
+CD "old"
+READY.
+CD
+NICE/GAMES/old
+READY.
+LOAD "PONG.BIN"
+Words loaded: 1, 00009001 to 00009001
+READY.
+DUMP 0x9001, 1
+00009001 0000BEEF
+READY.
+SAVE "/TOP"
+READY.
+DELETE "/TOP.BAS"
+Deleted /TOP.BAS
+READY.
+DELETE "../W.BIN"
+File error 20, not a valid name
+READY.
+CD ".."
+READY.
+CD
+NICE/GAMES
+READY.
+DELETE "W.BIN"
+Deleted W.BIN
+READY.
+CD ".."
+READY.
+CD ".."
+File error 20, not a valid name
+READY.
+CD
+NICE
+READY.
+CD "games/old/": CD
+NICE/games/old
+READY.
+CD "/My Games": CD: DIR
+NICE/My Games
+Directory of NICE/My Games in slot 0
+a long name.txt                   26
+Files: 1, directories: 0
+READY.
+CD "/": CD
+NICE
+READY.
+CD ""
+READY.
+CD 5
+Syntax error
+CD ["PATH"]         show the current folder, or set it: "GAMES", "..", or "/"
+READY.
+CD "GAMES" "OLD"
+Syntax error
+CD ["PATH"]         show the current folder, or set it: "GAMES", "..", or "/"
+READY.
+A$ = "GAMES": CD A$ + "/OLD": CD
+NICE/GAMES/OLD
+READY.
+CD = 5
+Syntax error
+CD ["PATH"]         show the current folder, or set it: "GAMES", "..", or "/"
+READY.
+CDX = 5: PRINT CDX
+5
+READY.
+CD "/"
+READY.
+NEW
+READY.
+10 CD "GAMES": DOPEN#1, "D.TXT", W: PRINT#1, "DATA": DCLOSE#1
+20 DOPEN#1, "D.TXT": LINE INPUT#1, A$: DCLOSE#1: PRINT A$
+30 APPEND#1, "OLD/A.TXT": PRINT#1, "MORE": DCLOSE#1
+40 A$ = DIR$("")
+50 IF A$ <> "" THEN PRINT A$: A$ = DIR$: GOTO 50
+60 CD "OLD": CD
+70 A$ = DIR$("", "*.TXT"): PRINT A$
+80 END
+RUN
+DATA
+OLD/
+CHESS.BIN
+P.BAS
+D.TXT
+NICE/GAMES/OLD
+A.TXT
+READY.
+CD
+NICE/GAMES/OLD
+READY.
+NEW
+READY.
+CLR
+READY.
+CD
+NICE/GAMES/OLD
+READY.
+10 PRINT "RAN"
+RUN
+RAN
+READY.
+CD
+NICE/GAMES/OLD
+READY.
+NEW
+READY.
+10 TRAP 100
+20 CD "/GAMES": CD "NOPE": CD
+30 CD "CHESS.BIN": CD
+40 CD "../OLD": CD
+50 CD "/": CD "..": CD
+60 CD "GAMES/OLD": LOAD "CHESS.BIN"
+70 POKE 0xFFFFF982, 1
+80 DIR
+90 LOAD "PONG.BIN"
+95 CD "X": CD
+96 DIR "/"
+97 CD "/": DIR
+98 END
+100 PRINT ER, EL, DS, ERR$(ER): PRINT DS$: RESUME NEXT
+RUN
+4       20      21      File not found
+File error 21, no such file
+NICE/GAMES
+112     30      22      File error
+File error 22, a directory, or a file used as one
+NICE/GAMES
+112     40      20      File error
+File error 20, not a valid name
+NICE/GAMES
+112     50      20      File error
+File error 20, not a valid name
+NICE
+4       60      21      File not found
+File error 21, no such file
+112     80      33      File error
+File error 33, the current folder is not on the card
+112     90      33      File error
+File error 33, the current folder is not on the card
+112     95      33      File error
+File error 33, the current folder is not on the card
+NICE/GAMES/OLD
+Directory of NICE in slot 1
+HELLO.BIN                      14418
+GAMES                             14
+Files: 2, directories: 0
+Directory of NICE in slot 1
+HELLO.BIN                      14418
+GAMES                             14
+Files: 2, directories: 0
+READY.
+NEW
+READY.
+DIR 0
+Directory of NICE in slot 0
+HELLO.BIN                      14418
+GAMES                          <DIR>
+My Games                       <DIR>
+V2.0                           <DIR>
+FILE.TXT                          13
+Files: 2, directories: 3
+READY.
+CD "GAMES/OLD"
+READY.
+POKE 0xFFFFF982, 1
+READY.
+DIR
+File error 33, the current folder is not on the card
+READY.
+SAVE "X"
+File error 33, the current folder is not on the card
+READY.
+CD
+NICE/GAMES/OLD
+READY.
+CD "/"
+READY.
+DIR 0
+Directory of NICE in slot 0
+HELLO.BIN                      14418
+GAMES                          <DIR>
+My Games                       <DIR>
+V2.0                           <DIR>
+FILE.TXT                          13
+Files: 2, directories: 3
+READY.
+CD "GAMES"
+READY.
+DIR 0
+Directory of NICE in slot 0
+HELLO.BIN                      14418
+GAMES                          <DIR>
+My Games                       <DIR>
+V2.0                           <DIR>
+FILE.TXT                          13
+Files: 2, directories: 3
+READY.
+CD
+NICE
+READY.
+CD "GAMES"
+READY.
+LOAD "CHESS.BIN", 0
+File error 21, no such file
+READY.
+CD
+NICE
+READY.
+CD "GAMES"
+READY.
+DIR 5
+File error 27, no such slot
+READY.
+CD
+NICE/GAMES
+READY.
+LOAD "HELLO.BIN", 0
+Words loaded: 801, 00008000 to 00008320
+READY.
+CD
+NICE
+READY.
+CD "GAMES"
+READY.
+SYS 0
+NiceMon V9.9, BASIC V9.9
+HELP lists the statements
+READY.
+CD
+NICE
+READY.
+DIR
+Directory of NICE in slot 0
+HELLO.BIN                      14418
+GAMES                          <DIR>
+My Games                       <DIR>
+V2.0                           <DIR>
+FILE.TXT                          13
+Files: 2, directories: 3
+READY.
+HALT
+Halted
+Screen:
+|NiceMon V9.9, BASIC V9.9
+|HELP lists the statements
+|READY.
+|CD
+|NICE
+|READY.
+|DIR
+|Directory of NICE in slot 0
+|HELLO.BIN                      14418
+|GAMES                          <DIR>
+|My Games                       <DIR>
+|V2.0                           <DIR>
+|FILE.TXT                          13
+|Files: 2, directories: 3
+|READY.
+|HALT
+|Halted
+U at the halt 000000
+exit 0
+fsck.fat -n:
+Free cluster summary uninitialized (should be 128980)
+IMAGE: 13 files, 42/129022 clusters
+Files in NICE: HELLO.BIN GAMES/ My Games/ V2.0/ FILE.TXT
+What the card holds that path.img did not:
+Sectors changed outside the volume: none
+FSInfo free count: 0001F7D7 -> FFFFFFFF
+FSInfo next free: 00000028 -> 0000002C
+FAT entries changed: 3
+  41-43: 00000000 -> 0FFFFFFF
+FAT 2: the same changes
+NICE C3 entry 8:
+  was zeros
+  now "\xe5OP     BAS" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 0 size 0
+NICE/GAMES C33 entry 4:
+  was zeros
+  now "P       BAS" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 41 size 20
+NICE/GAMES C33 entry 5:
+  was zeros
+  now "D       TXT" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 42 size 5
+NICE/GAMES/OLD C34 entry 3:
+  was zeros
+  now "A       TXT" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 43 size 5
+NICE/GAMES/P.BAS: 20 bytes, "10 PRINT "IN GAMES"\x0a"
+NICE/GAMES/P.BAS: its sector 0 past the size: 492 bytes, zeros
+NICE/GAMES/D.TXT: 5 bytes, "DATA\x0a"
+NICE/GAMES/D.TXT: its sector 0 past the size: 507 bytes, zeros
+NICE/GAMES/OLD/A.TXT: 5 bytes, "MORE\x0a"
+NICE/GAMES/OLD/A.TXT: its sector 0 past the size: 507 bytes, zeros
+Slot 1's card as it was

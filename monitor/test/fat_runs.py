@@ -101,6 +101,13 @@ SUITES = {
         Run("TAB after SAVE and DELETE", "super.img",
             keys='load z\t\003bsave "zebra", 0x8000, 1\rload z\t\003bsave "Hz", 0x8000, 1\r'
                  'load h\t\003delete "zebra.bin"\rload z\t\003halt\r', order=True),
+        Run("TAB in the current folder (issue #217): a file and a folder of it, a "
+            "name of NICE after a /, the folder below after another CD, and "
+            "nothing on a card without the folder, which the ROM mounts on its "
+            "own once V_SLOT is poked, but a name after a /", "path.img", "cwd.img",
+            keys='cd "games"\rload c\t\003dir "o\t\003load "/h\t\003load h\t\003'
+                 'cd "old"\rload p\t\003cd "/"\rload g\t\003cd "games"\r'
+                 'poke 0xFFFFF982, 1\rload c\t\003load "/h\t\003halt\r'),
     ],
     # P6: a mount dropped under open files
     "fatdrop": [
@@ -234,6 +241,16 @@ SUITES = {
             keys='load "ga\t\t\003load "games/o\t\003load "games/old/\t\003'
                  'load my\t\t\003load "my games/a\t\003load "nope/x\t\003'
                  'load "/gam\t\003dir "g\t\003load "//g\t\003halt\r'),
+    ],
+    # The current folder (issue #217)
+    "fatcwd": [
+        Run("fs_chdir and fs_cwd: down and up, plain names in the folder, a "
+            "leading / for NICE, the errors, which keep the folder, writes and "
+            "deletes, the mounts, and a card without the folder", "path.img", "cwd.img",
+            keys="sys 0x8000\rsys 0x8400\rsys 0x8800\rsys 0x8C00\rsys 0x9000\rhalt\r",
+            ops="fatcwd.ops", fsck=True),
+        Run("fs_mount of a slot with no card, which sets NICE all the same",
+            "path.img", keys="sys 0x9400\rhalt\r", ops="fatcwd.ops"),
     ],
 }
 

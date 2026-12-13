@@ -77,10 +77,11 @@ There are three ways to use the system:
    BASIC's `READY.`. Type the program of the picture above, each line
    followed by RETURN, and then `RUN`. `HELP` lists the statements.
 4. For more programs, download `examples-TAG.zip` from the same
-   release, and copy its files into the folder `NICE` of an SD
-   card (see [The SD cards](#the-sd-cards)). Put the card in the board,
-   and type `RUN "CHESS"` and RETURN. [The examples](#the-examples)
-   says what each one does.
+   release. On an SD card, make the folder `NICE`, and inside it a
+   folder `EXAMPLES`, and copy the zip's files into that (see
+   [The SD cards](#the-sd-cards)). Put the card in the board, and type
+   `CD "EXAMPLES"` and RETURN, and then `RUN "CHESS"` and RETURN.
+   [The examples](#the-examples) says what each one does.
 
 ## On its own
 
@@ -98,6 +99,7 @@ the order of the numbers. Any other line runs at once, such as
 | `SAVE "NAME"`, `LOAD "NAME"` | Saves the program to the SD card as the text `NAME.BAS`, and loads it |
 | `RUN "NAME"` | Loads a program from the SD card and runs it |
 | `DIR` | Lists the files on the SD card |
+| `CD "NAME"`, `CD ".."` | Goes into a folder of the SD card, and back out of it |
 | `DELETE "NAME"` | Deletes a file on the SD card |
 | CTRL-C | Stops a program, and `CONT` goes on |
 
@@ -142,12 +144,14 @@ are in [examples_basic/](examples_basic/README.md):
 | `weather.bas` | A weather display, which fetches the weather of a place from the Internet with `HTTP$` |
 | `sieve.bas` | Counts primes in BASIC, then again with a routine of machine code that it calls with `USR`, and compares the times |
 
-Copy a program into the folder `NICE` of the card, and `RUN "CHESS"`
-runs it; BASIC adds the `.BAS`. `LOAD "CHESS"` loads it, to list it and
-change it first. `weather.bas` needs the Ethernet port on a network with
-a DHCP server. `sieve.bas` and `mandelc.bas` load their routines of
-machine code, `sieve.bin` and `mandelc.bin`, so copy those to the card
-beside them.
+Copy the zip's files into a folder of the card, such as `EXAMPLES`
+inside `NICE`. `CD "EXAMPLES"` goes into it, and `RUN "CHESS"` runs a
+program there; BASIC adds the `.BAS`. `LOAD "CHESS"` loads it, to list
+it and change it first. `weather.bas` needs the Ethernet port on a
+network with a DHCP server. `sieve.bas` and `mandelc.bas` load their
+routines of machine code, `sieve.bin` and `mandelc.bin`, by their
+names alone, so they need those files beside them, and the `CD` into
+their folder first. With the files in `NICE` itself, no `CD` is needed.
 
 The `.bin` files are programs in C, from
 [examples_c/](examples_c/README.md), and in NICE assembly, from
@@ -213,8 +217,14 @@ manager, while the processor is held in reset
 ([tools/README.md](tools/README.md#nicemonpy-nbd)).
 
 Files may be in folders inside `NICE` too: `RUN "GAMES/CHESS"` runs
-one, and `DIR "GAMES"` lists the folder. BASIC makes no folder. A PC
-makes one, or `make sdcard ETH=192.168.1.65 CMD="mkdir GAMES"`.
+one, and `DIR "GAMES"` lists the folder. `CD "GAMES"` goes into the
+folder, which is then the current folder: `DIR`, `LOAD`, `SAVE`, and
+the others work there, so `RUN "CHESS"` runs the same program, and a
+program finds the files beside it by their names alone. `CD ".."` goes
+back out, `CD "/"` back to `NICE`, and `CD` alone shows where you are.
+A name that starts with a `/`, such as `"/GAMES/CHESS"`, starts in
+`NICE`, wherever you are. BASIC makes no folder. A PC makes one, or
+`make sdcard ETH=192.168.1.65 CMD="mkdir GAMES"`.
 
 A BASIC program reads and writes files of its own with `DOPEN#`,
 `PRINT#`, `INPUT#`, and the others

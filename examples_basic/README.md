@@ -74,6 +74,14 @@ with a card reader, or over the link while the board runs:
 Then type `RUN "CHESS"` at BASIC's `READY.`, or `LOAD "CHESS"`, to
 list and change it before `RUN`. BASIC adds the `.BAS`.
 
+The examples may be in a folder of their own inside `NICE`, such as
+`EXAMPLES`, which a PC makes, or `nicemon.py sd mkdir EXAMPLES`. Then
+`CD "EXAMPLES"` goes into it first, and the names stay as they are:
+`RUN "CHESS"`. `sieve.bas` and `mandelc.bas` load their routines of
+machine code by their names alone, `LOAD "SIEVE.BIN"`, which is a file
+of the current folder, so they run in any folder that has both of
+their files, after the `CD` into it.
+
 **From the PC, over the debug link.** `--bas` types the program into
 BASIC and runs it, with no card
 ([tools/README.md](../tools/README.md#running-a-basic-program)):

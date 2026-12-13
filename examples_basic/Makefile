@@ -7,9 +7,10 @@
 # USR. niceasm assembles the routine from sieve.nasm, beside it, for
 # 0xB000, the program's HIMEM. The test runs sieve.bas in
 # niceemu with the monitor of the tests, ../build/rom_test.bin, and a
-# card in slot 0 with both in its folder NICE, with --step-time, so that
-# TI counts a microsecond a step, and compares the output with
-# test/sieve.expected.
+# card in slot 0 with both in the folder EXAMPLES of its folder NICE,
+# after CD "EXAMPLES", so that the program's LOAD "SIEVE.BIN" finds the
+# routine beside it (issue #217), with --step-time, so that TI counts a
+# microsecond a step, and compares the output with test/sieve.expected.
 #
 # weather.bas is the weather display in BASIC, which fetches with
 # BASIC's HTTP$. tools/weathertest.py runs it in niceemu against its
@@ -122,7 +123,7 @@ $(MANDELC): mandelc.c mandelc_entry.nasm $(NICEWASM) $(NICEASM) | $(BUILD)
 	$(PYTHON) $(NICE_CPU)/assembler/niceasm.py -o $@ $(BUILD)/mandelc.nasm
 
 test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST)
-	printf 'RUN "SIEVE"\rHALT\r' > test/build/sieve.in
+	printf 'CD "EXAMPLES"\rRUN "SIEVE"\rHALT\r' > test/build/sieve.in
 	$(EMU) -s -n 100000000 --step-time --sd0 test/build/sieve.img -i test/build/sieve.in \
 	  $(ROM_TEST) | sed -e '/^Halted/,$$d' > test/build/sieve.out
 	@if cmp -s test/sieve.expected test/build/sieve.out; then echo "PASS sieve"; \
@@ -184,7 +185,7 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST)
 	  $(ROM_TEST) | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' > test/build/mandelbrot.out
 	@if cmp -s test/mandelbrot.expected test/build/mandelbrot.out; then echo "PASS mandelbrot"; \
 	else echo "FAIL mandelbrot"; diff test/mandelbrot.expected test/build/mandelbrot.out; exit 1; fi
-	printf 'RUN "MANDELC"\r \rHALT\r' > test/build/mandelc.in
+	printf 'CD "EXAMPLES"\rRUN "MANDELC"\r \rHALT\r' > test/build/mandelc.in
 	$(EMU) -s -n 100000000 --step-time --sd0 test/build/mandelc.img -i test/build/mandelc.in \
 	  $(ROM_TEST) | sed -e '/^Halted/,$$d' > test/build/mandelc.out
 	@if cmp -s test/mandelc.expected test/build/mandelc.out; then echo "PASS mandelc"; \
@@ -195,25 +196,26 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST)
 	@if cmp -s test/tennis.expected test/build/tennis.out; then echo "PASS tennis"; \
 	else echo "FAIL tennis"; diff test/tennis.expected test/build/tennis.out; exit 1; fi
 
-# The card of the test: FAT32 on the whole card, with both in NICE
-test/build/sieve.img: $(SIEVE) sieve.bas
+# The card of the test: FAT32 on the whole card, with both in the
+# folder EXAMPLES of NICE
+test/build/sieve.img: $(SIEVE) sieve.bas Makefile
 	mkdir -p test/build
 	rm -f $@
 	truncate -s 40M $@
 	mkfs.fat -F 32 -i 4E494345 $@ > /dev/null
-	mmd -i $@ ::NICE
-	mcopy -i $@ $(SIEVE) ::NICE/SIEVE.BIN
-	mcopy -i $@ sieve.bas ::NICE/SIEVE.BAS
+	mmd -i $@ ::NICE ::NICE/EXAMPLES
+	mcopy -i $@ $(SIEVE) ::NICE/EXAMPLES/SIEVE.BIN
+	mcopy -i $@ sieve.bas ::NICE/EXAMPLES/SIEVE.BAS
 
 # The card of mandelc.bas's test, as sieve.bas's
-test/build/mandelc.img: $(MANDELC) mandelc.bas
+test/build/mandelc.img: $(MANDELC) mandelc.bas Makefile
 	mkdir -p test/build
 	rm -f $@
 	truncate -s 40M $@
 	mkfs.fat -F 32 -i 4E494345 $@ > /dev/null
-	mmd -i $@ ::NICE
-	mcopy -i $@ $(MANDELC) ::NICE/MANDELC.BIN
-	mcopy -i $@ mandelc.bas ::NICE/MANDELC.BAS
+	mmd -i $@ ::NICE ::NICE/EXAMPLES
+	mcopy -i $@ $(MANDELC) ::NICE/EXAMPLES/MANDELC.BIN
+	mcopy -i $@ mandelc.bas ::NICE/EXAMPLES/MANDELC.BAS
 
 $(ROM_TEST): FORCE
 	$(MAKE) -C .. build/rom_test.bin

@@ -22,7 +22,9 @@
 ; 15 and 20, fs_mount, fs_open, fs_read, fs_readdir, fs_close, fs_write,
 ; fs_delete, and fs_readname, which are monitor_fat.nasm's routines
 ; (issues #58 and #59); the data files of basic_file.nasm have 42 and
-; 43, fs_seek and fs_size, too (issue #184). TIME, the
+; 43, fs_seek and fs_size, too (issue #184). CD sets the current folder
+; of the card, where a name with no leading / is looked up, and shows
+; it, on 44 and 45, fs_chdir and fs_cwd (issue #217). TIME, the
 ; clock of the time of day, is clock_cmd of basic_time.nasm, which
 ; basic.nasm calls itself (issue #109). DIS, DHCP, NTP, and LOAD and DIR
 ; from a TFTP server are in basic_dis.nasm and basic_net.nasm, and use
@@ -641,8 +643,9 @@ load_part
 ; and R4 the path, or 0. The folder NICE of the card in SLOT, mounted
 ; first with fs_mount, entry 9, or of the card mounted, or its folder
 ; PATH (issue #168), opened with fs_open, entry 10, in mode 2, and read
-; with fs_readname, entry 20: a row with its name, NICE/ and the path
-; without a leading /, and the slot, then a row for each file,
+; with fs_readname, entry 20: a row with its name, NICE, the current
+; folder's path unless PATH has a leading / (issue #217, put_cwd), and
+; the path, each after a /, and the slot, then a row for each file,
 ; its name, the long name or the 8.3 name, in DIR_NAME columns and its
 ; size in decimal in 12, and for each directory, its name and <DIR>,
 ; then the numbers of both. A name of DIR_NAME characters or more has a
@@ -673,10 +676,15 @@ st_dir
                 CALL    puts_b
                 POP     R7
                 TST     R7
-        ?Z      JMP     :++
+        ?Z      JMP     :+              ; no path: the current folder
                 CMP     @R7, 0x2F
-        ?Z      MOVE    R7++, R7        ; without a leading /
-                TST     @R7
+        ?Z      MOVE    R7++, R7        ; a leading /: from NICE
+        ?Z      JMP     :++
+:
+                CALL    put_cwd
+:
+                TST     R7
+        ?!Z     TST     @R7
         ?Z      JMP     :++
                 MOVE    R1, 0x2F
 :
@@ -741,6 +749,44 @@ dir_end
                 MOVE    R1, R10
                 CALL    _io_putdec
                 JMP     _io_crlf        ; which returns to the caller
+
+; CD ["PATH"] (issue #217): the current folder set to the folder PATH,
+; with fs_chdir, entry 44, whose error is raised with io_fail, or, with
+; no path, shown as DIR's header names it: the folder's name, NICE, the
+; end of S_DIROF, and put_cwd. It reads its own items, as its keyword is
+; after PRINT's.
+DIROF_NAME      .EQU    13              ; the characters of S_DIROF before the folder's name
+st_cd
+                CALL    at_end
+        ?Z      JMP     :+
+                ONE     R12
+                CALL    k_string        ; R1 the path, and a 0 after it
+        ?!Z     JMP     err_syntax
+                PUSH    R1
+                CALL    stmt_end
+                POP     R1
+                CALL    FS_CHDIR
+                TST     R1
+        ?N      JMP     io_fail
+                RET
+:
+                MOVE    @V_TP, R8
+                MOVE    R1, TEXT_B+4*S_DIROF+DIROF_NAME
+                CALL    _io_puts
+                CALL    put_cwd
+                JMP     _io_crlf        ; which returns to run_next
+
+; put_cwd: the current folder's path inside NICE, of fs_cwd, entry 45,
+; in V_NAME, after a /, or nothing in NICE itself. Uses R1-R6.
+put_cwd
+                MOVE    R1, V_NAME
+                CALL    FS_CWD
+                TST     R1
+        ?Z      RET
+                MOVE    R1, 0x2F
+                CALL    MON_PUTC
+                MOVE    R1, V_NAME
+                JMP     _io_puts        ; which returns to the caller
 
 ; fs_close_fail: the handle R8 closed, and the error R1 raised with
 ; io_fail (basic_trap.nasm)
@@ -1242,9 +1288,9 @@ S_DELETED
 FS_ERRORS
                 .DAT    E_FS16, E_FS17, E_FS18, E_FS19, E_FS20, E_FS21, E_FS22
                 .DAT    E_FS23, E_FS24, E_FS25, E_FS26, E_FS27, E_FS28, E_FS29
-                .DAT    E_FS30, E_FS31, E_FS32
+                .DAT    E_FS30, E_FS31, E_FS32, E_FS33
 FS_ERR0         .EQU    16
-FS_ERRS         .EQU    17
+FS_ERRS         .EQU    18
 E_FS16          .ASCII_B 'no FAT32 file system'
                 .DAT    0
 E_FS17          .ASCII_B 'FAT12, which is not supported'
@@ -1269,6 +1315,7 @@ E_FS30          .ASCII_B 'the card or the folder is full'
 E_FS31          .ASCII_B 'the file is open'
                 .DAT    0
 E_FS32          .ASCII_B 'the file is read-only'
+E_FS33          .ASCII_B 'the current folder is not on the card'
 S_SDERR         .ASCII_B 'SD error '
 S_INSLOT
                 .ASCII_B ' in slot '

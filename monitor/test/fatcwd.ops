@@ -1,0 +1,173 @@
+; The program of the suite fatcwd of test/fat_runs.py: the current
+; folder, fs_chdir and fs_cwd (issue #217), on path.img, which has GAMES,
+; GAMES/OLD, My Games, V2.0, and FILE.TXT, with cwd.img in slot 1, whose
+; GAMES is a file, and which has no My Games. The format is
+; test/fat_tool.py's, OPS.
+
+seg                             ; 0x8000: down and up
+cwd                             ; 0, "": NICE after the cold start
+chdir "GAMES"                   ; 0
+cwd                             ; 5, "GAMES"
+open 0, "CHESS.BIN", 0          ; 0: a plain name is one of the folder
+read 0, 20                      ; 18, its line
+close 0
+open 0, "HELLO.BIN", 0          ; -21: NICE's is not here,
+open 0, "/HELLO.BIN", 0         ; 0: and a leading / is NICE
+close 0
+open 0, "", 2                   ; 0: the empty name is the current folder
+readname 0                      ; OLD
+readname 0                      ; CHESS.BIN
+readname 0                      ; 0
+close 0
+open 0, "/", 2                  ; 0: NICE
+readname 0                      ; HELLO.BIN
+close 0
+chdir "old/"                    ; 0: on from the folder, in either case, with a / at its end
+cwd                             ; 9, "GAMES/old", as typed
+open 0, "pong.bin", 0           ; 0
+close 0
+open 0, "", 2                   ; 0
+readname 0                      ; PONG.BIN
+readname 0                      ; 0
+close 0
+chdir ".."                      ; 0: the folder above
+cwd                             ; 5, "GAMES"
+open 0, "OLD/PONG.BIN", 0       ; 0: a path goes on from the folder
+close 0
+chdir ".."                      ; 0
+cwd                             ; 0, ""
+chdir ".."                      ; -20: never above NICE
+cwd                             ; 0, ""
+chdir "/GAMES/OLD"              ; 0: two levels, with a leading /
+cwd                             ; 9, "GAMES/OLD"
+chdir "/My Games"               ; 0: a long name, from NICE
+cwd                             ; 8, "My Games"
+open 0, "A LONG NAME.TXT", 0    ; 0
+close 0
+chdir "/mygame~1/"              ; 0: its 8.3 name in lower case
+cwd                             ; 8, "mygame~1"
+open 0, "alongn~1.txt", 0       ; 0
+close 0
+chdir "/"                       ; 0: NICE
+cwd                             ; 0, ""
+chdir "games/old"               ; 0: two levels from NICE
+cwd                             ; 9, "games/old"
+chdir ""                        ; 0: the empty path is the current folder
+cwd                             ; 9, "games/old"
+chdir "/V2.0"                   ; 0: a folder with a dot
+cwd                             ; 4, "V2.0"
+chdir "/"                       ; 0
+
+seg                             ; 0x8400: the errors, which keep the folder
+chdir "GAMES"                   ; 0
+chdir "NOPE"                    ; -21: a folder that is not there
+chdir "OLD/NOPE"                ; -21
+chdir "/NOPE"                   ; -21
+chdir "CHESS.BIN"               ; -22: a file
+chdir "/FILE.TXT"               ; -22
+chdir "CHESS.BIN/"              ; -22
+chdir "../OLD"                  ; -20: .. is the folder above alone,
+chdir "OLD/.."                  ; -20: and no part of a path
+chdir "../"                     ; -20
+chdir "."                       ; -20
+chdir "OLD//"                   ; -20: an empty part
+chdir "//"                      ; -20
+chdir "x" * 250                 ; -20: GAMES, a /, and 250 characters are 256,
+chdir "x" * 249                 ; -21: and 255 are a path, of a folder that is not there
+chdir "/" + "x" * 255           ; -20: a path of 256 characters
+chdir "/" + "x" * 254           ; -21
+cwd                             ; 5, "GAMES": as it was
+open 0, "CHESS.BIN", 0          ; 0
+close 0
+chdir "/"                       ; 0
+
+seg                             ; 0x8800: writes and deletes by plain names
+chdir "GAMES/OLD"               ; 0
+open 0, "NEW.TXT", 1            ; 0: a new file of the folder
+writew 0, 0x4E, 0x45, 0x57, 0x0A  ; 4
+close 0
+open 0, "/GAMES/OLD/new.txt", 0 ; 0: which is there
+read 0, 10                      ; 4, "NEW\n"
+close 0
+open 0, "/TOP.TXT", 1           ; 0: one of NICE, by a leading /
+writew 0, 0x54                  ; 1
+close 0
+chdir ".."                      ; 0: GAMES
+open 0, "OLD/NEW.TXT", 3        ; 0: appended through a path from the folder
+writew 0, 0x32                  ; 1
+close 0
+open 0, "a much longer name of a file.txt", 1  ; 0: long-name entries
+write 0, 0, 40                  ; 40
+close 0
+delete "OLD/PONG.BIN"           ; 0
+delete "chess.bin"              ; 0
+delete "HELLO.BIN"              ; -21: NICE's is not here,
+open 0, "/HELLO.BIN", 0         ; 0: and stays
+close 0
+delete "/TOP.TXT"               ; 0
+open 0, "", 2                   ; 0
+readname 0                      ; OLD
+readname 0                      ; the long name
+readname 0                      ; 0
+close 0
+open 0, "OLD", 2                ; 0
+readname 0                      ; NEW.TXT
+readname 0                      ; 0
+close 0
+chdir "/"                       ; 0
+
+seg                             ; 0x8C00: the mounts
+chdir "GAMES/OLD"               ; 0
+select 1                        ; the mounted slot is not selected, which drops the mount:
+open 0, "NEW.TXT", 0            ; 0: the ROM mounts slot 0 again on its own, and keeps the folder
+close 0
+cwd                             ; 9, "GAMES/OLD"
+mount 2                         ; -27: no such slot, which changes nothing
+cwd                             ; 9, "GAMES/OLD"
+open 0, "NEW.TXT", 0            ; 0
+close 0
+mount 0                         ; 0: fs_mount sets NICE
+cwd                             ; 0, ""
+open 0, "HELLO.BIN", 0          ; 0
+close 0
+chdir "GAMES"                   ; 0
+mount 1                         ; 0: and so for the other card
+cwd                             ; 0, ""
+open 0, "GAMES", 0              ; 0: its GAMES, a file
+close 0
+mount 0                         ; 0
+
+seg                             ; 0x9000: a card without the folder
+chdir "/GAMES/OLD"              ; 0
+poke 0xFFFFF982, 1              ; V_SLOT: as if the card were another, the ROM drops its mount, and mounts slot 1 on its own, where GAMES is a file
+open 0, "PONG.BIN", 0           ; -33: the current folder is not on the card
+open 0, "", 2                   ; -33
+open 0, "NEW.TXT", 1            ; -33
+delete "PONG.BIN"               ; -33
+chdir "X"                       ; -33
+chdir ""                        ; -33
+cwd                             ; 9, "GAMES/OLD": as it was
+open 0, "/HELLO.BIN", 0         ; 0: a leading / gets around it
+close 0
+chdir ".."                      ; 0: the folder above, which reads no card
+cwd                             ; 5, "GAMES"
+open 0, "", 2                   ; -33: a file here
+chdir "/"                       ; 0: NICE
+cwd                             ; 0, ""
+open 0, "HELLO.BIN", 0          ; 0
+close 0
+poke 0xFFFFF982, 0              ; and slot 0's card again
+chdir "My Games"                ; 0
+poke 0xFFFFF982, 1              ; slot 1's, which has no such folder
+open 0, "a long name.txt", 0    ; -33
+chdir "/"                       ; 0
+open 0, "HELLO.BIN", 0          ; 0
+close 0
+
+seg                             ; 0x9400: fs_mount of a slot with no card
+chdir "GAMES"                   ; 0
+mount 1                         ; -1: no card, and the folder is NICE all the same
+cwd                             ; 0, ""
+mount 0                         ; 0
+open 0, "HELLO.BIN", 0          ; 0
+close 0

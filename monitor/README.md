@@ -12,7 +12,7 @@
 
 The ROM at `0x0000`–`0x7FFF`, which the core boots from, holds:
 
-- a hardware abstraction layer, the HAL, of forty-four routines that reach
+- a hardware abstraction layer, the HAL, of forty-six routines that reach
   the hardware or the state the monitor keeps, called through a dispatch
   table at the start of the ROM. It is not a library: what a program can
   do for itself stays in the program.
@@ -172,15 +172,15 @@ in the next program.
 |---|---|---|---|
 | 0 | `00` | `mon_reset` | Cold start: F1, F0, and U of the SR, the FPU, the sound, the font base, and the mode word cleared, the stack, the variables, the screen, the clock of the time of day from the MEGA65's real-time clock while it is not set, the banner, BASIC's main loop. The RAM from `0x8000` is left alone. |
 | 1 | `02` | `mon_exit` | R1 a status. Back to BASIC's main loop with a fresh stack, with F1, F0, and U of the SR, the FPU, the sound, the font base, and the mode word cleared, the cursor shown and blinking, the display offset off, and the status printed where the program left the cursor, on a new line if that is not column 0; for a program that has not kept the SP of its entry. A program with the runtime's start-up code returns or calls `exit` instead, which lands here too. |
-| 2 | `04` | `mon_version` | → R1 the version of the table, major in bits 31..16, minor in 15..0: `0x0001000A`, 1.10. |
+| 2 | `04` | `mon_version` | → R1 the version of the table, major in bits 31..16, minor in 15..0: `0x0001000B`, 1.11. |
 | 3 | `06` | `mon_putc` | R1 a character, to the outputs `mon_out` selects. On the screen it goes at the cursor, which moves on, to the next row after the last column; CR moves the cursor to column 0, LF to column 0 of the next row, BS one back, and TAB to the next multiple of 8; the other control codes and `0x7F` do nothing, and `0x80` to `0x9F` go on the screen as any character, the blocks and arrows of the character ROM at `0x80` to `0x99`, blank at `0x9A` to `0x9F`, and drawn from the font RAM when a program selected it; past the last row the rows move up by one, by copying, so the rows shown are always the 2560 words at `0xFFFF0000`, as in `niceemu`. It keeps the word of `scr_links`: a wrap past the last column links the next row to its row, and a LF does not. A character that goes to column 0 of a row makes that row a line of its own, unless the cursor came there by that wrap: so a row written again from its start, after `scr_moveto` or a CR, is not part of the line above it. On the line every byte goes as it is. |
 | 4 | `08` | `mon_out` | R1 the outputs: bit 0 the line, bit 1 the screen; both at reset. → R1 the old ones. |
 | 5 | `0A` | `scr_cls` | Clears the screen in the current color, cursor home, shown and blinking, display offset 0, and the word of `scr_links`. |
 | 6 | `0C` | `scr_moveto` | R1 the column, R2 the row; a column past 79 is 79, and a row past 31 is 31. A character put at column 0 after it starts a line of its own for `scr_links`, also where a wrap had left the cursor. |
 | 7 | `0E` | `scr_getxy` | → R1 the column, R2 the row. |
 | 8 | `10` | `scr_color` | R1 the color for later characters, bits 31..8 of a screen word. → R1 the old one. The `MON_FG_` and `MON_BG_` colors of `mon.h` and `mon.nasm`, added: `MON_FG_YELLOW+MON_BG_BLUE`. |
-| 9 | `12` | `fs_mount` | R1 a slot. Mounts its card, and closes the files that were open (Files below). → R1 0, or an error. Table 1.1. |
-| 10 | `14` | `fs_open` | R1 a name, R2 a mode: 0 to read a file of the folder `NICE`, 1 to write one, which is made or truncated (table 1.2), 2 for a folder: `NICE` itself, whose name is empty or `/`, or one inside it by its path, and 3 to append, at the file's end, which is made when it is not there (table 1.10). The name is a long name or an 8.3 name, in either case (table 1.4), and may be a path, `GAMES/CHESS.BIN` (Files below). Mounts a card when none is. → R1 a handle, 0 or 1, or an error. Table 1.1. |
+| 9 | `12` | `fs_mount` | R1 a slot. Mounts its card, closes the files that were open, and sets the current folder to `NICE` (Files below). → R1 0, or an error. Table 1.1. |
+| 10 | `14` | `fs_open` | R1 a name, R2 a mode: 0 to read a file of the current folder, which is `NICE` until `fs_chdir` sets another, 1 to write one, which is made or truncated (table 1.2), 2 for a folder: the current folder, whose name is empty, `NICE` itself, whose name is `/`, or one by its path, and 3 to append, at the file's end, which is made when it is not there (table 1.10). The name is a long name or an 8.3 name, in either case (table 1.4), and may be a path, `GAMES/CHESS.BIN`, from the current folder, or from `NICE` after a leading `/` (Files below). Mounts a card when none is. → R1 a handle, 0 or 1, or an error. Table 1.1. |
 | 11 | `16` | `fs_read` | R1 a handle of a file, R2 a buffer, R3 a number of bytes. Reads up to that many, one byte per word. A chain of clusters shorter than the file's size gives the bytes up to its break, and error -26 at the next call. → R1 the number read, 0 at the end, or an error. Table 1.1. |
 | 12 | `18` | `fs_readdir` | R1 a handle of a directory, R2 a buffer of 4 words. The next entry: in words 0 to 2 the 11 bytes of its 8.3 name, padded with blanks, and its attributes, as FAT has them, 4 bytes to a word from bits 7..0, and in word 3 its size. An entry made or deleted while the handle is open is seen when the handle has not passed it. → R1 1, 0 at the end, or an error. Table 1.1. |
 | 13 | `1A` | `fs_close` | R1 a handle. Finishes a file opened to write: its last sector, and its size in its directory entry. The handle is closed also after an error. → R1 0, or an error. Table 1.1. |
@@ -214,6 +214,8 @@ in the next program.
 | 41 | `52` | `scr_links` | R1 the word of the rows of the screen that go on from the row above, bit r for row r, 1 to 31, or -1 to keep it; bit 0 is dropped. `mon_putc` sets a row's bit when it wraps to the row past the last column, clears it at a LF and when a row is written again from its column 0, and moves the bits up with the rows when the screen scrolls; `scr_cls` clears them, and so does the end of a program that moved the cursor through its registers. A wrap leaves the cursor at column 0 of the row it set the bit of, and what goes there next is more of that line, unless `scr_moveto` or the end of a program came between: BASIC's screen editor takes a line of up to four rows by them. A program that writes the screen's words itself, and leaves text for the editor, writes the word too, or 0. → R1 the old word. Table 1.8. |
 | 42 | `54` | `fs_seek` | R1 a handle of a file opened to read, R2 a position in bytes, from 0, unsigned. The next `fs_read` reads from there. A position past the file's size is its size, the end, where `fs_read` gives 0. Nothing is read from the card: a chain of clusters that breaks before the position is error -26 at the next `fs_read`. → R1 0, or an error: -24 for a handle of a file opened to write, of a folder, or of no file, and -28 when the mount was dropped. Table 1.9. |
 | 43 | `56` | `fs_size` | R1 a handle of a file opened to read, R2 the word address of 2 words. Writes the file's position, where the next `fs_read` reads, and its size to them, so the file is at its end when the two are the same. From table 1.10 on also a handle of a file opened to write, whose position and size are both the bytes it has. → R1 0, or an error: -24 for a handle of a folder or of no file, and -28 when the mount was dropped. Table 1.9. |
+| 44 | `58` | `fs_chdir` | R1 the path of a folder, as mode 2 of `fs_open` takes it: `GAMES`, `GAMES/`, or `/GAMES`. It becomes the current folder, where a name with no leading `/` starts. A path with no leading `/` goes on from the current folder, `/` is `NICE`, an empty path changes nothing, and `..` alone is the folder above. The path is walked first, so an error leaves the current folder as it was. → R1 0, or an error: -20 for `..` in `NICE`, and for a current folder of more than 255 characters, -21 and -22 as `fs_open` gives them, and -33 when the current folder itself is not on the card. Table 1.11. |
+| 45 | `5A` | `fs_cwd` | R1 the word address of 256 words. Writes the current folder's path inside `NICE` to them, one character per word up to a 0 word, such as `GAMES/OLD`, and nothing but the 0 word in `NICE`. It reads no card. → R1 its length, 0 in `NICE`. Table 1.11. |
 
 By the table's own rule, it has no `mon_getc` or `mon_getc_nb`, as the
 console at `0xFFFFFF00` is the same on every board and in the emulator,
@@ -316,6 +318,21 @@ With no PC slot, `make sdcard CMD=mkdir` makes it over the link
   `GAMES/`; modes 0 and 1 take no `/` at the end. The ROM makes no
   folder and deletes none: one is made on a PC, or with `make sdcard
   CMD="mkdir GAMES"` over the link.
+- **The current folder** is where a name with no leading `/` starts:
+  after `fs_chdir` of `GAMES`, or BASIC's `CD "GAMES"`, `CHESS.BIN` is
+  `NICE/GAMES/CHESS.BIN`, `OLD/PONG.BIN` is `NICE/GAMES/OLD/PONG.BIN`,
+  and `/HELLO.BIN` is `NICE/HELLO.BIN`. So a program that opens its
+  files by their names alone finds them beside it, in whatever folder
+  it was started from. It is `NICE` after the cold start, and after
+  each `fs_mount`, as another card has other folders, also when that
+  mount fails; a slot that the system does not have, error -27,
+  changes nothing. The mounts that the monitor does on its own keep
+  it, and so does a program's return. It is never above `NICE`:
+  `fs_chdir` of `..` alone goes to the folder above, and is error -20
+  in `NICE`. Its path inside `NICE`, which `fs_cwd` gives, has at most
+  255 characters, as a name has, and is as it was typed. When the card
+  has no such folder, as after another card went in, a name with no
+  leading `/` is error -33, until `fs_chdir` of `/`.
 - **Names** are long names (VFAT) of up to 255 characters, or 8.3
   names, matched in either case: `mandelbrot.bin` and `MANDEL~1.BIN`
   are the same file. A long name is read from the long-name entries
@@ -365,7 +382,7 @@ With no PC slot, `make sdcard CMD=mkdir` makes it over the link
   on every board and in `niceemu` ([nice_cpu's DEVICES.md §5](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#5-sd-card)), and calls
   `fs_mount` before it uses the files again.
 
-The entries 9 to 15, 20, 42, and 43 of the dispatch table (above) are its file
+The entries 9 to 15, 20, and 42 to 45 of the dispatch table (above) are its file
 API, in the C ABI. A name is one character per word up to a 0 word, and an
 address is a word address. An error is negative
 ([doc/PROGRAMMING.md](../doc/PROGRAMMING.md#the-monitors-error-codes)).

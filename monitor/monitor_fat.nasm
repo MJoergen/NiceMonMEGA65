@@ -1,9 +1,9 @@
 ; FAT32 in the ROM, which the Makefile joins after monitor.nasm (its
 ; header): the file entries fs_mount, fs_open, fs_read, fs_readdir,
-; fs_close, fs_write, fs_delete, fs_readname, fs_seek, and fs_size of the
-; dispatch table, and fat_complete for the TAB key of con_getline (issues
-; #58, #59, #91, #102, #137, #149, #152, #168, and #184, doc/SDCARD.md,
-; "The file system").
+; fs_close, fs_write, fs_delete, fs_readname, fs_seek, fs_size, fs_chdir,
+; and fs_cwd of the dispatch table, and fat_complete for the TAB key of
+; con_getline (issues #58, #59, #91, #102, #137, #149, #152, #168, #184,
+; and #217, doc/SDCARD.md, "The file system").
 ; BASIC's DIR, LOAD, and SAVE are BASIC's, in ../basic/basic_cmd.nasm, on
 ; the entries.
 ;
@@ -36,6 +36,17 @@
 ; path walks down for each call from FOLDER's cluster, V_DIR, to that of
 ; the name's last part, V_FOLD, where lookup, newname, make, and sdir
 ; work; a part that is empty, . or .. fails, so a path never leaves it.
+;
+; The current folder (issue #217) is a path inside FOLDER, kept as text
+; in CWD, a character a word, with no / at its start or its end, and
+; empty for FOLDER itself. path walks its parts before those of a name
+; with no leading /, and a name with one is walked from FOLDER. It is
+; text, and not a cluster, as a cluster dies with the mount, and the
+; mounts of mounted come on their own: the text stands through them.
+; fs_chdir sets it, after it walked the new one, and fs_cwd gives it.
+; The cold start sets FOLDER, and so does fs_mount, as another card has
+; other folders. When the card has no such folder, as after a swap, the
+; walk of its text fails 33, an error of its own, until fs_chdir of /.
 ;
 ; The state is in the monitor's RAM (monitor.nasm, from FAT_RAM): the
 ; volume's fields, a cache of one sector of the FAT, FATBUF, the two file
@@ -104,7 +115,7 @@ FAT_DATE        .EQU    0x5C21          ; the date of an entry, 2026-01-01, whil
 
 ; The entries: each runs its routine in fat_call
 fs_mount
-                MOVE    R6, mount
+                MOVE    R6, mount_b
                 JMP     fat_call
 fs_open         MOVE    R6, open_b
                 JMP     fat_call
@@ -132,6 +143,17 @@ fs_seek
 fs_size
                 MOVE    R6, size_b
                 JMP     fat_call
+fs_chdir
+                MOVE    R6, chdir_b
+                JMP     fat_call
+; fs_cwd: the current folder's text to the 256 words at R1, up to its 0
+; word. R1 = its length, 0 in FOLDER. It reads no card. Uses R1 and R2.
+fs_cwd
+                MOVE    R2, CWD
+:               MOVE[M] @R1++, @R2++
+        ?!Z     JMP     :-
+                SUB     R1, R2, CWD+1
+                RET
 ; fat_call: the routine at R6 called with R1-R4, and R7-R12 kept. Its
 ; return, or fat_fail, gives R1. When a mount stood and no file was open,
 ; an SD error that drops the mount (chk) runs the routine once more, on a
@@ -206,8 +228,8 @@ fat_complete
                 MOVE    R6, comp_b
                 CALL    fat_call
                 POP     R2
-                CMP     R1, -32
-        ?!C     MOVE    R1, R2          ; an error, -32 to -1, never a line's address
+                CMP     R1, -256
+        ?!C     MOVE    R1, R2          ; an error, -256 to -1, the I/O page's addresses, never a line's
                 RET
 
 ; ldb: R1 = the byte at the byte pointer R2, and R2 moved on. Uses R3
@@ -249,11 +271,12 @@ chk
         ?!Z     CALL    drop
                 JMP     fat_fail
 
-; fat_reset: no mount, and no file open, at the cold start, and then
-; drop: no mount, no sector in FATBUF, and the files closed. Use no
-; register.
+; fat_reset: no mount, no file open, and the current folder FOLDER, at
+; the cold start, and then drop: no mount, no sector in FATBUF, and the
+; files closed. Use no register.
 fat_reset
                 CLR     @V_EVER
+                CLR     @CWD
 drop
                 CLR     @V_MOUNTED
                 NOT     @V_FATLBA, R0
@@ -392,7 +415,14 @@ kind_no
 
 ; mount: the card in the slot R1 mounted; a slot that the system does not
 ; have changes nothing. A volume larger than its partition, or than the
-; card, fails 26. R1 = 0. Uses R1-R12.
+; card, fails 26. R1 = 0. Uses R1-R12. mount_b: fs_mount, which sets the
+; current folder to FOLDER first, as another card has other folders,
+; also when the mount then fails, but for a slot that the system does
+; not have (issue #217). The mounts of mounted come to mount, and keep
+; the folder.
+mount_b
+                CMP     R1, @SD_SLOTS
+        ?C      CLR     @CWD
 mount
                 CMP     R1, @SD_SLOTS
         ?!C     MOVE    R1, -27
@@ -732,14 +762,20 @@ LFNAT
 ; it, found as lookup finds a file, by its long name or its 8.3 name, in
 ; either case. V_FOLD is the first cluster of the folder of the last
 ; part, which is in WANT, as getpart has it. A leading / is FOLDER
-; itself. With R2 not 0, for mode 2 of fs_open, the last part is a
+; itself, and a name with none starts in the current folder, whose
+; text, CWD, is walked first, each of its parts a directory (issue
+; #217). With R2 not 0, for mode 2 of fs_open, the last part is a
 ; directory too, and V_FOLD is its cluster; an empty last part, as in
 ; "", "/", or "GAMES/", is the folder before it. Fails 20 for a name
 ; longer than 255, a character outside bits 7..0, a part that is empty,
 ; . or .., so that a path never leaves FOLDER, or an empty name of a
 ; file; 21 for a directory that is not there; 22 for a file where a
-; directory is due; and 26 for a directory's cluster outside the volume.
-; R5 is R2. Uses R1-R12.
+; directory is due; 26 for a directory's cluster outside the volume; and
+; 33 for a part of the current folder's own text that is not there, or
+; is a file, as on another card. R5 is R2, and negative for the parts
+; of the current folder, while the name and R2 wait in V_PNAME and
+; V_PMODE, so that the walk takes no more of the stack than that of a
+; name's own parts. Uses R1-R12.
 path
                 MOVE    R3, R1
 :               TST     @R3++
@@ -751,6 +787,18 @@ path
                 MOVE    @V_FOLD, @V_DIR
                 CMP     @R1, 0x2F
         ?Z      MOVE    R1++, R1        ; a leading /
+        ?!Z     TST     @CWD
+        ?Z      JMP     path_part       ; from FOLDER
+                MOVE    @V_PNAME, R1
+                MOVE    @V_PMODE, R5
+                MOVE    R1, CWD
+                NOT     R5, R0
+:               CALL    getpart
+                CALL    path_dir
+                TST     @R1++
+        ?!Z     JMP     :-
+                MOVE    R5, @V_PMODE
+                MOVE    R1, @V_PNAME
 path_part
                 CALL    getpart
         ?Z      JMP     path_last
@@ -766,17 +814,18 @@ path_last
         ?Z      RET                     ; a file's name
 ; path_dir: V_FOLD the cluster of the directory in WANT of the folder
 ; V_FOLD, and R1 and R5 kept; for mode 2, the last part's, which returns
-; from path
+; from path. path_no: its error R1, 21 or 22, or 33 for a part of the
+; current folder, for which R5, on the stack, is negative.
 path_dir
                 PUSH    R1
                 PUSH    R5
                 CALL    lookup
         ?Z      MOVE    R1, -21
-        ?Z      JMP     fat_fail
+        ?Z      JMP     path_no
                 SHR     R1, @2[R10], 24
                 AND[M]  R0, R1, 0x10
         ?Z      MOVE    R1, -22
-        ?Z      JMP     fat_fail
+        ?Z      JMP     path_no
                 CALL    cluster
                 CALL    clok
         ?!C     JMP     fail26
@@ -787,6 +836,88 @@ path_dir
 :               TST     R5
         ?Z      JMP     fail20          ; no name of a file
                 RET                     ; the folder before, for mode 2
+path_no
+                TST     @SP
+        ?N      MOVE    R1, -33
+                JMP     fat_fail
+
+; fs_chdir: R1 the path of a folder, as mode 2 of fs_open takes it, which
+; becomes the current folder (issue #217). One with no leading / goes on
+; from the current folder, / is FOLDER, and .. alone is the folder
+; above, which chdir_up has. The new text is the current folder's, a /,
+; and the path, or for a leading / the path after it, with no / at its
+; end; one longer than 255 fails 20. The path is walked first, with
+; path, so an error leaves the current folder as it was: 20, 21, and 22,
+; as path gives them, and 33 when the current folder is not on the card.
+; R1 = 0. R3 is the 0 word of the current folder's text in CWD, or CWD
+; for a leading /, where the new text goes on, R4 the path after its
+; leading /, and R5 its characters; an empty path changes nothing, or
+; sets FOLDER after a /.
+chdir_b
+                CMP     @R1, 0x2E
+        ?Z      CMP     @1[R1], 0x2E
+        ?Z      TST     @2[R1]
+        ?Z      JMP     chdir_up
+                MOVE    R3, CWD
+                MOVE    R4, R1
+                CMP     @R4, 0x2F
+        ?Z      MOVE    R4++, R4        ; a leading /: from FOLDER
+        ?Z      JMP     :++
+:               TST     @R3
+        ?!Z     MOVE    R3++, R3
+        ?!Z     JMP     :-
+:               MOVE    R5, R4
+:               TST     @R5++
+        ?!Z     JMP     :-
+                SUB     R5, R5, R4
+                DEC[M]  R5, R5
+        ?Z      JMP     :+
+                ADD     R6, R4, R5
+                CMP     @-1[R6], 0x2F
+        ?Z      DEC     R5, R5          ; without a / at its end
+:               ADD     R6, R3, R5
+                TST     R5
+        ?!Z     CMP     R3, CWD
+        ?!Z     MOVE    R6++, R6        ; a / between the two
+                CMP     R6, CWD+256
+        ?!C     JMP     fail20          ; longer than 255
+                PUSH    R3
+                PUSH    R4
+                PUSH    R5
+                PUSH    R1
+                CALL    mounted
+                POP     R1
+                ONE     R2
+                CALL    path
+                POP     R5
+                POP     R4
+                POP     R3
+                TST     R5
+        ?!Z     CMP     R3, CWD
+        ?!Z     MOVE    @R3++, 0x2F     ; after the current folder's text
+:               DEC[M]  R5, R5
+        ?C      JMP     :+
+                MOVE    @R3++, @R4++
+                JMP     :-
+:               CLR     @R3
+                CLR     R1
+                RET
+; chdir_up: .. alone, the folder above: the text loses its last part,
+; from its last /, or all of it. It reads no card, as the folder above
+; one that was there is there. In FOLDER it fails 20, so that the
+; current folder is never above FOLDER. R4 is where the text ends.
+chdir_up
+                TST     @CWD
+        ?Z      JMP     fail20
+                MOVE    R3, CWD
+                MOVE    R4, R3
+:               CMP     @R3, 0x2F
+        ?Z      MOVE    R4, R3
+                TST     @R3++
+        ?!Z     JMP     :-
+                CLR     @R4
+                CLR     R1
+                RET
 
 ; getpart: the part of a name at the word address R1 up to a / or a 0
 ; word in WANT, with a 0 after it, and V_WLEN its length, which path

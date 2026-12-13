@@ -1,6 +1,6 @@
 ; The monitor, the program of the ROM at 0x0000 (README.md). The core boots
 ; from it at reset. It gives the programs at 0x8000 a hardware abstraction
-; layer, the HAL: forty-four routines, called through the dispatch table at
+; layer, the HAL: forty-six routines, called through the dispatch table at
 ; the start of the ROM, and its main loop is BASIC's (issue #54), whose
 ; statements are typed on the keyboard or sent over the line, and shown
 ; on the screen and the line.
@@ -37,9 +37,9 @@
 ; - monitor_sd.nasm: the SD cards below the file system, the sector
 ;   routines sd_init, sd_read, and sd_write that FAT32 reads and writes
 ;   through (issue #57, doc/SDCARD.md).
-; - monitor_fat.nasm: FAT32, the file entries 9 to 15, 20, 42, and 43,
-;   and TAB of a card (issues #58, #59, #149, and #184, INTERNALS.md,
-;   "FAT32").
+; - monitor_fat.nasm: FAT32, the file entries 9 to 15, 20, and 42 to 45,
+;   and TAB of a card (issues #58, #59, #149, #184, and #217,
+;   INTERNALS.md, "FAT32").
 ; - monitor_eth.nasm: the network, the frame routines, the ARP cache, the
 ;   demultiplexing of the frames and net_poll, the UDP entries 16 to 19,
 ;   the entries 21 to 25 of the IP settings, DHCP, the poll, and DNS
@@ -206,7 +206,8 @@ V_NTP           .EQU    0xFFFFF3D1      ; the NTP server, the first of DHCP's op
 V_DNTP          .EQU    0xFFFFF3D2      ; for DHCP: the NTP server of the OFFER or the ACK,
 V_PNTP          .EQU    0xFFFFF3D3      ; and of the last reply that dhcp_parse took
 ; FAT32's state (monitor_fat.nasm), from FAT_RAM up to below the I/O page
-FAT_RAM         .EQU    0xFFFFF980
+FAT_RAM         .EQU    0xFFFFF880
+CWD             .EQU    0xFFFFF880      ; the current folder's path inside FOLDER, a character a word, up to a 0 word, empty for FOLDER itself, 256 words (issue #217)
 V_MOUNTED       .EQU    0xFFFFF980      ; not 0 while a card is mounted, in the slot V_SLOT
 V_EVER          .EQU    0xFFFFF981      ; not 0 once a mount was tried since the cold start
 V_SLOT          .EQU    0xFFFFF982
@@ -233,6 +234,8 @@ V_N             .EQU    0xFFFFF996      ; an 8.3 name, 3 words, as an entry's fi
 V_LOWER         .EQU    0xFFFFF999      ; the lower-case flags of its byte 12,
 V_NL            .EQU    0xFFFFF99A      ; and the long-name entries of a new one
 V_FOLD          .EQU    0xFFFFF99B      ; the first cluster of the folder of a name's last part, which path walks to from V_DIR
+V_PNAME         .EQU    0xFFFFF99C      ; path's name and its mode, while it walks the current folder's text,
+V_PMODE         .EQU    0xFFFFF99D      ; kept here, and not on the stack, which the entries take no more of for it
 FATBUF          .EQU    0xFFFFF9B0      ; a sector of the FAT, 128 words
 SEC             .EQU    0xFFFFFA30      ; a sector for FSInfo, an entry, or zeros, and TAB's and LOAD's line, 256 words
 LNAME           .EQU    0xFFFFFB30      ; the name of the entry found last, a character a word, up to a 0, 256 words
@@ -245,7 +248,7 @@ V_T             .EQU    0xFFFFFEE0      ; 24 words for TAB, to 0xFFFFFEF7
 COLOR           .EQU    MON_FG_WHITE+MON_BG_BLACK  ; the color at the cold start
 OUT_LINE        .EQU    1
 OUT_SCREEN      .EQU    2
-TABLE_VERSION   .EQU    0x0001000A      ; what mon_version returns: 1.10
+TABLE_VERSION   .EQU    0x0001000B      ; what mon_version returns: 1.11
 PAGE            .EQU    ROWS-1          ; the rows of a Page Up or Page Down
 LINKS           .EQU    0xFFFFFFFE      ; scr_links's bits, 1 to ROWS-1
 SCR_MAX         .EQU    0x7FFF          ; the largest display offset
@@ -302,6 +305,8 @@ SCR_MAX         .EQU    0x7FFF          ; the largest display offset
                 MOVE    PC, scr_links   ; 41 at 0x52, monitor.nasm
                 MOVE    PC, fs_seek     ; 42 at 0x54, monitor_fat.nasm
                 MOVE    PC, fs_size     ; 43 at 0x56, monitor_fat.nasm
+                MOVE    PC, fs_chdir    ; 44 at 0x58, monitor_fat.nasm
+                MOVE    PC, fs_cwd      ; 45 at 0x5A, monitor_fat.nasm
 
 ; mon_reset: the cold start, entry 0, which reset runs and a program may
 ; call. The ROM is shown whole (issue #177), F1, F0, and U of the SR are cleared, the FPU's stack emptied and
@@ -317,7 +322,8 @@ SCR_MAX         .EQU    0x7FFF          ; the largest display offset
 ; ports of TCP from the microseconds, with no connection opened. Without
 ; an IP address, the DHCP exchange in the background starts, with
 ; bg_start (issue #126). FAT32's state is cleared, with fat_reset, so
-; that no card is mounted and no file open. The clock of the time of
+; that no card is mounted and no file open, and the current folder is
+; FOLDER (issue #217). The clock of the time of
 ; day, while it is not set, is set from the MEGA65's real-time clock,
 ; with clock_rtc (issue #105). The RAM from 0x8000 is left alone, so
 ; that a program a host has loaded is still there.

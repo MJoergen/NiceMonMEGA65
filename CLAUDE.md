@@ -77,7 +77,9 @@ routines, FAT32's
 reading with `DIR` and `LOAD`, and its writing with `SAVE` and `DELETE`
 (#55, #56, #57, #58, and #59) are written, and paths to the folders
 inside `NICE`, `LOAD "GAMES/CHESS.BIN"`, in the ROM and the tools
-(#168).
+(#168), and the current folder of the card, which the monitor keeps
+as text, with its entries `fs_chdir` and `fs_cwd`, table 1.11, and
+BASIC's `CD` (#217).
 `doc/` also has `CODING_STYLE.md`,
 `RELEASE.md`, and `RELEASE_NOTES.md`; the root keeps only `README.md`,
 `CONTRIBUTING.md`, and this file.
@@ -300,7 +302,7 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   typed ahead, `INPUT`, `GET`, the arrays, `HIMEM`, and the indent and
   the colors of `LISTO` (#174), `basic_cmd.nasm`, the routines of the statements
   that were the monitor's commands, and `SAVE` and `LOAD` of a
-  program's text (#60), `DHCP`, `NTP`, TFTP, `HTTP$` and `URL$` (#170),
+  program's text (#60), and `CD` (#217), `DHCP`, `NTP`, TFTP, `HTTP$` and `URL$` (#170),
   UDP's statements (#194), and TCP's (#207) in
   `basic_net.nasm`, `TIME` in `basic_time.nasm`, `DIS` in
   `basic_dis.nasm`, and the screen editor of stage 7 (#118), with
@@ -331,6 +333,7 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `monitor/`: the monitor for the ROM in NICE assembly (`monitor.nasm`,
   the dispatch table, the HAL, and the map of its RAM, the sector
   routines in `monitor_sd.nasm`, FAT32 in `monitor_fat.nasm` (#149),
+  with the current folder (#217),
   the network in `monitor_eth.nasm`, TCP in `monitor_tcp.nasm`, #111,
   the clock in `monitor_clock.nasm` (#148): `clock_set`, the dates of
   files (#109), and the clock from the real-time clock at the cold

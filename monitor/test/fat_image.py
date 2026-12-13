@@ -593,6 +593,10 @@ def extra(d: str, tmp: str) -> None:
     mcopy(path, 0, b"00009001 0000BEEF\n", "NICE/GAMES/OLD/PONG.BIN", tmp)
     mcopy(path, 0, text("LONG", 2), "NICE/My Games/a long name.txt", tmp)
     mcopy(path, 0, text("FILE", 1), "NICE/FILE.TXT", tmp)
+    # fatcwd: a card whose GAMES is a file, and which has no My Games, for
+    # a current folder that is not on the card (issue #217)
+    cwd = copy(super_img, at("cwd.img"))
+    mcopy(cwd, 0, text("GAMES", 1), "NICE/GAMES", tmp)
 
 
 def blank_fat(img: str, mb: int, *opts: str) -> str:

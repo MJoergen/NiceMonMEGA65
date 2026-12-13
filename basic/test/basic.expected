@@ -2,10 +2,10 @@ NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
 vEr
-NiceMon V9.9, BASIC V9.9, dispatch table 1.10
+NiceMon V9.9, BASIC V9.9, dispatch table 1.11
 READY.
    ver   
-NiceMon V9.9, BASIC V9.9, dispatch table 1.10
+NiceMon V9.9, BASIC V9.9, dispatch table 1.11
 READY.
 ver,
 Syntax error
@@ -306,13 +306,13 @@ SD error 1 in slot 1, no card
 READY.
 dir 0x
 Syntax error
-DIR [S]             list the files of the card in slot S, or of the one mounted
+DIR [S]             list the files of the current folder, or of the card in S
 DIR "PATH"          list the files of the folder PATH, such as "GAMES/OLD"
 DIR "IP" [, "PAT"]  list the files of nicemon.py tftpd at IP, or those of PAT
 READY.
 dir 0x"1.2.3.4"
 Syntax error
-DIR [S]             list the files of the card in slot S, or of the one mounted
+DIR [S]             list the files of the current folder, or of the card in S
 DIR "PATH"          list the files of the folder PATH, such as "GAMES/OLD"
 DIR "IP" [, "PAT"]  list the files of nicemon.py tftpd at IP, or those of PAT
 READY.
@@ -330,19 +330,19 @@ SD error 1 in slot 1, no card
 READY.
 dir "1.2.3.4",
 Syntax error
-DIR [S]             list the files of the card in slot S, or of the one mounted
+DIR [S]             list the files of the current folder, or of the card in S
 DIR "PATH"          list the files of the folder PATH, such as "GAMES/OLD"
 DIR "IP" [, "PAT"]  list the files of nicemon.py tftpd at IP, or those of PAT
 READY.
 dir 1,
 Syntax error
-DIR [S]             list the files of the card in slot S, or of the one mounted
+DIR [S]             list the files of the current folder, or of the card in S
 DIR "PATH"          list the files of the folder PATH, such as "GAMES/OLD"
 DIR "IP" [, "PAT"]  list the files of nicemon.py tftpd at IP, or those of PAT
 READY.
 dir 1 "x"
 Syntax error
-DIR [S]             list the files of the card in slot S, or of the one mounted
+DIR [S]             list the files of the current folder, or of the card in S
 DIR "PATH"          list the files of the folder PATH, such as "GAMES/OLD"
 DIR "IP" [, "PAT"]  list the files of nicemon.py tftpd at IP, or those of PAT
 READY.

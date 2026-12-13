@@ -872,7 +872,8 @@ so a path never leaves `NICE`. A folder that is not there is error 21,
 and a file used as one is error 22. `put SRC GAMES/` writes `SRC`'s own
 name into `GAMES`. `mkdir PATH` makes a folder inside `NICE`, whose
 folders before the last must be there, with a long name or an 8.3
-name, as a file gets.
+name, as a file gets. The tool does not follow the current folder
+that BASIC's `CD` set on the board: its paths always start in `NICE`.
 
 A card with no FAT32 file system, or with FAT16 or exFAT, must be
 formatted as FAT32 first, with `format` or on a PC; the tool says so. A

@@ -2386,7 +2386,11 @@ entry 37, the monitor's version text (#153):
 `V2.4` adds entry 41, `scr_links`, in table 1.8, for the editor of
 stage 7 ([The screen editor](#the-screen-editor)), and `V3.1` the
 entries 42 and 43, `fs_seek` and `fs_size`, in table 1.9, for the
-file statements `SEEK#` and `LOF` of #180.
+file statements `SEEK#` and `LOF` of #180. `V3.3.1` adds the entries
+44 and 45, `fs_chdir` and `fs_cwd`, in table 1.11, for `CD` and
+`DIR`'s header (#217): the current folder is the monitor's, as its
+`path` walks it before each name, so the statements of files follow
+it with no change of their own, and BASIC has `CD` alone, 55 words.
 
 BASIC then reads its line with a routine of its own, the ring first,
 and `con_getline` stays for the programs. The break poll is `con_key`

@@ -158,7 +158,10 @@ Checks, in this order:
       already, and writes nothing; and when NICE has a folder inside it,
       the host walks to it by its path, reads the smallest file in it,
       of at most 1 MiB, and DIR
-      "NAME" lists it as the host does (issue #168). A card without NICE,
+      "NAME" lists it as the host does (issue #168); then CD "NAME" makes
+      it the current folder, which CD alone names, DIR with no path
+      lists the same rows, and CD "/" and DIR list NICE again (issue
+      #217). A card without NICE,
       one with no name of a start of its own, and one with no folder
       inside NICE are named after NOT COVERED
     - BASIC's part of the ROM (doc/BASIC_ROM.md, "The tools"): it takes a
@@ -2500,6 +2503,16 @@ def test_tab(link: Link, slot: int, names: list[str],
         console(link, 1.0)
 
 
+def basic_rows(link: Link, line: str) -> list[str]:
+    """The rows that BASIC prints for line, typed into it, after the
+    echo of the line, whose CR BASIC ends with an LF, up to READY."""
+    cmd = line.encode("latin-1") + b"\r"
+    link.send_console(cmd)
+    text = console_until(link, lambda t: READY in t.partition(cmd)[2], 30.0)
+    said = text.partition(cmd)[2].decode("latin-1").removeprefix("\n")
+    return said.partition("READY.\r\n")[0].split("\r\n")[:-1]
+
+
 def test_fat_dir(link: Link, fat: dict[int, Folder]) -> None:
     """The monitor of the tests, loaded and started, lists the folder
     FOLDER of each card in fat with DIR SLOT as the host listed it, or
@@ -2544,6 +2557,20 @@ def test_fat_dir(link: Link, fat: dict[int, Folder]) -> None:
             check(f"SD slot {slot}: BASIC's DIR \"{sub}\" lists the folder "
                   "inside as the host walks to it", rows == want,
                   f"got {rows[:3]}, want {want[:3]}")
+            # The same folder as the current folder (issue #217): CD
+            # alone names it, as DIR's header does, and DIR with no path
+            # lists it; then CD "/" goes back, and DIR lists FOLDER
+            rows = basic_rows(link, f'CD "{sub}"') + basic_rows(link, "CD")
+            check(f"SD slot {slot}: BASIC's CD \"{sub}\", and CD names the "
+                  "current folder", rows == [f"{FOLDER}/{sub}"], f"got {rows}")
+            rows = basic_rows(link, "DIR")
+            check(f"SD slot {slot}: BASIC's DIR lists the current folder as "
+                  f"DIR \"{sub}\" did", rows == want,
+                  f"got {rows[:3]}, want {want[:3]}")
+            rows = basic_rows(link, 'CD "/"') + basic_rows(link, "DIR")
+            want = [f"{folder.rows[0]} in slot {slot}"] + folder.rows[1:]
+            check(f"SD slot {slot}: BASIC's CD \"/\", and DIR lists {FOLDER} "
+                  "again", rows == want, f"got {rows[:3]}, want {want[:3]}")
     link.send_console(b"HALT\r")
     console(link, 1.0)
 

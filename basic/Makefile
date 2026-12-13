@@ -82,8 +82,9 @@ $(BUILD)/basic_help.nasm: help.txt $(BAS_HELP_TOOL) | $(BUILD)
 
 # What the tests share with the monitor's: hello.bin, which load loads,
 # and the cards that time, files, and data write, super.img and full.img
-# of ../monitor/test/fat_image.py
-$(MON)/build/hello.bin $(MON)/build/fat/super.img $(MON)/build/fat/full.img: FORCE
+# of ../monitor/test/fat_image.py, and those of cd, path.img and cwd.img
+$(MON)/build/hello.bin $(MON)/build/fat/super.img $(MON)/build/fat/full.img \
+$(MON)/build/fat/path.img $(MON)/build/fat/cwd.img: FORCE
 	@$(MAKE) -s --no-print-directory -C $(MON) $(@:$(MON)/%=%)
 
 # The words that u disassembles in test/dis.py, at 0x8000, which never run
@@ -274,6 +275,26 @@ FUNCS = ? SIN(0), COS(0), TAN(0), ATAN(1) * 4, PI\r? ASIN(1), ACOS(-1), LOG(EXP(
 # a program that fills the card in slot 1, error 30, which closes the
 # channel. The output has fat_check.py of both cards, and the bytes of
 # the files written.
+# cd: the current folder of issue #217, test/cd.in typed line by line,
+# on a copy of path.img, with GAMES, GAMES/OLD, My Games, and V2.0, in
+# slot 0, and a copy of cwd.img, whose GAMES is a file, in slot 1. CD
+# alone, NICE; CD "GAMES", and CD, DIR, DIR "OLD", DIR "/", and DIR
+# "/V2.0" with their headers; LOAD of a file of the folder, and of one
+# of NICE, which is not there; SAVE, LOAD, RUN "P", and BSAVE by plain
+# names; CD "old", as typed in the header; SAVE and DELETE of "/TOP";
+# a .. in a path, File error 20; CD ".." up to NICE, and one more, 20;
+# a path with a / at its end, a long name, CD "", the Syntax errors,
+# a string expression, and CD as a name. A program with DOPEN#,
+# APPEND#, and DIR$ in the folder, which stays after END, NEW, CLR, and
+# RUN. A program whose TRAP takes File error 21, 22, and 20, each with
+# the folder kept, and, after a POKE of V_SLOT, with which the ROM
+# mounts slot 1's card on its own, File error 33 of DIR, LOAD, and CD
+# "X", with DIR "/" and CD "/" working. Then typed: DIR and SAVE, 33;
+# DIR 0, which sets NICE; LOAD "CHESS.BIN", 0 in GAMES, which looks in
+# NICE; DIR 5, File error 27, which keeps the folder; LOAD "HELLO.BIN",
+# 0, which leaves NICE; and SYS 0, the cold start, after which CD is
+# NICE. The output has fat_check.py of slot 0's card, what it holds
+# that path.img did not, and that slot 1's card is as it was.
 # keys: INPUT, GET, the break key, and the keys typed ahead (issue
 # #114). INPUT of two numbers, with too few, which ask for the rest with
 # ??, too many, which are Extra ignored, a line that is no number, two
@@ -824,7 +845,7 @@ MAX_STEPS = 10000000
 MAX_STEPS_LONG = 20000000
 # The header of the tests' image, as basic_rom.py check shows it, but for
 # its length, which changes with the code
-HEADER_TEST = version 9.9.0+0, layout 4, 44 entries, [0-9]* words, RAM 4096 words, flags 1
+HEADER_TEST = version 9.9.0+0, layout 4, 46 entries, [0-9]* words, RAM 4096 words, flags 1
 
 # The benchmarks (doc/BASIC.md, "Tests"): Rugg/Feldman 1 to 7 and the
 # sieve, as they are written, and since stage 6 Rugg/Feldman 8. make bench prints their steps in niceemu
@@ -860,7 +881,7 @@ ecma55: $(ROM_TEST)
 # the card holds that the image did not (fat_tool.py diff, the dates
 # masked) and the order of its sector writes, from a second run with -t
 # (fat_tool.py order).
-test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas test/sample.bas test/wav.bas test/wav_card.py test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/frame.bas test/trap.bas test/int.bas test/kw.bas test/spr.bas test/char.bas test/graphic.bas test/dbg.bas test/find.bas test/pack.bas test/listo.bas test/usr.bas test/files.in test/files_card.py test/dir.bas test/dir_card.py test/data.in test/data_card.py $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img $(MON)/build/fat/full.img
+test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas test/sample.bas test/wav.bas test/wav_card.py test/wav.py test/prog.bas test/arr.bas test/str.bas test/struct.bas test/proc.bas test/mach.bas test/frame.bas test/trap.bas test/int.bas test/kw.bas test/spr.bas test/char.bas test/graphic.bas test/dbg.bas test/find.bas test/pack.bas test/listo.bas test/usr.bas test/files.in test/files_card.py test/dir.bas test/dir_card.py test/data.in test/data_card.py test/cd.in $(BUILD)/dis.bin $(BUILD)/usr.bin $(MON)/build/hello.bin $(MON)/build/fat/super.img $(MON)/build/fat/full.img $(MON)/build/fat/path.img $(MON)/build/fat/cwd.img
 	@test '$(FOLDER_UC)' = NICE || { echo "make test needs FOLDER=NICE, not $(FOLDER)"; exit 1; }
 	@$(BAS_ROM) check $(BUILD)/basic_image_test.bin > $(BUILD)/header.out
 	@if grep -qx '$(BUILD)/basic_image_test.bin: $(HEADER_TEST)' $(BUILD)/header.out; \
@@ -913,6 +934,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	@{ tr '\n' '\r' < test/wav.bas; printf 'HALT\r'; } > $(BUILD)/wav.txt
 	@tr '\n' '\r' < test/files.in > $(BUILD)/files.txt
 	@tr '\n' '\r' < test/data.in > $(BUILD)/data.txt
+	@tr '\n' '\r' < test/cd.in > $(BUILD)/cd.txt
 	@printf '$(KEYS)' > $(BUILD)/keys.txt
 	@printf '$(EDIT)' > $(BUILD)/edit.txt
 	@printf '$(LONG)' > $(BUILD)/long.txt
@@ -923,7 +945,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	@{ printf '$(LOAD_HEAD)'; head -n 3 $(MON)/build/hello.bin | awk '{ printf "%s\r\n", $$0 }'; \
 	  tail -n +4 $(MON)/build/hello.bin; printf '$(LOAD_TAIL)'; } > $(BUILD)/load.txt
 	@fail=0; \
-	for t in cmds basic expr funcs prog keys edit long move view redo lines arr str struct proc mach frame snd inst play loop sample wav snd_none trap int kw sfn swap spr char graphic dbg find pack listo usr load load_emu load_64k time files dir data; do \
+	for t in cmds basic expr funcs prog keys edit long move view redo lines arr str struct proc mach frame snd inst play loop sample wav snd_none trap int kw sfn swap spr char graphic dbg find pack listo usr load load_emu load_64k time files dir data cd; do \
 	  opts=; sd=; base0=; \
 	  steps=$(MAX_STEPS); case $$t in \
 	    cmds) prog=; dump='$(DUMP_cmds)';; \
@@ -948,6 +970,7 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	    dir) prog=; dump=; base0=$(MON)/build/fat/super.img;; \
 	    data) prog=; dump=; base0=$(MON)/build/fat/super.img; steps=$(MAX_STEPS_LONG);; \
 	    pack) prog=; dump=; base0=$(MON)/build/fat/super.img;; \
+	    cd) prog=; dump=; base0=$(MON)/build/fat/path.img; opts=--step-time;; \
 	  esac; \
 	  card() { if [ -n "$$base0" ]; then \
 	    cp --sparse=always $$base0 $(BUILD)/$${t}0.img; sd="--sd0 $(BUILD)/$${t}0.img"; fi; \
@@ -956,7 +979,10 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	    if [ $$t = wav ]; then $(PYTHON) test/wav_card.py $(BUILD)/wav0.img; fi; \
 	    if [ $$t = data ]; then $(PYTHON) test/data_card.py $(BUILD)/data0.img; \
 	      cp --sparse=always $(MON)/build/fat/full.img $(BUILD)/data1.img; \
-	      sd="$$sd --sd1 $(BUILD)/data1.img"; fi; }; \
+	      sd="$$sd --sd1 $(BUILD)/data1.img"; fi; \
+	    if [ $$t = cd ]; then \
+	      cp --sparse=always $(MON)/build/fat/cwd.img $(BUILD)/cd1.img; \
+	      sd="$$sd --sd1 $(BUILD)/cd1.img"; fi; }; \
 	  card; \
 	  cat $(ROM_TEST) $$prog > $(BUILD)/$$t.full.bin; \
 	  $(EMU) -s -n $$steps -i $(BUILD)/$$t.txt $$dump $$opts $$sd $(BUILD)/$$t.full.bin \
@@ -985,7 +1011,11 @@ test: fmt $(ROM_TEST) test/snd.bas test/inst.bas test/play.bas test/loop.bas tes
 	        mtype -i $(BUILD)/data0.img ::NICE/$$f | od -An -c; done; \
 	      mtype -i $(BUILD)/data0.img ::NICE/ALL.BIN | $(PYTHON) -c 'import sys; d = sys.stdin.buffer.read(); \
 	        print("ALL.BIN:", "the bytes 0 to 255" if d == bytes(range(256)) else d.hex())'; \
-	      echo "BIG.TXT:"; mtype -i $(BUILD)/data1.img ::NICE/BIG.TXT | wc -c; fi; } \
+	      echo "BIG.TXT:"; mtype -i $(BUILD)/data1.img ::NICE/BIG.TXT | wc -c; fi; \
+	    if [ $$t = cd ]; then \
+	      $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/cd0.img; \
+	      $(PYTHON) $(MON_TEST)/fat_tool.py diff $$base0 $(BUILD)/cd0.img; \
+	      cmp $(MON)/build/fat/cwd.img $(BUILD)/cd1.img && echo "Slot 1's card as it was"; fi; } \
 	    > $(BUILD)/$$t.out; \
 	  if cmp -s test/$$t.expected $(BUILD)/$$t.out; then echo "PASS basic $$t"; \
 	  else echo "FAIL basic $$t"; diff test/$$t.expected $(BUILD)/$$t.out; fail=1; fi; \

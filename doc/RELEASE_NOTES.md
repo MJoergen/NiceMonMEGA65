@@ -46,6 +46,17 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - When a BASIC program that showed a picture ends, stops, or has an
   error, BASIC shows the text again, cleared, before its message, also
   when the program set the mode word with `POKE`.
+- `CD` is a new keyword of BASIC
+  ([#217](https://github.com/MJoergen/NiceMonMEGA65/issues/217)), so a
+  saved program with a variable named `CD` gets a `Syntax error`.
+- A statement of BASIC with a slot, such as `DIR 0` or `LOAD "X.BIN",
+  0`, sets the current folder of the card back to `NICE`. Until a
+  `CD`, nothing changes: the current folder is `NICE`, where the names
+  were looked up before.
+- The dispatch table is 1.11, with 46 entries. A card's `BASIC*.ROM`
+  of this release counts them, so an older core passes it over and
+  starts its own BASIC. A program built with `mon.nasm` is 2 words
+  longer.
 - The monitor's history of the rows that left the screen keeps 153
   rows on the MEGA65, where it kept 377, as a picture of the chunky
   mode or the bitmap mode no longer writes over it. The Nexys4DDR keeps
@@ -153,6 +164,34 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   control block, `MON_TCP_CB_LPORT`, `MON_TCP_CB_RPORT`, and
   `MON_TCP_CB_RIP` of `mon.h`
   ([monitor/README.md](../monitor/README.md#tcp-and-dns)).
+- The SD card has a current folder
+  ([#217](https://github.com/MJoergen/NiceMonMEGA65/issues/217)).
+  BASIC's `CD "GAMES"` goes into a folder inside `NICE`, `CD ".."`
+  back out, `CD "/"` back to `NICE`, and `CD` alone prints where you
+  are, such as `NICE/GAMES`. `DIR`, `LOAD`, `RUN`, `SAVE`, `BSAVE`,
+  `DELETE`, `DOPEN#`, `APPEND#`, `DIR$`, and `SAMPLE` then work in
+  that folder, and TAB completes its names. A name that starts with a
+  `/`, such as `LOAD "/GAMES/CHESS"`, starts in `NICE`, wherever you
+  are. So a program in a folder of its own finds the files beside it:
+  with the examples in `NICE/EXAMPLES`, `CD "EXAMPLES"` and
+  `RUN "MANDELC"` run `mandelc.bas`, which loads `MANDELC.BIN` by its
+  name alone, where `RUN "EXAMPLES/MANDELC"` fails with `File error
+  21` ([basic/README.md](../basic/README.md#the-statements)).
+- `DIR`'s first row names the folder that it lists with its whole
+  path, `Directory of NICE/GAMES/OLD in slot 0`, also for
+  `DIR "OLD"` in `GAMES`.
+- When another card went in, and it has no folder of the current
+  folder's path, the statements of files give `File error 33, the
+  current folder is not on the card`, until `CD "/"`.
+- `HELP` has a line on `CD`.
+- The dispatch table has entry 44, `fs_chdir`, which sets the current
+  folder, and entry 45, `fs_cwd`, which gives its path. `fs_open`,
+  `fs_delete`, and `fs_complete` start a name with no leading `/` in
+  the current folder, and the empty name of `fs_open`'s mode 2 is the
+  current folder, where it was `NICE`. `fs_mount` sets `NICE`
+  ([monitor/README.md](../monitor/README.md#files)).
+- The README's steps for the examples copy them into a folder of
+  their own, `NICE/EXAMPLES`, with a `CD "EXAMPLES"` before `RUN`.
 
 ## V3.3 (2026-12-10)
 

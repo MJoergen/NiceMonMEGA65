@@ -177,7 +177,7 @@ The emulator, `niceemu`, has all of them, with the differences that
 `--sd0 FILE` and `--sd1 FILE`, and its frames come from a file,
 `--eth-in`, or from UDP, `--eth-udp`.
 
-**The ROM.** The monitor gives a program at `0x8000` forty-four routines.
+**The ROM.** The monitor gives a program at `0x8000` forty-six routines.
 The program calls them through the dispatch table, a row of jumps at
 fixed addresses at the start of the ROM
 ([monitor/README.md](../monitor/README.md#the-dispatch-table)). BASIC,
@@ -190,7 +190,8 @@ them alone, so a program can do all that BASIC does:
 - The files of the SD card, `fs_mount` to `fs_delete`, `fs_readname`,
   `fs_seek`, and `fs_size`: they read, move in, write, list, and delete the files of the
   card's folder `NICE`, and those of the folders inside it, by a path
-  such as `GAMES/CHESS.BIN`.
+  such as `GAMES/CHESS.BIN`. `fs_chdir` sets the current folder, where
+  a name with no `/` at its start is looked up, and `fs_cwd` gives it.
 - A UDP endpoint, `udp_open` to `udp_close`, which sends and receives
   datagrams.
 - The IP settings, `net_config`, `net_set`, `net_dhcp`, and `net_poll`,
@@ -666,6 +667,7 @@ The file entries, `fs_mount` to `fs_delete`, add those of FAT32
 | -30 | The card is full, or the folder has 65536 entries |
 | -31 | The file is open: to write, or at all for a write or a deletion |
 | -32 | The file is read-only |
+| -33 | The current folder is not on the card, as after another card went in: `fs_chdir` of `/` sets `NICE` again |
 
 The UDP entries, `udp_open` to `udp_close`, have their own
 ([monitor/README.md](../monitor/README.md#the-network)):

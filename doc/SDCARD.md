@@ -320,13 +320,44 @@ and must be formatted. FAT12 and FAT16 are rejected with a message.
   it, so writing happens only in a folder that the user made, on a PC
   or with `nicemon.py sd mkdir` over the link (#140), or that
   `nicemon.py sd format` made with the file system (#142). The folders
-  inside it are reached by paths, `GAMES/CHESS.BIN` (#168), with no
-  current directory: the walk starts at the folder's cluster for each
-  name, and gives the cluster that the name's last part is looked up
-  in. A part that is empty, `.`, or `..` is an error, so a path never
-  leaves the folder, and cores that share a card stay apart. The ROM
-  makes and deletes no folder; `nicemon.py sd` takes the same paths,
-  and its `mkdir PATH` makes one over the link.
+  inside it are reached by paths, `GAMES/CHESS.BIN` (#168): the walk
+  starts at the folder's cluster for each name, and gives the cluster
+  that the name's last part is looked up in. A part that is empty,
+  `.`, or `..` is an error, so a path never leaves the folder, and
+  cores that share a card stay apart. The ROM makes and deletes no
+  folder; `nicemon.py sd` takes the same paths, and its `mkdir PATH`
+  makes one over the link.
+- **The current folder** (#217) is a path inside `NICE`, which
+  `fs_chdir` sets and BASIC's `CD` shows, so that a program in a
+  folder of its own finds the files beside it by their plain names. A
+  name with no leading `/` is walked from it, and one with a leading
+  `/` from `NICE`. The monitor keeps it as text, such as `GAMES/OLD`,
+  empty for `NICE` itself, and not as the one cluster number, and
+  walks it before each name. A cluster would save that walk, a sector
+  or two of the card, but it dies with the mount, and the ROM mounts
+  on its own: the first time, after a card changed, once more after a
+  card's error, and after `nicemon.py sd` wrote the card over the
+  link. The text stands through those, and it is what `DIR`'s header
+  shows. Its rules:
+  - `fs_chdir` walks its path before it changes anything, so an error
+    leaves the current folder as it was. `..` alone is the folder
+    above, which drops the text's last part and reads no card, and in
+    `NICE` it is error -20, so the current folder is never above
+    `NICE`.
+  - The text has at most 255 characters, as a name has, each on its
+    own. It is kept as typed, with no `/` at its start or its end.
+  - The cold start sets `NICE`, and so does the entry `fs_mount`, the
+    mount that a statement's slot asks for, as another card has other
+    folders, also when that mount fails. A slot that the board does
+    not have, error -27, changes nothing. The mounts that the ROM does
+    on its own keep the folder, and so does a program's return.
+  - When the card has no such folder, as after a swap, a name with no
+    leading `/` is error -33, also the empty name of a folder, until
+    `fs_chdir` of `/`. It is an error of its own, as "no
+    such file" for a `DIR` or a `SAVE` would not say what is wrong.
+  - `nicemon.py sd` does not follow it: it reads and writes FAT32 on
+    the host, with its paths from `NICE`. Nor does the loader of
+    `BASIC*.ROM`, which mounts first.
 - **Writing**, in an order that a reset at any point leaves no worse than
   lost clusters, which `fsck.fat` frees. A file opened to write gets its
   directory entry at once, empty, with no clusters; an existing file is
@@ -419,13 +450,14 @@ program cannot do without it, as for state that the monitor keeps. So:
   a negative result for an error. The table became 1.1 with the first
   five, 1.2 with `fs_write` and `fs_delete`, 1.4 with `fs_readname`,
   for the long names (#102), 1.9 with `fs_seek` and `fs_size`
-  (#184), and 1.10 with mode 3 of `fs_open`, to append, and `fs_size`
-  of a file opened to write (#186):
+  (#184), 1.10 with mode 3 of `fs_open`, to append, and `fs_size`
+  of a file opened to write (#186), and 1.11 with `fs_chdir` and
+  `fs_cwd`, the current folder (#217):
 
 | Entry | Arguments | Result |
 |---|---|---|
 | `fs_mount` | R1 the slot | 0, or an error |
-| `fs_open` | R1 the name, one character per word up to a 0 word, which may be a path of the folders inside `NICE`; R2 the mode: 0 read, 1 write (create or truncate), 2 a directory, `NICE` for an empty name or `/`, or one by its path, 3 append (create, or write at the end) | a handle |
+| `fs_open` | R1 the name, one character per word up to a 0 word, which may be a path of the folders, from the current folder, or from `NICE` after a leading `/`; R2 the mode: 0 read, 1 write (create or truncate), 2 a directory, the current folder for an empty name, `NICE` for `/`, or one by its path, 3 append (create, or write at the end) | a handle |
 | `fs_read` | R1 the handle, R2 the buffer, R3 the number of bytes | the bytes read, one per word; 0 at the end |
 | `fs_write` | R1 the handle, R2 the buffer, R3 the number of bytes, one per word | the bytes written, fewer when the card is full |
 | `fs_close` | R1 the handle | 0, or an error |
@@ -434,6 +466,8 @@ program cannot do without it, as for state that the monitor keeps. So:
 | `fs_readname` | R1 the handle of a directory, R2 a buffer of 4 words, R3 a buffer of 256 words | as `fs_readdir`, and the name in R3's buffer, one character per word up to a 0 word: the long name, or the 8.3 name as a name |
 | `fs_seek` | R1 the handle of a file opened to read, R2 a position in bytes, past the size the size | 0, or an error; the next `fs_read` reads from there |
 | `fs_size` | R1 the handle of a file opened to read or to write, R2 the word address of 2 words | 0, or an error, with the position and the size in the 2 words |
+| `fs_chdir` | R1 the path of a folder, as mode 2 of `fs_open` takes it, or `..` for the folder above | 0, or an error, which leaves the current folder as it was |
+| `fs_cwd` | R1 a buffer of 256 words | the length of the current folder's path inside `NICE`, which is in the buffer, one character per word up to a 0 word; 0 in `NICE` |
 
   A file is opened on the slot of the last `fs_mount`. The first `fs_open`
   after reset mounts slot 0, or slot 1 when slot 0 has no card and the
@@ -458,7 +492,9 @@ it, and `LOAD` and `RUN` take a TFTP server as a second argument, and
 since V2.4.1 `SAVE` too (#155). A name
 that ends in `.BIN` is a `.bin` file, as before. `DIR` lists the
 directory, and `DIR "PATH"` a folder inside it, and every name may be a
-path, `LOAD "GAMES/CHESS.BIN"` (#168). The text format is the one that a host pastes into the
+path, `LOAD "GAMES/CHESS.BIN"` (#168). `CD "PATH"` sets the current
+folder, where the names with no leading `/` are looked up, and `DIR`
+with no path lists it (#217). The text format is the one that a host pastes into the
 console, so a program moves between a PC, the console, and the card in
 one format, as the plan for BASIC wants. There are no device numbers
 and no Commodore DOS. [basic/README.md](../basic/README.md#the-statements)
@@ -547,5 +583,6 @@ ROM is developed in niceemu and needs no board.
 | `nicemon.py sd mkdir`, which makes the folder `NICE` (#140) | Done in V2.2 |
 | `nicemon.py sd format`, which writes a new FAT32 to a card (#142) | Done in V2.4 |
 | Paths to the folders inside `NICE`, in the ROM and the tools (#168) | Done in V2.5.1 |
+| The current folder, `fs_chdir`, `fs_cwd`, and BASIC's `CD` (#217) | Done in V3.3.1 |
 | `tools/lib/sdnbd.py`, the whole card as a block device of a Linux host over NBD, for a mount, while the core is held | Done |
 | BASIC's `SAVE`, `LOAD`, and `DIR` | Done in V2.3.2 |

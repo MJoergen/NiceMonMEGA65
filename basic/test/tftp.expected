@@ -896,7 +896,7 @@ File error 27, no such slot
 READY.
 dir "10.0.0.2", "a", "b"
 Syntax error
-DIR [S]             list the files of the card in slot S, or of the one mounted
+DIR [S]             list the files of the current folder, or of the card in S
 DIR "PATH"          list the files of the folder PATH, such as "GAMES/OLD"
 DIR "IP" [, "PAT"]  list the files of nicemon.py tftpd at IP, or those of PAT
 READY.
@@ -920,7 +920,7 @@ Not a TFTP server: IP[:PORT], such as "192.168.1.10" or "192.168.1.10:6969"
 READY.
 dir "10.0.0.2" "*"
 Syntax error
-DIR [S]             list the files of the card in slot S, or of the one mounted
+DIR [S]             list the files of the current folder, or of the card in S
 DIR "PATH"          list the files of the folder PATH, such as "GAMES/OLD"
 DIR "IP" [, "PAT"]  list the files of nicemon.py tftpd at IP, or those of PAT
 READY.
