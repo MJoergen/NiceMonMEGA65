@@ -15,6 +15,13 @@ then COMPILE, and then the same lines again. Each pair must print the
 same, the words or the error. VARS at the end of each program must
 list every function as compiled.
 
+Then come programs of LINED functions over lines (stage 2), with random
+assignments, also to the parameters and to I%, with += and -=, IFs on
+one line and as blocks, and DO loops of a few rounds, with EXITs and an
+= in their middle. After each call a line prints the words of every
+variable, also when the call ended with an error, whose line must be the
+same too.
+
 Exits with status 1 when a pair differs. Only the Python standard
 library is used.
 """
@@ -29,6 +36,8 @@ SEED = 219
 PROGRAMS = 5
 PER_PROGRAM = 100
 CALLS = 2
+LINED_PROGRAMS = 10
+LINED = 20
 STEPS = 400_000_000
 MAX_LINE = 240                          # the characters of a DEF, below BASIC's 254
 
@@ -94,6 +103,78 @@ def definition(r: random.Random, k: int) -> str:
             return line
 
 
+class Lines:
+    """The lines of a random function over lines."""
+
+    def __init__(self, r: random.Random, number_: int) -> None:
+        self.r = r
+        self.number = number_
+        self.text: List[str] = []
+        self.depth = 0                  # of the loops, each with a counter of its own
+
+    def put(self, text: str) -> None:
+        self.text.append(f"{self.number} {text}")
+        self.number += 1
+
+    def x(self) -> str:
+        return expression(self.r, self.r.randint(0, 2))
+
+    def assignment(self) -> str:
+        name = self.r.choice(["A", "B", "I%", "X", "Y", "C"])
+        let = "LET " if self.r.random() < 0.1 else ""
+        return f"{let}{name} {self.r.choice(['=', '=', '=', '+=', '-='])} {self.x()}"
+
+    def simple(self, in_do: bool) -> str:
+        """Statements that go on one line."""
+        k = self.r.random()
+        if k < 0.06:
+            return f"= {self.x()}"
+        if k < 0.12 and in_do:
+            return "EXIT"
+        if k < 0.3:
+            other = f" ELSE {self.simple(in_do)}" if self.r.random() < 0.6 else ""
+            return f"IF {self.x()} THEN {self.simple(in_do)}{other}"
+        if k < 0.5:
+            return f"{self.assignment()}: {self.assignment()}"
+        return self.assignment()
+
+    def block(self, n: int, in_do: bool) -> None:
+        for _ in range(n):
+            k = self.r.random()
+            if k < 0.2:
+                self.put(f"IF {self.x()} THEN")
+                self.block(self.r.randint(0, 2), in_do)
+                if self.r.random() < 0.5:
+                    self.put("ELSE " + self.simple(in_do) if self.r.random() < 0.5 else "ELSE")
+                    self.block(self.r.randint(0, 2), in_do)
+                self.put("ENDIF")
+            elif k < 0.4 and self.depth < 2:
+                self.depth += 1
+                count = f"L{self.depth}"
+                self.put(f"{count} = 0")
+                top = f" {self.r.choice(['WHILE', 'UNTIL'])} {self.x()}" if self.r.random() < 0.3 \
+                    else ""
+                self.put(f"DO{top}: {count} = {count} + 1")
+                self.block(self.r.randint(1, 3), True)
+                more = self.r.randint(1, 5)
+                self.put(self.r.choice([f"LOOP UNTIL {count} >= {more}",
+                                        f"LOOP WHILE {count} < {more}: {self.assignment()}"]))
+                self.depth -= 1
+            else:
+                self.put(self.simple(in_do))
+
+
+def lined(r: random.Random, k: int) -> List[str]:
+    """DEF FNFk(X, Y) over lines, whose numbers start at 100 * k + 100."""
+    while True:
+        f = Lines(r, 100 * k + 100)
+        f.put(f"DEF FNF{k}(X,Y)" + (f": {f.assignment()}" if r.random() < 0.3 else ""))
+        f.block(r.randint(1, 6), False)
+        f.put(f"= {f.x()}")
+        if len(f.text) < 100 and all(len(line) <= MAX_LINE for line in f.text):
+            return f.text
+
+
 def run(emu: str, rom: str, typed: List[str]) -> List[str]:
     with tempfile.NamedTemporaryFile("w", suffix=".txt") as f:
         f.write("".join(f"{line}\r" for line in typed))
@@ -121,6 +202,45 @@ def answers(typed: List[str], out: List[str]) -> List[List[str]]:
             i += 1
         shown.append(out[j + 1:i])
     return shown
+
+
+def check_lined(emu: str, rom: str, r: random.Random) -> int:
+    """The functions over lines: the pairs that differ."""
+    names = ["R", "A", "B", "I%", "C", "L1", "L2", "X", "Y"]
+    show = "?" + ';" ";'.join(f"PEEK(POINTER({n}));PEEK(POINTER({n})+1)" for n in names[:5])
+    show2 = "?" + ';" ";'.join(f"PEEK(POINTER({n}));PEEK(POINTER({n})+1)" for n in names[5:])
+    bad = values = calls = 0
+    for _ in range(LINED_PROGRAMS):
+        functions = [lined(r, k) for k in range(LINED)]
+        typed = [line for f in functions for line in f]
+        first = len(typed)
+        for k in range(LINED):
+            lines = []
+            for _ in range(CALLS):
+                lines += ["A=2.5:B=-3:I%=12:C=1:L1=0:L2=0:X=8:Y=9:R=0",
+                          f"R=FNF{k}({argument(r)},{argument(r)})", show, show2]
+            typed += lines + [f"COMPILE FNF{k}"] + lines
+        shown = answers(typed + ["VARS"], run(emu, rom, typed + ["VARS", "HALT"]))
+        n = 4 * CALLS
+        for k, f in enumerate(functions):
+            got = shown[first + k * (2 * n + 1):first + (k + 1) * (2 * n + 1)]
+            before, compiled, after = got[:n], got[n], got[n + 1:]
+            calls += CALLS
+            values += sum(not a for a in before[1::4])
+            if compiled or before != after or ["no answer"] in before or not all(before[2::4]):
+                print("FAIL compile:", "\n".join(f), before, compiled, after, sep="\n")
+                bad += 1
+        listed = sum(text.startswith("COMPILE FNF") for text in shown[-1])
+        if listed != LINED:
+            print(f"FAIL compile: VARS lists {listed} of {LINED} functions over lines")
+            bad += 1
+    if not calls // 4 < values < calls:
+        print(f"FAIL compile: {values} of {calls} calls over lines have a value")
+        bad += 1
+    print(f"{'FAIL' if bad else 'PASS'} basic compile_lines: {LINED_PROGRAMS * LINED} functions over "
+          f"lines, {values} values and {calls - values} errors"
+          + ("" if bad else ", each the same compiled"))
+    return bad
 
 
 def main() -> None:
@@ -157,6 +277,7 @@ def main() -> None:
         bad += 1
     print(f"{'FAIL' if bad else 'PASS'} basic compile_random: {total} functions, {values} values and "
           f"{total * CALLS - values} errors" + ("" if bad else ", each the same compiled"))
+    bad += check_lined(emu, rom, r)
     sys.exit(1 if bad else 0)
 
 

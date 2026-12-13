@@ -216,7 +216,10 @@ main            CLR     @V_AUTO         ; READY. ends AUTO
 main_auto
                 MOVE    SP, STACK
                 CMP     @V_SBASE, STACK
-        ?!Z     CALL    drop_run        ; in a FN over lines: no frames, no CONT
+        ?Z      JMP     :+
+                CALL    tr_level        ; in a FN over lines: its parameters set back,
+                CALL    drop_run        ; no frames, and no CONT
+:
                 MOVE    @V_SBASE, STACK
                 MOVE    @V_ELIM, STACK-EXPR_ROOM
                 MOVE    @V_SFP, @V_FP   ; an error before a statement runs unwinds none
@@ -940,6 +943,7 @@ I_DEF           .EQU    44              ; of DEF,
 I_ON            .EQU    45              ; of ON,
 I_DO            .EQU    46              ; of DO,
 I_LOOP          .EQU    47              ; of LOOP,
+I_EXIT          .EQU    48              ; of EXIT,
 I_ENDIF         .EQU    49              ; of ENDIF,
 I_ENDPROC       .EQU    50              ; of ENDPROC,
 I_RCURSOR       .EQU    56              ; of RCURSOR,

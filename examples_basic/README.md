@@ -19,6 +19,7 @@ alone in [examples_nasm/](../examples_nasm/README.md).
 | `twinkle.bas` | Twinkle, Twinkle, Little Star on two voices, with `PLAY`, and its verse on the screen ([A tune in BASIC](#a-tune-in-basic), below). |
 | `tunes.bas` | Two tunes on two voices, The Wellerman and Ievan Polkka, with `PLAY` ([Two more tunes](#two-more-tunes), below). |
 | `mandelbrot.bas` | The Mandelbrot set in the chunky mode, 160×128 pixels, with `GRAPHIC` and `DOT` ([The Mandelbrot set](#the-mandelbrot-set), below). |
+| `mandelfn.bas` | The same picture, with its inner loop a function that `COMPILE` turns into machine code ([The Mandelbrot set, compiled](#the-mandelbrot-set-compiled), below). |
 | `mandelc.bas`, `mandelc.c` | The same picture, with its inner loop in C, a routine, `mandelc.bin`, built from `mandelc.c` through WebAssembly, that the program loads beside it and calls with `USR` ([BASIC with C](#basic-with-c), below). |
 | `tennis.bas` | A tennis game against the computer, with sprites, the keys held down, and sound ([Tennis in BASIC](#tennis-in-basic), below). |
 
@@ -126,7 +127,8 @@ ends with `HALT`, which stops the emulator when the program ends, and
 
 runs `sieve.bas`, with `sieve.bin` on a card, `chess.bas`,
 `connect4.bas`, `gomoku.bas`, `twinkle.bas`, `tunes.bas`,
-`mandelbrot.bas`, `mandelc.bas`, with `mandelc.bin` on a card, and
+`mandelbrot.bas`, `mandelfn.bas`, `mandelc.bas`, with `mandelc.bin` on
+a card, and
 `tennis.bas` in `niceemu`, and compares
 what each prints, or for `tennis.bas` the screen, with its file in
 `test/`. It needs mtools and `mkfs.fat` for the
@@ -844,7 +846,25 @@ Nearly all of it is the inner loop, lines 290 to 330, which
 
 `make -C examples_basic test` runs it in `niceemu`, presses a key when
 the picture is done, and compares what it prints, the time, with
-`test/mandelbrot.expected`.
+`test/mandelbrot.expected`. Two lines that the test adds print a sum of
+the picture's pixels as well.
+
+## The Mandelbrot set, compiled
+
+`mandelfn.bas` draws the picture of `mandelbrot.bas`, with its inner
+loop, the iterations of one pixel, as the function `FNM` of lines 410 to
+480. Line 40, `COMPILE FNM`, turns it into machine code, and line 270
+calls it for each pixel. It needs V3.4, no other file, and no tool of
+the PC. Without line 40 the picture is the same, but slower.
+[basic/README.md](../basic/README.md#compiled-functions) says what
+`COMPILE` takes.
+
+In `niceemu`'s test, at a microsecond an instruction, the picture takes
+38.6 seconds, where `mandelbrot.bas` takes 298.3 and `mandelc.bas`
+35.9. About 18 seconds of each are BASIC's own work of the pixels.
+
+`make -C examples_basic test` runs it as `mandelbrot.bas`, with
+`test/mandelfn.expected`, whose sum of the pixels is the same.
 
 ## BASIC with C
 
@@ -1015,5 +1035,5 @@ under 6 ms at most, well within the 16.7 ms of a frame.
 
 `make -C examples_basic test` types the program into BASIC in `niceemu`
 with `--step-time` and holds LEFT for a few frames with `--keys
-test/tennis.keys`. The computer wins the game 7-0, and the test
+test/tennis.keys`. The computer wins the game 7-1, and the test
 compares the screen at the end with `test/tennis.expected`.

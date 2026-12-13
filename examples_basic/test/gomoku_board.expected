@@ -85,7 +85,7 @@ ffff0298: d94420c9 d94420c3 d94420c9 d94420c3 d94420c9 d94420c3 d94420c9 d94420c
 ffff02a0: d94420c6 000fff20 000fff20 000fff20 000fff20 000fff56 000fff41 000fff4c
 ffff02a8: 000fff55 000fff45 000fff20 000fff36 000fff30 000fff2c 000fff20 000fff32
 ffff02b0: 000fff36 000fff20 000fff4e 000fff4f 000fff44 000fff45 000fff53 000fff2c
-ffff02b8: 000fff20 000fff32 000fff39 000fff2e 000fff31 000fff20 000fff53 000fff20
+ffff02b8: 000fff20 000fff32 000fff39 000fff2e 000fff32 000fff20 000fff53 000fff20
 ffff02c0: 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20
 ffff02c8: 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20
 ffff02d0: 000fff20 000fff37 000fff20 d94420c0 d94420c9 d94420c3 d94420c9 d94420c3
@@ -263,7 +263,7 @@ Screen:
 |11                                   VALUE 38, 31 NODES, 28.7 S
 |10                                   WHITE PLAYS H6
 | 9                                   BLACK PLAYS H10
-| 8                                   VALUE 60, 26 NODES, 29.1 S
+| 8                                   VALUE 60, 26 NODES, 29.2 S
 | 7                                   WHITE PLAYS H11
 | 6                                   BLACK PLAYS G9
 | 5                                   VALUE 848, 24 NODES, 29 S

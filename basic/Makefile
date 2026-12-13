@@ -536,6 +536,17 @@ LOAD_TAIL = \rload\r9001 7\003sys 0x8000\rdump 0x9000, 4\rdump 0x1DBFF, 1\rhalt\
 # loop of strings under a low HIMEM, whose sweeps leave the code of two
 # functions in its place. It is last, as a program that runs that long
 # takes only 31 keys typed ahead.
+# compile2: COMPILE of functions over lines (stage 2), test/compile2.bas
+# typed line by line, with --step-time and --wav, whose samples
+# test/wav.py checks. Each statement, every form of IF, and every form of
+# DO, as lines and compiled, with the variables that they set; each error
+# in the middle of a function, both ways, with its line in the function,
+# the variables, and the parameter set back; RESUME and RESUME NEXT; what
+# does not compile, with its line; calls from a FN, a FOR, a PROC, an
+# argument, and with 12 numbers pending; a LOCAL that has a value only
+# while COMPILE runs; ON FRAME's handler, which waits for the function; a
+# note that ends while the code runs; and CTRL-C in a loop without end,
+# after which CONT is refused, and the parameter is set back.
 # listo: LIST's indent and colors (issue #174), test/listo.bas typed line
 # by line. LISTO 1, 2, 0, and 3, and 4, -1, and none, its errors; a
 # program with FOR, NEXT J, I, a block IF with ELSE, DO, LOOP, a FOR
@@ -938,7 +949,7 @@ BASIC_TESTS  = cmds basic expr funcs prog keys edit long move view redo \
                lines arr str struct proc mach frame snd inst play loop \
                sample wav snd_none trap int kw sfn swap spr char graphic dbg \
                find pack listo sect usr load load_emu load_64k time files \
-               dir data cd enter compile
+               dir data cd enter compile compile2
 TESTS        = $(SCRIPT_TESTS) $(BASIC_TESTS)
 
 test:
@@ -1003,6 +1014,7 @@ INPUT_dbg = $(TYPED); printf '$(DBG_TAIL)'
 INPUT_find = $(TYPED); printf '$(FIND_TAIL)'
 INPUT_pack = $(TYPED); printf '$(PACK_TAIL)'
 INPUT_mach = $(TYPED); printf '$(MACH_TAIL)'
+INPUT_compile2 = $(TYPED); printf '\003CONT\rPRINT X\rHALT\r'
 INPUT_trap = $(TYPED); printf '$(TRAP_TAIL)'
 INPUT_snd = printf '$(SND_HEAD)'; $(TYPED)
 INPUT_load = printf '$(LOAD_HEAD)'; \
@@ -1014,9 +1026,9 @@ INPUT_load = printf '$(LOAD_HEAD)'; \
 # card that slot 0 gets a copy of, BASE0_NAME
 $(foreach t,str mach frame swap dbg time files sect cd enter compile,$(eval OPTS_$(t) = --step-time))
 $(foreach t,sample wav,$(eval OPTS_$(t) = --step-time --pcm-wav $(BUILD)/$(t).wav))
-$(foreach t,snd inst play loop,$(eval OPTS_$(t) = --step-time --wav $(BUILD)/$(t).wav))
+$(foreach t,snd inst play loop compile2,$(eval OPTS_$(t) = --step-time --wav $(BUILD)/$(t).wav))
 OPTS_snd_none = --no-sound
-$(foreach t,listo dbg loop data compile,$(eval STEPS_$(t) = $(MAX_STEPS_LONG)))
+$(foreach t,listo dbg loop data compile compile2,$(eval STEPS_$(t) = $(MAX_STEPS_LONG)))
 PROG_usr      = $(BUILD)/usr.bin
 PROG_load     = $(BUILD)/ram128k.bin
 PROG_load_64k = $(BUILD)/ram64k.bin
@@ -1070,7 +1082,7 @@ $(BASIC_TESTS:%=test-%): test-%:
 	    card; \
 	    $(EMU) -t -n $(MAX_STEPS) -i $(BUILD)/$$t.txt $$opts $$sd $(BUILD)/$$t.full.bin | \
 	      $(PYTHON) $(MON_TEST)/fat_tool.py order --sd0 $$base0; fi; \
-	  if [ $$t = snd ] || [ $$t = inst ] || [ $$t = play ] || [ $$t = loop ] || [ $$t = sample ] || [ $$t = wav ]; then $(PYTHON) test/wav.py $(BUILD)/$$t.wav; fi; \
+	  if [ $$t = snd ] || [ $$t = inst ] || [ $$t = play ] || [ $$t = loop ] || [ $$t = sample ] || [ $$t = wav ] || [ $$t = compile2 ]; then $(PYTHON) test/wav.py $(BUILD)/$$t.wav; fi; \
 	  if [ $$t = files ]; then \
 	    $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/files0.img; \
 	    for f in PROG.BAS T.TXT EMPTY.BAS IND.BAS; do echo "$$f:"; \

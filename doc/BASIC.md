@@ -710,7 +710,10 @@ PROC`, with `LOCAL`, `DO` and `LOOP`, and the block `IF`.
 
 `COMPILE FNA [, FNB ...]` (#219, decided on 2026-12-13) turns a function
 of `DEF FN` into machine code in `basic/basic_comp.nasm`. Stage 1, the
-functions on one line, an expression of numbers, is written.
+functions on one line, an expression of numbers, is written, and so is
+stage 2, the functions over lines, with the assignments, `IF`, `DO`,
+`LOOP`, and `EXIT`. Stage 3, `FOR`, the elements of arrays, `PEEK`,
+`POKE`, and `GOTO`, is #222.
 
 - **A statement with no value.** The function's own call runs the code,
   so the program has no address to keep, and prints the same with and
@@ -725,22 +728,39 @@ functions on one line, an expression of numbers, is written.
   move.
 - **Two walks**, the first of which only counts the words and finds what
   is `Can't compile`, so a failure changes nothing.
+- **The blocks nest by their place in the text**, so a loop of the code
+  has no frame. The function ends at the first `=` outside every block
+  and `IF`, or before the next line that starts with `DEF`.
+- **The FN frame is the interpreter's**, for the code of a function over
+  lines and for the walk of `COMPILE` itself. So the numbers that pend
+  are moved aside, an error has its line in the function, and `TRAP`,
+  `RESUME`, and the break key work with no code of their own. The walk
+  marks a variable as assigned with the L frame of a `LOCAL`, which an
+  error takes back.
+- **The test for a value goes** where the compiler knows the answer: for
+  a parameter, for a variable that the function assigned before, outside
+  every block, and for one that has a value when `COMPILE` runs with no
+  frames, as only an edit, `RUN`, `CLR`, or `HIMEM` takes a value away,
+  and each drops the code.
 - **The gain.** In steps of `niceemu` for each call, less those of `Y =
   I` (measured 2026-12-13):
 
 | Body | As its line | Compiled |
 |---|---:|---:|
-| `X` | 247 | 204 |
-| `X * X + 1` | 330 | 211 |
-| `((X + 1) * X - 3) * X + SQR(X * X + 4) / 2` | 683 | 235 |
-| `X * X + ...`, 8 products | 958 | 279 |
+| `X` | 247 | 206 |
+| `X * X + 1` | 330 | 209 |
+| `((X + 1) * X - 3) * X + SQR(X * X + 4) / 2` | 683 | 227 |
+| `X * X + ...`, 8 products | 958 | 249 |
 
-The call is about 200 of them, so the gain comes with stage 2, the
-functions over lines, with their loops inside the code. On the R6, the
-code that stage 2 is to write for the loop of `mandelbrot.bas`, as a
-routine of `USR`, draws the picture in 1543 ms, and in 1744 ms with the
-checks, where BASIC takes 8020 ms and the C of `mandelc.bas` 1274 ms
-(measured 2026-12-13).
+The call is about 200 of them, so the gain is in the functions over
+lines, with their loops inside the code. 1000 rounds of the loop of
+`mandelbrot.bas` take 84717 steps, and 1189963 as lines, 14 times as
+many. The picture takes 38604 ms in `niceemu` with the loop compiled,
+`examples_basic/mandelfn.bas`, 298293 ms as `mandelbrot.bas`, and 35896
+ms with the loop in C, `mandelc.bas`. On the R6, code written by a
+script as stage 2 was to write it drew the picture in 1744 ms with the
+checks, and in 1543 ms without, where BASIC took 8020 ms and the C 1274
+ms (measured 2026-12-13).
 
 ### The machine
 
@@ -2391,8 +2411,8 @@ Each has an issue, under #54.
     files, #180, whose first version is written in V3.1, as
     [Data files](#data-files) has it; and the debugger, #200, whose
     four stages are written in V3.3, as [The debugger](#the-debugger)
-    has it; and the compiler, #219, whose stage 1 is written for V3.4,
-    as [The compiler](#the-compiler) has it.
+    has it; and the compiler, #219, whose stages 1 and 2 are written
+    for V3.4, as [The compiler](#the-compiler) has it.
 
 ## What the stages need of the monitor
 
@@ -2658,6 +2678,10 @@ The first stage of `COMPILE`, #219, the functions on one line, is 318
 words more, where 400 to 500 were guessed: 262 of `basic_comp.nasm`, 17
 of `VARS`, 13 of the call, 12 of the sweep, 11 of `HELP`, and 3 of the
 keyword and the error. It leaves 2248 free (measured 2026-12-13).
+Its stage 2, the functions over lines, is 446 words more, where 450 to
+600 were guessed: 435 of `basic_comp.nasm`, 11 of the call and the FN
+frame, and 2 that set the parameters back after a break, less 2 of
+`HELP`. It leaves 1802 free (measured 2026-12-13).
 What is left to save is in the instruction set: three words of ten of
 BASIC's code are constant words, 4827, and a constant inside the
 instruction word, the idea of

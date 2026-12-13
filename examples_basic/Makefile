@@ -66,7 +66,12 @@
 # mandelbrot.bas draws the Mandelbrot set in the chunky mode. The test
 # types it into BASIC in niceemu, with --step-time, so that TI counts a
 # microsecond a step, presses a key once it has drawn, and compares what
-# it prints, its time, with test/mandelbrot.expected.
+# it prints, its time and a sum of the picture's pixels (PICTURE, two
+# lines that the test adds), with test/mandelbrot.expected.
+#
+# mandelfn.bas draws the same picture with its inner loop a function of
+# DEF FN, which COMPILE turns into machine code. It is tested as
+# mandelbrot.bas is, with test/mandelfn.expected, which has the same sum.
 #
 # mandelc.bas draws the same picture with its inner loop in C, a routine
 # that it loads above its HIMEM, as sieve.bas does, and calls with USR.
@@ -87,8 +92,8 @@
 # make          builds build/sieve.bin and build/mandelc.bin
 # make test     runs sieve.bas, chess.bas twice, connect4.bas twice,
 #               gomoku.bas twice,
-#               twinkle.bas, tunes.bas, mandelbrot.bas, mandelc.bas, and
-#               tennis.bas in niceemu
+#               twinkle.bas, tunes.bas, mandelbrot.bas, mandelfn.bas,
+#               mandelc.bas, and tennis.bas in niceemu
 # make clean    removes build/ and test/build/
 #
 # Needs Python 3, and for mandelc.bin clang with the wasm32 target and
@@ -103,6 +108,8 @@ ROM_TEST = ../build/rom_test.bin
 BUILD    = build
 SIEVE    = $(BUILD)/sieve.bin
 MANDELC  = $(BUILD)/mandelc.bin
+# The statements that sum the pixels of the chunky mode's picture in S
+PICTURE  = S = 0: FOR Y = 0 TO 127: FOR X = 0 TO 159: S = (S * 31 + RDOT(X, Y)) MOD 65521: NEXT: NEXT
 # The tools are prerequisites, so a bump of the submodule rebuilds the files.
 NICEASM  = $(wildcard $(NICE_CPU)/assembler/*.py)
 NICEWASM = $(wildcard $(NICE_CPU)/translator/*.py)
@@ -181,11 +188,18 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST)
 	    sys.exit(not 46 <= w.getnframes() / w.getframerate() <= 50)' test/build/tunes.wav; \
 	then echo "PASS tunes"; \
 	else echo "FAIL tunes"; diff test/tunes.expected test/build/tunes.out; exit 1; fi
-	{ cat mandelbrot.bas; printf 'RUN\n \nHALT\n'; } | tr '\n' '\r' > test/build/mandelbrot.in
+	{ cat mandelbrot.bas; printf '375 $(PICTURE)\n395 PRINT "PICTURE "; S\nRUN\n \nHALT\n'; } \
+	  | tr '\n' '\r' > test/build/mandelbrot.in
 	$(EMU) -s -n 400000000 --step-time -i test/build/mandelbrot.in \
 	  $(ROM_TEST) | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' > test/build/mandelbrot.out
 	@if cmp -s test/mandelbrot.expected test/build/mandelbrot.out; then echo "PASS mandelbrot"; \
 	else echo "FAIL mandelbrot"; diff test/mandelbrot.expected test/build/mandelbrot.out; exit 1; fi
+	{ cat mandelfn.bas; printf '305 $(PICTURE)\n325 PRINT "PICTURE "; S\nRUN\n \nHALT\n'; } \
+	  | tr '\n' '\r' > test/build/mandelfn.in
+	$(EMU) -s -n 200000000 --step-time -i test/build/mandelfn.in \
+	  $(ROM_TEST) | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' > test/build/mandelfn.out
+	@if cmp -s test/mandelfn.expected test/build/mandelfn.out; then echo "PASS mandelfn"; \
+	else echo "FAIL mandelfn"; diff test/mandelfn.expected test/build/mandelfn.out; exit 1; fi
 	printf 'RUN "EXAMPLES/MANDELC"\r \rHALT\r' > test/build/mandelc.in
 	$(EMU) -s -n 100000000 --step-time --sd0 test/build/mandelc.img -i test/build/mandelc.in \
 	  $(ROM_TEST) | sed -e '/^Halted/,$$d' > test/build/mandelc.out

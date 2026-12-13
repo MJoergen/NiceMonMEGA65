@@ -540,6 +540,23 @@ operator a command of the FPU, with a test for 0 before a division. The
 code ends with a jump to `check_flags`, which returns to the call or
 raises the error. `basic_comp.nasm` writes it.
 
+A function over lines runs its code in the FN frame that its lines would
+run in, so an error, a `TRAP`, and the break key find what they find in
+an interpreted one. The code writes the address of a line to `V_CUR`
+where the line changes, for the error's number. It checks the FPU's
+flags before each assignment and each jump, and a `LOOP` that goes back
+counts `V_POLL` down, as `run` does at each statement, and then calls
+`poll_tick`. `IF` and `DO` are jumps, with no frame.
+
+`COMPILE` walks the function in such a FN frame too, with `V_CUR` the
+line that it reads, so `Can't compile` has that line. A variable that
+has a value at the `COMPILE`, a parameter, and one that the function
+assigned before, outside every `IF` and loop, need no test for a value.
+The walk gives the last two a value in an L frame, as `LOCAL` does,
+which goes when the walk ends or fails. When frames are there at the
+`COMPILE`, as in a `PROC` or a `FOR`, a value may be a `LOCAL`'s, and
+the code keeps every test.
+
 ## LIST
 
 `LIST` turns the tokens back into text. It writes the keywords in upper

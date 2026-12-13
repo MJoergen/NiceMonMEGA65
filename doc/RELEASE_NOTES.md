@@ -35,6 +35,15 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 **New.**
 
+- BASIC's `COMPILE FNA` turns a function of `DEF FN` into machine code,
+  which its calls then run, with the same values and the same errors. It
+  takes functions of numbers, on one line or over lines, with
+  assignments, `IF`, and `DO` loops, and anything else is `Can't
+  compile`. `VARS` lists the compiled functions.
+  `examples_basic/mandelfn.bas` is `mandelbrot.bas` with its inner loop
+  compiled
+  ([#219](https://github.com/MJoergen/NiceMonMEGA65/issues/219),
+  [basic/README.md](../basic/README.md#compiled-functions)).
 - BASIC's `LIST` shows the sections of a program, with an empty line
   before each, after `LISTO 7`. A section starts where the line numbers
   jump by more than 10, and at a line marked as `REM ## THE TITLE`.
@@ -49,6 +58,8 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 **Fixed.**
 
+- The parameters of a function over lines have their own values again
+  after CTRL-C, `STOP`, or `END` in it. They kept those of the call.
 - `LIST` no longer ends the indent of a procedure at an early exit, as
   in `IF A = 0 THEN ENDPROC`. That line and those after it were one
   level too far out, also in a file that `SAVE` wrote.

@@ -116,7 +116,7 @@ header is the authoritative address map.
     make tftpd [TFTP_DIR=d] [TFTP_PORT=69] # tools/nicemon.py tftpd for BASIC's LOAD and DIR, with listings for DIR "IP", "*.BIN"; ARGS=--write for SAVE and BSAVE (#155)
     make tftptest         # nicemon.py tftpd, and BASIC's TFTP in niceemu --eth-udp against it, no board
     make tcptest          # the monitor's TCP in niceemu against tools/lib/tcppeer.py, and its timers with --step-time, no board
-    make weathertest      # examples_c/weather.c (#128): its parse on the host, and the program in niceemu against tools/lib/tcppeer.py, and so examples_basic/weather.bas, and make -C examples_nasm test and make -C examples_basic test (sieve.bas, chess.bas, connect4.bas, gomoku.bas, twinkle.bas, tunes.bas, mandelbrot.bas, mandelc.bas, tennis.bas) in niceemu, no board
+    make weathertest      # examples_c/weather.c (#128): its parse on the host, and the program in niceemu against tools/lib/tcppeer.py, and so examples_basic/weather.bas, and make -C examples_nasm test and make -C examples_basic test (sieve.bas, chess.bas, connect4.bas, gomoku.bas, twinkle.bas, tunes.bas, mandelbrot.bas, mandelfn.bas, mandelc.bas, tennis.bas) in niceemu, no board
     make sdcard CMD=ls    # the board's SD card over the link: ls [PATH], get NAME [DEST], put SRC [NAME], del NAME, mkdir [PATH], --slot N format (ETH= or PORT=); a NAME may be a path, GAMES/CHESS.BIN (#168)
     make sdnbd            # the board's SD card as a disk over NBD, for nbd-client and a mount on Linux; holds the core until Ctrl-C (ETH= or PORT=)
     make sdtest           # nicemon.py sd and nbd on niceemu --link with images that mtools made, no board
@@ -279,8 +279,9 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   lines of the font RAM and as text, tested both ways,
   `twinkle.bas`, a tune on two voices with `PLAY`,
   `tunes.bas`, two more, The Wellerman and Ievan Polkka,
-  `mandelbrot.bas`, the Mandelbrot set in the chunky mode, and
-  `mandelc.bas`, the same with its inner loop in C, `mandelc.c`, which
+  `mandelbrot.bas`, the Mandelbrot set in the chunky mode,
+  `mandelfn.bas`, the same with its inner loop a function of `COMPILE`,
+  and `mandelc.bas`, with it in C, `mandelc.c`, which
   clang and nicewasm build behind `mandelc_entry.nasm` into a routine
   that it calls with `USR`, and `tennis.bas`, a tennis game against
   the computer with sprites, from nice_tennis, all tested in niceemu.
@@ -330,7 +331,7 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `EOF`, `LOF`, and `DIR$`, in
   `basic_file.nasm`, and the debugger of #200, `TRACE`, `STEP`,
   the line shown at a stop, `VARS`, `WHERE`, and `BREAK`, in `basic_dbg.nasm`, and
-  `COMPILE` (#219), whose stage 1, the functions on one line, is written, in `basic_comp.nasm`), on the entries of the dispatch table alone, as a
+  `COMPILE` (#219), whose stages 1 and 2, the functions on one line and over lines, are written, in `basic_comp.nasm`), on the entries of the dispatch table alone, as a
   program is, with its tests of the statements in `basic/test/`, its
   benchmarks in `basic/bench/`, the ECMA-55 suite's runner,
   `basic/test/ecma55.py`, and

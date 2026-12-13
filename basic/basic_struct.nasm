@@ -183,13 +183,36 @@ fc_end
 ; fc_code: a compiled function: its code, after the first word of the
 ; block that R11 has with bit 31 set (basic_comp.nasm)
 fc_code
-                SUB     R11, R11, CODE_FN-1
-                CALL    R11
+                SUB     R9, R11, CODE_FN-1
+                CMP     @R10, T_EQ
+        ?!Z     JMP     :+
+                CALL    R9              ; on one line
                 JMP     fc_end
+:
+                MOVE    R11, @-1[R9]    ; over lines: the DEF's line
+                JMP     fc_lines
 ; fc_body: a function over lines: a FN frame, with the numbers that pend
 ; on the FPU's stack, and its lines from R10, the DEF's line R11, up to
-; its =, which returns from fn_body
+; its =, which returns from fn_body; fc_lines: the same with the code R9
+; in the place of run
 fc_body
+                MOVE    R9, run
+fc_lines
+                MOVE    R6, @1[SP]      ; the kind
+                CALL    fn_frame
+                MOVE    @V_CUR, R11
+                MOVE    R8, R10
+                CALL    fn_body
+                JMP     fc_end
+fn_body
+                MOVE    @V_SBASE, SP
+                SUB     R1, SP, EXPR_ROOM
+                MOVE    @V_ELIM, R1
+                JMP     R9
+
+; fn_frame: a FN frame of the kind R6, with the numbers that pend on the
+; FPU's stack, which leave it. Uses R1-R5.
+fn_frame
                 CMP     SP, STACK-FN_ROOM
         ?C      JMP     err_complex
                 AND     R4, @FPU_STATUS, 0x1F  ; the numbers that pend
@@ -203,8 +226,7 @@ fc_body
                 MOVE    @1[R1], @V_SBASE
                 MOVE    @2[R1], @V_CUR
                 MOVE    @3[R1], @V_SSB
-                MOVE    R2++, SP
-                MOVE    @4[R1], @R2     ; the kind
+                MOVE    @4[R1], R6
                 MOVE    @5[R1], R4
                 MOVE    @6[R1], @V_STMT  ; for TRAP: the call's statement,
                 MOVE    @7[R1], @V_SFP  ; and its frames
@@ -221,15 +243,7 @@ fc_body
                 JMP     :-
 :
                 MOVE    @V_SSB, @V_SSP
-                MOVE    @V_CUR, R11
-                MOVE    R8, R10
-                CALL    fn_body
-                JMP     fc_end
-fn_body
-                MOVE    @V_SBASE, SP
-                SUB     R1, SP, EXPR_ROOM
-                MOVE    @V_ELIM, R1
-                JMP     run
+                RET
 
 ; = X: the value of the FN over lines that runs, X, back to the
 ; expression that called it, without the frames after its FN frame, each
@@ -245,6 +259,9 @@ st_fnret
                 MOVE    R1, @4[R1]      ; the kind
                 CALL    fn_eq
                 POP     R1
+; fn_leave: the same for the FN frame R1, with the value there already,
+; for a compiled function and COMPILE (basic_comp.nasm)
+fn_leave
                 CALL    unwind
                 MOVE    @V_CUR, @2[R1]
                 MOVE    @V_SSB, @3[R1]

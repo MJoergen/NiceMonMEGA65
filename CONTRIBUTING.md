@@ -1475,7 +1475,10 @@ examples that run in `niceemu`:
   `examples_basic/test/tunes.expected` and 46 to 50 seconds. Last, it
   runs `examples_basic/mandelbrot.bas` in `niceemu` with `--step-time`,
   presses a key when the picture is done, and compares the time that it
-  prints with `examples_basic/test/mandelbrot.expected`, and
+  prints, and a sum of the picture's pixels, with
+  `examples_basic/test/mandelbrot.expected`, `examples_basic/mandelfn.bas`
+  as well, with `examples_basic/test/mandelfn.expected`, which has the
+  same sum, and
   `examples_basic/mandelc.bas` as `sieve.bas`, with `mandelc.bin`,
   built from `mandelc.c`, on a card, and
   `examples_basic/test/mandelc.expected`. Then it types
