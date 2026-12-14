@@ -1,12 +1,13 @@
 ; Reads through the core's data bus what the other programs leave to the
 ; debug link: the fetch statistics (MICROARCH.md §8.1), the microsecond
-; counter of DEVICES.md §3, the board's registers, and the fonts of DEVICES.md
-; §1.8. It leaves the results in memory at RESULT, where tb_nicemon reads
+; counter of DEVICES.md §3, the board's registers, the fonts of DEVICES.md
+; §1.8, and the keys held down of DEVICES.md §14. It leaves the results in memory at RESULT, where tb_nicemon reads
 ; them over the link.
 ;
 ; It writes a row of the glyph of 0x80 in the font RAM and reads it at once,
 ; reads a row of Spleen's A in the character ROM, writes it, which is
 ; dropped, and reads it again, and selects the font RAM with the font base.
+; It writes a word of the keys held down, which is dropped, and reads it.
 ;
 ; A start of the core clears the fetch statistics, and the program stops
 ; them first, so FS_CYCLES holds the few cycles before the stop, and the
@@ -26,6 +27,7 @@ BRD_SW          .EQU    0xFFFFFF96
 GLYPH           .EQU    0xFFFE1005      ; row 5 of 0x80 in the font RAM
 ROM_A           .EQU    0xFFFE2829      ; row 9 of A in the character ROM
 FONT_BASE       .EQU    0xFFFFFF86
+KEYS_2          .EQU    0xFFFC0002      ; the keys held down 0x40-0x5F
 RESULT          .EQU    0x100
 
                 MOVE    @FS_CTRL, 0     ; stop the fetch statistics
@@ -55,4 +57,6 @@ DELAY           SUB[M]  R3, R3, 1
                 MOVE    @0x10C, @ROM_A  ; Spleen's row still
                 MOVE    @FONT_BASE, 0xFFFE0000  ; the font RAM shown
                 MOVE    @0x10D, @FONT_BASE
+                MOVE    @KEYS_2, 0xFF   ; dropped
+                MOVE    @0x10E, @KEYS_2 ; the host's and the keyboard's keys
                 HALT

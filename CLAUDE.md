@@ -164,7 +164,8 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `kbd_m65_ascii.vhd` for the MEGA65, `kbd_ps2.vhd` and `kbd_ps2_ascii.vhd` for
   the Nexys4DDR's PS/2, and the debugger's toggle keys, `kbd_m65_toggle.vhd`
   and `kbd_ps2_toggle.vhd`, and the keys held down, the bitmap of USB HID
-  IDs at `0xFFFC0000` (#191), `kbd_m65_keys.vhd` and `kbd_ps2_keys.vhd`), the on-board debugger (`dbg/dbg.vhd`,
+  IDs at `0xFFFC0000` (#191), `kbd_m65_keys.vhd` and `kbd_ps2_keys.vhd`,
+  which `nicemon.vhd` ORs with those that the link holds, #216), the on-board debugger (`dbg/dbg.vhd`,
   `dbg/dbg_host.vhd`, its adapter to the link's side port, `nicemon`'s
   `dbg_*` ports, `dbg/dbg_decode.vhd`, the decode of an instruction, and
   `dbg/dbg_set.vhd`, the text and the parse of the settings page), the
@@ -284,7 +285,8 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   and `mandelc.bas`, with it in C, `mandelc.c`, which
   nice_cpu's `nicebuild.py --entries` builds into a routine
   that it calls with `USR`, and `tennis.bas`, a tennis game against
-  the computer with sprites, from nice_tennis, all tested in niceemu.
+  the computer with sprites, from nice_tennis, which the test's bot,
+  `test/tennis.py`, plays over the link (#216), all tested in niceemu.
   `demo/`: nice_cpu's demo (`nice_cpu/demo`,
   since V1.7), built by its Makefile with the board's `text.nasm`, a
   program at 0x8000, `demo.bin`, which the release ships as an asset of

@@ -128,12 +128,10 @@ ends with `HALT`, which stops the emulator when the program ends, and
 runs `sieve.bas`, with `sieve.bin` on a card, `chess.bas`,
 `connect4.bas`, `gomoku.bas`, `twinkle.bas`, `tunes.bas`,
 `mandelbrot.bas`, `mandelfn.bas`, `mandelc.bas`, with `mandelc.bin` on
-a card, and
-`tennis.bas` in `niceemu`, and compares
-what each prints, or for `tennis.bas` the screen, with its file in
-`test/`. It needs mtools and `mkfs.fat` for the
-card. `make weathertest` at the top runs it, and `weather.bas` against
-a server of the test
+a card, and `tennis.bas` in `niceemu`, and compares what each prints
+with its file in `test/`. A script plays `tennis.bas`, and must win. It
+needs mtools and `mkfs.fat` for the card. `make weathertest` at the top
+runs it, and `weather.bas` against a server of the test
 ([CONTRIBUTING.md](../CONTRIBUTING.md#the-examples)).
 
 ## Writing programs like these
@@ -1062,7 +1060,9 @@ wall or the net, three notes for a point, and a tune at the game's end.
 On the MEGA65 R6, the work of a frame takes 2.5 ms on average and
 under 6 ms at most, well within the 16.7 ms of a frame.
 
-`make -C examples_basic test` types the program into BASIC in `niceemu`
-with `--step-time` and holds LEFT for a few frames with `--keys
-test/tennis.keys`. The computer wins the game 7-1, and the test
-compares the screen at the end with `test/tennis.expected`.
+`make -C examples_basic test` runs `test/tennis.py`, which plays the game
+in `niceemu` and must win it. The script types the program into BASIC,
+stops the game once a frame over the debug link, reads where the sprites
+are, and holds the keys down with a write to `0xFFFC0002`. It computes
+where the ball comes down with the game's own physics, and hits it to
+where the computer's player cannot be in time.

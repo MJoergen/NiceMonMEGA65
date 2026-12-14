@@ -1717,12 +1717,20 @@ def test_counters_stop(link: Link) -> None:
 KEYS = 0xFFFC0000
 KEYS_SIG = 0xFFFC0008
 KEYS_SIGNATURE = 0x4B455953
+# MOVE @0x100, @0xFFFC0002; MOVE @0xFFFC0002, 0; MOVE @0x101, @0xFFFC0002;
+# HALT, with the keys' third word
+KEYS_PROGRAM = list(enumerate([
+    0x001C3800, 0x100, KEYS + 2, 0x001C1800, KEYS + 2, 0,
+    0x001C3800, 0x101, KEYS + 2, 0x0C000000]))
 
 
 def test_keys(link: Link) -> None:
     """The keys held down read 0, as no one types at the board during the
     test, and the signature reads "KEYS". The words after it read 0, and
-    the block drops a write."""
+    drop a write, as the signature does. The link's writes to the keys
+    hold them, each word its own, and a hold, a start, and a clear keep
+    them; a program reads them, and its write is dropped (issue #216). At
+    the end none is held."""
     words = [rd(link, KEYS + n) for n in range(8)]
     check("no key held at 0xFFFC0000-07", words == [0] * 8,
           " ".join(f"{w:08X}" for w in words))
@@ -1732,10 +1740,29 @@ def test_keys(link: Link) -> None:
     rest = [rd(link, KEYS + n) for n in (0x09, 0x80, 0xFF)]
     check("the reserved words of the block for input read 0",
           rest == [0] * 3, " ".join(f"{w:08X}" for w in rest))
-    ok = wr(link, KEYS, 0xFFFFFFFF) and wr(link, KEYS_SIG, 0x12345678)
-    got = (rd(link, KEYS), rd(link, KEYS_SIG))
-    check("the block for input drops a write",
+    ok = wr(link, KEYS + 9, 0xFFFFFFFF) and wr(link, KEYS_SIG, 0x12345678)
+    got = (rd(link, KEYS + 9), rd(link, KEYS_SIG))
+    check("the block for input drops a write to the signature and after it",
           ok and got == (0, KEYS_SIGNATURE), f"{got[0]:08X} {got[1]:08X}")
+    held = [0x80000001 + (n << 8) for n in range(8)]
+    link.write(KEYS, held)
+    words = link.read(KEYS, 8)
+    check("the link's writes hold keys", words == held,
+          " ".join(f"{w:08X}" for w in words))
+    load_words(link, KEYS_PROGRAM)      # which clears the memory
+    kept = link.read(KEYS, 8)
+    link.control(RAM)
+    reason = wait_halt(link)
+    got = (rd(link, 0x100), rd(link, 0x101))
+    check("a program reads the link's keys, and its write is dropped; a "
+          "clear and a start keep them",
+          reason == 1 and got == (held[2], held[2]) and kept == held,
+          f"{got[0]:08X} {got[1]:08X}")
+    link.control(HOLD | RAM)
+    link.write(KEYS, [0] * 8)
+    words = link.read(KEYS, 8)
+    check("the link releases its keys", words == [0] * 8,
+          " ".join(f"{w:08X}" for w in words))
 
 
 # The clock of the time of day of nice_cpu's DEVICES.md section 10

@@ -555,8 +555,9 @@ read counter as 0 and does not write them. Between the programs, the
 testbench writes and reads the board's registers, and checks that a
 clear of the memory and a start keep them. It reads the keys held down
 that it gives the system, the signature `KEYS`, and the block's other
-words as 0, and checks that the block drops a write and leaves the RAM
-under it. Then it types on the keyboard
+words as 0, and checks that a write over the link holds keys, beside
+the keyboard's, until a reset, that the block drops any other write, and
+that it leaves the RAM under it. Then it types on the keyboard
 input, which is dropped while the core is held in reset, and input for
 `sim/fifo.nasm` while it runs, and after a break on the UART, which ends
 the line's input and not the keyboard's. Then it drives the link over
@@ -1046,7 +1047,9 @@ bitstream has one. Then it hides the ROM and uses the link:
   drops a write, and that `0xFFFFFF11` is memory, as in niceemu. It
   checks that the block for input at `0xFFFC0000` holds no key, as no
   one types at the board meanwhile, has the signature `KEYS` at
-  `0xFFFC0008`, reads 0 in its reserved words, and drops a write.
+  `0xFFFC0008`, reads 0 in its reserved words, and drops a write there.
+  It holds keys over the link, which a program reads and cannot write,
+  and which a clear and a start keep, and releases them.
   It sets the clock of the time of day to the host's time, and checks
   that it is set, and counts as the host's clock does over a start,
   which keeps it.
@@ -1490,9 +1493,10 @@ examples that run in `niceemu`:
   built from `mandelc.c`, on a card, and
   `examples_basic/test/mandelc.expected`. Then it types
   `examples_basic/tennis.bas` into BASIC in `niceemu` with
-  `--step-time` and `--keys examples_basic/test/tennis.keys`, lets the
-  computer play a whole game, and compares the screen at the end with
-  `examples_basic/test/tennis.expected`.
+  `--link`, and `examples_basic/test/tennis.py` plays a whole game
+  against the computer, which it must win: it stops the game once a
+  frame with a watchpoint on a sprite's position, reads the sprites, and
+  holds the keys down over the link.
 - `tools/weathertest.py` checks first that the program ends 1K words
   below `0xE000`, the variables of the Nexys4DDR, so that it fits in the Nexys4DDR's memory with its
   page of wasm memory. Then it runs the program under the monitor of the

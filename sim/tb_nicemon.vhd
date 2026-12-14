@@ -116,8 +116,9 @@
 --    toggles of frame_i, one every 2 us here, and drops a write (issues
 --    #189 and #190).
 --    The block for input reads the keys held down, 32 to a word, and the
---    signature, and its other words 0; it takes no write, and leaves the
---    RAM it aliases (issue #191).
+--    signature, and its other words 0; the link's write to the keys sets
+--    the host's, which read ORed with the keyboard's, and any other write
+--    is dropped, and leaves the RAM it aliases (issues #191 and #216).
 --    It writes and reads the board's registers (LEDs, RGB levels, display
 --    segments), which go out, and reads the buttons and switches; the
 --    read-only words and those that are not registers take no write.
@@ -128,8 +129,9 @@
 --    counter, right after the cycle counter; the LEDs, which it writes; and
 --    the buttons and switches; and the fonts, a row of the font RAM that
 --    it writes and reads at once, a row of the ROM, which drops its write,
---    and the font base, which selects the RAM. The start kept the screen's
---    and the board's registers.
+--    and the font base, which selects the RAM; and the keys held down, the
+--    host's with the keyboard's, whose write it tries in vain. The start
+--    kept the screen's and the board's registers, and the host's keys.
 -- 10. Clear the memory: what the programs left is gone, the font RAM, the
 --    font base, the mode word, the palette, and the sprites included, and
 --    the core is held. The station keeps its
@@ -1484,13 +1486,29 @@ begin
       check("FFFC0009", "00000000");
       check("FFFC00FF", "00000000");
       read_word("00000001", alias_v);
-      wr("FFFC0001", "FFFFFFFF");
       wr("FFFC0008", "12345678");
       wr("FFFC0009", "12345678");
-      check("FFFC0001", "00000000");
       check("FFFC0008", "4B455953");
       check("FFFC0009", "00000000");
       check("00000001", to_hstring(alias_v));
+      -- The host's keys, a word at a time, ORed with the keyboard's
+      for i in 0 to 7 loop
+         wr("FFFC000" & integer'image(i), "8000000" & integer'image(i + 1));
+      end loop;
+      check("FFFC0000", "80000011");
+      check("FFFC0001", "80000002");
+      check("FFFC0002", "80010003");
+      for i in 3 to 7 loop
+         check("FFFC000" & integer'image(i), "8000000" & integer'image(i + 1));
+      end loop;
+      check("00000001", to_hstring(alias_v));
+      for i in 0 to 7 loop
+         wr("FFFC000" & integer'image(i), "00000000");
+      end loop;
+      check("FFFC0000", "00000010");         -- the keyboard's keys stay
+      check("FFFC0001", "00000000");
+      check("FFFC0007", "80000000");
+      wr("FFFC0002", "00008000");            -- 0x4F, held from here on
 
       report "tb_nicemon: the board's devices";
       check("FFFFFF90", "00000000");         -- all clear after reset
@@ -1575,12 +1593,14 @@ begin
       check("0000010B", "0000" & to_hstring(C_FONT(16#41# * 32 + 9)));  -- Spleen's A
       check("0000010C", "0000" & to_hstring(C_FONT(16#41# * 32 + 9)));  -- the write dropped
       check("0000010D", "FFFE0000");                                    -- the font base
+      check("0000010E", "00018000");                                    -- the keys, the write dropped
       assert scr_fnt_ram = '1'
          report "tb_nicemon: the core's font base does not select the font RAM"
          severity failure;
       -- A start does not clear the screen's and the board's registers
       check("FFFFFF81", "00000021");
       check("FFFFFF94", "FEDCBA98");
+      check("FFFC0002", "00018000");         -- the host's keys
       brd_btn <= "00000";
       brd_sw  <= X"0000";
       wait for 100 ns;
@@ -1598,6 +1618,7 @@ begin
       check("FFFFFF82", "00000000");
       check("FFFFFF85", "00000000");
       check("FFFFFF86", "00000000");                                    -- the font base
+      check("FFFC0002", "00018000");                                    -- the host's keys stay
       assert scr_cur_x = 0 and scr_cur_y = 0 and scr_fnt_ram = '0'
          report "tb_nicemon: the clear does not reset the cursor and the font base"
          severity failure;
@@ -2011,6 +2032,7 @@ begin
       check("FFFFFF81", "00000000");         -- the screen's registers
       check("FFFFFF85", "00000000");
       check("FFFFFF86", "00000000");
+      check("FFFC0002", "00010000");         -- the host's keys
       check("FFFFFF90", "00000000");         -- the board's registers
       check("FFFFFF94", "00000000");
       check("FFFFFF9F", "00895440");         -- the baud rate

@@ -93,10 +93,13 @@
 --                          kbd_keys_i, bit n mod 32 of word n / 32 for the
 --                          key with the HID ID n, and the signature
 --                          0x4B455953, "KEYS", at 0xFFFC0008. The other
---                          words read 0. The block takes no write, also
---                          none of the link's. An instruction fetch in
---                          the block reads the memory that the address
---                          aliases.
+--                          words read 0. The link's write to 0xFFFC0000-07
+--                          sets the 32 keys of the word that the host
+--                          holds, which every read returns ORed with the
+--                          keyboard's (issue #216). Only rst_i releases
+--                          them. Every other write is dropped. An
+--                          instruction fetch in the block reads the
+--                          memory that the address aliases.
 --   0xFFFD0000-0xFFFD7FFF  With G_BITMAP, the block for video of DEVICES.md
 --                          §1.12 and §13, whose memories are the display's
 --                          (vid_*_o, in src/video/vid_mem.vhd): the palette
@@ -851,8 +854,12 @@ architecture synthesis of nicemon is
    attribute async_reg : string;
    attribute async_reg of frame_s : signal is "TRUE";
 
-   -- The keys held down, kbd_keys_i a cycle late
-   signal keys : std_logic_vector(255 downto 0) := (others => '0');
+   -- The keys that the host on the link holds, and the keys held down:
+   -- those ORed with kbd_keys_i, a cycle late. The OR is in front of the
+   -- register, so it is not on the path of a read. The link's next request
+   -- comes more than a cycle after its write.
+   signal host_keys : std_logic_vector(255 downto 0) := (others => '0');
+   signal keys      : std_logic_vector(255 downto 0) := (others => '0');
 
    -- Word n of the keys held down, bits 32 * n + 31 .. 32 * n
    function key_word(k : std_logic_vector(255 downto 0);
@@ -1184,8 +1191,15 @@ begin
             null;
          elsif is_key(addr) then
             -- The keys held down, 32 to a word, and the signature; the
-            -- other words read 0, and a write is dropped.
-            if we = '0' and addr(7 downto 3) = "00000" then
+            -- other words read 0. The link's write to the keys sets the
+            -- host's, and any other write is dropped.
+            if we = '1' and link and addr(7 downto 3) = "00000" then
+               for i in 0 to 7 loop
+                  if addr(2 downto 0) = std_logic_vector(to_unsigned(i, 3)) then
+                     host_keys(32 * i + 31 downto 32 * i) <= wdata;
+                  end if;
+               end loop;
+            elsif we = '0' and addr(7 downto 3) = "00000" then
                rd_io <= key_word(keys, addr(2 downto 0));
             elsif we = '0' and addr(7 downto 0) = X"08" then
                rd_io <= C_KEY_SIG;
@@ -1337,6 +1351,7 @@ begin
             link_ack     <= '0';
             cpu_tx_valid <= '0';
             read_count   <= (others => '0');
+            host_keys    <= (others => '0');
          end if;
 
          tx_wait  <= tx_wait_v;
@@ -1581,11 +1596,12 @@ begin
    -- The frame counter counts each toggle of frame_i, after a synchronizer
    -- from the display's clock domain. The constraints of the boards bound
    -- the path from the display's clock (synth/mega65/mega65.xdc). The keys
-   -- held down, in the system clock domain already, are registered here.
+   -- held down, in the system clock domain already, are registered here,
+   -- with the host's.
    p_frame : process (clk_i)
    begin
       if rising_edge(clk_i) then
-         keys    <= kbd_keys_i;
+         keys    <= kbd_keys_i or host_keys;
          frame_s <= frame_s(1 downto 0) & frame_i;
          if frame_s(2) /= frame_s(1) then
             frame_cnt <= frame_cnt + 1;
@@ -1989,6 +2005,15 @@ begin
       -- The block for video is not memory, and the frame counter reads its
       -- count, and only counts up by one, whatever is written to it.
       -- psl f_vid_mem : assert always f_vid = '1' -> mem_stb = '0';
+
+      -- Only the link's write to 0xFFFC0000-07 and a reset change the
+      -- host's keys, and the write sets its word.
+      -- psl f_host_keep : assert always
+      --    {rst_i = '0' and not (link_take = '1' and link_we = '1' and
+      --     link_addr(31 downto 3) = X"FFFC000" & '0')} |=> {host_keys = prev(host_keys)};
+      -- psl f_host_set : assert always
+      --    {rst_i = '0' and link_take = '1' and link_we = '1' and link_addr = X"FFFC0002"} |=>
+      --    {host_keys(95 downto 64) = prev(link_wdata)};
       -- psl f_frame_read : assert always
       --    {f_frame and not bus_we and not rst_i} |=>
       --    {rst_i = '1' or ((link_ack or srv_ack) = '1' and dbus_rdata = prev(frame_cnt))};

@@ -46,6 +46,12 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   only `make hwtest` did, so a request of the link takes about 4 ms with
   an FTDI cable, where it took 17
   ([#214](https://github.com/MJoergen/NiceMonMEGA65/issues/214)).
+- A host on the debug link holds keys down with a write to
+  `0xFFFC0000`–`07`, so a script can play a game that reads them, such
+  as BASIC's `KEY(N)`. `examples_basic/test/tennis.py` plays
+  `tennis.bas` so in `niceemu`, and wins
+  ([#216](https://github.com/MJoergen/NiceMonMEGA65/issues/216),
+  [SYSTEM.md](SYSTEM.md#the-keys-held-down)).
 - The SD card's buffer is also a block of 128 words at `0xFFFB0000`, so
   the tools move a sector with a few requests, where they took 32.
   `nicemon.py sd` reads about 500 KB a second over Ethernet, where it
