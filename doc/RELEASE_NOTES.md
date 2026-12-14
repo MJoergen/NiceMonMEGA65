@@ -108,6 +108,8 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 **Fixed.**
 
+- The chunky mode shows all 128 rows of its picture. Since `V2.3` the 25
+  rows at the bottom, from row 103 on, showed the rows at the top again.
 - The parameters of a function over lines have their own values again
   after CTRL-C, `STOP`, or `END` in it. They kept those of the call.
 - `LIST` no longer ends the indent of a procedure at an early exit, as

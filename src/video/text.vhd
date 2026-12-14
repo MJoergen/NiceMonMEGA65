@@ -617,7 +617,7 @@ begin
          -- pix_v is below 20480.
          prow_v := y_v(9 downto 3);
          pcol_v := x_v(10 downto 3);
-         pix_v  := (prow_v & "0000000") + ("00" & prow_v & "00000") + ("0000000" & pcol_v);
+         pix_v  := ("0" & prow_v & "0000000") + ("000" & prow_v & "00000") + ("0000000" & pcol_v);
          chk_v  := '0';
          if mode_vga(1 downto 0) = "01" and ovl_v = '0' then
             chk_v := '1';
