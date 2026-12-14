@@ -236,10 +236,7 @@ st_char
                 CMP     @R8++, T_COMMA
         ?!Z     JMP     err_syntax
                 CALL    sexpr           ; A$
-                CLR     R1
-                CALL    SCR_COLOR       ; the color now, which scr_color
-                MOVE    R10, R1         ; changes only in R1 and R2
-                CALL    SCR_COLOR
+                CALL    ch_now
                 CMP     @R8, T_COMMA
         ?!Z     JMP     ch_write
                 MOVE    R8++, R8
@@ -278,6 +275,74 @@ ch_write
                 MOVE    R5++, R5
                 JMP     :-
 
+; ch_now: R10 the color of scr_color. Uses R1 and R2.
+ch_now
+                CLR     R1
+                CALL    SCR_COLOR       ; the color now, which scr_color
+                MOVE    R10, R1         ; changes only in R1 and R2
+                JMP     SCR_COLOR
+
+; SCROLL C1, R1, C2, R2: the rectangle of the screen's words from column
+; C1 of row R1 to column C2 of row R2, both in it, up by a row, with
+; blanks in the colors of scr_color in its last row (issue #226). The
+; cursor stays, as for CHAR. A corner off the screen, or the second left
+; of the first or above it, is an Illegal quantity. R11 is the address of
+; the first corner, and R12 its column.
+st_scroll
+                CALL    sc_corner
+                MOVE    R11, R3
+                MOVE    R12, R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    sc_corner
+                SUB[M]  R12, R1, R12    ; the columns less 1
+        ?N      JMP     err_quant
+                SUB     R5, R3, R12     ; the last row
+                CMP     R5, R11
+        ?C      JMP     err_quant
+                CALL    stmt_end
+                CALL    ch_now
+                AND     R10, R10, 0xFFFFFF00
+                OR      R10, R10, 0x20
+sc_row
+                MOVE    R4, R12
+                CMP     R11, R5
+        ?Z      JMP     :++
+:
+                ADD     R3, R11, R4
+                MOVE    @R3, @80[R3]
+                DEC[M]  R4, R4
+        ?!N     JMP     :-
+                ADD     R11, R11, 80
+                JMP     sc_row
+:
+                ADD     R3, R11, R4
+                MOVE    @R3, R10
+                DEC[M]  R4, R4
+        ?!N     JMP     :-
+                RET
+; sc_corner: R1 the column and R3 the address of the corner C, R at R8.
+; scr_cell: R3 the address of column R1 of row R3, else an Illegal
+; quantity. Uses R4.
+sc_corner
+                CALL    eval_word
+                PUSH    R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    eval_word
+                MOVE    R3, R1
+                POP     R1
+scr_cell
+                CMP     R1, 80
+        ?C      CMP     R3, ROWS
+        ?!C     JMP     err_quant
+                SHL     R4, R3, 6       ; 80 R
+                SHL     R3, R3, 4
+                ADD     R3, R3, R4
+                ADD     R3, R3, R1
+                ADD     R3, R3, SCREEN
+                RET
+
 ; ch_color: R1 the color 0 to 15 at R8, as a screen word's 12 bits, else
 ; an Illegal quantity. Uses R1-R7 and R9.
 ch_color
@@ -291,7 +356,9 @@ ch_color
 ; and R1 the token: the character of the screen's word at column C of
 ; row R, or its colors, bits 31..8, the background's red, green, and
 ; blue times 4096 plus the foreground's. Off the screen is an Illegal
-; quantity. RDOT's token goes on to p_rdot.
+; quantity. RDOT's token goes on to p_rdot. WADD(A, B), the sum of two
+; words modulo 2^32, and ROR(X, N), X rotated right by N modulo 32 bits,
+; come here too (issue #224).
 p_scr
                 CMP     R1, T_RDOT
         ?Z      JMP     p_rdot
@@ -300,15 +367,14 @@ p_scr
                 MOVE    R3, R1
                 CALL    x_word          ; C
                 POP     R2
-                CMP     R1, 80
-        ?!C     JMP     err_quant
-                CMP     R3, ROWS
-        ?!C     JMP     err_quant
-                SHL     R4, R3, 6       ; 80 R
-                SHL     R3, R3, 4
-                ADD     R3, R3, R4
-                ADD     R3, R3, R1
-                MOVE    R1, @SCREEN[R3]
+                CMP     R2, T_WADD
+        ?Z      ADD     @FPU_X_W, R1, R3
+        ?Z      RET
+                CMP     R2, T_ROR
+        ?Z      ROR     @FPU_X_W, R1, R3
+        ?Z      RET
+                CALL    scr_cell
+                MOVE    R1, @R3
                 CMP     R2, T_SCRCOL
         ?!Z     AND     R1, R1, 0xFF
         ?Z      SHR     R1, R1, 8

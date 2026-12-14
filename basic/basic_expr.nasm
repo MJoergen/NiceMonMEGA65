@@ -32,7 +32,8 @@
 ;            0x10000 for KEY (issue #191), which takes one, as PEEK;
 ;            0x400002 for FRAME (issue #193), which takes none; with FN_TWO
 ;            and no FPU command, 0x10000 for SCRCHR and 0x20000 for SCRCOL
-;            (issue #196); with FN_TWO, MIN and MAX; 0x20000 for FRE, and
+;            (issue #196), 0x30000 for RDOT (issue #204), and 0x40000 for
+;            WADD and 0x50000 for ROR (issue #224); with FN_TWO, MIN and MAX; 0x20000 for FRE, and
 ;            0x30000 and FMOD for FRAC, which pushes 1 first, and
 ;            0x40000 for POINTER, which takes a variable (issue #206)
 ;   K_NOT    NOT, with its FPU command
@@ -57,7 +58,7 @@
 ;            STRING$, UPPER$, LOWER$, TRIM$, and BIN$ (issue #206), and
 ;            TCP$ and TCPIP$ (issue #207)
 ;   K_SNUM   a function of strings that gives a number, its index in
-;            SNUMS: LEN, ASC, VAL, and INSTR, and USR, which calls a
+;            SNUMS: LEN, ASC, VAL, INSTR, and RINSTR, and USR, which calls a
 ;            routine with words (basic_mach.nasm), RPLAY, BGET, EOF,
 ;            and LOF of the files (basic_file.nasm), and TCPSTATE
 ;            (basic_net.nasm)
@@ -222,6 +223,8 @@ T_FRAME         .EQU    K_FN*K+0x400002
 T_SCRCHR        .EQU    K_FN*K+FN_TWO+0x10000
 T_SCRCOL        .EQU    K_FN*K+FN_TWO+0x20000
 T_RDOT          .EQU    K_FN*K+FN_TWO+0x30000
+T_WADD          .EQU    K_FN*K+FN_TWO+0x40000
+T_ROR           .EQU    K_FN*K+FN_TWO+0x50000
 FN_TWO          .EQU    0x100000        ; a function of two arguments
 T_TAB           .EQU    K_PRT*K
 T_SPC           .EQU    K_PRT*K+1
@@ -254,6 +257,7 @@ KW_TOK
                 .DAT    K_FN*K+FN_TWO+0x17, K_FN*K+FN_TWO+0x18, T_FRAC, T_FRE
                 .DAT    K_SFN*K+14, K_SFN*K+15, K_SFN*K+16, K_SFN*K+17, K_SFN*K+18, T_POINTER
                 .DAT    T_LISTEN, T_TCPS, T_TCPSTATE, T_TCPIPS, T_RDOT
+                .DAT    K_SNUM*K+10, T_WADD, T_ROR
 KW_TOK_END
 
 ; The characters of one-character tokens, each with its token
@@ -1178,7 +1182,8 @@ p_fre
 
 ; p_two: HYPOT(Y, X), ATAN2(Y, X), MIN(A, B), and MAX(A, B), with the
 ; token on the stack: both pushed, and the FPU's command on them; or SCRCHR(C, R),
-; SCRCOL(C, R), and RDOT(X, Y), whose token has no command
+; SCRCOL(C, R), RDOT(X, Y), WADD(A, B), and ROR(X, N), whose token has
+; no command
 p_two
                 CMP     @R8++, T_LPAR
         ?!Z     JMP     err_syntax
@@ -1191,7 +1196,7 @@ p_two
                 CALL    rpar
                 POP     R1
                 AND[M]  R2, R1, 0xFFFF
-        ?Z      JMP     p_scr           ; SCRCHR, SCRCOL, and RDOT, basic_mach.nasm
+        ?Z      JMP     p_scr           ; those, basic_mach.nasm
                 MOVE    @FPU_CMD, R2
                 RET
 

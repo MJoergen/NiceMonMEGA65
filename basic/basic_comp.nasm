@@ -96,6 +96,10 @@ CPF_LOOP        .EQU    1               ; a jump back,
 CPF_MEM         .EQU    2               ; a PEEK or a POKE,
 CPF_VAR         .EQU    4               ; and a variable with %
 V_CPW           .EQU    0xFFFFE82F      ; 0 when the function has no words, else their table less 1, or 1 while the walk counts
+V_CPSP          .EQU    0xFFFFE81F      ; the SP of the cw_full that walks
+CW_PUT2         .EQU    0x1B1           ; OP R1, R1, c as OP R1, R2, R1, with this XORed into it
+CW_POP2         .EQU    0x0000B680      ; POP R2,
+CW_NOT          .EQU    0x00C04080      ; and NOT R1, R1
 CPW_MAX         .EQU    31              ; the variables with words, in V_SCR while the walk lasts, with a 0 after them
 V_WTAB          .EQU    0xFFFFE81E      ; the table of the words of the compiled function that runs, or 0
 CP_IN           .EQU    1               ; R6: in a block or an IF,
@@ -661,7 +665,8 @@ cp_second
                 CMP     R0, R0
                 RET
 ; cp_wexpr: the code of the X at R8 that leaves it as a word in R1, and
-; Z, when X is A, A + B, or A - B with words; or not Z, and no code. An
+; Z, when X is A + B or A - B with words, or what cw_full takes; or not
+; Z, and no code. An
 ; overflow is the Illegal quantity of what takes the value. cp_wlimit:
 ; the same for the limit of a FOR, which may be more than a word: then it
 ; is the largest word, or the smallest, as the variable can not pass that
@@ -682,35 +687,163 @@ cw_expr
                 PUSH    R8
                 PUSH    R10
                 CALL    cp_atom
-        ?!Z     JMP     cw_undo
-                MOVE    R1, @R8
-                SHR     R3, R1, 24
-                CMP     R3, K_OP
-        ?Z      JMP     :+
-                SHL     R1, R2, 7
-                XOR     R1, R1, CW_MOVE
-                CALL    cp_put
-                MOVE    R1, R4
-                CALL    cp_put
-                JMP     cw_done
-:
-                MOVE    R8++, R8
+        ?!Z     JMP     cw_full
+                MOVE    R1, @R8++
                 MOVE    R5, CW_ADD
                 CMP     R1, T_PLUS
         ?!Z     MOVE    R5, CW_SUB
         ?!Z     CMP     R1, T_MINUS
         ?Z      CALL    cp_second
-        ?!Z     JMP     cw_undo
+        ?!Z     JMP     cw_full
                 MOVE    R2, @3[SP]
                 CALL    cp_code
 cw_done
                 ADD     SP, SP, 2
                 CMP     R0, R0
                 RET
+cw_full
+                MOVE    R10, @SP
+                MOVE    R8, @1[SP]
+                PUSH    @V_CPSP
+                MOVE    @V_CPSP, SP
+                CALL    cw_ops0
+                MOVE    @V_CPSP, @SP++
+                JMP     cw_done
+cw_fail
+                MOVE    SP, @V_CPSP
+                MOVE    @V_CPSP, @SP++
 cw_undo
                 POP     R10
                 POP     R8
                 JMP     ca_none
+; cw_ops: the code of an expression of the operators of precedence R9 and
+; more, AND, OR, XOR, and << and >> by a constant, NOT, WADD, ROR, and
+; parentheses on words, which leaves it in R1; cw_ops0: any of them
+; (issue #224). None of these can overflow, so the code has no test. An
+; operand that waits for another is on the processor's stack. Anything
+; else goes to cw_fail, which drops what is on the stack here. Uses R1-R5
+; and R9.
+cw_ops0
+                CLR     R9
+cw_ops
+                CMP     SP, @V_ELIM
+        ?C      JMP     err_complex
+                PUSH    R9
+                CALL    cw_prim
+:
+                MOVE    R1, @R8
+                SHR     R2, R1, 24
+                CMP     R2, K_OP
+        ?!Z     JMP     :++
+                SHR     R3, R1, 16
+                AND     R3, R3, 0x7F
+                CMP     R3, @SP
+        ?C      JMP     :++             ; it binds less
+                AND     R2, R1, 0xFFFF
+                SUB     R2, R2, FPU_IAND
+                CMP     R2, CW_OPS_END-CW_OPS
+        ?!C     JMP     cw_fail
+                MOVE    R5, @CW_OPS[R2]
+                MOVE    R8++, R8
+                MOVE    R9++, R3
+                CMP     R2, CW_SHL-CW_OPS
+        ?C      JMP     :+
+                SHR     R1, @R8, 24     ; a count that may be below 0 is an error
+                CMP     R1, K_SMALL
+        ?!Z     JMP     cw_fail
+:
+                CALL    cw_bin
+                JMP     :--
+:
+                POP     R9
+                RET
+FPU_IAND        .EQU    0x60            ; the FPU's AND, the first of these
+CW_OPS                                  ; OP R1, R1, c, by the FPU's command
+                .DAT    0x01A040B0, 0x01E040B0, 0x014040B0, 0
+CW_SHL
+                .DAT    0x080040B0, 0x090040B0
+CW_OPS_END
+; cw_bin: the code of the operand at R8, with the operators of precedence
+; R9 and more, and of the instruction R5, OP R1, R1, c, on R1 and it. A
+; constant or a variable is the c.
+cw_bin
+                SHR     R1, @R8, 24
+                CMP     R1, K_ARR
+        ?Z      JMP     :++             ; its code needs R1
+                PUSH    R8
+                PUSH    R10
+                PUSH    R5
+                PUSH    R9
+                CALL    cp_atom
+                POP     R9
+                POP     R5
+        ?!Z     JMP     :+
+                SHR     R1, @R8, 16
+                SUB     R1, R1, K_OP*0x100
+                SUB     R1, R1, R9      ; the precedence over R9, or below 0
+                CMP     R1, 0x80
+        ?C      JMP     :+              ; an operator that binds more
+                ADD     SP, SP, 2
+                XOR     R1, R5, R2
+cw_put2
+                CALL    cp_put
+                MOVE    R1, R4
+                JMP     cp_put
+:
+                POP     R10
+                POP     R8
+:
+                PUSH    R5
+                MOVE    R2, CT_PUSH
+                CALL    cp_code
+                CALL    cw_ops
+                MOVE    R1, CW_POP2
+                CALL    cp_put
+                POP     R1
+                XOR     R1, R1, CW_PUT2
+                JMP     cp_put
+; cw_prim: the code of one operand
+cw_prim
+                MOVE    R1, @R8
+                CMP     R1, T_LPAR
+        ?Z      JMP     :+
+                MOVE    R9, PREC_NOT
+                CMP     R1, K_NOT*K+FPU_NOT
+        ?Z      JMP     :++
+                MOVE    R5, 0x006040B0  ; ADD R1, R1, c
+                CMP     R1, T_WADD
+        ?!Z     MOVE    R5, 0x09C040B0  ; ROR R1, R1, c
+        ?!Z     CMP     R1, T_ROR
+        ?Z      JMP     :+++
+                CALL    cp_atom
+        ?!Z     JMP     cw_fail
+                SHL     R1, R2, 7
+                XOR     R1, R1, CW_MOVE
+                JMP     cw_put2
+:
+                MOVE    R8++, R8
+                CALL    cw_ops0
+                JMP     cw_rpar
+:
+                MOVE    R8++, R8
+                CALL    cw_ops
+                MOVE    R1, CW_NOT
+                JMP     cp_put
+:
+                PUSH    R5
+                ADD     R8, R8, 2
+                CMP     @-1[R8], T_LPAR
+        ?!Z     JMP     cw_fail
+                CALL    cw_ops0
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     cw_fail
+                POP     R5
+                CLR     R9
+                CALL    cw_bin
+cw_rpar
+                CMP     @R8++, T_RPAR
+        ?Z      RET
+                JMP     cw_fail
 ; cp_wop: V += X and V -= X, R5, of the variable of the token R1 with X a
 ; word, and Z; or not Z, and no code. Keeps R5 then. Uses R1-R5 and R9.
 cp_wop
@@ -1411,7 +1544,8 @@ cp_index
                 RET
 
 ; A function that is one command of the FPU, PI, or FRAC, which pushes 1
-; first, or TI, PEEK, KEY, or RND, a call of the evaluator's routine; not
+; first, or TI, PEEK, KEY, RND, SCRCHR, SCRCOL, RDOT, WADD, or ROR, a
+; call of the evaluator's routine; not
 ; the others that have no command, as FRE, or that read BASIC's state, as
 ; ER (the kinds of K_FN, basic_expr.nasm)
 cp_fn
@@ -1446,7 +1580,13 @@ cp_fn
                 CMP     R5, T_RND
         ?Z      JMP     cp_code
                 AND[M]  R0, R5, 0xFFFF
+        ?!Z     JMP     :+
+                AND[M]  R0, R5, FN_TWO
         ?Z      JMP     err_compile
+                MOVE    R4, R5
+                MOVE    R2, CT_SCR
+                JMP     cp_code
+:
                 CMP     R5, T_FRAC
         ?!Z     JMP     cp_cmd
                 ONE     R4
@@ -1656,6 +1796,10 @@ CT_KEY
                 .DAT    0
 CT_RND
                 CALL    rnd
+                .DAT    0
+CT_SCR
+                MOVE    R1, CT_A        ; the function's token
+                CALL    p_scr
                 .DAT    0
 CT_WIN
                 MOVE    R1, CT_A

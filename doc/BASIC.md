@@ -557,7 +557,9 @@ Stage 5 (#116) has strings, as V2 has them, written in
   `PRINT` shows, without its blanks, `HEX$` 8 digits in upper case,
   and `VAL` the number at the start of the string, after blanks, or 0.
   `INSTR` gives the position from 1, or 0, and finds an empty string
-  at its start. A count past the end is the end; a position below 1,
+  at its start. `RINSTR` (#226) looks the other way, for the last one
+  that starts at `N` or before it, and finds an empty string at `N`, at
+  most one past the end. A count past the end is the end; a position below 1,
   a negative count, `ASC("")`, and `CHR$` outside 0 to 255 are
   `Illegal quantity`.
 - **The functions of #206** (decided on 2026-12-11): `STRING$(N, A$)`
@@ -895,6 +897,38 @@ The sieve with words takes 2.50 million cycles for 0.95 million
 instructions. The waits for data are 0.39 million of them, where they
 were 2.78 with doubles.
 
+`WADD` and `ROR` (#224, written on 2026-12-14) are functions of two
+words with no FPU command, as `SCRCHR` is. `WRAP(X)`, any whole number
+modulo 2^32, reads better for a long sum, but the sum stays on the FPU,
+so it was not taken. The compiler tries a tree of these two, `AND`, `OR`,
+`XOR`, `NOT`, and shifts by a constant (`cw_ops`) after the sum of two
+words: the value so far is in R1, a constant or a variable is the
+operand of the next instruction, and for anything else R1 waits on the
+processor's stack. None of them can fail, so the code has no test and
+needs no FPU. One thing in the tree that is no word, and the whole
+expression takes the FPU. The interpreter refuses a `Formula too
+complex` when it runs out of the FPU's 16 numbers, and such code does
+not, as it uses none.
+
+On the R6, in cycles, each in a loop of `I%`, less the empty loop
+(measured 2026-12-14):
+
+| | As its line | Compiled |
+|---|---:|---:|
+| `B% = WADD(A%, C%)` | 668 | 15 |
+| `Q = A% + C%: B% = Q - INT(Q / 4294967296 + 0.5) * 4294967296` | 1324 | 205 |
+| `B% = ROR(A%, 6)` | 654 | 14 |
+| `B% = A% >> 6 OR A% << 26` | 678 | 23 |
+| `B% = ROR(A%, 6) XOR ROR(A%, 11) XOR ROR(A%, 25)` | 1456 | 32 |
+| the same with `>>`, `<<`, and `OR` | 1747 | 59 |
+| `W%(0) = WADD(W%(0), A%)` | 1021 | 82 |
+
+A block of SHA-256 (`basic/test/wadd.bas`) takes 0.43 ms compiled and
+9.3 ms as its lines. Without `WADD` and `ROR` it takes 1.75 ms and 15.9.
+Nearly all of the gain is `WADD`'s. `ROR` is in as it reads better.
+The four additions of #224 and #226 take 260 words of the ROM with their
+help.
+
 A subscript's whole check in the code, with no call, is refused: it would
 save some 10 to 15 cycles of an element, by an estimate, and make each
 subscript longer.
@@ -1035,6 +1069,15 @@ BASIC uses the FPU's.
   screen. They are tokens of the functions of two arguments, `FN_TWO`
   with no FPU command. Three new keywords, in 150 words with their
   help (measured 2026-12-03).
+- **`SCROLL C1, R1, C2, R2`** (#226, written on 2026-12-14) moves a
+  rectangle of the screen's words up by a row, so the colors go with the
+  characters, and blanks its last row in the colors of `FOREGROUND` and
+  `BACKGROUND`. One row up is all that the programs needed, so it has no
+  count and no direction. A corner off the screen, or the second before
+  the first, is an `Illegal quantity`: `CHAR` clips so that a text may
+  slide in from a side, but such a rectangle is a mistake. In the
+  graphics modes it moves the words of the picture, as `CHAR` writes
+  them, and it leaves `scr_links` alone.
 - **`GRAPHIC N [, CLR]`, `DOT X, Y, C`, `RDOT(X, Y)`, and `PALETTE I,
   R, G, B`** (#204, decided on 2026-12-11) show the chunky mode and the
   bitmap mode, and set and read their pixels, so that a program needs

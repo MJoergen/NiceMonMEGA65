@@ -31,7 +31,8 @@ around it. The arrays and RND's seed are set before each call, and the
 arrays' sums are compared after it too.
 
 After them come functions on whole numbers (issue #223), whose variables
-with % are words while the code runs: sums, comparisons, subscripts of
+with % are words while the code runs: sums, comparisons, WADD, ROR, and
+the word operators (issue #224), subscripts of
 W%, Q%, and P, and FOR and DO loops, near the ends of a word too, and
 with a variable that has no value yet. As the first call gives it one,
 the same program runs in two machines, of which one compiles. After each
@@ -55,7 +56,7 @@ CALLS = 2
 LINED_PROGRAMS = 10
 LINED = 20
 LOOPED_PROGRAMS = 8
-WORD_PROGRAMS = 4
+WORD_PROGRAMS = 8
 STEPS = 1_000_000_000
 MAX_LINE = 240                          # the characters of a DEF, below BASIC's 254
 
@@ -63,7 +64,7 @@ BINARY = ["+", "-", "*", "/"] * 4 + ["^", " DIV ", " MOD ", " AND ", " OR ", " X
                                      "=", "<>", "<", ">", "<=", ">="]
 ONE = ["SIN", "COS", "TAN", "ASIN", "ACOS", "ATAN", "LOG", "LOG2", "LOG10", "EXP", "SQR", "ABS",
        "SGN", "INT", "FRAC"]
-TWO = ["MIN", "MAX", "HYPOT", "ATAN2"]
+TWO = ["MIN", "MAX", "HYPOT", "ATAN2", "WADD", "ROR"]
 
 
 ARRAYS: List[str] = []                  # the names of the arrays, for the functions with them
@@ -438,9 +439,32 @@ class Words:
     def operand(self) -> str:
         return self.cell() if self.r.random() < 0.2 else self.word()
 
+    def bits(self, depth: int) -> str:
+        """An expression that stays in the processor's registers, of WADD,
+        ROR, the word operators, and shifts (issue #224), but now and then
+        with something in it that does not."""
+        k = self.r.random()
+        if depth == 0 or k < 0.15:
+            return self.operand()
+        if k < 0.3:
+            return f"WADD({self.bits(depth - 1)}, {self.bits(depth - 1)})"
+        if k < 0.45:
+            count = str(self.r.randint(-1, 33)) if self.r.random() < 0.6 else self.bits(depth - 1)
+            return f"ROR({self.bits(depth - 1)}, {count})"
+        if k < 0.55:
+            return f"NOT {self.bits(depth - 1)}"
+        if k < 0.65:
+            return f"({self.bits(depth - 1)})"
+        if k < 0.75:
+            return f"{self.bits(depth - 1)} {self.r.choice(['<<', '>>'])} {self.r.randint(0, 33)}"
+        op = self.r.choice(["AND", "OR", "XOR"]) if k < 0.98 else self.r.choice(BINARY)
+        return f"{self.bits(depth - 1)} {op} {self.bits(depth - 1)}"
+
     def x(self) -> str:
         k = self.r.random()
-        if k < 0.3:
+        if k < 0.25:
+            return self.bits(self.r.randint(1, 4))
+        if k < 0.35:
             return self.operand()
         if k < 0.85:
             return f"{self.operand()} {self.r.choice('++-*')} {self.operand()}"

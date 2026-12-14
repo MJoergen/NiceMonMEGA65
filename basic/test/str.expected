@@ -22,6 +22,20 @@ READY.
 ? INSTR("BANANA", "NA"); INSTR("BANANA", "NA", 4); INSTR("BANANA", "X"); INSTR("AB", ""); INSTR("AB", "", 3)
 35013
 READY.
+? RINSTR("BANANA", "NA"); RINSTR("BANANA", "NA", 4); RINSTR("BANANA", "NA", 2); RINSTR("BANANA", "X"); RINSTR("AB", "ABC"); RINSTR("", "A")
+530000
+READY.
+? RINSTR("AB", ""); RINSTR("AB", "", 2); RINSTR("AB", "", 9); RINSTR("BANANA", "B", 1); RINSTR("AAAA", "AA"); RINSTR("BANANA", "A", 99)
+323136
+READY.
+? RINSTR("A", "A", 0)
+Illegal quantity
+READY.
+? RINSTR("A")
+Syntax error
+PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
+READY.
 ? "ABC" = "ABC"; "ABC" < "ABD"; "AB" < "ABC"; "B" > "ABC"; "A" <> "A"; "" = ""
 -1-1-1-10-1
 READY.

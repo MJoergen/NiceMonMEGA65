@@ -32,7 +32,10 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - `COMPILE` is a new keyword of BASIC
   ([#219](https://github.com/MJoergen/NiceMonMEGA65/issues/219)), so a
   saved program with a variable named `COMPILE` gets a `Syntax error`.
-
+  So are `SCROLL` and `RINSTR`
+  ([#226](https://github.com/MJoergen/NiceMonMEGA65/issues/226)), and
+  `WADD` and `ROR`
+  ([#224](https://github.com/MJoergen/NiceMonMEGA65/issues/224)).
 - `0xFFFFFF52`, which read 0, is nice_cpu's word of random numbers, and
   the reserved words from `0xFFFFFF53` to `0xFFFFFF5E` read 0.
 - `0xFFFB0000`–`0xFFFB00FF`, which was RAM, is the block for storage.
@@ -100,6 +103,19 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   [#222](https://github.com/MJoergen/NiceMonMEGA65/issues/222),
   [#223](https://github.com/MJoergen/NiceMonMEGA65/issues/223),
   [basic/README.md](../basic/README.md#compiled-functions)).
+- BASIC's `WADD(A, B)` adds two words modulo 2^32, and `ROR(X, N)`
+  rotates one, as hashes and checksums need. In a compiled loop on
+  variables with `%` they stay in the processor, and so do `AND`, `OR`,
+  `XOR`, `NOT`, and shifts by a constant. A block of SHA-256 takes
+  0.43 ms on the MEGA65 R6, where it took 1.75 without the two
+  ([#224](https://github.com/MJoergen/NiceMonMEGA65/issues/224),
+  [basic/README.md](../basic/README.md#the-speed-of-compiled-code)).
+- BASIC's `SCROLL C1, R1, C2, R2` moves a rectangle of the screen up by
+  a row, for a panel of messages beside a game, and `RINSTR(A$, B$ [,
+  N])` finds the last `B$` in `A$`. `chess.bas`, `connect4.bas`, and
+  `gomoku.bas` use them
+  ([#226](https://github.com/MJoergen/NiceMonMEGA65/issues/226),
+  [basic/README.md](../basic/README.md#the-screen-and-the-time)).
 - BASIC's `LIST` shows the sections of a program, with an empty line
   before each, after `LISTO 7`. A section starts where the line numbers
   jump by more than 10, and at a line marked as `REM ## THE TITLE`.
@@ -122,6 +138,8 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 - The chunky mode shows all 128 rows of its picture. Since `V2.3` the 25
   rows at the bottom, from row 103 on, showed the rows at the top again.
+- `chess.bas` breaks a word that is longer than its panel at the panel's
+  width, where it called itself until `Out of memory`.
 - The parameters of a function over lines have their own values again
   after CTRL-C, `STOP`, or `END` in it. They kept those of the call.
 - `LIST` no longer ends the indent of a procedure at an early exit, as

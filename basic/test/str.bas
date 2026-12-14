@@ -5,6 +5,10 @@ C$ = A$ + ", " + B$ + "!": ? C$; LEN(C$)
 ? ASC("A"); CHR$(66); STR$(1/3); "|"; STR$(-12); "|"; HEX$(255); "|"; HEX$(-1)
 ? VAL("12.5"); VAL("  -3E2X"); VAL("0x1F"); VAL("ABC"); VAL(""); VAL("+ 7")
 ? INSTR("BANANA", "NA"); INSTR("BANANA", "NA", 4); INSTR("BANANA", "X"); INSTR("AB", ""); INSTR("AB", "", 3)
+? RINSTR("BANANA", "NA"); RINSTR("BANANA", "NA", 4); RINSTR("BANANA", "NA", 2); RINSTR("BANANA", "X"); RINSTR("AB", "ABC"); RINSTR("", "A")
+? RINSTR("AB", ""); RINSTR("AB", "", 2); RINSTR("AB", "", 9); RINSTR("BANANA", "B", 1); RINSTR("AAAA", "AA"); RINSTR("BANANA", "A", 99)
+? RINSTR("A", "A", 0)
+? RINSTR("A")
 ? "ABC" = "ABC"; "ABC" < "ABD"; "AB" < "ABC"; "B" > "ABC"; "A" <> "A"; "" = ""
 IF A$ = "HELLO" AND B$ >= "W" THEN ? "YES" ELSE ? "NO"
 ? NOT A$ = "X"; (A$ = "HELLO") + 1

@@ -107,7 +107,7 @@ used.
 | `0xFFFFE817` | `V_CPF` | `basic_comp` | While `COMPILE` walks a function: what the first walk found, `CPF_LOOP`, `CPF_MEM`, and `CPF_VAR`, and then the words of the code (#223) |
 | `0xFFFFE818`–`E81D` | `V_NET` | `basic` | `IP`, `DHCP`, and `NTP`: the words of `net_config` and `net_servers` |
 | `0xFFFFE81E` | `V_WTAB` | `basic_comp` | While a compiled function runs whose variables with `%` are words: their table, else 0 (#223) |
-| `0xFFFFE81F` | — | | |
+| `0xFFFFE81F` | `V_CPSP` | `basic_comp` | While `COMPILE` walks an expression of words: the SP that it goes back to when something in it is no word (#224) |
 | `0xFFFFE820`–`E82C` | `V_BI` | `basic` | The clock: BASIC's block of `common.nasm`'s conversions, 13 words (`CLK_WORDS`): the fields of a date and a time to set, and a 7th word |
 | `0xFFFFE826`–`E82C` | `V_BF` | `basic` | In `V_BI`, from its 7th word: the fields of the clock's time, and its days since 1970 |
 | `0xFFFFE82D` | `V_BSKIP` | `basic_dbg` | The statement that `CONT` or `STEP` went on at, where no breakpoint stops |

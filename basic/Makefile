@@ -555,6 +555,12 @@ LOAD_TAIL = \rload\r9001 7\003sys 0x8000\rdump 0x9000, 4\rdump 0x1DBFF, 1\rhalt\
 # a function keeps the doubles; the sieve, which must take less than an
 # eighth of the steps; and CTRL-C in a loop without end, after which the
 # variables have the loop's values, and the parameter its own.
+# wadd: WADD and ROR (issue #224), test/wadd.bas typed line by line, with
+# --step-time. Sums past a word, counts of 0, 32, 64, and below 0,
+# numbers rounded toward zero, and their errors; SHA-256 of "abc", as
+# lines and compiled, which must take less than a tenth of the steps;
+# and expressions with AND, OR, XOR, NOT, and shifts, whose operands wait
+# on the stack, or which go through the FPU, and errors, both ways.
 # compile3: COMPILE of FOR, arrays, GOTO, PEEK, POKE, TI, KEY, and RND
 # (stage 3, issue #222), test/compile3.bas typed line by line, with
 # --step-time. FOR with each sign of the step, a fraction, and a limit
@@ -969,7 +975,7 @@ BASIC_TESTS  = cmds basic expr funcs prog keys edit long move view redo \
                lines arr str struct proc mach frame snd inst play loop \
                sample wav snd_none trap int kw sfn swap spr char graphic dbg \
                find pack listo sect usr load load_emu load_64k time files \
-               dir data cd enter compile compile2 compile3 compile4
+               dir data cd enter compile compile2 compile3 compile4 wadd
 TESTS        = $(SCRIPT_TESTS) $(BASIC_TESTS)
 
 test:
@@ -1012,7 +1018,7 @@ test-web test-udp test-tcp: test-%:
 TYPED      = tr '\n' '\r' < test/$*.bas
 TYPED_HALT = $(TYPED); printf 'HALT\r'
 TYPED_IN   = tr '\n' '\r' < test/$*.in
-$(foreach t,char graphic listo sect dir usr frame inst play loop sample wav,\
+$(foreach t,char wadd graphic listo sect dir usr frame inst play loop sample wav,\
   $(eval INPUT_$(t) = $$(TYPED_HALT)))
 $(foreach t,files data cd enter,$(eval INPUT_$(t) = $$(TYPED_IN)))
 INPUT_cmds = printf '$(CMDS)'
@@ -1047,7 +1053,7 @@ INPUT_load = printf '$(LOAD_HEAD)'; \
 # The options of niceemu, OPTS_NAME, the step limit where it is not
 # MAX_STEPS, STEPS_NAME, the program after the ROM, PROG_NAME, and the
 # card that slot 0 gets a copy of, BASE0_NAME
-$(foreach t,str mach frame swap dbg time files sect cd enter compile compile3 compile4,$(eval OPTS_$(t) = --step-time))
+$(foreach t,str mach frame swap dbg time files sect cd enter compile compile3 compile4 wadd,$(eval OPTS_$(t) = --step-time))
 $(foreach t,sample wav,$(eval OPTS_$(t) = --step-time --pcm-wav $(BUILD)/$(t).wav))
 $(foreach t,snd inst play loop compile2,$(eval OPTS_$(t) = --step-time --wav $(BUILD)/$(t).wav))
 OPTS_snd_none = --no-sound

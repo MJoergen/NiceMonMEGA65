@@ -938,7 +938,7 @@ p_snum
                 JMP     @SNUMS[R1]
 SNUMS
                 .DAT    f_len, f_asc, f_val, f_instr, f_usr, f_rplay, f_bget, f_eof, f_lof
-                .DAT    f_tcpst
+                .DAT    f_tcpst, f_rinstr
 
 ; LEN(A$): its characters
 f_len
@@ -970,13 +970,24 @@ f_val
 
 ; INSTR(A$, B$ [, I]): where B$ first is in A$, from its I-th character
 ; on, or from its first, counted from 1; 0 when it is not. An empty B$ is
-; at I.
+; at I. RINSTR(A$, B$ [, I]): where the last B$ is that starts at the
+; I-th character or before it, or the last of all (issue #226). An empty
+; B$ is at I, or after A$. The step of the search, 1 or -1, is on the
+; stack.
+f_rinstr
+                NOT     R1, R0
+                JMP     :+
 f_instr
+                ONE     R1
+:
+                PUSH    R1
                 CALL    s_lpar
                 CMP     @R8++, T_COMMA
         ?!Z     JMP     err_syntax
                 CALL    sexpr
-                ONE     R1
+                SHR     R1, @SP, 1      ; from the end, the largest word,
+                CMP     R1, 0
+        ?Z      ONE     R1              ; or from the first
                 CMP     @R8, T_COMMA
         ?!Z     JMP     :+
                 MOVE    R8++, R8
@@ -991,12 +1002,14 @@ f_instr
                 MOVE    R4, @-2[R3]     ; A$
                 MOVE    R5, @-1[R3]
                 SUB     @V_SSP, @V_SSP, 2
+                SUB[M]  R5, R5, R2      ; the last offset where B$ fits
+        ?N      JMP     fi_none
+                TST     @SP
+        ?N      CMP     R5, R6
+        ?C      MOVE    R6, R5
 fi_at
-                SUB     R7, R5, R6      ; the characters from the offset
                 CMP     R5, R6
-        ?C      JMP     fi_none         ; past the end
-                CMP     R7, R2
-        ?C      JMP     fi_none         ; fewer than B$'s
+        ?C      JMP     fi_none         ; past it, or before the first
                 ADD     R3, R4, R6
                 CLR     R7
 :
@@ -1005,15 +1018,17 @@ fi_at
                 ADD     R9, R1, R7
                 MOVE    R9, @R9
                 CMP     R9, @R3++
-        ?!Z     MOVE    R6++, R6
+        ?!Z     ADD     R6, R6, @SP
         ?!Z     JMP     fi_at
                 MOVE    R7++, R7
                 JMP     :-
 :
                 ADD     @FPU_X_W, R6, 1
+                POP     R1
                 RET
 fi_none
                 MOVE    @FPU_X_W, R0
+                POP     R1
                 RET
 
 ; str_num: the number at R1, of the R2 characters there, after blanks and

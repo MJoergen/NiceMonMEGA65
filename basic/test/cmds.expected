@@ -72,6 +72,7 @@ DATA 1, "A,B", C    the items that READ reads, numbers and strings
 READ V, W$, ...     V and W$ the next items of DATA
 RESTORE [N]         READ from the first DATA again, or from line N
 A$ + B$             LEN ASC VAL INSTR CHR$ STR$ HEX$ BIN$ LEFT$ MID$ RIGHT$ TIME$
+RINSTR(A$, B$ [, N])  the last B$ in A$ that starts at N or before it
 STR$(X, W, D)       X in W columns, D decimals; STRING$(N, A$) UPPER$ LOWER$ TRIM$
 HTTP$(H$, P$)       the body of http://H$P$; URL$(S$) S$ encoded for a path
 UDP OPEN [P]        open UDP on port P, or on a free one; UDP shows the port
@@ -85,6 +86,7 @@ TCP$(N [, M])       up to M bytes that came, or ""; TCPSTATE(N), TCPIP$(N)
 TCP CLOSE [#N [, 1]]  close channel N, with 1 a reset, or every channel
 ON X GOTO N, M, ...  go on at the line of the X-th number, or GOSUB it
 ON FRAME GOSUB N    call line N before a statement once a frame; ON FRAME OFF
+WADD(A, B), ROR(X, N)  words: the sum that wraps, X rotated right by N bits
 DEF FNA(X) = E      the function FNA of X, as FNA(2); FNA$ gives a string
 DO [WHILE X]        the statements up to LOOP while X, or DO UNTIL X
 LOOP [UNTIL X]      back to DO, until X, or LOOP WHILE X
@@ -103,6 +105,7 @@ CURSOR C, R [, S]   the cursor to column C, row R; S 0 solid, 1 blinking
 RCURSOR C, R        C and R the column and the row of the cursor
 CHAR C, R, A$ [, F [, B]]  A$ at column C, row R, in colors 0 to 15; no cursor
 SCRCHR(C, R)        the character at column C, row R; SCRCOL(C, R) its colors
+SCROLL C1, R1, C2, R2  the columns C1 to C2 of rows R1 to R2 up a row
 TRAP N              on an error, go on at line N; TRAP alone, stop at errors
 RESUME [NEXT | N]   after TRAP: the statement again, the one after it, or line N
 ER, EL, ERR$(N)     the last error's number and line, and the text of error N
