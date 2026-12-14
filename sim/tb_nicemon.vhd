@@ -307,7 +307,7 @@ architecture simulation of tb_nicemon is
    signal scr_cur_mode : std_logic_vector(2 downto 0);
    signal scr_offs     : std_logic_vector(11 downto 0);
    signal scr_fnt_ram  : std_logic;
-   signal scr_mode     : std_logic_vector(2 downto 0);
+   signal scr_mode     : std_logic_vector(3 downto 0);
 
    -- The block for video, as the display holds it (src/video/vid_mem.vhd),
    -- and the display's toggle at each vertical blank, here every 2 us
@@ -1405,15 +1405,24 @@ begin
       check("FFFFFF87", "00000000");
       wr("FFFFFF87", "00000103");
       check("FFFFFF87", "00000000");
-      wr("FFFFFF87", "00000300");
+      wr("FFFFFF87", "00000301");
       check("FFFFFF87", "00000000");
+      wr("FFFFFF87", "00000400");
+      check("FFFFFF87", "00000000");
+      wr("FFFFFF87", "00000200");            -- the text with its attributes
+      check("FFFFFF87", "00000200");
+      wr("FFFFFF87", "00000302");            -- which each mode keeps
+      check("FFFFFF87", "00000302");
+      assert scr_mode = "1110"
+         report "tb_nicemon: the mode word does not select the attributes"
+         severity failure;
       wr("FFFFFF87", "00000100");            -- the text with the sprites
       check("FFFFFF87", "00000100");
       wr("FFFFFF87", "00000002");            -- the bitmap mode
       check("FFFFFF87", "00000002");
       wr("FFFFFF87", "00000102");            -- with the sprites, which the clear ends
       check("FFFFFF87", "00000102");
-      assert scr_mode = "110"
+      assert scr_mode = "0110"
          report "tb_nicemon: the mode word does not select the bitmap mode and the sprites"
          severity failure;
       -- The palette keeps bits 23..0, and leaves the RAM it aliases

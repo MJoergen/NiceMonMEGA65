@@ -26,6 +26,11 @@ picture is the one that niceemu --snap writes, which make
 screenshottest checks (tools/screenshottest.py). The display offset is
 not drawn, as in niceemu.
 
+With bit 9 of the mode word set, the text has the attributes of
+DEVICES.md section 1.1: bit 8 of a word underlines its character, and a
+character that blinks, with bit 20, is drawn as in the half of the
+blink that shows it, as a blinking cursor is.
+
 With --debugger, the strip of the on-board debugger (doc/DEBUGGER.md) is
 drawn over the screen's last 4 rows, where it is after reset, in front
 of the sprites, and hides the cursor there, as MEGA+HELP shows it at the
@@ -137,10 +142,14 @@ FONT_ROM   = 0xFFFE2000
 FONT_WORDS = 256 * H
 FONT_BASE  = 0xFFFFFF86
 
-# The modes of the mode word's bits 7-0, and its bit 8, the sprites
-# (DEVICES.md sections 1.10, 1.12, and 13)
+# The modes of the mode word's bits 7-0, its bit 8, the sprites, and its
+# bit 9, the attributes of the text (DEVICES.md sections 1.1, 1.10, 1.12,
+# and 13), and the bit of a word that underlines, in two rows of its cell
 MODE_TEXT, MODE_CHUNKY, MODE_BITMAP = 0, 1, 2
 MODE_SPRITES = 0x100
+MODE_ATTRS   = 0x200
+UNDERLINE    = 0x100
+UNDER_ROWS   = (28, 29)
 CHUNKY_COLS  = 160  # each pixel 8x8 of the picture
 BITMAP_COLS  = 320  # each pixel 4x4, 4 a word, the leftmost in bits 7-0
 
@@ -178,12 +187,15 @@ Stop = tuple[str, int]
 HALT_REASONS = {"HALT": 1, "reserved control instruction": 2}
 
 
-def mode_of(word: int) -> tuple[int, bool]:
-    """The mode of the mode word, and whether it shows the sprites. A word
+def mode_of(word: int) -> tuple[int, bool, bool]:
+    """The mode of the mode word, whether it shows the sprites, and whether
+    the text has its attributes, which the other modes have not. A word
     that is no mode shows the text, as in niceemu; a board keeps none."""
-    if word & ~MODE_SPRITES > MODE_BITMAP:
-        return MODE_TEXT, False
-    return word & 0xFF, bool(word & MODE_SPRITES)
+    if word & ~(MODE_SPRITES | MODE_ATTRS) > MODE_BITMAP:
+        return MODE_TEXT, False, False
+    mode = word & 0xFF
+    return (mode, bool(word & MODE_SPRITES),
+            mode == MODE_TEXT and bool(word & MODE_ATTRS))
 
 
 def font_at(mem: dict[int, int], base: int) -> list[int]:
@@ -261,7 +273,7 @@ def read_board(args: argparse.Namespace
                 mem[(addr + i) & 0xFFFFFFFF] = word
 
         get(SCR_REGS, 8)
-        mode, sprites = mode_of(mem[MODE])
+        mode, sprites, _ = mode_of(mem[MODE])
         get(SCREEN, COLS * ROWS if mode == MODE_TEXT else PIC_WORDS)
         if mode == MODE_TEXT and mem[FONT_BASE] == FONT_RAM:
             get(FONT_RAM, FONT_WORDS)
@@ -347,6 +359,12 @@ def color(c: int) -> bytes:
     return bytes(((c >> s) & 15) * 0x11 for s in (8, 4, 0))
 
 
+def blue3(c: int) -> int:
+    """The 12 bits of a color of the text with its attributes, which have
+    the lowest bit of the blue: the other three, with the top one again."""
+    return c & 0xFFE | c >> 3 & 1
+
+
 def rgb24(w: int) -> bytes:
     """The color of a word 0x00RRGGBB of a palette."""
     return bytes(((w >> 16) & 255, (w >> 8) & 255, w & 255))
@@ -356,9 +374,10 @@ Lines = list[bytearray]  # the rows of pixels, 3 bytes each
 
 
 def draw(rows: list[list[int]], cursor: tuple[int, int, int],
-         font: list[int]) -> Lines:
+         font: list[int], attrs: bool = False) -> Lines:
     """Returns the rows of pixels of the rows of words in font, with the
-    cursor (state, x, y) of the screen's registers drawn on."""
+    cursor (state, x, y) of the screen's registers drawn on, and with the
+    attributes of the words when attrs is true."""
     state, cx, cy = cursor
     lines: Lines = []
     for y in range(len(rows) * H):
@@ -367,10 +386,14 @@ def draw(rows: list[list[int]], cursor: tuple[int, int, int],
         for col in range(COLS):
             word   = rows[row][col]
             fg, bg = color(word >> 8), color(word >> 20)
+            if attrs:
+                fg, bg = color(blue3(word >> 8)), color(blue3(word >> 20))
             if (state & 0x40 and (col, row) == (cx, cy)
                     and (not state & 0x10 or r >= H - 4)):
                 fg, bg = bg, fg
             glyph = font[(word & 0xFF) * H + r]
+            if attrs and word & UNDERLINE and r in UNDER_ROWS:
+                glyph = 0xFFFF
             for x in range(W):
                 line += fg if glyph >> (W - 1 - x) & 1 else bg
         lines.append(line)
@@ -406,10 +429,11 @@ def draw_bitmap(mem: dict[int, int]) -> Lines:
 
 def foreground(mem: dict[int, int]) -> Callable[[int, int], bool]:
     """Whether the pixel at x and y of the picture is the foreground that
-    hides a sprite behind it: of a glyph in the text, and of a color that
-    is not 0 in the chunky mode, or of a byte that is not 0 in the bitmap
-    mode. A cursor does not change which pixels are the glyph's."""
-    mode, _ = mode_of(mem[MODE])
+    hides a sprite behind it: of a glyph in the text or its underline, of
+    a color that is not 0 in the chunky mode, or of a byte that is not 0
+    in the bitmap mode. A cursor does not change which pixels are the
+    glyph's."""
+    mode, _, attrs = mode_of(mem[MODE])
     if mode == MODE_CHUNKY:
         size = WIDTH // CHUNKY_COLS
         return lambda x, y: mem[SCREEN + y // size * CHUNKY_COLS + x // size] >> 20 != 0
@@ -424,6 +448,8 @@ def foreground(mem: dict[int, int]) -> Callable[[int, int], bool]:
 
     def glyph(x: int, y: int) -> bool:
         word = mem[SCREEN + y // H * COLS + x // W]
+        if attrs and word & UNDERLINE and y % H in UNDER_ROWS:
+            return True
         return bool(font[(word & 0xFF) * H + y % H] >> (W - 1 - x % W) & 1)
     return glyph
 
@@ -472,7 +498,7 @@ def picture(mem: dict[int, int], strip: list[list[int]] | None) -> Lines:
     pixels of the mode of the mode word, the sprites over them when it
     shows them, and the rows of the debugger's strip over the screen's
     last rows, in the character ROM."""
-    mode, sprites = mode_of(mem[MODE])
+    mode, sprites, attrs = mode_of(mem[MODE])
     if mode == MODE_CHUNKY:
         lines = draw_chunky(mem)
     elif mode == MODE_BITMAP:
@@ -481,7 +507,7 @@ def picture(mem: dict[int, int], strip: list[list[int]] | None) -> Lines:
         rom = font_at(mem, FONT_ROM)
         font = font_at(mem, FONT_RAM) if mem[FONT_BASE] == FONT_RAM else rom
         lines = draw(screen_rows(mem), (mem[SCR_REGS], mem[SCR_REGS + 1],
-                                        mem[SCR_REGS + 2]), font)
+                                        mem[SCR_REGS + 2]), font, attrs)
     if sprites:
         draw_sprites(lines, mem)
     if strip is not None:

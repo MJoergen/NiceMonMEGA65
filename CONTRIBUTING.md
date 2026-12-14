@@ -318,7 +318,9 @@ The testbenches are these:
   same rows, the most that the drawing has to do in two lines, over the
   bitmap, and each combination of the bits, with magnified sprites past
   each edge and sprites behind the foreground, over a whole frame of the
-  chunky mode and one of the text. It takes about 20 minutes.
+  chunky mode and one of the text. Last come two frames of the text with
+  its attributes, one in each half of the blink, with a steady cursor on
+  a cell that blinks. It takes about half an hour.
 - `sim/tb_dbg.vhd` tests the on-board debugger on the system, with
   `sim/dbg.nasm` in the ROM, a count to 0x800 and a halt. The strip
   after reset has no registers and NO LINK, and the debugger is Off,
@@ -1063,7 +1065,7 @@ bitstream has one. Then it hides the ROM and uses the link:
   `niceemu`'s.
 - It writes and reads the screen's registers, and checks the mode word
   at `0xFFFFFF87`, which keeps 1, 2, and `0x100` to `0x102` on the
-  MEGA65 and 0 on the Nexys4DDR, and is 0 after a clear and for any
+  MEGA65 and 0 on the Nexys4DDR, and bit 9 with each of them, and is 0 after a clear and for any
   other mode. On the MEGA65 the palette at `0xFFFD2000` and the sprites'
   words keep the bits of DEVICES.md, the reserved words of their block
   read 0, and a clear makes the block 0. It checks the fonts: the
@@ -1379,9 +1381,9 @@ has no ROM. `nicemon.py run` must also refuse `-i`, the old name of
 `tools/screenshot.py` (issue #199). nice_cpu's
 `emulator/test/snap.nasm` leaves a screen that every mode can show,
 with sprites over it, some partly off an edge and some behind others,
-and three bytes of its console choose the mode, the sprites, and the
-cursor. For the text, the chunky mode, and the bitmap mode, each with
-and without the sprites, the picture of `screenshot.py` must be the
+and three bytes of its console choose the mode, the sprites, the
+attributes of the text, and the cursor. For the text, the chunky mode, and the bitmap mode, each with
+and without the sprites, and for the text with its attributes, the picture of `screenshot.py` must be the
 frame of `niceemu --snap` in every pixel, and with `--debugger` above
 the strip's 4 rows. Then the program runs on `niceemu --link` with
 `nicemon.py run --tcp`, and `screenshot.py --tcp` must draw the same

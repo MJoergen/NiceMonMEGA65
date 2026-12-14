@@ -129,11 +129,11 @@ Checks, in this order:
       and halfwords through them and writes them, and sim/bytewin.nasm
       leaves the registers and the words that niceemu leaves (issue #90)
     - the screen's registers are written and read
-    - the mode word keeps 1, 2, and 0x100 to 0x102 on the MEGA65, and 0
-      on the Nexys4DDR; on the MEGA65 the palette of the bitmap mode and
+    - the mode word keeps 1, 2, and 0x100 to 0x102 on the MEGA65, each
+      also with bit 9, and only 0x200 on the Nexys4DDR; on the MEGA65 the palette of the bitmap mode and
       the sprites' words keep the bits of DEVICES.md, the block's reserved
       words read 0, and a clear makes the mode word and the block 0
-      (issues #189 and #190)
+      (issues #189, #190, #202, and #205)
     - the fonts (doc/SYSTEM.md, The font): the character ROM holds
       Spleen's A and drops a write, the font RAM keeps bits 15..0 of the
       words of a glyph and leaves the RAM it aliases, the font base is
@@ -2012,13 +2012,15 @@ SPR_BITMAP = 0xFFFD4000
 
 def test_screen_mode(link: Link, board: str) -> None:
     """The mode word keeps 1 and 2 where the board has the chunky and
-    the bitmap modes, and 0x100 to 0x102 where it has the sprites, and 0
+    the bitmap modes, and 0x100 to 0x102 where it has the sprites, each
+    also with bit 9, the attributes of the text, which every board has, and 0
     for any other value, and the clear makes it 0. On the MEGA65 the
     palette and the sprites' words keep the bits of DEVICES.md, the
     block's reserved words read 0, and the clear makes the block 0. The
     display shows the screen's words as pixels for a moment."""
-    for mode in (1, 2, 0x100, 0x101, 0x102):
-        want = mode if board == "mega65" else 0
+    for mode in (1, 2, 0x100, 0x101, 0x102,
+                 0x200, 0x201, 0x202, 0x300, 0x301, 0x302):
+        want = mode if board == "mega65" or mode == 0x200 else 0
         check(f"W {SCR_MODE:08X} {mode:X}", wr(link, SCR_MODE, mode))
         got = rd(link, SCR_MODE)
         check(f"the mode word keeps {want:#x} for {mode:#x} on the {board}",

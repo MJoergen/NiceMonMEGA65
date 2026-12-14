@@ -286,7 +286,7 @@ QNICE-FPGA, at `0xFF30` there:
 | `0xFFFFFF82` | The cursor's row, 0 to 31. |
 | `0xFFFFFF85` | The display offset, in words, 0 to 32767 (8191 on the Nexys4DDR). It takes effect when bit 10 of the state is set. |
 | `0xFFFFFF86` | The font base of [nice_cpu's DEVICES.md §1.8](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#18-font), all 32 bits kept and read back: `0xFFFE0000` shows the font RAM, and 0 shows the character ROM, as do the other values, which are reserved (see [The font](#the-font)). |
-| `0xFFFFFF87` | The mode word of [nice_cpu's DEVICES.md §1.10](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#110-chunky-mode): 0 shows the text, 1 the chunky mode, and 2 the bitmap mode, and bit 8 shows the sprites over each (see [The chunky mode](#the-chunky-mode), [The bitmap mode](#the-bitmap-mode), and [The sprites](#the-sprites)). On the MEGA65 a write of 0, 1, 2, `0x100`, `0x101`, or `0x102` keeps the value, and any other write keeps 0. The Nexys4DDR has none of them, and there the word stays 0. |
+| `0xFFFFFF87` | The mode word of [nice_cpu's DEVICES.md §1.10](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#110-chunky-mode): 0 shows the text, 1 the chunky mode, and 2 the bitmap mode, and bit 8 shows the sprites over each (see [The chunky mode](#the-chunky-mode), [The bitmap mode](#the-bitmap-mode), and [The sprites](#the-sprites)). Bit 9 turns on the attributes of the text (see [Underline and blink](#underline-and-blink)). On the MEGA65 a write of 0, 1, 2, `0x100`, `0x101`, or `0x102` keeps the value, alone or with bit 9, and any other write keeps 0. The Nexys4DDR has only the text with its attributes, and there only a write of `0x200` keeps its value, and any other keeps 0. |
 
 The words `0xFFFFFF83` and `84` read 0 and take no write. In
 the emulator these addresses are memory, so a program that writes them runs
@@ -297,6 +297,31 @@ start of the emulator. `niceemu --window` draws the same cursor from these
 words, as [nice_cpu's DEVICES.md §1](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#1-console-screen-and-read-counter) says, but has no display offset.
 A column or row out of range shows no cursor there, where here only
 bits 6..0 of the column and 4..0 of the row are kept.
+
+### Underline and blink
+
+With bit 9 of the mode word set, two bits of each word of the text are
+attributes of its character, as in
+[nice_cpu's DEVICES.md §1.1](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#11-screen):
+
+| Bit | What it does |
+|---|---|
+| 8 | Underlines the character, with two lines of the foreground color at the bottom of its cell. |
+| 20 | Makes the character blink, about twice a second, at the pace of a blinking cursor. While it is off, only the background shows. |
+
+They are the lowest bit of the blue of each color, so each blue has 3
+bits then, and 8 steps from none to full. The colors of white on black
+text, `0x000FFF00`, have bit 8 set, so a program that turns the
+attributes on writes `0x000FFE00` for white text without an underline.
+
+This underlines a blinking `A` in the top left corner:
+
+                    MOVE    @0xFFFFFF87, 0x200        ; the attributes
+                    MOVE    @0xFFFF0000, 0x001FFF41   ; A, with both bits
+
+Every board has the attributes. The chunky mode and the bitmap mode
+keep bit 9 and ignore it, and the debugger's strip and page have no
+attributes. The monitor and BASIC leave the bit off.
 
 ### The chunky mode
 
@@ -370,8 +395,8 @@ bits 15..0 and y in bits 31..16, both signed, and its control word at
 
 The control word keeps only these bits. The position is the top left
 corner of the sprite, also when it is magnified or mirrored.
-The foreground is the pixels of a character that are set in its glyph,
-the pixels of the chunky mode whose color is not 0, and those of the
+The foreground is the pixels of a character that are set in its glyph
+and its underline, while it is not blinked off, the pixels of the chunky mode whose color is not 0, and those of the
 bitmap mode whose color number is not 0. A sprite behind it shows only
 on the other pixels.
 

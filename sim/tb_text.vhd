@@ -56,7 +56,11 @@
 -- one that is not, and magnified ones past each edge of the grid; and in
 -- the whole tenth frame the same over the text, with the cursor over a
 -- sprite behind. The eighth frame takes the longest row that the drawing
--- has. It stops there, for each frame takes over a minute to simulate.
+-- has. Last come the attributes of the text (issue #202), with words of
+-- every color, a steady cursor on a blinking cell, the sprites, and the
+-- debugger's strip, which has no attributes: a whole frame in the off half
+-- of the blink, and one in the on half, after the 16th frame. It stops
+-- there, for each frame takes over a minute to simulate.
 
 library ieee;
    use ieee.std_logic_1164.all;
@@ -102,9 +106,11 @@ architecture simulation of tb_text is
    signal move  : boolean := false;
    signal moved : boolean := false;
    -- Then it asks for the sprites and the words of the eighth frame, and
-   -- of the ninth and the tenth, and p_write has written them
+   -- of the ninth and the tenth, and those of the attributes, and p_write
+   -- has written them
    signal scene_req  : natural := 0;
    signal scene_done : natural := 0;
+   signal frames     : natural := 0;
 
    signal ctl_we   : std_logic := '0';
    signal cur_x    : std_logic_vector(6 downto 0) := (others => '0');
@@ -112,7 +118,7 @@ architecture simulation of tb_text is
    signal cur_mode : std_logic_vector(2 downto 0) := (others => '0');
    signal offs     : std_logic_vector(C_SCR_BITS - 1 downto 0) := (others => '0');
    signal fnt_ram  : std_logic := '0';
-   signal mode     : std_logic_vector(2 downto 0) := "000";
+   signal mode     : std_logic_vector(3 downto 0) := "0000";
 
    signal fnt_we    : std_logic := '0';
    signal fnt_addr  : std_logic_vector(13 downto 0) := (others => '0');
@@ -153,7 +159,9 @@ architecture simulation of tb_text is
    -- is true, and the program's rows in the font RAM fnt when ram is true,
    -- or in the chunky mode when chunk is true, or in the bitmap mode with
    -- the palette pal when bmp is true, and with the sprites of the memories
-   -- spos, sctl, spal, and sbm in front when spr is true
+   -- spos, sctl, spal, and sbm in front when spr is true, and the text with
+   -- its attributes when attrs is true, in the off half of the blink when
+   -- off is true
    function expected(scr    : t_scr;
                      ovl    : t_ovl;
                      fnt    : t_font;
@@ -172,7 +180,9 @@ architecture simulation of tb_text is
                      paged  : boolean;
                      at_top : boolean;
                      chunk  : boolean;
-                     bmp    : boolean) return std_logic_vector is
+                     bmp    : boolean;
+                     attrs  : boolean;
+                     off    : boolean) return std_logic_vector is
       -- The sprite pixel in front at the pixel of the grid (gx, gy),
       -- whether there is one, and whether its sprite is behind the
       -- foreground
@@ -285,6 +295,18 @@ architecture simulation of tb_text is
       end if;
       fg    := word(19 downto 8);
       bg    := word(31 downto 20);
+      if attrs and not over then
+         -- Bit 8 underlines with two lines of the foreground, bit 20 hides
+         -- all of it in the off half, and the blues 0 to 7 are 4 bits
+         if word(8) = '1' and (y - C_Y0) mod 32 / 2 = 14 then
+            glyph := X"FFFF";
+         end if;
+         if word(20) = '1' and off then
+            glyph := X"0000";
+         end if;
+         fg(3 downto 0) := to_slv(to_integer(fg(3 downto 1)) * 2 + to_integer(fg(3 downto 1)) / 4, 4);
+         bg(3 downto 0) := to_slv(to_integer(bg(3 downto 1)) * 2 + to_integer(bg(3 downto 1)) / 4, 4);
+      end if;
       if cursor and row = cy and col = cx and not over then
          c  := fg;
          fg := bg;
@@ -352,7 +374,17 @@ begin
          vga_blue_o  => blue
       ); -- i_text
 
+   -- The vertical blanks so far. The display counts each frame at its start,
+   -- so its count is one more in the visible part of a frame.
+   p_frames : process (frame)
+   begin
+      if frame'event then
+         frames <= frames + 1;
+      end if;
+   end process p_frames;
+
    p_write : process
+      variable cell_v : std_logic_vector(31 downto 0);
       procedure put(addr : natural; data : std_logic_vector(31 downto 0)) is
       begin
          scr_we   <= '1';
@@ -619,6 +651,20 @@ begin
       put_sprite(48, -21, 200, X"80000700");
       put_sprite(49, 500, 511, X"80001C01");
       scene_done <= 2;
+
+      -- The text with its attributes (issue #202): words of every color and
+      -- character, which have the bits 8 and 20 in each combination, and a
+      -- word that blinks under the cursor
+      wait until scene_req = 3;
+      wait until rising_edge(clk);
+      for i in 0 to 2559 loop
+         cell_v := to_slv((i * 40503) mod 2 ** 16, 16) & to_slv((i * 25173 + 77) mod 2 ** 16, 16);
+         cell_v(8)  := to_slv(i, 12)(0);
+         cell_v(20) := to_slv(i, 12)(1);
+         put(i, cell_v);
+      end loop;
+      put(20 * 80 + 5, X"17F2A141");
+      scene_done <= 3;
       wait;
    end process p_write;
 
@@ -648,7 +694,9 @@ begin
                             chunk_on : boolean;
                             bmp_on   : boolean;
                             ppm_out  : boolean;
-                            spr_on   : boolean := false) is
+                            spr_on   : boolean := false;
+                            attrs_on : boolean := false;
+                            off      : boolean := false) is
          variable x, y   : natural;
          variable rgb    : std_logic_vector(23 downto 0);
          variable want_v : std_logic_vector(23 downto 0);
@@ -664,7 +712,8 @@ begin
                rgb    := red & green & blue;
                want_v := expected(model, ovl_model, fnt_model, pal_model, pos_model, ctl_model,
                                   spal_model, bm_model, spr_on, ram_on, x, y, disp,
-                                  cursor, cx, cy, strip_on, page_on, top_on, chunk_on, bmp_on);
+                                  cursor, cx, cy, strip_on, page_on, top_on, chunk_on, bmp_on,
+                                  attrs_on, off);
                if y < n_lines and rgb /= want_v then
                   errors := errors + 1;
                   if errors <= 10 then
@@ -785,7 +834,7 @@ begin
       wait until rising_edge(clk);
       page   <= '0';
       offs   <= to_slv(20000, C_SCR_BITS);
-      mode   <= "001";
+      mode   <= "0001";
       ctl_we <= '1';
       wait until rising_edge(clk);
       ctl_we <= '0';
@@ -793,7 +842,7 @@ begin
 
       -- The bitmap mode, likewise, the frame after
       wait until rising_edge(clk);
-      mode   <= "010";
+      mode   <= "0010";
       ctl_we <= '1';
       wait until rising_edge(clk);
       ctl_we <= '0';
@@ -802,7 +851,7 @@ begin
       -- The sprites over the bitmap, under the strip at the top, the frame
       -- after
       wait until rising_edge(clk);
-      mode   <= "110";
+      mode   <= "0110";
       ctl_we <= '1';
       wait until rising_edge(clk);
       ctl_we <= '0';
@@ -844,7 +893,7 @@ begin
       end if;
       wait until rising_edge(clk);
       offs   <= (others => '0');
-      mode   <= "101";
+      mode   <= "0101";
       ctl_we <= '1';
       wait until rising_edge(clk);
       ctl_we <= '0';
@@ -852,11 +901,36 @@ begin
 
       -- And over the text, with the cursor over sprite 40
       wait until rising_edge(clk);
-      mode   <= "100";
+      mode   <= "0100";
       ctl_we <= '1';
       wait until rising_edge(clk);
       ctl_we <= '0';
       check_frame(C_MODE.v_visible, 0, true, 5, 30, false, false, true, true, false, false, false, true);
+
+      -- The attributes of the text, with a steady cursor on a blinking cell
+      -- and the overlay's strip, which has no attributes, in the off half
+      -- of the blink, which is the first 15 frames
+      scene_req <= 3;
+      wait until scene_done = 3;
+      wait until rising_edge(clk);
+      mode   <= "1100";
+      cur_y  <= to_slv(20, 5);
+      strip  <= '1';
+      ctl_we <= '1';
+      wait until rising_edge(clk);
+      ctl_we <= '0';
+      assert frames < 14
+         report "The off half of the blink is over"
+         severity failure;
+      check_frame(C_MODE.v_visible, 0, true, 5, 20, true, false, true, true, false, false, false, true,
+                  true, true);
+
+      -- And in the on half, the frames 16 to 31
+      while frames < 16 loop
+         wait until frame'event;
+      end loop;
+      check_frame(C_MODE.v_visible, 0, true, 5, 20, true, false, true, true, false, false, false, true,
+                  true, false);
 
       running <= false;
       wait;

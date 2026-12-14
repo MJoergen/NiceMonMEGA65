@@ -232,7 +232,9 @@
 --                          words keeps, 2 for the bitmap mode of §1.12,
 --                          which only G_BITMAP keeps, and 0 for the text;
 --                          and with G_SPRITES bit 8 with each of them, for
---                          the sprites of §13.
+--                          the sprites of §13; and bit 9 with each of
+--                          them, for the attributes of the text of §1.1,
+--                          on every board.
 --                          Bits 11..4 of the state are kept and read back;
 --                          the other bits, and the words 83 and 84,
 --                          read 0 and take no write. The registers go out on
@@ -538,8 +540,9 @@ entity nicemon is
       -- '1' while the font base, 0xFFFFFF86, selects the font RAM
       scr_fnt_ram_o     : out std_logic;
       -- The mode word, 0xFFFFFF87: 0 the text, 1 the chunky mode, 2 the
-      -- bitmap mode
-      scr_mode_o        : out std_logic_vector(2 downto 0);
+      -- bitmap mode, and bits 2 and 3 its bits 8 and 9, the sprites and the
+      -- attributes of the text
+      scr_mode_o        : out std_logic_vector(3 downto 0);
       -- The fonts at 0xFFFE0000-3FFF (src/video/font.vhd): the word's offset
       -- from 0xFFFE0000, given in every cycle, a write, and the word read at
       -- the offset of the cycle before. Without a display, the fonts read 0.

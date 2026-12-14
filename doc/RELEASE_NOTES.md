@@ -49,6 +49,11 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ([#205](https://github.com/MJoergen/NiceMonMEGA65/issues/205),
   [SYSTEM.md](SYSTEM.md#the-sprites),
   [basic/README.md](../basic/README.md#sprites)).
+- Text can be underlined and can blink on every board, with bits 8 and
+  20 of a character's word, once a program sets bit 9 of the mode word at
+  `0xFFFFFF87`. `tools/screenshot.py` draws the underline
+  ([#202](https://github.com/MJoergen/NiceMonMEGA65/issues/202),
+  [SYSTEM.md](SYSTEM.md#underline-and-blink)).
 - Every tool sets the low latency mode of the serial port on Linux, which
   only `make hwtest` did, so a request of the link takes about 4 ms with
   an FTDI cable, where it took 17

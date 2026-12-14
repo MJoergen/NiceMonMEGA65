@@ -1201,8 +1201,8 @@ and niceemu first, and runs it.
   display shows it into `-o`, `screen.png` by default, with the on-board
   debugger's strip over its last 4 rows with `--debugger`. It draws the
   text, the chunky mode, or the bitmap mode, as the mode word at
-  `0xFFFFFF87` chooses, and the sprites over them when its bit 8 is
-  set, as `niceemu --snap` does. It does not draw the display offset.
+  `0xFFFFFF87` chooses, the sprites over them when its bit 8 is set,
+  and the underline of the text when its bit 9 is set, as `niceemu --snap` does. It does not draw the display offset.
   `tools/screenshot.py (link) [--debugger] [-o FILE]`, with `--eth`,
   `--port`, `--tcp`, or `--cosim` and no program, draws a board's
   screen instead: it pauses a running processor, reads the screen, the

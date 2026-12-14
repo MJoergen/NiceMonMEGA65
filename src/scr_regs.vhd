@@ -28,7 +28,10 @@
 --      knows that the mode is missing. Bit 8 shows the sprites of §13
 --      over the mode (issue #190): with G_SPRITES a write of 0x100, 0x101,
 --      or 0x102 keeps the value, where the mode of its bits 7..0 is kept
---      too, and any other value with bit 8 keeps 0.
+--      too, and any other value with bit 8 keeps 0. Bit 9 turns on the
+--      attributes of the text, underline and blink, of §1.1 (issue #202).
+--      Every board has them, and the bit is kept with each value that is
+--      kept without it, so 0x200 is kept everywhere.
 -- The words 3, 4, and 8-F read 0 and take no write.
 --
 -- The registers go out on cur_x_o, cur_y_o, cur_mode_o (bit 0 shown, bit 1
@@ -80,21 +83,22 @@ entity scr_regs is
       offs_o     : out std_logic_vector(G_SCR_ADDR_BITS - 1 downto 0);
       fnt_ram_o  : out std_logic;
       -- The mode word: bits 1..0 0 the text, 1 the chunky mode, 2 the
-      -- bitmap mode, and bit 2 the sprites, its bit 8
-      mode_o     : out std_logic_vector(2 downto 0)
+      -- bitmap mode, bit 2 the sprites, its bit 8, and bit 3 the
+      -- attributes of the text, its bit 9
+      mode_o     : out std_logic_vector(3 downto 0)
    );
 end entity scr_regs;
 
 architecture synthesis of scr_regs is
 
-   -- The registers; the mode word's bit 2 is its bit 8, the sprites, and
-   -- bits 1..0 its bits 1..0, the mode
+   -- The registers; the mode word's bit 3 is its bit 9, the attributes,
+   -- bit 2 its bit 8, the sprites, and bits 1..0 its bits 1..0, the mode
    signal state  : std_logic_vector(11 downto 4)                  := (others => '0');
    signal cur_x  : std_logic_vector(6 downto 0)                   := (others => '0');
    signal cur_y  : std_logic_vector(4 downto 0)                   := (others => '0');
    signal offs   : std_logic_vector(G_SCR_ADDR_BITS - 1 downto 0) := (others => '0');
    signal base   : std_logic_vector(31 downto 0)                  := (others => '0');
-   signal mode   : std_logic_vector(2 downto 0)                   := "000";
+   signal mode   : std_logic_vector(3 downto 0)                   := "0000";
    signal ctl_we : std_logic                                      := '0';
 
    -- The font base that shows the font RAM
@@ -111,15 +115,15 @@ architecture synthesis of scr_regs is
    -- The mode word that a write of the data keeps: the value, where the
    -- board has its mode and its sprites, or 0
    function keep(data : std_logic_vector(31 downto 0)) return std_logic_vector is
-      variable mode_v : std_logic_vector(2 downto 0);
+      variable mode_v : std_logic_vector(3 downto 0);
    begin
-      mode_v := "000";
-      if data(31 downto 9) = 0 and data(7 downto 2) = 0 and
+      mode_v := "0000";
+      if data(31 downto 10) = 0 and data(7 downto 2) = 0 and
          (data(8) = '0' or C_SPRITES) then
          if data(1 downto 0) = "00" or
             (data(1 downto 0) = "01" and C_CHUNKY) or
             (data(1 downto 0) = "10" and C_BITMAP) then
-            mode_v := data(8) & data(1 downto 0);
+            mode_v := data(9 downto 8) & data(1 downto 0);
          end if;
       end if;
       return mode_v;
@@ -153,7 +157,7 @@ begin
             cur_y  <= (others => '0');
             offs   <= (others => '0');
             base   <= (others => '0');
-            mode   <= "000";
+            mode   <= "0000";
             ctl_we <= '1';
          end if;
       end if;
@@ -170,7 +174,7 @@ begin
          when X"5"   => rdata_o(G_SCR_ADDR_BITS - 1 downto 0) <= offs;
          when X"6"   => rdata_o <= base;
          when X"7"   =>
-            rdata_o(8)          <= mode(2);
+            rdata_o(9 downto 8) <= mode(3 downto 2);
             rdata_o(1 downto 0) <= mode(1 downto 0);
          when others => null;
       end case;
@@ -192,11 +196,13 @@ begin
       -- column, the row, the offset, the font base, and the mode word
       signal f_wr : std_logic_vector(5 downto 0);
       -- '1' when the board has the chunky mode, the bitmap mode, and the
-      -- sprites, and the mode that a write of the data keeps
+      -- sprites, the data without bit 9, and the mode that a write of the
+      -- data keeps
       signal f_has : std_logic;
       signal f_bmp : std_logic;
       signal f_spr : std_logic;
-      signal f_new : std_logic_vector(2 downto 0);
+      signal f_low : std_logic_vector(31 downto 0);
+      signal f_new : std_logic_vector(3 downto 0);
       -- A write, a clear, or a reset in this cycle
       signal f_any : std_logic;
    begin
@@ -210,12 +216,14 @@ begin
       f_has   <= '1' when C_CHUNKY else '0';
       f_bmp   <= '1' when C_BITMAP else '0';
       f_spr   <= '1' when C_SPRITES else '0';
-      f_new   <= "001" when f_has = '1' and wdata_i = X"00000001" else
-                 "010" when f_bmp = '1' and wdata_i = X"00000002" else
-                 "100" when f_spr = '1' and wdata_i = X"00000100" else
-                 "101" when f_spr = '1' and f_has = '1' and wdata_i = X"00000101" else
-                 "110" when f_spr = '1' and f_bmp = '1' and wdata_i = X"00000102" else
-                 "000";
+      f_low   <= wdata_i and X"FFFFFDFF";
+      f_new   <= wdata_i(9) & "000" when f_low = X"00000000" else
+                 wdata_i(9) & "001" when f_has = '1' and f_low = X"00000001" else
+                 wdata_i(9) & "010" when f_bmp = '1' and f_low = X"00000002" else
+                 wdata_i(9) & "100" when f_spr = '1' and f_low = X"00000100" else
+                 wdata_i(9) & "101" when f_spr = '1' and f_has = '1' and f_low = X"00000101" else
+                 wdata_i(9) & "110" when f_spr = '1' and f_bmp = '1' and f_low = X"00000102" else
+                 "0000";
       f_any   <= (stb_i and we_i) or clear_i or rst_i;
 
       -- psl default clock is rising_edge(clk_i);
@@ -247,7 +255,7 @@ begin
       --                                (f_spr = '0' -> mode(2) = '0');
       -- psl f_clear : assert always
       --    {clear_i or rst_i} |=>
-      --    {state = 0 and cur_x = 0 and cur_y = 0 and offs = 0 and base = 0 and mode = "000"};
+      --    {state = 0 and cur_x = 0 and cur_y = 0 and offs = 0 and base = 0 and mode = "0000"};
 
       -- The display hears of each write, clear, and reset, and of nothing
       -- else.
@@ -267,7 +275,7 @@ begin
       --                     rdata_o(G_SCR_ADDR_BITS - 1 downto 0) = offs;
       -- psl f_rd_base : assert always addr_i = X"6" -> rdata_o = base;
       -- psl f_rd_mode : assert always
-      --    addr_i = X"7" -> rdata_o(31 downto 9) = 0 and rdata_o(8) = mode(2) and
+      --    addr_i = X"7" -> rdata_o(31 downto 10) = 0 and rdata_o(9 downto 8) = mode(3 downto 2) and
       --                     rdata_o(7 downto 2) = 0 and rdata_o(1 downto 0) = mode(1 downto 0);
       -- psl f_rd_none : assert always
       --    (addr_i = X"3" or addr_i = X"4" or addr_i > X"7") -> rdata_o = 0;
@@ -280,9 +288,11 @@ begin
       -- psl f_fnt_ram : assert always (fnt_ram_o = '1') = (base = X"FFFE0000");
 
       -- psl c_fnt_ram : cover {f_wr(4) and not rst_i and not clear_i; fnt_ram_o};
-      -- psl c_mode : cover {f_wr(5) and not rst_i and not clear_i; mode_o = "001"};
-      -- psl c_mode_bitmap : cover {f_wr(5) and not rst_i and not clear_i; mode_o = "010"};
-      -- psl c_mode_sprites : cover {f_wr(5) and not rst_i and not clear_i; mode_o = "110"};
+      -- psl c_mode : cover {f_wr(5) and not rst_i and not clear_i; mode_o = "0001"};
+      -- psl c_mode_bitmap : cover {f_wr(5) and not rst_i and not clear_i; mode_o = "0010"};
+      -- psl c_mode_sprites : cover {f_wr(5) and not rst_i and not clear_i; mode_o = "0110"};
+      -- psl c_mode_attrs : cover {f_wr(5) and not rst_i and not clear_i; mode_o = "1000"};
+      -- psl c_mode_all : cover {f_wr(5) and not rst_i and not clear_i; mode_o = "1110"};
       -- psl c_offs : cover {f_wr(0) and wdata_i(10) and not rst_i; f_wr(3) and not rst_i; offs_o /= 0};
    end generate gen_formal;
 

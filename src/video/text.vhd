@@ -87,7 +87,19 @@
 -- colors of 12 bits, red, green, and blue with 4 bits each: the
 -- background in bits 31..20, and the foreground in bits 19..8 (nice_cpu's
 -- doc/DEVICES.md §1). Each 4-bit component n becomes the byte n * 0x11, so 0xF
--- is full intensity and 0x0 is none. Unlike in NICE's original IDE of 2004,
+-- is full intensity and 0x0 is none.
+--
+-- Bit 3 of mode_i, bit 9 of the mode word, turns on the attributes of §1.1
+-- in the text mode (issue #202), for the program's words and not the
+-- overlay's. Bit 8 of a word then underlines its character, with the
+-- foreground in lines 28 and 29 of the cell, and bit 20 makes it blink: in
+-- the 16 frames that a blinking cursor is off, the cell shows only its
+-- background, as its glyph and its underline are hidden. The cursor swaps
+-- the colors all the same, so a steady one still shows there. The blue of
+-- each color is its upper three bits, with the top one repeated as the
+-- fourth.
+--
+-- Unlike in NICE's original IDE of 2004,
 -- the foreground is not inverted, so a word with only a character, such as
 -- 0x41, is black on black.
 --
@@ -149,7 +161,7 @@ entity text is
       fnt_ram_i   : in  std_logic;
       -- The mode word: bits 1..0 0 the text, 1 the chunky mode, 2 the
       -- bitmap mode, and bit 2 the sprites
-      mode_i      : in  std_logic_vector(2 downto 0);
+      mode_i      : in  std_logic_vector(3 downto 0);
       -- The bus's port of the fonts (font.vhd), in the system clock domain:
       -- the offset from 0xFFFE0000, a write, and the word read a cycle later
       fnt_we_i    : in  std_logic;
@@ -218,7 +230,7 @@ architecture synthesis of text is
    signal cur_mode_r : std_logic_vector(2 downto 0) := (others => '0');
    signal offs_r     : std_logic_vector(G_SCR_ADDR_BITS - 1 downto 0) := (others => '0');
    signal fnt_ram_r  : std_logic := '0';
-   signal mode_r     : std_logic_vector(2 downto 0) := "000";
+   signal mode_r     : std_logic_vector(3 downto 0) := "0000";
 
    -- The registers as the display uses them, in the VGA clock domain
    signal ctl_req_s    : std_logic_vector(1 downto 0) := "00";
@@ -228,7 +240,7 @@ architecture synthesis of text is
    signal cur_mode_vga : std_logic_vector(2 downto 0) := (others => '0');
    signal offs_vga     : std_logic_vector(G_SCR_ADDR_BITS - 1 downto 0) := (others => '0');
    signal fnt_ram_vga  : std_logic := '0';
-   signal mode_vga     : std_logic_vector(2 downto 0) := "000";
+   signal mode_vga     : std_logic_vector(3 downto 0) := "0000";
 
    -- The overlay's mode bits, synchronized to the VGA clock
    signal strip_s : std_logic_vector(1 downto 0) := "00";
@@ -302,10 +314,14 @@ architecture synthesis of text is
    signal fg_3       : std_logic_vector(11 downto 0) := (others => '0');
    signal bg_3       : std_logic_vector(11 downto 0) := (others => '0');
    signal col_3      : std_logic_vector(3 downto 0) := (others => '0');
+   -- The attributes: the underline covers this line of the cell, and the
+   -- cell is in the off half of its blink, with nothing but its background
+   signal under_3 : std_logic := '0';
+   signal hide_3  : std_logic := '0';
    -- '1' when the pixel is the chunky mode's or the bitmap mode's, and '1'
    -- when such a pixel is foreground
-   signal pixel_3    : std_logic := '0';
-   signal solid_3    : std_logic := '0';
+   signal pixel_3 : std_logic := '0';
+   signal solid_3 : std_logic := '0';
 
    -- The sprites (sprite.vhd): a sprite's pixel at stage 3, whether it is
    -- behind the foreground, its color, and the ports of the sprites'
@@ -577,6 +593,7 @@ begin
       variable word_v : std_logic_vector(31 downto 0);
       variable fg_v   : std_logic_vector(11 downto 0);
       variable bg_v   : std_logic_vector(11 downto 0);
+      variable attr_v : std_logic;
       variable show_v : std_logic;
       variable bit_v  : std_logic;
       variable fore_v : std_logic;
@@ -689,6 +706,19 @@ begin
          end if;
          fg_v   := word_v(19 downto 8);
          bg_v   := word_v(31 downto 20);
+         -- The attributes take the lowest bit of each blue, and its upper
+         -- three become 4 by repetition.
+         attr_v := '0';
+         if mode_vga(3) = '1' and mode_vga(1 downto 0) = "00" and ovl_2 = '0' then
+            attr_v  := '1';
+            fg_v(0) := fg_v(3);
+            bg_v(0) := bg_v(3);
+         end if;
+         under_3 <= '0';
+         if attr_v = '1' and word_v(8) = '1' and line_2 >= 28 and line_2 <= 29 then
+            under_3 <= '1';
+         end if;
+         hide_3 <= attr_v and word_v(20) and not frame_cnt(4);
          show_v := '0';
          if cur_2 = '1' and cur_mode_vga(0) = '1' then
             show_v := '1';
@@ -727,7 +757,7 @@ begin
          -- 4-bit component of a color of 12 bits is expanded to 8 bits by
          -- repeating it, so that the full range is used (0xF is 0xFF); a
          -- color of the palette has 8 bits already.
-         bit_v  := glyph_3(C_CHAR_WIDTH - 1 - to_integer(col_3));
+         bit_v  := (glyph_3(C_CHAR_WIDTH - 1 - to_integer(col_3)) or under_3) and not hide_3;
          fore_v := bit_v;
          if pixel_3 = '1' then
             fore_v := solid_3;

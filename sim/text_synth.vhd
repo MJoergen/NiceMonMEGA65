@@ -25,7 +25,7 @@ entity text_synth is
       cur_mode_i  : in  std_logic_vector(2 downto 0);
       offs_i      : in  std_logic_vector(G_SCR_ADDR_BITS - 1 downto 0);
       fnt_ram_i   : in  std_logic;
-      mode_i      : in  std_logic_vector(2 downto 0);
+      mode_i      : in  std_logic_vector(3 downto 0);
       fnt_we_i    : in  std_logic;
       fnt_addr_i  : in  std_logic_vector(13 downto 0);
       fnt_wdata_i : in  std_logic_vector(15 downto 0);

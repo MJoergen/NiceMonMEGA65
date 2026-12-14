@@ -3,8 +3,8 @@
 
 nice_cpu's emulator/test/snap.nasm leaves a screen that every mode can
 show, and sprites over it, some partly off an edge and some behind
-others. Three bytes of its console choose the mode, the sprites, and
-the cursor's state. For each choice here, screenshot.py draws the
+others. Three bytes of its console choose the mode, the sprites and the
+attributes of the text, and the cursor's state. For each choice here, screenshot.py draws the
 program's picture from niceemu's memory, and niceemu --snap writes the
 frame of the same run, and the two must be the same in every pixel.
 With --debugger, the picture must be the same above the strip's 4 rows.
@@ -34,18 +34,23 @@ SNAP_NASM = f"{REPO}/nice_cpu/emulator/test/snap.nasm"
 STRIP_LINES = 4 * 32
 
 # The console bytes of snap.nasm: the mode, '0' to '2', '1' for the
-# sprites, and the cursor's state, '`' shown and blinking, 'p' small too,
+# sprites, '2' for the attributes of the text, or '3' for both, and the
+# cursor's state, '`' shown and blinking, 'p' small too,
 # and '@' shown
 CASES = {
     "text": "00`",
     "text with the sprites, a small cursor": "01p",
+    "text with its attributes": "02`",
+    "text with its attributes and the sprites": "03p",
     "chunky mode": "10@",
     "chunky mode with the sprites": "11@",
+    "chunky mode with the attributes on": "12@",
     "bitmap mode": "20@",
     "bitmap mode with the sprites": "21p",
 }
 # The cases drawn with --debugger too, and on niceemu --link
 DEBUGGER = ("text with the sprites, a small cursor",
+            "text with its attributes and the sprites",
             "bitmap mode with the sprites")
 
 

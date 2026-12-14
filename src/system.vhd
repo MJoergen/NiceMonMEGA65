@@ -224,7 +224,7 @@ architecture synthesis of system is
    signal scr_cur_mode : std_logic_vector(2 downto 0);
    signal scr_offs     : std_logic_vector(G_SCR_ADDR_BITS - 1 downto 0);
    signal scr_fnt_ram  : std_logic;
-   signal scr_mode     : std_logic_vector(2 downto 0);
+   signal scr_mode     : std_logic_vector(3 downto 0);
    -- The bus's port of the fonts, in the system clock domain
    signal fnt_we    : std_logic;
    signal fnt_addr  : std_logic_vector(13 downto 0);
