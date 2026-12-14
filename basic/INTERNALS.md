@@ -29,11 +29,14 @@ reasons for it. The authoritative list of the tokens is the header of
 ## The memory
 
 Everything is in words of 32 bits. A program's workspace is the RAM
-from `0x8000` up to `HIMEM`:
+from `V_PBEG` up to `HIMEM`. `V_PBEG` is `0x8000` on the MEGA65 and in
+`niceemu`, and `0x10000` on the Nexys4DDR, whose 64K words of RAM are
+at `0x10000` again, with the words under the ROM first
+([doc/SYSTEM.md](../doc/SYSTEM.md#the-ram-under-the-rom), issue #212):
 
 | From | What | Grows |
 |---|---|---|
-| `0x8000` | The program's lines, tokenized | Up, at an edit |
+| `V_PBEG` | The program's lines, tokenized | Up, at an edit |
 | `V_PEND` | The variables, the table of names | Up, as a program makes them |
 | `V_VEND` | The data of the arrays, up to `V_AEND` | Up, at a `DIM` |
 | | Free | |
@@ -47,8 +50,16 @@ Above the default `HIMEM` is the processor's stack, from SP =
 own RAM, which is 4K words at `0xFFFFE000`–`EFFF`, below the monitor's,
 and which the next section lists.
 
-An empty program writes no word at `0x8000`, so a `.bin` program
-loaded there stays as it is after `NEW`.
+The cold start sets `V_PBEG`. It asks the monitor's `bin_line` for the
+end of a program's RAM, which is past `0x10000` on a board of 64K words
+only when the words under the ROM are free. They are not when the ROM is
+hidden and the monitor runs from the RAM at 0, as `nicemon.py load --rom`
+puts it there: then the program is at `0x8000`, and `HIMEM` is `0xDC00`.
+
+An empty program writes no word at `V_PBEG`, so a `.bin` program
+loaded at `0x8000` stays as it is after `NEW`. On the Nexys4DDR it is
+also at `0x18000`, in the middle of the workspace, so a long program or
+its variables write over it.
 
 ### BASIC's RAM
 
@@ -65,7 +76,8 @@ used.
 | `0xFFFFE000`–`E007` | `V_SVOICE` | `basic_snd` | The voice of each of the 8 sound channels |
 | `0xFFFFE008`–`E0A3` | `V_INST` | `basic_snd` | The voices of the instruments 10 to 15, 26 words (`VOICE`) each |
 | `0xFFFFE0A4`–`E0BD` | `V_VOICE` | `basic_snd` | The voice that `INSTRUMENT` makes |
-| `0xFFFFE0BE`–`E0BF` | — | | |
+| `0xFFFFE0BE` | `V_PBEG` | `basic_prog` | Where the program starts: `0x8000`, or `0x10000` on a board with 64K words of RAM (#212) |
+| `0xFFFFE0BF` | — | | |
 | `0xFFFFE0C0` | `V_PON` | `basic_snd` | `PLAY`: the voices with music, a bit each |
 | `0xFFFFE0C1` | `V_PWAIT` | `basic_snd` | `PLAY`: the voices that wait at an `M` for the others |
 | `0xFFFFE0C2` | `V_UNIT` | `basic_snd` | The microseconds of a 32nd of a whole note, from `TEMPO` |
@@ -462,8 +474,8 @@ kind of the token tells what the name is: `K_VAR` for a number,
 
 A stored line makes an entry for each of its names, never assigned. A
 direct line makes one only by an assignment, `INPUT`, `GET`, `READ`,
-`RCURSOR`, or `DIM`, so that a typo does not write over a program at
-`0x8000`. Any other name with no entry is a `K_VAR` of `0xFFFFFF`,
+`RCURSOR`, or `DIM`, so that a typo does not write over a `.bin`
+program at `0x8000`, where BASIC's own starts on the MEGA65. Any other name with no entry is a `K_VAR` of `0xFFFFFF`,
 an `Undefined variable` when it runs.
 
 ## Variables
@@ -613,7 +625,8 @@ program, which times an empty loop of a million:
     40 PRINT (TI - START) / 1000000; " SECONDS"
 
 Typed at `READY.`, before `RUN`, it is these words. The words are what
-`DUMP 0x8000, 51` shows in `niceemu`.
+`DUMP 0x8000, 51` shows in `niceemu` and on the MEGA65. On the Nexys4DDR
+they are at `0x10000`.
 
 | Address | Word | What it is |
 |---|---|---|
@@ -751,5 +764,6 @@ typed as the input show the same words, with the ROM of the tests:
     printf '%s\r' '10 START = TI' 'DUMP 0x8000, 16' HALT > in.txt
     nice_cpu/emulator/zig-out/bin/niceemu -s -i in.txt build/rom_test.bin
 
-The addresses of the heap differ on a board with less RAM, and with a
-`HIMEM` that is not the default.
+On the Nexys4DDR the program, its variables, and its arrays are `0x8000`
+words higher, and the heap is where it is here. The addresses of the
+heap differ with a `HIMEM` that is not the default.

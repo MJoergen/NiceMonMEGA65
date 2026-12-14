@@ -622,8 +622,9 @@ Then it runs the programs that `make hwtest` compares, and under the
 monitor in the ROM, with `--monitor` and no `--rom`, the monitor's test
 program, a short program pasted into `LOAD`, and the demo, with
 `nicemon.py run --cosim` and with `niceemu`, whose output and exit status must
-be the same, and checks that `nicemon.py load` refuses a word beyond the
-simulated system's 64K words of RAM. The simulated system's I2C bus has
+be the same, and checks that BASIC in the ROM starts its program at
+`0x10000` there (#212), as the simulated system has 64K words of RAM,
+and that `nicemon.py load` refuses a word beyond them. The simulated system's I2C bus has
 a model of the R6's real-time clock, and the monitor's cold start must
 set the clock of the time of day to its time. Then the monitor starts
 again, gets `TIME` with a date and a time, and must write them to the
@@ -1470,21 +1471,21 @@ examples that run in `niceemu`:
   it types `examples_basic/chess.bas` into BASIC in `niceemu`, plays
   three moves of white against it with the board as text, and compares
   its output with `examples_basic/test/chess.expected`, and again with
-  the board drawn, under the Nexys4DDR's `HIMEM`, and compares the
+  the board drawn, with the Nexys4DDR's size of the RAM, and compares the
   screen and the pieces in the font RAM with
   `examples_basic/test/chess_board.expected`. It types
   `examples_basic/connect4.bas` as well, plays a game of red against
   it with the board as text, a move of another, and `Q`, and compares
   its output with `examples_basic/test/connect4.expected`, and plays
-  the first game again with the board drawn, under the Nexys4DDR's
-  `HIMEM`, and compares the screen and the disc in the font RAM with
+  the first game again with the board drawn, with the Nexys4DDR's size
+  of the RAM, and compares the screen and the disc in the font RAM with
   `examples_basic/test/connect4_board.expected`. It types
   `examples_basic/gomoku.bas` too, plays a game of black against it
   with the board as text, with moves that it refuses, `Q` in another
   game, and `N`, and compares its output with
   `examples_basic/test/gomoku.expected`, and plays the first game
-  again with the board drawn and the cursor keys, under the
-  Nexys4DDR's `HIMEM`, and compares the screen and the stone and the
+  again with the board drawn and the cursor keys, with the Nexys4DDR's
+  size of the RAM, and compares the screen and the stone and the
   lines in the font RAM with `examples_basic/test/gomoku_board.expected`.
   Then it plays
   `examples_basic/twinkle.bas` in `niceemu` with `--wav`, compares the

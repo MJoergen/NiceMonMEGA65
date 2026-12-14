@@ -174,6 +174,13 @@ bas_warm
 ; and DIS at 0x8000, and then the main loop
 bas_start
                 CLR     @V_HIMEM        ; the RAM's top
+                MOVE    R1, ZERO        ; where the program starts: at 0x8000,
+                MOVE    R2, V_LSTATS
+                CALL    BIN_LINE        ; an empty line, for the end of a load's RAM,
+                MOVE    @V_PBEG, PROGRAM
+                AND     R1, @V_LSTATS+6, RAM_64K  ; which is past 0x10000 on a board
+                CMP     R1, @RAM_WORDS  ; of 64K words when those under the ROM are free:
+        ?Z      MOVE    @V_PBEG, RAM_64K  ; then at 0x10000, where they are (issue #212)
                 CLR     @V_CH           ; no channel open, and no folder of DIR$,
                 CLR     @V_CH+CH_WORDS  ; as the monitor's cold start closed them,
                 CLR     @V_DHAND

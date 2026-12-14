@@ -897,9 +897,23 @@ TRAP_TAIL = \003? ER, EL\rCONT\r\003HALT\r
 # not.
 LOAD_EMU = load\r10000 7\rFFFEFFFF 8\rFFFF0000 1\r\rdump 0x10000, 1\rhalt\r
 # load_64k: LOAD with 0x10000 words of RAM, as on the Nexys4DDR, which
-# build/ram64k.bin writes to 0xFFFFFF9E: DBFF takes a word, and DC00, the
-# stack's room below BASIC's variables, and 1EFFF, past the RAM, do not.
-LOAD_64K = load\rDBFF 1\rDC00 2\r1EFFF 3\r\rdump 0xDBFF, 1\rhalt\r
+# build/ram64k.bin writes to 0xFFFFFF9E, where the program is from
+# 0x10000 (issue #212): DBFF, 10000, and 1DBFF take a word, and 7FFF, in
+# the ROM, DC00 and FFFF, from the stack's room to the variables, 1DC00,
+# the same words again, and 20000, past the RAM, do not. The load wrote
+# below HIMEM, so it ends with NEW. Then a load above a lower HIMEM keeps
+# the program, and one at 8000, a .bin program's place, does not. HIMEM
+# reads its default and what was set, and one below the program is Out of
+# memory.
+LOAD_64K = ? HIMEM\r10 PRINT 1\rdump 0x10000, 4\rload\r7FFF 9\rDBFF 1\rDC00 2\rFFFF 3\r10000 4\r1DBFF 5\r1DC00 6\r20000 7\r\rlist\rdump 0xDBFF, 2\rdump 0xFFFF, 2\rdump 0x1DBFF, 2\rhimem = 0x1B000\r10 PRINT 1\rload\r1B000 8\r\rlist\rload\r8000 9\r\rlist\r? himem\rhimem = 0xC000\rhalt\r
+# The tests of BASIC's memory run a second time on a board with 64K words
+# of RAM, as NAME_64k, with their addresses moved up by 0x8000
+# (test/shift64.py), as the program starts at 0x10000 there. NAME_64k
+# compares only the lines of the output that differ from NAME.expected,
+# an address, or an offset from one, with test/NAME_64k.expected.
+# niceemu's memory does not repeat, so it is make hwtest that loads a
+# .bin file at 0x8000 over a program there.
+TESTS_64K = arr prog str int trap proc pack swap sfn compile
 # time: with --step-time, so the clock starts at 0, not set, and counts a
 # microsecond a step, and a copy of super.img in slot 0, each date and
 # time in quotes. time shows that
@@ -981,7 +995,7 @@ BASIC_TESTS  = cmds basic expr funcs prog keys edit long move view redo \
                sample wav snd_none trap int kw sfn swap spr char graphic dbg \
                find pack listo sect usr load load_emu load_64k time files \
                dir data cd enter compile compile2 compile3 compile4 wadd
-TESTS        = $(SCRIPT_TESTS) $(BASIC_TESTS)
+TESTS        = $(SCRIPT_TESTS) $(BASIC_TESTS) $(TESTS_64K:%=%_64k)
 
 test:
 	@$(MAKE) -k -Otarget --no-print-directory fmt $(TESTS:%=test-%)
@@ -1083,6 +1097,13 @@ test-data: $(MON)/build/fat/full.img
 test-cd: $(MON)/build/fat/cwd.img
 test-enter: $(MON)/build/hello.bin $(MON)/build/fat/super.img
 
+# TRIM: the output of niceemu in the file $(1) without the registers and
+# the steps of its end, but for U
+TRIM = sed -e '/^Halted (HALT)/,/^R12 /d' \
+	    -e '/Stopped at the step limit/,/^R12 /{/Stopped/!d;s/Stopped at the step limit.*/Stopped at the step limit/;}' \
+	    $(1); \
+	  sed -n 's/.* R14 ..\(......\) .*/U at the halt \1/p' $(1)
+
 $(BASIC_TESTS:%=test-%): test-%:
 	@{ $(or $(INPUT_$*),$(TYPED)); } > $(BUILD)/$*.txt
 	@t=$*; opts='$(OPTS_$*)'; base0=$(BASE0_$*); sd=; \
@@ -1105,11 +1126,7 @@ $(BASIC_TESTS:%=test-%): test-%:
 	cat $(ROM_TEST) $(PROG_$*) > $(BUILD)/$$t.full.bin; \
 	$(EMU) -s -n $(or $(STEPS_$*),$(MAX_STEPS)) -i $(BUILD)/$$t.txt $(DUMP_$*) $$opts $$sd $(BUILD)/$$t.full.bin \
 	  > $(BUILD)/$$t.raw; status=$$?; \
-	{ sed -e '/^Halted (HALT)/,/^R12 /d' \
-	    -e '/Stopped at the step limit/,/^R12 /{/Stopped/!d;s/Stopped at the step limit.*/Stopped at the step limit/;}' \
-	    $(BUILD)/$$t.raw; \
-	  sed -n 's/.* R14 ..\(......\) .*/U at the halt \1/p' $(BUILD)/$$t.raw; \
-	  echo "exit $$status"; \
+	{ $(call TRIM,$(BUILD)/$$t.raw); echo "exit $$status"; \
 	  if [ $$t = time ]; then \
 	    $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/time0.img; \
 	    echo "Dates in NICE:"; mdir -i $(BUILD)/time0.img ::NICE | grep -E '^(old|new|y1970) '; \
@@ -1143,6 +1160,22 @@ $(BASIC_TESTS:%=test-%): test-%:
 	  > $(BUILD)/$$t.out; \
 	if cmp -s test/$$t.expected $(BUILD)/$$t.out; then echo "PASS basic $$t"; \
 	else echo "FAIL basic $$t"; diff test/$$t.expected $(BUILD)/$$t.out; exit 1; fi
+
+# The second runs, with 64K words of RAM
+$(TESTS_64K:%=test-%_64k): test-%_64k: $(BUILD)/ram64k.bin
+	@{ $(or $(INPUT_$*),$(TYPED)); } | $(PYTHON) test/shift64.py > $(BUILD)/$*_64k.txt
+	@t=$*_64k; sd=; \
+	if [ -n "$(BASE0_$*)" ]; then \
+	  cp --sparse=always $(BASE0_$*) $(BUILD)/$${t}0.img; sd="--sd0 $(BUILD)/$${t}0.img"; fi; \
+	cat $(ROM_TEST) $(BUILD)/ram64k.bin > $(BUILD)/$$t.full.bin; \
+	$(EMU) -s -n $(or $(STEPS_$*),$(MAX_STEPS)) -i $(BUILD)/$$t.txt $(DUMP_$*) $(OPTS_$*) $$sd $(BUILD)/$$t.full.bin \
+	  > $(BUILD)/$$t.raw; status=$$?; \
+	{ $(call TRIM,$(BUILD)/$$t.raw); echo "exit $$status"; } > $(BUILD)/$$t.all; \
+	diff test/$*.expected $(BUILD)/$$t.all | grep '^[<>]' > $(BUILD)/$$t.out; \
+	if cmp -s test/$$t.expected $(BUILD)/$$t.out; then echo "PASS basic $$t"; \
+	else echo "FAIL basic $$t"; diff test/$$t.expected $(BUILD)/$$t.out; exit 1; fi
+
+$(foreach t,$(TESTS_64K),$(eval test-$(t)_64k: $(BASE0_$(t))))
 
 # The layout of the sources, as nice_cpu's nicefmt checks it, and the
 # table of BASIC's RAM in INTERNALS.md, as ../tools/ram_map.py checks it

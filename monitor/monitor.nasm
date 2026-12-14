@@ -148,6 +148,7 @@ V_HCOUNT        .EQU    0xFFFFF008      ; the rows kept, up to V_HCAP
 V_BACK          .EQU    0xFFFFF009      ; the rows shown back, 0 for the screen
 V_CTL           .EQU    0xFFFFF00A      ; SCR_CTL while the history is shown
 V_WRAP          .EQU    0xFFFFF00B      ; the row that a wrap left the cursor in, until a character goes to a column 0, scr_moveto moves the cursor, or a program ends, or 0
+V_RAM2          .EQU    0xFFFFF00C      ; RAM_64K when the RAM is at 0x10000 again, with the words under the ROM free, else 0 (ram_again)
 V_I             .EQU    0xFFFFF068      ; for the clock, the monitor's block of common.nasm's conversions: the fields of a date and a time to set, and a 7th word,
 V_F             .EQU    0xFFFFF06E      ; the fields of the clock's time, which is the 7th of V_I,
 V_DAYS          .EQU    0xFFFFF074      ; and its days since 1970
@@ -381,6 +382,7 @@ mon_reset
                 CLR     @V_HCOUNT
                 CLR     @V_BACK
                 CALL    scr_cls
+                CALL    ram_again
                 CALL    clock_rtc
                 CALL    bas_load        ; BASIC from a card, monitor_basic.nasm
 ; The lock of BASIC's part of the ROM, a write of the monitor's own part,
@@ -388,6 +390,28 @@ mon_reset
 ; that BASIC never runs with its part open (issue #153)
                 MOVE    @0, @0
                 JMP     BAS_COLD        ; BASIC's cold start
+
+; ram_again: V_RAM2 RAM_64K on a board of 64K words whose RAM is at 0x10000
+; again with the words under the ROM free (issue #210), so that bin_line
+; writes them and BASIC's program starts there (issue #212), or 0. A word
+; tells: the one under BASIC's magic word takes its complement at 0x10000
+; and up, and the magic word stays. It does not stay when the ROM is
+; hidden and this image runs from the RAM at 0, as the tools load one with
+; --rom, and the complement does not stay in a core before #210, whose ROM
+; is at 0x10000 again. The word is put back. Uses R1-R3.
+ram_again
+                CLR     @V_RAM2
+                CMP     @RAM_WORDS, RAM_64K
+        ?!Z     RET
+                MOVE    R1, @RAM_64K+BAS_H_MAGIC
+                NOT     R2, @BAS_H_MAGIC
+                MOVE    @RAM_64K+BAS_H_MAGIC, R2
+                NOT     R3, @BAS_H_MAGIC
+                CMP     R3, R2
+        ?Z      CMP     @RAM_64K+BAS_H_MAGIC, R2
+        ?Z      MOVE    @V_RAM2, RAM_64K
+                MOVE    @RAM_64K+BAS_H_MAGIC, R1
+                RET
 
 ; mon_exit: entry 1, and where a program returns to. Back to BASIC's
 ; warm start, bas_warm, with R1 the status, which it prints: the ROM
@@ -1021,7 +1045,11 @@ hist_rev
 ; BASIC's header, 0x1E000 on the MEGA65 and 0xE000 on the Nexys4DDR with
 ; 4K words of it (bas_ram). The stack grows down from there, and its
 ; first STACK_ROOM words, which BASIC's HIMEM leaves free, are the
-; caller's, so a load ends below them, at 0x1DC00 and 0xDC00; where
+; caller's, so a load ends below them, at 0x1DC00 and 0xDC00. A RAM of
+; 64K words is at 0x10000 again, with the words under the ROM first
+; (issue #210), where BASIC's program is, so a line may write 0x10000 to
+; 0x1DBFF there too, and 0xDC00 to 0xFFFF are skipped (issue #212), unless
+; those words are not free (ram_again). Where
 ; RAM_WORDS reads 0, as in niceemu, the RAM goes up to the screen, and
 ; the stack is above it. A line with anything else is skipped, and a
 ; line of blanks only is passed over. A second line for an address writes
@@ -1048,6 +1076,7 @@ bin_line
                 ADD     R2, R2, MON_VARS+STACK_ROOM  ; the monitor's, and the stack's room
                 MOVE[M] R3, @RAM_WORDS
         ?Z      ADD     R3, R2, SCREEN  ; no limit
+                ADD     R3, R3, @V_RAM2  ; the RAM again, at 0x10000
                 SUB     @6[R7], R3, R2
                 ADD     @5[R7], @5[R7], 1
                 MOVE    R1, R8
@@ -1057,7 +1086,8 @@ bin_line
         ?N      JMP     bin_bad
                 CMP     R6, PROGRAM
         ?C      JMP     bin_bad         ; in the ROM
-                CMP     R6, @6[R7]
+                OR      R5, R6, @V_RAM2  ; its address from 0x10000 up, there
+                CMP     R5, @6[R7]
         ?!C     JMP     bin_bad         ; the variables, or past the RAM
                 MOVE    R8, R6
                 MOVE    R1, R2

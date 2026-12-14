@@ -1,28 +1,83 @@
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
+? HIMEM
+121856
+READY.
+10 PRINT 1
+dump 0x10000, 4
+00010000 00000005 0000000A 0B001922 01000001
+READY.
 load
 ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-Words loaded: 1, 0000DBFF to 0000DBFF
-Lines skipped: 2, first line 2; ADDR WORD in hex, ADDR 00008000 to 0000DBFF
+Words loaded: 3, 0000DBFF to 0001DBFF
+Lines skipped: 5, first line 1; ADDR WORD in hex, ADDR 00008000 to 0001DBFF
 READY.
-dump 0xDBFF, 1
-0000DBFF 00000001
+list
+READY.
+dump 0xDBFF, 2
+0000DBFF 00000001 00000000
+READY.
+dump 0xFFFF, 2
+0000FFFF 00000000 00000004
+READY.
+dump 0x1DBFF, 2
+0001DBFF 00000005 00000000
+READY.
+himem = 0x1B000
+READY.
+10 PRINT 1
+load
+ADDR WORD in hex on each line, as in a .bin file; an empty line ends
+Words loaded: 1, 0001B000 to 0001B000
+READY.
+list
+10 PRINT 1
+READY.
+load
+ADDR WORD in hex on each line, as in a .bin file; an empty line ends
+Words loaded: 1, 00008000 to 00008000
+READY.
+list
+READY.
+? himem
+110592
+READY.
+himem = 0xC000
+Out of memory
 READY.
 halt
 Halted
-ffffe816: 0000dc00
+ffffe816: 0001dc00
 Screen:
-|NiceMon V9.9, BASIC V9.9
-|HELP lists the statements
+|READY.
+|dump 0xFFFF, 2
+|0000FFFF 00000000 00000004
+|READY.
+|dump 0x1DBFF, 2
+|0001DBFF 00000005 00000000
+|READY.
+|himem = 0x1B000
+|READY.
+|10 PRINT 1
+|load
+|ADDR WORD in hex on each line, as in a .bin file; an empty line ends
+|Words loaded: 1, 0001B000 to 0001B000
+|READY.
+|list
+|10 PRINT 1
 |READY.
 |load
 |ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-|Words loaded: 1, 0000DBFF to 0000DBFF
-|Lines skipped: 2, first line 2; ADDR WORD in hex, ADDR 00008000 to 0000DBFF
+|Words loaded: 1, 00008000 to 00008000
 |READY.
-|dump 0xDBFF, 1
-|0000DBFF 00000001
+|list
+|READY.
+|? himem
+|110592
+|READY.
+|himem = 0xC000
+|Out of memory
 |READY.
 |halt
 |Halted

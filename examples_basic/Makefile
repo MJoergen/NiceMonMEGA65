@@ -5,7 +5,7 @@
 # sieve.bas shows how BASIC and machine code work together: it loads a
 # routine of machine code, SIEVE.BIN, above its HIMEM, and calls it with
 # USR. niceasm assembles the routine from sieve.nasm, beside it, for
-# 0xB000, the program's HIMEM. The test runs sieve.bas in
+# 0x1B000, the program's HIMEM. The test runs sieve.bas in
 # niceemu with the monitor of the tests, ../build/rom_test.bin, and a
 # card in slot 0 with both in the folder EXAMPLES of its folder NICE,
 # with RUN "EXAMPLES/SIEVE", which enters the folder, so that the
@@ -24,9 +24,9 @@
 # three moves of white against it, one of them typed wrong first. The
 # output after RUN, up to the step limit, where it waits for the fourth
 # move, is compared with test/chess.expected. Then it plays the same
-# moves with the board drawn, under HIMEM = 0xDC00, the Nexys4DDR's, so
-# that it fails when the program outgrows that board's memory, and
-# compares the board's words of the screen, the pieces' glyphs in the
+# moves with the board drawn, with the Nexys4DDR's 64K words of RAM
+# (RAM_64K), so that it fails when the program outgrows that board's
+# memory, and compares the board's words of the screen, the pieces' glyphs in the
 # font RAM, and the screen with test/chess_board.expected.
 #
 # connect4.bas is Connect Four in BASIC. The test types it into BASIC
@@ -35,7 +35,7 @@
 # column 1 until yellow wins, the keys after the game, which the
 # question of another game skips, Y, a move, Q, and N. The output after
 # RUN is compared with test/connect4.expected. Then it plays the first
-# game with the board drawn, under HIMEM = 0xDC00, the Nexys4DDR's, and
+# game with the board drawn, with the Nexys4DDR's 64K words of RAM, and
 # compares the board's words of the screen, the disc's glyphs in the
 # font RAM, and the screen with test/connect4_board.expected.
 #
@@ -45,8 +45,8 @@
 # H0, off the board, which it refuses, then moves until white wins, Y, Q
 # in the new game, and N. The output after RUN, up to the step limit,
 # is compared with test/gomoku.expected. Then it plays the first game with
-# the board drawn and the cursor keys, under HIMEM = 0xDC00, the
-# Nexys4DDR's, and compares the board's words of the screen, the lines'
+# the board drawn and the cursor keys, with the Nexys4DDR's 64K words of
+# RAM, and compares the board's words of the screen, the lines'
 # and the stone's glyphs in the font RAM, and the screen with
 # test/gomoku_board.expected. BASIC keeps 31 keys typed ahead while a
 # program runs, so the keys of each test after RUN are 31 at most.
@@ -76,8 +76,8 @@
 # mandelc.bas draws the same picture with its inner loop in C, a routine
 # that it loads above its HIMEM, as sieve.bas does, and calls with USR.
 # nice_cpu's nicebuild.py builds MANDELC.BIN from mandelc.c: --entries
-# puts a jump to each exported function from 0xB000 on, the address that
-# USR calls, --limit fails a routine too large for the Nexys4DDR's RAM,
+# puts a jump to each exported function from 0x1B000 on, the address that
+# USR calls, --limit fails a routine that reaches the stack's room,
 # and --inline-fpu writes the FPU's accesses inline. The test runs it from a
 # card, as sieve.bas, and compares what it prints, its time, with
 # test/mandelc.expected.
@@ -106,6 +106,9 @@ ROM_TEST = ../build/rom_test.bin
 BUILD    = build
 SIEVE    = $(BUILD)/sieve.bin
 MANDELC  = $(BUILD)/mandelc.bin
+# The ROM of the tests with the words of the Nexys4DDR's RAM at 0xFFFFFF9E,
+# so that BASIC's program is from 0x10000 to HIMEM, 0x1DC00 (issue #212)
+RAM_64K  = test/build/rom_64k.bin
 # The statements that sum the pixels of the chunky mode's picture in S
 PICTURE  = S = 0: FOR Y = 0 TO 127: FOR X = 0 TO 159: S = (S * 31 + RDOT(X, Y)) MOD 65521: NEXT: NEXT
 # The tools are prerequisites, so a bump of the submodule rebuilds the files.
@@ -124,10 +127,10 @@ $(SIEVE): sieve.nasm $(NICEASM) | $(BUILD)
 # does not ask for.
 $(MANDELC): mandelc.c $(NICEWASM) $(NICEASM) $(RUNTIME) | $(BUILD)
 	$(CLANG) --target=wasm32 -ffreestanding -fsyntax-only -Wall -Wextra mandelc.c
-	CLANG=$(CLANG) $(PYTHON) $(NICE_CPU)/translator/nicebuild.py --entries 0xB000 --export mandel \
-	  --limit 0xDC00 --inline-fpu -o $@ mandelc.c
+	CLANG=$(CLANG) $(PYTHON) $(NICE_CPU)/translator/nicebuild.py --entries 0x1B000 --export mandel \
+	  --limit 0x1DC00 --inline-fpu -o $@ mandelc.c
 
-test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST)
+test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST) $(RAM_64K)
 	printf 'RUN "EXAMPLES/SIEVE"\rHALT\r' > test/build/sieve.in
 	$(EMU) -s -n 100000000 --step-time --sd0 test/build/sieve.img -i test/build/sieve.in \
 	  $(ROM_TEST) | sed -e '/^Halted/,$$d' > test/build/sieve.out
@@ -139,10 +142,10 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST)
 	  | sed -e '1,/^RUN/d' -e '/Stopped at the step limit/{s/Stopped at.*//;q;}' > test/build/chess.out
 	@if cmp -s test/chess.expected test/build/chess.out; then echo "PASS chess"; \
 	else echo "FAIL chess"; diff test/chess.expected test/build/chess.out; exit 1; fi
-	{ cat chess.bas; printf 'HIMEM = 0xDC00\n30 THINKSECONDS = 2\nRUN\nW\ne2e4\ne2e5\nd2d4\ng1f3\n'; } \
+	{ cat chess.bas; printf '30 THINKSECONDS = 2\nRUN\nW\ne2e4\ne2e5\nd2d4\ng1f3\n'; } \
 	  | tr '\n' '\r' > test/build/chess_board.in
 	$(EMU) --step-time -s -n 100000000 -d 0xFFFF0000:1280 -d 0xFFFE1800:1536 \
-	  -i test/build/chess_board.in $(ROM_TEST) | sed -n -e '/^ffff0000:/,$$p' > test/build/chess_board.out
+	  -i test/build/chess_board.in $(RAM_64K) | sed -n -e '/^ffff0000:/,$$p' > test/build/chess_board.out
 	@if cmp -s test/chess_board.expected test/build/chess_board.out; then echo "PASS chess_board"; \
 	else echo "FAIL chess_board"; diff test/chess_board.expected test/build/chess_board.out; exit 1; fi
 	{ cat connect4.bas; printf '30 LOOKAHEAD = 4\n40 DRAWN = 0\nRUN\nR\nx11111111Y4QNHALT\n'; } \
@@ -151,10 +154,10 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST)
 	  | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' > test/build/connect4.out
 	@if cmp -s test/connect4.expected test/build/connect4.out; then echo "PASS connect4"; \
 	else echo "FAIL connect4"; diff test/connect4.expected test/build/connect4.out; exit 1; fi
-	{ cat connect4.bas; printf 'HIMEM = 0xDC00\n30 LOOKAHEAD = 4\nRUN\nR\nx1111111'; } \
+	{ cat connect4.bas; printf '30 LOOKAHEAD = 4\nRUN\nR\nx1111111'; } \
 	  | tr '\n' '\r' > test/build/connect4_board.in
 	$(EMU) --step-time -s -n 100000000 -d 0xFFFF0000:1920 -d 0xFFFE1800:576 \
-	  -i test/build/connect4_board.in $(ROM_TEST) | sed -n -e '/^ffff0000:/,$$p' > test/build/connect4_board.out
+	  -i test/build/connect4_board.in $(RAM_64K) | sed -n -e '/^ffff0000:/,$$p' > test/build/connect4_board.out
 	@if cmp -s test/connect4_board.expected test/build/connect4_board.out; then echo "PASS connect4_board"; \
 	else echo "FAIL connect4_board"; diff test/connect4_board.expected test/build/connect4_board.out; exit 1; fi
 	{ cat gomoku.bas; printf '50 DRAWN = 0\nRUN\nB\nH8\nh8\nH0\nH9\nH10\nG9\nJ9\nK9\nYQ\nN'; } \
@@ -163,10 +166,10 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST)
 	  | sed -e '1,/^RUN/d' -e '/Stopped at the step limit/{s/Stopped at.*//;q;}' > test/build/gomoku.out
 	@if cmp -s test/gomoku.expected test/build/gomoku.out; then echo "PASS gomoku"; \
 	else echo "FAIL gomoku"; diff test/gomoku.expected test/build/gomoku.out; exit 1; fi
-	{ cat gomoku.bas; printf 'HIMEM = 0xDC00\nRUN\nB\n kkl kkkk \033[Bjh kllll llllll '; } \
+	{ cat gomoku.bas; printf 'RUN\nB\n kkl kkkk \033[Bjh kllll llllll '; } \
 	  | tr '\n' '\r' > test/build/gomoku_board.in
 	$(EMU) --step-time -s -n 400000000 -d 0xFFFF0000:1600 -d 0xFFFE1800:448 \
-	  -i test/build/gomoku_board.in $(ROM_TEST) | sed -n -e '/^ffff0000:/,$$p' > test/build/gomoku_board.out
+	  -i test/build/gomoku_board.in $(RAM_64K) | sed -n -e '/^ffff0000:/,$$p' > test/build/gomoku_board.out
 	@if cmp -s test/gomoku_board.expected test/build/gomoku_board.out; then echo "PASS gomoku_board"; \
 	else echo "FAIL gomoku_board"; diff test/gomoku_board.expected test/build/gomoku_board.out; exit 1; fi
 	{ cat twinkle.bas; printf 'RUN\nHALT\n'; } | tr '\n' '\r' > test/build/twinkle.in
@@ -227,6 +230,10 @@ test/build/mandelc.img: $(MANDELC) mandelc.bas Makefile
 
 $(ROM_TEST): FORCE
 	$(MAKE) -C .. build/rom_test.bin
+
+$(RAM_64K): $(ROM_TEST)
+	mkdir -p test/build
+	{ cat $(ROM_TEST); echo 'FFFFFF9E 00010000'; } > $@
 
 $(BUILD):
 	mkdir -p $@

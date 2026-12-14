@@ -617,7 +617,7 @@ st_local
 ; Uses R1-R3.
 fn_find
                 PUSH    R8
-                MOVE    R1, PROGRAM
+                MOVE    R1, @V_PBEG
 ff_line
                 CMP     R1, @V_PEND
         ?C      JMP     :+

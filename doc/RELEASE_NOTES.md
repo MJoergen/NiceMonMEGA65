@@ -38,6 +38,18 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ([#224](https://github.com/MJoergen/NiceMonMEGA65/issues/224)).
 - `FRAMELINE` is a new keyword of BASIC too
   ([#228](https://github.com/MJoergen/NiceMonMEGA65/issues/228)).
+- On the Nexys4DDR, BASIC's program starts at `0x10000`, where it
+  started at `0x8000`, and the default `HIMEM` is 121856 (`0x1DC00`), as
+  on the MEGA65, where it was 56320 (`0xDC00`)
+  ([#212](https://github.com/MJoergen/NiceMonMEGA65/issues/212)). A
+  program that sets a `HIMEM` below `0x10000` for that board, such as
+  `HIMEM = 0xC000`, stops with `Out of memory`: move its machine code to
+  `0x1C000`. `examples_basic/`'s `sieve.bas` and `mandelc.bas` load
+  their routines at `0x1B000` on both boards, where they loaded them at
+  `0xB000`, so take the new `.bin` files with the new programs.
+- A write to the ROM's addresses, such as `POKE 0x100, 1`, changes the
+  BASIC program in memory on the Nexys4DDR, as the program is in the RAM
+  under the ROM there.
 - The ROM is at `0x0000`–`0x7FFF` alone, and no longer repeats with the
   RAM. A program that read the ROM at another address, such as
   `0x20000` on the MEGA65, reads the RAM under it there.
@@ -50,6 +62,12 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - nice_cpu is at `V3.4`. The queue of the port for Ethernet frames
   holds 256 chunks of 8 words, where it held 4 frames, so it holds 5
   frames of 1514 bytes or 128 of 60, and drops fewer.
+- A BASIC program, its variables, and its arrays have 55K words on the
+  Nexys4DDR, where they had 23K: they use the RAM under the ROM too.
+  `HIMEM` is the same on both boards, so one program with machine code
+  runs on both, and `LOAD` takes the addresses `0x10000`–`0x1DBFF`
+  there ([#212](https://github.com/MJoergen/NiceMonMEGA65/issues/212),
+  [basic/README.md](../basic/README.md#programs)).
 - The RAM under the ROM, 32K words, is there for a program while the ROM
   is shown, at `0x20000`–`0x27FFF` on the MEGA65 and
   `0x10000`–`0x17FFF` on the Nexys4DDR

@@ -2,13 +2,13 @@
 ; machine code that a BASIC program calls with USR, beside it in the
 ; RAM (sieve.bas, and basic/README.md, "Machine code beside a program").
 ;
-; The program sets HIMEM = 0xB000, so that BASIC keeps below 0xB000, and
-; loads this file, all of whose words are at 0xB000 or above, so the
-; program goes on after the LOAD. 0xB000 to 0xDBFF is the room between
+; The program sets HIMEM = 0x1B000, so that BASIC keeps below 0x1B000, and
+; loads this file, all of whose words are at 0x1B000 or above, so the
+; program goes on after the LOAD. 0x1B000 to 0x1DBFF is the room between
 ; that HIMEM and the stack's room on both boards, the MEGA65 and the
-; Nexys4DDR. The program calls USR(0xB000, SIZE), which passes the size
-; in R1, and gives the number of primes, which the routine returns in
-; R1.
+; Nexys4DDR, whose RAM is at 0x10000 again (issue #212). The program
+; calls USR(0x1B000, SIZE), which passes the size in R1, and gives the
+; number of primes, which the routine returns in R1.
 ;
 ; The flags are a word each, from FLAGS. Flag i stands for the odd
 ; number i + i + 3, and the sieve counts the primes among them, 1899 for
@@ -21,11 +21,11 @@
 ; is struck out, R3 the flag of the number that is tested, R4 the last
 ; flag, and R6 the prime.
 
-FLAGS           .EQU    0xB100          ; the flags, up to 0xDBFF
-MAX_SIZE        .EQU    0xDBFF-FLAGS    ; 11007
+FLAGS           .EQU    0x1B100         ; the flags, up to 0x1DBFF
+MAX_SIZE        .EQU    0x1DBFF-FLAGS   ; 11007
 
-                .ORG    0xB000
-sieve                                   ; 0xB000, which USR calls
+                .ORG    0x1B000
+sieve                                   ; 0x1B000, which USR calls
                 MOVE    R4, R1          ; the size
                 MOVE    R1, -1          ; the count of a size too big
                 CMP     R4, MAX_SIZE+1

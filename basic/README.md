@@ -29,8 +29,8 @@ can do too. The monitor knows of BASIC only its two vectors, at
 `0x2800`, the cold start, and `0x2802`, the warm start, after a program.
 BASIC's own state is in 4K words of its own at `0xFFFFE000`, below the
 monitor's, and the stack starts below them. BASIC's programs, their
-variables, and their arrays are in the program's RAM, from `0x8000`
-(Programs below).
+variables, and their arrays are in the program's RAM, from `0x8000` on
+the MEGA65, and from `0x10000` on the Nexys4DDR (Programs below).
 
 ## The statements
 
@@ -422,20 +422,33 @@ without PROC`, `Can't continue`, `Undefined array`, `Bad subscript`,
 and `Redimensioned array`. A program can catch them with `TRAP` (Errors
 in a program below).
 
-The program's lines start at `0x8000`, a word for each token and
+The program's lines start at `0x8000` on the MEGA65, and at `0x10000` on
+the Nexys4DDR, a word for each token and
 constant, and the variables follow them, then the arrays, each element
 a double, and the frames. `HIMEM` is the top of them, by default the
 top of the RAM less the room of BASIC's RAM and its stack, so that a
 routine that `SYS` calls may live above a lower `HIMEM`, as in BBC
 BASIC. `HIMEM = A` takes an `A` from the end of the variables plus the
-frames' 512 words up to that default, 121856 (`0x1DC00`) on the
-MEGA65's 128K words of RAM, and 56320 (`0xDC00`) on the Nexys4DDR's
-64K. An `A` outside them, a negative one too, is `Out of memory`, and
+frames' 512 words up to that default, 121856 (`0x1DC00`) on both
+boards. An `A` outside them, a negative one too, is `Out of memory`, and
 `HIMEM` stays. The arrays do not count, as its `CLR` frees them, so a
 `HIMEM` may go below them. A lower `HIMEM` may be raised again, but not
 above the default. An empty program writes
 no word at `0x8000`, so after `NEW` a `.bin` program there stays as it
 was.
+
+So a program, its variables, and its arrays have 87K words on the
+MEGA65, and 55K on the Nexys4DDR, whose 64K words of RAM repeat:
+`0x10000` to `0x17FFF` are the RAM under the ROM, and `0x18000` up to
+`HIMEM` are the words `0x8000` to `0xDBFF`
+([doc/SYSTEM.md](../doc/SYSTEM.md#the-ram-under-the-rom)). Two things
+follow there. A `.bin` file loaded at `0x8000` writes into the middle
+of BASIC's memory, below `HIMEM`, so the `LOAD` ends with `NEW`, as on
+the MEGA65. And a write to the ROM's addresses, such as
+`POKE 0x100, 1`, writes the RAM under it, which is the program: on the
+Nexys4DDR it changes the program in memory, where on the MEGA65 it
+changes nothing that BASIC uses. In `niceemu`, the program is at
+`0x8000`, and `HIMEM` is 121856 too.
 
 ### Finding mistakes
 
@@ -866,10 +879,9 @@ routine lives above a lower `HIMEM`, where BASIC never writes:
 ```
 
 `HIMEM = 0x1C000` comes first, as it clears the variables. It leaves
-the 7K words from `0x1C000` up to `0x1DBFF` to the routine on the
-MEGA65; on the Nexys4DDR, `HIMEM = 0xC000` leaves `0xC000` to
-`0xDBFF`. The routine is assembled for its place, with `.ORG 0x1C000`,
-and not for `0x8000`, where BASIC's program starts:
+the 7K words from `0x1C000` up to `0x1DBFF` to the routine, on the
+MEGA65 and on the Nexys4DDR alike. The routine is assembled for its place, with `.ORG 0x1C000`,
+and not for `0x8000`, where BASIC's program is:
 
 ```
                 .ORG    0x1C000
@@ -2062,11 +2074,14 @@ passes it. DEL and backspace delete, and the cursor and function keys do
 nothing. A line keeps 76 characters: blanks after them are dropped, as
 `niceemu` ignores them, and anything else after them skips the line. A
 line with anything else, or one with an address outside a program's RAM,
-`0x8000` to `0x1DBFF` on the MEGA65 and to `0xDBFF` on the Nexys4DDR
-([Programs](../monitor/README.md#programs)), is skipped: the RAM repeats
-through the address space, so a larger address could reach the ROM, the
-variables, or the stack. The 1K words above that range, up to `0x1DFFF`
-or `0xDFFF`, are the stack's, which `LOAD` and `SYS` run on, so a load
+`0x8000` to `0x1DBFF` ([Programs](../monitor/README.md#programs)), is
+skipped: the RAM repeats
+through the address space, so a larger address could reach the
+variables or the stack. On the Nexys4DDR `0xDC00` to `0xFFFF` are
+skipped too, as the stack and the variables are there as well, and
+`0x8000` to `0xDBFF` are the same words as `0x18000` to `0x1DBFF`. The
+1K words above that range, up to `0x1DFFF`, and to `0xDFFF` on the
+Nexys4DDR, are the stack's, which `LOAD` and `SYS` run on, so a load
 leaves them, as `HIMEM` does. A second line for an address writes its
 word over the first's, where `niceemu` rejects the file. In `niceemu`,
 where `0xFFFFFF9E` reads 0, the program's RAM goes up to the screen,
@@ -2339,7 +2354,8 @@ make names the target that failed. These are the steps:
 | `wadd` | The ROM, with `--step-time` and `test/wadd.bas` typed | `WADD` and `ROR` (#224): sums past a word, counts of 0, 32, 64, and below 0, rounding, their errors, and `LIST`; SHA-256 of `abc`, as lines and compiled, which must take less than a tenth of the steps; and expressions whose operands wait on the stack or go through the FPU, and errors, as lines and compiled. |
 | `arr` | The ROM alone, with `test/arr.bas` typed | `DIM`, the elements, their errors, `LET`, `INPUT`, and `GET` of an element, `INPUT` of an element outside, `CLR` and an edit with arrays, `HIMEM` read and set, too low and too high, and below the arrays, which its `CLR` frees, the layout of an array in memory, and `LOAD` below and above `HIMEM`, in a line and in a program. |
 | `load` | The ROM, with 128K words of RAM, as on the MEGA65 | `LOAD` with the monitor's `build/hello.bin` pasted: CR LF and LF line ends, tabs, blank lines, skipped lines, a line too long, blanks after a line's 76 characters, a DEL that takes back the key after them, an address given twice, and CTRL-C. Then `SYS 0x8000` runs it. |
-| `load_64k` | The ROM, with 64K words, as on the Nexys4DDR | `LOAD` at the end of that RAM. |
+| `load_64k` | The ROM, with 64K words, as on the Nexys4DDR | `HIMEM`, a line at `0x10000`, `LOAD` at the ends of that RAM's two ranges, with the addresses that it skips, and its `NEW` after a word at `0x8000`, but not after one above a lower `HIMEM`. |
+| `arr_64k`, `prog_64k`, `str_64k`, `int_64k`, `trap_64k`, `proc_64k`, `pack_64k`, `swap_64k`, `sfn_64k`, and `compile_64k` | As the test of that name, with 64K words, as on the Nexys4DDR | The same input, with its addresses moved up by `0x8000` by `test/shift64.py`, as the program is at `0x10000` there (#212). The expected file has only the lines that differ from the other test's: addresses, and offsets from them. `niceemu`'s memory does not repeat, so `make hwtest` and `make cosimtest` check the RAM under the ROM. |
 | `load_emu` | The ROM, with `0xFFFFFF9E` reading 0, as in `niceemu` | `LOAD` up to the screen. |
 | `files` | The ROM, with `--step-time` and a copy of the card without partitions, with the files of `test/files_card.py`, and `test/files.in` typed | `SAVE "NAME"` and `LOAD "NAME"` of a program with each kind of token, and `RUN "NAME"`; a file written on a PC, with CR LF, lower case, a TAB, and lines of blanks; the lines that end a load: one without a number, one with too many tokens, one too long, and one with a byte from `0x80`, with the lines before them kept; a file that is not there, to `LOAD` and to `RUN`, which keep the program; a name with a dot, an empty program, `RUN "HELLO.BIN"`, a `SLOT` with no card, one that the board does not have, and slot 0 again for `LOAD`, `SAVE`, `BSAVE`, and `DELETE`, a program that runs the next, and the failures of the files as errors: `BSAVE` to a slot with no card, and `LOAD` and `DELETE` of a file that is not there, trapped, a failure with no `TRAP`, `LOAD` and `RUN` of a program's text that is not there, trapped, with the program kept, a `LOAD` whose first line that is not blank has no number, trapped too, and a `LOAD` that fails after the file's first line with a number, which a `TRAP` does not take; and a program with an indent saved and loaded again, with a line of 257 characters in the file. Its output ends with `fsck.fat` on the card, and the files that it wrote, as `od -c` shows them. |
 | `dir` | The ROM, with a copy of the card without partitions, with the files of `test/dir_card.py`, and `test/dir.bas` typed | The colors of `DIR`, read back from the screen's words: a folder whose name ends in `.BAS`, each extension with a color, in either case, names with none, and one with a row of its own; with `LISTO 1`, with a background of a kind's color, and the color after a `DIR`; and a folder that is not there. |
@@ -2392,9 +2408,9 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 1058 | 290 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 1074 | 290 |
 | `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1955 | 39 |
-| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 2188 | 52 |
+| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 2190 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1488 | 308 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2074 | 237 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 210 | 44 |
@@ -2414,5 +2430,5 @@ table, and `make romsize` writes it again.
 | `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1393 | 1393 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 22214 | 2609 |
+| In all | | 22232 | 2609 |
 <!-- /romsize basic -->

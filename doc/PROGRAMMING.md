@@ -375,7 +375,9 @@ Under the monitor, the variables are the top 8K words of the RAM: the
 monitor's 4K at `0xFFFFF000`, and BASIC's 4K below them at
 `0xFFFFE000`. The stack grows down from them, so a program at `0x8000`
 has 88K words on the MEGA65 and 24K on the Nexys4DDR
-([monitor/README.md](../monitor/README.md#programs)).
+([monitor/README.md](../monitor/README.md#programs)). One that is built
+at `0x10000` for the Nexys4DDR has 56K, as the RAM under the ROM is
+there first, and then the 24K again.
 [SYSTEM.md](SYSTEM.md#stack-heap-and-variables) has the layout, and
 how deep the stack may grow.
 

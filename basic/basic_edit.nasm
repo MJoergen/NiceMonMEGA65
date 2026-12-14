@@ -1055,7 +1055,7 @@ get_ns
 ; Illegal quantity. Then main. Uses R1-R12.
 st_renum
                 CALL    get_ns
-                MOVE    R1, PROGRAM     ; first, does every number fit?
+                MOVE    R1, @V_PBEG     ; first, does every number fit?
                 MOVE    R4, R10
 :
                 CMP     R1, @V_PEND
@@ -1066,7 +1066,7 @@ st_renum
                 JMP     :-
 :
                 CALL    drop_run
-                MOVE    R7, PROGRAM     ; then the line numbers of the jumps,
+                MOVE    R7, @V_PBEG     ; then the line numbers of the jumps,
 rn_line
                 CMP     R7, @V_PEND
         ?!C     JMP     rn_nums
@@ -1088,7 +1088,7 @@ rn_next
                 JMP     rn_line
 rn_nums
                 CALL    brk_renum       ; then the breakpoints' (basic_dbg.nasm),
-                MOVE    R1, PROGRAM     ; and those of the lines
+                MOVE    R1, @V_PBEG     ; and those of the lines
                 MOVE    R4, R10
 :
                 CMP     R1, @V_PEND
@@ -1104,7 +1104,7 @@ rn_nums
 ; R3, from its place, and Z; or R3 when there is no such line, which is
 ; kept, and not Z. Uses R1 and R12.
 rn_new
-                MOVE    R1, PROGRAM
+                MOVE    R1, @V_PBEG
                 MOVE    R4, R10
 :
                 CMP     R1, @V_PEND

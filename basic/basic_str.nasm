@@ -1456,8 +1456,8 @@ data_item
         ?!Z     JMP     di_item
                 MOVE[M] R8, @V_DTOK
         ?!Z     JMP     di_scan
-                MOVE    R8, PROGRAM+2   ; the first line's first token
-                MOVE    R1, PROGRAM
+                MOVE    R1, @V_PBEG
+                ADD     R8, R1, 2       ; the first line's first token
                 CMP     R1, @V_PEND
         ?!C     JMP     err_data        ; no program
 di_scan

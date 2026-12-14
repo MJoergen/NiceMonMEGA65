@@ -166,7 +166,7 @@ runs it, and `weather.bas` against a server of the test
 with the sieve of Eratosthenes, as BYTE's benchmark does, and the
 program prints how long each took:
 
-    Words loaded: 36, 0000B000 to 0000B023
+    Words loaded: 36, 0001B000 to 0001B023
     BASIC:
     1899 PRIMES IN 13539 MS
     MACHINE CODE:
@@ -205,21 +205,23 @@ card.
 ### How it works
 
 BASIC keeps its program, its variables, and its arrays below `HIMEM`,
-and never writes above it. Line 30, `HIMEM = 0xB000`, makes room above
-`0xB000`, and comes first, as it clears the variables. Line 40 loads
-`SIEVE.BIN`, which `sieve.nasm` assembles for `0xB000` with `.ORG`.
+and never writes above it. Line 30, `HIMEM = 0x1B000`, makes room above
+`0x1B000`, and comes first, as it clears the variables. Line 40 loads
+`SIEVE.BIN`, which `sieve.nasm` assembles for `0x1B000` with `.ORG`.
 All of its words are at `HIMEM` or above, so the `LOAD` leaves the
 program alone, and it goes on with the next line. A `.bin` file built
-for `0x8000`, where BASIC's program starts, would end it instead
+for `0x8000`, where a program under the monitor starts, would end it
+instead, as it is in BASIC's memory on every board
 ([basic/README.md](../basic/README.md#machine-code-beside-a-program)).
 
-Line 330, `C = USR(0xB000, SIZE)`, calls the routine at `0xB000` with
+Line 330, `C = USR(0x1B000, SIZE)`, calls the routine at `0x1B000` with
 the size in R1, and gives the count that the routine leaves in R1, so
 the routine is a C function, `int sieve(int size)`
 ([basic/README.md](../basic/README.md#machine-code-beside-a-program)).
-The routine keeps its flags, a word each, from `0xB100` up to
-`0xDBFF`, below the stack's room, so the same file runs on both the
-MEGA65 and the Nexys4DDR. It returns with `RET`, and keeps the
+The routine keeps its flags, a word each, from `0x1B100` up to
+`0x1DBFF`, below the stack's room, which are free on both the MEGA65 and
+the Nexys4DDR, whose 64K words of RAM BASIC uses from `0x10000` to
+`0x1DBFF`. So the same file runs on both, from V3.4 on. It returns with `RET`, and keeps the
 registers R7 to R13, which BASIC uses. `USR` prints nothing, so the
 program's output is its own.
 
@@ -231,8 +233,8 @@ that holds both files, and compares what it prints with
 
 The same steps make a routine of your own for a BASIC program:
 
-1. Choose its room above a `HIMEM`, below `0xDC00` to run on both
-   boards, and start the `.nasm` file with `.ORG` there.
+1. Choose its room above a `HIMEM`, from `0x10000` up and below
+   `0x1DC00` to run on both boards, and start the `.nasm` file with `.ORG` there.
 2. Take up to four numbers in R1 to R4, as `USR(A, X1, X2, X3, X4)`
    passes them, and leave the result in R1, as the size and the count
    here. Words in memory that BASIC and the routine share pass more:
@@ -457,9 +459,9 @@ of white against it, one of them typed wrong first, and compares what
 it prints with `test/chess.expected`. Then it plays the same moves with
 the board drawn, and compares the board's words of the screen, the
 pieces in the font RAM, and the screen with
-`test/chess_board.expected`. That run sets `HIMEM = 0xDC00`, the
-Nexys4DDR's, as the program fits in that board's memory with some
-6500 words to spare, so the test fails when it grows past them. The
+`test/chess_board.expected`. That run has the Nexys4DDR's 64K words of
+RAM, `0x10000` at `0xFFFFFF9E`, where the program fits with some 39000
+words to spare, so the test fails when it grows past them. The
 book's choices in the tests come from the cycle counter, which is the
 same in each run of `niceemu`, but changes with the program.
 
@@ -577,8 +579,8 @@ game, a move, `Q`, and `N`. It compares what the program prints with
 `test/connect4.expected`. Then it plays the first game with the board
 drawn, and compares the board's words of the screen, the disc in the
 font RAM, and the screen with `test/connect4_board.expected`. That run
-sets `HIMEM = 0xDC00`, the Nexys4DDR's, so the test fails if the
-program outgrows that board's memory.
+has the Nexys4DDR's 64K words of RAM, so the test fails if the program
+outgrows that board's memory.
 
 ## Gomoku in BASIC
 
@@ -744,9 +746,9 @@ another game, `Q`, and `N`. It compares what the program prints with
 `test/gomoku.expected`. Then it plays the first game with the board
 drawn, with the cursor keys and `H`, `J`, `K`, and `L`, and compares
 the board's words of the screen, the lines and the stone in the font
-RAM, and the screen with `test/gomoku_board.expected`. That run sets
-`HIMEM = 0xDC00`, the Nexys4DDR's, so the test fails if the program
-outgrows that board's memory.
+RAM, and the screen with `test/gomoku_board.expected`. That run has the
+Nexys4DDR's 64K words of RAM, so the test fails if the program outgrows
+that board's memory.
 
 ## A tune in BASIC
 
@@ -923,19 +925,19 @@ Lines 30 and 290 are the `HIMEM`, the `LOAD`, and the `USR` of
 
 nice_cpu's `nicebuild.py` builds `mandelc.bin` in one step:
 
-    python3 nice_cpu/translator/nicebuild.py --entries 0xB000 --export mandel \
-      --limit 0xDC00 --inline-fpu -o mandelc.bin examples_basic/mandelc.c
+    python3 nice_cpu/translator/nicebuild.py --entries 0x1B000 --export mandel \
+      --limit 0x1DC00 --inline-fpu -o mandelc.bin examples_basic/mandelc.c
 
 It calls clang, which compiles the C to WebAssembly, translates that to
 NICE assembly, and assembles it
 ([translator/README.md](https://github.com/MJoergen/nice_cpu/blob/main/translator/README.md#routines-for-a-host)).
 
-- `--entries 0xB000` builds functions that another program calls, here
-  BASIC, instead of a program of its own. The file starts at `0xB000`
-  with a jump to each function that `--export` names, so `USR(0xB000,
+- `--entries 0x1B000` builds functions that another program calls, here
+  BASIC, instead of a program of its own. The file starts at `0x1B000`
+  with a jump to each function that `--export` names, so `USR(0x1B000,
   ...)` calls `mandel`.
-- `--limit 0xDC00` fails the build if the routine does not fit in the
-  Nexys4DDR's memory, whose last free word is `0xDBFF`.
+- `--limit 0x1DC00` fails the build if the routine does not fit below
+  the stack's room, as the last free word is `0x1DBFF`.
 - `--inline-fpu` makes each operation on doubles a few accesses of the
   FPU, with no call of a library, which is faster.
 
@@ -955,12 +957,12 @@ The same command makes a routine of your own:
    passes and returns.
 2. Build them, with an `--export` for each function that BASIC calls:
 
-       python3 nice_cpu/translator/nicebuild.py --entries 0xB000 \
-         --export first --export second --limit 0xDC00 -o my.bin my.c
+       python3 nice_cpu/translator/nicebuild.py --entries 0x1B000 \
+         --export first --export second --limit 0x1DC00 -o my.bin my.c
 
 3. Copy `my.bin` beside the program, and in the program set `HIMEM =
-   0xB000` first, then `LOAD "MY.BIN"`. `USR(0xB000, ...)` calls the
-   first function, `USR(0xB001, ...)` the second, and so on.
+   0x1B000` first, then `LOAD "MY.BIN"`. `USR(0x1B000, ...)` calls the
+   first function, `USR(0x1B001, ...)` the second, and so on.
 
 The C may use what a program in C uses, with these differences:
 

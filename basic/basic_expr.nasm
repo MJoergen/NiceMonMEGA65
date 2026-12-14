@@ -94,7 +94,7 @@
 ; DOPEN, or TCP, and with = after it at the start of a statement, or
 ; after LET, FOR, THEN, or ELSE, and an array's name in a direct line after DIM, or a comma of DIM. Any other name without a variable is a K_VAR of NO_VAR, an
 ; Undefined variable when it runs, so that a line that only reads a
-; name, or has a typo, does not write over a program at PROGRAM. The walk
+; name, or has a typo, does not write over a .bin program at PROGRAM. The walk
 ; of the table stops at V_VEND and at a length of 0 or above 16, where
 ; it cuts the table, so that a program that SYS ran and that wrote over
 ; the table never loses it. LOAD clears the table, and the program.
@@ -135,7 +135,7 @@ FPU_NEGATIVE    .EQU    0x10000         ; negative,
 FPU_FITS        .EQU    0x200000        ; and fits a word
 
 EXPR_ROOM       .EQU    0x100           ; the words of the stack that an expression may take
-RAM_MEGA65      .EQU    0x20000         ; the words of the RAM where RAM_WORDS reads 0
+RAM_MEGA65      .EQU    0x20000         ; the end of the RAM where RAM_WORDS reads 0, or RAM_64K with the program there
 
 V_TOK           .EQU    0xFFFFECB0      ; the tokens of the line, TOK_MAX words
 TOK_MAX         .EQU    160             ; which V_TLIM holds a line to: the editor's EDIT_MAX characters, or a file's line, may make more, a Line too long

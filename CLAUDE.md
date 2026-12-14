@@ -271,7 +271,7 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `chess.bas`, a very simple chess program in BASIC alone, after
   nice_chess, with its board drawn in pieces of the font RAM and as
   text with `GRAPHIC = 0`, tested both ways, the drawn one under the
-  Nexys4DDR's `HIMEM`, its pieces drawn from DejaVu Sans by
+  Nexys4DDR's size of the RAM, its pieces drawn from DejaVu Sans by
   `chess_pieces.py` (Pillow), `connect4.bas`, Connect Four for two
   players or against the computer, with its board drawn with a disc of
   the font RAM and as text, tested both ways, and a search that keeps
@@ -306,7 +306,8 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   the tokenizer of a line, the expressions on the FPU, the variables,
   the errors, and `PRINT`, `LET`, and `POKE`, with the functions of
   stage 6 (#117), `basic_prog.nasm`, the
-  programs of stage 3 (#114): the lines from `0x8000`, `LIST`, `RUN`,
+  programs of stage 3 (#114): the lines from `V_PBEG`,
+  `0x8000`, or `0x10000` on a board of 64K words of RAM (#212), `LIST`, `RUN`,
   the jumps, the loops, BASIC's line input, the break key, the keys
   typed ahead, `INPUT`, `GET`, the arrays, `HIMEM`, and the indent and
   the colors of `LISTO` (#174), `basic_cmd.nasm`, the routines of the statements

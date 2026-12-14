@@ -18,8 +18,9 @@ the monitor's 26K words over the link would take the simulation more
 than half an hour each time. Each must print the same and exit with the
 same status. The monitor's cold start must set the clock of the time of
 day from the model of the real-time clock on the I2C bus of the
-simulated system (#105). Last, nicemon.py load must refuse a word beyond
-the simulated system's 64K words of RAM. So it checks the RTL,
+simulated system (#105). BASIC in the ROM must start its program at
+0x10000, as the simulated system has the Nexys4DDR's 64K words of RAM
+(#212). Last, nicemon.py load must refuse a word beyond them. So it checks the RTL,
 boardlink.py, run.py, and load.py as hwtest.py does on the board. The
 simulation runs far slower than real time, so the waits are longer, and
 nice_cpu's benchmark and the demo's self-test are left out. NICE=multi
@@ -43,7 +44,7 @@ import hwtest
 from hwtest import (NICEEMU, REPO, assemble, assemble_labels, comparisons,
                     results, test_fit, test_framing, test_monitor, test_pause,
                     test_rom_hide, test_run, test_step, test_break,
-                    test_watch, test_write_regs, test_fpu)
+                    test_watch, test_write_regs, test_fpu, test_basic_start)
 from lib.boardlink import HOLD, RAM, open_link
 
 # The time of the model of the RV-3032-C7 in sim/cosim/tb_cosim.vhd, as
@@ -166,6 +167,11 @@ def main() -> None:
             test_run(["--cosim", port],
                      [c for c in comparisons(tmp) if c[0] != demo])
             test_rtc(port, tmp)
+            link = open_link(argparse.Namespace(cosim=int(port), tcp=None))
+            try:
+                test_basic_start(link, "nexys4ddr", 300.0)
+            finally:
+                link.close()
             # The simulated system has nicemon's default RAM, 64K words
             test_fit(["--cosim", port], tmp, 0x10000)
         finally:

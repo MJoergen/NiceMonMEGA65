@@ -240,6 +240,21 @@ the memory. In `niceemu` the display offset is plain memory, so all its
 bits are kept: the history has 153 rows there, which `DUMP` and
 `--dump` read.
 
+## The RAM under the ROM
+
+On a board of 64K words of RAM, `ram_again`, which `mon_reset` calls,
+finds whether the words under the ROM are free at `0x10000`, and keeps
+`0x10000` in `V_RAM2` if so, and 0 otherwise (issue #212). It writes the
+word under BASIC's magic word at its address from `0x10000` up, sees that
+it keeps it and that the magic word stays, and puts it back. The magic
+word does not stay when the ROM is hidden and the monitor runs from the
+RAM at 0, as `nicemon.py load --rom` starts it, and the write is not
+there in a core before V3.4, whose ROM repeats with the RAM. `bin_line`
+adds `V_RAM2` to the end of a program's RAM, and to an address below
+`0x10000` before it compares the two, so that a line may write
+`0x8000`–`0xDBFF` and `0x10000`–`0x1DBFF`, and its 7th word is
+`0x1DC00`, from which BASIC knows where its program starts.
+
 ## The loader of BASIC
 
 `monitor_basic.nasm` is the loader of BASIC's image from a card
@@ -349,7 +364,8 @@ first word and the last. A word that shares the words of another, as
 | `0xFFFFF009` | `V_BACK` | `monitor` | The rows shown back, 0 for the screen |
 | `0xFFFFF00A` | `V_CTL` | `monitor` | `SCR_CTL` while the scrollback is shown |
 | `0xFFFFF00B` | `V_WRAP` | `monitor` | The row that a wrap left the cursor in, until a character goes to a column 0, `scr_moveto` moves the cursor, or a program ends, or 0 |
-| `0xFFFFF00C`–`F067` | — | | |
+| `0xFFFFF00C` | `V_RAM2` | `monitor` | `0x10000` (`RAM_64K`) on a board with 64K words of RAM, where the words under the ROM are at `0x10000` and free, else 0 |
+| `0xFFFFF00D`–`F067` | — | | |
 | `0xFFFFF068`–`F074` | `V_I` | `monitor` | The clock: the monitor's block of `common.nasm`'s conversions, 13 words (`CLK_WORDS`): the fields of a date and a time to set, and a 7th word |
 | `0xFFFFF06E`–`F073` | `V_F` | `monitor` | In `V_I`, from its 7th word: the fields of the clock's time |
 | `0xFFFFF074` | `V_DAYS` | `monitor` | In `V_I`: the time's days since 1970 |
@@ -494,10 +510,10 @@ assembled apart (#152): the monitor's from 0, and BASIC's from
 <!-- romsize layout -->
 | Part | Address | Words |
 |---|---|---:|
-| The monitor | `0x0000`–`0x20F8` | 8441 |
-| Free | `0x20F9`–`0x27FF` | 1799 |
-| BASIC | `0x2800`–`0x7EC5` | 22214 |
-| Free | `0x7EC6`–`0x7FFF` | 314 |
+| The monitor | `0x0000`–`0x2114` | 8469 |
+| Free | `0x2115`–`0x27FF` | 1771 |
+| BASIC | `0x2800`–`0x7ED7` | 22232 |
+| Free | `0x7ED8`–`0x7FFF` | 296 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order
@@ -510,7 +526,7 @@ ROM is built:
 <!-- romsize monitor -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 898 | 0 |
+| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 926 | 0 |
 | `monitor_sd.nasm` | The sector routines | 61 | 0 |
 | `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2484 | 0 |
 | `monitor_eth.nasm` | The network, and its entries | 1863 | 10 |
@@ -522,7 +538,7 @@ ROM is built:
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `build/folder.nasm` | The folder's name | 3 | 3 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 8441 | 69 |
+| In all | | 8469 | 69 |
 <!-- /romsize monitor -->
 
 

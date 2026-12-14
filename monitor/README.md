@@ -724,9 +724,13 @@ of Programs below.
 - A program may use the RAM from `0x8000` up to, but not including, the
   SP it was called with, and must leave room below that for the stack it
   shares with the monitor. That is `0x8000`–`0x1DFFF`, 88K words, on the
-  MEGA65, and `0x8000`–`0xDFFF`, 24K words, on the Nexys4DDR, as the
+  MEGA65. On the Nexys4DDR it is `0x8000`–`0xDFFF`, 24K words, which are
+  `0x18000`–`0x1DFFF` too, and `0x10000`–`0x17FFF`, 32K words more, the
+  RAM under the ROM ([SYSTEM.md](../doc/SYSTEM.md#the-ram-under-the-rom)),
+  so a program that is built there at `0x10000` has 56K words. The
   variables are the top 8K words of the RAM: the monitor's 4K, and
-  BASIC's 4K below them. A program learns
+  BASIC's 4K below them. BASIC's own program is from `0x8000` on the
+  MEGA65 and from `0x10000` on the Nexys4DDR. A program learns
   the size of the RAM from `0xFFFFFF9E`
   ([SYSTEM.md](../doc/SYSTEM.md#io-registers)), which reads 0 in
   `niceemu`, where the memory has no limit. The monitor's routines use
@@ -738,8 +742,10 @@ of Programs below.
   `0x1DFFF` or `0xDFFF` down, `LOAD` of typed lines reaches 7 words
   below the top, and `LOAD` from a card 30. So a load, `LOAD` and
   `bin_line`, writes no word in the stack's first 1K words, from
-  `0x1DC00` or `0xDC00` up, which is BASIC's default `HIMEM` too, and
-  skips such a line, as it skips one outside the RAM.
+  `0x1DC00` up, which is BASIC's default `HIMEM` too, and
+  skips such a line, as it skips one outside the RAM. On the Nexys4DDR
+  it takes `0x8000`–`0xDBFF` and `0x10000`–`0x1DBFF`, and skips
+  `0xDC00`–`0xFFFF`.
   `nicemon.py load --monitor` writes there, and its word is then
   overwritten, as any word in the room the stack needs is.
 - A program in assembly that needs more RAM can hide BASIC's part of the

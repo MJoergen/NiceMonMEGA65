@@ -213,6 +213,10 @@ Checks, in this order:
       is called once for each frame of the board's display, about 30 in
       half a second, while the program waits on FRAME, and while it
       sleeps
+    - BASIC's program starts at 0x10000 on the Nexys4DDR, and at 0x8000
+      on the MEGA65, with HIMEM 121856 on both, under the board's own
+      ROM (#212): a typed line is there, and a LOAD of a word at 0x8000
+      ends with a NEW
     - BASIC's APPEND# (#186) adds 30 bytes with BPUT# to a file of 500
       on the card in slot 0, which LOF and GET# read back; a card that
       takes no write is not covered
@@ -3071,6 +3075,52 @@ def test_basic_move(link: Link) -> None:
               rows[:1] == [want], repr(got[-80:]))
 
 
+def test_basic_start(link: Link, board: str, wait: float = 10.0) -> None:
+    """Where BASIC's program starts, with the board's own ROM shown and
+    started (#212): at 0x10000 on the Nexys4DDR, the RAM under its ROM,
+    and at 0x8000 on the MEGA65, with the same HIMEM on both. A line typed
+    after a NEW has its number in the second word from there, which PEEK
+    and the link read, and the link reads the same word through the RAM's
+    next repeat. LOAD of a word at 0x8000, a .bin program's place, keeps
+    that word and ends with a NEW, so LIST shows nothing then. wait is
+    the time for one answer of BASIC."""
+    link.control(HOLD)
+    if link.read_word(CONTROL) & RAM:
+        uncovered.append("where BASIC's program starts, as the bitstream "
+                         "has no ROM")
+        return
+    ram = RAM_WORDS[board]
+    base = ram if ram == 0x10000 else PROGRAM
+    start(link, rom=True)
+    console_until(link, lambda t: READY in t, 20.0 + wait)
+    said = basic_says(link, "PRINT HIMEM", wait)
+    check("BASIC's HIMEM at the start is 121856",
+          said.split()[:1] == ["121856"], repr(said))
+    link.send_console(b"4660 REM\r")
+    console_until(link, lambda t: b"4660 REM\r\n" in t, wait)
+    said = basic_says(link, f"PRINT PEEK({base + 1})", wait)
+    check(f"BASIC's program starts at {base:08X}: PEEK reads its line's number",
+          said.split()[:1] == ["4660"], repr(said))
+    n = link.pauses
+    link.control(PAUSE)                # and not RAM, which hides the ROM
+    words = None
+    if wait_pause(link, n):
+        words = [rd(link, base + 1), rd(link, base + 1 + ram)]
+        link.control(0)
+    check("the link reads it there, and at the RAM's next repeat",
+          words == [4660, 4660], repr(words))
+    link.take_console()
+    link.send_console(b"LOAD\r8000 9\r\r")
+    text = console_until(link, lambda t: READY in t, 2 * wait)
+    check("LOAD of a word at 0x8000 in BASIC",
+          b"Words loaded: 1, 00008000 to 00008000" in text, repr(text))
+    said = basic_says(link, "PRINT PEEK(0x8000)", wait)
+    check("the word is at 0x8000", said.split()[:1] == ["9"], repr(said))
+    said = basic_says(link, "LIST", wait)
+    check("the LOAD ended with a NEW", "4660" not in said and
+          "READY." in said, repr(said))
+
+
 # A program whose handler counts the frames for 30 frames of FRAME, and
 # then for a SLEEP of 0.5 seconds, each with its time in 10 ms (#193)
 FRAME_PROGRAM = [
@@ -4340,6 +4390,7 @@ def main() -> None:
                 test_basic_compile(link)
                 test_basic_append(link, fat)
                 test_basic_move(link)
+                test_basic_start(link, board)
             finally:
                 link.close()
             serial = ["--port", args.port, "--baud", str(baud)]

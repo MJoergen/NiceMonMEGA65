@@ -44,6 +44,7 @@
 ; one, on the entries con_key, scr_back, and fs_complete (doc/BASIC.md,
 ; "What the stages need of the monitor").
 
+V_PBEG          .EQU    0xFFFFE0BE      ; the program's start: PROGRAM, or RAM_64K on a board of 64K words (issue #212)
 V_PEND          .EQU    0xFFFFED58      ; the end of the program, where the variables start
 V_CUR           .EQU    0xFFFFED59      ; the line that runs, or 0 in direct mode
 V_FP            .EQU    0xFFFFED5A      ; the last frame
@@ -173,7 +174,7 @@ enter_num
 ; and those of the functions' DEFs (basic_struct.nasm),
 ; after an edit. Uses R1-R3 and R8.
 clear_cache
-                MOVE    R1, PROGRAM
+                MOVE    R1, @V_PBEG
 cc_line
                 CMP     R1, @V_PEND
         ?!C     JMP     fn_forget       ; and the DEFs of the functions
@@ -194,7 +195,7 @@ cc_line
 ; find_line: R1 the line of number R3, and Z; or the first line after
 ; it, or V_PEND, and not Z
 find_line
-                MOVE    R1, PROGRAM
+                MOVE    R1, @V_PBEG
 :
                 CMP     R1, @V_PEND
         ?!C     JMP     :+
@@ -263,12 +264,14 @@ TOK_SKIPS
                 .DAT    ts_0, ts_0, ts_0, ts_pack, ts_0, ts_0, ts_1, ts_text
 
 ; himem: R2 the top of BASIC's memory, HIMEM, or that of the RAM, less
-; the variables and the stack's room. mem_top: R2 the top of the
+; the variables and the stack's room. A RAM of 64K words ends at 0x20000
+; when the program is from 0x10000 there (V_PBEG). mem_top: R2 the top of the
 ; arrays, below the frames.
 himem
                 MOVE[M] R2, @V_HIMEM
         ?!Z     RET
                 MOVE[M] R2, @RAM_WORDS
+        ?!Z     CMP     R2, @V_PBEG     ; both are RAM_64K
         ?Z      MOVE    R2, RAM_MEGA65
                 SUB     R2, R2, MON_VARS+BASIC_WORDS+STACK_ROOM
                 RET
@@ -301,9 +304,9 @@ drop_state
 ; breakpoints (basic_dbg.nasm), which dbg_poll then finds off. Uses R2.
 new_prog
                 CLR     @V_NBRK
-                MOVE    @V_PEND, PROGRAM
-                MOVE    @V_VEND, PROGRAM
-                MOVE    @V_AEND, PROGRAM
+                MOVE    @V_PEND, @V_PBEG
+                MOVE    @V_VEND, @V_PBEG
+                MOVE    @V_AEND, @V_PBEG
                 CALL    heap_reset
                 JMP     drop_run
 
@@ -425,7 +428,7 @@ st_run
         ?Z      JMP     st_goto
                 CALL    stmt_end
 run_prog
-                MOVE    R1, PROGRAM
+                MOVE    R1, @V_PBEG
                 CMP     R1, @V_PEND
         ?Z      JMP     main            ; no program
                 JMP     go_to
@@ -606,7 +609,7 @@ p_framel
         ?!Z     NOT     R1, R0
         ?!Z     JMP     fl_push
                 MOVE    R3, @V_FSTMT
-                MOVE    R4, PROGRAM
+                MOVE    R4, @V_PBEG
 :
                 MOVE    R1, R4
                 CMP     R1, @V_PEND
@@ -913,7 +916,7 @@ list_pre
                 CLR     @V_LNW
                 AND[M]  R0, @V_LISTO, 1
         ?Z      RET
-                MOVE    R9, PROGRAM
+                MOVE    R9, @V_PBEG
                 CLR     R12             ; the last line's number
 :
                 CMP     R9, @V_PEND

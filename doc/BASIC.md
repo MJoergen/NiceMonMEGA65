@@ -1922,7 +1922,9 @@ entries alone (#152). Its workspace is the program's RAM:
 
 - The top is the size of the RAM, from `0xFFFFFF9E`, less the
   variables and room for the stack: about 88K words on the
-  MEGA65 and 24K on the Nexys4DDR. In `niceemu`, where the word reads
+  MEGA65 and 24K on the Nexys4DDR. Since #212, the program is from
+  `0x10000` on the Nexys4DDR, with the RAM under the ROM first, and it
+  has 56K words there. In `niceemu`, where the word reads
   0, BASIC takes the MEGA65's size.
 - The variables are 8K words, `MON_VARS` and `BASIC_WORDS`: the
   monitor's 4K and BASIC's 4K. BASIC's were 2K, at

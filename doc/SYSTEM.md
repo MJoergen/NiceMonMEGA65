@@ -144,7 +144,8 @@ says, 4K for the core's own BASIC. So the stack grows down from
 
 | RAM words, MEGA65 | Nexys4DDR | Address | What |
 |---|---|---|---|
-| `0x08000` and up | `0x8000` and up | `0x00008000` and up | The program and the stack: 88K words on the MEGA65, and 24K on the Nexys4DDR. |
+| `0x08000` and up | `0x8000` and up | `0x00008000` and up | The program and the stack: 88K words on the MEGA65, and 24K on the Nexys4DDR. BASIC's program, its variables, and its arrays are here on the MEGA65, up to `HIMEM`, `0x1DC00`. |
+| – | `0x0000` and up | `0x00010000` and up | [The RAM under the ROM](#the-ram-under-the-rom), and then the same words as the row above: 56K words up to the stack. BASIC's program, its variables, and its arrays are here on the Nexys4DDR, up to the same `HIMEM`. |
 | below `0x1E000` | below `0xE000` | below `0xFFFFE000` | The stack of BASIC, the monitor, and the program, from SP = `0xFFFFE000` down. A load (`LOAD`, `bin_line`) writes no word in its first 1K words, `0x1DC00`–`0x1DFFF` and `0xDC00`–`0xDFFF`, which BASIC's `HIMEM` leaves free too. |
 | `0x1E000`–`0x1EFFF` | `0xE000`–`0xEFFF` | `0xFFFFE000`–`EFFF` | BASIC's variables ([basic/INTERNALS.md](../basic/INTERNALS.md#basics-ram)). |
 | `0x1F000`–`0x1F3FF` | `0xF000`–`0xF3FF` | `0xFFFFF000`–`F3FF` | The monitor's variables ([monitor/INTERNALS.md](../monitor/INTERNALS.md#the-monitors-ram)). |
@@ -190,7 +191,9 @@ The core's data accesses, its fetches, the byte windows, and the link
 reach them there, as plain RAM: a write there never goes to the ROM, and
 does not lock it. A write to `0x0000`–`0x7FFF` while the ROM is shown
 still writes them too, so a stray write there changes the data that a
-program keeps in them.
+program keeps in them. On the Nexys4DDR, BASIC keeps its program in them
+([#212](https://github.com/MJoergen/NiceMonMEGA65/issues/212)), so
+`POKE 0x100, 1` there changes the program.
 
 On a core before V3.4 the ROM repeated with the RAM, and these addresses
 read the ROM while it was shown
@@ -998,7 +1001,8 @@ user or a program:
 | System clock | 100 MHz | 90 MHz |
 | [RAM](#stack-heap-and-variables) | 128K words | 64K words |
 | The program and the stack, under the monitor | 88K words | 24K words |
-| BASIC's default [`HIMEM`](../basic/README.md#programs) | `0x1DC00` | `0xDC00` |
+| Where BASIC's [program](../basic/README.md#programs) starts | `0x8000` | `0x10000` |
+| The words from there to the default `HIMEM`, `0x1DC00` | 87K | 55K |
 | BASIC's part of the ROM | Takes writes, so a card's `BASIC*.ROM` ([BASIC_ROM.md](BASIC_ROM.md)) or the host can replace it | Takes no writes, so it is always the bitstream's |
 | Video output | VGA and HDMI | VGA, with 4 bits per color |
 | [The screen's memory](#the-screen) | 32K words | 8K words |
