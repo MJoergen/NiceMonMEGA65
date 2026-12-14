@@ -621,7 +621,10 @@ is on, the poll renews the lease: from half its time by unicast to the
 server, about every minute, then from 7/8 of it by broadcast, until its end.
 An ACK of another address writes `NET_IP`, which breaks a host's
 connection over TCP. After a NAK, or at the lease's end, the address
-stays, and nothing is renewed.
+stays, and nothing is renewed. A server answers a renewal to the
+board's own address. One that answers it to everyone is not heard while
+such frames stay out of the queue (above), so the lease runs to its
+end, and `DHCP` gets a new one.
 
 **DNS.** `dns_lookup` asks the DNS server for the A record of a name,
 one question to port 53, sent again after 2 seconds, 3 times in all. It

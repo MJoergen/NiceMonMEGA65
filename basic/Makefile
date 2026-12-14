@@ -753,14 +753,15 @@ PACK_TAIL = 4 DATA \351\377z\rRESTORE 4: READ Q$$: PRINT ASC(Q$$); ASC(MID$$(Q$$
 # typed line by line. Each mode with a pixel set and read back, and the
 # text at READY.; GRAPHIC 2, CLR with BASIC 65's colors in the palette,
 # and CLR's PIC_WORDS words; DOT off the picture, which writes nothing;
-# the sprites' bit kept; PALETTE in the text; GRAPHIC 0, which clears
-# the text only after a picture or with CLR. Then the errors: modes,
-# colors, and places out of range, DOT and RDOT in the text, too few
-# numbers, and DOT as a variable; and a program that stops in the
-# chunky mode, whose rows past the text's survive, CONT in it, END in
-# the bitmap mode, CONT again, an error, and LIST of the tokens; an
-# error that TRAP takes, whose handler keeps the picture; and CTRL-C in
-# a picture, after which the text shows Break at its top.
+# the sprites' bit kept, and with it bit 9, the attributes of the text;
+# PALETTE in the text; GRAPHIC 0, which clears the text only after a
+# picture or with CLR. Then the errors: modes, colors, and places out of
+# range, DOT and RDOT in the text, too few numbers, and DOT as a
+# variable; and a program that stops in the chunky mode, whose rows past
+# the text's survive, CONT in it, END in the bitmap mode, CONT again, an
+# error, and LIST of the tokens; a stop and CONT with bit 9 set, which
+# both keep; an error that TRAP takes, whose handler keeps the picture;
+# and CTRL-C in a picture, after which the text shows Break at its top.
 # frame: ON FRAME GOSUB and FRAME (issue #193), test/frame.bas typed
 # line by line, with --step-time, so that FRAME counts once in 16667
 # steps. FRAME, which counts; a handler that counts the frames, ON FRAME

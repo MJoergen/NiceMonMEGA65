@@ -1732,7 +1732,8 @@ def test_keys(link: Link) -> None:
     drop a write, as the signature does. The link's writes to the keys
     hold them, each word its own, and a hold, a start, and a clear keep
     them; a program reads them, and its write is dropped (issue #216). At
-    the end none is held."""
+    the end none is held, also when the test stops on an exception in
+    between, as only a reset would release them then."""
     words = [rd(link, KEYS + n) for n in range(8)]
     check("no key held at 0xFFFC0000-07", words == [0] * 8,
           " ".join(f"{w:08X}" for w in words))
@@ -1747,21 +1748,23 @@ def test_keys(link: Link) -> None:
     check("the block for input drops a write to the signature and after it",
           ok and got == (0, KEYS_SIGNATURE), f"{got[0]:08X} {got[1]:08X}")
     held = [0x80000001 + (n << 8) for n in range(8)]
-    link.write(KEYS, held)
-    words = link.read(KEYS, 8)
-    check("the link's writes hold keys", words == held,
-          " ".join(f"{w:08X}" for w in words))
-    load_words(link, KEYS_PROGRAM)      # which clears the memory
-    kept = link.read(KEYS, 8)
-    link.control(RAM)
-    reason = wait_halt(link)
-    got = (rd(link, 0x100), rd(link, 0x101))
-    check("a program reads the link's keys, and its write is dropped; a "
-          "clear and a start keep them",
-          reason == 1 and got == (held[2], held[2]) and kept == held,
-          f"{got[0]:08X} {got[1]:08X}")
-    link.control(HOLD | RAM)
-    link.write(KEYS, [0] * 8)
+    try:
+        link.write(KEYS, held)
+        words = link.read(KEYS, 8)
+        check("the link's writes hold keys", words == held,
+              " ".join(f"{w:08X}" for w in words))
+        load_words(link, KEYS_PROGRAM)      # which clears the memory
+        kept = link.read(KEYS, 8)
+        link.control(RAM)
+        reason = wait_halt(link)
+        got = (rd(link, 0x100), rd(link, 0x101))
+        check("a program reads the link's keys, and its write is dropped; "
+              "a clear and a start keep them",
+              reason == 1 and got == (held[2], held[2]) and kept == held,
+              f"{got[0]:08X} {got[1]:08X}")
+    finally:
+        link.control(HOLD | RAM)
+        link.write(KEYS, [0] * 8)
     words = link.read(KEYS, 8)
     check("the link releases its keys", words == [0] * 8,
           " ".join(f"{w:08X}" for w in words))

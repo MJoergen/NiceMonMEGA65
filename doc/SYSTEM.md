@@ -321,7 +321,8 @@ This underlines a blinking `A` in the top left corner:
 
 Every board has the attributes. The chunky mode and the bitmap mode
 keep bit 9 and ignore it, and the debugger's strip and page have no
-attributes. The monitor and BASIC leave the bit off.
+attributes. The monitor and BASIC leave the bit off, and BASIC's
+`GRAPHIC` keeps it as a program set it.
 
 ### The chunky mode
 

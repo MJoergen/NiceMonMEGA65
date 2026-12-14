@@ -1657,7 +1657,9 @@ has an error, BASIC shows the text and clears it before it prints its
 message, so that the message can be read. `CONT` and `STEP` show the
 picture again, with the message in its top rows. A line typed without
 a number shows its picture only until `READY.`. `GRAPHIC` leaves the
-sprites as they are.
+sprites as they are, and the attributes of the text, bit 9 of the mode
+word, which a program turns on with a `POKE`
+([SYSTEM.md](../doc/SYSTEM.md#underline-and-blink)).
 
 This draws a red line in the bitmap mode, and shows the text again
 when a key is pressed. A board without the mode goes to line 100:
@@ -2304,7 +2306,7 @@ make names the target that failed. These are the steps:
 | `int` | The ROM alone, with `test/int.bas` typed | The names with `%`: a value cut toward zero, the largest and smallest word, and a value past them; `%` in a function's and a procedure's name; arrays with `%` of one and two dimensions, and their errors; `INPUT`, with a value past a word and a subscript outside, `GET`, `FOR`, `RCURSOR`, `READ`, `LOCAL`, and the parameters into them; `A`, `A%`, and `A$` side by side, `LIST`, and the layout of an array with `%` in memory. |
 | `spr` | The ROM alone, with `test/spr.bas` typed | `MOVSPR`, `SPRITE`, `SPRCOLOR`, `SPRDEF`, and `SPRITE OFF`, each read back from the words of the block for video and the mode word; their errors, which leave the words as they were; and a program whose `END` leaves its sprite shown. |
 | `char` | The ROM, with `test/char.bas` typed | `CHAR` with `CHR$(0)` and `CHR$(13)`, the cursor left where it was, its colors, the columns and rows off the screen, and the last row, which does not scroll; `SCRCHR` and `SCRCOL`; `SCROLL` of a rectangle, whose colors move too, with what is around it, the cursor kept, one cell, and the last column; their errors and `LIST`. |
-| `graphic` | The ROM, with `test/graphic.bas` typed | `GRAPHIC`, `DOT`, `RDOT`, and `PALETTE` in each mode, read back from the screen's words, the palette, and the mode word; `GRAPHIC 2, CLR`'s palette; the pixels off the picture; the sprites' bit kept; the text at `READY.`; their errors; a program that stops in the chunky mode, `CONT`, `END` in the bitmap mode, and `LIST`; an error that `TRAP` takes, which keeps the picture; and CTRL-C in a picture. |
+| `graphic` | The ROM, with `test/graphic.bas` typed | `GRAPHIC`, `DOT`, `RDOT`, and `PALETTE` in each mode, read back from the screen's words, the palette, and the mode word; `GRAPHIC 2, CLR`'s palette; the pixels off the picture; the sprites' bit and the attributes' kept; the text at `READY.`; their errors; a program that stops in the chunky mode, `CONT`, `END` in the bitmap mode, and `LIST`; an error that `TRAP` takes, which keeps the picture; and CTRL-C in a picture. |
 | `kw` | The ROM alone, with `test/kw.bas` typed | A keyword where a variable's name goes, named in its `Syntax error`, at the start of a statement, in a direct line and in a program, and in `FOR`, `NEXT`'s list, `READ`, `INPUT`, `DIM`, `GET`, `LET`, `RCURSOR`, a `DEF`'s parameters, and `LOCAL`; a number, a `+`, and an item of `DATA` that does not fit, which name none; and one trapped, as error 11. |
 | `sfn` | The ROM alone, with `test/sfn.bas` typed | `STRING$`, `UPPER$`, `LOWER$`, `TRIM$`, and `STR$` with a width and decimals, rounded as C's `printf`, with 0.05 to one decimal, which is above the half in binary, their errors, `LIST` of them, and a loop under a low `HIMEM` whose sweeps come while they make their strings. |
 | `swap` | The ROM, with `--step-time` and `test/swap.bas` typed | `+=` and `-=` of numbers, elements, and strings, `SWAP` of each, their errors, a sweep after `SWAP`, a loop of both under a low `HIMEM`, `LIST` of them, and `GETKEY`, typed ahead and with a wait, in which `ON FRAME`'s handler runs and CTRL-C breaks, after which `CONT` waits again. |

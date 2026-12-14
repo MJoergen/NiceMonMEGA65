@@ -107,9 +107,15 @@ of [DEVICES.md §7](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.m
   datagrams to 255.255.255.255, and DHCP asks its server to answer to
   everyone. `net_on` and `net_off` do `eth_mode`, so a routine sets those
   variables before it calls them. With broadcasts out, the ROM misses the
-  NAK of a lease's renewal, and then forgets the lease at its end, and an
-  ARP reply to everyone, which it finds out within a minute, as an entry
-  of the ARP cache lasts no longer.
+  NAK of a lease's renewal, which a server sends to everyone, and then
+  forgets the lease at its end, and an ARP reply to everyone, which it
+  finds out within a minute, as an entry of the ARP cache lasts no
+  longer. The ACK of a renewal comes to the board's address, as its
+  REQUEST has the address in `ciaddr` and the broadcast flag clear
+  (RFC 2131 §4.1). A server or a relay that sends that ACK to everyone
+  all the same is not heard, so the lease is not renewed, and is
+  forgotten at its end, with the address kept. `DHCP` gets a new lease
+  then.
 - **The clocks.** The fine clock, `net_clock`, is the microsecond
   counter plus `0xFFC2F700`, so that it wraps 4 seconds after reset, and
   every run crosses a wrap. A deadline on it is due when the signed
@@ -125,7 +131,17 @@ of [DEVICES.md §7](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.m
   ports of a DNS query and of `udp_open`, the first port of TCP, the ID
   of a DNS query, and, XOR the low word of the MAC address, DHCP's
   transaction number, so that two boards that start at once differ in
-  it.
+  it. The sequence number is the word alone, where RFC 6528 adds a
+  clock to a keyed hash of the two addresses and the two ports, so
+  that the numbers of two connections between the same addresses and
+  ports grow from one to the next. Here they do not, and a peer that
+  still keeps the first connection, in its TIME-WAIT, may pass over the
+  SYN of the second, until a later try or the end of that wait. It
+  matters little: `tcp_lport` takes the next local port for each
+  `tcp_open`, so the same ports come again after 16384 connections, or
+  by chance after a cold start. A connection that the board accepts is
+  not concerned, as its peer picks the port, and so the station's own
+  server of the debug link is not.
 - **The lease** (issue #111). `net_dhcp` and `DHCP` keep the lease of
   the ACK: its server, the MAC address that the ACK came from, and T1,
   T2, and the end, options 58, 59, and 51, on the coarse clock. Without

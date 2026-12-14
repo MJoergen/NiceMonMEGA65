@@ -54,7 +54,8 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   [basic/README.md](../basic/README.md#sprites)).
 - Text can be underlined and can blink on every board, with bits 8 and
   20 of a character's word, once a program sets bit 9 of the mode word at
-  `0xFFFFFF87`. `tools/screenshot.py` draws the underline
+  `0xFFFFFF87`. BASIC's `GRAPHIC` keeps the bit, as it keeps the
+  sprites'. `tools/screenshot.py` draws the underline
   ([#202](https://github.com/MJoergen/NiceMonMEGA65/issues/202),
   [SYSTEM.md](SYSTEM.md#underline-and-blink)).
 - Every tool sets the low latency mode of the serial port on Linux, which
@@ -80,13 +81,14 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   connections. A poll takes up to 16 frames, where it took 4
   ([#213](https://github.com/MJoergen/NiceMonMEGA65/issues/213),
   [monitor/README.md](../monitor/README.md#the-network)).
-- `0xFFFFFF52` is a word of random numbers on every board, which
-  nothing outside can predict, as it mixes in the times of the keys, the
-  frames, and the UART. The numbers of the network come from it: TCP's
-  initial sequence numbers, in the monitor and in the debug link's own
-  server, DHCP's and DNS's IDs, and the ports. They came from clocks,
-  which a peer could guess. `RND(0)` starts from it too, and
-  `PEEK(0xFFFFFF52)` reads it
+- `0xFFFFFF52` is a word of random numbers on every board, which is
+  hard to guess from outside, as it mixes in the times of the keys, the
+  frames, and the UART. Its first words after power-on are the weakest,
+  as the board has heard little by then. The numbers of the network come
+  from it: TCP's initial sequence numbers, in the monitor and in the
+  debug link's own server, DHCP's and DNS's IDs, and the ports. They
+  came from clocks, which a peer could guess more easily. `RND(0)`
+  starts from it too, and `PEEK(0xFFFFFF52)` reads it
   ([#211](https://github.com/MJoergen/NiceMonMEGA65/issues/211),
   [SYSTEM.md](SYSTEM.md#random-numbers)).
 - BASIC's `COMPILE FNA` turns a function of `DEF FN` into machine code,

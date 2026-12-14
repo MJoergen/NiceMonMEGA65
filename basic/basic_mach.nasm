@@ -78,6 +78,7 @@ SPR_BITMAP      .EQU    0xFFFD4000      ; and bitmap B at 128B, 4 words a row
 SPR_N           .EQU    128             ; the sprites, and the bitmaps
 SPR_BITS        .EQU    0x98BAC         ; the bits of SPRITE's P, EX, EY, MX, and MY, from the low end
 GR_MODES        .EQU    0xFF            ; the mode word's bits of the mode: 0 the text, 1 the chunky mode, 2 the bitmap mode
+GR_KEEP         .EQU    0x300           ; and those that a change of the mode keeps: bit 8, the sprites, and bit 9, the attributes of the text
 GR_PAL          .EQU    0xFFFD2000      ; the bitmap mode's palette, 256 words of 0x00RRGGBB
 V_GMODE         .EQU    0xFFFFEE3D      ; the mode at the last stop, which CONT and STEP show again
 USR_ARGS        .EQU    4               ; USR's words after A, in R1 to R4
@@ -788,12 +789,12 @@ spr_word
 S_NOSPR         .ASCII_B 'No sprites'
 
 ; GRAPHIC N [, CLR]: mode N of the mode word shown, 0 the text, 1 the
-; chunky mode, 2 the bitmap mode, and the sprites' bit kept. A mode that
-; does not read back is the error No graphics, and the mode word as it
-; was. With CLR, the picture black, its PIC_WORDS words 0, and in the
-; bitmap mode the palette's colors 0 to 15 those of FOREGROUND N; GRAPHIC
-; 0 clears the text when it leaves a picture, and with CLR always. R10 is
-; N, and R11 1 with CLR.
+; chunky mode, 2 the bitmap mode, and the bits of GR_KEEP, the sprites'
+; and the attributes', kept. A mode that does not read back is the error
+; No graphics, and the mode word as it was. With CLR, the picture black,
+; its PIC_WORDS words 0, and in the bitmap mode the palette's colors 0 to
+; 15 those of FOREGROUND N; GRAPHIC 0 clears the text when it leaves a
+; picture, and with CLR always. R10 is N, and R11 1 with CLR.
 st_graphic
                 CALL    eval_word
                 CMP     R1, 3
@@ -846,17 +847,17 @@ st_graphic
 gr_zero
                 AND[M]  R0, @SCR_MODE, GR_MODES
         ?!Z     ONE     R11             ; a picture's end
-                AND     @SCR_MODE, @SCR_MODE, SPR_SHOW
+                AND     @SCR_MODE, @SCR_MODE, GR_KEEP
                 TST     R11
         ?!Z     JMP     gr_cls
                 RET
 
-; gr_try: mode R10 written to the mode word, with the sprites' bit kept,
+; gr_try: mode R10 written to the mode word, with the bits of GR_KEEP kept,
 ; and Z when it reads back so, else the mode word as it was in it again.
 ; R2 is the mode word as it was. Uses R1 and R2.
 gr_try
                 MOVE    R2, @SCR_MODE
-                AND     R1, R2, SPR_SHOW
+                AND     R1, R2, GR_KEEP
                 OR      R1, R1, R10
                 MOVE    @SCR_MODE, R1
                 CMP     R1, @SCR_MODE
@@ -865,7 +866,7 @@ gr_try
 
 ; gr_stop: at a run's end or stop, before its message, the mode in
 ; V_GMODE for CONT and STEP, and gr_text. gr_text: the text shown and
-; cleared, if a picture is, the sprites' bit kept, for main. gr_cls: the
+; cleared, if a picture is, the bits of GR_KEEP kept, for main. gr_cls: the
 ; text cleared, as CLS does, but with the cursor as it was. Uses R1 and
 ; R3.
 gr_stop
@@ -873,7 +874,7 @@ gr_stop
 gr_text
                 AND[M]  R0, @SCR_MODE, GR_MODES
         ?Z      RET
-                AND     @SCR_MODE, @SCR_MODE, SPR_SHOW
+                AND     @SCR_MODE, @SCR_MODE, GR_KEEP
 gr_cls
                 PUSH    @SCR_CTL
                 CALL    SCR_CLS
@@ -882,7 +883,7 @@ gr_cls
 
 ; gr_cont: the mode of the last stop shown again, for CONT. Uses R1.
 gr_cont
-                AND     R1, @SCR_MODE, SPR_SHOW
+                AND     R1, @SCR_MODE, GR_KEEP
                 OR      @SCR_MODE, R1, @V_GMODE
                 RET
 

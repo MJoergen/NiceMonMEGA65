@@ -345,10 +345,13 @@ a double, IEEE 754 binary64, on the FPU ([The FPU](#the-fpu)).
   1.6 million.
 - `RND(X)` is Microsoft's: a positive `X` gives the next number, a
   negative one seeds the generator with its bits first, so the numbers
-  after `RND(-1)` are the same each time, and 0 seeds it with the
-  cycle counter. The generator starts from the same state at each cold
-  start, as the C64's does, so a test in `niceemu` and a run on the
-  board give the same numbers.
+  after `RND(-1)` are the same each time, and 0 seeds it with two
+  words of the board's random numbers, `0xFFFFFF52`, or with the cycle
+  counter where that word reads 0
+  ([#211](https://github.com/MJoergen/NiceMonMEGA65/issues/211)). The
+  generator starts from the same state at each cold start, as the
+  C64's does, so a test in `niceemu` and a run on the board give the
+  same numbers.
 - A program never sees an infinity or a NaN: a division by zero, an
   overflow, and a function of an argument that it does not take are
   errors. The FPU flags `LOG(0)` and 0 to a negative power as a
@@ -2232,11 +2235,12 @@ has no float routines.
   bits, a whole number below 2^53 that `UTOF` takes exactly, are
   scaled by 2^-53 with `SCALE2`, which is exact too. So `RND` has 53
   random bits, every bit of a double from 0 to below 1, with no
-  division. A seed, the bits of a negative `X` or the cycle counter,
-  is XORed with the state of the cold start and mixed by 4 steps, so
-  that `RND(-1)` and `RND(-2)`, whose bits differ in few places, give
-  numbers that do not look alike. Up to `V3.2`, `RND` was a xorshift
-  of 32 bits, as the double 1.R less 1, with 32 random bits.
+  division. A seed, the bits of a negative `X`, or for 0 two words of
+  the random numbers at `0xFFFFFF52`, or the cycle counter where that
+  word reads 0, is XORed with the state of the cold start and mixed by
+  4 steps, so that `RND(-1)` and `RND(-2)`, whose bits differ in few
+  places, give numbers that do not look alike. Up to `V3.2`, `RND` was
+  a xorshift of 32 bits, as the double 1.R less 1, with 32 random bits.
 - **The digits** of `PRINT`, `INPUT`, `VAL`, `STR$`, and the constants
   are the FPU's decimal commands, `DIGITS 15`, `FROMBCD`, and
   `SCALE10`, which give the digits of a number and take them.
