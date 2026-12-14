@@ -40,9 +40,13 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 - nice_cpu is at `V3.4`. The queue of the port for Ethernet frames
   holds 256 chunks of 8 words, where it held 4 frames, so it holds 5
-  frames of 1514 bytes or 128 of 60, and drops fewer. The tools set the
-  low latency mode of the serial port on Linux, so a request of the
-  link takes about 4 ms with an FTDI cable, where it took 17.
+  frames of 1514 bytes or 128 of 60, and drops fewer.
+- Every tool sets the low latency mode of the serial port on Linux, which
+  only `make hwtest` did, so a request of the link takes about 4 ms with
+  an FTDI cable, where it took 17. `nicemon.py sd` reads about 3.5 KB a
+  second on the serial port, where it read 0.9
+  ([#214](https://github.com/MJoergen/NiceMonMEGA65/issues/214),
+  [tools/README.md](../tools/README.md#nicemonpy-sd)).
 - `0xFFFFFF52` is a word of random numbers on every board, which
   nothing outside can predict, as it mixes in the times of the keys, the
   frames, and the UART. The numbers of the network come from it: TCP's

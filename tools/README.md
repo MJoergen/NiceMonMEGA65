@@ -940,11 +940,13 @@ the program had; the program is lost. `format` always does so.
 
 A sector takes 16 writes and 16 reads on the link, each a request that
 waits for its answer. On an R6, a file comes at about 115 KB a second
-over Ethernet, and goes at about 80 KB a second, and on the serial port
-at about 0.9 KB and 0.65 KB a second, 0.58 s a sector to read, as each
-request waits for the 16 ms latency timer of the FTDI chip. Linux sets the timer in
-`/sys/bus/usb-serial/devices/ttyUSB1/latency_timer`, for the board's
-port; the timer, not the baud rate, sets the speed there.
+over Ethernet, and goes at about 80 KB a second. On the serial port of a
+Linux PC it comes at about 3.5 KB and goes at about 2.3 KB a second. The
+FTDI chip of the cable holds each short answer back for a time, its
+latency timer, and that time, not the baud rate, sets the speed there.
+On Linux, every tool sets the timer to 1 ms when it opens the port. On
+macOS the timer stays as the driver has it, so the serial port may be
+slower there.
 `make sdtest` checks the tool on `niceemu --link`, without a board.
 
 ## nicemon.py nbd
@@ -1008,19 +1010,18 @@ Mount it with `-o ro`.
 ### The speed of a mount
 
 The speed is that of `nicemon.py sd`: about 115 KB a second reading and
-80 KB a second writing over Ethernet on an R6, and a hundred times less
-on the serial port. `make sdtest` checks the server with a client of
+80 KB a second writing over Ethernet on an R6, and about 3.5 KB and
+2.3 KB a second on the serial port of a Linux PC. `make sdtest` checks the server with a client of
 its own on `niceemu --link`.
 
-On the serial port, a mount can take many minutes. The kernel reads
+On the serial port, a mount can take minutes. The kernel reads
 ahead 128 KB, 256 sectors, for a small read, and the desktop's udev
-reads the card when `nbd-client` connects it. Two settings make it
-faster, and both must come before the mount, as reads that are already
-waiting keep their size and their speed. Here the board's port is
+reads the card when `nbd-client` connects it. A smaller read-ahead makes
+it faster, and must be set before the mount, as reads that are already
+waiting keep their size. Here the board's port is
 `ttyUSB1`:
 
 ```
-echo 1 | sudo tee /sys/bus/usb-serial/devices/ttyUSB1/latency_timer
 tools/nicemon.py nbd --port /dev/ttyUSB1 &
 sudo modprobe nbd
 sudo nbd-client -N sd localhost /dev/nbd0
@@ -1028,9 +1029,8 @@ echo 4 | sudo tee /sys/block/nbd0/queue/read_ahead_kb
 sudo mount -o uid=$(id -u),gid=$(id -g) /dev/nbd0p1 /mnt
 ```
 
-The first line sets the FTDI chip's latency timer to 1 ms, as for
-`nicemon.py sd`, and goes before the server. The fifth makes the
-read-ahead 4 KB, on the disk that `nbd-client` connected.
+The fourth line makes the read-ahead 4 KB, on the disk that `nbd-client`
+connected.
 
 ## nicemon.py flash
 
@@ -1129,10 +1129,11 @@ USB device:
   pings it, and runs the programs over TCP. Without `--eth`, or when no
   frame reaches the station, the summary names the station after NOT
   COVERED, and the run still passes.
-- On Linux it sets the serial port's low latency mode, which makes
-  the latency timer of the cable's FTDI chip 1 ms, where it is 16 ms,
-  and so halves the run. The setting stays until the cable is plugged
-  in again, so the other tools have it too.
+- On Linux it checks that the latency timer of the cable's FTDI chip is
+  1 ms, as every tool sets it when it opens the port. With 16 ms, the
+  chip's own setting, the run takes twice as long. Where the system does
+  not show the timer, as on macOS, the summary names it after NOT
+  COVERED, and the run still passes.
 - After its checks on the link it sets the UART to 2000000 baud,
   nearly nine times the default rate, for the rest of the run, the
   programs that it loads, and sets `--baud` again at its end. With

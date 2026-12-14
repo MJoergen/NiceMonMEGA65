@@ -47,12 +47,13 @@ Programming:
     runs wherever load.py does.
 
 The serial port:
-    On Linux it sets the port's low latency mode, which turns the latency
-    timer of the board's FTDI chip from 16 ms to 1 ms. Each request of the
-    link waits for its answer, so this halves the whole run: the SD card's
-    sectors alone take 32 round trips each (nice_cpu#243). The setting
-    stays with the device until the cable is plugged in again, so the
-    tools that the script runs have it too.
+    On Linux nicelink.py sets the port's low latency mode at every open,
+    which turns the latency timer of the board's FTDI chip from 16 ms to
+    1 ms (nice_cpu#243). Each request of the link waits for its answer, so
+    this halves the whole run: the SD card's sectors alone take 32 round
+    trips each. The script checks that the timer is 1 ms, and names the
+    mode after NOT COVERED where the system does not show the timer, as
+    on macOS (issue #214).
 
     After the checks on the link, it sets the UART to 2000000 baud, the
     fastest rate of FFFFFF9F, for the rest of the run: the programs that
@@ -316,9 +317,7 @@ Notes:
 """
 
 import argparse
-import array
 import calendar
-import fcntl
 import glob
 import math
 import os
@@ -561,27 +560,19 @@ def assemble_labels(src: str, out_dir: str) -> tuple[str, dict[str, int]]:
             for addr, name in (line.split() for line in f if line.strip())}
 
 
-# The flag of struct serial_struct that makes ftdi_sio set its latency
-# timer to 1 ms, and the index of the flags among the struct's ints
-ASYNC_LOW_LATENCY = 1 << 13
-SERIAL_FLAGS = 4
-
-
-def low_latency(fd: int) -> None:
-    """Sets the serial port's low latency mode, where the system has the
-    ioctls and the driver takes it, and does nothing elsewhere. It needs
-    no root, as ASYNC_LOW_LATENCY is one of the flags a user may set."""
-    get = getattr(termios, "TIOCGSERIAL", None)
-    put = getattr(termios, "TIOCSSERIAL", None)
-    if get is None or put is None:
-        return
+def test_latency(port: str) -> None:
+    """nicelink.py's Serial sets the port's low latency mode, which
+    ftdi_sio makes a latency timer of 1 ms (issue #214)."""
+    name = os.path.basename(os.path.realpath(port))
     try:
-        info = array.array("i", [0] * 32)   # larger than serial_struct
-        fcntl.ioctl(fd, get, info, True)
-        info[SERIAL_FLAGS] |= ASYNC_LOW_LATENCY
-        fcntl.ioctl(fd, put, info)
-    except OSError:
-        pass
+        with open(f"/sys/bus/usb-serial/devices/{name}/latency_timer") as f:
+            timer = int(f.read())
+    except (OSError, ValueError):
+        uncovered.append(f"the low latency mode of {port}, as the system "
+                         "shows no latency timer for it, so the run may "
+                         "be slow")
+        return
+    check("the serial port's latency timer is 1 ms", timer == 1, f"{timer} ms")
 
 
 def program(bit: str, cable: list[str]) -> None:
@@ -4211,7 +4202,7 @@ def main() -> None:
                     wait_port(args.port)
             uart = Serial(args.port, args.baud)
             line_baud[:] = [args.baud]
-            low_latency(uart.fd)
+            test_latency(args.port)
             link = Link(uart)
             opened = True
             try:

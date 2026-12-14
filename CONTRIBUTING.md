@@ -949,10 +949,12 @@ tested, such as the one of `make r6`, with the monitor: the
 test holds the core and hides the ROM, as `nicemon.py load` does, and runs the programs from the
 RAM.
 
-On Linux, `hwtest` sets the serial port's low latency mode, which makes
-the latency timer of the cable's FTDI chip 1 ms, where it is 16 ms.
-Each request of the link waits for its answer, so this halves the run.
-The setting stays until the cable is plugged in again. After its
+On Linux, the tools set the serial port's low latency mode when they
+open it, which makes the latency timer of the cable's FTDI chip 1 ms,
+where it is 16 ms. Each request of the link waits for its answer, so
+this halves the run. `hwtest` checks the timer, and where the system
+does not show it, as on macOS, the summary names it after NOT COVERED.
+After its
 checks on the link, `hwtest` sets the UART to 2000000 baud, the fastest
 rate of `0xFFFFFF9F`, for the rest of the run, the programs that it
 loads over the UART, and sets `--baud` again at its end, so that the
