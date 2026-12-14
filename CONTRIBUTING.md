@@ -1177,8 +1177,9 @@ A line with `STR$` and decimals must print 0.05 with one decimal as
 runs on the board.
 A program with `COMPILE` (#219) must print the same from a function
 over lines before and after it, at least 4 times as fast after it, and
-the line of an error in the code, and CTRL-C must break the code of a
-loop without end.
+the line of an error in the code. A sieve with `FOR`, an array, and
+`THEN N` (#222) must find 95 primes both ways, and be at least 3 times
+as fast compiled. And CTRL-C must break the code of a loop without end.
 
 With `ETH=IP`, as in `make hwtest PORT=/dev/ttyUSB1 ETH=192.168.1.65`, and the board's
 Ethernet port on this computer's network, it tests the Ethernet station

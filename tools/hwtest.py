@@ -197,9 +197,10 @@ Checks, in this order:
       true half, 0.5 with none, as 0, which BASIC tells apart by the
       FPU's XMUL and the class of its error
     - BASIC's COMPILE (#219): a program's function over lines gives the
-      same compiled as its lines, at least 4 times as fast, an error in
-      the code has its line, and CTRL-C breaks the code of a loop without
-      end
+      same compiled as its lines, at least 4 times as fast, and so does
+      a sieve with FOR, an array, and a jump to a line (#222), at least
+      3 times as fast, an error in the code has its line, and CTRL-C
+      breaks the code of a loop without end
     - BASIC's ON FRAME GOSUB (#193): a program's handler, which counts,
       is called once for each frame of the board's display, about 30 in
       half a second, while the program waits on FRAME, and while it
@@ -3090,12 +3091,16 @@ def test_basic_loop(link: Link) -> None:
 
 # A compiled function over lines (#219): the sum of the iterations of 8
 # points of the Mandelbrot set, as its lines and compiled, whether the
-# code is at least 4 times as fast, and an error in it, at its line; and
-# FNL, a loop without end
+# code is at least 4 times as fast, and an error in it, at its line; FNS,
+# the primes up to X with FOR, an array, and THEN N (#222), likewise, but
+# at least 3 times, as it is 3.8 times on the R6; and FNL, a loop without
+# end
 COMPILE_PROGRAM = [
     '10 M = 60: DV = 0: TRAP 80: GOSUB 60: A = S: U = T',
-    '20 COMPILE FNM, FNE, FNL: GOSUB 60',
+    '15 DIM F(500): T = TI: G = FNS(500): V = TI - T',
+    '20 COMPILE FNM, FNE, FNL, FNS: GOSUB 60',
     '30 PRINT "COMPILED "; A; " "; S; " "; U > 4 * T',
+    '35 T = TI: H = FNS(500): PRINT "SIEVE "; G; " "; H; " "; V > 3 * (TI - T)',
     '40 PRINT FNE(1): END',
     '60 S = 0: T = TI: FOR I = 0 TO 7: S = S + FNM(I / 8 - 0.7, 0.4): NEXT: T = TI - T: RETURN',
     '80 PRINT ER; " "; EL: RESUME NEXT',
@@ -3111,14 +3116,22 @@ COMPILE_PROGRAM = [
     '300 DEF FNL(X)',
     '310 DO: X = X + 1',
     '320 LOOP',
+    '400 DEF FNS(X)',
+    '410 FOR I = 2 TO X: F(I) = 1: NEXT I: P = 2: K = 0',
+    '420 IF F(P) = 0 THEN 450',
+    '430 K += 1',
+    '440 FOR J = P TO X STEP P: F(J) = 0: NEXT J',
+    '450 P += 1: IF P <= X THEN 420',
+    '460 = K',
 ]
 
 
 def test_basic_compile(link: Link) -> None:
     """BASIC's COMPILE (#219), with BASIC at READY.: COMPILE_PROGRAM typed
     after a NEW and run. The code gives what the lines give, in less than
-    a fourth of their time, and an error in it has its line; and CTRL-C
-    breaks the code of a loop without end."""
+    a fourth of their time for the sum, and a third for the 95 primes of
+    the sieve, and an error in it has its line; and CTRL-C breaks the code
+    of a loop without end."""
     basic_says(link, "NEW", 5.0)
     for line in COMPILE_PROGRAM:
         text = line.encode()
@@ -3126,10 +3139,13 @@ def test_basic_compile(link: Link) -> None:
         console_until(link, lambda t: text + b"\r\n" in t, 5.0)
     said = basic_says(link, "RUN", 10.0)
     rows = [r.split() for r in said.split("\r\n") if r]
-    ok = (len(rows) >= 2 and len(rows[0]) == 4 and rows[0][0] == "COMPILED" and
-          rows[0][1] == rows[0][2] and rows[0][3] == "-1" and rows[1] == ["20", "220"])
+    ok = (len(rows) >= 3 and len(rows[0]) == 4 and rows[0][0] == "COMPILED" and
+          rows[0][1] == rows[0][2] and rows[0][3] == "-1" and rows[2] == ["20", "220"])
     check("BASIC's COMPILE: a function's code gives what its lines give, 4 "
           "times as fast, and its error's line", ok, repr(said))
+    check("BASIC's COMPILE: a sieve with FOR, an array, and THEN N gives 95 "
+          "primes both ways, 3 times as fast",
+          len(rows) >= 2 and rows[1] == ["SIEVE", "95", "95", "-1"], repr(said))
     link.take_console()
     link.send_console(b"PRINT FNL(1)\r")
     console_until(link, lambda t: b"FNL(1)\r\n" in t, 5.0)

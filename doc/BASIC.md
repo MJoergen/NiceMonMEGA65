@@ -777,7 +777,9 @@ The sieve of `examples_basic/sieve.bas`, as a function with its size as
 the parameter, takes 2.22 million steps compiled, and 13.54 million as
 its lines, 6 times as many, and its code is 522 words. An element costs
 more than a variable, as each is a call that checks its subscript
-(measured 2026-12-13).
+(measured 2026-12-13). On the R6 it takes 91 ms compiled and 392 ms as
+its lines, 4.3 times as long, as a step of the code takes more cycles
+there than one of the interpreter (measured 2026-12-14).
 
 ### The machine
 
