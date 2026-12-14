@@ -547,6 +547,18 @@ LOAD_TAIL = \rload\r9001 7\003sys 0x8000\rdump 0x9000, 4\rdump 0x1DBFF, 1\rhalt\
 # while COMPILE runs; ON FRAME's handler, which waits for the function; a
 # note that ends while the code runs; and CTRL-C in a loop without end,
 # after which CONT is refused, and the parameter is set back.
+# compile3: COMPILE of FOR, arrays, GOTO, PEEK, POKE, TI, KEY, and RND
+# (stage 3, issue #222), test/compile3.bas typed line by line, with
+# --step-time. FOR with each sign of the step, a fraction, and a limit
+# that it has passed, nested, with NEXT K, J, I, in a DO that EXIT
+# leaves, and its variable after it; elements of one and two dimensions,
+# with and without %, also after a typed line's new variable moved them;
+# GOTO, THEN N, ELSE N, and IF X GOTO N, back, on, out of loops, to the
+# NEXT of the loop around, and into an IF, and a variable that a GOTO
+# passes over; RND from a seed; each error, both ways, with its line;
+# what does not compile, with its line; the sieve, which must take less
+# than a third of the steps; no room for the code, and for the table of
+# the lines; and CTRL-C in a FOR and in a GOTO without end.
 # listo: LIST's indent and colors (issue #174), test/listo.bas typed line
 # by line. LISTO 1, 2, 0, and 3, and 4, -1, and none, its errors; a
 # program with FOR, NEXT J, I, a block IF with ELSE, DO, LOOP, a FOR
@@ -949,7 +961,7 @@ BASIC_TESTS  = cmds basic expr funcs prog keys edit long move view redo \
                lines arr str struct proc mach frame snd inst play loop \
                sample wav snd_none trap int kw sfn swap spr char graphic dbg \
                find pack listo sect usr load load_emu load_64k time files \
-               dir data cd enter compile compile2
+               dir data cd enter compile compile2 compile3
 TESTS        = $(SCRIPT_TESTS) $(BASIC_TESTS)
 
 test:
@@ -1015,6 +1027,8 @@ INPUT_find = $(TYPED); printf '$(FIND_TAIL)'
 INPUT_pack = $(TYPED); printf '$(PACK_TAIL)'
 INPUT_mach = $(TYPED); printf '$(MACH_TAIL)'
 INPUT_compile2 = $(TYPED); printf '\003CONT\rPRINT X\rHALT\r'
+INPUT_compile3 = $(TYPED); \
+  printf '\003CONT\rPRINT X\r40 X = X + 1\r50 GOTO 40\rRUN\r\003HALT\r'
 INPUT_trap = $(TYPED); printf '$(TRAP_TAIL)'
 INPUT_snd = printf '$(SND_HEAD)'; $(TYPED)
 INPUT_load = printf '$(LOAD_HEAD)'; \
@@ -1024,11 +1038,12 @@ INPUT_load = printf '$(LOAD_HEAD)'; \
 # The options of niceemu, OPTS_NAME, the step limit where it is not
 # MAX_STEPS, STEPS_NAME, the program after the ROM, PROG_NAME, and the
 # card that slot 0 gets a copy of, BASE0_NAME
-$(foreach t,str mach frame swap dbg time files sect cd enter compile,$(eval OPTS_$(t) = --step-time))
+$(foreach t,str mach frame swap dbg time files sect cd enter compile compile3,$(eval OPTS_$(t) = --step-time))
 $(foreach t,sample wav,$(eval OPTS_$(t) = --step-time --pcm-wav $(BUILD)/$(t).wav))
 $(foreach t,snd inst play loop compile2,$(eval OPTS_$(t) = --step-time --wav $(BUILD)/$(t).wav))
 OPTS_snd_none = --no-sound
 $(foreach t,listo dbg loop data compile compile2,$(eval STEPS_$(t) = $(MAX_STEPS_LONG)))
+STEPS_compile3 = 60000000
 PROG_usr      = $(BUILD)/usr.bin
 PROG_load     = $(BUILD)/ram128k.bin
 PROG_load_64k = $(BUILD)/ram64k.bin

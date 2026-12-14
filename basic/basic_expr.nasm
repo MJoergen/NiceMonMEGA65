@@ -210,6 +210,7 @@ T_IDIV          .EQU    K_OP*K+P_DIVIDES+7*P+0x66
 T_MOD           .EQU    K_OP*K+P_DIVIDES+7*P+0x67
 PREC_SIGN       .EQU    8               ; the signs take what binds more than * and /
 T_POW           .EQU    K_OP*K+9*P+0x4E  ; POW, which binds more than the signs
+T_PEEK          .EQU    K_FN*K
 T_RND           .EQU    K_FN*K+0x800000
 T_PI            .EQU    K_FN*K+FPU_PI
 T_KEY           .EQU    K_FN*K+0x10000
@@ -958,7 +959,11 @@ bcd_inc
 
 ; The evaluator. eval_num: an expression from R8, its value on the FPU's
 ; stack, with its flags checked. eval_word: the same, as a signed word in
-; R1, taken off the stack. Both use R1-R7 and R9.
+; R1, taken off the stack. Both use R1-R7 and R9. flag_word: that of a
+; number there already, for compiled code (basic_comp.nasm). Uses R1.
+flag_word
+                CALL    check_flags
+                JMP     x_word
 eval_word
                 CALL    eval_num
 x_word
@@ -1129,6 +1134,7 @@ p_fn
                 AND[M]  R1, R1, 0xFFFF
         ?!Z     MOVE    @FPU_CMD, R1
         ?!Z     RET
+p_peek
                 CALL    x_word          ; PEEK
                 MOVE    @FPU_X_W, @R1
                 RET

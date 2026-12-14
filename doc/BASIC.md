@@ -712,8 +712,8 @@ PROC`, with `LOCAL`, `DO` and `LOOP`, and the block `IF`.
 of `DEF FN` into machine code in `basic/basic_comp.nasm`. Stage 1, the
 functions on one line, an expression of numbers, is written, and so is
 stage 2, the functions over lines, with the assignments, `IF`, `DO`,
-`LOOP`, and `EXIT`. Stage 3, `FOR`, the elements of arrays, `PEEK`,
-`POKE`, and `GOTO`, is #222.
+`LOOP`, and `EXIT`, and stage 3 (#222), with `FOR`, `GOTO`, `POKE`, the
+elements of arrays, `PEEK`, `TI`, `RND`, and `KEY`.
 
 - **A statement with no value.** The function's own call runs the code,
   so the program has no address to keep, and prints the same with and
@@ -731,6 +731,18 @@ stage 2, the functions over lines, with the assignments, `IF`, `DO`,
 - **The blocks nest by their place in the text**, so a loop of the code
   has no frame. The function ends at the first `=` outside every block
   and `IF`, or before the next line that starts with `DEF`.
+- **A `GOTO` goes where the frames allow it.** The interpreter has no
+  frame for a loop that a `GOTO` jumps into, and keeps that of a loop
+  that it leaves, which the next `LOOP` or plain `NEXT` then takes. The
+  code has no frames, so a `GOTO` that would run otherwise there does
+  not compile: one into a loop, one out of a `DO` that stays in another
+  loop, and one out of a `FOR` that stays in a `FOR` whose `NEXT` names
+  no variable. One case stays: after a `GOTO` out of a `FOR I`, a `FOR
+  K` with a `FOR I` in it is `NEXT without FOR` at `NEXT K` in the
+  interpreter, as the inner `FOR I` drops the old frame and that of `K`.
+  The code runs it.
+- **A `FOR` keeps its limit and step in the code**, as a compiled
+  function cannot call itself.
 - **The FN frame is the interpreter's**, for the code of a function over
   lines and for the walk of `COMPILE` itself. So the numbers that pend
   are moved aside, an error has its line in the function, and `TRAP`,
@@ -755,11 +767,17 @@ stage 2, the functions over lines, with the assignments, `IF`, `DO`,
 The call is about 200 of them, so the gain is in the functions over
 lines, with their loops inside the code. 1000 rounds of the loop of
 `mandelbrot.bas` take 84717 steps, and 1189963 as lines, 14 times as
-many. The picture takes 38604 ms in `niceemu` with the loop compiled,
-`examples_basic/mandelfn.bas`, 298293 ms as `mandelbrot.bas`, and 35896
+many. The picture takes 38563 ms in `niceemu` with the loop compiled,
+`examples_basic/mandelfn.bas`, 298252 ms as `mandelbrot.bas`, and 35856
 ms with the loop in C, `mandelc.bas`. On the R6 it takes 1620 ms, where
 BASIC takes 8008 ms and the C 1274 ms. Code with no checks, written by
 a script and called with `USR`, took 1543 ms (measured 2026-12-13).
+
+The sieve of `examples_basic/sieve.bas`, as a function with its size as
+the parameter, takes 2.22 million steps compiled, and 13.54 million as
+its lines, 6 times as many, and its code is 522 words. An element costs
+more than a variable, as each is a call that checks its subscript
+(measured 2026-12-13).
 
 ### The machine
 
@@ -2410,8 +2428,8 @@ Each has an issue, under #54.
     files, #180, whose first version is written in V3.1, as
     [Data files](#data-files) has it; and the debugger, #200, whose
     four stages are written in V3.3, as [The debugger](#the-debugger)
-    has it; and the compiler, #219, whose stages 1 and 2 are written
-    for V3.4, as [The compiler](#the-compiler) has it.
+    has it; and the compiler, #219 and #222, whose three stages are
+    written for V3.4, as [The compiler](#the-compiler) has it.
 
 ## What the stages need of the monitor
 
@@ -2681,6 +2699,11 @@ Its stage 2, the functions over lines, is 446 words more, where 450 to
 600 were guessed: 435 of `basic_comp.nasm`, 11 of the call and the FN
 frame, and 2 that set the parameters back after a break, less 2 of
 `HELP`. It leaves 1802 free (measured 2026-12-13).
+Its stage 3, #222, `FOR`, `GOTO`, `POKE`, the elements of arrays, and the
+calls, is 472 words more, where 300 to 450 were guessed: 458 of
+`basic_comp.nasm`, 12 of the routines that `FOR` and the arrays now share
+with the code, and 2 that take a word off the FPU's stack. It leaves
+1330 free (measured 2026-12-13).
 What is left to save is in the instruction set: three words of ten of
 BASIC's code are constant words, 4827, and a constant inside the
 instruction word, the idea of

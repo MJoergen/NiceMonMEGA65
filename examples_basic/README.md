@@ -839,7 +839,7 @@ The picture takes 8.0 seconds on the MEGA65 R6, and 298 seconds in
 | | Time |
 |---|---:|
 | MEGA65 R6, V3.3.1 | 8027 ms |
-| `niceemu`, a microsecond an instruction | 298293 ms |
+| `niceemu`, a microsecond an instruction | 298252 ms |
 
 Nearly all of it is the inner loop, lines 290 to 330, which
 `mandelc.bas` below does in C.
@@ -864,9 +864,9 @@ The picture takes 1.6 seconds on the MEGA65 R6, 5 times as fast as
 
 | Inner loop | MEGA65 R6 | `niceemu`, a microsecond an instruction |
 |---|---:|---:|
-| BASIC, `mandelbrot.bas` | 8008 ms | 298293 ms |
-| Compiled, `mandelfn.bas` | 1620 ms | 38604 ms |
-| C, `mandelc.bas`, below | 1275 ms | 35896 ms |
+| BASIC, `mandelbrot.bas` | 8008 ms | 298252 ms |
+| Compiled, `mandelfn.bas` | 1620 ms | 38563 ms |
+| C, `mandelc.bas`, below | 1275 ms | 35856 ms |
 
 `make -C examples_basic test` runs it as `mandelbrot.bas`, with
 `test/mandelfn.expected`, whose sum of the pixels is the same.
@@ -885,8 +885,8 @@ and 30 to 40 ms more on the board than `DOT`:
 
 | Inner loop | MEGA65 R6, V3.3.1 | `niceemu`, a microsecond an instruction |
 |---|---:|---:|
-| BASIC, `mandelbrot.bas` | 8027 ms | 298293 ms |
-| C, `mandelc.bas` | 1275 ms | 35896 ms |
+| BASIC, `mandelbrot.bas` | 8027 ms | 298252 ms |
+| C, `mandelc.bas` | 1275 ms | 35856 ms |
 | NICE assembly by hand, V3.3 | 999 ms | 28267 ms |
 
 In `niceemu`, the iterations of all the pixels take about 280 seconds

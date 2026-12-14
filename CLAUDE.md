@@ -331,7 +331,9 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `EOF`, `LOF`, and `DIR$`, in
   `basic_file.nasm`, and the debugger of #200, `TRACE`, `STEP`,
   the line shown at a stop, `VARS`, `WHERE`, and `BREAK`, in `basic_dbg.nasm`, and
-  `COMPILE` (#219), whose stages 1 and 2, the functions on one line and over lines, are written, in `basic_comp.nasm`), on the entries of the dispatch table alone, as a
+  `COMPILE` (#219), whose three stages are written, the functions on one
+  line, those over lines, and `FOR`, `GOTO`, `POKE`, and the elements of
+  arrays (#222), in `basic_comp.nasm`), on the entries of the dispatch table alone, as a
   program is, with its tests of the statements in `basic/test/`, its
   benchmarks in `basic/bench/`, the ECMA-55 suite's runner,
   `basic/test/ecma55.py`, and

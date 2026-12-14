@@ -665,19 +665,25 @@ st_for
         ?!Z     ADD     @V_FP, R1, FOR_WORDS
                 MOVE    R1, FOR_WORDS
                 CALL    frame_new
+                CALL    for_set
+                MOVE    @1[R1], R10
+                MOVE    @6[R1], R8
+                MOVE    @7[R1], @V_CUR
+                RET
+; for_set: the limit and the step of a FOR, off the FPU's stack, into the
+; frame R1, or six words of a compiled function that are as its first
+; (basic_comp.nasm), with the command that compares. Uses R2.
+for_set
                 MOVE    R2, FOR_TAG+FOR_WORDS*SIZE1+CMD_LE
                 AND[M]  R0, @FPU_STATUS, FPU_NEGATIVE
         ?!Z     MOVE    R2, FOR_TAG+FOR_WORDS*SIZE1+CMD_GE
                 MOVE    @R1, R2
-                MOVE    @1[R1], R10
                 MOVE    @4[R1], @FPU_X_LO
                 MOVE    @5[R1], @FPU_X_HI
                 MOVE    @FPU_CMD, FPU_DROP
                 MOVE    @2[R1], @FPU_X_LO
                 MOVE    @3[R1], @FPU_X_HI
                 MOVE    @FPU_CMD, FPU_DROP
-                MOVE    @6[R1], R8
-                MOVE    @7[R1], @V_CUR
                 RET
 
 ; NEXT [V [, W ...]]: the step added to the variable of the latest loop,
@@ -1770,46 +1776,74 @@ arr_elem
                 ADD     R1, R1, @V_PEND
                 CMP     @1[R1], 0xFFFFFFFF
         ?Z      JMP     err_array
-                MOVE    R2, @2[R1]
-                MOVE    R1, @R1
-                ADD     R1, R1, @V_VEND  ; the data
-                AND[M]  R0, R2, WHOLE
-        ?!Z     OR      R1, R1, WORD_CELL
-                PUSH    R1
+                PUSH    R1              ; the entry
                 CMP     @R8++, T_LPAR
         ?!Z     JMP     err_syntax
                 CALL    eval_word
-                AND     R2, @SP, 0x7FFFFFFF
-                CMP     R1, @R2
-        ?!C     JMP     err_subscript
-                MOVE    R3, @1[R2]      ; the second size, or 0
+                MOVE    R2, @SP
                 CMP     @R8, T_COMMA
         ?!Z     JMP     :+
-                TST     R3
-        ?Z      JMP     err_subscript   ; one dimension
                 MOVE    R8++, R8
-                MOVE    @MPU_A, R1
-                MOVE    @MPU_B, R3
-                MOVE    R1, @MPU_LO
+                CALL    as_row
                 PUSH    R1
                 CALL    eval_word
                 POP     R3
-                AND     R2, @SP, 0x7FFFFFFF
-                CMP     R1, @1[R2]
-        ?!C     JMP     err_subscript
-                ADD     R1, R1, R3
+                MOVE    R2, @SP
+                CALL    as_col
                 JMP     :++
 :
-                TST     R3
-        ?!Z     JMP     err_subscript   ; two dimensions
+                CALL    as_one
 :
+                POP     R2
                 CMP     @R8++, T_RPAR
         ?!Z     JMP     err_syntax
-                POP     R2
-                TST     R2
-        ?!N     DBL     R1, R1          ; two words for a double
-                ADD     R1, R1, R2
+                RET
+
+; The address of an element, for arr_elem and for compiled code
+; (basic_comp.nasm), of the array of the entry R2, which a DIM made. The
+; data moves when a typed line makes a variable, so the code asks for it
+; each time.
+;
+; as_one: R1 the address of the element R1 of an array of one dimension,
+; with WORD_CELL for one with %. as_row: R1 the elements before the row R1
+; of an array of two, and as_col: R1 the address of the element in the
+; column R1 after the R3 elements before its row. ar_one, ar_row, and
+; ar_col: the same with the subscript on the FPU's stack, whose flags they
+; check. Use R1-R4.
+ar_row
+                CALL    flag_word
+as_row
+                ADD     R4, @R2, @V_VEND  ; the data
+                CMP     R1, @R4
+        ?!C     JMP     err_subscript
+                MOVE[M] R3, @1[R4]      ; the second size, or 0
+        ?Z      JMP     err_subscript   ; one dimension
+                MOVE    @MPU_A, R1
+                MOVE    @MPU_B, R3
+                MOVE    R1, @MPU_LO
+                RET
+ar_col
+                CALL    flag_word
+as_col
+                ADD     R4, @R2, @V_VEND
+                CMP     R1, @1[R4]
+        ?!C     JMP     err_subscript
+                ADD     R1, R1, R3
+                JMP     :+
+ar_one
+                CALL    flag_word
+as_one
+                ADD     R4, @R2, @V_VEND
+                CMP     R1, @R4
+        ?!C     JMP     err_subscript
+                TST     @1[R4]
+        ?!Z     JMP     err_subscript   ; two dimensions
+:
+                AND[M]  R0, @2[R2], WHOLE
+        ?Z      DBL     R1, R1          ; two words for a double
+                ADD     R1, R1, R4
                 ADD     R1, R1, 2
+        ?!Z     OR      R1, R1, WORD_CELL
                 RET
 
 ; DIM A(N) [, B(N, M) ...]: the arrays, A of N + 1 elements, and B of

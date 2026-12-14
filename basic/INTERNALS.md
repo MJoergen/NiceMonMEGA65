@@ -110,7 +110,8 @@ used.
 | `0xFFFFE820`–`E82C` | `V_BI` | `basic` | The clock: BASIC's block of `common.nasm`'s conversions, 13 words (`CLK_WORDS`): the fields of a date and a time to set, and a 7th word |
 | `0xFFFFE826`–`E82C` | `V_BF` | `basic` | In `V_BI`, from its 7th word: the fields of the clock's time, and its days since 1970 |
 | `0xFFFFE82D` | `V_BSKIP` | `basic_dbg` | The statement that `CONT` or `STEP` went on at, where no breakpoint stops |
-| `0xFFFFE82E`–`E82F` | — | | |
+| `0xFFFFE82E` | `V_CPGO` | `basic_comp` | While `COMPILE` walks a function: not 0 once it came to a `GOTO` |
+| `0xFFFFE82F` | — | | |
 | `0xFFFFE830`–`E832` | `V_UF` | `basic` | `DIS`: the fields dest, s0, and s1 |
 | `0xFFFFE833`–`E835` | `V_UC` | `basic` | `DIS`: their constant words |
 | `0xFFFFE836` | `V_UNOPS` | `basic` | `DIS`: the operands of the mnemonic |
@@ -548,12 +549,29 @@ flags before each assignment and each jump, and a `LOOP` that goes back
 counts `V_POLL` down, as `run` does at each statement, and then calls
 `poll_tick`. `IF` and `DO` are jumps, with no frame.
 
+`FOR` has no frame either. Its limit, its step, and the FPU's command
+that compares are in six words of the code, before the loop's body, in
+the order of a FOR frame's first six, so `for_set` fills either. A
+`NEXT` and a `GOTO` that go back poll as a `LOOP` does. The data of an
+array moves when a typed line makes a variable, so the code calls
+`ar_one`, or `ar_row` and `ar_col`, for the address of an element each
+time, with the array's entry. They check the subscripts, as they do for
+`arr_elem`. `PEEK`, `TI`, `RND`, and `KEY` are calls of the evaluator's
+routines.
+
+`COMPILE` walks the function twice, to count the words and to write
+them. The first walk writes a table in the free room after the arrays,
+of three words for each line: its address, its place in the code, and
+the loop that it is in. The second finds the targets of the `GOTO`s
+there, and checks that each is in no loop that the `GOTO` is not in.
+
 `COMPILE` walks the function in such a FN frame too, with `V_CUR` the
 line that it reads, so `Can't compile` has that line. A variable that
 has a value at the `COMPILE`, a parameter, and one that the function
 assigned before, outside every `IF` and loop, need no test for a value.
 The walk gives the last two a value in an L frame, as `LOCAL` does,
-which goes when the walk ends or fails. When frames are there at the
+which goes when the walk ends or fails. After a `GOTO`, which may pass
+over an assignment, an assignment no longer counts. When frames are there at the
 `COMPILE`, as in a `PROC` or a `FOR`, a value may be a `LOCAL`'s, and
 the code keeps every test.
 

@@ -193,20 +193,22 @@ READY.
 50 TRAP: PRINT: VARS: PRINT FNA(1); FNB(1); FNC(1); FND(1); FNE(1); FNF(1); FNG(1): END
 100 PRINT ER; " "; EL; ", ";: RESUME NEXT
 200 DEF FNA(X)
-201 FOR I = 1 TO 3: NEXT
+201 FOR I = 1 TO 3: IF I THEN NEXT
 202 = I
 210 DEF FNB(X)
 211 S$ = "A"
 212 = X
 220 DEF FNC(X)
-221 D(1) = X
+221 D(1) = LEN(S$)
 222 = X
 230 DEF FND(X)
-231 GOTO 232
-232 = X
+231 GOTO 234
+232 = X + 1
+234 = X
 240 DEF FNE(X)
-241 IF X THEN 242
-242 = X
+241 IF X THEN 244
+242 = X + 1
+244 = X
 250 DEF FNF(X)
 251 LOCAL Y
 252 = X
@@ -350,7 +352,7 @@ Screen:
 |Halted
 U at the halt 000000
 exit 0
-wav: 55930 Hz, 768642 samples, the first sound at sample 733027
+wav: 55930 Hz, 775941 samples, the first sound at sample 740321
      0 ms peak  8176,   420 Hz x2
    100 ms peak  8176,   520 Hz
    150 ms peak  8176,   880 Hz

@@ -563,35 +563,71 @@ takes between a third and four fifths of its time.
 - `IF` with `THEN` and `ELSE`, on one line, and over lines up to
   `ENDIF`,
 - `DO` and `LOOP` with `WHILE` and `UNTIL`, and `EXIT`,
+- `FOR` and `NEXT`, with or without `STEP` and the variable after
+  `NEXT`, also `NEXT J, I`,
+- `GOTO N`, `THEN N`, `ELSE N`, and `IF X GOTO N`, to a line of the
+  function after its `DEF`,
+- `POKE`,
 - `= X`, also in an `IF` or a loop, and `REM`.
 
-The function ends at the first `= X` outside every `IF` and loop, or
-before the next line that starts with `DEF`. Each `LOOP` and `ENDIF`
-closes the `DO` or `IF` before it in the text, so `IF A THEN LOOP` does
-not compile. An expression may have only:
+An element of an array of numbers may stand where a variable does, but
+as the variable of a `FOR`.
 
-- numbers, `PI`, and variables of numbers, also those with `%`,
+The function ends at the first `= X` outside every `IF` and loop, or
+before the next line that starts with `DEF`. Each `LOOP`, `NEXT`, and
+`ENDIF` closes the `DO`, `FOR`, or `IF` before it in the text, so `IF A
+THEN LOOP` and `IF A THEN NEXT` do not compile.
+
+A `GOTO` may go back, on, and out of loops, but not into a loop. When it
+leaves a loop and is still in another one, two rules hold, as the
+interpreter keeps the loop that the `GOTO` left:
+
+- It may leave a `FOR`, but not a `DO`. `EXIT` leaves a `DO`.
+- The `NEXT` of the `FOR` that it is still in names its variable.
+
+So this function compiles with `NEXT I` in line 60, and not with `NEXT`
+alone, which would go on with the loop of `J`:
+
+```
+10 DEF FNA(N): S = 0
+20 FOR I = 1 TO N
+30  FOR J = 1 TO N
+40   IF I * J > 10 THEN 60
+50  S = S + J: NEXT J
+60 NEXT I
+70 = S
+```
+
+An expression may have only:
+
+- numbers, `PI`, variables of numbers, also those with `%`, and elements
+  of arrays of numbers,
 - the operators, the comparisons, `NOT`, the signs, and the
   parentheses,
 - `ABS`, `SGN`, `INT`, `FRAC`, `SQR`, `SIN`, `COS`, `TAN`, `ASIN`,
   `ACOS`, `ATAN`, `LOG`, `LOG2`, `LOG10`, `EXP`, `MIN`, `MAX`,
-  `HYPOT`, and `ATAN2`.
+  `HYPOT`, and `ATAN2`,
+- `PEEK`, `TI`, `RND`, and `KEY`.
 
 Anything else is the error 121, `Can't compile`, with the line of the
-function where it is: another statement, such as `FOR`, `GOTO`, `PRINT`,
-or `LOCAL`, a function that gives a string, and an expression with a
-string, an element of an array, another function of `DEF FN`, or a
-function such as `PEEK`, `RND`, or `TI`. The function then runs as its
+function where it is: another statement, such as `PRINT`, `GOSUB`, or
+`LOCAL`, a function that gives a string, and an expression with a
+string, another function of `DEF FN`, or a function such as `LEN`,
+`FRE`, or `FRAME`. The function then runs as its
 lines, as before. When the code does not fit, it is `Out of memory`, and
 the function runs as its lines too.
+
+An array may get its `DIM` before or after the `COMPILE`. The code
+checks each subscript, as the function's lines do.
 
 While the code runs, CTRL-C stops it within 64 rounds of a loop, with no
 `CONT` after it, as in any function over lines. The notes of `SOUND` and
 `PLAY` end and go on as often. The handler of `ON FRAME GOSUB` waits
 until the function returns.
 
-The code takes 3 to 11 words for each number, variable, and operator, the
-function of `mandelfn.bas` 399 in all,
+The code takes 3 to 11 words for each number, variable, and operator,
+about 11 more for the subscript of an element, and about 100 for a `FOR`
+with its `NEXT`, the function of `mandelfn.bas` 399 in all,
 and `FRE` shows what is left. `VARS` lists the compiled functions. `RUN`, `CLR`,
 `NEW`, `HIMEM`, and an edit of the program, `RENUMBER` too, drop the
 code, so `COMPILE` goes at the program's start. A second `COMPILE` of
@@ -1901,8 +1937,9 @@ make names the target that failed. These are the steps:
    random expressions, from a fixed seed, as their lines and after
    `COMPILE`, with the same arguments. Both must give the same two
    words, or the same error. It calls 200 random functions over lines
-   as well, of assignments, `IF`s, and loops, and compares the variables
-   after each call too.
+   as well, of assignments, `IF`s, and loops, and 160 that also have
+   `FOR`, arrays, `GOTO`, `PEEK`, `RND`, and `KEY`, and compares the
+   variables, and the arrays, after each call too.
 6. **The benchmarks.** `test/bench.py` types Rugg/Feldman's
    benchmarks 1 to 8, the sieve, and `str.bas`, which fills the heap
    with strings until it is swept, in `bench/`, and checks their
@@ -2029,6 +2066,7 @@ make names the target that failed. These are the steps:
 | `swap` | The ROM, with `--step-time` and `test/swap.bas` typed | `+=` and `-=` of numbers, elements, and strings, `SWAP` of each, their errors, a sweep after `SWAP`, a loop of both under a low `HIMEM`, `LIST` of them, and `GETKEY`, typed ahead and with a wait, in which `ON FRAME`'s handler runs and CTRL-C breaks, after which `CONT` waits again. |
 | `compile` | The ROM, with `--step-time` and `test/compile.bas` typed | `COMPILE` (#219): each kind of number, operator, and function, with up to four parameters, before and after it; the code's words and its steps; each error both ways under a `TRAP`; what does not compile; its own errors; `VARS`, after a new variable, an edit, `RENUMBER`, `CLR`, `HIMEM`, `RUN`, and `NEW`; the words that an edit gives back; `Out of memory`; and a loop of strings whose sweeps leave the code in its place. |
 | `compile2` | The ROM, with `--step-time`, `--wav`, and `test/compile2.bas` typed | `COMPILE` of functions over lines: each statement, every form of `IF` and `DO`, as lines and compiled, with the variables that they set; each error in the middle of a function, with its line, the variables, and the parameter set back; `RESUME` and `RESUME NEXT`; what does not compile, with its line; calls from a function, a `FOR`, a `PROC`, an argument, and with 12 numbers pending; `COMPILE` in a `PROC` with a `LOCAL`; `ON FRAME`'s handler, which waits; a note that ends while the code runs; and CTRL-C in a loop without end. |
+| `compile3` | The ROM, with `--step-time` and `test/compile3.bas` typed | `COMPILE` of `FOR`, arrays, `GOTO`, `PEEK`, `POKE`, `TI`, `KEY`, and `RND`, as lines and compiled: each sign of the step, a fraction, a limit passed before the loop, nested loops, and the variable after the loop; elements of one and two dimensions, with and without `%`, also after a new variable moved them; a `GOTO` back, on, out of loops, and into an `IF`, and a variable that one passes over; each error, with its line; what does not compile, with its line; the sieve, in less than a third of the steps; no room for the code, and for the table of the lines; and CTRL-C in a loop without end. |
 | `arr` | The ROM alone, with `test/arr.bas` typed | `DIM`, the elements, their errors, `LET`, `INPUT`, and `GET` of an element, `INPUT` of an element outside, `CLR` and an edit with arrays, `HIMEM` read and set, too low and too high, and below the arrays, which its `CLR` frees, the layout of an array in memory, and `LOAD` below and above `HIMEM`, in a line and in a program. |
 | `load` | The ROM, with 128K words of RAM, as on the MEGA65 | `LOAD` with the monitor's `build/hello.bin` pasted: CR LF and LF line ends, tabs, blank lines, skipped lines, a line too long, blanks after a line's 76 characters, a DEL that takes back the key after them, an address given twice, and CTRL-C. Then `SYS 0x8000` runs it. |
 | `load_64k` | The ROM, with 64K words, as on the Nexys4DDR | `LOAD` at the end of that RAM. |
@@ -2085,8 +2123,8 @@ table, and `make romsize` writes it again.
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
 | `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 1046 | 281 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1928 | 39 |
-| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 2135 | 52 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1930 | 39 |
+| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 2147 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1488 | 308 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2074 | 237 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 210 | 44 |
@@ -2099,12 +2137,12 @@ table, and `make romsize` writes it again.
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 2239 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 815 | 22 |
 | `basic_dbg.nasm` | The debugger: `TRACE`, `STEP`, the line shown at a stop, `BREAK`, `VARS`, and `WHERE` | 522 | 17 |
-| `basic_comp.nasm` | The compiler: `COMPILE` | 697 | 4 |
+| `basic_comp.nasm` | The compiler: `COMPILE` | 1155 | 4 |
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 178 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 107 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1338 | 1338 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 20726 | 2545 |
+| In all | | 21198 | 2545 |
 <!-- /romsize basic -->

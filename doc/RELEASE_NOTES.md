@@ -38,11 +38,12 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - BASIC's `COMPILE FNA` turns a function of `DEF FN` into machine code,
   which its calls then run, with the same values and the same errors. It
   takes functions of numbers, on one line or over lines, with
-  assignments, `IF`, and `DO` loops, and anything else is `Can't
-  compile`. `VARS` lists the compiled functions.
+  assignments, `IF`, `DO` and `FOR` loops, `GOTO`, `POKE`, and the
+  elements of arrays, and anything else is `Can't compile`. `VARS` lists the compiled functions.
   `examples_basic/mandelfn.bas` is `mandelbrot.bas` with its inner loop
   compiled, and draws the picture in 1.6 s on the MEGA65 R6, not 8.0
   ([#219](https://github.com/MJoergen/NiceMonMEGA65/issues/219),
+  [#222](https://github.com/MJoergen/NiceMonMEGA65/issues/222),
   [basic/README.md](../basic/README.md#compiled-functions)).
 - BASIC's `LIST` shows the sections of a program, with an empty line
   before each, after `LISTO 7`. A section starts where the line numbers

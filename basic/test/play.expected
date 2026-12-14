@@ -179,13 +179,11 @@ wav: 55930 Hz, 275962 samples, the first sound at sample 20259
   3600 ms peak  5824,  3900 Hz
   3650 ms peak  5824,  3920 Hz
   3700 ms peak  5824,  3940 Hz
-  3750 ms peak  5824,  3960 Hz
-  3800 ms peak  5824,  3940 Hz
-  3850 ms peak  5824,  3960 Hz
+  3750 ms peak  5824,  3960 Hz x3
   3900 ms peak  5824,  3940 Hz
   3950 ms peak  5824,  3960 Hz x2
   4050 ms peak  5824,  3920 Hz
-  4100 ms peak  5824,  3980 Hz
+  4100 ms peak  5824,  3960 Hz
   4150 ms peak  5824,  3880 Hz
   4200 ms peak 13952,  4040 Hz
   4250 ms peak 12768,  4180 Hz
@@ -193,4 +191,4 @@ wav: 55930 Hz, 275962 samples, the first sound at sample 20259
   4350 ms peak 13216,  4180 Hz
   4400 ms peak 13984,  4180 Hz
   4450 ms peak 13952,  4180 Hz
-  4500 ms peak 12736,  3020 Hz
+  4500 ms peak 12736,  3000 Hz

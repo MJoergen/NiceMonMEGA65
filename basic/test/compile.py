@@ -22,15 +22,24 @@ one line and as blocks, and DO loops of a few rounds, with EXITs and an
 variable, also when the call ended with an error, whose line must be the
 same too.
 
+Last come LOOPED functions over lines (stage 3, issue #222), which also
+have FOR loops, each with a variable of its own, with a step of either
+sign, a fraction, or an expression, elements of the arrays P and Q%, read
+and written, PEEK, RND, and KEY, and GOTOs: over statements, back a few
+times, out of every loop, and from an inner FOR to the NEXT of the one
+around it. The arrays and RND's seed are set before each call, and the
+arrays' sums are compared after it too.
+
 Exits with status 1 when a pair differs. Only the Python standard
 library is used.
 """
 
 import random
+import re
 import subprocess
 import sys
 import tempfile
-from typing import List
+from typing import Dict, List
 
 SEED = 219
 PROGRAMS = 5
@@ -38,7 +47,8 @@ PER_PROGRAM = 100
 CALLS = 2
 LINED_PROGRAMS = 10
 LINED = 20
-STEPS = 400_000_000
+LOOPED_PROGRAMS = 8
+STEPS = 1_000_000_000
 MAX_LINE = 240                          # the characters of a DEF, below BASIC's 254
 
 BINARY = ["+", "-", "*", "/"] * 4 + ["^", " DIV ", " MOD ", " AND ", " OR ", " XOR ", "<<", ">>",
@@ -46,6 +56,30 @@ BINARY = ["+", "-", "*", "/"] * 4 + ["^", " DIV ", " MOD ", " AND ", " OR ", " X
 ONE = ["SIN", "COS", "TAN", "ASIN", "ACOS", "ATAN", "LOG", "LOG2", "LOG10", "EXP", "SQR", "ABS",
        "SGN", "INT", "FRAC"]
 TWO = ["MIN", "MAX", "HYPOT", "ATAN2"]
+
+
+ARRAYS: List[str] = []                  # the names of the arrays, for the functions with them
+
+
+def subscript(r: random.Random, size: int) -> str:
+    """A subscript of 0 to SIZE, but now and then one that may be outside."""
+    if r.random() < 0.02:
+        return operand(r)
+    if r.random() < 0.4:
+        return f"{r.randint(0, size)}{r.choice(['', '', '.75'])}"
+    return f"{r.choice(['L1', 'L2', 'I%', 'INT(ABS(X))', 'INT(A)'])} AND {size}"
+
+
+def element(r: random.Random) -> str:
+    """An element of an array, or a function that is a call in the code.
+    RND(0) would not be the same twice."""
+    k = r.random()
+    if k < 0.45:
+        return f"{ARRAYS[0]}({subscript(r, 3)})"
+    if k < 0.8:
+        return f"{ARRAYS[1]}({subscript(r, 3)}, {subscript(r, 1)})"
+    return r.choice(["PEEK(L1)", f"PEEK({r.randint(0, 0x2000)})", "RND(1)", "RND(-1 - ABS(X))",
+                     "KEY(L2)", "(TI > 0)"])
 
 
 def number(r: random.Random) -> str:
@@ -65,6 +99,8 @@ def number(r: random.Random) -> str:
 
 
 def operand(r: random.Random) -> str:
+    if ARRAYS and r.random() < 0.2:
+        return element(r)
     if r.random() < 0.003:
         return "U"
     if r.random() < 0.03:
@@ -111,6 +147,14 @@ class Lines:
         self.number = number_
         self.text: List[str] = []
         self.depth = 0                  # of the loops, each with a counter of its own
+        self.stage3 = bool(ARRAYS)
+        self.fors = 0                   # the FORs, each with a variable of its own
+        self.labels = 0                 # the targets of GOTOs, @N@ until the end
+        self.lines: Dict[int, int] = {}
+        self.tail = 0                   # the label of the NEXT of the FOR that it is in, or 0,
+        self.named = False              # which must name its variable, after a GOTO there
+        self.out = 0                    # the label after every loop, and whether a GOTO has it
+        self.used = False
 
     def put(self, text: str) -> None:
         self.text.append(f"{self.number} {text}")
@@ -121,6 +165,9 @@ class Lines:
 
     def assignment(self) -> str:
         name = self.r.choice(["A", "B", "I%", "X", "Y", "C"])
+        if self.stage3 and self.r.random() < 0.3:
+            name = self.r.choice([f"P({subscript(self.r, 3)})",
+                                  f"Q%({subscript(self.r, 3)}, {subscript(self.r, 1)})"])
         let = "LET " if self.r.random() < 0.1 else ""
         return f"{let}{name} {self.r.choice(['=', '=', '=', '+=', '-='])} {self.x()}"
 
@@ -128,7 +175,7 @@ class Lines:
         """Statements that go on one line."""
         k = self.r.random()
         if k < 0.06:
-            return f"= {self.x()}"
+            return f"IF {self.x()} THEN = {self.x()}" if self.stage3 else f"= {self.x()}"
         if k < 0.12 and in_do:
             return "EXIT"
         if k < 0.3:
@@ -138,30 +185,123 @@ class Lines:
             return f"{self.assignment()}: {self.assignment()}"
         return self.assignment()
 
+    def label(self) -> int:
+        self.labels += 1
+        return self.labels
+
+    def here(self, label: int) -> None:
+        self.lines[label] = self.number
+
+    def jump(self, label: int) -> str:
+        """A GOTO to the label, with a condition."""
+        return self.r.choice([f"IF {self.x()} THEN @{label}@",
+                              f"IF {self.x()} GOTO @{label}@",
+                              f"IF {self.x()} THEN {self.assignment()} ELSE @{label}@",
+                              f"IF {self.x()} THEN {self.assignment()}: GOTO @{label}@"])
+
+    def for_loop(self, in_do: bool) -> None:
+        self.fors += 1
+        v = f"J{self.fors}"
+        first, last, step = self.r.choice([
+            ("1", "3", ""), ("3", "1", " STEP -1"), ("0", "1", " STEP 0.3"), ("5", "2", ""),
+            ("-1", "1", " STEP 0.5 + 0.25"), ("X AND 7", "(X AND 7) + 2", ""), ("2", "0", " STEP L1 - 1.5"),
+            (self.x(), "1E308", " STEP 1E308")])
+        head = f"FOR {v} = {first} TO {last}{step}"
+        if self.r.random() < 0.2:       # on one line
+            self.put(f"{head}: C = C + {v}: {self.assignment()}: NEXT{self.r.choice(['', ' ' + v])}")
+            return
+        self.put(f"{head}: C = C + {v}")
+        self.depth += 1
+        tail = self.label()
+        outer, self.tail = self.tail, tail
+        named = self.named
+        self.named = False
+        self.block(self.r.randint(1, 3), in_do)
+        self.here(tail)
+        self.put(f"NEXT {v}" if self.named or self.r.random() < 0.5 else "NEXT")
+        self.tail, self.named = outer, named
+        self.depth -= 1
+
+    def jumps(self, in_do: bool) -> None:
+        """Statements with a GOTO."""
+        k = self.r.random()
+        label = self.label()
+        if k < 0.25 and self.depth:     # out of every loop
+            self.put(self.jump(self.out))
+            self.used = True
+        elif k < 0.45 and self.tail:    # to the NEXT of the FOR that it is in,
+            inner = f"J{self.fors + 1}"  # out of one more
+            self.fors += 1
+            self.put(f"FOR {inner} = 1 TO 3: {self.assignment()}")
+            self.put(self.jump(self.tail))
+            self.put("NEXT")
+            self.named = True
+        elif k < 0.7 and self.depth < 2:  # back, a few times
+            self.depth += 1
+            count = f"L{self.depth}"
+            self.put(f"{count} = 0")
+            self.here(label)
+            self.put(f"{count} += 1")
+            self.block(self.r.randint(1, 2), in_do)
+            self.put(f"IF {count} < {self.r.randint(1, 4)} THEN @{label}@")
+            self.depth -= 1
+        else:                           # on
+            self.put(self.jump(label))
+            self.block(self.r.randint(0, 2), in_do)
+            self.here(label)
+            self.put(self.simple(in_do))
+
+    def done(self) -> List[str]:
+        """The lines, with the targets' numbers."""
+        return [re.sub(r"@(\d+)@", lambda m: str(self.lines[int(m[1])]), text)
+                for text in self.text]
+
     def block(self, n: int, in_do: bool) -> None:
+        """N statements, or blocks of them, with the line that the GOTOs
+        out of every loop go to after each one that is in no loop."""
         for _ in range(n):
-            k = self.r.random()
-            if k < 0.2:
-                self.put(f"IF {self.x()} THEN")
-                self.block(self.r.randint(0, 2), in_do)
-                if self.r.random() < 0.5:
-                    self.put("ELSE " + self.simple(in_do) if self.r.random() < 0.5 else "ELSE")
-                    self.block(self.r.randint(0, 2), in_do)
-                self.put("ENDIF")
-            elif k < 0.4 and self.depth < 2:
-                self.depth += 1
-                count = f"L{self.depth}"
-                self.put(f"{count} = 0")
-                top = f" {self.r.choice(['WHILE', 'UNTIL'])} {self.x()}" if self.r.random() < 0.3 \
-                    else ""
-                self.put(f"DO{top}: {count} = {count} + 1")
-                self.block(self.r.randint(1, 3), True)
-                more = self.r.randint(1, 5)
-                self.put(self.r.choice([f"LOOP UNTIL {count} >= {more}",
-                                        f"LOOP WHILE {count} < {more}: {self.assignment()}"]))
-                self.depth -= 1
+            if not self.stage3 or self.depth:
+                self.item(in_do)
+                continue
+            out, used = self.out, self.used
+            self.out, self.used = self.label(), False
+            self.item(in_do)
+            if self.used:
+                self.here(self.out)
+                self.put(self.assignment())
+            self.out, self.used = out, used
+
+    def item(self, in_do: bool) -> None:
+        if self.stage3 and self.r.random() < 0.4:
+            if self.r.random() < 0.5 and self.depth < 2:
+                self.for_loop(in_do)
             else:
-                self.put(self.simple(in_do))
+                self.jumps(in_do)
+            return
+        k = self.r.random()
+        if k < 0.2:
+            self.put(f"IF {self.x()} THEN")
+            self.block(self.r.randint(0, 2), in_do)
+            if self.r.random() < 0.5:
+                self.put("ELSE " + self.simple(in_do) if self.r.random() < 0.5 else "ELSE")
+                self.block(self.r.randint(0, 2), in_do)
+            self.put("ENDIF")
+        elif k < 0.4 and self.depth < 2:
+            self.depth += 1
+            count = f"L{self.depth}"
+            self.put(f"{count} = 0")
+            top = f" {self.r.choice(['WHILE', 'UNTIL'])} {self.x()}" if self.r.random() < 0.3 \
+                else ""
+            self.put(f"DO{top}: {count} = {count} + 1")
+            tail, self.tail = self.tail, 0  # a GOTO out of the DO, but in a loop, is refused
+            self.block(self.r.randint(1, 3), True)
+            self.tail = tail
+            more = self.r.randint(1, 5)
+            self.put(self.r.choice([f"LOOP UNTIL {count} >= {more}",
+                                    f"LOOP WHILE {count} < {more}: {self.assignment()}"]))
+            self.depth -= 1
+        else:
+            self.put(self.simple(in_do))
 
 
 def lined(r: random.Random, k: int) -> List[str]:
@@ -171,8 +311,8 @@ def lined(r: random.Random, k: int) -> List[str]:
         f.put(f"DEF FNF{k}(X,Y)" + (f": {f.assignment()}" if r.random() < 0.3 else ""))
         f.block(r.randint(1, 6), False)
         f.put(f"= {f.x()}")
-        if len(f.text) < 100 and all(len(line) <= MAX_LINE for line in f.text):
-            return f.text
+        if len(f.text) < 100 and all(len(line) <= MAX_LINE for line in f.done()):
+            return f.done()
 
 
 def run(emu: str, rom: str, typed: List[str]) -> List[str]:
@@ -204,30 +344,36 @@ def answers(typed: List[str], out: List[str]) -> List[List[str]]:
     return shown
 
 
-def check_lined(emu: str, rom: str, r: random.Random) -> int:
-    """The functions over lines: the pairs that differ."""
+def check_lined(emu: str, rom: str, r: random.Random, programs: int) -> int:
+    """The functions over lines, with loops, arrays, and GOTOs when ARRAYS
+    has names: the pairs that differ."""
+    what = "looped" if ARRAYS else "lines"
+    fill = ("Z=RND(-1):FOR K=0 TO 3:P(K)=K*1.5-1:Q%(K,0)=K-2:Q%(K,1)=3-K:NEXT" if ARRAYS
+            else "Z=0")
+    sums = ("FOR K=0 TO 3:?P(K);\" \";Q%(K,0);\" \";Q%(K,1);\" \";:NEXT:?RND(1)" if ARRAYS
+            else "?Z")
     names = ["R", "A", "B", "I%", "C", "L1", "L2", "X", "Y"]
     show = "?" + ';" ";'.join(f"PEEK(POINTER({n}));PEEK(POINTER({n})+1)" for n in names[:5])
     show2 = "?" + ';" ";'.join(f"PEEK(POINTER({n}));PEEK(POINTER({n})+1)" for n in names[5:])
     bad = values = calls = 0
-    for _ in range(LINED_PROGRAMS):
+    for _ in range(programs):
         functions = [lined(r, k) for k in range(LINED)]
-        typed = [line for f in functions for line in f]
+        typed = [line for f in functions for line in f] + ["DIM P(3), Q%(3,1)"]
         first = len(typed)
         for k in range(LINED):
             lines = []
             for _ in range(CALLS):
-                lines += ["A=2.5:B=-3:I%=12:C=1:L1=0:L2=0:X=8:Y=9:R=0",
-                          f"R=FNF{k}({argument(r)},{argument(r)})", show, show2]
+                lines += ["A=2.5:B=-3:I%=12:C=1:L1=0:L2=0:X=8:Y=9:R=0", fill,
+                          f"R=FNF{k}({argument(r)},{argument(r)})", show, show2, sums]
             typed += lines + [f"COMPILE FNF{k}"] + lines
         shown = answers(typed + ["VARS"], run(emu, rom, typed + ["VARS", "HALT"]))
-        n = 4 * CALLS
+        n = 6 * CALLS
         for k, f in enumerate(functions):
             got = shown[first + k * (2 * n + 1):first + (k + 1) * (2 * n + 1)]
             before, compiled, after = got[:n], got[n], got[n + 1:]
             calls += CALLS
-            values += sum(not a for a in before[1::4])
-            if compiled or before != after or ["no answer"] in before or not all(before[2::4]):
+            values += sum(not a for a in before[2::6])
+            if compiled or before != after or ["no answer"] in before or not all(before[3::6]):
                 print("FAIL compile:", "\n".join(f), before, compiled, after, sep="\n")
                 bad += 1
         listed = sum(text.startswith("COMPILE FNF") for text in shown[-1])
@@ -237,7 +383,7 @@ def check_lined(emu: str, rom: str, r: random.Random) -> int:
     if not calls // 4 < values < calls:
         print(f"FAIL compile: {values} of {calls} calls over lines have a value")
         bad += 1
-    print(f"{'FAIL' if bad else 'PASS'} basic compile_lines: {LINED_PROGRAMS * LINED} functions over "
+    print(f"{'FAIL' if bad else 'PASS'} basic compile_{what}: {programs * LINED} functions over "
           f"lines, {values} values and {calls - values} errors"
           + ("" if bad else ", each the same compiled"))
     return bad
@@ -277,7 +423,9 @@ def main() -> None:
         bad += 1
     print(f"{'FAIL' if bad else 'PASS'} basic compile_random: {total} functions, {values} values and "
           f"{total * CALLS - values} errors" + ("" if bad else ", each the same compiled"))
-    bad += check_lined(emu, rom, r)
+    bad += check_lined(emu, rom, r, LINED_PROGRAMS)
+    ARRAYS.extend(["P", "Q%"])
+    bad += check_lined(emu, rom, r, LOOPED_PROGRAMS)
     sys.exit(1 if bad else 0)
 
 

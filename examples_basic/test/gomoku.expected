@@ -39,7 +39,7 @@ BLACK PLAYS H8
  3  . . . . . . . . . . . . . . .
  2  . . . . . . . . . . . . . . .
  1  . . . . . . . . . . . . . . .
-VALUE 19, 33 NODES, 26.1 S
+VALUE 19, 33 NODES, 26 S
 WHITE PLAYS G7
 
     A B C D E F G H I J K L M N O
@@ -82,7 +82,7 @@ BLACK PLAYS H9
  3  . . . . . . . . . . . . . . .
  2  . . . . . . . . . . . . . . .
  1  . . . . . . . . . . . . . . .
-VALUE 38, 31 NODES, 28.9 S
+VALUE 38, 31 NODES, 28.8 S
 WHITE PLAYS H6
 
     A B C D E F G H I J K L M N O
@@ -121,7 +121,7 @@ BLACK PLAYS H10
  3  . . . . . . . . . . . . . . .
  2  . . . . . . . . . . . . . . .
  1  . . . . . . . . . . . . . . .
-VALUE 60, 26 NODES, 29.4 S
+VALUE 60, 26 NODES, 29.3 S
 WHITE PLAYS H11
 
     A B C D E F G H I J K L M N O

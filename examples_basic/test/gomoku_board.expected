@@ -25,7 +25,7 @@ ffff00b8: d94420c9 d94420c3 d94420c9 d94420c3 d94420c9 d94420c3 d94420c9 d94420c
 ffff00c0: d94420c6 000fff20 000fff20 000fff20 000fff20 000fff56 000fff41 000fff4c
 ffff00c8: 000fff55 000fff45 000fff20 000fff31 000fff39 000fff2c 000fff20 000fff33
 ffff00d0: 000fff33 000fff20 000fff4e 000fff4f 000fff44 000fff45 000fff53 000fff2c
-ffff00d8: 000fff20 000fff32 000fff36 000fff20 000fff53 000fff20 000fff20 000fff20
+ffff00d8: 000fff20 000fff32 000fff35 000fff2e 000fff39 000fff20 000fff53 000fff20
 ffff00e0: 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20
 ffff00e8: 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20
 ffff00f0: 000fff31 000fff33 000fff20 d94420c0 d94420c9 d94420c3 d94420c9 d94420c3
@@ -55,7 +55,7 @@ ffff01a8: d94420c9 d94420c3 d94420c9 d94420c3 d94420c9 d94420c3 d94420c9 d94420c
 ffff01b0: d94420c6 000fff20 000fff20 000fff20 000fff20 000fff56 000fff41 000fff4c
 ffff01b8: 000fff55 000fff45 000fff20 000fff33 000fff38 000fff2c 000fff20 000fff33
 ffff01c0: 000fff31 000fff20 000fff4e 000fff4f 000fff44 000fff45 000fff53 000fff2c
-ffff01c8: 000fff20 000fff32 000fff38 000fff2e 000fff37 000fff20 000fff53 000fff20
+ffff01c8: 000fff20 000fff32 000fff38 000fff2e 000fff36 000fff20 000fff53 000fff20
 ffff01d0: 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20
 ffff01d8: 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20
 ffff01e0: 000fff31 000fff30 000fff20 d94420c0 d94420c9 d94420c3 d94420c9 d94420c3
@@ -85,7 +85,7 @@ ffff0298: d94420c9 d94420c3 d94420c9 d94420c3 d94420c9 d94420c3 d94420c9 d94420c
 ffff02a0: d94420c6 000fff20 000fff20 000fff20 000fff20 000fff56 000fff41 000fff4c
 ffff02a8: 000fff55 000fff45 000fff20 000fff36 000fff30 000fff2c 000fff20 000fff32
 ffff02b0: 000fff36 000fff20 000fff4e 000fff4f 000fff44 000fff45 000fff53 000fff2c
-ffff02b8: 000fff20 000fff32 000fff39 000fff2e 000fff32 000fff20 000fff53 000fff20
+ffff02b8: 000fff20 000fff32 000fff39 000fff2e 000fff31 000fff20 000fff53 000fff20
 ffff02c0: 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20
 ffff02c8: 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20
 ffff02d0: 000fff20 000fff37 000fff20 d94420c0 d94420c9 d94420c3 d94420c9 d94420c3
@@ -257,13 +257,13 @@ fffe19b8: 0000fff0 0000ffe0 0000ffc0 0000ff00 0000fe00 0000f000 00000000 0000000
 Screen:
 |                                     BLACK STARTS
 |15                                   BLACK PLAYS H8
-|14                                   VALUE 19, 33 NODES, 26 S
+|14                                   VALUE 19, 33 NODES, 25.9 S
 |13                                   WHITE PLAYS G7
 |12                                   BLACK PLAYS H9
-|11                                   VALUE 38, 31 NODES, 28.7 S
+|11                                   VALUE 38, 31 NODES, 28.6 S
 |10                                   WHITE PLAYS H6
 | 9                                   BLACK PLAYS H10
-| 8                                   VALUE 60, 26 NODES, 29.2 S
+| 8                                   VALUE 60, 26 NODES, 29.1 S
 | 7                                   WHITE PLAYS H11
 | 6                                   BLACK PLAYS G9
 | 5                                   VALUE 848, 24 NODES, 29 S

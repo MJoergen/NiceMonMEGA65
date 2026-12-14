@@ -921,6 +921,7 @@ ACTS
                 .DAT    st_tcp+65536*st_graphic, st_dot+65536*st_palette
                 .DAT    st_cd+65536*st_compile
 I_DELETE        .EQU    4               ; the index of DELETE,
+I_POKE          .EQU    18              ; of POKE,
 I_CLR           .EQU    20              ; of CLR, also after GRAPHIC,
 I_PRINT         .EQU    25              ; the index of PRINT, the first statement without ops,
 I_LET           .EQU    26              ; of LET,
