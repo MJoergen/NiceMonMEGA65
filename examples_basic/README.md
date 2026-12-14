@@ -64,7 +64,7 @@ and joins nothing:
 
     python3 nice_cpu/assembler/niceasm.py -o sieve.bin examples_basic/sieve.nasm
 
-`mandelc.bin` takes three steps, which [BASIC with C](#basic-with-c)
+`nicebuild.py` builds `mandelc.bin`, as [BASIC with C](#basic-with-c)
 below shows. `make examples` at the top builds both too, with the examples of
 `examples_c/` and `examples_nasm/`, and gathers them with the `.bas`
 files and the others' `.bin` files in `build/examples/`, the folder
@@ -839,7 +839,7 @@ The picture takes 8.0 seconds on the MEGA65 R6, and 298 seconds in
 | | Time |
 |---|---:|
 | MEGA65 R6, V3.3.1 | 8027 ms |
-| `niceemu`, a microsecond an instruction | 298252 ms |
+| `niceemu`, a microsecond an instruction | 298396 ms |
 
 Nearly all of it is the inner loop, lines 290 to 330, which
 `mandelc.bas` below does in C.
@@ -864,9 +864,9 @@ The picture takes 1.6 seconds on the MEGA65 R6, 5 times as fast as
 
 | Inner loop | MEGA65 R6 | `niceemu`, a microsecond an instruction |
 |---|---:|---:|
-| BASIC, `mandelbrot.bas` | 8008 ms | 298252 ms |
-| Compiled, `mandelfn.bas` | 1601 ms | 38563 ms |
-| C, `mandelc.bas`, below | 1275 ms | 35856 ms |
+| BASIC, `mandelbrot.bas` | 8008 ms | 298396 ms |
+| Compiled, `mandelfn.bas` | 1601 ms | 38588 ms |
+| C, `mandelc.bas`, below | 1275 ms | 35924 ms |
 
 `make -C examples_basic test` runs it as `mandelbrot.bas`, with
 `test/mandelfn.expected`, whose sum of the pixels is the same.
@@ -885,8 +885,8 @@ and 30 to 40 ms more on the board than `DOT`:
 
 | Inner loop | MEGA65 R6, V3.3.1 | `niceemu`, a microsecond an instruction |
 |---|---:|---:|
-| BASIC, `mandelbrot.bas` | 8027 ms | 298252 ms |
-| C, `mandelc.bas` | 1275 ms | 35856 ms |
+| BASIC, `mandelbrot.bas` | 8027 ms | 298396 ms |
+| C, `mandelc.bas` | 1275 ms | 35924 ms |
 | NICE assembly by hand, V3.3 | 999 ms | 28267 ms |
 
 In `niceemu`, the iterations of all the pixels take about 280 seconds
@@ -923,36 +923,60 @@ point c scaled by 2^28, and the function scales it back to doubles.
 Lines 30 and 290 are the `HIMEM`, the `LOAD`, and the `USR` of
 `sieve.bas` ([How it works](#how-it-works), above).
 
-The Makefile builds `mandelc.bin` in three steps:
+nice_cpu's `nicebuild.py` builds `mandelc.bin` in one step:
 
-    clang --target=wasm32 -O2 -ffreestanding -nostdlib \
-      -Wl,--no-entry -Wl,--export=mandel -o mandelc.wasm examples_basic/mandelc.c
-    python3 nice_cpu/translator/nicewasm.py --inline-fpu --memory-bytes 0 \
-      -o mandelc_wasm.nasm mandelc.wasm
-    cat examples_basic/mandelc_entry.nasm mandelc_wasm.nasm > mandelc.nasm
-    python3 nice_cpu/assembler/niceasm.py -o mandelc.bin mandelc.nasm
+    python3 nice_cpu/translator/nicebuild.py --entries 0xB000 --export mandel \
+      --limit 0xDC00 --inline-fpu -o mandelc.bin examples_basic/mandelc.c
 
-clang compiles the C to WebAssembly, and nice_cpu's translator,
-`nicewasm`, translates that to NICE assembly
-([translator/README.md](https://github.com/MJoergen/nice_cpu/blob/main/translator/README.md)).
-`--inline-fpu` makes each operation on doubles a few accesses of the
-FPU, with no call of the float library, so the routine joins nothing of
-nice_cpu's runtime. `--memory-bytes 0` reserves no memory of the
-module, which the function does not use. The translated function,
-`_mandel`, is a C function of nice_cpu's
-[runtime/ABI.md](https://github.com/MJoergen/nice_cpu/blob/main/runtime/ABI.md):
-it takes R1 to R3, returns R1, and keeps R7 to R13, as `USR` asks.
+It calls clang, which compiles the C to WebAssembly, translates that to
+NICE assembly, and assembles it
+([translator/README.md](https://github.com/MJoergen/nice_cpu/blob/main/translator/README.md#routines-for-a-host)).
 
-The translated code is a program's module, as `nicewasm`'s
-`--library` takes no floats, but it gets none of a program's start-up
-code: BASIC is the program, and nothing of the module needs to start.
-`mandelc_entry.nasm` comes first instead. Its `.ORG 0xB000` and
-`JMP _mandel` are the address that `USR` calls, and it names the FPU's
-registers and the trap vector, which the translated code refers to.
+- `--entries 0xB000` builds functions that another program calls, here
+  BASIC, instead of a program of its own. The file starts at `0xB000`
+  with a jump to each function that `--export` names, so `USR(0xB000,
+  ...)` calls `mandel`.
+- `--limit 0xDC00` fails the build if the routine does not fit in the
+  Nexys4DDR's memory, whose last free word is `0xDBFF`.
+- `--inline-fpu` makes each operation on doubles a few accesses of the
+  FPU, with no call of a library, which is faster.
+
+The file has 1530 words, most of them nice_cpu's runtime library, which
+every routine in C gets. The next section shows what it is good for.
 
 `make -C examples_basic test` runs the program in `niceemu` with a card
 that holds both files, presses a key when the picture is done, and
 compares what it prints, the time, with `test/mandelc.expected`.
+
+### Your own routine in C
+
+The same command makes a routine of your own:
+
+1. Write the functions in C, each with up to four `int` arguments and
+   an `int` result. These are the numbers that `USR(A, X1, X2, X3, X4)`
+   passes and returns.
+2. Build them, with an `--export` for each function that BASIC calls:
+
+       python3 nice_cpu/translator/nicebuild.py --entries 0xB000 \
+         --export first --export second --limit 0xDC00 -o my.bin my.c
+
+3. Copy `my.bin` beside the program, and in the program set `HIMEM =
+   0xB000` first, then `LOAD "MY.BIN"`. `USR(0xB000, ...)` calls the
+   first function, `USR(0xB001, ...)` the second, and so on.
+
+The C may use what a program in C uses, with these differences:
+
+- **Variables keep their values** from one `USR` to the next, until the
+  file is loaded again. The first `USR` after the `LOAD` sets them up,
+  so there is nothing to call before it.
+- **The C library** is there, such as `memcpy`, `qsort`, and `sin`.
+  `malloc` fails, unless `--memory-bytes BYTES` gives it memory.
+- **The output** of `printf` goes to the console, the serial port or the
+  network, and not to the screen. Return a number, and let BASIC print
+  it.
+- **An error**, such as a division by 0, halts the processor, after a
+  line on the console that says what it was. So does `exit`. The reset
+  button starts the board again.
 
 ## Tennis in BASIC
 

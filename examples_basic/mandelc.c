@@ -9,10 +9,10 @@
  * after which |z|^2 > 4, or 0 when z stays within for MAXIT of them, as
  * lines 240 to 290 of mandelbrot.bas do in BASIC.
  *
- * clang compiles it to wasm, nicewasm translates that with --inline-fpu,
- * so that each operation on doubles is a few accesses of the FPU, and
- * niceasm assembles it behind mandelc_entry.nasm, whose JMP at 0xB000 is
- * the address that USR calls (Makefile).
+ * nice_cpu's nicebuild.py builds it with --entries 0xB000 --export mandel,
+ * so that 0xB000, the address that USR calls, is a jump to mandel, and
+ * with --inline-fpu, so that each operation on doubles is a few accesses
+ * of the FPU (Makefile).
  */
 int mandel(int crfix, int cifix, int maxit)
 {

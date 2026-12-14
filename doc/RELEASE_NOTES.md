@@ -84,6 +84,12 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   default
   ([#221](https://github.com/MJoergen/NiceMonMEGA65/issues/221),
   [basic/README.md](../basic/README.md#how-listings-look)).
+- A routine in C for a BASIC program's `USR` takes one command,
+  nice_cpu's `nicebuild.py --entries`, and may use variables that keep
+  their values and the C library. `mandelc.bin` of
+  `examples_basic/mandelc.bas` is built so
+  ([#203](https://github.com/MJoergen/NiceMonMEGA65/issues/203),
+  [examples_basic/README.md](../examples_basic/README.md#your-own-routine-in-c)).
 - The examples in BASIC have their sections marked with `##`, and new
   line numbers. The lines with the settings of `weather.bas`,
   `chess.bas`, `connect4.bas`, and `gomoku.bas` keep theirs.

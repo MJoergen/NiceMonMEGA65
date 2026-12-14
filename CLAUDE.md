@@ -282,7 +282,7 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `mandelbrot.bas`, the Mandelbrot set in the chunky mode,
   `mandelfn.bas`, the same with its inner loop a function of `COMPILE`,
   and `mandelc.bas`, with it in C, `mandelc.c`, which
-  clang and nicewasm build behind `mandelc_entry.nasm` into a routine
+  nice_cpu's `nicebuild.py --entries` builds into a routine
   that it calls with `USR`, and `tennis.bas`, a tennis game against
   the computer with sprites, from nice_tennis, all tested in niceemu.
   `demo/`: nice_cpu's demo (`nice_cpu/demo`,

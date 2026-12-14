@@ -75,10 +75,10 @@
 #
 # mandelc.bas draws the same picture with its inner loop in C, a routine
 # that it loads above its HIMEM, as sieve.bas does, and calls with USR.
-# clang compiles mandelc.c to wasm, nicewasm translates that to NICE
-# assembly with --inline-fpu, which writes the FPU's accesses inline, and
-# niceasm assembles it behind mandelc_entry.nasm, whose jump at 0xB000 is
-# the address that USR calls, into MANDELC.BIN. The test runs it from a
+# nice_cpu's nicebuild.py builds MANDELC.BIN from mandelc.c: --entries
+# puts a jump to each exported function from 0xB000 on, the address that
+# USR calls, --limit fails a routine too large for the Nexys4DDR's RAM,
+# and --inline-fpu writes the FPU's accesses inline. The test runs it from a
 # card, as sieve.bas, and compares what it prints, its time, with
 # test/mandelc.expected.
 #
@@ -113,6 +113,7 @@ PICTURE  = S = 0: FOR Y = 0 TO 127: FOR X = 0 TO 159: S = (S * 31 + RDOT(X, Y)) 
 # The tools are prerequisites, so a bump of the submodule rebuilds the files.
 NICEASM  = $(wildcard $(NICE_CPU)/assembler/*.py)
 NICEWASM = $(wildcard $(NICE_CPU)/translator/*.py)
+RUNTIME  = $(wildcard $(NICE_CPU)/runtime/*.nasm $(NICE_CPU)/runtime/libc/*/*.[ch])
 
 all: $(SIEVE) $(MANDELC)
 
@@ -121,14 +122,12 @@ $(SIEVE): sieve.nasm $(NICEASM) | $(BUILD)
 	$(PYTHON) $(NICE_CPU)/assembler/niceasm.py -o $@ sieve.nasm
 
 # mandelc.bin, the routine in C that mandelc.bas loads and calls. The
-# function uses no memory of the module, so it reserves none.
-$(MANDELC): mandelc.c mandelc_entry.nasm $(NICEWASM) $(NICEASM) | $(BUILD)
-	$(CLANG) --target=wasm32 -O2 -ffreestanding -nostdlib -Wall -Wextra \
-	  -Wl,--no-entry -Wl,--export=mandel -o $(BUILD)/mandelc.wasm mandelc.c
-	$(PYTHON) $(NICE_CPU)/translator/nicewasm.py --inline-fpu --memory-bytes 0 \
-	  -o $(BUILD)/mandelc_wasm.nasm $(BUILD)/mandelc.wasm
-	cat mandelc_entry.nasm $(BUILD)/mandelc_wasm.nasm > $(BUILD)/mandelc.nasm
-	$(PYTHON) $(NICE_CPU)/assembler/niceasm.py -o $@ $(BUILD)/mandelc.nasm
+# first step only checks mandelc.c, with the warnings, which nicebuild
+# does not ask for.
+$(MANDELC): mandelc.c $(NICEWASM) $(NICEASM) $(RUNTIME) | $(BUILD)
+	$(CLANG) --target=wasm32 -ffreestanding -fsyntax-only -Wall -Wextra mandelc.c
+	CLANG=$(CLANG) $(PYTHON) $(NICE_CPU)/translator/nicebuild.py --entries 0xB000 --export mandel \
+	  --limit 0xDC00 --inline-fpu -o $@ mandelc.c
 
 test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST)
 	printf 'RUN "EXAMPLES/SIEVE"\rHALT\r' > test/build/sieve.in
