@@ -62,7 +62,8 @@ of [DEVICES.md §7](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.m
 
 | Routine | Arguments | What it does |
 |---|---|---|
-| `eth_on` | | Enables the port, with its queue emptied |
+| `eth_on` | | Enables the port, with its queue emptied, and then does `eth_mode` |
+| `eth_mode` | | Keeps the broadcasts out of the queue of the enabled port, or lets them in, by the state of the network (below) |
 | `eth_recv` | R1 a buffer of 380 words | Copies the frame at the head of the queue to the buffer, and releases it. R1 is its length in bytes, 0 when the queue is empty |
 | `eth_send` | R1 a frame, R2 its length in bytes | Waits while the port is busy, then copies the frame to the send buffer and sends it |
 | `arp_resolve` | R1 an IP address | R1 is 0, and R2 and R3 its MAC address as `NET_MAC_HI` and `NET_MAC_LO` have it; or R1 is -1 when no reply came |
@@ -75,8 +76,8 @@ of [DEVICES.md §7](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.m
   The port must be enabled. The station answers the requests for its
   own address itself.
 - **The poll** (issue #111), `net_step`, which `net_poll` is too, takes
-  the frames that wait, up to the queue's 4, where they go, and releases
-  each. It copies the first 16 words of a frame, its headers, to
+  the frames that wait, up to `NET_TAKE`, 16, where they go, and releases
+  each. A poll that takes 16 ARP replies is about 1900 steps. It copies the first 16 words of a frame, its headers, to
   `0xFFFFF390`, and decides from them. An ARP reply, to anyone, is
   learned from there, in place, so ARP never touches the buffer of a
   frame received, `V_RXF` at `0xFFFFF180`. A datagram for the endpoint
@@ -100,6 +101,15 @@ of [DEVICES.md §7](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.m
   the queue of an open endpoint, and `net_off` disables it only when the
   endpoint is closed. The cold start and `mon_exit` close it all with
   `net_close`.
+- **Broadcasts.** `eth_mode` sets bit 3 of `ETH_CSR`, "no broadcasts",
+  unless the endpoint is open (`V_UPORT`), DHCP runs in the background
+  (`V_BSTATE`), or `net_dhcp` waits (`V_NWAIT` is 68). The endpoint takes
+  datagrams to 255.255.255.255, and DHCP asks its server to answer to
+  everyone. `net_on` and `net_off` do `eth_mode`, so a routine sets those
+  variables before it calls them. With broadcasts out, the ROM misses the
+  NAK of a lease's renewal, and then forgets the lease at its end, and an
+  ARP reply to everyone, which it finds out within a minute, as an entry
+  of the ARP cache lasts no longer.
 - **The clocks.** The fine clock, `net_clock`, is the microsecond
   counter plus `0xFFC2F700`, so that it wraps 4 seconds after reset, and
   every run crosses a wrap. A deadline on it is due when the signed
@@ -468,8 +478,8 @@ assembled apart (#152): the monitor's from 0, and BASIC's from
 <!-- romsize layout -->
 | Part | Address | Words |
 |---|---|---:|
-| The monitor | `0x0000`–`0x20E3` | 8420 |
-| Free | `0x20E4`–`0x27FF` | 1820 |
+| The monitor | `0x0000`–`0x20F8` | 8441 |
+| Free | `0x20F9`–`0x27FF` | 1799 |
 | BASIC | `0x2800`–`0x7D73` | 21876 |
 | Free | `0x7D74`–`0x7FFF` | 652 |
 <!-- /romsize layout -->
@@ -487,7 +497,7 @@ ROM is built:
 | `monitor.nasm` | The dispatch table, the HAL, and the cold start | 898 | 0 |
 | `monitor_sd.nasm` | The sector routines | 61 | 0 |
 | `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2484 | 0 |
-| `monitor_eth.nasm` | The network, and its entries | 1842 | 10 |
+| `monitor_eth.nasm` | The network, and its entries | 1863 | 10 |
 | `monitor_tcp.nasm` | TCP | 1888 | 0 |
 | `monitor_clock.nasm` | The clock: `clock_set`, the dates of files, and the real-time clock | 262 | 0 |
 | `monitor_basic.nasm` | The loader of BASIC's image from a card | 596 | 51 |
@@ -496,7 +506,7 @@ ROM is built:
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `build/folder.nasm` | The folder's name | 3 | 3 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 8420 | 69 |
+| In all | | 8441 | 69 |
 <!-- /romsize monitor -->
 
 
@@ -707,6 +717,7 @@ compared with `test/NAME.expected`:
 | `sd_write` | `test/sd.nasm`, with a card of 4 sectors in slot 0 and none in slot 1 | `sd_init`, `sd_read`, and `sd_write`: the empty slot, a sector read and written, and the sector past the end. The card must then equal the image of `test/sd_image.py --written`. |
 | `arp` | `test/arp.nasm`, with the frames of `test/arp.eth` | `arp_resolve`: a reply after other frames, the cache, no reply, an entry aged out, and the cache filled and gone round. The frames sent are compared too. |
 | `udp` | `test/udp.nasm`, with the frames of `test/udp.eth` | The UDP entries: each error, a datagram sent after ARP, a broadcast, datagrams received among other frames, one cut short, and one sent through the gateway. The frames sent are compared too. |
+| `nobc` | `test/nobc.nasm`, with the frames of `test/nobc.eth` | Bit 3 of `ETH_CSR`, "no broadcasts", with a TCP handle open, with the UDP endpoint open too, and after each is closed, a broadcast kept out and not counted, and 20 frames that wait, taken in order by two polls. |
 | `net` | `test/net.nasm`, with the frames of `test/net.eth` | The poll and the IP settings of issue #111: `net_config` at a word-window address and a plain one, `net_set`, `net_poll`, a datagram held, at which the poll stops, the next one read by the next `udp_recv`, and one dropped by another entry's poll while one is held, an ARP reply learned in place, so that no request goes, and one that waits behind a datagram held, so that a request goes, a TCP segment released, and a deadline armed, not due, and due. The frames sent are compared too. |
 | `fpu` | `test/fpu.nasm` | The FPU and the sound at a program's end (issues #141 and #176): each run leaves 10 values and the four flags on the FPU, and 5 samples in the sample player's FIFO, stopped, and the next one, after a return, `mon_exit`, or a jump to 0, the cold start, finds the FPU empty with no flag, and the player empty with its rate 0. |
 | `fs` | `test/fs.nasm`, with FAT images in both slots | The file entries, through `mon.nasm`'s stubs: handles, reads across the fragments of a file and at its end, the folder's entries, mounts, each error a program can cause, and `fs_readname`'s long name and 8.3 name in lower case, and a file opened by its long name. |

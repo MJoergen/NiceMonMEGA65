@@ -4001,9 +4001,12 @@ def test_eth_dhcp(port: str, baud: int, rom: str) -> None:
         want = struct.unpack(">I", socket.inet_aton(addr))[0]
         # Back at READY., the monitor keeps the port enabled to renew
         # the lease (issue #126); a server's lease that never ends, which
-        # it does not keep, would leave it disabled
+        # it does not keep, would leave it disabled. It keeps broadcasts
+        # out of the queue, bit 3 (issue #213); bit 1, a frame that waits,
+        # does not count
         check("eth: the station has the address of DHCP, and the port is "
-              "enabled for the lease at READY.", words == [want, 1],
+              "enabled for the lease at READY., with no broadcasts",
+              words is not None and [words[0], words[1] & ~2] == [want, 9],
               "no pause" if words is None else
               f"{words[0]:08X} {words[1]:08X}")
         ping = subprocess.run(["ping", "-c", "3", "-W", "2", addr],

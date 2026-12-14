@@ -28,7 +28,7 @@ import time
 from typing import Callable, Dict, List, Mapping, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lib.tcppeer import (ACK, BOARD_IP, FIN, PEER_IP, PEER_MAC, PSH, RST, SYN, Conn,  # noqa: E402
+from lib.tcppeer import (ACK, BOARD_IP, BOARD_MAC, FIN, PEER_IP, PEER_MAC, PSH, RST, SYN, Conn,  # noqa: E402
                          Peer, Script, Segment, arp_reply, csum, ip_frame, is_arp_for_peer,
                          mss_option, tcp_payload)
 
@@ -475,7 +475,7 @@ class Listening:
         case = data[0]
         p = self.peer
         if case == 1:
-            p.send_ip(b"\xff" * 6, BOARD_IP, 6,
+            p.send_ip(BOARD_MAC, BOARD_IP, 6,
                       tcp_payload(BOARD_IP, 41000, 3001, 123, 5555, ACK, 8192))
             self.conns["T0"] = p.connect(3099, OneSyn())
             self.conns["T"] = p.connect(3001, DataInAck())
@@ -863,11 +863,11 @@ def answers(case: int, frames: List[bytes]) -> List[str]:
     lines: List[str] = []
     probes = 0
     if case == 6:                       # a SYN to the port that listens, as it is enabled
-        lines.append("0:" + ip_frame(b"\xff" * 6, BOARD_IP, 6, tcp_payload(
+        lines.append("0:" + ip_frame(BOARD_MAC, BOARD_IP, 6, tcp_payload(
             BOARD_IP, 5555, 2106, PEER_ISS, 0, SYN, 8192, options=mss_option(1460))).hex())
     if case == 7:                       # ACKs to the port that listens, all but the last too short
         for n in SHORT + (40,):
-            frame = ip_frame(b"\xff" * 6, BOARD_IP, 6, tcp_payload(
+            frame = ip_frame(BOARD_MAC, BOARD_IP, 6, tcp_payload(
                 BOARD_IP, 5000 + n, 2107, PEER_ISS, 7000 + n, ACK, 8192))
             lines.append("0:" + with_ip_length(frame, n).hex())
     for i, f in enumerate(frames, 1):

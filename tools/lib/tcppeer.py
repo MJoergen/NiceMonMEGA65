@@ -28,6 +28,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 PEER_IP = bytes([10, 0, 0, 2])
 PEER_MAC = bytes.fromhex("0A0000000002")
 BOARD_IP = bytes([10, 0, 0, 9])         # the board's, which the tests set
+BOARD_MAC = bytes.fromhex("024E49434500")  # niceemu's
 RTO = 0.3                               # the peer's own timeout, in seconds
 
 FIN, SYN, RST, PSH, ACK = 1, 2, 4, 8, 16
@@ -313,7 +314,7 @@ class Conn:
         c = cls.__new__(cls)
         c.peer, c.script, c.syns, c.rsts = peer, script, [], 0
         c.bport, c.pport = bport, pport
-        c.board_mac, c.board_ip = b"\xff" * 6, BOARD_IP
+        c.board_mac, c.board_ip = BOARD_MAC, BOARD_IP
         c.log = []
         c.irs = c.rcv_nxt = 0
         c.iss = 3_000_000 + 100_000 * len(peer.conns)

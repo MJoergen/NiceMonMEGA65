@@ -40,7 +40,10 @@
 -- five pings of 1514 bytes, the longest frame. A sixth such ping finds no
 -- room in the queue's 256 chunks and is dropped, and
 -- ETH_DROPPED counts it. The program reads the eight frames through the
--- window, word by word, and releases them. Then it sends a frame of 20
+-- window, word by word, and releases them. With bit 3 of ETH_CSR, "no
+-- broadcasts", an ARP request for another address stays out of the queue
+-- and is not counted, while the station still answers one for its own.
+-- Then the program sends a frame of 20
 -- bytes, which goes out padded to 60, and one of 1514 bytes, busy while
 -- it is sent. The connection and its rounds run with the port enabled,
 -- and put nothing into the queue. With the IP address 0, the two frames
@@ -988,6 +991,21 @@ begin
 
       wb_expect(C_ETH_RX_LEN, 0, "ETH_RX_LEN of the empty queue");
       wb_expect(C_ETH_CSR, 1, "ETH_CSR of the empty queue");
+
+      -- With "no broadcasts", an ARP request for another address does not
+      -- reach the queue and is not counted, the station answers one for
+      -- its own, and a frame to the station reaches the queue.
+      wb_write(C_ETH_CSR, 9);
+      send_frame(arp_request(C_BC, X"01", C_NOT, 56));
+      send_answered(arp_request(C_BC, X"01", C_TPA, 57), arp_reply(57));
+      q_v(0) := ping(C_US, C_NOT, 56, X"001C", 58);
+      send_frame(q_v(0));
+      settle;
+      wb_expect(C_ETH_CSR, 11, "ETH_CSR with no broadcasts and a frame");
+      take_queued(q_v(0), 9);
+      wb_expect(C_ETH_RX_LEN, 0, "ETH_RX_LEN with no broadcasts");
+      wb_expect(C_ETH_DROPPED, 1, "ETH_DROPPED with no broadcasts");
+      wb_write(C_ETH_CSR, 1);
 
       -- The program sends a short frame and the longest, once the replies
       -- are out, so that they go out in the order expected.

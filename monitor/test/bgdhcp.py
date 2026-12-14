@@ -155,8 +155,9 @@ def main() -> None:
         shown = READY + "\rIP address 192.168.1.50 from DHCP\r\n"
         check("ok: the address shown on the empty line after READY.",
               shown in text, repr(text[-120:]))
-        check("ok: the address set, and the port enabled for the lease",
-              words == [0xC0A80132, 1], str([f"{w:08X}" for w in words]))
+        check("ok: the address set, and the port enabled for the lease, "
+              "with no broadcasts",
+              words == [0xC0A80132, 9], str([f"{w:08X}" for w in words]))
         types = [dhcp_type(f) for f in frames]
         check("ok: DISCOVER, REQUEST, and the lease's REQUEST at T1",
               types == [1, 3, 3], str(types))
@@ -171,7 +172,7 @@ def main() -> None:
         text, words, frames = run(emu, monitor, 9_000_000, b"AUTO\r", ok_in,
                                   tmp, "auto")
         check("auto: the address set while the line has AUTO's number",
-              words == [0xC0A80132, 1], str([f"{w:08X}" for w in words]))
+              words == [0xC0A80132, 9], str([f"{w:08X}" for w in words]))
         check("auto: no line of the address over the number",
               "from DHCP" not in text
               and text.split("Stopped at")[0].endswith("AUTO\r\n10 "),

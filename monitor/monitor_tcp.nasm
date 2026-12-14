@@ -1743,6 +1743,8 @@ q_byte
                 RET
 
 ; The states of tcp_state, by the states of a block, and the share of the
-; window budget, 4096 bytes, of each connection, by their number
+; window budget, 4096 bytes, of each connection, by their number. In long
+; segments the budget takes 135 of the queue's 256 chunks, and leaves room
+; for 60 short frames, the ACKs and the lines of the other peers
 T_TCPST         .DAT    0, 1, 2, 3, 4, 4, 4, 4, 1, 5
 T_SHARE         .DAT    4096, 4096, 2048, 1365, 1024

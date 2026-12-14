@@ -40,7 +40,7 @@ RED PLAYS 1
  R . . . . . .
  R . Y . . . .
  1 2 3 4 5 6 7
-VALUE -5, 117 NODES, 8.5 S
+VALUE -5, 117 NODES, 8.6 S
 YELLOW PLAYS 1
 
  . . . . . . .
@@ -131,7 +131,7 @@ RED PLAYS 4
  . . . . . . .
  . . . R . . .
  1 2 3 4 5 6 7
-VALUE -9, 97 NODES, 6.3 S
+VALUE -9, 97 NODES, 6.4 S
 YELLOW PLAYS 4
 
  . . . . . . .

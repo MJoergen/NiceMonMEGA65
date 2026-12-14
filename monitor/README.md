@@ -490,7 +490,7 @@ it:
   MTU may fragment it: the "don't fragment" bit is clear, and each
   packet has an identification of its own, one more than the one before.
 - **Receiving** does not wait. The ROM polls the queue in every UDP
-  entry, and in its own waits: it takes the frames that wait, up to 4,
+  entry, and in its own waits: it takes the frames that wait, up to 16,
   and holds one datagram to the endpoint's port of the station's
   address or 255.255.255.255. The poll stops at that datagram, so the
   frames after it wait in the queue. `udp_recv` returns the datagram
@@ -502,9 +502,13 @@ it:
   dropped: a program reads the one held before it calls another UDP
   entry or `net_poll`, or may lose the next. A call with no room, 0 bytes,
   copies nothing and leaves the datagram held, so no datagram is lost to
-  it. The queue holds 4 frames
+  it. The queue holds 5 frames of 1514 bytes, or 128 of 60
   ([nice_cpu's DEVICES.md §7](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#7-ethernet-frames)), so a program that receives a burst reads it
   soon.
+- **Frames to everyone** reach the board's queue only while the endpoint
+  is open or DHCP runs. Most are other hosts' ARP requests for other
+  hosts. So a server on TCP closes the endpoint when it does not need
+  it, and its queue has room for its peers.
 
 An error of the UDP entries is negative
 ([doc/PROGRAMMING.md](../doc/PROGRAMMING.md#the-monitors-error-codes)).
@@ -596,8 +600,9 @@ renewal that are due. The other entries of the network poll too. So:
 
 - A program that has a connection open, a handle listening, or the UDP
   endpoint open calls `net_poll` every 100 ms or so. Between polls the
-  board answers nothing, and the 4 frames of the queue fill with the
-  peer's copies.
+  board answers nothing, and the peers' frames wait in the queue. When
+  it is full, the next ones are lost, and a peer sends them again after
+  200 ms or more.
 - It waits for a key in a loop of `nice_pollc` and `net_poll`, never
   with `getchar` or `nice_getc`, which wait and do not poll.
 - The file entries do not poll, so a program reads or writes a large
@@ -672,7 +677,8 @@ read three of its words, to know whom it talks to:
   `MON_E_TTIMEOUT`. `tcp_recv` takes from the ring received. Each
   connection announces a window of at most the free room of its ring,
   and 4096 bytes divided by the number of connections, so that together
-  they announce about 4096 bytes, as the queue holds only 4 frames.
+  they announce about 4096 bytes. These fill about half of the queue,
+  so that it has room for the short frames of the other peers too.
 - **Closing.** `tcp_close` with 0 ends both directions: the bytes that
   wait to be read are dropped, and so are those that come later, and
   `tcp_recv` gives `MON_E_TCLOSED`. The FIN goes after the bytes that wait

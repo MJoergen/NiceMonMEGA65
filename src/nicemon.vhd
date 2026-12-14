@@ -308,7 +308,7 @@
 --                          (nice_cpu/hdl/src/eth_regs.vhd, in
 --                          src/devices.vhd): ETH_CSR, ETH_RX_LEN,
 --                          ETH_TX_LEN, ETH_CHUNK, ETH_DROPPED, and the
---                          window ETH_BUF0-7 on the queue of 4 frames
+--                          window ETH_BUF0-7 on the queue of frames
 --                          received and the send buffer. The station puts
 --                          the frames it does not serve into the queue,
 --                          and sends the frame of the send buffer, through

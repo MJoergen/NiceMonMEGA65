@@ -47,6 +47,12 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   second on the serial port, where it read 0.9
   ([#214](https://github.com/MJoergen/NiceMonMEGA65/issues/214),
   [tools/README.md](../tools/README.md#nicemonpy-sd)).
+- The monitor keeps broadcasts out of the queue of the port for Ethernet
+  frames, except during DHCP and while the UDP endpoint is open, so
+  that other hosts' ARP requests take no room from a program's
+  connections. A poll takes up to 16 frames, where it took 4
+  ([#213](https://github.com/MJoergen/NiceMonMEGA65/issues/213),
+  [monitor/README.md](../monitor/README.md#the-network)).
 - `0xFFFFFF52` is a word of random numbers on every board, which
   nothing outside can predict, as it mixes in the times of the keys, the
   frames, and the UART. The numbers of the network come from it: TCP's

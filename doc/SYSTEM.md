@@ -201,7 +201,7 @@ words `0xFFFFFF02`–`07` and `11`–`1F` are RAM, and so are
 | `0xFFFFFF90`–`0xFFFFFF9F` | The Nexys4DDR's LEDs, seven-segment display, buttons, and switches at `0xFFFFFF90`–`96` (see [The Nexys4DDR's devices](#the-nexys4ddrs-devices)). On the MEGA65 they read 0 and take no write. On every board, the I2C master is at `0xFFFFFF97`–`9C` (see [The I2C bus](#the-i2c-bus)), `0xFFFFFF9D` hides the ROM: bit 0 BASIC's part, `0x2800`–`0x7FFF`, and bit 1 the whole ROM, so that the RAM under it is there instead, and it is 0 after a reset, a start, or a clear ([PROGRAMMING.md](PROGRAMMING.md#hiding-the-rom)), `0xFFFFFF9E` reads the words of the RAM, `0x20000` on the MEGA65 and `0x10000` on the Nexys4DDR, and takes no write, and `0xFFFFFF9F` is the UART's baud rate (see [The baud rate](DEBUG_LINK.md#the-baud-rate)). The emulator has memory there, which reads 0 after a clear, so a program takes 0 to mean no limit. |
 | `0xFFFFFFA0`–`0xFFFFFFAF` | The SD card controller of [nice_cpu's DEVICES.md §5](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#5-sd-card), with 2 slots on the MEGA65 and 1 on the Nexys4DDR (see [The SD card slots](#the-sd-card-slots)). |
 | `0xFFFFFFB0`–`0xFFFFFFBF` | The network station of [nice_cpu's DEVICES.md §6](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#6-network-station), on every board: the Ethernet station's addresses, its counts of frames, and the state of the debug link over TCP (see [The Ethernet station](#the-ethernet-station)). |
-| `0xFFFFFFC0`–`0xFFFFFFCF` | The port for Ethernet frames of [nice_cpu's DEVICES.md §7](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#7-ethernet-frames), on every board: a queue of 4 frames received and a send buffer, through which a program sends and receives frames of its own (see [Ethernet frames](#ethernet-frames)). |
+| `0xFFFFFFC0`–`0xFFFFFFCF` | The port for Ethernet frames of [nice_cpu's DEVICES.md §7](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#7-ethernet-frames), on every board: a queue of the frames received, 256 chunks of 32 bytes, and a send buffer, through which a program sends and receives frames of its own (see [Ethernet frames](#ethernet-frames)). |
 | `0xFFFFFFD0`–`0xFFFFFFDF` | The debug registers of [DEBUG.md §6](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEBUG.md#6-the-debug-registers), for the link only, here and below: 4 watchpoints, at `0xFFFFFFD4`–`DB`. `0xFFFFFFD0`–`D3` and `D7` are reserved: they read 0 and take no write. While a watchpoint is enabled, the pipelined core runs more slowly. A data access of the core here, and below, goes to the RAM. |
 | `0xFFFFFFE0`–`0xFFFFFFEF` | R0–R15 of the core, read live while it runs. The multi-cycle core adds 1 to R15 for each word it fetches, so its live R15 may be the address of a constant word, or of the word after the instruction it carries out. |
 | `0xFFFFFFF0`–`0xFFFFFFFF` | The control register ([DEBUG_LINK.md](DEBUG_LINK.md#the-control-register)), the halt reason, never 5 here, the link's version, `0x10`, the free space of the 2048-byte input FIFO, the stop, and 4 breakpoints at `0xFFFFFFF8`–`FB`. |
@@ -641,7 +641,7 @@ the addresses and the counts, and sets the addresses from the keyboard
 `0xFFFFFFC0`–`CF` are the port for Ethernet frames of [nice_cpu's
 DEVICES.md §7](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#7-ethernet-frames), on every board. A program sends and receives frames of its
 own through it, for DHCP, DNS, or TFTP, and builds and parses them
-itself. §7 has the registers, the queue of 4 frames received, the send
+itself. §7 has the registers, the queue of the frames received, the send
 buffer, and the window of `ETH_BUF0`–`7` on them.
 
 The station keeps the frames it serves, as niceemu's does: an ARP
@@ -652,8 +652,14 @@ they all do. The station decides as niceemu does, from the headers, so
 a program sees the frames that it sees in niceemu. A ping that the
 station keeps may still get no answer, as its responder answers only the
 pings above. The port takes a frame only while it is enabled, and counts
-it in `ETH_DROPPED` when its queue is full. A frame that the station
+it in `ETH_DROPPED` when its queue has no room for it. The queue holds 5
+frames of 1514 bytes, or 128 of 60. A frame that the station
 keeps never counts there.
+
+While bit 3 of `ETH_CSR`, "no broadcasts", is 1, a frame to everyone does
+not enter the queue and is not counted. Most are the ARP requests of
+other hosts for other hosts. The station still answers those for its own
+address.
 
 A frame that a program sends goes out with the station's own frames,
 one at a time; the replies and the TCP segments of the link come first
@@ -682,7 +688,9 @@ DNS, and TCP, as a client and as a server
 its own, apart from the station's TCP server of port 4510, which a
 program cannot listen on. While those entries have the network on, the
 ROM alone reads the port's queue and writes its send buffer, so a
-program that uses them does not touch `0xFFFFFFC0`–`CF`.
+program that uses them does not touch `0xFFFFFFC0`–`CF`. The ROM keeps
+broadcasts out of the queue, except during DHCP and while the UDP
+endpoint is open.
 It disables the port at its start, at the end of each such statement,
 and when a program returns, so a program that does not enable it sees
 no frame. Its frame routines and ARP cache are its own, with no entries

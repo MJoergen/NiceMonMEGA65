@@ -109,11 +109,12 @@ $(BUILD)/udp.bin: $(BUILD)/monitor_image_test.bin test/udp.nasm $(BUILD)/mon_stu
 	@grep -v '^0000[0-7]' $(BUILD)/udp_full.bin > $@
 
 # The tests of the network's entries of issue #111: test/net.nasm, the
-# poll, the IP settings, and the datagram held, test/netdhcp.nasm,
+# poll, the IP settings, and the datagram held, test/nobc.nasm, the
+# broadcasts kept out of the queue (issue #213), test/netdhcp.nasm,
 # net_dhcp, which test/dhcp.py runs, test/dns.nasm, dns_lookup, which
 # test/dns.py runs, and test/lease.nasm, the lease's renewal, which
 # test/lease.py runs, all built as udp.bin is
-$(BUILD)/net.bin $(BUILD)/netdhcp.bin $(BUILD)/dns.bin $(BUILD)/lease.bin $(BUILD)/tcp.bin $(BUILD)/tcpt.bin: $(BUILD)/%.bin: $(BUILD)/monitor_image_test.bin test/%.nasm $(BUILD)/mon_stubs.nasm
+$(BUILD)/net.bin $(BUILD)/nobc.bin $(BUILD)/netdhcp.bin $(BUILD)/dns.bin $(BUILD)/lease.bin $(BUILD)/tcp.bin $(BUILD)/tcpt.bin: $(BUILD)/%.bin: $(BUILD)/monitor_image_test.bin test/%.nasm $(BUILD)/mon_stubs.nasm
 	@cat $(BUILD)/monitor_test_all.nasm test/$*.nasm $(BUILD)/mon_stubs.nasm > $(BUILD)/$*_all.nasm
 	@$(ASM) -o $(BUILD)/$*_full.bin $(BUILD)/$*_all.nasm
 	@grep -v '^0000[0-7]' $(BUILD)/$*_full.bin > $@
@@ -347,6 +348,8 @@ DUMP_udp      = -d 0x9100:20 -d 0x9180:14
 # For net the results of test/net.nasm's calls, the words of net_config,
 # and the bytes and the sources that udp_recv wrote
 DUMP_net      = -d 0x9100:24 -d 0x9180:8 -d 0x9190:16
+# For nobc the results of test/nobc.nasm
+DUMP_nobc     = -d 0x9100:23
 MAX_STEPS = 10000000
 # The suites of test/fat_runs.py, each of several runs on the cards of
 # test/fat_image.py, compared with test/SUITE.expected: make test
@@ -384,7 +387,7 @@ FAT32_START_BYTES = $(shell echo $$(($(FAT32_START) * 512)))
 # and the order of its sector writes, from a second run with -t
 # (test/fat_tool.py order).
 test: fmt $(ROM_TEST) $(BUILD)/monitor_8k.bin $(BUILD)/monitor_4k.bin $(BUILD)/hello.bin \
-      $(BUILD)/sd.bin $(BUILD)/arp.bin $(BUILD)/udp.bin $(BUILD)/net.bin \
+      $(BUILD)/sd.bin $(BUILD)/arp.bin $(BUILD)/udp.bin $(BUILD)/net.bin $(BUILD)/nobc.bin \
       $(BUILD)/netdhcp.bin $(BUILD)/dns.bin $(BUILD)/lease.bin $(BUILD)/fpu.bin $(BUILD)/fs.bin $(BUILD)/fsw.bin \
       $(BUILD)/hal16.bin $(BUILD)/hal17.bin $(BUILD)/hal18.bin $(BUILD)/links.bin $(FAT_IMAGES) \
       $(BUILD)/version_test.nasm
@@ -429,7 +432,7 @@ test: fmt $(ROM_TEST) $(BUILD)/monitor_8k.bin $(BUILD)/monitor_4k.bin $(BUILD)/h
 	  if [ -n "$$base0" ]; then cp --sparse=always $$base0 $(BUILD)/$${t}0.img; sd="--sd0 $(BUILD)/$${t}0.img"; fi; \
 	  if [ -n "$$base1" ]; then rm -f $(BUILD)/$${t}1.img; cp --sparse=always $$base1 $(BUILD)/$${t}1.img; \
 	    if [ -n "$$ro1" ]; then chmod a-w $(BUILD)/$${t}1.img; fi; sd="$$sd --sd1 $(BUILD)/$${t}1.img"; fi; }; \
-	for t in scroll sd_write arp udp net fpu fs fsw hal16 hal17 hal18 links fat fatw fatl tab fatlw fatbad fat1 fatnone \
+	for t in scroll sd_write arp udp net nobc fpu fs fsw hal16 hal17 hal18 links fat fatw fatl tab fatlw fatbad fat1 fatnone \
 	           clock clockpast \
 	           hello reset hello_c; do \
 	  opts=; rom=$(ROM_TEST); base0=; base1=; ro1=; mask=; \
@@ -443,6 +446,8 @@ test: fmt $(ROM_TEST) $(BUILD)/monitor_8k.bin $(BUILD)/monitor_4k.bin $(BUILD)/h
 	      opts="--step-time --eth-in test/udp.eth --eth-out $(BUILD)/udp.eth.out";; \
 	    net) prog=$(BUILD)/net.bin; input=run; dump='$(DUMP_net)'; \
 	      opts="--step-time --eth-in test/net.eth --eth-out $(BUILD)/net.eth.out";; \
+	    nobc) prog=$(BUILD)/nobc.bin; input=run; dump='$(DUMP_nobc)'; \
+	      opts="--step-time --eth-in test/nobc.eth --eth-out $(BUILD)/nobc.eth.out";; \
 	    fpu) prog=$(BUILD)/fpu.bin; input=fpu; dump='$(DUMP_fpu)';; \
 	    fs) prog=$(BUILD)/fs.bin; input=run; dump='$(DUMP_fs)'; \
 	      opts="--sd0 $(BUILD)/fat/fat32.img --sd1 $(BUILD)/fat/super.img";; \
@@ -528,7 +533,7 @@ romsize: $(ROM_TEST)
 # page; BASIC's are checked by ../basic/Makefile
 fmt:
 	@$(FMT) $(filter-out $(MON_PARTS),$(MON_SOURCES)) mon.nasm test/hello.nasm test/sd.nasm test/arp.nasm test/fpu.nasm \
-	  test/fs.nasm test/fsw.nasm test/hal16.nasm test/hal17.nasm test/hal18.nasm test/links.nasm test/udp.nasm test/net.nasm test/netdhcp.nasm \
+	  test/fs.nasm test/fsw.nasm test/hal16.nasm test/hal17.nasm test/hal18.nasm test/links.nasm test/udp.nasm test/net.nasm test/nobc.nasm test/netdhcp.nasm \
 	  test/dns.nasm test/lease.nasm test/tcp.nasm test/tcpt.nasm test/tcphw.nasm mon_c.nasm
 	@$(RAM_MAP) INTERNALS.md "## The monitor's RAM" MON_RAM MON_RAM+MON_VARS-0x100 \
 	  common.nasm $(filter-out $(SHARED),$(MON_SOURCES))

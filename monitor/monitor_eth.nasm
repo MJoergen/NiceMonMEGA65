@@ -23,9 +23,10 @@ ETH_BUF         .EQU    0xFFFFFFC8      ; ETH_BUF0 to ETH_BUF7, the words of the
 TIME_HI         .EQU    0xFFFFFF45      ; bits 63..32 of the microseconds, from the snapshot that a read of io.us takes
 ETH_ON          .EQU    0x01            ; the bits of ETH_CSR: enabled,
 ETH_WAITS       .EQU    0x02            ; a frame waits in the queue,
-ETH_BUSY        .EQU    0x04            ; and a frame being sent
+ETH_BUSY        .EQU    0x04            ; a frame being sent,
+ETH_NOBC        .EQU    0x08            ; and no broadcasts in the queue
 NHDR_CHUNKS     .EQU    2               ; the chunks of a frame that net_frames copies to V_NHDR, its headers, 16 words
-NET_TAKE        .EQU    4               ; the frames that a poll takes at most, the queue's
+NET_TAKE        .EQU    16              ; the frames that a poll takes at most, of the 5 to 128 that the queue holds
 FINE_START      .EQU    0xFFC2F700      ; added to the microseconds for the fine clock: 2^32 less 4 seconds
 DHCP_CLIENT     .EQU    68              ; the UDP ports of DHCP's client
 ETH_TXBUF       .EQU    0x100           ; the send buffer, in ETH_CHUNK
@@ -89,8 +90,8 @@ DNS_NAME        .EQU    56              ; the byte of the buffer where a query's
 net_dhcp
                 PUSH    R7
                 CLR     @V_BSTATE
-                CALL    net_on
                 MOVE    @V_NWAIT, DHCP_CLIENT
+                CALL    net_on
                 CALL    net_random
                 XOR     @V_XID, R1, @E_MACL
                 MOVE    R7, DHCP_TRIES
@@ -221,9 +222,10 @@ bg_ack
                 CALL    dhcp_commit
                 CLR     @V_BSTATE
                 ONE     R1
-                RET
+                JMP     net_mode        ; which returns to the caller
 bg_stop
                 CLR     @V_BSTATE
+                CALL    net_mode
 bg_none
                 CLR     R1
                 RET
@@ -250,9 +252,26 @@ bg_show
 ; and the words of nice_cpu's DEVICES.md §7 are where its table says.
 
 ; eth_on: the port enabled, with its queue emptied, so that no frame from
-; before comes. Uses no register.
+; before comes, and with the broadcasts that eth_mode picks. Uses no
+; register.
 eth_on
                 CLR     @ETH_CSR
+
+; eth_mode: the port enabled, or left enabled with its queue as it is,
+; with no broadcasts in the queue, as most are the ARP requests of other
+; hosts for other hosts. They come in while the endpoint is open, which
+; takes datagrams to everyone, and while an exchange of DHCP runs, whose
+; answers come to everyone, as dhcp_send asks. Uses no register.
+eth_mode
+                TST     @V_UPORT
+        ?!Z     JMP     :+
+                TST     @V_BSTATE
+        ?!Z     JMP     :+
+                CMP     @V_NWAIT, DHCP_CLIENT
+        ?Z      JMP     :+
+                MOVE    @ETH_CSR, ETH_ON+ETH_NOBC
+                RET
+:
                 MOVE    @ETH_CSR, ETH_ON
                 RET
 
@@ -513,7 +532,7 @@ arp_request
 ; routines"). While the network is on, while the endpoint is open, or
 ; net_dhcp or dns_lookup runs, the ROM alone reads the queue and writes
 ; the send buffer. A poll takes the frames that wait, NET_TAKE at most,
-; the queue's 4, and releases each: an ARP reply is learned in place, from its
+; and releases each: an ARP reply is learned in place, from its
 ; headers at V_NHDR, so it never touches V_RXF; a datagram for the
 ; endpoint is copied to V_RXF, where it is held for udp_recv, unless one
 ; is held already, and then it is dropped; a datagram to the port of the
@@ -531,13 +550,21 @@ arp_request
 ; negative. The nearest deadline of all is V_NDUE, which counts only
 ; while V_NARM is not 0, so that a stale one is never due.
 
+; net_mode: the broadcasts as eth_mode picks them, if the port is enabled,
+; after a change of what it picks by. Uses no register.
+net_mode
+                AND[M]  R0, @ETH_CSR, ETH_ON
+        ?Z      RET
+                JMP     eth_mode        ; which returns to the caller
+
 ; net_on: the port for Ethernet frames enabled, with its queue emptied,
 ; and the housekeeping deadline of a lease kept armed, if it is not
-; enabled, and else left as it is, with the frames that wait. Uses no
-; register.
+; enabled, and else left enabled, with the frames that wait; and the
+; broadcasts as eth_mode picks them, so V_UPORT, V_NWAIT, and V_BSTATE are
+; set before the call. Uses no register.
 net_on
                 AND[M]  R0, @ETH_CSR, ETH_ON
-        ?!Z     RET
+        ?!Z     JMP     eth_mode        ; which returns to the caller
                 CALL    eth_on
                 TST     @V_LEASE
         ?Z      RET
@@ -552,13 +579,14 @@ net_on
 
 ; net_off: the port disabled, and its queue emptied, with no deadline
 ; armed, unless the endpoint is open, a wait of the ROM's own runs, or a
-; TCP handle is taken, which keep the network on. A lease is kept, and
-; renewed when the network is on again. Uses no register.
+; TCP handle is taken, which keep the network on, with the broadcasts as
+; eth_mode picks them. A lease is kept, and renewed when the network is on
+; again. Uses no register.
 net_off
                 TST     @V_UPORT
-        ?!Z     RET
+        ?!Z     JMP     net_mode        ; which returns to the caller
                 TST     @V_NWAIT
-        ?!Z     RET
+        ?!Z     JMP     net_mode        ; which returns to the caller
                 PUSH    R1
                 MOVE    R1, V_TCB
 :
@@ -572,7 +600,7 @@ net_off
                 CLR     @V_NARM         ; as no connection has a deadline
 :
                 POP     R1
-                RET
+                JMP     net_mode        ; which returns to the caller
 
 ; net_close: the network closed, for the cold start and mon_exit: a RST
 ; for each TCP connection, at best effort, and every
@@ -834,6 +862,7 @@ net_set
                 CLR     @V_NTP
                 CLR     @V_DSRV
                 CLR     @V_BSTATE
+                CALL    net_mode
                 CALL    lease_forget
                 CLR     R1
                 POP     R7
