@@ -46,7 +46,8 @@ stage 9, the errors (#120), with `TRAP`, `RESUME`, `ER`, `EL`, and
 `DS` and `DS$` (#158), and stage 10, the machine (#121), with `TI`,
 `SLEEP`, the colors, and the cursor, and `USR` (#179), and `KEY`
 (#191), and the sprites' statements (#192), and `ON FRAME GOSUB`
-and `FRAME` (#193), and `CHAR`, `SCRCHR`, and `SCRCOL` (#196),
+and `FRAME` (#193), and `FRAMELINE` (#228), and `CHAR`, `SCRCHR`,
+and `SCRCOL` (#196),
 and the graphics modes' `GRAPHIC`, `DOT`, `RDOT`, and `PALETTE`
 (#204), and the sound
 (#178), whose stage 1, `OPM`, `SOUND`, `VOL`, and the tick, stage

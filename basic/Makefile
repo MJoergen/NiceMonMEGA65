@@ -774,6 +774,10 @@ PACK_TAIL = 4 DATA \351\377z\rRESTORE 4: READ Q$$: PRINT ASC(Q$$); ASC(MID$$(Q$$
 # is not there; ON X with FRAME in X; ON FRAME GOSUB in direct mode,
 # which makes none. Then the errors: ON FRAME with no line, OFF with
 # more, and nothing; and FRAME, which is no variable and takes no ( ).
+# Then FRAMELINE (issue #228): the counts of a slow line and of the one
+# after it, -1 outside the handler, a sign after it, in SLEEP from a PROC
+# and a FOR of the handler, typed at a STOP in the handler, and after
+# CONT and CLR; and FRAMELINE, which is no variable.
 # snd: the sound of issue #178, SND_HEAD and then test/snd.bas typed
 # line by line, with --step-time and --wav, whose samples test/wav.py
 # shows as an envelope of 50 ms windows from the first sound: each

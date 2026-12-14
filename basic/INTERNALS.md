@@ -212,7 +212,7 @@ used.
 | `0xFFFFED63` | `V_POLL` | `basic_prog` | The statements until the next poll of the break key |
 | `0xFFFFED64` | `V_REDO` | `basic_prog` | The token after `INPUT` while `INPUT` reads, else 0 |
 | `0xFFFFED65` | `V_AEND` | `basic_prog` | The end of the arrays' data |
-| `0xFFFFED66` | — | | |
+| `0xFFFFED66` | `V_FSTMT` | `basic_prog` | The statement that ran before `ON FRAME`'s handler, for `FRAMELINE` |
 | `0xFFFFED67` | `V_TTHEN` | `basic_expr` | The tokenizer: the word after the last `THEN`, or 0 |
 | `0xFFFFED68` | `V_SBASE` | `basic_prog` | SP where the statements run, `STACK` but in a `FN` over lines |
 | `0xFFFFED69` | `V_ELIM` | `basic_prog` | The SP below which an expression is too deep |

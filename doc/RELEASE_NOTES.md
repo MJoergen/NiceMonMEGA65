@@ -36,6 +36,8 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ([#226](https://github.com/MJoergen/NiceMonMEGA65/issues/226)), and
   `WADD` and `ROR`
   ([#224](https://github.com/MJoergen/NiceMonMEGA65/issues/224)).
+- `FRAMELINE` is a new keyword of BASIC too
+  ([#228](https://github.com/MJoergen/NiceMonMEGA65/issues/228)).
 - `0xFFFFFF52`, which read 0, is nice_cpu's word of random numbers, and
   the reserved words from `0xFFFFFF53` to `0xFFFFFF5E` read 0.
 - `0xFFFB0000`–`0xFFFB00FF`, which was RAM, is the block for storage.
@@ -126,6 +128,11 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   default
   ([#221](https://github.com/MJoergen/NiceMonMEGA65/issues/221),
   [basic/README.md](../basic/README.md#how-listings-look)).
+- BASIC's `FRAMELINE` is, in the handler of `ON FRAME GOSUB`, the line
+  that ran before it, so a handler can count the lines of a program that
+  take the most time
+  ([#228](https://github.com/MJoergen/NiceMonMEGA65/issues/228),
+  [basic/README.md](../basic/README.md#once-a-frame)).
 - A routine in C for a BASIC program's `USR` takes one command,
   nice_cpu's `nicebuild.py --entries`, and may use variables that keep
   their values and the C library. `mandelc.bin` of

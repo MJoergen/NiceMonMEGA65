@@ -1056,6 +1056,19 @@ BASIC uses the FPU's.
   makes it sleep, so a program with a handler runs slowly there
   (nice_cpu#236). It is one new keyword, in 191 words with its help
   (measured 2026-12-03).
+- **`FRAMELINE`** (#228, decided on 2026-12-14) is the line that ran
+  before `ON FRAME`'s handler, so that a handler can count the lines
+  that take the time, with no `PEEK` of BASIC's own words. It is not the
+  line that the handler's `RETURN` goes on in, as the handler runs after
+  the slow statement, which is often the last of its line. `f_call`
+  keeps `V_STMT`, the statement that ran, and `FRAMELINE` looks for its
+  line, so a handler without it pays one instruction. In a `SLEEP` it is
+  the `SLEEP`'s line, and after a `CONT`, which is in no line, the line
+  that goes on. With the 907 samples of one move of `chess.bas` in
+  `niceemu`, line 3890 got 10.7 percent, where its steps in the trace
+  are 10.8, and the line that goes on got 5.2. It is one new keyword, a
+  number with no parentheses, as `EL` is, and -1 outside the handler, in
+  47 words with its help (measured 2026-12-14).
 - **`CHAR C, R, A$ [, F [, B]]`** (#196, decided on 2026-12-03) writes
   `A$` to the screen's words at column `C` of row `R`, for a game's
   score and the blocks of its court, with no cursor to hide and no

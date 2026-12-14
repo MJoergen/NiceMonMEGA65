@@ -30,7 +30,8 @@
 ;            DS, UDPPORT, and PI take no argument,
 ;            and with FN_TWO, HYPOT and ATAN2 take two, Y and X (issue #197);
 ;            0x10000 for KEY (issue #191), which takes one, as PEEK;
-;            0x400002 for FRAME (issue #193), which takes none; with FN_TWO
+;            0x400002 for FRAME (issue #193) and 0x400003 for FRAMELINE
+;            (issue #228), which take none; with FN_TWO
 ;            and no FPU command, 0x10000 for SCRCHR and 0x20000 for SCRCOL
 ;            (issue #196), 0x30000 for RDOT (issue #204), and 0x40000 for
 ;            WADD and 0x50000 for ROR (issue #224); with FN_TWO, MIN and MAX; 0x20000 for FRE, and
@@ -220,6 +221,7 @@ T_POINTER       .EQU    K_FN*K+0x40000
 T_FRAC          .EQU    K_FN*K+0x30000+FPU_FMOD
 FPU_FMOD        .EQU    0x1D
 T_FRAME         .EQU    K_FN*K+0x400002
+T_FRAMEL        .EQU    K_FN*K+0x400003
 T_SCRCHR        .EQU    K_FN*K+FN_TWO+0x10000
 T_SCRCOL        .EQU    K_FN*K+FN_TWO+0x20000
 T_RDOT          .EQU    K_FN*K+FN_TWO+0x30000
@@ -257,7 +259,7 @@ KW_TOK
                 .DAT    K_FN*K+FN_TWO+0x17, K_FN*K+FN_TWO+0x18, T_FRAC, T_FRE
                 .DAT    K_SFN*K+14, K_SFN*K+15, K_SFN*K+16, K_SFN*K+17, K_SFN*K+18, T_POINTER
                 .DAT    T_LISTEN, T_TCPS, T_TCPSTATE, T_TCPIPS, T_RDOT
-                .DAT    K_SNUM*K+10, T_WADD, T_ROR
+                .DAT    K_SNUM*K+10, T_WADD, T_ROR, T_FRAMEL
 KW_TOK_END
 
 ; The characters of one-character tokens, each with its token
@@ -1126,6 +1128,8 @@ p_fn
         ?Z      JMP     p_ti            ; basic_mach.nasm
                 CMP     R1, T_FRAME
         ?Z      JMP     p_frame         ; basic_mach.nasm
+                CMP     R1, T_FRAMEL
+        ?Z      JMP     p_framel        ; basic_prog.nasm
                 CMP     R1, T_RSAMPLE
         ?Z      JMP     p_rsample       ; basic_snd.nasm
                 CMP     R1, T_POINTER

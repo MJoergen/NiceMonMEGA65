@@ -627,7 +627,7 @@ Anything else is the error 121, `Can't compile`, with the line of the
 function where it is: another statement, such as `PRINT`, `GOSUB`, or
 `LOCAL`, a function that gives a string, and an expression with a
 string, another function of `DEF FN`, or a function such as `LEN`,
-`FRE`, or `FRAME`. The function then runs as its
+`FRE`, `FRAME`, or `FRAMELINE`. The function then runs as its
 lines, as before. When the code does not fit, it is `Out of memory`, and
 the function runs as its lines too.
 
@@ -1740,6 +1740,7 @@ program does work that may take longer than a frame.
 | `ON FRAME GOSUB N` | Makes line `N` the handler. Before each statement of the program, BASIC checks whether a new frame has begun since it last called the handler. If one has, it calls line `N`, as `GOSUB N` would, before that statement. The handler ends with `RETURN`. |
 | `ON FRAME OFF` | No handler. |
 | `FRAME` | The number of frames that the screen has shown since the board started, a number in an expression with no parentheses, as `TI` is. |
+| `FRAMELINE` | In the handler, the number of the line that ran just before it, or that waits in `SLEEP`. Outside the handler it is -1. It takes no parentheses either. |
 
 The handler is not called again while it runs. When it takes longer
 than a frame, it is called once more after its `RETURN`, once the
@@ -1772,9 +1773,31 @@ second, while line 80 counts:
 ```
 
 Without a handler, a program waits for the next frame with
-`F = FRAME: DO WHILE FRAME = F: LOOP`. `FRAME` is a keyword, so it is
-no name of a variable. The check before each statement makes a
+`F = FRAME: DO WHILE FRAME = F: LOOP`. `FRAME` and `FRAMELINE` are
+keywords, so they are no names of variables. The check before each statement makes a
 program about 1.5 percent slower, and with a handler some 7 percent.
+
+`FRAMELINE` finds the lines that take the most time. The handler counts
+the line that it finds, 60 times a second, and a line that takes a
+tenth of the time gets about a tenth of the counts. This program counts
+in `HITS`, an element for each line number divided by 10:
+
+```
+10 DIM HITS(99): ON FRAME GOSUB 900
+20 FOR I = 1 TO 2000
+30 A = SIN(I) * COS(I) + SQR(I)
+40 B = I
+50 NEXT: ON FRAME OFF
+60 FOR I = 0 TO 99: IF HITS(I) THEN PRINT 10 * I, HITS(I)
+70 NEXT: END
+900 HITS(FRAMELINE DIV 10) += 1: RETURN
+```
+
+The counts are samples, so let the program run for some seconds, and do
+not trust small differences. The time of a function of `DEF FN` on one
+line, and of a compiled function, counts for the line that calls it. The
+wait of `INPUT`, `GET`, and `PLAY`, in which the handler does not run,
+counts once at most.
 
 ## Sound
 
@@ -2293,7 +2316,7 @@ make names the target that failed. These are the steps:
 | `dbg` | The ROM, with `--step-time` and `test/dbg.bas` typed | `TRACE ON` over `FOR`, `GOSUB`, and `STOP`, and `CONT`; `STEP` after a `STOP`, into a `GOSUB`, up to an error and `Can't continue`, and after a line typed before it; `TRACE` and `STEP`'s errors; `TRACE` with `STEP`; the reversed statement on the screen, read with `PEEK`, in `LIST`'s colors and with `LISTO 1`, and in the screen's last row, up to the line's end and over a wrap, with the cells after it not reversed; `STEP` into a `PROC` and a `TRAP`'s handler, and over a function over lines; `STOP` in a function over lines, with no line shown; the break key and `STEP`; and `ON FRAME`'s handler between the steps; `VARS` with no variables, in a program, and after a stop, with each kind, a never-assigned name and a function's parameter left out, and a long string cut, its colors with `LISTO 3` and `LISTO 1`, `VARS 1`'s `Syntax error`, and `VARS` after `CLR`; `WHERE` with no frames, in a program, in a function over lines, after an error there, with the variables of the `PROC` it shows, `RETURN` and `CONT` after it, after a typed error, with a typed `FOR`, `WHERE 1`'s `Syntax error`, after `CLR` and an edit, in a `TRAP`'s handler, and in `ON FRAME`'s handler; the frames of a typed line, with `RETURN` and `NEXT` after a typed line that took its place, or that the tokenizer did not end, and after a short one, and a typed `PROC` and a typed `LOOP` of the program's `DO`; `BREAK` set, set again, listed, and removed, at a line that is not there, a 9th, with `CONT` and `STEP` from its stop, in a `PROC` and a function over lines, with `TRACE`, after `RENUMBER` and an edit, with no number, in a program, after `NEW`, and of a deleted line, which `RENUMBER` removes. |
 | `find` | The ROM alone, with `test/find.bas` typed | `FIND` with no program; by a keyword in either case, in a `REM`, a `DATA`, and a string, with the delimiter `"` too, which matches exactly; with another delimiter, of a quote; a constant in hex; each form of the range, and no match; the `Syntax error`s of `FIND` and `CHANGE`; the reversed matches on the screen, read with `PEEK`, in `LIST`'s colors, over a colon, and with `LISTO 1` in the user's, and `LIST` plain after them, and a match at a line's end in the screen's last row, with the row after it not reversed; `CHANGE` answered `Y`, `N`, another key, and `*`; a change of a name, of a string's text, of a constant in hex, one that fails at its entry, and one that empties a line; `FIND` in a program, which goes on, and `CHANGE` there, which ends at `READY.` with no `CONT`; a change to fewer than 255 characters and one past them; a line longer than `FIND`'s buffer; and the break key after `CHANGE`. |
 | `pack` | The card's image, with `test/pack.bas` typed | The text of `REM` and `DATA`, packed four characters a word: texts of 0 to 5 characters, their `LIST`, and their words, read with `PEEK`; `READ` of items in quotes with commas and colons, of a last item that ends at a word's boundary, of an empty `DATA`, and after `RESTORE`; `FIND` and `CHANGE` in that text, and `FIND` in a program; `SAVE` and `LOAD` of the program; a `REM` and a `DATA` of 254 characters; and a `DATA` with characters above `0x7F`. |
-| `frame` | The ROM, with `--step-time` and `test/frame.bas` typed | `FRAME`; `ON FRAME GOSUB`'s handler, counted per frame, `ON FRAME OFF`, in `SLEEP`, past a program's `GOSUB`, slower than a frame, and after `STOP` and `CONT`; an error in it, with `TRAP` and without; its errors. |
+| `frame` | The ROM, with `--step-time` and `test/frame.bas` typed | `FRAME`; `ON FRAME GOSUB`'s handler, counted per frame, `ON FRAME OFF`, in `SLEEP`, past a program's `GOSUB`, slower than a frame, and after `STOP` and `CONT`; an error in it, with `TRAP` and without; its errors; `FRAMELINE`, which counts a slow line and not the one after it, in `SLEEP`, in a `PROC` of the handler, outside the handler, and after `STOP` and `CONT`. |
 | `usr` | The ROM, with the routines of `test/usr.nasm` at `0x18000` and `test/usr.bas` typed | `USR` with two, one, and no words, rounded toward zero; a routine on all 16 values of the FPU's stack in an expression whose numbers wait, with a `USR` in its argument; -1 and the least word; a routine that breaks the rules of ABI.md, after which the expression, `PRINT`, and a `FOR` loop go on; the cursor that `CURSOR OFF` hid stays hidden; `No program`, a number that is no word, five numbers, a string, and no parentheses; 100 calls in a program, which print nothing, `USR` in a `DEF FN`, and `No program` trapped as 114. |
 | `trap` | The ROM alone, with `test/trap.bas` typed | `ER`, `EL`, and `ERR$` before any error; each error that a program can come to, trapped once, with its number, its line, and its message, and `RESUME NEXT` after it: after `THEN`, a block `IF`, and a `DO`, in a `FOR` loop, which goes on, in a subroutine, whose `GOSUB` to no line is dropped, in a `FN` over lines, after which its caller goes on with its parameter set again, and in a `PROC`; `RESUME` after a fix, `RESUME N`, `ERR$` of 0 to 113, an error in the handler, `TRAP` alone, `RENUMBER` and `LIST` of the lines; `DS` and `DS$` before any failure, the failures with no card and no IP address, of a server and an offset that are not, and of a slot that is not, trapped, with the dump of the program's tokens, with the 0 after each string, which `BSAVE` leaves as they were, a failure with no `TRAP`, and `LOAD` and `RUN` of a program's text with no card, trapped; the `Bad subscript` of `INPUT`'s element, trapped, and a `RESUME` to no line in the handler, which stops the program; a handler that goes on with `GOTO` and a `TRAP`, and CTRL-C, which a `TRAP` does not take. |
 | `snd` | The ROM, with `--step-time`, `--wav`, and `test/snd.bas` typed | The sound: `OPM`, `VOL`, and `SOUND` and their errors; a note's end by the statements of a loop, `SLEEP`, the wait for a key, and after `END`; `VOL` on a held note; `SOUND` alone; the lowest and highest notes; a note of `OPM`'s writes; and the silence of CTRL-C, an error, `NEW`, and `RUN`. `test/wav.py` shows the samples as the peak and frequency of each 50 ms. |
@@ -2369,9 +2392,9 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 1055 | 287 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1951 | 39 |
-| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 2158 | 52 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 1058 | 290 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1955 | 39 |
+| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 2188 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1488 | 308 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2074 | 237 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 210 | 44 |
@@ -2388,8 +2411,8 @@ table, and `make romsize` writes it again.
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 178 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 107 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
-| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1383 | 1383 |
+| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1393 | 1393 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 22167 | 2596 |
+| In all | | 22214 | 2609 |
 <!-- /romsize basic -->

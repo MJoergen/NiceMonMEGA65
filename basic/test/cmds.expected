@@ -144,6 +144,7 @@ SPRCOLOR N, I, R, G, B  color I, 1 to 15, of sprite N: R, G, B each 0 to 255
 SPRDEF B, R, A$     row R, 0 to 31, of bitmap B: 32 hex digits, . for 0, clear
 KEY(N)              -1 while the key with USB HID ID N is held, else 0
 FRAME               the frames that the screen has shown, about 60 a second
+FRAMELINE           in ON FRAME's handler, the line that ran before it, else -1
 GRAPHIC N [, CLR]   0 text, 1 chunky 160x128, 2 bitmap 320x256; CLR clears it
 DOT X, Y, C         pixel X, Y to C: 0xRGB in mode 1, color 0 to 255 in mode 2
 RDOT(X, Y)          the color of pixel X, Y, as DOT takes it

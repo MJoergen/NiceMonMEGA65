@@ -57,6 +57,7 @@ V_RHEAD         .EQU    0xFFFFED61      ; the ring of the keys typed ahead: wher
 V_RTAIL         .EQU    0xFFFFED62      ; and the next to read, the same when it is empty
 V_POLL          .EQU    0xFFFFED63      ; the statements until the next poll
 V_REDO          .EQU    0xFFFFED64      ; the token after INPUT while INPUT reads, else 0
+V_FSTMT         .EQU    0xFFFFED66      ; the statement that ran before ON FRAME's handler, for FRAMELINE
 V_RING          .EQU    0xFFFFED70      ; the ring, RING words
 V_FLINE         .EQU    0xFFFFED6D      ; the K_LINE token of ON FRAME's handler, or 0 for none,
 V_FLAST         .EQU    0xFFFFED6E      ; the frame counter when the handler was called last,
@@ -550,6 +551,7 @@ frame_chk
                 PUSH    run_next
                 MOVE    R11, GOSUB_TAG+GOSUB_WORDS*SIZE1+FH_MARK
 f_call
+                MOVE    @V_FSTMT, @V_STMT
                 MOVE    @V_STMT, R8     ; an error in finding the line is the statement's
                 MOVE    @V_SFP, @V_FP
                 SHR     R1, R11, 16
@@ -559,6 +561,7 @@ f_call
                 MOVE    @1[R1], R8
                 MOVE    @2[R1], @V_CUR
                 AND[M]  R0, R11, FH_SLEEP
+        ?!Z     MOVE    @V_FSTMT, R8    ; the SLEEP's end: V_STMT may be the last RETURN
         ?!Z     MOVE    @3[R1], R9      ; the end of the SLEEP
         ?!Z     MOVE    @4[R1], R10
                 MOVE    @V_FIN, R1
@@ -567,9 +570,7 @@ f_call
 
 ; f_due: not Z when ON FRAME's handler is due: the program runs, it has a
 ; handler, which does not run, and the frame counter is not what it was
-; at its last call, which it then becomes; else Z. The handler runs
-; while V_FIN is a frame that has not gone, and that has FH_MARK. Uses
-; R1-R3.
+; at its last call, which it then becomes; else Z. Uses R1-R3.
 f_due
                 TST     @V_FLINE
         ?Z      RET                     ; no handler
@@ -578,15 +579,46 @@ f_due
         ?Z      RET                     ; no new frame
                 TST     @V_CUR
         ?Z      RET                     ; direct mode
-                MOVE    R2, @V_FIN
-                CMP     R2, @V_FP
-        ?C      JMP     :+              ; its frame went
-                AND     R3, @R2, 0xFF008000
-                CMP     R3, GOSUB_TAG+FH_MARK
+                CALL    f_in
         ?Z      RET                     ; it runs
-:
                 MOVE    @V_FLAST, R1
                 CMP     R0, 1           ; not Z
+                RET
+
+; f_in: Z while ON FRAME's handler runs, with R2 its frame: V_FIN is a
+; frame that has not gone, and that has FH_MARK. Uses R2 and R3.
+f_in
+                MOVE    R2, @V_FIN
+                CMP     R2, @V_FP
+        ?C      RET                     ; its frame went: not Z
+                AND     R3, @R2, 0xFF008000
+                CMP     R3, GOSUB_TAG+FH_MARK
+                RET
+
+; FRAMELINE: in ON FRAME's handler, the number of the line of the
+; statement that ran before it, or that SLEEPs, and else -1, on the
+; FPU's stack, which primary's p_fn comes to. The line is looked for
+; here, and not at each call of the handler. A statement typed, as CONT,
+; is in no line: then it is the line that the handler's RETURN goes on
+; in. Uses R1-R4.
+p_framel
+                CALL    f_in
+        ?!Z     NOT     R1, R0
+        ?!Z     JMP     fl_push
+                MOVE    R3, @V_FSTMT
+                MOVE    R4, PROGRAM
+:
+                MOVE    R1, R4
+                CMP     R1, @V_PEND
+        ?!C     MOVE    R1, @2[R2]      ; past the program
+        ?!C     JMP     :+
+                ADD     R4, R1, @R1     ; the next line
+                CMP     R3, R4
+        ?!C     JMP     :-
+:
+                MOVE    R1, @1[R1]      ; the line's number
+fl_push
+                MOVE    @FPU_X_W, R1
                 RET
 
 ; IF X THEN N or statements, or IF X GOTO N, each with ELSE and N or
@@ -1197,6 +1229,7 @@ lt_go
         ?!Z     CMP     R1, T_PI
         ?!Z     CMP     R1, T_TI
         ?!Z     CMP     R1, T_FRAME
+        ?!Z     CMP     R1, T_FRAMEL
         ?!Z     CMP     R1, T_RSAMPLE
         ?!Z     CMP     R1, T_ER
         ?!Z     CMP     R1, T_EL
