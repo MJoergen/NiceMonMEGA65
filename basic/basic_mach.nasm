@@ -76,6 +76,7 @@ SPR_CTL         .EQU    0xFFFD0001      ; its control word at 2N: bit 31 shows i
 SPR_PAL         .EQU    0xFFFD1000      ; its palette at 16N,
 SPR_BITMAP      .EQU    0xFFFD4000      ; and bitmap B at 128B, 4 words a row
 SPR_N           .EQU    128             ; the sprites, and the bitmaps
+SPR_BITS        .EQU    0x98BAC         ; the bits of SPRITE's P, EX, EY, MX, and MY, from the low end
 GR_MODES        .EQU    0xFF            ; the mode word's bits of the mode: 0 the text, 1 the chunky mode, 2 the bitmap mode
 GR_PAL          .EQU    0xFFFD2000      ; the bitmap mode's palette, 256 words of 0x00RRGGBB
 V_GMODE         .EQU    0xFFFFEE3D      ; the mode at the last stop, which CONT and STEP show again
@@ -530,10 +531,13 @@ spr_num
         ?!C     JMP     err_quant
                 RET
 
-; SPRITE N, ON [, B]: sprite N shown, with bitmap B, by default N, and
-; the sprites with it; SPRITE N, OFF: sprite N hidden, its bitmap kept;
-; SPRITE OFF: every sprite hidden, and the sprites with them. R10 is 2N,
-; and R11 the control word.
+; SPRITE N, ON [, B [, P, EX, EY, MX, MY]]: sprite N shown, with bitmap B,
+; by default N, and the sprites with it. P puts it behind the foreground,
+; EX and EY make it twice as wide and high, and MX and MY mirror it, each
+; where it is not 0, and 0 where it is left out (issue #205); SPRITE N, OFF:
+; sprite N hidden, the rest of its control word kept; SPRITE OFF: every
+; sprite hidden, and the sprites with them. R10 is 2N, R11 the control
+; word, and R12 the bits of the arguments still to come, 4 bits each.
 st_sprite
                 CALL    spr_check
                 CMP     @R8, T_OFF
@@ -554,6 +558,20 @@ st_sprite
                 MOVE    R8++, R8
                 CALL    spr_num         ; B
                 MOVE    R11, R1
+                MOVE    R12, SPR_BITS
+spr_bit
+                CMP     @R8, T_COMMA
+        ?!Z     JMP     :+
+                MOVE    R8++, R8
+                CALL    eval_word
+                AND[M]  R2, R12, 0xF    ; 0 after the last, whose comma is
+        ?Z      JMP     err_syntax      ; a Syntax error
+                ONE     R3
+                SHL     R3, R3, R2
+                SHR     R12, R12, 4
+                TST     R1
+        ?!Z     OR      R11, R11, R3
+                JMP     spr_bit
 :
                 CALL    stmt_end
                 OR      @SPR_CTL[R10], R11, 0x80000000
@@ -561,7 +579,7 @@ st_sprite
                 RET
 spr_off
                 CALL    stmt_end
-                AND     @SPR_CTL[R10], @SPR_CTL[R10], 0x7F
+                AND     @SPR_CTL[R10], @SPR_CTL[R10], 0x7FFFFFFF
                 RET
 spr_alloff
                 MOVE    R8++, R8
@@ -570,7 +588,7 @@ spr_alloff
                 MOVE    R1, 2*SPR_N
 :
                 SUB     R1, R1, 2
-                AND     @SPR_CTL[R1], @SPR_CTL[R1], 0x7F
+                AND     @SPR_CTL[R1], @SPR_CTL[R1], 0x7FFFFFFF
                 TST     R1
         ?!Z     JMP     :-
                 RET

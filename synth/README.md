@@ -410,8 +410,8 @@ The block RAMs, of 36 Kbit, are these:
 | The fonts in `text.vhd` (`font.vhd`): the font RAM, 8K words of 16 bits, and the character ROM, one dual-port ROM | 8 | 8 |
 | The debugger's overlay in `text.vhd` (`scr_ram.vhd`), 4K words | 4 | 4 |
 | The palette of the bitmap mode in `text.vhd` (`vid_ram.vhd` in `vid_mem.vhd`), 256 words of 24 bits, on the MEGA65 alone (issue #189) | 1 | 0 |
-| The sprites' memories beside it, on the MEGA65 alone (issue #190): the positions, 128 words, one block RAM, the control words, 128 bytes, one RAMB18, the palettes, 2K words of 24 bits, one block RAM and a RAMB18, and the bitmaps, 16K words, 16 block RAMs | 19 | 0 |
-| The sprites' two line buffers (`sprite.vhd`), 1K entries of 11 bits each, one RAMB18 each | 1 | 0 |
+| The sprites' memories beside it, on the MEGA65 alone (issue #190): the positions, 128 words, one block RAM, the control words, 128 of 13 bits, one RAMB18, the palettes, 2K words of 24 bits, one block RAM and a RAMB18, and the bitmaps, 16K words, 16 block RAMs | 19 | 0 |
+| The sprites' two line buffers (`sprite.vhd`), in four memories of 512 entries of 12 bits, one RAMB18 each | 2 | 0 |
 | The UART's input FIFO (`rx_fifo.vhd`), one RAMB18 | 0.5 | 0.5 |
 | The FIFO of received Ethernet frames (`eth/eth_ram.vhd`), 2K bytes, one RAMB18 | 0.5 | 0.5 |
 | The FIFO of Ethernet frames to send (`eth/eth_ram.vhd`), 2K bytes, one RAMB18 | 0.5 | 0.5 |

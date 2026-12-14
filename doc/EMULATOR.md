@@ -45,9 +45,8 @@ compared (see
   enable the port and send, and the board's from the network, whenever
   they come.
 - The emulator has devices of nice_cpu's `V3.4` that the boards lack:
-  the bits that mirror and magnify a sprite and put it behind the
-  foreground, and the underline and the blink of the text. A program
-  finds out by writing and reading each, as DEVICES.md says.
+  the underline and the blink of the text. A program finds out by
+  writing the mode word and reading it, as DEVICES.md says.
 - An instruction fetch from the fonts at `0xFFFE0000`–`3FFF` reads the
   memory that these addresses alias, the ROM's `0x0000`–`3FFF` while
   the ROM is shown and the RAM's while it is hidden, where the emulator

@@ -2031,14 +2031,14 @@ def test_screen_mode(link: Link, board: str) -> None:
               pal == [c & 0xFFFFFF for c in colors],
               " ".join(f"{w:08X}" for w in pal[:4]))
         # The sprites' words (section 13.1): a position and a bitmap's
-        # word keep 32 bits, a control word bits 31 and 6..0, and a color
-        # of a sprite's palette bits 23..0
+        # word keep 32 bits, a control word bits 31, 12..8, and 6..0, and a
+        # color of a sprite's palette bits 23..0
         words = {SPR_POS: 0xFFF80064, SPR_POS + 0xFE: 0x12345678,
                  SPR_POS + 1: 0xFFFFFFFF, SPR_POS + 0xFF: 0x7FFFFF85,
                  SPR_PAL + 1: 0xAB123456, SPR_PAL + 0x7FF: 0xFFFFFFFF,
                  SPR_BITMAP: 0x89ABCDEF, SPR_BITMAP + 0x3FFF: 0xFEDCBA98}
         kept = {SPR_POS: 0xFFF80064, SPR_POS + 0xFE: 0x12345678,
-                SPR_POS + 1: 0x8000007F, SPR_POS + 0xFF: 0x00000005,
+                SPR_POS + 1: 0x80001F7F, SPR_POS + 0xFF: 0x00001F05,
                 SPR_PAL + 1: 0x00123456, SPR_PAL + 0x7FF: 0x00FFFFFF,
                 SPR_BITMAP: 0x89ABCDEF, SPR_BITMAP + 0x3FFF: 0xFEDCBA98}
         ok = all(wr(link, a, w) for a, w in words.items())

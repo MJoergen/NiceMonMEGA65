@@ -22,6 +22,27 @@ READY.
 SPRITE 1, OFF: ? HEX$(PEEK(0xFFFD0003))
 00000005
 READY.
+SPRITE 1, ON, 5, 1: ? HEX$(PEEK(0xFFFD0003)): SPRITE 1, ON, 5, 0, 1: ? HEX$(PEEK(0xFFFD0003))
+80001005
+80000405
+READY.
+SPRITE 1, ON, 5, 0, 0, 1: ? HEX$(PEEK(0xFFFD0003)): SPRITE 1, ON, 5, 0, 0, 0, 2: ? HEX$(PEEK(0xFFFD0003))
+80000805
+80000105
+READY.
+SPRITE 1, ON, 5, 0, 0, 0, 0, -1: ? HEX$(PEEK(0xFFFD0003)): SPRITE 1, ON, 5, 1, 1, 1, 1, 1 = 1: ? HEX$(PEEK(0xFFFD0003))
+80000205
+80001F05
+READY.
+SPRITE 1, OFF: ? HEX$(PEEK(0xFFFD0003))
+00001F05
+READY.
+SPRITE 1, ON, 5, 1, 1, 1, 1, 1, 1
+Syntax error
+SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
+SPRITE N, ON, B, P, EX, EY, MX, MY  1: behind text, wide, high, mirrored
+SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
+READY.
 SPRCOLOR 0, 1, 255, 128, 0: SPRCOLOR 127, 15, 1, 2, 3: ? HEX$(PEEK(0xFFFD1001)), HEX$(PEEK(0xFFFD17FF))
 00FF8000        00010203
 READY.
@@ -46,19 +67,28 @@ READY.
 SPRITE 0, ON, 128
 Illegal quantity
 READY.
+SPRITE 0, ON, 1,
+Syntax error
+SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
+SPRITE N, ON, B, P, EX, EY, MX, MY  1: behind text, wide, high, mirrored
+SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
+READY.
 SPRITE 0
 Syntax error
 SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
+SPRITE N, ON, B, P, EX, EY, MX, MY  1: behind text, wide, high, mirrored
 SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
 READY.
 SPRITE 0, 1
 Syntax error
 SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
+SPRITE N, ON, B, P, EX, EY, MX, MY  1: behind text, wide, high, mirrored
 SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
 READY.
 SPRITE
 Syntax error
 SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
+SPRITE N, ON, B, P, EX, EY, MX, MY  1: behind text, wide, high, mirrored
 SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
 READY.
 MOVSPR 0, 32768, 0
@@ -124,12 +154,12 @@ READY.
 SPRITE = 1
 Syntax error
 SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
+SPRITE N, ON, B, P, EX, EY, MX, MY  1: behind text, wide, high, mirrored
 SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
 READY.
 HALT
 Halted
 Screen:
-|READY.
 |DUMP 0xFFFD4000, 4
 |FFFD4000 01234567 89ABCDEF ABCDEF00 00000000
 |READY.
@@ -156,6 +186,7 @@ Screen:
 |SPRITE = 1
 |Syntax error
 |SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
+|SPRITE N, ON, B, P, EX, EY, MX, MY  1: behind text, wide, high, mirrored
 |SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
 |READY.
 |HALT

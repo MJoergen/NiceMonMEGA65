@@ -356,8 +356,25 @@ sprites, and 0 that it has not, as on the Nexys4DDR.
 
 Each sprite has two words: its position at `0xFFFD0000 + 2n`, with x in
 bits 15..0 and y in bits 31..16, both signed, and its control word at
-`0xFFFD0001 + 2n`, whose bit 31 shows the sprite and whose bits 6..0
-are the number of its bitmap. The control word keeps only these bits.
+`0xFFFD0001 + 2n`:
+
+| Bit | What it does |
+|---|---|
+| 31 | Shows the sprite. |
+| 12 | Puts the sprite behind the foreground of the screen. |
+| 11 | Magnifies it in y: each row of the bitmap covers two rows of the grid. |
+| 10 | Magnifies it in x, its columns likewise. |
+| 9 | Mirrors it in y, top to bottom. |
+| 8 | Mirrors it in x, left to right. |
+| 6..0 | The number of its bitmap. |
+
+The control word keeps only these bits. The position is the top left
+corner of the sprite, also when it is magnified or mirrored.
+The foreground is the pixels of a character that are set in its glyph,
+the pixels of the chunky mode whose color is not 0, and those of the
+bitmap mode whose color number is not 0. A sprite behind it shows only
+on the other pixels.
+
 Each sprite has its own palette of 16 colors at `0xFFFD1000 + 16n`,
 `0x00RRGGBB` as in the bitmap mode, where color 0 is transparent. The
 128 bitmaps at `0xFFFD4000` are 128 words each: row r of bitmap b is the
@@ -367,11 +384,12 @@ one store.
 
 A pixel of a sprite is 2×2 pixels of the display, so the positions are
 on a grid of 640×512, and a sprite covers 64×64 pixels of the display,
-4×2 characters. The display offset does not move the sprites. A sprite
+4×2 characters, and twice as many each way when it is magnified. The display offset does not move the sprites. A sprite
 partly off the grid shows the part on it. A sprite with a lower number
-is in front of one with a higher number, every sprite is in front of the
-screen, and the debugger's strip and page are in front of the sprites.
-All 128 may share the same rows. The display reads the sprites' words
+is in front of one with a higher number, and where the two overlap only
+the one in front counts: if it is behind the foreground, the foreground
+hides both. The debugger's strip and page are in front of the sprites.
+All 128 may share the same rows, also when they are magnified. The display reads the sprites' words
 for a row of the grid just before it shows the row, and for the first
 row at the end of the vertical blank, some 0.6 ms after the frame
 counter counts. So a program that changes its sprites right after the

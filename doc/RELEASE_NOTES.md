@@ -42,6 +42,13 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - nice_cpu is at `V3.4`. The queue of the port for Ethernet frames
   holds 256 chunks of 8 words, where it held 4 frames, so it holds 5
   frames of 1514 bytes or 128 of 60, and drops fewer.
+- On the MEGA65 a sprite can be mirrored and magnified twice, in x and
+  in y, and put behind the characters or the picture, with bits 8 to 12
+  of its control word. BASIC's `SPRITE N, ON, B` takes them as five more
+  numbers, `P, EX, EY, MX, MY`
+  ([#205](https://github.com/MJoergen/NiceMonMEGA65/issues/205),
+  [SYSTEM.md](SYSTEM.md#the-sprites),
+  [basic/README.md](../basic/README.md#sprites)).
 - Every tool sets the low latency mode of the serial port on Linux, which
   only `make hwtest` did, so a request of the link takes about 4 ms with
   an FTDI cable, where it took 17

@@ -12,15 +12,20 @@
 -- palettes, and the bitmaps, each with a read port in the VGA clock
 -- domain, which gives the word at its address a cycle later.
 --
--- Two line buffers hold a row of the grid each: 640 entries of the number
--- of the sprite in front, 7 bits, and the index of its color, 4 bits, 0
--- where no sprite is. While the display shows the row of one, the drawing
+-- A control word, ctl_i as vid_mem.vhd keeps it, has the bits of §13.1
+-- beside the bitmap's number: the sprite is shown, it is behind the
+-- foreground of the screen, and it is magnified and mirrored in y and in x
+-- (issue #205).
+--
+-- Two line buffers hold a row of the grid each: 640 entries of the bit
+-- behind of the sprite in front, its number, 7 bits, and the index of its
+-- color, 4 bits, 0 where no sprite is. While the display shows the row of one, the drawing
 -- fills the other with the next row. It starts at the first line of each
 -- row of the grid, pix_y_i - C_Y0 even, with the next row, and two lines
 -- before the grid's first line with row 0, the last two lines of the
--- vertical blank at 1280x1024. Each buffer is two memories, one of the
--- even and one of the odd entries, so the drawing writes two pixels a
--- clock, one into each.
+-- vertical blank at 1280x1024. The entries of both are in four memories,
+-- by the column modulo 4, so the drawing writes 4 columns a clock, one into
+-- each.
 --
 -- Row 0 waits for the end of the blank for the programs. The frame
 -- counter counts at the blank's start (text.vhd), 40 lines before the
@@ -28,23 +33,30 @@
 -- that changes its sprites right after a count has them all changed by
 -- then, and the display shows no frame half changed (DEVICES.md §13.2).
 --
--- The drawing first clears its buffer, 320 clocks, then walks the sprites
+-- The drawing first clears its buffer, 160 clocks, then walks the sprites
 -- from 127 down to 0, so that a lower number, written later, ends in front.
 -- For each it reads the position and the control word. A sprite that is
--- shown and has the row (0 <= row - y < 32) reads the 4 words of the row
--- of its bitmap, and writes its 32 pixels, two a clock, where the index is
--- not 0 and the column x + c is on the grid; the others take 2 clocks.
--- So a row takes at most 320 + 128 * 19 = 2752 clocks, within the 3376 of
--- two lines, and every sprite may share a row.
+-- shown and has the row (0 <= row - y < 32, or < 64 magnified in y) reads
+-- the 4 words of a row of its bitmap, and writes its 32 columns, or 64
+-- magnified in x, 4 a clock, where the index is not 0 and the column is on
+-- the grid; the others take 2 clocks. The row of the bitmap is row - y,
+-- halved if the sprite is magnified in y, and taken from 31 if it is
+-- mirrored in y. Mirrored in x, the words and the pixels in them are read
+-- from the right. A register holds the 4 pixels before they are turned to
+-- their memories, so the writes come 2 clocks after the state S_PIXELS.
+-- A row takes at most 160 + 128 * 19 = 2592 clocks, within the 3376 of two
+-- lines, so every sprite may share a row, also when all are magnified.
 --
 -- The display reads the buffer of its row at the pixel of stage 0, which
 -- pix_x_i and pix_y_i give, with the pipeline of text.vhd:
 --   1: the address of the entry, from the column of the grid
 --   2: the entry, read; its sprite and index are the address of the
 --      color in the sprites' palettes
---   3: the color, read, on color_o, and hit_o '1' when the index is not 0
+--   3: the color, read, on color_o, hit_o '1' when the index is not 0, and
+--      behind_o, the bit behind of the sprite
 -- text.vhd shows color_o where hit_o is '1' and the sprites are shown,
--- under the debugger's overlay.
+-- under the debugger's overlay, and where behind_o is '1' only where the
+-- screen has no foreground.
 --
 -- RESET
 -- None. The buffers start as zeros, and the drawing waits for the first
@@ -71,14 +83,16 @@ entity sprite is
       -- of a sprite, a color of its palette, and a word of a bitmap
       spr_addr_o  : out std_logic_vector(6 downto 0);
       pos_i       : in  std_logic_vector(31 downto 0);
-      ctl_i       : in  std_logic_vector(7 downto 0);
+      ctl_i       : in  std_logic_vector(12 downto 0);
       spal_addr_o : out std_logic_vector(10 downto 0);
       spal_i      : in  std_logic_vector(23 downto 0);
       bm_addr_o   : out std_logic_vector(13 downto 0);
       bm_i        : in  std_logic_vector(31 downto 0);
 
-      -- Stage 3: a sprite's pixel, and its color
+      -- Stage 3: a sprite's pixel, whether it is behind the foreground,
+      -- and its color
       hit_o       : out std_logic;
+      behind_o    : out std_logic;
       color_o     : out std_logic_vector(23 downto 0)
    );
 end entity sprite;
@@ -97,50 +111,69 @@ architecture synthesis of sprite is
    -- first: the drawing takes up to two lines.
    constant C_ROW0_LINE : natural := (C_Y0 + C_V_TOTAL - 2) mod C_V_TOTAL;
 
-   -- A buffer's entries: the even or the odd ones of both buffers, at the
-   -- buffer and the column / 2
-   type t_lb is array (0 to 1023) of std_logic_vector(10 downto 0);
+   -- The bits of ctl_i above the bitmap's number
+   constant C_CTL_MIRROR_X  : natural := 7;
+   constant C_CTL_MIRROR_Y  : natural := 8;
+   constant C_CTL_MAGNIFY_X : natural := 9;
+   constant C_CTL_MAGNIFY_Y : natural := 10;
+   constant C_CTL_BEHIND    : natural := 11;
+   constant C_CTL_SHOW      : natural := 12;
 
-   signal lb_even : t_lb := (others => (others => '0'));
-   signal lb_odd  : t_lb := (others => (others => '0'));
+   -- An entry of the line buffers, and four side by side: the bit behind,
+   -- the sprite's number, and the color's index
 
-   attribute ram_style : string;
-   attribute ram_style of lb_even : signal is "block";
-   attribute ram_style of lb_odd  : signal is "block";
+   subtype t_entry is std_logic_vector(11 downto 0);
+
+   type t_entries is array (0 to 3) of t_entry;
+
+   -- The entries of the columns that are m modulo 4 of both buffers, at the
+   -- buffer and the column / 4
+   type t_lb is array (0 to 511) of t_entry;
+
+   type t_lb_addrs is array (0 to 3) of unsigned(8 downto 0);
 
    -- The drawing
    type t_state is (S_IDLE, S_CLEAR, S_POS, S_CHECK, S_BITMAP, S_PIXELS);
 
-   signal state   : t_state               := S_IDLE;
-   signal row     : unsigned(8 downto 0)  := (others => '0');
-   signal clr     : unsigned(8 downto 0)  := (others => '0');
-   signal num     : unsigned(6 downto 0)  := (others => '0');
-   signal spr_x   : signed(16 downto 0)   := (others => '0');
-   signal cnt     : unsigned(3 downto 0)  := (others => '0');
-   signal shift   : std_logic_vector(23 downto 0) := (others => '0');
-   signal bm_addr : unsigned(13 downto 0) := (others => '0');
+   signal state     : t_state               := S_IDLE;
+   signal row       : unsigned(8 downto 0)  := (others => '0');
+   signal clr       : unsigned(7 downto 0)  := (others => '0');
+   signal num       : unsigned(6 downto 0)  := (others => '0');
+   signal spr_x     : signed(16 downto 0)   := (others => '0');
+   signal mirror_x  : std_logic := '0';
+   signal magnify_x : std_logic := '0';
+   signal behind    : std_logic := '0';
+   signal cnt       : unsigned(3 downto 0)  := (others => '0');
+   signal bm_addr   : unsigned(13 downto 0) := (others => '0');
 
-   -- The writes of the drawing, a cycle later
-   signal we_even    : std_logic := '0';
-   signal we_odd     : std_logic := '0';
-   signal waddr_even : unsigned(9 downto 0) := (others => '0');
-   signal waddr_odd  : unsigned(9 downto 0) := (others => '0');
-   signal wdata_even : std_logic_vector(10 downto 0) := (others => '0');
-   signal wdata_odd  : std_logic_vector(10 downto 0) := (others => '0');
+   -- The 4 pixels of S_PIXELS, a cycle later: the indexes of their colors,
+   -- the leftmost at 0, and its column
+   type t_indexes is array (0 to 3) of std_logic_vector(3 downto 0);
+
+   signal px_valid  : std_logic := '0';
+   signal px_x      : signed(16 downto 0) := (others => '0');
+   signal px_index  : t_indexes := (others => (others => '0'));
+   signal px_num    : unsigned(6 downto 0) := (others => '0');
+   signal px_behind : std_logic := '0';
+
+   -- The writes of the drawing, a cycle later still
+   signal lb_we    : std_logic_vector(3 downto 0) := (others => '0');
+   signal lb_waddr : t_lb_addrs := (others => (others => '0'));
+   signal lb_wdata : t_entries  := (others => (others => '0'));
 
    -- The display's reads
-   signal raddr_1 : unsigned(9 downto 0) := (others => '0');
-   signal odd_1   : std_logic := '0';
-   signal odd_2   : std_logic := '0';
-   signal even_2  : std_logic_vector(10 downto 0) := (others => '0');
-   signal oddw_2  : std_logic_vector(10 downto 0) := (others => '0');
-   signal entry_2 : std_logic_vector(10 downto 0);
-   signal hit_3   : std_logic := '0';
+   signal raddr_1  : unsigned(8 downto 0) := (others => '0');
+   signal lane_1   : unsigned(1 downto 0) := (others => '0');
+   signal lane_2   : unsigned(1 downto 0) := (others => '0');
+   signal lb_q_2   : t_entries := (others => (others => '0'));
+   signal entry_2  : t_entry;
+   signal hit_3    : std_logic := '0';
+   signal behind_3 : std_logic := '0';
 
 begin
 
-   assert G_MODE.h_visible >= 1280 and G_MODE.v_visible >= 1024 and 2 * C_H_TOTAL >= 2800
-      report "sprite: the grid needs 1280x1024 pixels, and 2800 clocks for a row"
+   assert G_MODE.h_visible >= 1280 and G_MODE.v_visible >= 1024 and 2 * C_H_TOTAL >= 2600
+      report "sprite: the grid needs 1280x1024 pixels, and 2600 clocks for a row"
       severity failure;
 
 
@@ -149,37 +182,28 @@ begin
    ---------------------------------------------------------------------------
 
    p_draw : process (vga_clk_i)
-      variable y_v    : unsigned(10 downto 0);
-      variable dy_v   : signed(17 downto 0);
-      variable word_v : std_logic_vector(31 downto 0);
-      variable px_v   : signed(16 downto 0);
-      variable qx_v   : signed(16 downto 0);
-      variable on_p_v : boolean;
-      variable on_q_v : boolean;
-      variable buf_v  : std_logic;
-      variable dp_v   : std_logic_vector(10 downto 0);
-      variable dq_v   : std_logic_vector(10 downto 0);
-      variable wp_v   : std_logic;
-      variable wq_v   : std_logic;
+      variable y_v     : unsigned(10 downto 0);
+      variable dy_v    : signed(17 downto 0);
+      variable line_v  : unsigned(4 downto 0);
+      variable i_v     : unsigned(2 downto 0);
+      variable low_v   : unsigned(1 downto 0);
+      variable g_v     : unsigned(1 downto 0);
+      variable group_v : signed(14 downto 0);
    begin
       if rising_edge(vga_clk_i) then
-         we_even <= '0';
-         we_odd  <= '0';
-         buf_v   := row(0);
+         px_valid <= '0';
+         lb_we    <= "0000";
 
          case state is
             when S_IDLE =>
                null;
 
             when S_CLEAR =>
-               we_even    <= '1';
-               we_odd     <= '1';
-               waddr_even <= buf_v & clr;
-               waddr_odd  <= buf_v & clr;
-               wdata_even <= (others => '0');
-               wdata_odd  <= (others => '0');
-               clr        <= clr + 1;
-               if clr = 319 then
+               lb_we    <= "1111";
+               lb_waddr <= (others => row(0) & clr);
+               lb_wdata <= (others => (others => '0'));
+               clr      <= clr + 1;
+               if clr = 159 then
                   num   <= to_unsigned(127, 7);
                   state <= S_POS;
                end if;
@@ -189,12 +213,21 @@ begin
                state <= S_CHECK;
 
             when S_CHECK =>
-               -- The row of the sprite's bitmap: row - y, from 0 to 31
-               dy_v := signed("000000000" & row) - resize(signed(pos_i(31 downto 16)), 18);
-               if ctl_i(7) = '1' and dy_v >= 0 and dy_v < 32 then
-                  bm_addr <= unsigned(ctl_i(6 downto 0)) & unsigned(dy_v(4 downto 0)) & "00";
-                  spr_x   <= resize(signed(pos_i(15 downto 0)), 17);
-                  cnt     <= (others => '0');
+               -- The row of the sprite: row - y, from 0 to 31, or to 63 and
+               -- halved if it is magnified in y
+               dy_v := signed(resize(row, 18)) - resize(signed(pos_i(31 downto 16)), 18);
+               if ctl_i(C_CTL_MAGNIFY_Y) = '1' then
+                  dy_v := shift_right(dy_v, 1);
+               end if;
+               line_v    := unsigned(dy_v(4 downto 0)) xor (4 downto 0 => ctl_i(C_CTL_MIRROR_Y));
+               mirror_x  <= ctl_i(C_CTL_MIRROR_X);
+               magnify_x <= ctl_i(C_CTL_MAGNIFY_X);
+               behind    <= ctl_i(C_CTL_BEHIND);
+               spr_x     <= resize(signed(pos_i(15 downto 0)), 17);
+               cnt       <= (others => '0');
+               if ctl_i(C_CTL_SHOW) = '1' and dy_v >= 0 and dy_v < 32 then
+                  -- The first word of the row, or the last if mirrored in x
+                  bm_addr <= unsigned(ctl_i(6 downto 0)) & line_v & (1 downto 0 => ctl_i(C_CTL_MIRROR_X));
                   state   <= S_BITMAP;
                elsif num = 0 then
                   state <= S_IDLE;
@@ -208,48 +241,38 @@ begin
                state <= S_PIXELS;
 
             when S_PIXELS =>
-               -- Pixels 2 * cnt and 2 * cnt + 1 of the row, the leftmost in
-               -- the top bits of a word. A word comes from the memory at
-               -- every fourth count, and the next is read then.
-               if cnt(1 downto 0) = "00" then
-                  word_v  := bm_i;
-                  bm_addr <= bm_addr + 1;
-               else
-                  word_v := shift & X"00";
-               end if;
-               shift <= word_v(23 downto 0);
-               px_v   := spr_x + signed(resize(cnt & '0', 17));
-               qx_v   := px_v + 1;
-               on_p_v := px_v >= 0 and px_v < 640;
-               on_q_v := qx_v >= 0 and qx_v < 640;
-               dp_v   := std_logic_vector(num) & word_v(31 downto 28);
-               dq_v   := std_logic_vector(num) & word_v(27 downto 24);
-               wp_v   := '0';
-               wq_v   := '0';
-               if on_p_v and word_v(31 downto 28) /= "0000" then
-                  wp_v := '1';
-               end if;
-               if on_q_v and word_v(27 downto 24) /= "0000" then
-                  wq_v := '1';
-               end if;
-               -- px_v and qx_v differ in bit 0, so one goes to each memory.
-               if px_v(0) = '0' then
-                  we_even    <= wp_v;
-                  waddr_even <= buf_v & unsigned(px_v(9 downto 1));
-                  wdata_even <= dp_v;
-                  we_odd     <= wq_v;
-                  waddr_odd  <= buf_v & unsigned(qx_v(9 downto 1));
-                  wdata_odd  <= dq_v;
-               else
-                  we_odd     <= wp_v;
-                  waddr_odd  <= buf_v & unsigned(px_v(9 downto 1));
-                  wdata_odd  <= dp_v;
-                  we_even    <= wq_v;
-                  waddr_even <= buf_v & unsigned(qx_v(9 downto 1));
-                  wdata_even <= dq_v;
+               -- The columns 4 * cnt to 4 * cnt + 3 of the sprite, g_v of
+               -- them here. They show the pixels 4 * cnt + g_v of the row,
+               -- or (4 * cnt + g_v) / 2 magnified in x, 8 to a word, the
+               -- leftmost in its top bits, so a word lasts 2 clocks or 4.
+               -- i_v is the pixel in the word, counted from the right if
+               -- mirrored.
+               for g in 0 to 3 loop
+                  g_v := to_unsigned(g, 2);
+                  if magnify_x = '1' then
+                     i_v := cnt(1 downto 0) & g_v(1);
+                  else
+                     i_v := cnt(0) & g_v;
+                  end if;
+                  i_v         := i_v xor (2 downto 0 => mirror_x);
+                  px_index(g) <= bm_i(31 - 4 * to_integer(i_v) downto 28 - 4 * to_integer(i_v));
+               end loop;
+               px_valid  <= '1';
+               px_x      <= spr_x + signed(shift_left(resize(cnt, 17), 2));
+               px_num    <= num;
+               px_behind <= behind;
+               -- The memory gives a word 2 clocks after its address is set
+               -- here, when the one before is done.
+               if (magnify_x = '0' and cnt(0) = '0') or
+                  (magnify_x = '1' and cnt(1 downto 0) = "10") then
+                  if mirror_x = '1' then
+                     bm_addr(1 downto 0) <= bm_addr(1 downto 0) - 1;
+                  else
+                     bm_addr(1 downto 0) <= bm_addr(1 downto 0) + 1;
+                  end if;
                end if;
                cnt <= cnt + 1;
-               if cnt = 15 then
+               if cnt = 15 or (cnt = 7 and magnify_x = '0') then
                   if num = 0 then
                      state <= S_IDLE;
                   else
@@ -258,6 +281,25 @@ begin
                   end if;
                end if;
          end case;
+
+         -- The 4 pixels into the memories of their columns. The memory m
+         -- takes the pixel m - px_x modulo 4, and its column / 4 is that of
+         -- px_x, or the next one where the columns pass a multiple of 4.
+         if px_valid = '1' then
+            low_v := unsigned(px_x(1 downto 0));
+            for m in 0 to 3 loop
+               g_v     := to_unsigned(m, 2) - low_v;
+               group_v := px_x(16 downto 2);
+               if m < low_v then
+                  group_v := group_v + 1;
+               end if;
+               if group_v >= 0 and group_v < 160 and px_index(to_integer(g_v)) /= "0000" then
+                  lb_we(m) <= '1';
+               end if;
+               lb_waddr(m) <= row(0) & unsigned(group_v(7 downto 0));
+               lb_wdata(m) <= px_behind & std_logic_vector(px_num) & px_index(to_integer(g_v));
+            end loop;
+         end if;
 
          -- The next row, at the start of the first line of a row of the
          -- grid, and row 0 two lines before the grid's first, at the end
@@ -285,19 +327,24 @@ begin
    -- The line buffers: written by the drawing, read by the display
    ---------------------------------------------------------------------------
 
-   p_lb : process (vga_clk_i)
+   gen_lb : for m in 0 to 3 generate
+      signal lb : t_lb := (others => (others => '0'));
+
+      attribute ram_style : string;
+      attribute ram_style of lb : signal is "block";
    begin
-      if rising_edge(vga_clk_i) then
-         if we_even = '1' then
-            lb_even(to_integer(waddr_even)) <= wdata_even;
+
+      p_lb : process (vga_clk_i)
+      begin
+         if rising_edge(vga_clk_i) then
+            if lb_we(m) = '1' then
+               lb(to_integer(lb_waddr(m))) <= lb_wdata(m);
+            end if;
+            lb_q_2(m) <= lb(to_integer(raddr_1));
          end if;
-         if we_odd = '1' then
-            lb_odd(to_integer(waddr_odd)) <= wdata_odd;
-         end if;
-         even_2 <= lb_even(to_integer(raddr_1));
-         oddw_2 <= lb_odd(to_integer(raddr_1));
-      end if;
-   end process p_lb;
+      end process p_lb;
+
+   end generate gen_lb;
 
 
    ---------------------------------------------------------------------------
@@ -313,24 +360,25 @@ begin
          -- bit 0 is the buffer.
          x_v     := unsigned(pix_x_i) - C_X0;
          y_v     := unsigned(pix_y_i) - C_Y0;
-         raddr_1 <= y_v(1) & x_v(10 downto 2);
-         odd_1   <= x_v(1);
+         raddr_1 <= y_v(1) & x_v(10 downto 3);
+         lane_1  <= x_v(2 downto 1);
 
          -- Stage 2: the entry, read
-         odd_2 <= odd_1;
+         lane_2 <= lane_1;
 
          -- Stage 3: the color, read
          hit_3 <= '0';
          if entry_2(3 downto 0) /= "0000" then
             hit_3 <= '1';
          end if;
+         behind_3 <= entry_2(11);
       end if;
    end process p_show;
 
-   entry_2     <= oddw_2 when odd_2 = '1' else
-                  even_2;
-   spal_addr_o <= entry_2;
+   entry_2     <= lb_q_2(to_integer(lane_2));
+   spal_addr_o <= entry_2(10 downto 0);
    hit_o       <= hit_3;
+   behind_o    <= behind_3;
    color_o     <= spal_i;
 
 end architecture synthesis;

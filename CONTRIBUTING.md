@@ -313,8 +313,12 @@ The testbenches are these:
   of the grid, in front of each other, and under the strip. Last it
   moves two sprites right after the toggle of the vertical blank, as a
   program does that waits for the frame counter, and checks that the
-  first lines of the next frame show them moved. It takes about nine
-  minutes.
+  first lines of the next frame show them moved. Then come the bits of
+  the sprites' control words: 128 magnified and mirrored sprites on the
+  same rows, the most that the drawing has to do in two lines, over the
+  bitmap, and each combination of the bits, with magnified sprites past
+  each edge and sprites behind the foreground, over a whole frame of the
+  chunky mode and one of the text. It takes about 20 minutes.
 - `sim/tb_dbg.vhd` tests the on-board debugger on the system, with
   `sim/dbg.nasm` in the ROM, a count to 0x800 and a halt. The strip
   after reset has no registers and NO LINK, and the debugger is Off,

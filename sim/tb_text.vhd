@@ -48,8 +48,15 @@
 -- grid, as a program does that waits for the frame counter, and it checks
 -- the first 32 lines of the seventh frame: they show the sprites moved
 -- from the first line on, as the drawing of row 0 waits for the end of
--- the blank. It stops there, for each frame takes over a minute to
--- simulate.
+-- the blank. Then it shows the bits of the sprites' control words (issue
+-- #205): in the first 130 lines of the eighth frame, 128 magnified and
+-- mirrored sprites on the same rows over the bitmap, some of them behind
+-- its foreground; in the whole ninth frame, over the chunky mode, a sprite
+-- of each combination of the bits, one behind the foreground in front of
+-- one that is not, and magnified ones past each edge of the grid; and in
+-- the whole tenth frame the same over the text, with the cursor over a
+-- sprite behind. The eighth frame takes the longest row that the drawing
+-- has. It stops there, for each frame takes over a minute to simulate.
 
 library ieee;
    use ieee.std_logic_1164.all;
@@ -81,16 +88,6 @@ architecture simulation of tb_text is
    type t_spos is array (0 to 127) of std_logic_vector(31 downto 0);
    type t_spal is array (0 to 2047) of std_logic_vector(23 downto 0);
    type t_sbm is array (0 to 16383) of std_logic_vector(31 downto 0);
-   type t_list is array (natural range <>) of natural;
-
-   -- The sprites that p_write sets, the rest hidden: sprite 0 past the
-   -- left and the top edges, 1 in front of 2, 3 hidden, 5 partly under
-   -- the strip at the top, 10 to 40 on the same rows, overlapping, 50 with
-   -- one pixel on the grid at the bottom left, and 127 past the right and
-   -- the bottom edges
-   constant C_SPRITES : t_list := (0, 1, 2, 3, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
-      21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35,
-      36, 37, 38, 39, 40, 50, 127);
 
    signal clk     : std_logic := '1';
    signal vga_clk : std_logic := '1';
@@ -104,6 +101,10 @@ architecture simulation of tb_text is
    -- p_check asks p_write to move the sprites, and p_write has moved them
    signal move  : boolean := false;
    signal moved : boolean := false;
+   -- Then it asks for the sprites and the words of the eighth frame, and
+   -- of the ninth and the tenth, and p_write has written them
+   signal scene_req  : natural := 0;
+   signal scene_done : natural := 0;
 
    signal ctl_we   : std_logic := '0';
    signal cur_x    : std_logic_vector(6 downto 0) := (others => '0');
@@ -172,28 +173,43 @@ architecture simulation of tb_text is
                      at_top : boolean;
                      chunk  : boolean;
                      bmp    : boolean) return std_logic_vector is
-      -- The sprite pixel in front at the pixel of the grid (gx, gy), and
-      -- whether there is one
-      procedure sprite_at(gx, gy : integer; hit : out boolean; color : out std_logic_vector) is
-         variable n_v    : natural;
+      -- The sprite pixel in front at the pixel of the grid (gx, gy),
+      -- whether there is one, and whether its sprite is behind the
+      -- foreground
+      procedure sprite_at(gx, gy : integer; hit, behind : out boolean; color : out std_logic_vector) is
          variable r_v    : integer;
          variable c_v    : integer;
          variable word_v : std_logic_vector(31 downto 0);
          variable idx_v  : natural;
       begin
-         hit := false;
-         for k in C_SPRITES'range loop
-            n_v := C_SPRITES(k);
-            if sctl(n_v)(31) = '1' then
-               r_v := gy - to_integer(signed(spos(n_v)(31 downto 16)));
-               c_v := gx - to_integer(signed(spos(n_v)(15 downto 0)));
-               if r_v >= 0 and r_v < 32 and c_v >= 0 and c_v < 32 then
-                  word_v := sbm(to_integer(sctl(n_v)(6 downto 0)) * 128 + r_v * 4 + c_v / 8);
-                  idx_v  := to_integer(word_v(31 - 4 * (c_v mod 8) downto 28 - 4 * (c_v mod 8)));
-                  if idx_v /= 0 then
-                     hit   := true;
-                     color := spal(n_v * 16 + idx_v);
-                     return;
+         hit    := false;
+         behind := false;
+         for n in 0 to 127 loop
+            if sctl(n)(31) = '1' then
+               r_v := gy - to_integer(signed(spos(n)(31 downto 16)));
+               c_v := gx - to_integer(signed(spos(n)(15 downto 0)));
+               if r_v >= 0 and c_v >= 0 then
+                  if sctl(n)(11) = '1' then
+                     r_v := r_v / 2;
+                  end if;
+                  if sctl(n)(10) = '1' then
+                     c_v := c_v / 2;
+                  end if;
+                  if r_v < 32 and c_v < 32 then
+                     if sctl(n)(9) = '1' then
+                        r_v := 31 - r_v;
+                     end if;
+                     if sctl(n)(8) = '1' then
+                        c_v := 31 - c_v;
+                     end if;
+                     word_v := sbm(to_integer(sctl(n)(6 downto 0)) * 128 + r_v * 4 + c_v / 8);
+                     idx_v  := to_integer(word_v(31 - 4 * (c_v mod 8) downto 28 - 4 * (c_v mod 8)));
+                     if idx_v /= 0 then
+                        hit    := true;
+                        behind := sctl(n)(12) = '1';
+                        color  := spal(n * 16 + idx_v);
+                        return;
+                     end if;
                   end if;
                end if;
             end if;
@@ -201,6 +217,7 @@ architecture simulation of tb_text is
       end procedure sprite_at;
 
       variable hit_v : boolean;
+      variable bhd_v : boolean;
       variable spc_v : std_logic_vector(23 downto 0);
       -- The program's 32 rows, which fill the lines
       constant C_Y0  : natural := (C_MODE.v_visible - 32 * 32) / 2;
@@ -228,10 +245,12 @@ architecture simulation of tb_text is
          orow := (row + 28) mod 32;
       end if;
       over  := (orow >= 28 and shown) or (orow < 28 and paged);
+      hit_v := false;
       if spr and not over then
-         -- A pixel of a sprite is 2x2, in front of the screen
-         sprite_at((x - C_X0) / 2, (y - C_Y0) / 2, hit_v, spc_v);
-         if hit_v then
+         -- A pixel of a sprite is 2x2, in front of the screen, or with the
+         -- bit behind where the screen has no foreground
+         sprite_at((x - C_X0) / 2, (y - C_Y0) / 2, hit_v, bhd_v, spc_v);
+         if hit_v and not bhd_v then
             return spc_v;
          end if;
       end if;
@@ -241,6 +260,9 @@ architecture simulation of tb_text is
          -- A pixel of 8x8, the background of its word, and no cursor
          word := scr((disp + (y - C_Y0) / 8 * 160 + (x - C_X0) / 8) mod 2 ** C_SCR_BITS);
          c    := word(31 downto 20);
+         if hit_v and c = 0 then
+            return spc_v;
+         end if;
          return c(11 downto 8) & c(11 downto 8) & c(7 downto 4) & c(7 downto 4) &
                 c(3 downto 0) & c(3 downto 0);
       elsif bmp then
@@ -248,6 +270,9 @@ architecture simulation of tb_text is
          -- color of the palette at its byte
          word := scr((disp + (y - C_Y0) / 4 * 80 + (x - C_X0) / 16) mod 2 ** C_SCR_BITS);
          b    := ((x - C_X0) / 4) mod 4;
+         if hit_v and word(8 * b + 7 downto 8 * b) = 0 then
+            return spc_v;
+         end if;
          return pal(to_integer(word(8 * b + 7 downto 8 * b)));
       else
          word := scr((disp + row * 80 + col) mod 2 ** C_SCR_BITS);
@@ -267,6 +292,8 @@ architecture simulation of tb_text is
       end if;
       if glyph(15 - (x - C_X0) mod 16) = '1' then
          c := fg;
+      elsif hit_v then
+         return spc_v;
       else
          c := bg;
       end if;
@@ -423,7 +450,7 @@ begin
       begin
          pos_model(n) <= std_logic_vector(to_signed(y, 16)) & std_logic_vector(to_signed(x, 16));
          put_vid(2 * n, std_logic_vector(to_signed(y, 16)) & std_logic_vector(to_signed(x, 16)));
-         ctl_model(n) <= ctl(31) & (30 downto 7 => '0') & ctl(6 downto 0);
+         ctl_model(n) <= ctl and X"80001F7F";
          put_vid(2 * n + 1, ctl);
          for i in 1 to 15 loop
             spal_model(n * 16 + i) <= to_slv(((n * 16 + i) * 40503 + 99) mod 2 ** 24, 24);
@@ -517,7 +544,7 @@ begin
       check_vid(16#20FF#, X"00" & pal_model(255));
       -- The sprites
       put_sprite(0, -8, -5, X"80000000");
-      put_sprite(1, 100, 60, X"FFFFFF81");
+      put_sprite(1, 100, 60, X"FFFFE081");
       put_sprite(2, 110, 70, X"80000002");
       put_sprite(3, 300, 300, X"00000001");
       put_sprite(5, 200, 2, X"80000001");
@@ -538,6 +565,60 @@ begin
       put_sprite(0, 3, -20, X"80000000");
       put_sprite(5, 200, -2, X"80000001");
       moved <= true;
+
+      -- The bits of a control word (issue #205). First all 128 sprites on
+      -- the same rows of the grid, past its top edge, each magnified in x
+      -- and in y, in each combination of the mirrors, every other four of
+      -- them behind the foreground, over a bitmap that has a byte of 0 in
+      -- each second word
+      wait until scene_req = 1;
+      wait until rising_edge(clk);
+      for i in 20000 to 20000 + 34 * 80 - 1 loop
+         if i mod 2 = 0 then
+            put(i, to_slv((i * 7919) mod 2 ** 16, 16) & X"0041");
+         end if;
+      end loop;
+      for n in 0 to 127 loop
+         put_sprite(n, n * 5 - 30, -3, X"80000C00" or to_slv((n mod 4) * 256, 32) or
+                                       to_slv((n / 4) mod 2 * 4096, 32) or to_slv(n mod 3, 32));
+      end loop;
+      check_vid(16#00FF#, ctl_model(127));
+      put_vid(16#00FF#, X"FFFFFFFF");
+      check_vid(16#00FF#, X"80001F7F");
+      put_vid(16#00FF#, ctl_model(127));
+      scene_done <= 1;
+
+      -- Then sprite n below 32 with the bits n of 12..8; 39 behind the
+      -- foreground, in front of 47, which is not; 40 behind the cursor;
+      -- and magnified ones past each edge, with one column or row on the
+      -- grid or more. The chunky mode's pixels have the color 0 in stripes.
+      wait until scene_req = 2;
+      wait until rising_edge(clk);
+      for i in 2608 to 19999 loop
+         if (i / 3) mod 2 = 0 then
+            put(i, X"000FFF41");
+         end if;
+      end loop;
+      for n in 0 to 127 loop
+         ctl_model(n) <= (others => '0');
+         put_vid(2 * n + 1, X"00000000");
+      end loop;
+      for n in 0 to 31 loop
+         put_sprite(n, (n mod 8) * 78 + 5, (n / 8) * 110 + 10,
+                    X"80000000" or to_slv(n * 256, 32) or to_slv(n mod 3, 32));
+      end loop;
+      put_sprite(39, 395, 445, X"80001000");
+      put_sprite(40, 30, 470, X"80001001");
+      put_sprite(41, -33, 450, X"80000400");
+      put_sprite(42, -63, 470, X"80000D02");
+      put_sprite(43, 600, 450, X"80000601");
+      put_sprite(44, 639, 300, X"80000C02");
+      put_sprite(45, 300, -63, X"80000801");
+      put_sprite(46, 350, 500, X"80000F00");
+      put_sprite(47, 400, 450, X"80000002");
+      put_sprite(48, -21, 200, X"80000700");
+      put_sprite(49, 500, 511, X"80001C01");
+      scene_done <= 2;
       wait;
    end process p_write;
 
@@ -744,6 +825,38 @@ begin
       ctl_we <= '0';
       wait until moved;
       check_frame(32, 20000, true, 5, 30, false, false, true, true, false, true, false, true);
+
+      -- The bits of the sprites' control words, 128 magnified sprites on
+      -- the first rows of the grid, over the bitmap. Their words are
+      -- written in the rest of the seventh frame.
+      scene_req <= 1;
+      wait until scene_done = 1;
+      if vs /= C_MODE.sync_active then
+         wait until vs = C_MODE.sync_active;
+      end if;
+      check_frame(130, 20000, true, 5, 30, false, false, true, true, false, true, false, true);
+
+      -- Each combination of the bits, and the edges, over the chunky mode
+      scene_req <= 2;
+      wait until scene_done = 2;
+      if vs /= C_MODE.sync_active then
+         wait until vs = C_MODE.sync_active;
+      end if;
+      wait until rising_edge(clk);
+      offs   <= (others => '0');
+      mode   <= "101";
+      ctl_we <= '1';
+      wait until rising_edge(clk);
+      ctl_we <= '0';
+      check_frame(C_MODE.v_visible, 0, true, 5, 30, false, false, true, true, true, false, false, true);
+
+      -- And over the text, with the cursor over sprite 40
+      wait until rising_edge(clk);
+      mode   <= "100";
+      ctl_we <= '1';
+      wait until rising_edge(clk);
+      ctl_we <= '0';
+      check_frame(C_MODE.v_visible, 0, true, 5, 30, false, false, true, true, false, false, false, true);
 
       running <= false;
       wait;

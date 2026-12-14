@@ -987,7 +987,11 @@ BASIC uses the FPU's.
   set or read back after a write that is undone, as the Nexys4DDR has
   RAM in the block for video; else it is the error 119, `No sprites`.
   They are four new keywords, in 344 words with their help (measured
-  2026-12-03).
+  2026-12-03). The bits of nice_cpu's `V3.4` (#205) are five more numbers
+  of `SPRITE N, ON, B`, in the order of BASIC 7 and BASIC 65: the
+  priority, the size in x and in y, and after them the mirrors, which
+  those have not. A statement of their own would need a keyword, and
+  bits added to `B` would have to be looked up.
 - **`ON FRAME GOSUB N`** (#193, decided on 2026-12-03) calls line `N`
   once a frame, as `GOSUB` does, for a game that moves its sprites
   each frame while its other work takes longer. nice_cpu has no

@@ -1656,6 +1656,7 @@ statements is the error 119, `No sprites`.
 | Statement | What it does |
 |---|---|
 | `SPRITE N, ON [, B]` | Shows sprite `N` with bitmap `B`, by default bitmap `N`. |
+| `SPRITE N, ON, B, P, EX, EY, MX, MY` | Shows it behind the text, larger, or mirrored, as the table below says. The last of them can be left out, and are then 0. |
 | `SPRITE N, OFF` | Hides sprite `N`. |
 | `SPRITE OFF` | Hides all the sprites. |
 | `MOVSPR N, X, Y` | Puts sprite `N`'s top left corner at `X`, `Y`, on a grid of 640 by 512 over the screen, two of its pixels to one of a sprite. `X` and `Y` are -32768 to 32767, so a sprite can be partly or wholly off the screen. |
@@ -1665,6 +1666,19 @@ statements is the error 119, `No sprites`.
 A number past its limits, or a string of `SPRDEF` that is not 32 such
 characters, is an `Illegal quantity`, and the row stays as it was. A
 sprite with a lower number is in front of one with a higher number.
+
+Each of the last five numbers of `SPRITE` is 0 for no, and any other
+number, such as 1, for yes:
+
+| Number | What it does |
+|---|---|
+| `P` | Puts the sprite behind the characters of the text, so that it shows only in their background. In the chunky mode of `GRAPHIC` it shows only where the pixels are color 0, and in the bitmap mode where they are color number 0. |
+| `EX`, `EY` | Makes the sprite twice as wide, and twice as high. Its top left corner stays at `X`, `Y`. |
+| `MX`, `MY` | Mirrors the sprite, left to right, and top to bottom, so that one bitmap serves a figure that walks both ways. |
+
+`SPRITE 0, ON, 5, 0, 1, 1` shows bitmap 5 at twice its size. Each
+`SPRITE N, ON` sets all of them again, so `SPRITE 0, ON, 5` ends them.
+
 This draws a ball, and moves it across the screen:
 
 ```
@@ -2333,7 +2347,7 @@ table, and `make romsize` writes it again.
 | `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1353 | 5 |
 | `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1435 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 979 | 45 |
-| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 902 | 11 |
+| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 919 | 11 |
 | `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 559 | 20 |
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 2239 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 815 | 22 |
@@ -2342,8 +2356,8 @@ table, and `make romsize` writes it again.
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 178 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 107 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
-| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1338 | 1338 |
+| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1352 | 1352 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 21876 | 2545 |
+| In all | | 21907 | 2559 |
 <!-- /romsize basic -->

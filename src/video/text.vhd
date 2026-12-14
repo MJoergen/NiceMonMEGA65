@@ -45,7 +45,11 @@
 --
 -- With G_SPRITES, bit 2 of mode_i, bit 8 of the mode word, shows the
 -- sprites of §13 (sprite.vhd, issue #190) over the text, the chunky mode,
--- or the bitmap, and under the debugger's page and strip. The palette and
+-- or the bitmap, and under the debugger's page and strip. A sprite with
+-- the bit behind shows only where the screen has no foreground (issue
+-- #205): the pixels of a glyph in the text, whatever the cursor does to
+-- the colors, those of the chunky mode whose color is not 0, and those of
+-- the bitmap mode whose byte is not 0. The palette and
 -- the sprites' memories are the block for video at 0xFFFD0000-7FFF
 -- (vid_mem.vhd), which the bus reads and writes through vid_*_i and
 -- vid_rdata_o, in the system clock domain, as the fonts.
@@ -99,9 +103,10 @@
 --      chunky mode; the font's address is the code of stage 2's word and
 --      the line. In the bitmap mode, the color of the pixel, read from the
 --      palette at the byte of stage 2's word. The sprite's color, if one
---      is there (sprite.vhd).
---   4: the color of the pixel, the sprite's where it has one, and the
---      outputs
+--      is there (sprite.vhd), and in the modes of pixels whether the pixel
+--      is foreground.
+--   4: the color of the pixel, the sprite's where it has one that the
+--      foreground does not hide, and the outputs
 -- The sync signals and the visible area go through the same stages, so the
 -- outputs all belong to the same pixel. The outputs are registers, with
 -- the color 0 outside the visible area.
@@ -297,14 +302,20 @@ architecture synthesis of text is
    signal fg_3       : std_logic_vector(11 downto 0) := (others => '0');
    signal bg_3       : std_logic_vector(11 downto 0) := (others => '0');
    signal col_3      : std_logic_vector(3 downto 0) := (others => '0');
+   -- '1' when the pixel is the chunky mode's or the bitmap mode's, and '1'
+   -- when such a pixel is foreground
+   signal pixel_3    : std_logic := '0';
+   signal solid_3    : std_logic := '0';
 
-   -- The sprites (sprite.vhd): a sprite's pixel at stage 3, its color, and
-   -- the ports of the sprites' memories in vid_mem.vhd
+   -- The sprites (sprite.vhd): a sprite's pixel at stage 3, whether it is
+   -- behind the foreground, its color, and the ports of the sprites'
+   -- memories in vid_mem.vhd
    signal spr_hit_3   : std_logic;
+   signal spr_bhd_3   : std_logic;
    signal spr_color_3 : std_logic_vector(23 downto 0);
    signal spr_addr    : std_logic_vector(6 downto 0);
    signal spr_pos     : std_logic_vector(31 downto 0);
-   signal spr_ctl     : std_logic_vector(7 downto 0);
+   signal spr_ctl     : std_logic_vector(12 downto 0);
    signal spal_addr   : std_logic_vector(10 downto 0);
    signal spal_word   : std_logic_vector(23 downto 0);
    signal bm_addr     : std_logic_vector(13 downto 0);
@@ -456,6 +467,7 @@ begin
             bm_addr_o   => bm_addr,
             bm_i        => bm_word,
             hit_o       => spr_hit_3,
+            behind_o    => spr_bhd_3,
             color_o     => spr_color_3
          ); -- i_sprite
 
@@ -464,6 +476,7 @@ begin
       spal_addr   <= (others => '0');
       bm_addr     <= (others => '0');
       spr_hit_3   <= '0';
+      spr_bhd_3   <= '0';
       spr_color_3 <= (others => '0');
    end generate gen_sprites;
 
@@ -565,6 +578,8 @@ begin
       variable fg_v   : std_logic_vector(11 downto 0);
       variable bg_v   : std_logic_vector(11 downto 0);
       variable show_v : std_logic;
+      variable bit_v  : std_logic;
+      variable fore_v : std_logic;
    begin
       if rising_edge(vga_clk_i) then
          -- The cursor blinks with bit 4 of the frame counter: 16 frames on
@@ -701,18 +716,30 @@ begin
          col_3  <= col_2;
          bmp_3  <= bmp_2;
          ovl_3  <= ovl_2;
+         -- The foreground of the modes of pixels
+         pixel_3 <= chunky_2 or bmp_2;
+         solid_3 <= '0';
+         if (chunky_2 = '1' and bg_v /= 0) or (bmp_2 = '1' and pal_addr_2 /= 0) then
+            solid_3 <= '1';
+         end if;
 
          -- Stage 4. The leftmost pixel of the glyph is its bit 15. Each
          -- 4-bit component of a color of 12 bits is expanded to 8 bits by
          -- repeating it, so that the full range is used (0xF is 0xFF); a
          -- color of the palette has 8 bits already.
+         bit_v  := glyph_3(C_CHAR_WIDTH - 1 - to_integer(col_3));
+         fore_v := bit_v;
+         if pixel_3 = '1' then
+            fore_v := solid_3;
+         end if;
          color_4 <= (others => '0');
          if text_3 = '1' then
-            if G_SPRITES and mode_vga(2) = '1' and spr_hit_3 = '1' and ovl_3 = '0' then
+            if G_SPRITES and mode_vga(2) = '1' and spr_hit_3 = '1' and ovl_3 = '0' and
+               (spr_bhd_3 = '0' or fore_v = '0') then
                color_4 <= spr_color_3;
             elsif bmp_3 = '1' then
                color_4 <= pal_3;
-            elsif glyph_3(C_CHAR_WIDTH - 1 - to_integer(col_3)) = '1' then
+            elsif bit_v = '1' then
                color_4 <= expand(fg_3);
             else
                color_4 <= expand(bg_3);
