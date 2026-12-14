@@ -962,7 +962,8 @@ bcd_inc
 ; R1, taken off the stack. Both use R1-R7 and R9. flag_word: that of a
 ; number there already, for compiled code (basic_comp.nasm), which reads
 ; the flags and the class at once, as a RET costs as much as 7
-; instructions. Uses R1. word_err: the error of one that fails.
+; instructions. Uses R1. word_err: the error of one that fails, that
+; of the flags first.
 flag_word
                 AND     R1, @FPU_STATUS, 0xF00+FPU_FITS
                 CMP     R1, FPU_FITS
@@ -1738,6 +1739,7 @@ err
                 MOVE    @FPU_CMD, FPU_CLEAR
                 CLR     @V_SSP
                 MOVE    SP, STACK
+                CALL    w_out           ; a compiled function's words (basic_comp.nasm)
                 TST     @V_ETOK         ; in the line typed: where, for ed_redo,
         ?Z      JMP     :+
                 MOVE    @V_EPOS, R5

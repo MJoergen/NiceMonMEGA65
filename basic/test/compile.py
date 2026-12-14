@@ -30,6 +30,13 @@ times, out of every loop, and from an inner FOR to the NEXT of the one
 around it. The arrays and RND's seed are set before each call, and the
 arrays' sums are compared after it too.
 
+After them come functions on whole numbers (issue #223), whose variables
+with % are words while the code runs: sums, comparisons, subscripts of
+W%, Q%, and P, and FOR and DO loops, near the ends of a word too, and
+with a variable that has no value yet. As the first call gives it one,
+the same program runs in two machines, of which one compiles. After each
+call the variables and the arrays must be the same too.
+
 Exits with status 1 when a pair differs. Only the Python standard
 library is used.
 """
@@ -48,6 +55,7 @@ CALLS = 2
 LINED_PROGRAMS = 10
 LINED = 20
 LOOPED_PROGRAMS = 8
+WORD_PROGRAMS = 4
 STEPS = 1_000_000_000
 MAX_LINE = 240                          # the characters of a DEF, below BASIC's 254
 
@@ -389,6 +397,182 @@ def check_lined(emu: str, rom: str, r: random.Random, programs: int) -> int:
     return bad
 
 
+WORDS = ["0", "1", "2", "3", "7", "-1", "-2", "0x10", "100000"] * 4 + [
+    "0xFFFFFFFE", "2147483647", "2147483646", "-2147483647", "0x80000000", "2147483648", "1.5", "-0.5"]
+
+
+class Words:
+    """The lines of a random function on whole numbers (issue #223), whose
+    variables with % are words while its code runs: some have no value
+    before the call, and the numbers come near the ends of a word."""
+
+    def __init__(self, r: random.Random, k: int) -> None:
+        self.r = r
+        self.number = 100 * k + 100
+        self.text: List[str] = []
+        self.fors = 0
+        self.own = f"U{k}%"             # a variable of this function alone, with no value yet
+
+    def put(self, text: str) -> None:
+        self.text.append(f"{self.number} {text}")
+        self.number += 1
+
+    def name(self) -> str:
+        return self.own if self.r.random() < 0.02 else self.r.choice(
+            ["A%", "B%", "C%", "D%", "X%", "A%", "B%", "Y"])
+
+    def cell(self) -> str:
+        index = self.r.choice(["A% AND 3", "I%", "3 - I%", "I%", "2", "1", "0", "B% AND 3",
+                               "W%(I%) AND 3", "I%", "3 - I%"])
+        if self.r.random() < 0.04:
+            index = self.r.choice([self.word(), "I% + 1"])
+        return self.r.choice([f"W%({index})", f"W%({index})", f"Q%({index}, {self.r.choice('01')})",
+                              f"Q%({self.r.choice('0123')}, {index})", f"P({index})"])
+
+    def word(self) -> str:
+        k = self.r.random()
+        if k < 0.6:
+            return self.name()
+        return self.r.choice(WORDS)
+
+    def operand(self) -> str:
+        return self.cell() if self.r.random() < 0.2 else self.word()
+
+    def x(self) -> str:
+        k = self.r.random()
+        if k < 0.3:
+            return self.operand()
+        if k < 0.85:
+            return f"{self.operand()} {self.r.choice('++-*')} {self.operand()}"
+        return (f"{self.operand()} {self.r.choice(BINARY)} {self.operand()} "
+                f"{self.r.choice(BINARY)} {self.operand()}")
+
+    def condition(self) -> str:
+        test = f"{self.operand()} {self.r.choice(['=', '<>', '<', '>', '<=', '>='])} {self.operand()}"
+        k = self.r.random()
+        if k < 0.1:
+            return f"{test} AND {self.operand()} > 0"
+        return self.x() if k < 0.2 else test
+
+    def statement(self) -> str:
+        target = self.cell() if self.r.random() < 0.3 else self.name()
+        return f"{target} {self.r.choice(['=', '=', '=', '+=', '-='])} {self.x()}"
+
+    def simple(self) -> str:
+        k = self.r.random()
+        if k < 0.35:
+            other = f" ELSE {self.statement()}" if self.r.random() < 0.5 else ""
+            return f"IF {self.condition()} THEN {self.statement()}{other}"
+        return self.statement()
+
+    def guard(self) -> None:
+        self.put("G% += 1: IF G% > 25 THEN = G%")
+
+    def block(self, n: int, depth: int) -> None:
+        for _ in range(n):
+            k = self.r.random()
+            if k < 0.3 and depth < 2:
+                self.fors += 1
+                v = f"J{self.fors}%" if self.r.random() < 0.8 else f"J{self.fors}"
+                first, last, step = self.r.choice([
+                    ("0", "3", ""), ("3", "0", " STEP -1"), ("2147483645", "2147483647", ""),
+                    ("-2147483646", "0x80000000", " STEP -1"), ("A%", "B%", ""), ("A%", "B% - 1", ""),
+                    ("0", "7", " STEP 3"), ("0", "3", " STEP 0.75"), ("0", "3", " STEP C%"),
+                    ("1", "3.5", ""), ("5", "1", ""), ("X%", "X% + 2", " STEP 1"),
+                    ("0", "2147483647", " STEP 0x7FFFFFFF"), ("0", "W%(1)", ""), (self.x(), self.x(), "")])
+                self.put(f"FOR {v} = {first} TO {last}{step}: I% = {v} AND 3")
+                self.guard()
+                self.block(self.r.randint(1, 3), depth + 1)
+                self.put(self.r.choice(["NEXT", f"NEXT {v}"]))
+            elif k < 0.45 and depth < 2:
+                top, end = self.r.choice([(" WHILE ", ""), (" UNTIL ", ""), ("", " WHILE "), ("", " UNTIL ")])
+                self.put(f"DO{top}{self.condition() if top else ''}")
+                self.guard()
+                self.block(self.r.randint(1, 2), depth + 1)
+                if self.r.random() < 0.5:
+                    self.put(f"IF {self.condition()} THEN EXIT")
+                self.put(f"LOOP{end}{self.condition() if end else ''}")
+            elif k < 0.55:
+                back = self.number if depth == 0 else 0
+                if back:
+                    self.guard()
+                    self.put(self.statement())
+                    self.put(f"IF {self.condition()} THEN {back}")
+                self.put(f"IF {self.condition()} THEN {self.number + 2}")
+                self.put(self.statement())
+                self.put(self.simple())
+            elif k < 0.65:
+                self.put(f"IF {self.condition()} THEN")
+                self.block(self.r.randint(1, 2), depth)
+                if self.r.random() < 0.5:
+                    self.put("ELSE")
+                    self.put(self.simple())
+                self.put("ENDIF")
+            else:
+                self.put(self.simple())
+
+
+def worded(r: random.Random, k: int) -> List[str]:
+    """DEF FNFk(X%, Y) on whole numbers, with a loop."""
+    while True:
+        f = Words(r, k)
+        f.put(f"DEF FNF{k}(X%,Y): G% = 0")
+        f.block(r.randint(2, 6), 0)
+        f.put(f"= {f.x()}")
+        if len(f.text) < 100:
+            return f.text
+
+
+def check_words(emu: str, rom: str, r: random.Random, programs: int) -> int:
+    """The functions on whole numbers, in a machine that compiles them and
+    in one that does not, as a variable with no value gets one in the first
+    call: the functions that differ."""
+    bad = values = calls = compiled = 0
+    for _ in range(programs):
+        functions = [worded(r, k) for k in range(LINED)]
+        program = [line for f in functions for line in f] + ["DIM P(3), W%(3), Q%(3,3)"]
+        early = [r.random() < 0.5 for _ in functions]
+        typed = []
+        for k in range(LINED):
+            one = [f"COMPILE FNF{k}"] if early[k] else []
+            for c in range(CALLS):
+                one += [f"A%={r.randint(-3, 5)}:B%={r.choice(['2', '3', '-1', '2147483647'])}:C%=1:"
+                        "D%=-4:I%=2:G%=0",
+                        "FOR K=0 TO 3:P(K)=K*1.5-1:W%(K)=K-1:Q%(K,0)=K-2:Q%(K,1)=3-K:NEXT",
+                        f"?FNF{k}({r.choice(['2', '0', '-3', '2147483646', '1.9'])},{r.randint(0, 3)}.5)",
+                        '?A%;" ";B%;" ";C%;" ";D%;" ";I%;" ";G%',
+                        'FOR K=0 TO 3:?P(K);" ";W%(K);" ";Q%(K,0);" ";Q%(K,1);" ";:NEXT:?',
+                        f"?U{k}%"]
+                if c == 0 and not early[k]:
+                    one.append(f"COMPILE FNF{k}")
+            typed.append(one)
+        both = []
+        for compile_ in (False, True):
+            lines = program + [line if compile_ or line[:2] != "CO" else "REM" + line[7:]
+                               for one in typed for line in one]
+            both.append(answers(lines + ["VARS"], run(emu, rom, lines + ["VARS", "HALT"])))
+        at = len(program)
+        for f, one in zip(functions, typed):
+            before, after = (b[at:at + len(one)] for b in both)
+            calls += CALLS
+            values += sum(len(a) == 1 and a[0][:1] in "-.0123456789" for line, a in zip(one, before)
+                          if line.startswith("?FN"))
+            if before != after or ["no answer"] in before:
+                print("FAIL compile:", "\n".join(f), sep="\n")
+                for line, a, b in zip(one, before, after):
+                    print("  " if a == b else "* ", line, a, b)
+                bad += 1
+            at += len(one)
+        compiled += sum(text.startswith("COMPILE FNF") for text in both[1][-1])
+    if compiled != programs * LINED or not calls // 4 < values < calls:
+        print(f"FAIL compile: {compiled} functions compiled, {values} of {calls} calls have a value")
+        bad += 1
+    print(f"{'FAIL' if bad else 'PASS'} basic compile_words: {programs * LINED} functions on whole "
+          f"numbers, {values} values and {calls - values} errors"
+          + ("" if bad else ", each the same compiled"))
+    return bad
+
+
 def main() -> None:
     if len(sys.argv) != 3:
         sys.exit(str(__doc__).split("\n\n")[1])
@@ -426,6 +610,7 @@ def main() -> None:
     bad += check_lined(emu, rom, r, LINED_PROGRAMS)
     ARRAYS.extend(["P", "Q%"])
     bad += check_lined(emu, rom, r, LOOPED_PROGRAMS)
+    bad += check_words(emu, rom, r, WORD_PROGRAMS)
     sys.exit(1 if bad else 0)
 
 

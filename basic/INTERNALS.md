@@ -104,14 +104,15 @@ used.
 | `0xFFFFE807` | `V_OPEN` | `basic` | The file that `LOAD` or `SAVE` has open, its handle plus 1, -1 for TFTP's endpoint, -2 for that of a write, -3 for `HTTP$`'s connection, or 0 |
 | `0xFFFFE808`–`E80F` | `V_ARGS` | `basic` | A statement's values, the slots 1, 2, 4, and 8 at +0, +1, +3, and +7 |
 | `0xFFFFE810`–`E816` | `V_LSTATS` | `basic` | `LOAD`: the counts of `bin_line` |
-| `0xFFFFE817` | — | | |
+| `0xFFFFE817` | `V_CPF` | `basic_comp` | While `COMPILE` walks a function: what the first walk found, `CPF_LOOP`, `CPF_MEM`, and `CPF_VAR`, and then the words of the code (#223) |
 | `0xFFFFE818`–`E81D` | `V_NET` | `basic` | `IP`, `DHCP`, and `NTP`: the words of `net_config` and `net_servers` |
-| `0xFFFFE81E`–`E81F` | — | | |
+| `0xFFFFE81E` | `V_WTAB` | `basic_comp` | While a compiled function runs whose variables with `%` are words: their table, else 0 (#223) |
+| `0xFFFFE81F` | — | | |
 | `0xFFFFE820`–`E82C` | `V_BI` | `basic` | The clock: BASIC's block of `common.nasm`'s conversions, 13 words (`CLK_WORDS`): the fields of a date and a time to set, and a 7th word |
 | `0xFFFFE826`–`E82C` | `V_BF` | `basic` | In `V_BI`, from its 7th word: the fields of the clock's time, and its days since 1970 |
 | `0xFFFFE82D` | `V_BSKIP` | `basic_dbg` | The statement that `CONT` or `STEP` went on at, where no breakpoint stops |
 | `0xFFFFE82E` | `V_CPGO` | `basic_comp` | While `COMPILE` walks a function: not 0 once it came to a `GOTO` |
-| `0xFFFFE82F` | — | | |
+| `0xFFFFE82F` | `V_CPW` | `basic_comp` | While `COMPILE` walks a function: the table of its words less 1, 1 while it counts them, or 0 for none (#223) |
 | `0xFFFFE830`–`E832` | `V_UF` | `basic` | `DIS`: the fields dest, s0, and s1 |
 | `0xFFFFE833`–`E835` | `V_UC` | `basic` | `DIS`: their constant words |
 | `0xFFFFE836` | `V_UNOPS` | `basic` | `DIS`: the operands of the mnemonic |
@@ -560,6 +561,17 @@ array moves when a typed line makes a variable, so the code calls
 time, with the array's entry. They check the subscripts, as they do for
 `arr_elem`. `PEEK`, `TI`, `RND`, and `KEY` are calls of the evaluator's
 routines.
+
+In a function with a loop, and with no `PEEK` or `POKE`, the variables
+with `%` are words (#223). They are in a table after the code: for each,
+the address of its double and its word, and a 0 after the last. The code
+starts with a call of `w_in`, which reads the doubles into the words and
+keeps the table's address in `V_WTAB`, and ends with one of `w_out`,
+which writes them back. `err` and `brk` call `w_out` first too, so
+`VARS`, a `TRAP`'s line, and the next statement find the doubles up to
+date. Nothing else looks at a variable while the code runs. A variable
+with no value keeps the double's mark for it, 0xFFFFFFFF, until the code
+gives it one, and `w_out` leaves it alone.
 
 `COMPILE` walks the function twice, to count the words and to write
 them. The first walk writes a table in the free room after the arrays,

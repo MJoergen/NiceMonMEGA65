@@ -7,7 +7,8 @@
 ; variable, and a command for each operator and each function. So the
 ; code computes the same bits, and has the same checks: the test for a
 ; variable never assigned, that of a divisor for zero, and the FPU's
-; flags, whose errors go to err as the evaluator's do. The code keeps
+; flags, whose errors go to err as the evaluator's do. A variable with %
+; may be a word while the code runs, see cp_cell. The code keeps
 ; nothing in a register from one statement or operand to the next, so the
 ; routines that it calls may use R1-R9, and the address of a variable is
 ; a constant in it.
@@ -23,14 +24,16 @@
 ; A FOR keeps its limit, its step, and the command that compares in the
 ; code, before its body, six words as the first of a FOR frame, as a
 ; compiled function cannot call itself. An element of an array is a call
-; of ar_one, or of ar_row and ar_col (basic_prog.nasm), and PEEK, TI, RND,
-; and KEY are calls of the evaluator's routines.
+; of ar_one, or of ar_row and ar_col (basic_prog.nasm), or with a word as
+; the subscript of as_one, as_row, and as_col, and PEEK, TI, RND, and KEY
+; are calls of the evaluator's routines.
 ;
 ; Anything else, as a string, a call of another function, or another
 ; statement, is the error Can't compile, and the function stays as it
 ; was. The walk runs twice: the first counts the words and finds what
 ; does not compile, and the second writes them, and finds what is wrong
-; with a GOTO.
+; with a GOTO. The first runs again when it finds that variables can be
+; words, as the code is another then.
 ;
 ; The first walk writes a table after the end of the arrays, in the room
 ; below the heap, with three words for each line of the function after
@@ -78,12 +81,32 @@ CT_A            .EQU    0x5A5A0000      ; in a template: the address R4,
 CT_A1           .EQU    0x5A5A0001      ; and that address plus 1, and so on to 7
 CT_ON           .EQU    0x0CA00000      ; a JMPR to the address R4 plus bits 20..0,
 CT_BACK         .EQU    0xBCA00000      ; and with ?!Z, back
+CT_JMP          .EQU    0x0003D800      ; MOVE R15, c, whose c is the next word,
+CT_JZ           .EQU    0x3003D800      ; with ?Z,
+CT_JNZ          .EQU    0xB003D800      ; and with ?!Z
+CW_MOVE         .EQU    0x00005800      ; MOVE R1, A,
+CW_ADD          .EQU    0x02605830      ; ADD[M] R1, A, B,
+CW_SUB          .EQU    0x02205830      ; SUB[M] R1, A, B,
+CW_CMP          .EQU    0x02201830      ; and CMP A, B, with constants, which become
+CW_VAR          .EQU    0x40            ; the word at the constant, with this XORed into the field of B,
+CW_CELL         .EQU    0x41            ; or an element, the word at the constant plus R1
 V_CPGO          .EQU    0xFFFFE82E      ; not 0 once the walk came to a GOTO
+V_CPF           .EQU    0xFFFFE817      ; what the first walk found, CPF_*, and then the words of the code
+CPF_LOOP        .EQU    1               ; a jump back,
+CPF_MEM         .EQU    2               ; a PEEK or a POKE,
+CPF_VAR         .EQU    4               ; and a variable with %
+V_CPW           .EQU    0xFFFFE82F      ; 0 when the function has no words, else their table less 1, or 1 while the walk counts
+CPW_MAX         .EQU    31              ; the variables with words, in V_SCR while the walk lasts, with a 0 after them
+V_WTAB          .EQU    0xFFFFE81E      ; the table of the words of the compiled function that runs, or 0
 CP_IN           .EQU    1               ; R6: in a block or an IF,
 CP_LINE         .EQU    2               ; in an IF on one line,
 CP_ONE          .EQU    4               ; a function on one line,
 CP_TEST         .EQU    8               ; and every variable tested
 CP_LEFT         .EQU    16              ; in the R6 that a FOR keeps: a GOTO left a loop in it
+CP_WFOR         .EQU    32              ; and: its limit and its step are words,
+CP_DOWN         .EQU    64              ; and the step is below 0
+CP_SUB          .EQU    128             ; R6 again: in a subscript,
+CP_PEND         .EQU    256             ; and of an element in an expression
 FOR_KEPT        .EQU    6               ; the words of a FOR in the code
 
 ; COMPILE FNNAME [, FNNAME ...]: each function compiled, but one that is
@@ -119,9 +142,19 @@ cp_next
 ; cp_func: the function whose entry is below the return address, in a FN
 ; frame: the words counted, the block made, and the code written
 cp_func
-                CLR     R10
-                MOVE    R11, @V_AEND
-                CALL    cp_walk
+                CLR     @V_CPW
+                CLR     @V_CPF
+                MOVE    R1, V_SCR
+:
+                CLR     @R1++
+                CMP     R1, V_SCR+CPW_MAX+1
+        ?!Z     JMP     :-
+                CALL    cp_count
+                CMP     @V_CPF, CPF_LOOP+CPF_VAR
+        ?Z      ONE     @V_CPW          ; its variables with % are words
+        ?Z      CALL    cp_count
+                MOVE    @V_CPF, R10
+                CALL    cp_table
                 MOVE    R7, @1[SP]      ; the entry
                 MOVE    @V_CUR, @1[R7]  ; the DEF's line, for Out of memory
                 CALL    gc              ; so that the block goes as high as it can
@@ -137,14 +170,37 @@ cp_func
                 PUSH    R1
                 MOVE    R10++, R1
                 OR      R11, R10, 0x80000000
+                ADD     R1, R10, @V_CPF
+                TST     @V_CPW
+        ?!Z     DEC     @V_CPW, R1      ; after the code
                 CALL    cp_walk
+                CALL    cp_table
                 POP     R1
                 MOVE    R7, @1[SP]
                 OR      @1[R7], R1, CODE_FN
                 MOVE    R1, @V_FP
                 JMP     fn_leave
 
-; cp_walk: the code of the whole function. Uses R1-R9 and R12.
+; cp_table: the table of the function's words, after its code: for each
+; variable the address of its double, and its word, and then a 0. Uses R1
+; and R2.
+cp_table
+                TST     @V_CPW
+        ?Z      RET
+                MOVE    R2, V_SCR
+:
+                MOVE[M] R1, @R2++
+        ?Z      JMP     cp_put
+                CALL    cp_put
+                CLR     R1
+                CALL    cp_put
+                JMP     :-
+
+; cp_walk: the code of the whole function, and cp_count: its words, in
+; R10. Uses R1-R9 and R12.
+cp_count
+                CLR     R10
+                MOVE    R11, @V_AEND
 cp_walk
                 CLR     @V_CPGO
                 PUSH    @V_FP           ; the FN frame
@@ -174,6 +230,10 @@ cp_walk
                 CMP     @R8, T_EQ
         ?Z      OR      R6, R6, CP_ONE
                 CLR     R7              ; in no DO
+                MOVE[M] R4, @V_CPW
+                MOVE    R4++, R4
+                MOVE    R2, CT_WIN
+        ?!Z     CALL    cp_code
                 CALL    cp_lines
                 CMP     R1, T_EQ
         ?Z      JMP     :+
@@ -301,6 +361,9 @@ cp_ret
                 AND[M]  R0, R6, CP_ONE
         ?!Z     JMP     :+
                 CALL    cp_flags
+                TST     @V_CPW
+                MOVE    R2, CT_WOUT
+        ?!Z     CALL    cp_code
                 MOVE    R2, CT_RET
 :
                 CALL    cp_code
@@ -331,13 +394,30 @@ cp_let
 :
                 MOVE    R5, @R8++
                 CMP     R5, T_EQ
+        ?!Z     JMP     :++
+                MOVE    R1, @SP
+                SHR     R2, R1, 24
+                CMP     R2, K_ARR
+        ?!Z     JMP     cp_letv
+                CALL    cp_entry
+                AND[M]  R0, @2[R4], WHOLE
+        ?Z      JMP     :+
+                CALL    cp_wexpr
         ?!Z     JMP     :+
+                POP     R1
+                MOVE    R2, CT_WCELL
+                CALL    cp_code
+                JMP     cp_end
+:
                 CALL    cp_expr0
                 JMP     :++
 :
                 CMP     R5, T_ADDEQ
         ?!Z     CMP     R5, T_SUBEQ
         ?!Z     JMP     err_compile
+                MOVE    R1, @SP
+                CALL    cp_wop
+        ?Z      JMP     cp_end0
                 PUSH    R5
                 MOVE    R1, @1[SP]
                 CALL    cp_var
@@ -355,35 +435,346 @@ cp_let
                 CALL    cp_vstore
                 JMP     cp_end
 :
-                AND     R4, R1, 0xFFFFFF
-                ADD     R4, R4, @V_PEND
+                CALL    cp_entry
                 MOVE    R2, CT_ELEM
                 AND[M]  R0, @2[R4], WHOLE
         ?!Z     MOVE    R2, CT_CELL
                 CALL    cp_code
                 JMP     cp_end
+cp_letv
+                POP     R1
+                CALL    cp_assign
+                JMP     cp_end
+cp_end0
+                POP     R1
+                JMP     cp_end
 
-; cp_vstore: the number on the FPU's stack into the variable of the token
-; R1, which has a value from here on, unless the code may not come here.
-; Uses R1-R5. cp_whole: it rounded, for the variable of the entry R4 when
-; that is one with %. Uses R1-R3.
-cp_vstore
-                PUSH    R1
+; cp_entry: R4 the entry of the variable or the array of the token R1
+cp_entry
                 AND     R4, R1, 0xFFFFFF
                 ADD     R4, R4, @V_PEND
+                RET
+
+; cp_assign: the code of the X at R8, and its value into the variable of
+; the token R1. Uses R1-R5 and R9.
+cp_assign
+                PUSH    R1
+                CALL    cp_entry
+                CALL    cp_cell
+        ?Z      JMP     :+
+                CALL    cp_wexpr
+        ?!Z     JMP     :+
+                POP     R1
+cp_wvar
+                PUSH    R1
+                CALL    cp_entry
+                JMP     cp_wstore
+:
+                CALL    cp_expr0
+                CALL    cp_flags
+                POP     R1
+; cp_vstore: the number on the FPU's stack into the variable of the token
+; R1, which has a value from here on, unless the code may not come here.
+; Uses R1-R5. cp_wstore: the same with the number in the code's R1, for
+; the variable of the entry R4, which has a word, and its token on the
+; stack, or cp_wvar, in R1. cp_whole: the number rounded, for the variable of the entry R4
+; when that is one with %. Uses R1-R3.
+cp_vstore
+                PUSH    R1
+                CALL    cp_entry
+                CALL    cp_cell
+        ?!Z     JMP     :+
                 CALL    cp_whole
                 MOVE    R2, CT_STORE
                 CALL    cp_code
+                JMP     :++
+:
+                MOVE    R2, CT_FITS
+                CALL    cp_code
+cp_wstore
+                CALL    cp_wput
+:
                 POP     R2
                 AND     R1, R6, CP_IN
                 OR[M]   R1, R1, @V_CPGO
         ?Z      JMP     cp_known        ; whatever ran before
                 RET
 cp_whole
-                MOVE    R2, CT_WHOLE
                 AND[M]  R0, @2[R4], WHOLE
-        ?!Z     JMP     cp_code
+        ?Z      RET
+                MOVE    R2, CT_FITS
+                CALL    cp_code
+                MOVE    R2, CT_PUSHW
+                JMP     cp_code
+
+; The words (issue #223). A variable with % always holds a whole number
+; that fits a word, so the code of a function with a loop keeps it as
+; one, in a table after the code, and adds, compares, and takes
+; subscripts with no FPU. w_in fills the table when the function starts.
+; w_out writes the doubles again, when it ends, and from err and brk, as
+; nothing else looks at a variable while the code runs, and no error
+; comes back to it. A function with PEEK or POKE has no words, as these
+; may reach a variable's double, and nor has one with no loop, as the
+; table takes longer than it saves.
+;
+; A variable that may have no value has its test on the double, as
+; w_out leaves the double of one that has none, and the code that gives
+; it a value writes 0 there, which is one (CT_MADE).
+;
+; cp_cell: R2 the address of the word of the variable of the entry R4,
+; and not Z, or Z when it has none. Uses R2 and R3.
+cp_cell
+                AND[M]  R0, @2[R4], WHOLE
+        ?Z      RET
+                OR      @V_CPF, @V_CPF, CPF_VAR
+                TST     @V_CPW
+        ?Z      RET
+                MOVE    R2, V_SCR
+:
+                CMP     R2, V_SCR+CPW_MAX
+        ?Z      RET                     ; too many
+                MOVE[M] R3, @R2++
+        ?Z      MOVE    @-1[R2], R4     ; a new one
+        ?!Z     CMP     R3, R4
+        ?!Z     JMP     :-
+                SUB     R2, R2, V_SCR
+                DBL     R2, R2
+                ADD[M]  R2, R2, @V_CPW
                 RET
+; cp_sure: Z when the variable of the entry R4 may have no value here.
+; Uses R2.
+cp_sure
+                CMP     @1[R4], 0xFFFFFFFF
+        ?Z      RET
+                AND     R2, R6, CP_TEST
+                CMP     R2, CP_TEST
+                RET
+; cp_wput: the code's R1 into the word of the variable of the entry R4.
+; Uses R1-R4.
+cp_wput
+                CALL    cp_sure
+                MOVE    R2, CT_MADE
+        ?Z      CALL    cp_code
+                CALL    cp_cell
+                MOVE    R4, R2
+                MOVE    R2, CT_WPUT
+                JMP     cp_code
+; cp_wsrc: the test of the variable of the entry R4, when it may have no
+; value, and R4 the address R2 of its word. Uses R1-R3.
+cp_wsrc
+                PUSH    R2
+                CALL    cp_sure
+                MOVE    R2, CT_UTEST
+        ?Z      CALL    cp_code
+                POP     R4
+                RET
+; cp_atom: an operand at R8 that is a word: a whole constant, a variable
+; with %, or an element of an array with %, whose address the code gets
+; in R1. Z, the bits R2 for its field, 0, CW_VAR, or CW_CELL, and its
+; constant R4; or not Z for any other. An element in a subscript is
+; none, as each level of them would be tried twice. Uses R1-R5 and R9.
+cp_atom
+                MOVE    R1, @R8++
+                SHR     R5, R1, 24
+                CMP     R5, K_VAR
+        ?Z      JMP     ca_var
+                CMP     R5, K_ARR
+        ?Z      JMP     ca_cell
+                CLR     R2
+                CMP     R1, T_MINUS
+        ?Z      JMP     :+
+                AND     R4, R1, 0xFFFFFF
+                CMP     R5, K_SMALL
+        ?Z      RET
+                CMP     R5, K_WORD
+        ?!Z     CMP     R5, K_HEX
+        ?Z      MOVE    R4, @R8++
+                RET
+:
+                MOVE    R1, @R8++
+                AND[M]  R4, R1, 0xFFFFFF
+        ?Z      JMP     ca_none         ; -0, which is below 0 as a STEP
+                SUB     R4, R0, R4
+                SHR     R5, R1, 24
+                CMP     R5, K_SMALL
+                RET
+ca_var
+                CALL    cp_entry
+                CALL    cp_cell
+        ?Z      JMP     ca_none
+                CALL    cp_wsrc
+                MOVE    R2, CW_VAR
+                CMP     R0, R0          ; Z
+                RET
+ca_cell
+                CALL    cp_entry
+                AND     R4, @2[R4], WHOLE
+                AND     R2, R6, CP_SUB
+                CMP     R4, WHOLE
+        ?Z      TST     R2
+        ?!Z     JMP     ca_none
+                CALL    cp_sub
+                MOVE    R4, 0x80000000  ; without WORD_CELL
+                MOVE    R2, CW_CELL
+                CMP     R0, R0
+                RET
+ca_none
+                CMP     R0, 1           ; not Z
+                RET
+; cp_second: the operand at R8, after which no operator comes, and the
+; instruction R5 of the operand R2 and R4 and of this one, the other way
+; round with bit 31 in R5; Z, or not Z when it is no word. Uses R1-R5 and
+; R9.
+cp_second
+                PUSH    R5
+                PUSH    R2
+                PUSH    R4
+                CALL    cp_atom
+                MOVE    R3, R4
+                POP     R4
+                POP     R1
+                POP     R5
+        ?!Z     RET
+                AND     R9, R1, R2
+                AND[M]  R0, R9, CW_CELL-CW_VAR
+        ?!Z     JMP     ca_none         ; two elements, but one R1
+                SHR     R9, @R8, 24
+                CMP     R9, K_OP
+        ?Z      JMP     ca_none
+                TST     R5
+        ?N      XOR     R1, R1, R2
+        ?N      XOR     R2, R2, R1
+        ?N      XOR     R1, R1, R2
+        ?N      XOR     R3, R3, R4
+        ?N      XOR     R4, R4, R3
+        ?N      XOR     R3, R3, R4
+                PUSH    R3
+                SHL     R1, R1, 7
+                XOR     R1, R1, R2
+                XOR     R1, R1, R5
+                AND     R1, R1, 0x7FFFFFFF
+                CALL    cp_put
+                MOVE    R1, R4
+                CALL    cp_put
+                POP     R1
+                CALL    cp_put
+                CMP     R0, R0
+                RET
+; cp_wexpr: the code of the X at R8 that leaves it as a word in R1, and
+; Z, when X is A, A + B, or A - B with words; or not Z, and no code. An
+; overflow is the Illegal quantity of what takes the value. cp_wlimit:
+; the same for the limit of a FOR, which may be more than a word: then it
+; is the largest word, or the smallest, as the variable can not pass that
+; either. Uses R1-R5 and R9.
+cp_wlimit
+                MOVE    R9, CT_OVERL
+                JMP     :+
+cp_wexpr
+                MOVE    R9, CT_OVER
+:
+                TST     @V_CPW
+        ?Z      JMP     ca_none
+                PUSH    R9
+                CALL    cw_expr
+                ADD     SP, SP, 1
+                RET
+cw_expr
+                PUSH    R8
+                PUSH    R10
+                CALL    cp_atom
+        ?!Z     JMP     cw_undo
+                MOVE    R1, @R8
+                SHR     R3, R1, 24
+                CMP     R3, K_OP
+        ?Z      JMP     :+
+                SHL     R1, R2, 7
+                XOR     R1, R1, CW_MOVE
+                CALL    cp_put
+                MOVE    R1, R4
+                CALL    cp_put
+                JMP     cw_done
+:
+                MOVE    R8++, R8
+                MOVE    R5, CW_ADD
+                CMP     R1, T_PLUS
+        ?!Z     MOVE    R5, CW_SUB
+        ?!Z     CMP     R1, T_MINUS
+        ?Z      CALL    cp_second
+        ?!Z     JMP     cw_undo
+                MOVE    R2, @3[SP]
+                CALL    cp_code
+cw_done
+                ADD     SP, SP, 2
+                CMP     R0, R0
+                RET
+cw_undo
+                POP     R10
+                POP     R8
+                JMP     ca_none
+; cp_wop: V += X and V -= X, R5, of the variable of the token R1 with X a
+; word, and Z; or not Z, and no code. Keeps R5 then. Uses R1-R5 and R9.
+cp_wop
+                TST     @V_CPW
+        ?Z      JMP     ca_none
+                SHR     R2, R1, 24
+                CMP     R2, K_VAR
+        ?!Z     RET
+                PUSH    R8
+                PUSH    R10
+                PUSH    R5
+                PUSH    R1
+                CALL    cp_entry
+                CALL    cp_cell
+        ?Z      JMP     :+
+                CALL    cp_wsrc
+                MOVE    R2, CW_VAR
+                MOVE    R5, CW_ADD
+                CMP     @1[SP], T_ADDEQ
+        ?!Z     MOVE    R5, CW_SUB
+                CALL    cp_second
+        ?!Z     JMP     :+
+                MOVE    R2, CT_OVER
+                CALL    cp_code
+                POP     R1
+                POP     R5
+                CALL    cp_wvar
+                JMP     cw_done
+:
+                POP     R1
+                POP     R5
+                JMP     cw_undo
+; cp_wcmp: the code of the comparison of two words at R8, with no
+; operator after it, and Z, and R1 what to XOR into a jump with ?Z or
+; ?!Z, which FPU_ZERO has made for an X of 0; or not Z, and no code.
+; Uses R1-R5 and R9.
+cp_wcmp
+                TST     @V_CPW
+        ?Z      JMP     ca_none
+                PUSH    R8
+                PUSH    R10
+                CALL    cp_atom
+        ?!Z     JMP     cw_undo
+                MOVE    R1, @R8++
+                AND     R3, R1, 0xFFFFF8FF
+                CMP     R3, T_EQ-0x200
+        ?!Z     JMP     cw_undo
+                SHR     R1, R1, 8
+                AND     R1, R1, 7
+                MOVE    R3, @CW_RELS-1[R1]
+                SHL     R5, R3, 31      ; B first
+                OR      R5, R5, CW_CMP
+                PUSH    R3
+                CALL    cp_second
+                POP     R5
+        ?!Z     JMP     cw_undo
+                AND     R5, R5, 0xF0000000
+                MOVE    R2, CT_SIGN
+                AND[M]  R0, R5, 0x70000000
+        ?!Z     CALL    cp_code
+                MOVE    R1, R5
+                JMP     cw_done
+CW_RELS                                 ; by the FPU's CMP, from 1: 1 below, 2 equal, 4 above
+                .DAT    0x70000000, 0, 0xF0000001, 0x70000001, 0x80000000, 0xF0000000
 
 ; IF X THEN statements [ELSE statements], on one line, or a block. The
 ; two words on the stack are the jumps to the ELSE and to the end.
@@ -392,7 +783,7 @@ cp_if
                 PUSH    R0
                 PUSH    R0
                 MOVE    R3++, SP
-                MOVE    R1, @CT_JNZ
+                MOVE    R1, CT_JNZ
                 CALL    cp_test
                 MOVE    R1, @R8++
                 CMP     R1, T_BTHEN
@@ -449,7 +840,7 @@ cp_block
 ; cp_else: the jump over the ELSE, and the ELSE's start, with the two
 ; words of cp_if above the return address
 cp_else
-                MOVE    R1, @CT_JMP
+                MOVE    R1, CT_JMP
                 MOVE    R3++, SP
                 CALL    cp_jump
                 ADD     R3, SP, 2
@@ -491,26 +882,25 @@ cp_do
 cp_exit
                 CALL    cp_loop
                 CALL    cp_turn
-                MOVE    R1, @R2
                 CALL    cp_jump
                 JMP     cp_end
-; cp_turn: R2 the template of a jump out. When it is all that IF X THEN
-; has, the IF's jump over it goes, and it is a jump when X is not 0: then
+; cp_turn: R1 the jump out. When it is all that IF X THEN has, the IF's
+; jump over it goes, and it is that jump with the other condition: then
 ; a round of a loop that stays in it jumps nowhere. The word of cp_if that
 ; has the IF's jump is above this return address and that of cp_stmts. In
-; a DO or a FOR there is another word, which is not R10 - 1. Uses R1.
+; a DO or a FOR there is another word, which is not R10 - 1. Uses R2.
 cp_turn
-                MOVE    R2, CT_JMP
+                MOVE    R1, CT_JMP
                 AND[M]  R0, R6, CP_LINE
         ?Z      RET
                 TST     @R8
         ?!Z     RET
-                SUB     R1, R10, 1
-                CMP     R1, @3[SP]
+                SUB     R2, R10, 1
+                CMP     R2, @3[SP]
         ?!Z     RET
                 CLR     @3[SP]
                 SUB     R10, R10, 2
-                MOVE    R2, CT_JZ
+                XOR     R1, @R10, 0x80000000
                 RET
 ; cp_loop: R3 the DO that an EXIT leaves
 cp_loop
@@ -550,12 +940,11 @@ cp_for
                 PUSH    R6
                 PUSH    R8
                 PUSH    R1
-                CALL    cp_expr0
-                CALL    cp_flags
-                MOVE    R1, @SP
-                CALL    cp_vstore
+                CALL    cp_assign
                 CMP     @R8++, T_TO
         ?!Z     JMP     err_compile
+                CALL    cp_wfor
+        ?Z      JMP     cp_body
                 CALL    cp_expr0
                 CALL    cp_flags
                 CMP     @R8, T_STEP
@@ -577,6 +966,7 @@ cp_for
                 MOVE    R2, CT_FOR
                 CALL    cp_code
                 ADD     R10, R10, FOR_KEPT
+cp_body
                 CLR     R12
                 CALL    cp_lines
                 CMP     R1, K_KW*K+I_NEXT*0x100
@@ -596,8 +986,10 @@ cp_for
                 AND[M]  R0, @2[R7], CP_LEFT
         ?!Z     JMP     err_compile
 :
-                AND     R4, @R7, 0xFFFFFF
-                ADD     R4, R4, @V_PEND
+                MOVE    R1, @R7
+                CALL    cp_entry
+                CALL    cp_cell
+        ?!Z     JMP     cp_wnext
                 MOVE    R2, CT_VAR
                 CALL    cp_code
                 PUSH    R4
@@ -609,9 +1001,11 @@ cp_for
                 CALL    cp_whole
                 MOVE    R2, CT_KEEP
                 CALL    cp_code
+cp_fend
                 POP     R4
                 MOVE    R2, CT_NEXT
                 CALL    cp_code
+cp_fdone
                 ADD     SP, SP, 2
                 AND     R6, @SP++, CP_LEFT-1
                 POP     R7
@@ -619,6 +1013,94 @@ cp_for
                 CMP     @R8, T_COMMA
         ?Z      RET                     ; that of the loop around it
                 JMP     cp_end
+
+; cp_wnext: the NEXT of a variable with a word, the entry R4 and the word
+; R2: with the limit and the step as words, when cp_wfor made them so, or
+; else as doubles
+cp_wnext
+                PUSH    R4
+                MOVE    R4, R2
+                AND[M]  R0, @2[R7], CP_WFOR
+        ?Z      JMP     :+
+                MOVE    R2, CT_WGET
+                CALL    cp_code
+                MOVE    R4, @1[SP]
+                MOVE    R2, CT_WSTEP
+                CALL    cp_code
+                POP     R4
+                CALL    cp_wput
+                POP     R4
+                MOVE    R2, CT_WUP
+                AND[M]  R0, @2[R7], CP_DOWN
+        ?!Z     MOVE    R2, CT_WDOWN
+                CALL    cp_code
+                MOVE    R2, CT_WNEXT
+                CALL    cp_code
+                MOVE    R2, CT_NPOLL
+                CALL    cp_code
+                JMP     cp_fdone
+:
+                MOVE    R2, CT_WPUSH
+                CALL    cp_code
+                MOVE    R4, @1[SP]
+                MOVE    R2, CT_STEP
+                CALL    cp_code
+                CALL    cp_flags
+                MOVE    R2, CT_FITS
+                CALL    cp_code
+                POP     R4
+                CALL    cp_wput
+                MOVE    R2, CT_PUSHW
+                CALL    cp_code
+                JMP     cp_fend
+
+; cp_wfor: the limit at R8 and the STEP of a FOR whose variable has a
+; word, its token on the stack, when the limit is a word and the step a
+; whole constant: Z, with the address of the two pushed under the return
+; address and the loop in R7, as cp_for has them; or not Z, and no code.
+; Uses R1-R5 and R9.
+cp_wfor
+                MOVE    R1, @1[SP]
+                CALL    cp_entry
+                CALL    cp_cell
+        ?Z      JMP     ca_none
+                PUSH    R8
+                PUSH    R10
+                CALL    cp_wlimit
+        ?!Z     JMP     cw_undo
+                ONE     R4
+                CLR     R2
+                CMP     @R8, T_STEP
+        ?!Z     JMP     :+
+                MOVE    R8++, R8
+                CALL    cp_atom
+        ?!Z     JMP     cw_undo
+:
+                TST     R2
+        ?!Z     JMP     cw_undo         ; no constant
+                CALL    at_end
+        ?!Z     JMP     cw_undo
+                ADD     SP, SP, 2
+                MOVE    R5, R4          ; the step
+                POP     R9
+                MOVE    R7, SP
+                MOVE    R1, CP_WFOR
+                TST     R5
+        ?N      OR      R1, R1, CP_DOWN
+                OR      @2[R7], @2[R7], R1
+                OR      R6, R6, CP_IN
+                ADD     R4, R10, 3      ; after the template's words
+                PUSH    R4
+                PUSH    R9
+                MOVE    R2, CT_WFOR
+                CALL    cp_code
+                CLR     R1
+                CALL    cp_put          ; the limit
+                MOVE    R1, R5
+                CALL    cp_put
+                ADD     R10, R10, FOR_KEPT-2
+                CMP     R0, R0
+                RET
 
 ; GOTO N, and THEN N, ELSE N, and IF X GOTO N, with R8 at the line
 cp_goto
@@ -632,9 +1114,9 @@ cp_goto
         ?!Z     JMP     err_compile
                 ONE     @V_CPGO
                 MOVE    R4, R1
-                MOVE    R5, CT_LOOP
+                CLR     R5
                 CMP     @V_CUR, R4
-        ?C      MOVE    R5, CT_JMP      ; on, with no poll
+        ?!C     ONE     R5              ; back, with a poll
                 TST     R11
         ?!N     JMP     :++++           ; the table is not whole yet
                 MOVE    R3, @V_AEND
@@ -664,14 +1146,21 @@ cp_goto
                 TST     @R3
         ?N      OR      @2[R3], @2[R3], R1
 :
-                MOVE    R2, R5
-                CMP     R5, CT_JMP
-        ?Z      CALL    cp_turn
+                TST     R5
+        ?Z      JMP     :+
+                MOVE    R2, CT_LOOP
                 CALL    cp_code
+                JMP     cp_end
+:
+                CALL    cp_turn
+                CALL    cp_put
+                MOVE    R1, R4
+                CALL    cp_put
                 JMP     cp_end
 
 ; POKE A, X
 cp_poke
+                OR      @V_CPF, @V_CPF, CPF_MEM
                 CALL    cp_setline
                 CALL    cp_expr0
                 CMP     @R8++, T_COMMA
@@ -687,10 +1176,10 @@ cp_poke
 ; is 0, or is not
 cp_while
                 MOVE    R2, @R8
-                MOVE    R1, @CT_JNZ
+                MOVE    R1, CT_JNZ
                 CMP     R2, T_WHILE
         ?Z      JMP     :+
-                MOVE    R1, @CT_JZ
+                MOVE    R1, CT_JZ
                 CMP     R2, T_UNTIL
         ?!Z     JMP     :++
 :
@@ -708,11 +1197,15 @@ cp_test
                 PUSH    R1
                 PUSH    R3
                 CALL    cp_setline
+                CALL    cp_wcmp
+        ?Z      JMP     :+
                 CALL    cp_expr0
                 MOVE    R2, CT_TEST
                 CALL    cp_code
+                CLR     R1
+:
                 POP     R3
-                POP     R1
+                XOR     R1, R1, @SP++
 ; cp_jump: the jump R1 to where cp_land comes with the word at R3. Those
 ; that wait are a chain: the word has the address of the last one's
 ; target, which has that of the one before it, or 0. Uses R1.
@@ -817,14 +1310,16 @@ cp_num
 ; An element: its address, and its value
 cp_elem
                 PUSH    R1
+                PUSH    R6
+                OR      R6, R6, CP_PEND
                 CALL    cp_sub
+                POP     R6
                 POP     R1
 ; cp_var: the value of the variable of the token R1, or that of the
 ; element whose address the code has in R1
 cp_var
+                CALL    cp_entry
                 SHR     R2, R1, 24
-                AND     R4, R1, 0xFFFFFF
-                ADD     R4, R4, @V_PEND
                 CMP     R2, K_ARR
         ?!Z     JMP     :+
                 MOVE    R2, CT_DOUBLE
@@ -832,11 +1327,15 @@ cp_var
         ?!Z     MOVE    R2, CT_WORD
                 JMP     cp_code
 :
-                MOVE    R2, CT_UNDEF
-                CMP     @1[R4], 0xFFFFFFFF
-        ?!Z     MOVE    R2, CT_VAR      ; assigned, and it stays so
-                AND[M]  R0, R6, CP_TEST
-        ?!Z     MOVE    R2, CT_UNDEF
+                CALL    cp_cell
+        ?!Z     JMP     :+
+                CALL    cp_sure
+                MOVE    R2, CT_VAR      ; assigned, and it stays so
+        ?Z      MOVE    R2, CT_UNDEF
+                JMP     cp_code
+:
+                CALL    cp_wsrc
+                MOVE    R2, CT_WPUSH
                 JMP     cp_code
 cp_sign
                 CMP     R1, T_MINUS
@@ -871,29 +1370,45 @@ err_compile
 ; with %. An array that has no DIM yet is tested for one first, as
 ; arr_elem does.
 cp_sub
-                AND     R4, R1, 0xFFFFFF
-                ADD     R4, R4, @V_PEND
+                CALL    cp_entry
                 MOVE    R2, CT_NODIM
                 CMP     @1[R4], 0xFFFFFFFF
         ?Z      CALL    cp_code
                 PUSH    R4
                 CMP     @R8++, T_LPAR
         ?!Z     JMP     err_compile
-                CALL    cp_expr0
-                MOVE    R4, @SP
-                MOVE    R2, CT_ONE
+                CALL    cp_index
                 CMP     @R8, T_COMMA
         ?!Z     JMP     :+
                 MOVE    R8++, R8
-                MOVE    R2, CT_ROW
+                ADD     R2, R2, CT_ROW-CT_ONE
                 CALL    cp_code
-                CALL    cp_expr0
-                MOVE    R4, @SP
-                MOVE    R2, CT_COL
+                CALL    cp_index
+                ADD     R2, R2, CT_COL-CT_ONE
 :
                 CALL    cp_code
                 POP     R4
                 JMP     cp_rpar
+
+; cp_index: the code of a subscript at R8, and R2 the template for it,
+; CT_ONE, or CT_WONE for a word, with R4 the array, above the return
+; address. A word checks the FPU's flags too in an expression, where an
+; operator before the element may have set them.
+cp_index
+                OR      R6, R6, CP_SUB
+                CALL    cp_wexpr
+                AND     R6, R6, 0xFFFFFFFF-CP_SUB
+        ?Z      JMP     :+
+                CALL    cp_expr0
+                MOVE    R2, CT_ONE
+                JMP     :++
+:
+                AND[M]  R0, R6, CP_PEND
+        ?!Z     CALL    cp_flags
+                MOVE    R2, CT_WONE
+:
+                MOVE    R4, @1[SP]
+                RET
 
 ; A function that is one command of the FPU, PI, or FRAC, which pushes 1
 ; first, or TI, PEEK, KEY, or RND, a call of the evaluator's routine; not
@@ -922,6 +1437,7 @@ cp_fn
                 POP     R5
                 MOVE    R2, CT_PEEK
                 CMP     R5, T_PEEK
+        ?Z      OR      @V_CPF, @V_CPF, CPF_MEM
         ?Z      JMP     cp_code
                 MOVE    R2, CT_KEY
                 CMP     R5, T_KEY
@@ -974,6 +1490,7 @@ cp_near
                 SUB     R3, R2, R10
                 AND[M]  R0, R1, 0x200000
         ?!Z     SUB     R3, R4, R10     ; JMPR
+        ?!Z     OR      @V_CPF, @V_CPF, CPF_LOOP
                 DEC     R3, R3          ; it counts from the next word
                 ADD     R3, R3, R1
                 XOR     R3, R3, R1
@@ -1019,11 +1536,13 @@ CT_RET
                 MOVE    R1, @V_FP       ; the FN frame, as the code makes none
                 JMP     fn_leave
                 .DAT    0
-CT_WHOLE
+CT_FITS
                 AND[M]  R0, @FPU_STATUS, FPU_FITS  ; as to_whole
         ?Z      JMP     err_quant
                 MOVE    R1, @FPU_X_W
                 MOVE    @FPU_CMD, FPU_DROP
+                .DAT    0
+CT_PUSHW
                 MOVE    @FPU_X_W, R1
                 .DAT    0
 CT_KEEP
@@ -1070,6 +1589,10 @@ CT_NODIM
                 CMP     @CT_A1, 0xFFFFFFFF  ; as arr_elem
         ?Z      JMP     err_array
                 .DAT    0
+CT_ONE                                  ; those of a word follow in the same order
+                MOVE    R2, CT_A
+                CALL    ar_one
+                .DAT    0
 CT_ROW
                 MOVE    R2, CT_A
                 CALL    ar_row
@@ -1081,9 +1604,17 @@ CT_COL
                 POP     R3
                 CALL    ar_col
                 .DAT    0
-CT_ONE
+CT_WONE
                 MOVE    R2, CT_A
-                CALL    ar_one
+                CALL    as_one
+                .DAT    0
+                MOVE    R2, CT_A        ; a row
+                CALL    as_row
+                PUSH    R1
+                .DAT    0
+                MOVE    R2, CT_A        ; a column
+                POP     R3
+                CALL    as_col
                 .DAT    0
 CT_DOUBLE
                 MOVE    @FPU_X_LO, @R1
@@ -1126,14 +1657,93 @@ CT_KEY
 CT_RND
                 CALL    rnd
                 .DAT    0
-CT_JNZ
-        ?!Z     MOVE    R15, CT_A       ; cp_jump takes the first word alone,
-CT_JMP
-                MOVE    R15, CT_A       ; and cp_goto both
+CT_WIN
+                MOVE    R1, CT_A
+                CALL    w_in
                 .DAT    0
-CT_JZ
-        ?Z      MOVE    R15, CT_A
+CT_WOUT
+                CALL    w_out
                 .DAT    0
+CT_UTEST
+                CMP     @CT_A1, 0xFFFFFFFF
+        ?Z      JMP     err_undef
+                .DAT    0
+CT_MADE
+                CLR     @CT_A1
+                .DAT    0
+CT_WGET
+                MOVE    R1, @CT_A
+                .DAT    0
+CT_WPUT
+                MOVE    @CT_A, R1
+                .DAT    0
+CT_WPUSH
+                MOVE    @FPU_X_W, @CT_A
+                .DAT    0
+CT_WCELL
+                POP     R2
+                MOVE    @-0x80000000[R2], R1
+                .DAT    0
+CT_SIGN
+        ?V      XOR     R14, R14, 0x10000000  ; N: below, with a sign
+                .DAT    0
+CT_WFOR
+                MOVE    @CT_A, R1
+                .DAT    CT_ON+FOR_KEPT
+                .DAT    0
+CT_WSTEP
+                ADD[M]  R1, R1, @CT_A1
+CT_OVER
+        ?V      JMP     word_err        ; that of the flags first
+                .DAT    0
+CT_OVERL
+        ?V      CALL    w_limit
+                .DAT    0
+CT_WUP
+                CMP     @CT_A, R1
+                .DAT    0
+CT_WDOWN
+                CMP     R1, @CT_A
+                .DAT    0
+CT_WNEXT
+        ?V      XOR     R14, R14, 0x10000000
+        ?N      ADD     R15, R15, CT_NEND-CT_NPOLL  ; to the code after CT_NPOLL's
+                .DAT    0
+
+; w_limit: R1 after an overflow, the largest word, or the smallest
+w_limit
+                TST     R1
+                MOVE    R1, 0x80000000
+        ?N      DEC     R1, R1
+                RET
+; w_in: the words of the table R1 from their variables. Uses R1 and R2.
+; w_out: the variables from the words of the function that runs, if it
+; has any, but one that has no value. Uses R2-R4.
+w_in
+                MOVE    @V_WTAB, R1
+:
+                MOVE[M] R2, @R1++
+        ?Z      RET
+                MOVE    @FPU_X_LO, @R2
+                MOVE    @FPU_X_HI, @1[R2]
+                MOVE    @R1++, @FPU_X_W
+                MOVE    @FPU_CMD, FPU_DROP
+                JMP     :-
+w_out
+                MOVE[M] R3, @V_WTAB
+        ?Z      RET
+                CLR     @V_WTAB
+:
+                MOVE[M] R2, @R3++
+        ?Z      RET
+                MOVE    R4, @R3++
+                CMP     @1[R2], 0xFFFFFFFF
+        ?Z      JMP     :-
+                MOVE    @FPU_X_W, R4
+                MOVE    @R2, @FPU_X_LO
+                MOVE    @1[R2], @FPU_X_HI
+                MOVE    @FPU_CMD, FPU_DROP
+                JMP     :-
 
 S_NOCOMP
                 .ASCII_B "Can't compile"

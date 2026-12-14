@@ -856,9 +856,48 @@ They take 50 words of the ROM, and each store about 10 of the code, not
 | `X = M(L, L)` | 228 | 184 | 19% |
 | `POKE 0x1F000, L` | 131 | 91 | 31% |
 
-What is left of #223, neither of it decided: the rest of a subscript's
-check in the code too, which would save the call and the return, and
-whole numbers in registers (point 5 of #219).
+The third is **whole numbers as words** (decided on 2026-12-14, with the
+design in a comment of #223). A variable with `%` always holds a whole
+number that fits a word. So in a function with a loop the code keeps it
+as a word in a table after the code, and adds, compares, and takes
+subscripts with the processor. [basic/README.md](../basic/README.md#the-speed-of-compiled-code)
+has the forms that it takes.
+
+- **The doubles are written back** when the function ends, and by `err`
+  and the break key, as nothing else looks at a variable while the code
+  runs, and an error never comes back into it.
+- **Words in memory, not in registers.** By the model, registers would
+  save 13 percent more, but the ROM's routines use most of them.
+- **No form needs two versions of the code.** An assignment takes one sum
+  or difference, whose overflow is the `Illegal quantity` that the store
+  gives. A limit of a `FOR` beyond a word is no error, so it becomes the
+  largest word, or the smallest, which the variable cannot pass either.
+- **The compiler tries the words first**, and goes back to the start of
+  the expression when it is no such form, with the code of before.
+- **`PEEK` and `POKE`** in a function keep its variables doubles, as they
+  could reach one through `POINTER`.
+- **It takes 615 words of the ROM**, where the guess was 250 to 400, and
+  leaves 657 free. Less than 1000 was accepted for it.
+
+On the R6 (measured 2026-12-14), each statement in a loop of `I%`, less
+the empty loop, in cycles. The first column is from the same statement
+with no `%` on the simple variables, after the first two changes:
+
+| | Doubles | Words |
+|---|---:|---:|
+| The sieve, 8190 | 65.4 ms | 25.0 ms |
+| A round of an empty `FOR` | 94 | 29 |
+| `K = I + L` | 54 | 16 |
+| `A%(L) = L`, and `A%(L%) = K%` | 106 | 44 |
+| `IF I < 0 THEN K = L`, not true | 39 | 15 |
+
+The sieve with words takes 2.50 million cycles for 0.95 million
+instructions. The waits for data are 0.39 million of them, where they
+were 2.78 with doubles.
+
+A subscript's whole check in the code, with no call, is refused: it would
+save some 10 to 15 cycles of an element, by an estimate, and make each
+subscript longer.
 
 ### The machine
 

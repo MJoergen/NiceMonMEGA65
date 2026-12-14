@@ -1636,6 +1636,7 @@ in_break
 ; with, while a program runs: Break, with the line's number, and main,
 ; with the channels and UDP's endpoint closed
 brk
+                CALL    w_out           ; a compiled function's words (basic_comp.nasm)
                 MOVE[M] R1, @V_CUR
         ?!Z     MOVE    @V_CONT, R8
                 MOVE    @V_CONTL, R1

@@ -642,7 +642,7 @@ may be named `COMPILE`.
 The gain of `COMPILE` depends on what the function does. On the MEGA65,
 a `GOTO` or an `IF` gains 10 times and more, sums and products
 6 to 10 times, the elements of arrays 4 to 6 times, and `SIN` less than
-2 times. The values never change. This section shows the code and where
+2 times. Sums and comparisons of variables with `%` gain about 30 times. The values never change. This section shows the code and where
 its time goes. You need none of it to use `COMPILE`.
 
 **What goes away.** Without `COMPILE`, BASIC reads a statement again
@@ -678,9 +678,9 @@ compiled code:
   for it as BASIC does.
 - *The checks.* The code finds the same errors, in the same line, as
   the function's lines do, and no switch turns that off.
-- *The variables' places.* Each variable stays in memory, as the rest of
-  the program sees it. The code keeps none in a register, so it writes
-  `K` at the end of one statement and reads it again in the next.
+- *The variables' places.* Each variable stays in memory. The code keeps
+  none in a register, so it writes `K` at the end of one statement and
+  reads it again in the next.
 - *The call.* BASIC still runs the statement that calls the function,
   and passes its parameters.
 
@@ -711,6 +711,33 @@ that the value is a whole number that fits. A routine in assembly does
 the same with `CLR @R2`, one instruction, because its author knows all
 that.
 
+**Whole numbers are the fastest.** A variable with `%` always holds a
+whole number that fits a word of 32 bits. So the code of a function with
+a loop computes on it with the processor, and not the FPU. `K% = K% +
+P%` is then three instructions, with `K` and `P` for the addresses of their
+words:
+
+```
+                ADD[M]  R1, @K, @P
+        ?V      JMP     word_err                ; too large: Illegal quantity
+                MOVE    @K, R1
+```
+
+It does so for:
+
+- an assignment to a variable with `%`, or to an element of an array with
+  `%`, of `A`, `A + B`, or `A - B`, and `+=` and `-=`
+- a comparison of two values, as the whole condition of an `IF`, a
+  `WHILE`, or an `UNTIL`
+- a subscript `A`, `A + B`, or `A - B`
+- a `FOR` of a variable with `%`, when its limit is one of these, and its
+  `STEP`, if any, a whole constant
+
+`A` and `B` are variables with `%`, whole constants, and, but in a
+subscript, elements of arrays with `%`. Anything else, as `I% + I% + 3`
+or `I% * 2`, takes the FPU as before, and gives the same. A function with
+`PEEK` or `POKE` in it computes on doubles alone.
+
 **The gain of each statement.** These are cycles of the clock on the
 MEGA65 R6, 100 for a microsecond, in a loop inside the function and
 less those of the empty loop. `I`, `J`, and `X` are variables, and the
@@ -739,6 +766,23 @@ subscript `L` is one too:
 | `X = EXP(J)` | 820 | 459 | 1.8 times |
 | `X = SIN(J)` | 857 | 497 | 1.7 times |
 
+The same with `%` on every simple variable, in a loop of `I%`:
+
+| Statement | As its line | Compiled | Gain |
+|---|---:|---:|---:|
+| `IF I% > 0 THEN K% = L%`, true | 688 | 18 | 38 times |
+| `IF I% < 0 THEN K% = L%`, not true | 510 | 15 | 34 times |
+| `K% += 1` | 473 | 15 | 31 times |
+| `K% = I% + L%` | 481 | 16 | 30 times |
+| `K% = L%` | 367 | 13 | 28 times |
+| `A%(L%) = K%` | 549 | 44 | 12 times |
+| `K% = A%(L%)` | 582 | 47 | 12 times |
+| `FOR` and `NEXT`, a round of the empty loop | 359 | 29 | 12 times |
+| `K% = M%(L%, L%)` | 761 | 86 | 9 times |
+| `X = A(L%)` | 517 | 70 | 7 times |
+| `A(L%) = 1` | 494 | 70 | 7 times |
+| `X% = L% * I%` | 483 | 70 | 7 times |
+
 A call from a line of BASIC, `Y = FNA(I)`, less `Y = I`, with a function
 on one line:
 
@@ -758,11 +802,12 @@ The picture is
 | On the MEGA65 R6 | As lines | Compiled | Machine code |
 |---|---:|---:|---:|
 | The sieve, 1899 primes | 392 ms | 65 ms | 4.0 ms, in assembly |
+| The same, with `%` on its variables | 414 ms | 25 ms | |
 | The Mandelbrot set | 8008 ms | 1601 ms | 1275 ms, from C |
 
 The sieve gains 6 times. The stores in `F%` are more than a third of the
-compiled time, and `FOR` and `NEXT` about a quarter. Assembly is about
-16 times as fast again, as it counts in
+compiled time, and `FOR` and `NEXT` about a quarter. With `%` on every
+variable it gains 17 times. Assembly is about 6 times as fast again, as it counts in
 registers, with whole numbers, and checks nothing. The picture is
 mostly sums and products of doubles, which every version gives to the
 same FPU, so the C gains little more than `COMPILE`.
@@ -781,7 +826,9 @@ wait for the FPU.
   `EXP`, and a division.
 - Copy an element to a variable when you use it more than once: `E =
   A(I)`, and then `E`.
-- Use `%` for an array to save memory, and not time.
+- Write `%` on every variable that counts, or that is a subscript, and on
+  the function's parameters too, `DEF FNS(N%)`. Without `COMPILE`, a `%`
+  costs a little time.
 - When whole numbers and arrays are all that a loop does, and it must be
   faster than this, write it as
   [machine code](#machine-code-beside-a-program).
@@ -2274,9 +2321,9 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 1046 | 281 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1942 | 39 |
-| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 2157 | 52 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 1048 | 281 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1943 | 39 |
+| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 2158 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1488 | 308 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2074 | 237 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 210 | 44 |
@@ -2289,12 +2336,12 @@ table, and `make romsize` writes it again.
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 2239 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 815 | 22 |
 | `basic_dbg.nasm` | The debugger: `TRACE`, `STEP`, the line shown at a stop, `BREAK`, `VARS`, and `WHERE` | 522 | 17 |
-| `basic_comp.nasm` | The compiler: `COMPILE` | 1191 | 4 |
+| `basic_comp.nasm` | The compiler: `COMPILE` | 1802 | 4 |
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 178 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 107 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1338 | 1338 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 21256 | 2545 |
+| In all | | 21871 | 2545 |
 <!-- /romsize basic -->

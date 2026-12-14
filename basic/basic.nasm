@@ -190,6 +190,7 @@ bas_start
                 CLR     @V_ER           ; no error yet, ER 0 and EL -1,
                 MOVE    @V_EL, 0xFFFFFFFF
                 CLR     @V_DS           ; and no failure, DS 0
+                CLR     @V_WTAB         ; no compiled function runs
                 CLR     @V_RTAIL
                 MOVE    @V_LISTO, 3     ; LIST indented and in colors
                 MOVE    @V_VOL, 15      ; the voices' own volume,
