@@ -960,10 +960,19 @@ bcd_inc
 ; The evaluator. eval_num: an expression from R8, its value on the FPU's
 ; stack, with its flags checked. eval_word: the same, as a signed word in
 ; R1, taken off the stack. Both use R1-R7 and R9. flag_word: that of a
-; number there already, for compiled code (basic_comp.nasm). Uses R1.
+; number there already, for compiled code (basic_comp.nasm), which reads
+; the flags and the class at once, as a RET costs as much as 7
+; instructions. Uses R1. word_err: the error of one that fails.
 flag_word
-                CALL    check_flags
-                JMP     x_word
+                AND     R1, @FPU_STATUS, 0xF00+FPU_FITS
+                CMP     R1, FPU_FITS
+        ?!Z     JMP     word_err
+                MOVE    R1, @FPU_X_W
+                MOVE    @FPU_CMD, FPU_DROP
+                RET
+word_err
+                CALL    check_flags     ; which returns when there is none
+                JMP     err_quant
 eval_word
                 CALL    eval_num
 x_word

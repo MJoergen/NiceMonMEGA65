@@ -355,7 +355,11 @@ cp_let
                 CALL    cp_vstore
                 JMP     cp_end
 :
+                AND     R4, R1, 0xFFFFFF
+                ADD     R4, R4, @V_PEND
                 MOVE    R2, CT_ELEM
+                AND[M]  R0, @2[R4], WHOLE
+        ?!Z     MOVE    R2, CT_CELL
                 CALL    cp_code
                 JMP     cp_end
 
@@ -1089,8 +1093,17 @@ CT_WORD
                 MOVE    @FPU_X_W, @-0x80000000[R1]  ; without WORD_CELL
                 .DAT    0
 CT_ELEM
+                POP     R1              ; as store_var
+                MOVE    @R1, @FPU_X_LO
+                MOVE    @1[R1], @FPU_X_HI
+                MOVE    @FPU_CMD, FPU_DROP
+                .DAT    0
+CT_CELL
+                AND[M]  R0, @FPU_STATUS, FPU_FITS
+        ?Z      JMP     err_quant
                 POP     R1
-                CALL    store_var
+                MOVE    @-0x80000000[R1], @FPU_X_W  ; without WORD_CELL
+                MOVE    @FPU_CMD, FPU_DROP
                 .DAT    0
 CT_ADDR
                 CALL    flag_word

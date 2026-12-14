@@ -1831,7 +1831,11 @@ as_col
                 ADD     R1, R1, R3
                 JMP     :+
 ar_one
-                CALL    flag_word
+                AND     R1, @FPU_STATUS, 0xF00+FPU_FITS  ; as flag_word
+                CMP     R1, FPU_FITS
+        ?!Z     JMP     word_err
+                MOVE    R1, @FPU_X_W
+                MOVE    @FPU_CMD, FPU_DROP
 as_one
                 ADD     R4, @R2, @V_VEND
                 CMP     R1, @R4

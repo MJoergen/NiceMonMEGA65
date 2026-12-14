@@ -774,11 +774,11 @@ BASIC takes 8008 ms and the C 1274 ms. Code with no checks, written by
 a script and called with `USR`, took 1543 ms (measured 2026-12-13).
 
 The sieve of `examples_basic/sieve.bas`, as a function with its size as
-the parameter, takes 2.16 million steps compiled, and 13.54 million as
-its lines, 6 times as many, and its code was 522 words. An element costs
-more than a variable, as each is a call that checks its subscript
-(measured 2026-12-14). On the R6 it takes 86 ms compiled and 392 ms as
-its lines, 4.6 times as long, as a step of the code takes more cycles
+the parameter, takes 1.77 million steps compiled, and 13.54 million as
+its lines, 8 times as many. An element costs more than a variable, as
+each is a call that checks its subscript
+(measured 2026-12-14). On the R6 it takes 65 ms compiled and 392 ms as
+its lines, 6 times as long, as a step of the code takes more cycles
 there than one of the interpreter (measured 2026-12-14).
 
 The core's fetch statistics (nice_cpu's MICROARCH.md §8.1) say where the
@@ -786,22 +786,22 @@ cycles of the two go, in millions (measured 2026-12-14 on the R6):
 
 | | As lines | Compiled |
 |---|---:|---:|
-| Instructions | 13.42 | 2.14 |
-| Cycles | 39.15 | 8.59 |
-| of them: work, RETIRE | 14.87 | 2.31 |
-| refills after a jump, REFILL and BUBBLE | 13.54 | 1.70 |
-| waits for data, as the FPU's result, STALL and READ | 6.19 | 2.95 |
-| the rest | 4.55 | 1.63 |
+| Instructions | 13.42 | 1.76 |
+| Cycles | 39.15 | 6.54 |
+| of them: work, RETIRE | 14.87 | 1.81 |
+| refills after a jump, REFILL and BUBBLE | 13.54 | 0.34 |
+| waits for data, as the FPU's result, STALL and READ | 6.19 | 2.78 |
+| the rest | 4.55 | 1.60 |
 
-So the work falls 6 times, as the instructions do, and the jumps 8
-times, but the waits only 2 times, and they grow from 16 to 34 percent
-of the time. The
-stores in `F%` are about half of the compiled time, at 185 cycles each,
-and the `FOR`s a fifth, at 94 cycles a round.
+So the work falls 8 times, as the instructions do, and the refills 40
+times, but the waits only 2 times, and they grow from 16 to 43 percent
+of the time. The stores in `F%` are more than a third of the compiled
+time, at 106 cycles each, and the `FOR`s a quarter, at 94 cycles a round.
 [basic/README.md](../basic/README.md#the-speed-of-compiled-code) has the
 cycles of each statement.
 
-These figures are with the cheaper jumps, the first point of #223:
+These figures are with what #223 has changed so far. The first is the
+cheaper jumps:
 
 - **A jump back is a `JMPR`**, which the core predicts, so a round of a
   `NEXT`, a `LOOP`, or a `GOTO` back no longer costs the 7 cycles of a
@@ -816,7 +816,7 @@ These figures are with the cheaper jumps, the first point of #223:
   `IF` needs no change: a true one already jumps nowhere before its
   statements.
 
-They take 8 words of the ROM. Measured on the R6 before and after them
+The jumps take 8 words of the ROM. Measured on the R6 before and after them
 (2026-12-14), in cycles but for the two programs:
 
 | | Before | After | Less |
@@ -833,9 +833,32 @@ The model of nice_cpu's `bench/pipecycles.py` on a trace of `niceemu`
 gave 5.3 percent for a sieve of 500, 5.8 for the `FOR`, and 11.8 for the
 `DO`, so it is good enough to try such a change without a board.
 
-What is left of #223, neither of it
-decided: a subscript's check in the code and not in a routine, and whole
-numbers in registers (point 5 of #219).
+The second is the elements of arrays. A store in `F%` made nine calls
+and jumps and six returns, at 7 cycles a return, and read the FPU's
+status four times:
+
+- **`ar_one`** reads the flags and whether the subscript fits a word at
+  once, and calls nothing. So does `flag_word`, for `ar_row`, `ar_col`,
+  and `POKE`.
+- **The store is in the code**, as `COMPILE` knows from the array's name
+  whether an element is a word or a double. A word is tested for its
+  range there.
+
+They take 50 words of the ROM, and each store about 10 of the code, not
+2 (measured 2026-12-14 on the R6, after the jumps):
+
+| | Before | After | Less |
+|---|---:|---:|---:|
+| The sieve, 8190 | 85.9 ms | 65.4 ms | 24% |
+| `X = A(L)` | 126 | 94 | 25% |
+| `A(L) = J` | 145 | 98 | 32% |
+| `A%(L) = L` | 185 | 106 | 43% |
+| `X = M(L, L)` | 228 | 184 | 19% |
+| `POKE 0x1F000, L` | 131 | 91 | 31% |
+
+What is left of #223, neither of it decided: the rest of a subscript's
+check in the code too, which would save the call and the return, and
+whole numbers in registers (point 5 of #219).
 
 ### The machine
 
