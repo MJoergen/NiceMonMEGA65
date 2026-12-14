@@ -539,7 +539,9 @@ and then the code. A number is a push on the FPU's stack, a variable
 a test for a value and a push, with its address in the code, and an
 operator a command of the FPU, with a test for 0 before a division. The
 code ends with a jump to `check_flags`, which returns to the call or
-raises the error. `basic_comp.nasm` writes it.
+raises the error. `basic_comp.nasm` writes it. Its calls, its jumps to an
+error, and its jumps back are the instructions of one word, with a
+distance, so a block must stay where it was written.
 
 A function over lines runs its code in the FN frame that its lines would
 run in, so an error, a `TRAP`, and the break key find what they find in

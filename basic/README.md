@@ -629,7 +629,7 @@ until the function returns.
 
 The code takes 3 to 11 words for each number, variable, and operator,
 about 11 more for the subscript of an element, and about 100 for a `FOR`
-with its `NEXT`, the function of `mandelfn.bas` 399 in all,
+with its `NEXT`, the function of `mandelfn.bas` 382 in all,
 and `FRE` shows what is left. `VARS` lists the compiled functions. `RUN`, `CLR`,
 `NEW`, `HIMEM`, and an edit of the program, `RENUMBER` too, drop the
 code, so `COMPILE` goes at the program's start. A second `COMPILE` of
@@ -660,7 +660,7 @@ with BASIC's numbers:
                 MOVE    @FPU_X_HI, @P+1
                 MOVE    @FPU_CMD, ADD           ; add them
                 AND[M]  R0, @FPU_STATUS, 0xF00  ; an error, as Overflow?
-        ?!Z     MOVE    R15, check_flags        ; then report it
+        ?!Z     JMP     check_flags             ; then report it
                 MOVE    @K, @FPU_X_LO           ; the sum to K
                 MOVE    @K+1, @FPU_X_HI
                 MOVE    @FPU_CMD, DROP          ; and off the FPU's stack
@@ -683,22 +683,20 @@ compiled code:
 - *The call.* BASIC still runs the statement that calls the function,
   and passes its parameters.
 
-**Why arrays gain less.** `F%(K) = 0` is 12 instructions of its own, and
+**Why arrays gain less.** `F%(K) = 0` is 10 instructions of its own, and
 it calls two routines of the ROM, which run more than 30 more:
 
 ```
                 MOVE    @FPU_X_LO, @K           ; the subscript to the FPU
                 MOVE    @FPU_X_HI, @K+1
                 MOVE    R2, F%                  ; the array
-                ADD     @--SP, 2, R15           ; call the routine that checks
-                MOVE    R15, ar_one             ; K, and finds the element
+                CALL    ar_one                  ; checks K, and finds the element
                 PUSH    R1                      ; keep its address
                 MOVE    @FPU_X_W, 0             ; the value to the FPU
                 AND[M]  R0, @FPU_STATUS, 0xF00  ; an error?
-        ?!Z     MOVE    R15, check_flags
+        ?!Z     JMP     check_flags
                 POP     R1
-                ADD     @--SP, 2, R15           ; call the routine that checks
-                MOVE    R15, store_var          ; the value, and stores it
+                CALL    store_var               ; checks the value, and stores it
 ```
 
 The subscript is a double, so the first routine turns it into a whole
@@ -725,15 +723,15 @@ subscript `L` is one too:
 | `X = I * J + J * J - I` | 775 | 120 | 6 times |
 | `K% = J` | 377 | 61 | 6 times |
 | `X = SQR(J)` | 429 | 68 | 6 times |
-| `X = PEEK(0x8000)` | 465 | 78 | 6 times |
+| `X = PEEK(0x8000)` | 465 | 77 | 6 times |
 | `X = I / J` | 427 | 88 | 5 times |
 | `POKE 0x1F000, L` | 664 | 131 | 5 times |
-| `X = A(L)` | 520 | 128 | 4 times |
-| `X = A%(L)` | 525 | 131 | 4 times |
-| `A(L) = J` | 517 | 151 | 3 times |
-| `A%(L) = L` | 558 | 191 | 3 times |
-| `X = M(L, L)` | 698 | 234 | 3 times |
-| `FOR` and `NEXT`, a round of the empty loop | 340 | 101 | 3 times |
+| `X = A(L)` | 520 | 126 | 4 times |
+| `X = A%(L)` | 524 | 128 | 4 times |
+| `FOR` and `NEXT`, a round of the empty loop | 340 | 94 | 4 times |
+| `A(L) = J` | 517 | 145 | 4 times |
+| `X = M(L, L)` | 698 | 228 | 3 times |
+| `A%(L) = L` | 558 | 185 | 3 times |
 | `X = EXP(J)` | 820 | 459 | 1.8 times |
 | `X = SIN(J)` | 857 | 497 | 1.7 times |
 
@@ -755,10 +753,10 @@ The picture is
 
 | On the MEGA65 R6 | As lines | Compiled | Machine code |
 |---|---:|---:|---:|
-| The sieve, 1899 primes | 392 ms | 91 ms | 4.0 ms, in assembly |
-| The Mandelbrot set | 8008 ms | 1620 ms | 1275 ms, from C |
+| The sieve, 1899 primes | 392 ms | 86 ms | 4.0 ms, in assembly |
+| The Mandelbrot set | 8008 ms | 1601 ms | 1275 ms, from C |
 
-The sieve gains 4.3 times, as it is mostly what gains least: the stores
+The sieve gains 4.6 times, as it is mostly what gains least: the stores
 in `F%` alone are about half of the compiled time, and `FOR` and `NEXT`
 about a fifth. Assembly is more than 20 times as fast again, as it counts in
 registers, with whole numbers, and checks nothing. The picture is
@@ -768,7 +766,7 @@ same FPU, so the C gains little more than `COMPILE`.
 **In `niceemu`** the gains look larger, 6 times for the sieve, when you
 count instructions or use `--step-time`. There an instruction is one
 step, whatever it does. On the board, BASIC's own instructions take 2.9
-cycles on average, and those of the compiled sieve 4.1, as more of them
+cycles on average, and those of the compiled sieve 4.0, as more of them
 wait for the FPU.
 
 **To gain the most:**
@@ -2287,12 +2285,12 @@ table, and `make romsize` writes it again.
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 2239 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 815 | 22 |
 | `basic_dbg.nasm` | The debugger: `TRACE`, `STEP`, the line shown at a stop, `BREAK`, `VARS`, and `WHERE` | 522 | 17 |
-| `basic_comp.nasm` | The compiler: `COMPILE` | 1155 | 4 |
+| `basic_comp.nasm` | The compiler: `COMPILE` | 1163 | 4 |
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 178 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 107 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1338 | 1338 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 21198 | 2545 |
+| In all | | 21206 | 2545 |
 <!-- /romsize basic -->

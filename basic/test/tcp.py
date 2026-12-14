@@ -34,7 +34,7 @@ it, which the bytes after it show unmoved, and again after the channel
 closed, with the code of a function of COMPILE (issue #219) above the
 block and of another below it, whose values are right after it. The
 second is pinned too, so the words of the closed channel's block and of
-the dead strings above it stay taken, 365 with its own. With all four channels open HTTP$ fails, and TCP CLOSE alone
+the dead strings above it stay taken, 364 with its own. With all four channels open HTTP$ fails, and TCP CLOSE alone
 closes them. Last, END, CLR, and HIMEM close a channel, which lines
 typed keep from line to line. The checks read what RUN and the lines
 after it print, a line each, and what each of the peer's connections
@@ -177,7 +177,7 @@ WANT = [
     "0 10",
     "333 -1 -1",
     "PQ 10.0.0.2",
-    "0 365",
+    "0 364",
     "10 15",
     "E 113 51 Network error 51",
     "0 0",

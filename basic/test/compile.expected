@@ -85,7 +85,7 @@ READY.
 80 DEF FNP(X) = ((X + 1) * X - 3) * X + SQR(X * X + 4) / 2
 RUN
 28.802775637732
-79
+77
 28.802775637732 -1
 0
 READY.
@@ -284,7 +284,7 @@ F = 0: G = 0: H = 0: F = FRE(0): COMPILE FNA: G = FRE(0)
 READY.
 10 DEF FNA(X) = X * 2 + 1
 H = FRE(0): PRINT F - G; " "; F - H; " "; FNA(3)
-23 0 7
+22 0 7
 READY.
 NEW
 READY.

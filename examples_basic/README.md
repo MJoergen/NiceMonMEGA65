@@ -865,7 +865,7 @@ The picture takes 1.6 seconds on the MEGA65 R6, 5 times as fast as
 | Inner loop | MEGA65 R6 | `niceemu`, a microsecond an instruction |
 |---|---:|---:|
 | BASIC, `mandelbrot.bas` | 8008 ms | 298252 ms |
-| Compiled, `mandelfn.bas` | 1620 ms | 38563 ms |
+| Compiled, `mandelfn.bas` | 1601 ms | 38563 ms |
 | C, `mandelc.bas`, below | 1275 ms | 35856 ms |
 
 `make -C examples_basic test` runs it as `mandelbrot.bas`, with

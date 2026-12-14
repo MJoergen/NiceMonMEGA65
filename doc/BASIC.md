@@ -769,16 +769,16 @@ lines, with their loops inside the code. 1000 rounds of the loop of
 `mandelbrot.bas` take 84717 steps, and 1189963 as lines, 14 times as
 many. The picture takes 38563 ms in `niceemu` with the loop compiled,
 `examples_basic/mandelfn.bas`, 298252 ms as `mandelbrot.bas`, and 35856
-ms with the loop in C, `mandelc.bas`. On the R6 it takes 1620 ms, where
+ms with the loop in C, `mandelc.bas`. On the R6 it takes 1601 ms, where
 BASIC takes 8008 ms and the C 1274 ms. Code with no checks, written by
 a script and called with `USR`, took 1543 ms (measured 2026-12-13).
 
 The sieve of `examples_basic/sieve.bas`, as a function with its size as
-the parameter, takes 2.22 million steps compiled, and 13.54 million as
-its lines, 6 times as many, and its code is 522 words. An element costs
+the parameter, takes 2.16 million steps compiled, and 13.54 million as
+its lines, 6 times as many, and its code was 522 words. An element costs
 more than a variable, as each is a call that checks its subscript
-(measured 2026-12-13). On the R6 it takes 91 ms compiled and 392 ms as
-its lines, 4.3 times as long, as a step of the code takes more cycles
+(measured 2026-12-14). On the R6 it takes 86 ms compiled and 392 ms as
+its lines, 4.6 times as long, as a step of the code takes more cycles
 there than one of the interpreter (measured 2026-12-14).
 
 The core's fetch statistics (nice_cpu's MICROARCH.md §8.1) say where the
@@ -786,25 +786,56 @@ cycles of the two go, in millions (measured 2026-12-14 on the R6):
 
 | | As lines | Compiled |
 |---|---:|---:|
-| Instructions | 13.49 | 2.21 |
-| Cycles | 39.25 | 9.09 |
-| of them: work, RETIRE | 14.95 | 2.37 |
-| refills after a jump, REFILL and BUBBLE | 13.54 | 2.17 |
-| waits for data, as the FPU's result, STALL and READ | 6.20 | 2.95 |
-| the rest | 4.55 | 1.60 |
+| Instructions | 13.42 | 2.14 |
+| Cycles | 39.15 | 8.59 |
+| of them: work, RETIRE | 14.87 | 2.31 |
+| refills after a jump, REFILL and BUBBLE | 13.54 | 1.70 |
+| waits for data, as the FPU's result, STALL and READ | 6.19 | 2.95 |
+| the rest | 4.55 | 1.63 |
 
-So the work and the jumps fall 6 times, as the instructions do, but the
-waits only 2 times, and they grow from 16 to 32 percent of the time. The
-stores in `F%` are about half of the compiled time, at 191 cycles each,
-and the `FOR`s a fifth, at 101 cycles a round.
+So the work falls 6 times, as the instructions do, and the jumps 8
+times, but the waits only 2 times, and they grow from 16 to 34 percent
+of the time. The
+stores in `F%` are about half of the compiled time, at 185 cycles each,
+and the `FOR`s a fifth, at 94 cycles a round.
 [basic/README.md](../basic/README.md#the-speed-of-compiled-code) has the
-cycles of each statement. What could make the code faster, none of it
-decided: a subscript's check in the code and not in a routine, whole
-numbers in registers (point 5 of #219), and cheaper jumps. An `IF` now
-jumps over the jump to its `ELSE` when it is true, and a jump back of a
-`NEXT` or a `LOOP` is a `MOVE` to R15 with a condition, which the core
-does not predict, so each of the two costs 7 cycles, where a `JMPR` back
-costs none of them (MICROARCH.md §5.4).
+cycles of each statement.
+
+These figures are with the cheaper jumps, the first point of #223:
+
+- **A jump back is a `JMPR`**, which the core predicts, so a round of a
+  `NEXT`, a `LOOP`, or a `GOTO` back no longer costs the 7 cycles of a
+  jump that it does not (MICROARCH.md §5.4).
+- **A call is one word**, not two instructions of three words, and so is
+  a jump to an error. `cp_code` gives each its distance from the place
+  of the code.
+- **`IF X THEN EXIT` and `IF X THEN N`**, with N further on and nothing
+  after it, are one jump when X is true, and not a jump over a jump when
+  it is false. That saves the 7 cycles when X is false, as it mostly is
+  where a loop ends, and costs about 3 more when it is true. Any other
+  `IF` needs no change: a true one already jumps nowhere before its
+  statements.
+
+They take 8 words of the ROM. Measured on the R6 before and after them
+(2026-12-14), in cycles but for the two programs:
+
+| | Before | After | Less |
+|---|---:|---:|---:|
+| The sieve, 8190 | 90.9 ms | 85.9 ms | 5.5% |
+| The picture of `mandelfn.bas` | 1618 ms | 1601 ms | 1.1% |
+| A round of an empty `FOR` | 101 | 94 | 7% |
+| A round of `DO: I = I + 1`, `IF I > N THEN EXIT`, `LOOP` | 115 | 101 | 12% |
+| `IF I < 0 THEN N`, not true | 39 | 31 | 21% |
+| `IF I > 0 THEN N`, true | 36 | 39 | 8% more |
+| `A%(L) = L` | 191 | 185 | 3% |
+
+The model of nice_cpu's `bench/pipecycles.py` on a trace of `niceemu`
+gave 5.3 percent for a sieve of 500, 5.8 for the `FOR`, and 11.8 for the
+`DO`, so it is good enough to try such a change without a board.
+
+What is left of #223, neither of it
+decided: a subscript's check in the code and not in a routine, and whole
+numbers in registers (point 5 of #219).
 
 ### The machine
 

@@ -76,6 +76,8 @@
 CODE_FN         .EQU    0x80000000      ; in an entry's high word: a block's address
 CT_A            .EQU    0x5A5A0000      ; in a template: the address R4,
 CT_A1           .EQU    0x5A5A0001      ; and that address plus 1, and so on to 7
+CT_ON           .EQU    0x0CA00000      ; a JMPR to the address R4 plus bits 20..0,
+CT_BACK         .EQU    0xBCA00000      ; and with ?!Z, back
 V_CPGO          .EQU    0xFFFFE82E      ; not 0 once the walk came to a GOTO
 CP_IN           .EQU    1               ; R6: in a block or an IF,
 CP_LINE         .EQU    2               ; in an IF on one line,
@@ -483,16 +485,39 @@ cp_do
 
 ; EXIT, out of the DO that it is in, and the FORs in that
 cp_exit
+                CALL    cp_loop
+                CALL    cp_turn
+                MOVE    R1, @R2
+                CALL    cp_jump
+                JMP     cp_end
+; cp_turn: R2 the template of a jump out. When it is all that IF X THEN
+; has, the IF's jump over it goes, and it is a jump when X is not 0: then
+; a round of a loop that stays in it jumps nowhere. The word of cp_if that
+; has the IF's jump is above this return address and that of cp_stmts. In
+; a DO or a FOR there is another word, which is not R10 - 1. Uses R1.
+cp_turn
+                MOVE    R2, CT_JMP
+                AND[M]  R0, R6, CP_LINE
+        ?Z      RET
+                TST     @R8
+        ?!Z     RET
+                SUB     R1, R10, 1
+                CMP     R1, @3[SP]
+        ?!Z     RET
+                CLR     @3[SP]
+                SUB     R10, R10, 2
+                MOVE    R2, CT_JZ
+                RET
+; cp_loop: R3 the DO that an EXIT leaves
+cp_loop
                 MOVE    R3, R7
 :
                 TST     R3
         ?Z      JMP     err_compile     ; in no DO
                 TST     @R3
-        ?N      MOVE    R3, @3[R3]
-        ?N      JMP     :-
-                MOVE    R1, @CT_JMP
-                CALL    cp_jump
-                JMP     cp_end
+        ?!N     RET
+                MOVE    R3, @3[R3]
+                JMP     :-
 
 ; FOR V = X TO Y [STEP Z], the statements up to its NEXT, and NEXT [V],
 ; or the NEXT, or the comma, of the loop in it. A FOR in one of the same
@@ -636,6 +661,8 @@ cp_goto
         ?N      OR      @2[R3], @2[R3], R1
 :
                 MOVE    R2, R5
+                CMP     R5, CT_JMP
+        ?Z      CALL    cp_turn
                 CALL    cp_code
                 JMP     cp_end
 
@@ -872,9 +899,9 @@ cp_fn
                 MOVE    R5, R1
                 CMP     R1, T_PI
         ?Z      JMP     cp_cmd
-                MOVE    R4, p_ti
+                MOVE    R2, CT_TI
                 CMP     R1, T_TI
-        ?Z      JMP     cp_call
+        ?Z      JMP     cp_code
                 AND[M]  R0, R1, 0x600000
         ?!Z     JMP     err_compile
                 PUSH    R1
@@ -889,15 +916,15 @@ cp_fn
 :
                 CALL    cp_rpar
                 POP     R5
-                MOVE    R4, p_peek
+                MOVE    R2, CT_PEEK
                 CMP     R5, T_PEEK
-        ?Z      JMP     cp_call
-                MOVE    R4, p_key
+        ?Z      JMP     cp_code
+                MOVE    R2, CT_KEY
                 CMP     R5, T_KEY
-        ?Z      JMP     cp_call
-                MOVE    R4, rnd
+        ?Z      JMP     cp_code
+                MOVE    R2, CT_RND
                 CMP     R5, T_RND
-        ?Z      JMP     cp_call
+        ?Z      JMP     cp_code
                 AND[M]  R0, R5, 0xFFFF
         ?Z      JMP     err_compile
                 CMP     R5, T_FRAC
@@ -922,10 +949,9 @@ cp_put
                 MOVE    R10++, R10
                 RET
 
-; cp_call: a call of the routine R4. cp_code: the words of the template
-; R2, up to a 0, with R4 the address that it has. Keeps R4. Use R1-R3.
-cp_call
-                MOVE    R2, CT_CALL
+; cp_code: the words of the template R2, up to a 0, with R4 the address
+; that it has. A jump or a call of one word has its distance, which the
+; code has from its own place. Keeps R4. Uses R1-R3.
 cp_code
                 MOVE[M] R1, @R2++
         ?Z      RET
@@ -933,48 +959,65 @@ cp_code
                 CMP     R3, CT_A
         ?Z      AND     R1, R1, 7
         ?Z      ADD     R1, R1, R4
+                AND     R3, R1, 0x0F800000
+                CMP     R3, 0x0C800000  ; JMP, JMPR, or CALL (ISA.md 5.3)
+        ?Z      CALL    cp_near
                 CALL    cp_put
                 JMP     cp_code
+; cp_near: the distance of the jump R1 from R10 to the target of the word
+; before R2, or of a JMPR to R4 plus its distance. Uses R3.
+cp_near
+                SUB     R3, R2, R10
+                AND[M]  R0, R1, 0x200000
+        ?!Z     SUB     R3, R4, R10     ; JMPR
+                DEC     R3, R3          ; it counts from the next word
+                ADD     R3, R3, R1
+                XOR     R3, R3, R1
+                AND     R3, R3, 0x1FFFFF  ; the bits of the distance that change
+                XOR     R1, R1, R3
+                RET
 
-; The templates. A jump here is the long form, MOVE to R15, with the
-; target's address, as a JMP to a label has its distance, and so is a
-; call, whose ADD pushes the address after the MOVE.
+; The templates. cp_code gives a JMP and a CALL here the distance to the
+; same label. CT_ON and CT_BACK are a JMPR to the template's address plus
+; a constant, CT_BACK with ?!Z, which the core predicts when it goes back
+; (MICROARCH.md 5.4), so a round of a loop does not wait for it. The
+; jumps of cp_jump are the long form, MOVE to R15, whose second word
+; keeps the chain of cp_land.
 CT_IMM
                 MOVE    @FPU_X_W, CT_A  ; cp_imm reads the first word alone
 CT_FOR
                 MOVE    R1, CT_A        ; the FOR_KEPT words after these
-                ADD     @--SP, 2, R15
-                MOVE    R15, for_set
-                MOVE    R15, CT_A+FOR_KEPT
+                CALL    for_set
+                .DAT    CT_ON+FOR_KEPT
                 .DAT    0               ; cp_for has CT_UNDEF for the end
 CT_UNDEF
                 CMP     @CT_A1, 0xFFFFFFFF  ; as p_var
-        ?Z      MOVE    R15, err_undef
+        ?Z      JMP     err_undef
 CT_VAR
                 MOVE    @FPU_X_LO, @CT_A
                 MOVE    @FPU_X_HI, @CT_A1
                 .DAT    0
 CT_DIV
                 AND[M]  R0, @FPU_STATUS, FPU_ZERO  ; as expr_op
-        ?!Z     MOVE    R15, err_div
+        ?!Z     JMP     err_div
                 .DAT    0
 CT_END
-                MOVE    R15, check_flags  ; whose RET is the code's
+                JMP     check_flags     ; whose RET is the code's
                 .DAT    0
 CT_NOEQ
-                MOVE    R15, err_noeq
+                JMP     err_noeq
                 .DAT    0
 CT_FLAGS
                 AND[M]  R0, @FPU_STATUS, 0xF00
-        ?!Z     MOVE    R15, check_flags  ; which does not return then
+        ?!Z     JMP     check_flags     ; which does not return then
                 .DAT    0
 CT_RET
                 MOVE    R1, @V_FP       ; the FN frame, as the code makes none
-                MOVE    R15, fn_leave
+                JMP     fn_leave
                 .DAT    0
 CT_WHOLE
                 AND[M]  R0, @FPU_STATUS, FPU_FITS  ; as to_whole
-        ?Z      MOVE    R15, err_quant
+        ?Z      JMP     err_quant
                 MOVE    R1, @FPU_X_W
                 MOVE    @FPU_CMD, FPU_DROP
                 MOVE    @FPU_X_W, R1
@@ -990,14 +1033,14 @@ CT_TEST
                 MOVE    R1, @FPU_STATUS
                 MOVE    @FPU_CMD, FPU_DROP
                 AND[M]  R0, R1, 0xF00
-        ?!Z     MOVE    R15, check_flags
+        ?!Z     JMP     check_flags
                 AND[M]  R0, R1, FPU_ZERO
                 .DAT    0
 CT_LOOP
                 DEC[M]  @V_POLL, @V_POLL  ; as run
-        ?!Z     MOVE    R15, CT_A
+                .DAT    CT_BACK
                 PUSH    CT_A
-                MOVE    R15, poll_tick  ; whose RET is the jump back
+                JMP     poll_tick       ; whose RET is the jump back
                 .DAT    0
 CT_STEP
                 MOVE    @FPU_X_LO, @CT_A+4
@@ -1011,34 +1054,32 @@ CT_NEXT
                 MOVE    R1, @FPU_STATUS
                 MOVE    @FPU_CMD, FPU_DROP
                 AND[M]  R0, R1, FPU_ZERO
-        ?!Z     JMP     :+              ; to the code after the template's
+        ?!Z     ADD     R15, R15, CT_NEND-CT_NPOLL  ; to the code after these
+CT_NPOLL
                 DEC[M]  @V_POLL, @V_POLL
-        ?!Z     MOVE    R15, CT_A+FOR_KEPT
+                .DAT    CT_BACK+FOR_KEPT
                 PUSH    CT_A+FOR_KEPT
-                MOVE    R15, poll_tick
-:
+                JMP     poll_tick
+CT_NEND
                 .DAT    0
 CT_NODIM
                 CMP     @CT_A1, 0xFFFFFFFF  ; as arr_elem
-        ?Z      MOVE    R15, err_array
+        ?Z      JMP     err_array
                 .DAT    0
 CT_ROW
                 MOVE    R2, CT_A
-                ADD     @--SP, 2, R15
-                MOVE    R15, ar_row
+                CALL    ar_row
 CT_PUSH
                 PUSH    R1
                 .DAT    0
 CT_COL
                 MOVE    R2, CT_A
                 POP     R3
-                ADD     @--SP, 2, R15
-                MOVE    R15, ar_col
+                CALL    ar_col
                 .DAT    0
 CT_ONE
                 MOVE    R2, CT_A
-                ADD     @--SP, 2, R15
-                MOVE    R15, ar_one
+                CALL    ar_one
                 .DAT    0
 CT_DOUBLE
                 MOVE    @FPU_X_LO, @R1
@@ -1049,30 +1090,36 @@ CT_WORD
                 .DAT    0
 CT_ELEM
                 POP     R1
-                ADD     @--SP, 2, R15
-                MOVE    R15, store_var
+                CALL    store_var
                 .DAT    0
 CT_ADDR
-                ADD     @--SP, 2, R15
-                MOVE    R15, flag_word
+                CALL    flag_word
                 PUSH    R1
                 .DAT    0
 CT_POKE
-                ADD     @--SP, 2, R15
-                MOVE    R15, flag_word
+                CALL    flag_word
                 POP     R2
                 MOVE    @R2, R1
                 .DAT    0
-CT_CALL
-                ADD     @--SP, 2, R15
-                MOVE    R15, CT_A
+CT_TI
+                CALL    p_ti
+                .DAT    0
+CT_PEEK
+                CALL    p_peek
+                .DAT    0
+CT_KEY
+                CALL    p_key
+                .DAT    0
+CT_RND
+                CALL    rnd
                 .DAT    0
 CT_JNZ
         ?!Z     MOVE    R15, CT_A       ; cp_jump takes the first word alone,
+CT_JMP
+                MOVE    R15, CT_A       ; and cp_goto both
+                .DAT    0
 CT_JZ
         ?Z      MOVE    R15, CT_A
-CT_JMP
-                MOVE    R15, CT_A       ; and cp_goto all of them
                 .DAT    0
 
 S_NOCOMP
