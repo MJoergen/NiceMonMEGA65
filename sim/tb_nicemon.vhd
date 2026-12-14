@@ -185,8 +185,9 @@
 --    the registers that need no card. The controller holds the ACK of a
 --    command until it ends, as nice_cpu's simulation does, so the program
 --    takes niceemu's steps, G_SD_STEPS, and leaves the words that
---    "niceemu --sd0" leaves. Then the link reads the buffer while the
---    core is halted.
+--    "niceemu --sd0" leaves, among them those of the buffer as a block at
+--    0xFFFB0000. Then the link reads the buffer while the core is halted,
+--    through the chunks and the block, and writes the block.
 -- 18. Load G_ETH_FILE, nice_cpu's emulator/test/eth.nasm, and run it
 --    with the port for Ethernet frames and nice_cpu's simulation of its
 --    station (hdl/sim/eth_sim.vhd), which gives the frames of
@@ -1855,12 +1856,23 @@ begin
       check("0000021B", "00000000");
       check("0000021C", "00000002");         -- Read: not ready
       check("0000021D", "00000001");         -- slot 5: no card
-      check("0000021E", "00000000");         -- 0xFFFFFFA7
+      check("0000021E", "FFFB0000");         -- SD_BUFFER
       check("0000021F", "00000001");         -- a write of SD_ERROR is ignored
-      check("FFFFFFA0", "00000002");         -- the controller at the end
-      check("FFFFFFA4", "00000005");
-      check("FFFFFFA8", "0D0C0B0A");
-      check("FFFFFFAF", "29282726");
+      check("00000220", "FFFB0000");         -- and one of SD_BUFFER
+      check("00000221", "0D0C0B0A");         -- the block of the buffer: word 0
+      check("00000222", "13121110");         -- word 127
+      check("00000223", "81807F7E");         -- word 29
+      check("00000224", "DEADBEEF");         -- word 42 written, in SD_BUF2
+      check("00000225", "600DF00D");         -- SD_BUF7 written, in word 47
+      check("00000226", "00000005");         -- SD_CHUNK as it was
+      check("00000227", "00000000");         -- Write of sector 0
+      check("00000228", "A2A1A09F");         -- sector 1 again, word 100
+      check("00000229", "11223344");         -- sector 0, as written
+      check("0000022A", "DEADBEEF");
+      check("FFFFFFA0", "0000020C");         -- the controller at the end
+      check("FFFFFFA4", "00000000");
+      check("FFFFFFA8", "ADACABAA");         -- chunk 5 of sector 0
+      check("FFFFFFAF", "600DF00D");
       -- The link reaches the registers and the buffer while the core is
       -- halted. It starts no command here: with G_SD_HOLD_ACK its write
       -- would wait for the end of the command, and the bytes of the packet
@@ -1868,6 +1880,19 @@ begin
       wr("FFFFFFA2", "0000000F");
       check("FFFFFFA2", "0000000F");
       check("FFFFFFAF", "13121110");         -- bytes 1020..1023 of the image
+      -- The same through the block, which leaves SD_CHUNK alone, and whose
+      -- reserved words read 0 and take no write
+      check("FFFB0000", "0D0C0B0A");
+      check("FFFB002A", "DEADBEEF");
+      check("FFFB007F", "13121110");
+      wr("FFFB007F", "12345678");
+      check("FFFB007F", "12345678");
+      check("FFFFFFAF", "12345678");
+      check("FFFFFFA2", "0000000F");
+      wr("FFFB0080", "0000ABCD");
+      check("FFFB0080", "00000000");
+      check("FFFB0000", "0D0C0B0A");
+      check("FFFB00FF", "00000000");
 
       report "tb_nicemon: load " & G_ETH_FILE;
       wr("FFFFFFF0", "00000009");

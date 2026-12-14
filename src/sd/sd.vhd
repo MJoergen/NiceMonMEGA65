@@ -55,7 +55,10 @@ entity sd is
       G_HOLD_ACK : boolean                      := false;
       -- The clock of the card during the start-up, and after it
       G_SLOW_HZ  : positive                     := 400_000;
-      G_FAST_HZ  : positive                     := 25_000_000
+      G_FAST_HZ  : positive                     := 25_000_000;
+      -- The address of the buffer as a block of memory, as SD_BUFFER
+      -- reads it, or 0 for none (sd_regs.vhd)
+      G_BUFFER   : std_logic_vector(31 downto 0) := X"00000000"
    );
    port (
       clk_i      : in  std_logic;
@@ -70,6 +73,9 @@ entity sd is
       wb_addr_i  : in  std_logic_vector(3 downto 0);
       wb_data_i  : in  std_logic_vector(31 downto 0);
       wb_data_o  : out std_logic_vector(31 downto 0);
+      -- With a request: it is for word wb_word_i of the buffer
+      wb_buf_i   : in  std_logic                    := '0';
+      wb_word_i  : in  std_logic_vector(6 downto 0) := (others => '0');
 
       -- High while a command runs
       busy_o     : out std_logic;
@@ -189,7 +195,8 @@ begin
    i_sd_regs : entity work.sd_regs
       generic map (
          G_SLOTS    => G_SLOTS,
-         G_HOLD_ACK => G_HOLD_ACK
+         G_HOLD_ACK => G_HOLD_ACK,
+         G_BUFFER   => G_BUFFER
       )
       port map (
          clk_i      => clk_i,
@@ -202,6 +209,8 @@ begin
          wb_addr_i  => wb_addr_i,
          wb_data_i  => wb_data_i,
          wb_data_o  => wb_data_o,
+         wb_buf_i   => wb_buf_i,
+         wb_word_i  => wb_word_i,
          present_i  => present,
          wp_i       => wp,
          busy_o     => busy_o,

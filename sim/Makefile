@@ -147,7 +147,7 @@ STEPS_HELLO    = 55
 STEPS_EMU      = 12
 STEPS_RESERVED = 6
 STEPS_BYTEWIN  = 17
-STEPS_SD       = 59
+STEPS_SD       = 85
 STEPS_ETH      = 178
 # The low words of the event counters at 0xFFFFFF4A, 4C, 4E, and 50
 # after hello, in hex: its data reads, stores, skips, and jumps

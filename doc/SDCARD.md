@@ -121,7 +121,7 @@ nice_cpu reserves for I/O.
 | `0xFFFFFFA4` | `SD_SELECT` | the selected slot, 0 or 1 | selects the slot in bit 0 |
 | `0xFFFFFFA5` | `SD_LAST` | the number of the card's last sector, valid while "ready" is 1 | is ignored |
 | `0xFFFFFFA6` | `SD_SLOTS` | the number of slots of the system, 0 to 2 | is ignored |
-| `0xFFFFFFA7` | | 0 | is ignored |
+| `0xFFFFFFA7` | `SD_BUFFER` | the address of the block of the buffer, `0xFFFB0000` | is ignored |
 | `0xFFFFFFA8`–`0xFFFFFFAF` | `SD_BUF0`–`SD_BUF7` | word 8·c + k of the buffer, where c is `SD_CHUNK` and k is 0 to 7 | writes that word |
 
 The commands, in bits 3..0 of a write to `SD_CSR`:
@@ -159,11 +159,17 @@ little-endian, so:
 - for code from the wasm translator, a word is one little-endian `i32`
   (WASM.md).
 
+The 128 words are also a block of memory, word n at `0xFFFB0000` + n. An
+access to the block neither uses nor changes `SD_CHUNK`, and a write to it
+while busy is 1 is ignored.
+
 **No side effects on a read.** Reading any of the 16 words changes nothing,
 and a write does only what the table says, so the debug link and the on-board
 debugger read and write them as the core does, with no rule of their own
-([DEBUG.md §3](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEBUG.md#3-requests-and-answers)). A host reads a sector with 16 writes of `SD_CHUNK` and 16 `R`
-requests of 8 words at `SD_BUF0`, and writes one likewise. The step undo of
+([DEBUG.md §3](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEBUG.md#3-requests-and-answers)). A host reads a sector's buffer with one `R`
+request of 128 words at the block, and writes one likewise. Where
+`SD_BUFFER` reads 0, as on a board with a bitstream before `V3.4`, it takes
+16 writes of `SD_CHUNK` and 16 requests of 8 words at `SD_BUF0`. The step undo of
 [DEBUG.md §7.2](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEBUG.md#72-the-emulator) needs nothing from the controller, as no read moves anything.
 
 **The rules.**

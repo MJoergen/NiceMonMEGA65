@@ -938,10 +938,14 @@ the program had; the program is lost. `format` always does so.
 
 ### The speed
 
-A sector takes 16 writes and 16 reads on the link, each a request that
-waits for its answer. On an R6, a file comes at about 115 KB a second
-over Ethernet, and goes at about 80 KB a second. On the serial port of a
-Linux PC it comes at about 3.5 KB and goes at about 2.3 KB a second. The
+On an R6, a file comes at about 500 KB a second over Ethernet, and goes
+at about 200 KB a second. On the serial port of a Linux PC it comes at
+about 8 KB and goes at about 5 KB a second.
+
+The tool moves the words of a sector as one block, at `0xFFFB0000`. A
+board with a bitstream before `V3.4` lacks the block, so there a sector
+takes 32 requests, and the tool is slower. Each request waits for its
+answer. The
 FTDI chip of the cable holds each short answer back for a time, its
 latency timer, and that time, not the baud rate, sets the speed there.
 On Linux, every tool sets the timer to 1 ms when it opens the port. On
@@ -1009,10 +1013,10 @@ Mount it with `-o ro`.
 
 ### The speed of a mount
 
-The speed is that of `nicemon.py sd`: about 115 KB a second reading and
-80 KB a second writing over Ethernet on an R6, and about 3.5 KB and
-2.3 KB a second on the serial port of a Linux PC. `make sdtest` checks the server with a client of
-its own on `niceemu --link`.
+The speed is that of `nicemon.py sd`: about 500 KB a second reading and
+200 KB a second writing over Ethernet on an R6, and about 8 KB and 5 KB
+a second on the serial port of a Linux PC. `make sdtest` checks the
+server with a client of its own on `niceemu --link`.
 
 On the serial port, a mount can take minutes. The kernel reads
 ahead 128 KB, 256 sectors, for a small read, and the desktop's udev
@@ -1134,9 +1138,9 @@ USB device:
   chip's own setting, the run takes twice as long. Where the system does
   not show the timer, as on macOS, the summary names it after NOT
   COVERED, and the run still passes.
-- After its checks on the link it sets the UART to 2000000 baud,
-  nearly nine times the default rate, for the rest of the run, the
-  programs that it loads, and sets `--baud` again at its end. With
+- After its checks on the link and the registers it sets the UART to
+  2000000 baud, nearly nine times the default rate, for the rest of the
+  run, and sets `--baud` again at its end. With
   `--baud 2000000`, or on a host that lacks the rate, the run stays at
   `--baud`.
 - It prints a line for each check, `[PASS]` or `[FAIL]`, and last how

@@ -35,6 +35,7 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 - `0xFFFFFF52`, which read 0, is nice_cpu's word of random numbers, and
   the reserved words from `0xFFFFFF53` to `0xFFFFFF5E` read 0.
+- `0xFFFB0000`–`0xFFFB00FF`, which was RAM, is the block for storage.
 
 **New.**
 
@@ -43,9 +44,14 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   frames of 1514 bytes or 128 of 60, and drops fewer.
 - Every tool sets the low latency mode of the serial port on Linux, which
   only `make hwtest` did, so a request of the link takes about 4 ms with
-  an FTDI cable, where it took 17. `nicemon.py sd` reads about 3.5 KB a
-  second on the serial port, where it read 0.9
-  ([#214](https://github.com/MJoergen/NiceMonMEGA65/issues/214),
+  an FTDI cable, where it took 17
+  ([#214](https://github.com/MJoergen/NiceMonMEGA65/issues/214)).
+- The SD card's buffer is also a block of 128 words at `0xFFFB0000`, so
+  the tools move a sector with a few requests, where they took 32.
+  `nicemon.py sd` reads about 500 KB a second over Ethernet, where it
+  read 115, and about 8 KB on the serial port, where it read 0.9 in
+  V3.3.1
+  ([#215](https://github.com/MJoergen/NiceMonMEGA65/issues/215),
   [tools/README.md](../tools/README.md#nicemonpy-sd)).
 - The monitor keeps broadcasts out of the queue of the port for Ethernet
   frames, except during DHCP and while the UDP endpoint is open, so

@@ -30,6 +30,10 @@ long name, in either case, to a file and to stdout. A
 missing file, a directory, and --slot of a slot with no card are errors,
 with status 1. With the image in slot 1 only, the tool takes slot 1.
 
+The buffer, written and read as the block at 0xFFFB0000, which the tools
+use where SD_BUFFER has its address, and in chunks, as on a board without
+the block.
+
 On a running core, sim/sdhold.nasm, which has read sector 5 and left
 SD_CHUNK at 3: ls must work, the core must run on afterwards, and SD_LBA,
 SD_CHUNK, and the buffer must be as they were. --slot 1 is refused
@@ -124,9 +128,11 @@ import time
 from lib.boardlink import CONTROL, HOLD, PAUSE, RAM, Link, Tcp
 from lib.load import load_words, read_bin
 import nicelink
+from lib import sdcard
 from lib.sdcard import (PRESENT as SD_PRESENT, READY as SD_READY, SD_CHUNK,
                         SD_CSR, SD_LBA, SD_SELECT, Volume, lfn_sum,
-                        read_buffer, to_bytes)
+                        buffer_block, read_buffer, read_chunks, to_bytes,
+                        write_buffer)
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NICEEMU = os.path.join(REPO, "nice_cpu", "emulator", "zig-out", "bin",
@@ -502,6 +508,35 @@ def paused_state(emu: Emu) -> tuple[int, int, int, bytes]:
         return ctl, lba, chunk, buf
     finally:
         link.close()
+
+
+def test_chunks(imgs: dict[str, str]) -> None:
+    print("The buffer as a block, and in chunks for a board without it")
+    emu = Emu(imgs["super"])
+    try:
+        link = emu.link()
+        try:
+            ones = [0x01020304 * (n % 61) + n for n in range(128)]
+            twos = [w ^ 0xFFFFFFFF for w in ones]
+            link.write(SD_CHUNK, [3])
+            write_buffer(link, ones)
+            check("a block written and read leaves SD_CHUNK alone, and the "
+                  "chunks have its words",
+                  buffer_block(link) == 0xFFFB0000
+                  and read_buffer(link) == ones
+                  and link.read_word(SD_CHUNK) == 3
+                  and read_chunks(link) == ones)
+            # As on a board whose SD_BUFFER reads 0
+            sdcard._blocks[link] = 0
+            write_buffer(link, twos)
+            check("without the block, the chunks written and read",
+                  read_buffer(link) == twos
+                  and link.read_word(SD_CHUNK) == 15
+                  and link.read(0xFFFB0000, 128) == twos)
+        finally:
+            link.close()
+    finally:
+        emu.close()
 
 
 def test_running(imgs: dict[str, str], tmp: str) -> None:
@@ -1724,6 +1759,7 @@ def main() -> None:
         imgs = make_images(tmp)
         test_fragmented(imgs["super"])
         test_held(imgs, tmp)
+        test_chunks(imgs)
         test_running(imgs, tmp)
         test_writes(imgs, tmp)
         test_full(tmp)

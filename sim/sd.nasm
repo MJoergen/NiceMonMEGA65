@@ -39,13 +39,31 @@
 ;   0x21B  SD_LAST                      0      not ready
 ;   0x21C  Read: SD_ERROR               2      not ready after the change
 ;   0x21D  slot 5, Init: SD_ERROR       1      above SD_SLOTS: no card
-;   0x21E  0xFFFFFFA7                   0
+;   0x21E  SD_BUFFER                    0xFFFB0000  the block's address
 ;   0x21F  SD_ERROR after a write of 9  1      the write is ignored
 ;
-; The dump of the controller at the end shows SD_CSR 2, SD_LBA 0, SD_CHUNK
-; 0, SD_ERROR 1, SD_SELECT 5, SD_LAST 0, SD_SLOTS 2, 0, and SD_BUF0-7 of
-; chunk 0 of sector 0: 0x0D0C0B0A and on, as the words of 0x20A and 0x20B
-; show, bytes 512..543 of the image.
+; Then slot 0, Init, Read sector 1, and SD_CHUNK 5, for the block of the
+; buffer at 0xFFFB0000 (BLOCK), whose word n is word n mod 8 of chunk n / 8:
+;
+;   0x220  SD_BUFFER after a write      0xFFFB0000  the write is ignored
+;   0x221  BLOCK                        0x0D0C0B0A  bytes 512..515, as 0x20A
+;   0x222  BLOCK+127                    0x13121110  bytes 1020..1023, as 0x20C
+;   0x223  BLOCK+29                     0x81807F7E  bytes 628..631, as 0x212
+;   0x224  BLOCK+42 written, SD_BUF2    0xDEADBEEF  word 2 of chunk 5
+;   0x225  SD_BUF7 written, BLOCK+47    0x600DF00D  word 7 of chunk 5
+;   0x226  SD_CHUNK                     5      as it was
+;   0x227  Write sector 0: SD_ERROR     0      the buffer, with word 100 =
+;                                              0x11223344 through the block
+;   0x228  Read sector 1, BLOCK+100     0xA2A1A09F  bytes 912..915: 159..162
+;   0x229  Read sector 0, BLOCK+100     0x11223344  as written
+;   0x22A  BLOCK+42                     0xDEADBEEF  as written
+;
+; The reserved words of the block read 0 here and are memory in niceemu,
+; so tb_nicemon reads them over the link, not this program.
+; The dump of the controller at the end shows SD_CSR 0x20C, SD_LBA 0,
+; SD_CHUNK 5, SD_ERROR 0, SD_SELECT 0, SD_LAST 0x3FF, SD_SLOTS 2, SD_BUFFER
+; 0xFFFB0000, and SD_BUF0-7 of chunk 5 of sector 0, 0xADACABAA first and
+; 0x600DF00D last.
 SD_CSR          .EQU    0xFFFFFFA0
 SD_LBA          .EQU    0xFFFFFFA1
 SD_CHUNK        .EQU    0xFFFFFFA2
@@ -53,9 +71,12 @@ SD_ERROR        .EQU    0xFFFFFFA3
 SD_SELECT       .EQU    0xFFFFFFA4
 SD_LAST         .EQU    0xFFFFFFA5
 SD_SLOTS        .EQU    0xFFFFFFA6
+SD_BUFFER       .EQU    0xFFFFFFA7
 SD_BUF0         .EQU    0xFFFFFFA8
+SD_BUF2         .EQU    0xFFFFFFAA
 SD_BUF5         .EQU    0xFFFFFFAD
 SD_BUF7         .EQU    0xFFFFFFAF
+BLOCK           .EQU    0xFFFB0000
                 MOVE    R1, 0x200
                 MOVE    @R1++, @SD_SLOTS
                 MOVE    @R1++, @SD_CSR
@@ -111,7 +132,33 @@ SD_BUF7         .EQU    0xFFFFFFAF
                 MOVE    @SD_SELECT, 5
                 MOVE    @SD_CSR, 0
                 MOVE    @R1++, @SD_ERROR
-                MOVE    @R1++, @0xFFFFFFA7
+                MOVE    @R1++, @SD_BUFFER
                 MOVE    @SD_ERROR, 9
                 MOVE    @R1++, @SD_ERROR
+                MOVE    @SD_SELECT, 0
+                MOVE    @SD_CSR, 0
+                MOVE    @SD_LBA, 1
+                MOVE    @SD_CSR, 1
+                MOVE    @SD_CHUNK, 5
+                MOVE    @SD_BUFFER, 0x12345678
+                MOVE    @R1++, @SD_BUFFER
+                MOVE    @R1++, @BLOCK
+                MOVE    @R1++, @BLOCK+127
+                MOVE    @R1++, @BLOCK+29
+                MOVE    @BLOCK+42, 0xDEADBEEF
+                MOVE    @R1++, @SD_BUF2
+                MOVE    @SD_BUF7, 0x600DF00D
+                MOVE    @R1++, @BLOCK+47
+                MOVE    @R1++, @SD_CHUNK
+                MOVE    @BLOCK+100, 0x11223344
+                MOVE    @SD_LBA, 0
+                MOVE    @SD_CSR, 2
+                MOVE    @R1++, @SD_ERROR
+                MOVE    @SD_LBA, 1
+                MOVE    @SD_CSR, 1
+                MOVE    @R1++, @BLOCK+100
+                MOVE    @SD_LBA, 0
+                MOVE    @SD_CSR, 1
+                MOVE    @R1++, @BLOCK+100
+                MOVE    @R1++, @BLOCK+42
                 HALT

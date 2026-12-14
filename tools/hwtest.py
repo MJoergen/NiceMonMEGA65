@@ -55,9 +55,10 @@ The serial port:
     mode after NOT COVERED where the system does not show the timer, as
     on macOS (issue #214).
 
-    After the checks on the link, it sets the UART to 2000000 baud, the
-    fastest rate of FFFFFF9F, for the rest of the run: the programs that
-    nicemon.py runs over the UART load in a ninth of the time. The
+    After the checks on the link and the registers, it sets the UART to
+    2000000 baud, the fastest rate of FFFFFF9F, for the rest of the run:
+    the SD cards' sectors and the programs that go over the UART take a
+    ninth of the time. The
     cleanup at the end sets the host's rate again, --baud, so that the
     board ends as it began. With --baud 2000000 already, or where the
     host has no constant for the rate, the run stays at --baud.
@@ -141,8 +142,9 @@ Checks, in this order:
       RGB LEDs, and seven-segment display, and the buttons and switches,
       which only a read can check; on the MEGA65 the block reads 0
     - the SD card controller (doc/SYSTEM.md, The SD card slots): its slots,
-      the reserved word, SD_CHUNK, and every word of the buffer, written
-      and read; a slot the board does not have shows no card. Then for each
+      SD_BUFFER, SD_CHUNK, and every word of the buffer, written and read
+      through the chunks and as a block at 0xFFFB0000, whose reserved
+      words read 0 (issue #215); a slot the board does not have shows no card. Then for each
       slot with a card: Init, its type and last sector, a Read of sector 0,
       twice, and of the last sector, and the sector after the last one out
       of range. Sector 0 ends in 55 AA, and is a FAT boot sector, or an
@@ -335,9 +337,9 @@ from typing import Callable, NamedTuple, Optional, TypeVar
 from lib.jtag import check_board, wait_port
 # The SD controller's registers and its sectors, and FAT32 as the
 # monitor reads it, as lib/sdcard.py has them
-from lib.sdcard import (E_NOFOLDER, FOLDER, SD_BUF, SD_CHUNK, SD_CSR, SD_ERROR,
+from lib.sdcard import (E_NOFOLDER, FOLDER, SD_BUF, SD_BUFFER, SD_CHUNK, SD_CSR, SD_ERROR,
                         SD_LAST, SD_LBA, SD_SELECT, SD_SLOTS, FileError,
-                        Entry, FolderError, Volume, read_buffer, sd_command,
+                        Entry, FolderError, Volume, read_buffer, read_chunks, sd_command,
                         to_bytes)
 import basic_rom
 from lib.load import (BAS_LINE, BAS_RUN, MAX_RAM_WORDS, MON_VARS, PROGRAM,
@@ -362,7 +364,7 @@ CLOCK_HZ = {"mega65": 100_000_000, "nexys4ddr": 90_000_000}
 RAM_WORDS = {"mega65": 0x20000, "nexys4ddr": 0x10000}
 # The SD card controller's registers (nice_cpu's DEVICES.md §5); A7 is
 # reserved
-SD_RESERVED = 0xFFFFFFA7
+SD_BLOCK = 0xFFFB0000
 # The slots of each board (doc/SYSTEM.md)
 SD_SLOT_COUNT = {"mega65": 2, "nexys4ddr": 1}
 # The UDP port that sim/udp.nasm answers on, through the port for Ethernet
@@ -2348,8 +2350,8 @@ def test_sd(link: Link, board: str) -> dict[int, Folder]:
     slots = SD_SLOT_COUNT[board]
     n = rd(link, SD_SLOTS)
     check("SD_SLOTS", n == slots, f"got {n}, want {slots}")
-    check("FFFFFFA7 reads 0 and takes no write",
-          wr(link, SD_RESERVED, 0xFFFFFFFF) and rd(link, SD_RESERVED) == 0)
+    check("SD_BUFFER reads FFFB0000 and takes no write",
+          wr(link, SD_BUFFER, 0xFFFFFFFF) and rd(link, SD_BUFFER) == SD_BLOCK)
     check("SD_CHUNK takes bits 3..0",
           wr(link, SD_CHUNK, 0x12) and rd(link, SD_CHUNK) == 2)
     # Every word of the buffer, eight at a time
@@ -2363,6 +2365,18 @@ def test_sd(link: Link, board: str) -> dict[int, Folder]:
                 if w != 0x5D000000 + (c << 8) + k]
     check("the SD buffer's 128 words", not bad,
           f"wrong: {bad}" if bad else "")
+    # The same words as a block (issue #215)
+    link.write(SD_CHUNK, [5])
+    words = [0x5D000000 + (n // 8 << 8) + n % 8 for n in range(128)]
+    same = link.read(SD_BLOCK, 128) == words
+    link.write(SD_BLOCK, [w ^ 0xFFFFFFFF for w in words])
+    check("the SD buffer as a block at FFFB0000 is the chunks' words, read "
+          "and written, and leaves SD_CHUNK alone",
+          same and rd(link, SD_CHUNK) == 5
+          and read_chunks(link) == [w ^ 0xFFFFFFFF for w in words])
+    check("the block's reserved words read 0 and take no write",
+          wr(link, SD_BLOCK + 0x80, 1) and wr(link, SD_BLOCK + 0xFF, 1)
+          and not any(link.read(SD_BLOCK + 0x80, 128)))
     # A slot the board does not have
     link.write(SD_SELECT, [5])
     csr = rd(link, SD_CSR)
@@ -2845,11 +2859,13 @@ SOUND_LINE = ('SOUND 0, 440, 0.2, 7: ENVELOPE 10, 31, 5, 3, 7: '
 
 # 3000 words of four silent 8-bit samples at 0xB000, free below HIMEM on
 # both boards, 12000 samples at 24000 Hz, more than the player's FIFO of
-# 4096, and RSAMPLE and the underrun flag in the middle and at the end
+# 4096, and RSAMPLE and the underrun flag in the middle and at the end.
+# The flag comes when the next sample is due, up to 42 us after RSAMPLE
+# is 0, so the line waits for it.
 SAMPLE_LINE = ('FOR I = 0 TO 2999: POKE 0xB000 + I, 0x80808080: NEXT: '
                'SAMPLE 0xB000, 3000, 24000, 2: SLEEP 0.25: '
                'PRINT "SAMPLE"; RSAMPLE > 0; " "; PEEK(0xFFFFFF0C) AND 0x8000: '
-               'DO WHILE RSAMPLE: LOOP: '
+               'DO WHILE RSAMPLE: LOOP: SLEEP 0.001: '
                'PRINT "END "; PEEK(0xFFFFFF0C) AND 0x8000')
 
 
@@ -4241,6 +4257,7 @@ def main() -> None:
                 test_screen_mode(link, board)
                 test_fonts(link)
                 test_board_devices(link, board)
+                baud = line_fast(link, uart, args.baud)
                 fat = test_sd(link, board)
                 test_fetch_statistics(link)
                 test_primes(link, primes, board)
@@ -4258,7 +4275,6 @@ def main() -> None:
                 test_basic_compile(link)
                 test_basic_append(link, fat)
                 test_basic_move(link)
-                baud = line_fast(link, uart, args.baud)
             finally:
                 link.close()
             serial = ["--port", args.port, "--baud", str(baud)]

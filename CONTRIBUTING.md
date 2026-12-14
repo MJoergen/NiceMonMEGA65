@@ -955,12 +955,11 @@ where it is 16 ms. Each request of the link waits for its answer, so
 this halves the run. `hwtest` checks the timer, and where the system
 does not show it, as on macOS, the summary names it after NOT COVERED.
 After its
-checks on the link, `hwtest` sets the UART to 2000000 baud, the fastest
-rate of `0xFFFFFF9F`, for the rest of the run, the programs that it
-loads over the UART, and sets `--baud` again at its end, so that the
-board ends as it began. With `--baud 2000000`, or on a host that lacks
-the rate, the run stays at `--baud`. The R6's run takes about five
-minutes.
+checks on the link and the registers, `hwtest` sets the UART to 2000000
+baud, the fastest rate of `0xFFFFFF9F`, for the rest of the run, and sets
+`--baud` again at its end, so that the board ends as it began. With
+`--baud 2000000`, or on a host that lacks the rate, the run stays at
+`--baud`. The R6's run takes about two minutes.
 
 ### What it prints
 
@@ -1102,8 +1101,9 @@ bitstream has one. Then it hides the ROM and uses the link:
 
 With the core held, after the board's registers, it tests the SD card
 controller at `0xFFFFFFA0`.
-It checks the number of slots, the reserved word, `SD_CHUNK`, and all
-128 words of the buffer, and that a slot the board does not have shows
+It checks the number of slots, `SD_BUFFER`, `SD_CHUNK`, and all 128
+words of the buffer, through the chunks and as the block at
+`0xFFFB0000`, and that a slot the board does not have shows
 no card. Then for each slot with a card, it starts the card with Init,
 and checks its type and last sector. It reads sector 0 twice and the
 last sector, and checks that the sector after the last is out of range.

@@ -163,12 +163,16 @@ entity devices is
       core_stb_i        : in  std_logic;
       core_we_i         : in  std_logic;
       core_addr_i       : in  std_logic_vector(7 downto 0);
+      -- The address is of the SD card's buffer as a block, 0xFFFB0000-7F,
+      -- and not of a register at 0xFFFFFF00-FF; the same for the link's
+      core_buf_i        : in  std_logic                     := '0';
       core_wdata_i      : in  std_logic_vector(31 downto 0);
       core_ack_o        : out std_logic;
       -- The link's request for a device, taken in this cycle
       link_stb_i        : in  std_logic;
       link_we_i         : in  std_logic;
       link_addr_i       : in  std_logic_vector(7 downto 0);
+      link_buf_i        : in  std_logic                     := '0';
       link_wdata_i      : in  std_logic_vector(31 downto 0);
       link_ack_o        : out std_logic;
       -- The word of the device that acknowledges
@@ -277,6 +281,16 @@ architecture synthesis of devices is
       return DEV_ETH;
    end function dev_of;
 
+   -- The device of a request: the SD card controller's for its buffer as
+   -- a block, or that of the low byte of a register's address
+   function dev_at(addr : std_logic_vector(7 downto 0); buf : std_logic) return t_dev is
+   begin
+      if buf = '1' then
+         return DEV_SD;
+      end if;
+      return dev_of(addr);
+   end function dev_at;
+
    -- The hold in the cycle before, for a pulse when the core starts, and
    -- the devices' reset
    signal hold_d  : std_logic := '1';
@@ -301,7 +315,8 @@ architecture synthesis of devices is
    signal busy      : std_logic := '0';
    signal lnk_stb   : std_logic := '0';
    signal lnk_sel   : t_dev;
-   signal lnk_addr  : std_logic_vector(5 downto 0);
+   signal lnk_addr  : std_logic_vector(6 downto 0);
+   signal lnk_buf   : std_logic;
    signal lnk_we    : std_logic;
    signal lnk_wdata : std_logic_vector(31 downto 0);
 
@@ -314,7 +329,8 @@ architecture synthesis of devices is
    -- The devices' ports: the link's latch while it is busy, else the core
    signal io_cyc   : std_logic;
    signal io_we    : std_logic;
-   signal io_addr  : std_logic_vector(5 downto 0);
+   signal io_addr  : std_logic_vector(6 downto 0);
+   signal io_buf   : std_logic;
    signal io_wdata : std_logic_vector(31 downto 0);
    signal io_stall : std_logic;   -- the latched device's
    signal io_ack   : std_logic;   -- any device's
@@ -438,12 +454,13 @@ begin
          elsif link_stb_i = '1' then
             busy      <= '1';
             lnk_stb   <= '1';
-            lnk_sel   <= dev_of(link_addr_i);
-            lnk_addr  <= link_addr_i(5 downto 0);
+            lnk_sel   <= dev_at(link_addr_i, link_buf_i);
+            lnk_addr  <= link_addr_i(6 downto 0);
+            lnk_buf   <= link_buf_i;
             lnk_we    <= link_we_i;
             lnk_wdata <= link_wdata_i;
-            sel       <= dev_of(link_addr_i);
-            sel_oh    <= onehot(dev_of(link_addr_i));
+            sel       <= dev_at(link_addr_i, link_buf_i);
+            sel_oh    <= onehot(dev_at(link_addr_i, link_buf_i));
          end if;
 
          -- Each device acknowledges in the cycle after it takes a request,
@@ -477,13 +494,14 @@ begin
       end if;
    end process p_latch;
 
-   core_sel <= dev_of(core_addr_i);
+   core_sel <= dev_at(core_addr_i, core_buf_i);
 
    -- The link's latched request while it is busy, else the core's request,
    -- which goes to a device only in the cycle that takes it
    io_cyc   <= '1' when busy = '1' else core_cyc_i;
    io_we    <= lnk_we when busy = '1' else core_we_i;
-   io_addr  <= lnk_addr when busy = '1' else core_addr_i(5 downto 0);
+   io_addr  <= lnk_addr when busy = '1' else core_addr_i(6 downto 0);
+   io_buf   <= lnk_buf when busy = '1' else core_buf_i;
    io_wdata <= lnk_wdata when busy = '1' else core_wdata_i;
 
    mpu_stb  <= lnk_stb when busy = '1' and lnk_sel = DEV_MPU else
@@ -728,7 +746,8 @@ begin
             G_DETECT   => G_SD_DETECT,
             G_POWER    => G_SD_POWER,
             G_HOLD_ACK => G_SD_HOLD_ACK,
-            G_SLOW_HZ  => G_SD_SLOW_HZ
+            G_SLOW_HZ  => G_SD_SLOW_HZ,
+            G_BUFFER   => X"FFFB0000"
          )
          port map (
             clk_i      => clk_i,
@@ -742,6 +761,8 @@ begin
             wb_addr_i  => io_addr(3 downto 0),
             wb_data_i  => io_wdata,
             wb_data_o  => sd_data,
+            wb_buf_i   => io_buf,
+            wb_word_i  => io_addr(6 downto 0),
             busy_o     => open,
             sd_clk_o   => sd_clk_o,
             sd_cmd_o   => sd_cmd_o,
@@ -991,17 +1012,19 @@ begin
       -- cycle it is taken, the link's from the latch until the device
       -- takes it, with the request that the link made.
       -- psl f_core_stb : assert always
-      --    core_stb_i = '1' -> f_stb(t_dev'pos(dev_of(core_addr_i))) = '1';
+      --    core_stb_i = '1' -> f_stb(t_dev'pos(dev_at(core_addr_i, core_buf_i))) = '1';
       -- psl f_stb_one : assert always (f_stb and (f_stb - 1)) = C_NONE;
       -- psl f_stb_who : assert always f_stb /= C_NONE -> core_stb_i = '1' or lnk_stb = '1';
       -- psl f_link_latch : assert always
       --    {link_stb_i and not busy and not rst_i} |=>
-      --    {busy = '1' and lnk_stb = '1' and lnk_sel = prev(dev_of(link_addr_i)) and
-      --     lnk_addr = prev(link_addr_i(5 downto 0)) and lnk_we = prev(link_we_i) and
+      --    {busy = '1' and lnk_stb = '1' and lnk_sel = prev(dev_at(link_addr_i, link_buf_i)) and
+      --     lnk_addr = prev(link_addr_i(6 downto 0)) and lnk_buf = prev(link_buf_i) and
+      --     lnk_we = prev(link_we_i) and
       --     lnk_wdata = prev(link_wdata_i)};
       -- psl f_link_stb : assert always
       --    lnk_stb = '1' -> busy = '1' and f_stb(t_dev'pos(lnk_sel)) = '1' and
       --                     io_cyc = '1' and io_we = lnk_we and io_addr = lnk_addr and
+      --                     io_buf = lnk_buf and
       --                     io_wdata = lnk_wdata;
       -- psl f_link_fresh : assert always lnk_stb = '1' -> f_stall = '0' and io_ack = '0';
       -- psl f_link_once : assert always
@@ -1123,6 +1146,15 @@ begin
          -- With the SD card controller, the core and the link reach it.
          -- psl c_sd_core : cover {core_stb_i and sd_stb and not rst_i; core_ack_o};
          -- psl c_sd_link : cover {link_stb_i and not rst_i; sd_stb; link_ack_o};
+         -- A request for the buffer as a block goes to the controller
+         -- with io_buf high, and one for a register with io_buf low.
+         -- psl f_sd_buf : assert always
+         --    core_stb_i = '1' and core_buf_i = '1' -> sd_stb = '1' and io_buf = '1';
+         -- psl f_sd_reg : assert always
+         --    core_stb_i = '1' and core_buf_i = '0' -> io_buf = '0';
+         -- psl c_buf_core : cover {core_stb_i and core_buf_i and sd_stb and not rst_i; core_ack_o};
+         -- psl c_buf_link : cover
+         --    {link_stb_i and link_buf_i and not rst_i; sd_stb and io_buf; link_ack_o};
       end generate gen_formal_sd;
 
    end generate gen_formal;

@@ -82,6 +82,12 @@
 --                          ROM that the address aliases. A read through
 --                          windows 2 to 5 takes a cycle more than one of
 --                          the memory, as one of the fonts does.
+--   0xFFFB0000-0xFFFB00FF  The block for storage of DEVICES.md §5, with
+--                          G_SD_SLOTS > 0 (issue #215): the 128 words of
+--                          the SD card's buffer at 0xFFFB0000-7F, which
+--                          the controller below has. The other words read
+--                          0, and a write to them is dropped. With
+--                          G_SD_SLOTS = 0 the words are memory.
 --   0xFFFC0000-0xFFFC00FF  The block for input of DEVICES.md §14 (issue
 --                          #191): the keys held down at 0xFFFC0000-07,
 --                          kbd_keys_i, bit n mod 32 of word n / 32 for the
@@ -649,6 +655,9 @@ architecture synthesis of nicemon is
    -- The block for input, 0xFFFC0000-00FF, and in it the signature of the
    -- keys held down, "KEYS"
    constant C_KEY_BASE : std_logic_vector(31 downto 8)  := X"FFFC00";
+   -- The block for storage, 0xFFFB0000-00FF, with G_SD_SLOTS > 0, whose
+   -- first 128 words are the buffer of the SD card
+   constant C_STO_BASE : std_logic_vector(31 downto 8)  := X"FFFB00";
    constant C_KEY_SIG  : std_logic_vector(31 downto 0)  := X"4B455953";
    -- The screen's registers: 0xFFFFFF80-87
    constant C_SCR_REGS_BASE : std_logic_vector(31 downto 3) := X"FFFFFF8" & '0';
@@ -713,6 +722,19 @@ architecture synthesis of nicemon is
       return addr(31 downto 8) = C_KEY_BASE;
    end function is_key;
 
+   -- Whether an address is in the block for storage, with an SD card
+   -- controller, which is not memory, and in it in the SD card's buffer,
+   -- which is the controller's
+   function is_sto(addr : std_logic_vector(31 downto 0)) return boolean is
+   begin
+      return addr(31 downto 8) = C_STO_BASE and G_SD_SLOTS > 0;
+   end function is_sto;
+
+   function is_buf(addr : std_logic_vector(31 downto 0)) return boolean is
+   begin
+      return is_sto(addr) and addr(7) = '0';
+   end function is_buf;
+
    -- Whether an address is one of a device's
    function is_dev(addr : std_logic_vector(31 downto 0)) return boolean is
    begin
@@ -720,7 +742,7 @@ architecture synthesis of nicemon is
              addr(31 downto 5) = C_MPU_BASE or addr(31 downto 5) = C_PERF_BASE or
              addr(31 downto 5) = C_FS_BASE or
              addr(31 downto 3) = C_FPU_BASE or
-             (addr(31 downto 4) = C_SD_BASE and G_SD_SLOTS > 0) or
+             (addr(31 downto 4) = C_SD_BASE and G_SD_SLOTS > 0) or is_buf(addr) or
              addr(31 downto 4) = C_NET_BASE or addr(31 downto 4) = C_ETH_BASE;
    end function is_dev;
 
@@ -889,9 +911,12 @@ architecture synthesis of nicemon is
    -- device that acknowledges. The link's request waits while dev_busy is
    -- high, a device owes the core an acknowledge while core_owed is high,
    -- and dev_stall is the MPU's stall.
-   signal core_take    : std_logic;
-   signal core_dev     : std_logic;
-   signal link_dev     : std_logic;
+   signal core_take : std_logic;
+   signal core_dev  : std_logic;
+   signal link_dev  : std_logic;
+   -- The request's address is in the SD card's buffer at 0xFFFB0000
+   signal core_buf     : std_logic;
+   signal link_buf     : std_logic;
    signal dev_core_ack : std_logic;
    signal dev_link_ack : std_logic;
    signal dev_rdata    : std_logic_vector(31 downto 0);
@@ -1080,6 +1105,10 @@ begin
                 '0';
    link_dev  <= '1' when link_take = '1' and is_dev(link_addr) else
                 '0';
+   core_buf  <= '1' when is_buf(dbus_addr) else
+                '0';
+   link_buf  <= '1' when is_buf(link_addr) else
+                '0';
 
    -- The link's and the core's requests are never taken in the same cycle
    -- (f_link_take), nor while the memory is cleared. The address is the
@@ -1093,7 +1122,8 @@ begin
    bus_wdata <= link_wdata when link_owns = '1' else
                 dbus_wdata;
    mem_stb   <= '1' when bus_take = '1' and not is_io(bus_addr) and not is_fnt(bus_addr) and
-                         not is_vid(bus_addr) and not is_key(bus_addr) else
+                         not is_vid(bus_addr) and not is_key(bus_addr) and
+                         not is_sto(bus_addr) else
                 '0';
 
    -- A console read returns the byte in bits 7..0 and bit 8 set (the header,
@@ -1160,7 +1190,11 @@ begin
             elsif we = '0' and addr(7 downto 0) = X"08" then
                rd_io <= C_KEY_SIG;
             end if;
-         elsif not is_io(addr) then
+         elsif is_sto(addr) and not is_buf(addr) then
+            -- The reserved words of the block for storage read 0, and a
+            -- write is dropped.
+            null;
+         elsif not is_io(addr) and not is_buf(addr) then
             -- The memory has taken the request (mem_stb), and returns its
             -- word in the next cycle, from the memory of mem_b_mem.
             rd_src <= "00" & mem_b_mem & '0';
@@ -1380,11 +1414,13 @@ begin
          core_stb_i        => core_dev,
          core_we_i         => dbus_we,
          core_addr_i       => dbus_addr(7 downto 0),
+         core_buf_i        => core_buf,
          core_wdata_i      => dbus_wdata,
          core_ack_o        => dev_core_ack,
          link_stb_i        => link_dev,
          link_we_i         => link_we,
          link_addr_i       => link_addr(7 downto 0),
+         link_buf_i        => link_buf,
          link_wdata_i      => link_wdata,
          link_ack_o        => dev_link_ack,
          rdata_o           => dev_rdata,
@@ -2009,6 +2045,20 @@ begin
          -- psl c_sd_link : cover
          --    {link_dev = '1' and link_addr(31 downto 4) = C_SD_BASE and rst_i = '0'; true[*];
          --     link_ack = '1'};
+
+         -- The block of the buffer is the controller's, and not memory,
+         -- and the reserved words after it read 0.
+         -- psl f_buf_dev : assert always
+         --    bus_take = '1' and bus_addr(31 downto 7) = X"FFFB00" & '0' ->
+         --    mem_stb = '0' and (core_dev = '1' or link_dev = '1');
+         -- psl f_sto_read : assert always
+         --    {bus_take = '1' and bus_addr(31 downto 7) = X"FFFB00" & '1' and bus_we = '0' and
+         --     rst_i = '0'} |=>
+         --    {rst_i = '1' or ((link_ack or srv_ack) = '1' and dbus_rdata = 0)};
+         -- psl c_buf_core : cover
+         --    {core_dev = '1' and core_buf = '1' and rst_i = '0' and cpu_rst = '0'; dbus_ack = '1'};
+         -- psl c_buf_link : cover
+         --    {link_dev = '1' and link_buf = '1' and rst_i = '0'; true[*]; link_ack = '1'};
       end generate gen_formal_sd;
 
    end generate gen_formal;

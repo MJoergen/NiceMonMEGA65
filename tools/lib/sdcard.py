@@ -128,6 +128,7 @@ import os
 import struct
 import sys
 import time
+import weakref
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from types import TracebackType
@@ -140,6 +141,9 @@ from lib import cli
 # The SD card controller's registers (nice_cpu's DEVICES.md §5)
 SD_CSR, SD_LBA, SD_CHUNK, SD_ERROR, SD_SELECT, SD_LAST, SD_SLOTS = \
     range(0xFFFFFFA0, 0xFFFFFFA7)
+# The address of the buffer as a block of 128 words, 0xFFFB0000, or 0
+# for a board without the block
+SD_BUFFER = 0xFFFFFFA7
 SD_BUF = 0xFFFFFFA8
 # The bits of SD_CSR
 BUSY, ERROR, PRESENT, READY, CHANGED, PROTECTED = 1, 2, 4, 8, 16, 32
@@ -250,7 +254,29 @@ def sd_wait(link: Link, timeout: float) -> tuple[int, int] | None:
             return None
 
 
+# What SD_BUFFER of each link's board reads
+_blocks: weakref.WeakKeyDictionary[Link, int] = weakref.WeakKeyDictionary()
+
+
+def buffer_block(link: Link) -> int:
+    """The address of the buffer as a block, or 0 for a board without it,
+    read once for a link (DEVICES.md §5)."""
+    got = _blocks.get(link)
+    if got is None:
+        got = _blocks[link] = link.read_word(SD_BUFFER)
+    return got
+
+
 def read_buffer(link: Link) -> list[int]:
+    """The 128 words of the buffer, read as a block, or a chunk at a time
+    on a board without it, which leaves SD_CHUNK at 15."""
+    block = buffer_block(link)
+    if block:
+        return link.read(block, 128)
+    return read_chunks(link)
+
+
+def read_chunks(link: Link) -> list[int]:
     """The 128 words of the buffer, read a chunk at a time. SD_CHUNK is
     left at 15."""
     words: list[int] = []
@@ -261,8 +287,12 @@ def read_buffer(link: Link) -> list[int]:
 
 
 def write_buffer(link: Link, words: list[int]) -> None:
-    """Writes the 128 words of the buffer, a chunk at a time. SD_CHUNK is
-    left at 15."""
+    """Writes the 128 words of the buffer, as a block, or a chunk at a time
+    on a board without it, which leaves SD_CHUNK at 15."""
+    block = buffer_block(link)
+    if block:
+        link.write(block, words)
+        return
     for c in range(16):
         link.write(SD_CHUNK, [c])
         link.write(SD_BUF, words[8 * c:8 * c + 8])
@@ -351,7 +381,8 @@ class Card:
         slots = link.read_word(SD_SLOTS)
         if not free:
             # A paused program's card: what it has in the registers kept
-            # for the end, SD_CHUNK before the buffer, whose read moves it
+            # for the end, SD_CHUNK before the buffer, whose read may move
+            # it
             home = link.read_word(SD_SELECT)
             lba = link.read_word(SD_LBA)
             chunk = link.read_word(SD_CHUNK)
