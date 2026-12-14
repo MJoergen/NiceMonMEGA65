@@ -58,5 +58,5 @@ DELAY           SUB[M]  R3, R3, 1
                 MOVE    @FONT_BASE, 0xFFFE0000  ; the font RAM shown
                 MOVE    @0x10D, @FONT_BASE
                 MOVE    @KEYS_2, 0xFF   ; dropped
-                MOVE    @0x10E, @KEYS_2 ; the host's and the keyboard's keys
+                MOVE    @0x10E, @KEYS_2  ; the host's and the keyboard's keys
                 HALT
