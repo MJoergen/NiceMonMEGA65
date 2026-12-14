@@ -93,7 +93,10 @@ entity i2c is
       scl_o   : out std_logic;
       sda_o   : out std_logic;
       scl_i   : in  std_logic;
-      sda_i   : in  std_logic
+      sda_i   : in  std_logic;
+      -- sda_i, synchronized, for the generator of random numbers
+      -- (devices.vhd)
+      line_o  : out std_logic
    );
 end entity i2c;
 
@@ -511,6 +514,8 @@ begin
 
    scl_o <= scl_q;
    sda_o <= sda_q;
+
+   line_o <= sda_in(1);
 
 
    gen_formal : if G_FORMAL generate

@@ -194,6 +194,7 @@ words `0xFFFFFF02`–`07` and `11`–`1F` are RAM, and so are
 | `0xFFFFFF20`–`0xFFFFFF3F` | The math unit of [nice_cpu's DEVICES.md §2](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#2-math-unit), as in the emulator. |
 | `0xFFFFFF40`–`0xFFFFFF5F` | The performance counters of [nice_cpu's DEVICES.md §3](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#3-performance-counters). The cycles are those of the board's clock, at 100 MHz on the MEGA65 and 90 MHz on the Nexys4DDR, and the microseconds come from it, so they are real time. The instructions and the event counters count as the emulator's do. A read of a low word by the link takes the snapshot, as the core's does, where `niceemu --link` takes none. |
 | `0xFFFFFF46`–`0xFFFFFF49` | The clock of the time of day of [nice_cpu's DEVICES.md §10](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#10-clock), within the performance counters, counted from the board's clock. After a reset it is not set, until the ROM's monitor sets it from the MEGA65's real-time clock at its start (see [The I2C bus](#the-i2c-bus)), or a program sets it. It keeps local time, as the real-time clock does. Only a reset of the system resets it: a start keeps the time, and it runs while the core is held, paused, or halted. A read of `0xFFFFFF46` by the link takes the snapshot too. |
+| `0xFFFFFF52` | The word of random numbers of [nice_cpu's DEVICES.md §15](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#15-random-numbers), within the performance counters: each read gives another 32 bits, never 0 (see [Random numbers](#random-numbers)). A write is ignored, and no reset restarts it. |
 | `0xFFFFFF60`–`0xFFFFFF7F` | The fetch statistics of [MICROARCH.md §8.1](https://github.com/MJoergen/nice_cpu/blob/main/doc/MICROARCH.md#81-fetch-statistics), which the emulator does not have. With the multi-cycle core (`NICE=multi`), only two of them count. |
 | `0xFFFFFF80`–`0xFFFFFF87` | The screen's registers: the cursor, the display offset, the font base, and the mode word (see [The screen](#the-screen)). |
 | `0xFFFFFF88`–`0xFFFFFF8F` | The floating-point unit of [nice_cpu's DEVICES.md §11](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#11-floating-point-unit), as in the emulator: a stack of up to 16 binary64 values, on every board. A command takes cycles, and a request that comes while one runs stalls until it ends. A start of the core resets it. |
@@ -871,6 +872,34 @@ R1, with the command of a read of 1 byte from register 1 of the chip at
                     AND[M]  R0, @0xFFFFFF98, 2
             ?!Z     JMP     :-
                     AND     R1, @0xFFFFFF99, 0xFF
+
+## Random numbers
+
+A read of `0xFFFFFF52` gives 32 bits that cannot be predicted, for the
+sequence numbers of a network connection, or the salt of a password. Two
+reads give two different words, and a read waits for nothing.
+
+The words come from a generator, the cipher Trivium, that steps in every
+clock cycle. It starts the same at each load of the bitstream, so what
+makes a word hard to guess is what the board has mixed into it since
+then: events whose exact cycle nobody knows. They are:
+
+- each edge of the UART's input,
+- each key of the keyboard,
+- each Ethernet frame received, whoever it is for,
+- each bit that an SD card answers,
+- on the MEGA65, each bit that the real-time clock answers,
+- on the Nexys4DDR, its buttons and switches.
+
+**The first words are the weakest.** Soon after power-on the board has
+heard little. With nothing connected, a word depends on the SD card, the
+real-time clock, and the length of the start alone. A program that needs
+a secret takes it after a key or a few frames, not at its first
+instruction. There is no source of noise of the board's own.
+
+The ROM takes its network's numbers from this word, and so does the
+station that serves the debug link over TCP. `RND(0)` of BASIC starts
+from it.
 
 ## The differences between the boards
 

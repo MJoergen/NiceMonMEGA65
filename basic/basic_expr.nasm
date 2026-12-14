@@ -1197,12 +1197,15 @@ p_two
 
 ; rnd: RND(X), with X on the FPU's stack. X < 0 seeds the generator with
 ; X's 64 bits, so that the same X gives the same numbers after it, and X
-; = 0 with the cycle counter's; X > 0 leaves it. A seed is XORed with the
+; = 0 with two of the board's random words, or the cycle counter's where
+; they read 0; X > 0 leaves it. A seed is XORed with the
 ; state of the cold start, so that it has as many 1s as 0s, and the
 ; generator takes RND_MIX steps, so that seeds that differ in a few bits,
 ; as -1 and -2 do, give numbers that do not. The state is never 0: the
 ; bits of an X < 0 have bit 63 set, which RND_SEED_HI has clear, and the
-; cycle counter would take centuries to reach RND_SEED_HI. Then the
+; cycle counter would take centuries to reach RND_SEED_HI. Two random
+; words are RND_SEED_LO and RND_SEED_HI once in 2^64 times, when every
+; number is 0 until the next seed. Then the
 ; generator's next state S, a xorshift of 64 bits (Marsaglia's 13, 7,
 ; 17), and S's top 53 bits as a whole number, times 2^-53, both exact, so
 ; that RND is each multiple of 2^-53 from 0 to below 1, as alike as the
@@ -1214,9 +1217,13 @@ rnd
                 MOVE    @FPU_CMD, FPU_DROP
                 MOVE    R4, RND_MIX+1
                 AND[M]  R0, R1, FPU_ZERO
-        ?!Z     MOVE    R2, @CYCLE_LO
-        ?!Z     MOVE    R3, @CYCLE_HI
-        ?!Z     JMP     :+
+        ?Z      JMP     :+
+                MOVE    R3, @RANDOM
+                MOVE[M] R2, @RANDOM
+        ?Z      MOVE    R2, @CYCLE_LO   ; no generator, as on an older board
+        ?Z      MOVE    R3, @CYCLE_HI
+                JMP     :++
+:
                 AND[M]  R0, R1, FPU_NEGATIVE
         ?!Z     JMP     :+
                 MOVE    R2, @V_RND      ; the next step alone

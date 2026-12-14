@@ -444,8 +444,8 @@ sets serves both.
   list of stations shows it: the host name is `nicemon-` and the last
   three bytes of the MAC address, such as `nicemon-434506`, and the
   vendor class is `NiceMonMEGA65` and the monitor's version, such as
-  `NiceMonMEGA65 V3.3`. The transaction's number is the microsecond counter
-  at the start, XOR the low word of the MAC address. The lease is
+  `NiceMonMEGA65 V3.3`. The transaction's number is a random word,
+  XOR the low word of the MAC address. The lease is
   kept, and renewed while BASIC waits for a line and while a BASIC
   program runs, by the same polls. A machine-code program renews it
   through its calls of `con_key` and `con_getline`, and through its

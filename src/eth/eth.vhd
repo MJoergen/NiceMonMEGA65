@@ -41,6 +41,8 @@
 -- c) mac_i and ip_i change only between frames (eth_arp.vhd), and not
 --    while there is a connection (eth_tcp.vhd).
 -- d) G_CLOCK_HZ is the rate of clk_i.
+-- e) random_i is a word that cannot be predicted in every cycle of clk_i
+--    (eth_tcp.vhd).
 --
 -- RESET
 -- Synchronous, by rst_i in the system clock domain and by eth_rst_i in the
@@ -62,6 +64,9 @@ entity eth is
       rst_i          : in  std_logic;
       mac_i          : in  std_logic_vector(47 downto 0);
       ip_i           : in  std_logic_vector(31 downto 0);
+      -- A random word in every cycle, for the sequence numbers of
+      -- eth_tcp.vhd
+      random_i       : in  std_logic_vector(31 downto 0);
       -- The good frames received, the bad or dropped ones, and those sent
       rx_o           : out std_logic_vector(31 downto 0);
       rx_bad_o       : out std_logic_vector(31 downto 0);
@@ -262,6 +267,7 @@ begin
          rst_i       => rst_i,
          mac_i       => mac_i,
          ip_i        => ip_i,
+         random_i    => random_i,
          rx_data_i   => in_data,
          rx_last_i   => in_last,
          rx_valid_i  => tcp_in,

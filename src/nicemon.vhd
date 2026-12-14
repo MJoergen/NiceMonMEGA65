@@ -193,8 +193,12 @@
 --                          instructions, and microseconds, the last
 --                          derived from G_CLOCK_HZ, and the event counters
 --                          at 4A-51: data reads, stores, skips, and
---                          jumps, of the core's own requests. 52-5E read
+--                          jumps, of the core's own requests. 53-5E read
 --                          0.
+--                          Within them, at 52, the word of random numbers
+--                          of DEVICES.md §15 (nice_cpu/hdl/src/random.vhd),
+--                          which no reset resets, with the sources of
+--                          devices.vhd's entropy_i.
 --                          Within them, at 46-49, the clock of the time of
 --                          day of DEVICES.md §10 (nice_cpu/hdl/src/tod.vhd),
 --                          which only rst_i resets (devices.vhd).
@@ -619,7 +623,10 @@ entity nicemon is
       -- The sound's samples, mixed (src/snd/snd_mix.vhd), signed, valid in
       -- every cycle, and 0 without G_SOUND
       snd_left_o        : out std_logic_vector(15 downto 0);
-      snd_right_o       : out std_logic_vector(15 downto 0)
+      snd_right_o       : out std_logic_vector(15 downto 0);
+      -- A random word in every cycle, as 0xFFFFFF52 reads, for the
+      -- station's TCP server (eth/eth_tcp.vhd)
+      random_o          : out std_logic_vector(31 downto 0)
    );
 end entity nicemon;
 
@@ -802,8 +809,10 @@ architecture synthesis of nicemon is
 
    -- The board's devices (src/board_io.vhd): the request served, when it is
    -- to 0xFFFFFF90-9F, and the word it reads
-   signal brd_stb   : std_logic;
-   signal brd_rdata : std_logic_vector(31 downto 0);
+   signal brd_entropy : std_logic_vector(21 downto 0);
+   signal entropy     : std_logic_vector(25 downto 0);
+   signal brd_stb     : std_logic;
+   signal brd_rdata   : std_logic_vector(31 downto 0);
    -- The cycles of the UART's bit, from the baud rate at 0xFFFFFF9F
    signal uart_div : std_logic_vector(15 downto 0);
    -- The core's hiding of the ROM at 0xFFFFFF9D, for src/mem.vhd
@@ -1410,8 +1419,16 @@ begin
          eth_tx_data_o     => eth_tx_data_o,
          eth_tx_done_i     => eth_tx_done_i,
          snd_left_o        => snd_left_o,
-         snd_right_o       => snd_right_o
+         snd_right_o       => snd_right_o,
+         entropy_i         => entropy,
+         random_o          => random_o
       ); -- i_devices
+
+   -- The sources of the generator of random numbers (devices.vhd), each in
+   -- the clock domain of clk_i: the board's, SDA, the switches, and the
+   -- buttons; bit 0 of the counts of frames, which changes as a frame
+   -- comes; a key; and the UART's input
+   entropy <= brd_entropy & eth_rx_bad_i(0) & eth_rx_i(0) & kbd_valid_i & uart_rxd_i;
 
    -- The memory: the RAM, the ROM, and the screen, on the instruction bus
    -- and on port B, and the clear. A display keeps its own copy of the
@@ -1490,7 +1507,8 @@ begin
          i2c_scl_o   => i2c_scl_o,
          i2c_sda_o   => i2c_sda_o,
          i2c_scl_i   => i2c_scl_i,
-         i2c_sda_i   => i2c_sda_i
+         i2c_sda_i   => i2c_sda_i,
+         entropy_o   => brd_entropy
       ); -- i_board_io
 
    -- The screen's registers, which take the request served, when it is

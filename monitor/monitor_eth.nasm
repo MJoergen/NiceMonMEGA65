@@ -77,7 +77,7 @@ DNS_NAME        .EQU    56              ; the byte of the buffer where a query's
 ; its ACK; a reply without an address is passed over. The waits poll, so
 ; the other frames go where net_frames takes them. A timeout or a NAK
 ; starts again from the DISCOVER, up to DHCP_TRIES times, with the same
-; transaction, whose number is the microseconds at the start, XOR the low
+; transaction, whose number is a word of net_random, XOR the low
 ; word of the MAC address. The ACK's address is written to E_IP only if
 ; it is another, which breaks a host's connection over TCP, as a write of
 ; i does, and ends the program's TCP connections in E_TRESET, and the
@@ -91,7 +91,7 @@ net_dhcp
                 CLR     @V_BSTATE
                 CALL    net_on
                 MOVE    @V_NWAIT, DHCP_CLIENT
-                MOVE    R1, @io.us
+                CALL    net_random
                 XOR     @V_XID, R1, @E_MACL
                 MOVE    R7, DHCP_TRIES
 dhcp_try
@@ -159,7 +159,7 @@ bg_start
                 CLR     @V_BSTATE
                 TST     @E_IP
         ?!Z     RET
-                MOVE    R1, @io.us
+                CALL    net_random
                 XOR     @V_XID, R1, @E_MACL
                 CALL    net_clock
                 ADD     @V_BDUE, R1, BG_FIRST
@@ -594,6 +594,20 @@ net_clock
                 ADD     R1, @io.us, FINE_START
                 RET
 
+; net_port: R1 = a port from 49152 to 65535, of net_random. Uses R1.
+net_port
+                CALL    net_random
+                AND     R1, R1, 0x3FFF
+                OR      R1, R1, 0xC000
+                RET
+
+; net_random: R1 = the word of random numbers, or the microseconds where
+; it reads 0, as in niceemu with --no-cycle-counter. Uses R1.
+net_random
+                MOVE[M] R1, @RANDOM
+        ?Z      MOVE    R1, @io.us
+                RET
+
 ; ip_ident: R1 = word 5 of an IPv4 header with the identification
 ; V_IPID, which counts up by one for each packet sent, and the flags and
 ; the fragment's offset 0, DF clear (RFC 6864). Uses R1.
@@ -835,7 +849,7 @@ net_set
 ; udp_recv returns.
 
 ; udp_open: the endpoint opened on the local port R1, or with R1 = 0 on a
-; port from 49152 to 65535 that the microsecond counter picks, with no
+; port from 49152 to 65535 that net_random picks, with no
 ; datagram held, and the port for Ethernet frames enabled by net_on, with
 ; its queue emptied if it was not enabled. R1 = the port, or E_NOIP
 ; without an IP address, or E_PORT for one past 65535. Uses R1.
@@ -847,8 +861,7 @@ udp_open
         ?!C     MOVE    R1, E_PORT
         ?!C     RET
                 TST     R1
-        ?Z      AND     R1, @io.us, 0x3FFF
-        ?Z      OR      R1, R1, 0xC000
+        ?Z      CALL    net_port
                 MOVE    @V_UPORT, R1
                 CLR     @V_ULEN
                 JMP     net_on          ; which returns to the caller
@@ -1574,11 +1587,9 @@ dns_lookup
                 CLR     @R1++
                 DEC[M]  R2, R2
         ?!Z     JMP     :-
-                CALL    net_clock
+                CALL    net_random
                 AND     @V_QID, R1, 0xFFFF
-                SHR     R1, R1, 4
-                AND     R1, R1, 0x3FFF
-                OR      R1, R1, 0xC000  ; the port, 49152 to 65535
+                CALL    net_port        ; another word's
                 CMP     R1, @V_UPORT
         ?Z      XOR     R1, R1, 1       ; and not the endpoint's
                 MOVE    R9, R1

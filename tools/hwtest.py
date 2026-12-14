@@ -118,6 +118,9 @@ Checks, in this order:
     - the block for input at 0xFFFC0000 reads no key held, as no one types
       at the board's keyboard during the test, and the signature "KEYS";
       its other words read 0, and it drops a write (issue #191)
+    - the word of random numbers at 0xFFFFFF52: 64 reads give 64 words,
+      none 0, with every bit 0 in some and 1 in others, and a write is
+      ignored (issue #211)
     - the clock of the time of day, set to the host's local time, counts as
       the host's clock does, over a start too, and is left at that time
     - the byte windows of nice_cpu's DEVICES.md §9: the link reads bytes
@@ -1784,6 +1787,23 @@ def i2c_bytes(link: Link, n: int) -> list[int]:
 def i2c_read(chip: int, reg: int, n: int) -> int:
     """The command of a read of n bytes from register reg of chip."""
     return n << 16 | reg << 8 | 0x80 | chip
+
+
+RANDOM = 0xFFFFFF52
+
+
+def test_random(link: Link) -> None:
+    """The word of random numbers of DEVICES.md section 15 (issue #211)."""
+    words = [rd(link, RANDOM) for _ in range(64)]
+    check("RANDOM reads 64 words, none 0 and no two alike",
+          0 not in words and len(set(words)) == len(words),
+          f"{words[0]:08X} {words[1]:08X}")
+    ones = [sum(w >> b & 1 for w in words) for b in range(32)]
+    check("each bit of RANDOM reads 0 and 1", 0 < min(ones) and max(ones) < len(words),
+          f"1 in {min(ones)} to {max(ones)} of {len(words)} words")
+    wr(link, RANDOM, 0x12345678)
+    check("RANDOM ignores a write", rd(link, RANDOM) not in (0, 0x12345678))
+    check("the word after it reads 0", rd(link, RANDOM + 1) == 0)
 
 
 def test_i2c(link: Link, board: str, booted: bool) -> None:
@@ -4221,6 +4241,7 @@ def main() -> None:
                 test_byte_windows(link, bytewin, board)
                 test_counters_stop(link)
                 test_keys(link)
+                test_random(link)
                 test_clock(link)
                 test_screen_registers(link)
                 test_screen_mode(link, board)

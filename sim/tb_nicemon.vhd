@@ -66,7 +66,9 @@
 --    `e02`. Then a pause: the link sends `p`, before or after the `k` of
 --    its write. While the core is paused, bit 4 of the control register
 --    reads 1, the link reads the memory and R15, which points into the
---    program, the cycle counter and the running output stop, a write of
+--    program, the cycle counter and the running output stop, two reads
+--    of the word of random numbers at 0xFFFFFF52 differ and are not 0, a
+--    write of
 --    R5 takes, and a console byte waits in the FIFO. When the core goes
 --    on, it echoes the byte, a write of R5 gets `e04`, and after the halt
 --    R5 holds the word written while paused.
@@ -387,6 +389,16 @@ architecture simulation of tb_nicemon is
    signal eth_tx_data     : std_logic_vector(31 downto 0);
    signal eth_tx_done     : std_logic;
 
+   -- The random word of each cycle, that of a generator with no source,
+   -- and the sources that have been 0 and 1
+   -- The sources that the test moves: the UART, a key, the buttons, the
+   -- switches of X"8001" and X"1234", and DAT0 of slot 0
+   constant C_SOURCES   : std_logic_vector(27 downto 0) := X"5246BF3";
+   signal   random      : std_logic_vector(31 downto 0);
+   signal   random_none : std_logic_vector(31 downto 0);
+   signal   seen_0      : std_logic_vector(27 downto 0) := (others => '0');
+   signal   seen_1      : std_logic_vector(27 downto 0) := (others => '0');
+
 begin
 
    p_clk : process
@@ -482,8 +494,34 @@ begin
          eth_tx_len_o      => eth_tx_len,
          eth_tx_addr_i     => eth_tx_addr,
          eth_tx_data_o     => eth_tx_data,
-         eth_tx_done_i     => eth_tx_done
+         eth_tx_done_i     => eth_tx_done,
+         random_o          => random
       ); -- i_nicemon
+
+   -- The same generator with no source: the system's words are its own
+   -- until a source changes, and others from then on (step 5).
+   i_random : entity work.random
+      port map (
+         clk_i      => clk,
+         rst_i      => '0',
+         entropy_i  => "0",
+         wb_cyc_i   => '1',
+         wb_stb_i   => '1',
+         wb_stall_o => open,
+         wb_ack_o   => open,
+         wb_we_i    => '0',
+         wb_data_o  => random_none
+      ); -- i_random
+
+   -- The sources that have been 0 and 1 (devices.vhd)
+   p_entropy : process (clk)
+      alias entropy is << signal .tb_nicemon.i_nicemon.i_devices.entropy : std_logic_vector >>;
+   begin
+      if rising_edge(clk) then
+         seen_0 <= seen_0 or not entropy;
+         seen_1 <= seen_1 or entropy;
+      end if;
+   end process p_entropy;
 
    -- nice_cpu's simulation of the station of the port for Ethernet frames
    i_eth_sim : entity work.eth_sim
@@ -1144,6 +1182,19 @@ begin
          severity failure;
       read_word("FFFFFF40", cycles_v);
       check("FFFFFF40", to_hstring(cycles_v));
+      -- The word of random numbers, also while the core is paused: not 0,
+      -- two reads differ, a write is ignored, and the UART's input has
+      -- made the words others than those of a generator with no source
+      read_word("FFFFFF52", cycles_v);
+      wr("FFFFFF52", "00000000");
+      read_word("FFFFFF52", micros_v);
+      assert cycles_v /= 0 and micros_v /= 0 and cycles_v /= micros_v
+         report "tb_nicemon: RANDOM reads " & to_hstring(cycles_v) & " and " & to_hstring(micros_v)
+         severity failure;
+      wait until rising_edge(clk);
+      assert random /= random_none
+         report "tb_nicemon: the UART's input does not change the random words"
+         severity failure;
       -- A write of R5, which the program does not use, reaches the core
       wr("FFFFFFE5", "0000CAFE");
       check("FFFFFFE5", "0000CAFE");
@@ -1944,6 +1995,11 @@ begin
       check("FFFFFFF8", "00000000");
       assert scr_cur_x = 0 and scr_offs = 0 and brd_led = 0 and brd_seg = 0
          report "tb_nicemon: the reset does not clear the screen's and the board's registers"
+         severity failure;
+      -- The sources of the random words that the test moves: the UART, a
+      -- key, the buttons and the switches, and the card of slot 0
+      assert (seen_0 and seen_1 and C_SOURCES) = C_SOURCES
+         report "tb_nicemon: the sources that changed are " & to_hstring(seen_0 and seen_1)
          severity failure;
       assert pkt_len = pkt_pos_v and con_len = con_pos_v
          report "tb_nicemon: more output than expected: """ & con_str(con_pos_v + 1 to con_len) &

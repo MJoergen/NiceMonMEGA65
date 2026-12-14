@@ -43,6 +43,15 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   frames of 1514 bytes or 128 of 60, and drops fewer. The tools set the
   low latency mode of the serial port on Linux, so a request of the
   link takes about 4 ms with an FTDI cable, where it took 17.
+- `0xFFFFFF52` is a word of random numbers on every board, which
+  nothing outside can predict, as it mixes in the times of the keys, the
+  frames, and the UART. The numbers of the network come from it: TCP's
+  initial sequence numbers, in the monitor and in the debug link's own
+  server, DHCP's and DNS's IDs, and the ports. They came from clocks,
+  which a peer could guess. `RND(0)` starts from it too, and
+  `PEEK(0xFFFFFF52)` reads it
+  ([#211](https://github.com/MJoergen/NiceMonMEGA65/issues/211),
+  [SYSTEM.md](SYSTEM.md#random-numbers)).
 - BASIC's `COMPILE FNA` turns a function of `DEF FN` into machine code,
   which its calls then run, with the same values and the same errors. It
   takes functions of numbers, on one line or over lines, with

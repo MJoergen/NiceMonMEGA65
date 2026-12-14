@@ -126,6 +126,10 @@
 -- INTERFACE CONTRACTS -- these are requirements on the environment:
 -- a) mac_i and ip_i stay stable while there is a connection.
 -- b) G_CLOCK_HZ is the clock's rate, at least 2000, for the timers.
+-- c) random_i is a word in every cycle that a peer cannot predict: a
+--    connection's initial sequence number is the word of the cycle that
+--    accepts its SYN, so that a peer that does not see the segments cannot
+--    forge one.
 --
 -- With G_FORMAL, it states the properties that formal/eth_tcp.sby proves
 -- for the connection, with a free parser and chooser: the pointers of the
@@ -178,6 +182,8 @@ entity eth_tcp is
       -- This station's addresses
       mac_i       : in  std_logic_vector(47 downto 0);
       ip_i        : in  std_logic_vector(31 downto 0);
+      -- A random word in every cycle
+      random_i    : in  std_logic_vector(31 downto 0);
       -- The received frames, from eth_rx_fifo.vhd
       rx_data_i   : in  std_logic_vector(7 downto 0);
       rx_last_i   : in  std_logic;
@@ -277,8 +283,6 @@ architecture synthesis of eth_tcp is
    -- or the tries alone do
    signal restart   : std_logic := '0';
    signal tries_clr : std_logic := '0';
-   -- The initial sequence number, a cycle counter
-   signal isn : std_logic_vector(31 downto 0) := (others => '0');
 
    -- The segment read (eth_tcp_rx.vhd), offered from the second cycle
    -- after its last byte, and taken (eval) once p_cmp has compared it
@@ -571,11 +575,11 @@ begin
          peer      <= host;
          irs       <= seq;
          rcv_nxt   <= seq + 1;
-         iss       <= isn;
-         una_seq   <= isn + 1;
+         iss       <= random_i;
+         una_seq   <= random_i + 1;
          snd_wnd   <= win;
          snd_wl1   <= seq;
-         snd_wl2   <= isn;
+         snd_wl2   <= random_i;
          una_ptr   <= base;
          nxt_ptr   <= base;
          max_ptr   <= base;
@@ -628,7 +632,6 @@ begin
 
    begin
       if rising_edge(clk_i) then
-         isn       <= isn + 1;
          armed_r   <= armed;
          stale     <= ending or timeout;
          if busy = '0' then

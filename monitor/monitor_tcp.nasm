@@ -283,9 +283,9 @@ tlport_slot
 tcp_init
                 CALL    tcp_rings
 ; tcp_isn: the connection R7 set up to start: the timeout TCP_RTO0, the
-; peer's MSS TCP_MSS0, and the initial sequence number the fine clock plus
-; 64000 times the connections opened since the cold start, V_TCOPENS.
-; Uses R1-R4.
+; peer's MSS TCP_MSS0, and the initial sequence number a word of
+; net_random, so that a peer that does not see the segments cannot forge
+; one. Uses R1-R4.
 tcp_isn
                 MOVE    @CB_RTO[R7], TCP_RTO0
                 CLR     @CB_SRTT[R7]
@@ -295,15 +295,7 @@ tcp_isn
                 CLR     @CB_WND[R7]
                 CLR     @CB_RNXT[R7]
                 CLR     @CB_EDGE[R7]
-                MOVE    R2, @V_TCOPENS
-                ADD     @V_TCOPENS, R2, 1
-                SHL     R3, R2, 16
-                SHL     R4, R2, 10
-                SUB     R3, R3, R4
-                SHL     R4, R2, 9
-                SUB     R3, R3, R4      ; 64000 times, as 65536 - 1024 - 512
-                CALL    net_clock
-                ADD     R1, R1, R3
+                CALL    net_random
                 MOVE    @CB_UNA[R7], R1
                 MOVE    @CB_NXT[R7], R1
                 MOVE    @CB_MAX[R7], R1

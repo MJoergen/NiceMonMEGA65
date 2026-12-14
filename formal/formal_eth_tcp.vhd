@@ -21,6 +21,7 @@ entity formal_eth_tcp is
       rst_i       : in  std_logic;
       mac_i       : in  std_logic_vector(47 downto 0);
       ip_i        : in  std_logic_vector(31 downto 0);
+      random_i    : in  std_logic_vector(31 downto 0);
       rx_data_i   : in  std_logic_vector(7 downto 0);
       rx_last_i   : in  std_logic;
       rx_valid_i  : in  std_logic;
@@ -65,6 +66,7 @@ begin
          rst_i       => rst_i,
          mac_i       => mac_i,
          ip_i        => ip_i,
+         random_i    => random_i,
          rx_data_i   => rx_data_i,
          rx_last_i   => rx_last_i,
          rx_valid_i  => rx_valid_i,

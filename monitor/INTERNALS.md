@@ -108,6 +108,14 @@ of [DEVICES.md §7](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.m
   stale one is never due. TCP's connections arm theirs (below), and
   so does the lease. The coarse clock is `arp_tick`, 2^20
   microseconds, about a second.
+- **The random numbers** (issue #211). `net_random` gives the word at
+  `0xFFFFFF52`, or the microseconds where that reads 0, as in `niceemu`
+  with `--no-cycle-counter`, and `net_port` a port from 49152 to 65535
+  of it. They give a TCP connection its initial sequence number, the
+  ports of a DNS query and of `udp_open`, the first port of TCP, the ID
+  of a DNS query, and, XOR the low word of the MAC address, DHCP's
+  transaction number, so that two boards that start at once differ in
+  it.
 - **The lease** (issue #111). `net_dhcp` and `DHCP` keep the lease of
   the ACK: its server, the MAC address that the ACK came from, and T1,
   T2, and the end, options 58, 59, and 51, on the coarse clock. Without
@@ -350,7 +358,7 @@ first word and the last. A word that shares the words of another, as
 | `0xFFFFF387` | `V_PDNS` | `monitor` | DHCP: the DNS server of the last reply that `dhcp_parse` took |
 | `0xFFFFF388` | `V_QID` | `monitor` | The ID of the query of `dns_lookup`, in bits 15..0; its port is `V_NWAIT` |
 | `0xFFFFF389` | `V_TCPORT` | `monitor` | The local port of the last TCP connection opened |
-| `0xFFFFF38A` | `V_TCOPENS` | `monitor` | The TCP connections opened since the cold start |
+| `0xFFFFF38A` | — | | |
 | `0xFFFFF38B` | `V_TCWORK` | `monitor` | Not 0 when a TCP connection may have something to send, for `net_step` |
 | `0xFFFFF38C` | `V_SDATA` | `monitor` | The word of the queue's buffer where the data of the segment taken starts |
 | `0xFFFFF38D`–`F38F` | — | | |
@@ -460,10 +468,10 @@ assembled apart (#152): the monitor's from 0, and BASIC's from
 <!-- romsize layout -->
 | Part | Address | Words |
 |---|---|---:|
-| The monitor | `0x0000`–`0x20F6` | 8439 |
-| Free | `0x20F7`–`0x27FF` | 1801 |
-| BASIC | `0x2800`–`0x7D6E` | 21871 |
-| Free | `0x7D6F`–`0x7FFF` | 657 |
+| The monitor | `0x0000`–`0x20E3` | 8420 |
+| Free | `0x20E4`–`0x27FF` | 1820 |
+| BASIC | `0x2800`–`0x7D73` | 21876 |
+| Free | `0x7D74`–`0x7FFF` | 652 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order
@@ -476,11 +484,11 @@ ROM is built:
 <!-- romsize monitor -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 903 | 0 |
+| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 898 | 0 |
 | `monitor_sd.nasm` | The sector routines | 61 | 0 |
 | `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2484 | 0 |
 | `monitor_eth.nasm` | The network, and its entries | 1842 | 10 |
-| `monitor_tcp.nasm` | TCP | 1902 | 0 |
+| `monitor_tcp.nasm` | TCP | 1888 | 0 |
 | `monitor_clock.nasm` | The clock: `clock_set`, the dates of files, and the real-time clock | 262 | 0 |
 | `monitor_basic.nasm` | The loader of BASIC's image from a card | 596 | 51 |
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 178 | 3 |
@@ -488,7 +496,7 @@ ROM is built:
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `build/folder.nasm` | The folder's name | 3 | 3 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 8439 | 69 |
+| In all | | 8420 | 69 |
 <!-- /romsize monitor -->
 
 

@@ -178,7 +178,6 @@ V_DDNS          .EQU    0xFFFFF386      ; for DHCP: the DNS server of the OFFER 
 V_PDNS          .EQU    0xFFFFF387      ; and of the last reply that dhcp_parse took
 V_QID           .EQU    0xFFFFF388      ; the ID of the query of dns_lookup, in bits 15..0; its port is V_NWAIT
 V_TCPORT        .EQU    0xFFFFF389      ; the local port of the last TCP connection opened
-V_TCOPENS       .EQU    0xFFFFF38A      ; the TCP connections opened since the cold start
 V_TCWORK        .EQU    0xFFFFF38B      ; not 0 when a TCP connection may have something to send, for net_step
 V_SDATA         .EQU    0xFFFFF38C      ; the word of the queue's buffer where the data of the segment taken starts
 V_NHDR          .EQU    0xFFFFF390      ; the first 8 NHDR_CHUNKS words of the frame at the head of the queue, from byte 2
@@ -319,7 +318,7 @@ SCR_MAX         .EQU    0x7FFF          ; the largest display offset
 ; server, the DHCP server, and the NTP server set to none, the DHCP
 ; lease forgotten, and the ARP cache emptied. The identification of the
 ; IPv4 packets starts from the fine clock, net_clock, and the local
-; ports of TCP from the microseconds, with no connection opened. Without
+; ports of TCP from a port of net_port. Without
 ; an IP address, the DHCP exchange in the background starts, with
 ; bg_start (issue #126). FAT32's state is cleared, with fat_reset, so
 ; that no card is mounted and no file open, and the current folder is
@@ -350,9 +349,8 @@ mon_reset
                 CALL    net_clock
                 MOVE    @V_IPID, R1
                 CALL    bg_start
-                AND     R1, @io.us, 0x3FFF
-                OR      @V_TCPORT, R1, 0xC000
-                CLR     @V_TCOPENS
+                CALL    net_port
+                MOVE    @V_TCPORT, R1
                 CALL    fat_reset
                 MOVE    R1, V_ARP
 :

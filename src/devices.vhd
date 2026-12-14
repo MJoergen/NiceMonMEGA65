@@ -4,7 +4,8 @@
 -- G_SOUND = 2 the sample player (nice_cpu/hdl/src/pcm.vhd) at 0A-0C and
 -- the reserved words at 0D-0F, which it answers with 0, the
 -- math unit (MPU) of DEVICES.md §2 at 20-3F, the performance counters of §3 at 40-5F, but for
--- the clock of the time of day of §10 at 46-49, the fetch statistics at
+-- the clock of the time of day of §10 at 46-49 and the word of random
+-- numbers of §15 at 52, the fetch statistics at
 -- 60-7F, the floating-point unit (FPU) of §11 at 88-8F
 -- (nice_cpu/hdl/src/fpu.vhd), with G_SD_SLOTS > 0 the SD card controller
 -- of §5 at A0-AF (src/sd/sd.vhd), the registers of the network station of §6
@@ -18,6 +19,15 @@
 -- clock's four words cross a boundary of four, so its decode compares bits
 -- 3..0 with 6 to 9 within 40-4F, ahead of the counters, and gives it the
 -- word as bits 1..0 xor "10" (tod.vhd, contract a).
+--
+-- The word of random numbers is that of nice_cpu/hdl/src/random.vhd. Its
+-- port gets a read in every cycle, so that random_o has a new word in
+-- every cycle, for the station's TCP server (eth/eth_tcp.vhd), and the
+-- acknowledge of a request is made here, a cycle after it, when random_o
+-- is the word of the request's cycle, as a read of the unit's port would
+-- give. The generator has no reset. Each bit of entropy_i, and DAT0 of
+-- the SD card slots, is XORed into its state in every cycle: levels that
+-- change at times that a peer does not know.
 --
 -- The core's request goes to its device in that cycle, and the device
 -- acknowledges it on core_ack_o, with its word on rdata_o. Each device
@@ -207,13 +217,20 @@ entity devices is
       -- The sound's samples, the synthesizer's and the player's held and
       -- summed (snd_mix.vhd), signed, valid in every cycle
       snd_left_o        : out std_logic_vector(15 downto 0);
-      snd_right_o       : out std_logic_vector(15 downto 0)
+      snd_right_o       : out std_logic_vector(15 downto 0);
+      -- The sources of the generator of random numbers, synchronous to
+      -- clk_i (nicemon.vhd), and its word of each cycle, never 0
+      entropy_i         : in  std_logic_vector(25 downto 0) := (others => '0');
+      random_o          : out std_logic_vector(31 downto 0)
    );
 end entity devices;
 
 architecture synthesis of devices is
 
-   type t_dev is (DEV_PERF, DEV_MPU, DEV_FS, DEV_SD, DEV_NET, DEV_ETH, DEV_TOD, DEV_FPU, DEV_OPM, DEV_PCM);
+   type t_dev is (
+      DEV_PERF, DEV_MPU, DEV_FS, DEV_SD, DEV_NET, DEV_ETH, DEV_TOD, DEV_FPU, DEV_OPM, DEV_PCM,
+      DEV_RND
+   );
 
    -- The number of devices, the width of a one-hot
    constant C_DEVS : natural := t_dev'pos(t_dev'high) + 1;
@@ -238,6 +255,8 @@ architecture synthesis of devices is
    begin
       if addr(7 downto 4) = X"4" and addr(3 downto 0) >= X"6" and addr(3 downto 0) <= X"9" then
          return DEV_TOD;
+      elsif addr = X"52" then
+         return DEV_RND;
       elsif addr(7 downto 3) = "00001" and addr(2 downto 1) = "00" then
          return DEV_OPM;
       elsif addr(7 downto 3) = "00001" then
@@ -345,6 +364,13 @@ architecture synthesis of devices is
    signal pcm_stall  : std_logic;
    signal pcm_ack    : std_logic;
    signal pcm_data   : std_logic_vector(31 downto 0);
+   signal rnd_stb    : std_logic;
+   signal rnd_ack    : std_logic := '0';
+   signal rnd_data   : std_logic_vector(31 downto 0);
+
+   -- The sources of the generator: entropy_i and DAT0 of the SD card slots
+   signal sd_dat0 : std_logic_vector(1 downto 0);
+   signal entropy : std_logic_vector(27 downto 0);
 
    -- The samples of the synthesizer and of the player
    signal opm_valid : std_logic;
@@ -490,6 +516,9 @@ begin
    pcm_stb  <= lnk_stb when busy = '1' and lnk_sel = DEV_PCM else
                 core_stb_i when core_sel = DEV_PCM else
                 '0';
+   rnd_stb  <= lnk_stb when busy = '1' and lnk_sel = DEV_RND else
+                core_stb_i when core_sel = DEV_RND else
+                '0';
    io_stall <= mpu_stall when lnk_sel = DEV_MPU else
                 perf_stall when lnk_sel = DEV_PERF else
                 fs_stall when lnk_sel = DEV_FS else
@@ -499,9 +528,10 @@ begin
                 fpu_stall when lnk_sel = DEV_FPU else
                 opm_stall when lnk_sel = DEV_OPM else
                 pcm_stall when lnk_sel = DEV_PCM else
+                '0' when lnk_sel = DEV_RND else
                 eth_stall;
    io_ack   <= mpu_ack or perf_ack or fs_ack or sd_ack or net_ack or eth_ack or tod_ack or
-               fpu_ack or opm_ack or pcm_ack;
+               fpu_ack or opm_ack or pcm_ack or rnd_ack;
 
    core_ack_o <= owed and io_ack;
    link_ack_o <= busy and io_ack;
@@ -514,7 +544,8 @@ begin
                  gate(tod_data, sel_oh(t_dev'pos(DEV_TOD))) or
                  gate(fpu_data, sel_oh(t_dev'pos(DEV_FPU))) or
                  gate(opm_data, sel_oh(t_dev'pos(DEV_OPM))) or
-                 gate(pcm_data, sel_oh(t_dev'pos(DEV_PCM)));
+                 gate(pcm_data, sel_oh(t_dev'pos(DEV_PCM))) or
+                 gate(rnd_data, sel_oh(t_dev'pos(DEV_RND)));
    busy_o     <= busy;
    owed_o     <= owed;
    stall_o    <= mpu_stall or sd_stall or eth_stall or fpu_stall or fpu_wait or opm_stall or
@@ -624,6 +655,53 @@ begin
          wb_data_o  => tod_data
       ); -- i_tod
 
+   -- The word of random numbers, never reset. A read in every cycle keeps
+   -- random_o new, and a request, which it never stalls, is acknowledged
+   -- here in the cycle after it, with the word of its cycle.
+   -- Each source is made a 0 or a 1, which is no logic in the FPGA: in a
+   -- simulation, an X of the SD card's model would stay in the generator's
+   -- state for good.
+   p_entropy : process (all)
+      variable src_v : std_logic_vector(27 downto 0);
+   begin
+      src_v   := sd_dat0 & entropy_i;
+      entropy <= (others => '0');
+
+      for i in src_v'range loop
+         if src_v(i) = '1' then
+            entropy(i) <= '1';
+         end if;
+      end loop;
+   end process p_entropy;
+
+   i_random : entity work.random
+      generic map (
+         G_ENTROPY_BITS => 28
+      )
+      port map (
+         clk_i      => clk_i,
+         rst_i      => '0',
+         entropy_i  => entropy,
+         wb_cyc_i   => '1',
+         wb_stb_i   => '1',
+         wb_stall_o => open,
+         wb_ack_o   => open,
+         wb_we_i    => '0',
+         wb_data_o  => rnd_data
+      ); -- i_random
+
+   random_o <= rnd_data;
+
+   p_random : process (clk_i)
+   begin
+      if rising_edge(clk_i) then
+         rnd_ack <= rnd_stb;
+         if dev_rst = '1' then
+            rnd_ack <= '0';
+         end if;
+      end if;
+   end process p_random;
+
    i_fetch_stats : entity work.fetch_stats
       port map (
          clk_i      => clk_i,
@@ -671,7 +749,8 @@ begin
             sd_dat0_i  => sd_dat0_i,
             sd_cd_n_i  => sd_cd_n_i,
             sd_wp_i    => sd_wp_i,
-            sd_pwr_n_o => sd_pwr_n_o
+            sd_pwr_n_o => sd_pwr_n_o,
+            dat0_o     => sd_dat0
          ); -- i_sd
 
    else generate
@@ -683,6 +762,7 @@ begin
       sd_cmd_o   <= "11";
       sd_dat3_o  <= "11";
       sd_pwr_n_o <= '1';
+      sd_dat0    <= "00";
    end generate gen_sd;
 
    -- The network station's registers, which only the system's reset
@@ -884,9 +964,9 @@ begin
          end if;
       end process p_core_wait;
 
-      f_stb    <= pcm_stb & opm_stb & fpu_stb & tod_stb & eth_stb & net_stb & sd_stb & fs_stb &
+      f_stb    <= rnd_stb & pcm_stb & opm_stb & fpu_stb & tod_stb & eth_stb & net_stb & sd_stb & fs_stb &
                   mpu_stb & perf_stb;
-      f_ack    <= pcm_ack & opm_ack & fpu_ack & tod_ack & eth_ack & net_ack & sd_ack & fs_ack &
+      f_ack    <= rnd_ack & pcm_ack & opm_ack & fpu_ack & tod_ack & eth_ack & net_ack & sd_ack & fs_ack &
                   mpu_ack & perf_ack;
       f_stall  <= mpu_stall or sd_stall or eth_stall or fpu_stall or fpu_wait or opm_stall or
                   pcm_stall;
@@ -975,7 +1055,7 @@ begin
       --    (sd_ack = '1' and rdata_o = sd_data) or (net_ack = '1' and rdata_o = net_data) or
       --    (eth_ack = '1' and rdata_o = eth_data) or (tod_ack = '1' and rdata_o = tod_data) or
       --    (fpu_ack = '1' and rdata_o = fpu_data) or (opm_ack = '1' and rdata_o = opm_data) or
-      --    (pcm_ack = '1' and rdata_o = pcm_data);
+      --    (pcm_ack = '1' and rdata_o = pcm_data) or (rnd_ack = '1' and rdata_o = rnd_data);
 
       -- The devices are reset when the core starts.
       -- psl f_start : assert always {hold_i; not hold_i} |-> {dev_rst};
@@ -995,6 +1075,13 @@ begin
       --    dev_of(X"45") = DEV_PERF and dev_of(X"4A") = DEV_PERF;
       -- psl c_tod_core : cover {core_stb_i and tod_stb and not rst_i; core_ack_o};
       -- psl c_tod_link : cover {link_stb_i and not rst_i; tod_stb; link_ack_o};
+
+      -- The word of random numbers is at 52 alone, between the words of the
+      -- counters, and the core and the link reach it.
+      -- psl f_rnd_52 : assert always dev_of(X"52") = DEV_RND and dev_of(X"51") = DEV_PERF and
+      --    dev_of(X"53") = DEV_PERF and dev_of(X"42") = DEV_PERF;
+      -- psl c_rnd_core : cover {core_stb_i and rnd_stb and not rst_i; core_ack_o};
+      -- psl c_rnd_link : cover {link_stb_i and not rst_i; rnd_stb; link_ack_o};
 
       -- psl c_core : cover {core_stb_i and not rst_i; core_ack_o};
       -- psl c_link : cover {link_stb_i and not rst_i; true; link_ack_o};

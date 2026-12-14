@@ -298,8 +298,10 @@ exact.
   bits, all a double holds: each multiple of 2^-53 in that range is as
   likely as the others. `RND` of a positive `X` gives the next number. A negative `X`
   starts the numbers again from `X`, so `RND(-1)` and the numbers after
-  it are the same each time, and `RND(0)` starts them from the cycle
-  counter, so they differ from run to run. After a cold start they are
+  it are the same each time, and `RND(0)` starts them from the board's
+  [random numbers](../doc/SYSTEM.md#random-numbers), so they differ from run to run, and cannot be predicted from outside. For a secret, such as
+  a salt, read that word itself, `PEEK(0xFFFFFF52)`, each time: who sees
+  enough numbers of `RND` can compute the next. After a cold start they are
   the same each time.
 - **A variable** has a name of up to 16 letters and digits, the first
   a letter, every one significant, in either case, so `Total` and
@@ -2322,7 +2324,7 @@ table, and `make romsize` writes it again.
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
 | `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 1048 | 281 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1943 | 39 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1948 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 2158 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1488 | 308 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2074 | 237 |
@@ -2343,5 +2345,5 @@ table, and `make romsize` writes it again.
 | `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1338 | 1338 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 21871 | 2545 |
+| In all | | 21876 | 2545 |
 <!-- /romsize basic -->

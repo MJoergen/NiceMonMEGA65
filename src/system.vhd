@@ -244,6 +244,8 @@ architecture synthesis of system is
    signal eth_rx     : std_logic_vector(31 downto 0);
    signal eth_rx_bad : std_logic_vector(31 downto 0);
    signal eth_tx     : std_logic_vector(31 downto 0);
+   -- A random word in every cycle, for its TCP server
+   signal random : std_logic_vector(31 downto 0);
 
    -- The port for Ethernet frames (devices.vhd) and its station
    signal frm_q_start  : std_logic;
@@ -423,7 +425,8 @@ begin
          i2c_scl_i      => i2c_scl_i,
          i2c_sda_i      => i2c_sda_i,
          snd_left_o     => snd_left_o,
-         snd_right_o    => snd_right_o
+         snd_right_o    => snd_right_o,
+         random_o       => random
       ); -- i_nicemon
 
 
@@ -437,6 +440,7 @@ begin
          rst_i          => rst_i,
          mac_i          => eth_mac,
          ip_i           => eth_ip,
+         random_i       => random,
          rx_o           => eth_rx,
          rx_bad_o       => eth_rx_bad,
          tx_o           => eth_tx,

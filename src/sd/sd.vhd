@@ -81,7 +81,11 @@ entity sd is
       sd_dat0_i  : in  std_logic_vector(1 downto 0);
       sd_cd_n_i  : in  std_logic_vector(1 downto 0);
       sd_wp_i    : in  std_logic_vector(1 downto 0);
-      sd_pwr_n_o : out std_logic
+      sd_pwr_n_o : out std_logic;
+
+      -- DAT0 of the slots, synchronized, for the generator of random
+      -- numbers (devices.vhd)
+      dat0_o     : out std_logic_vector(1 downto 0)
    );
 end entity sd;
 
@@ -252,6 +256,7 @@ begin
    eng_slot <= 1 when G_SLOTS = 2 and slot(0) = '1' else
                0;
    eng_miso <= dat0_r2(eng_slot);
+   dat0_o   <= dat0_r2;
 
    p_outputs : process (clk_i)
    begin

@@ -51,6 +51,7 @@ BAS_RAM_MIN     .EQU    0x400           ; the words of BASIC's RAM that the moni
 BAS_RAM_MAX     .EQU    0x2000          ; to 8K
 PROGRAM         .EQU    0x8000          ; where a program is, above the ROM
 RAM_WORDS       .EQU    0xFFFFFF9E      ; the words of the RAM, 0 in niceemu, where there is no limit
+RANDOM          .EQU    0xFFFFFF52      ; a word that cannot be predicted, never 0, or 0 where there is none (nice_cpu's DEVICES.md §15)
 CLOCK_USEC      .EQU    0xFFFFFF46      ; the microseconds, and a read takes a snapshot of the seconds
 CLOCK_SEC_LO    .EQU    0xFFFFFF47      ; the seconds since 1970, bits 31..0
 CLOCK_SEC_HI    .EQU    0xFFFFFF48      ; and bits 63..32

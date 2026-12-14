@@ -100,7 +100,11 @@ entity board_io is
       i2c_scl_o   : out std_logic;
       i2c_sda_o   : out std_logic;
       i2c_scl_i   : in  std_logic := '1';
-      i2c_sda_i   : in  std_logic := '1'
+      i2c_sda_i   : in  std_logic := '1';
+      -- The board's sources for the generator of random numbers
+      -- (devices.vhd), synchronized: SDA, the switches, and the buttons;
+      -- 0 for those that the board lacks
+      entropy_o   : out std_logic_vector(21 downto 0)
    );
 end entity board_io;
 
@@ -145,6 +149,8 @@ architecture synthesis of board_io is
    -- A request to the I2C master's words, 7 to C, and the word it reads
    signal i2c_stb   : std_logic;
    signal i2c_rdata : std_logic_vector(31 downto 0);
+   -- SDA, synchronized
+   signal i2c_line : std_logic;
 
    attribute async_reg : string;
    attribute async_reg of btn_sync : signal is "TRUE";
@@ -272,7 +278,8 @@ begin
             scl_o   => i2c_scl_o,
             sda_o   => i2c_sda_o,
             scl_i   => i2c_scl_i,
-            sda_i   => i2c_sda_i
+            sda_i   => i2c_sda_i,
+            line_o  => i2c_line
          ); -- i_i2c
 
    else generate
@@ -280,7 +287,11 @@ begin
       i2c_rdata <= (others => '0');
       i2c_scl_o <= '1';
       i2c_sda_o <= '1';
+      i2c_line  <= '0';
    end generate gen_i2c;
+
+   entropy_o <= i2c_line & sw & btn when G_BOARD_IO else
+                i2c_line & (20 downto 0 => '0');
 
 
    gen_formal : if G_FORMAL generate

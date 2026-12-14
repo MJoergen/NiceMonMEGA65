@@ -297,6 +297,8 @@ architecture simulation of tb_eth_tcp is
    constant C_RST : std_logic_vector(7 downto 0) := X"04";
    constant C_ACK : std_logic_vector(7 downto 0) := X"10";
 
+   signal isn : std_logic_vector(31 downto 0) := (others => '0');
+
 begin
 
    p_clk : process
@@ -304,6 +306,15 @@ begin
       clk <= '1', '0' after C_CYCLE / 2;
       wait for C_CYCLE;
    end process p_clk;
+
+   -- The random word, from which the server takes its initial sequence
+   -- numbers: a counter here, which a step sets near 2^32
+   p_isn : process (clk)
+   begin
+      if rising_edge(clk) then
+         isn <= isn + 1;
+      end if;
+   end process p_isn;
 
 
    i_eth_tcp : entity work.eth_tcp
@@ -315,6 +326,7 @@ begin
          rst_i       => rst,
          mac_i       => C_MAC,
          ip_i        => ip,
+         random_i    => isn,
          rx_data_i   => rx_data,
          rx_last_i   => rx_last,
          rx_valid_i  => rx_valid,
@@ -555,9 +567,6 @@ begin
       -- The seeds of the random stage
       variable s1_v : positive := G_SEED;
       variable s2_v : positive := 4510;
-      -- The server's initial sequence number, a cycle counter, which a
-      -- step sets near 2^32
-      alias isn is << signal .tb_eth_tcp.i_eth_tcp.isn : std_logic_vector >>;
 
       -- With a gap in rx_valid after every 13th byte, as from a FIFO
       procedure send (

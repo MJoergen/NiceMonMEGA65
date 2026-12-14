@@ -417,7 +417,9 @@ architecture simulation of tb_eth is
    constant C_PING_LENS : t_lens := (0, 56, 1472);
    constant C_CKS       : t_cks  := (X"0000", X"07FF", X"F7FF", X"F800");
 
-   signal clk     : std_logic;
+   signal clk : std_logic;
+   -- The random word of each cycle, a counter here
+   signal random  : std_logic_vector(31 downto 0) := X"00012345";
    signal eth_clk : std_logic;
    signal rst     : std_logic                     := '1';
    signal ip      : std_logic_vector(31 downto 0) := C_IP;
@@ -505,6 +507,14 @@ begin
    end process p_eth_clk;
 
 
+   p_random : process (clk)
+   begin
+      if rising_edge(clk) then
+         random <= random + 1;
+      end if;
+   end process p_random;
+
+
    i_eth : entity work.eth
       generic map (
          G_CLOCK_HZ => 100_000_000
@@ -514,6 +524,7 @@ begin
          rst_i          => rst,
          mac_i          => C_MAC,
          ip_i           => ip,
+         random_i       => random,
          rx_o           => rx,
          rx_bad_o       => rx_bad,
          tx_o           => tx,
