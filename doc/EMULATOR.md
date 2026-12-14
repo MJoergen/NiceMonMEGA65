@@ -44,6 +44,13 @@ compared (see
   emulator's frames come from a file or a socket, at the writes that
   enable the port and send, and the board's from the network, whenever
   they come.
+- The emulator has devices of nice_cpu's `V3.4` that the boards lack:
+  the word of random numbers at `0xFFFFFF52`, which reads 0 here, the
+  bits that mirror and magnify a sprite and put it behind the
+  foreground, the underline and the blink of the text, the block of the
+  SD card's buffer at `0xFFFB0000`, and the keys that a host on the
+  debug link holds down. A program or a host finds out by writing or
+  reading each, as DEVICES.md says.
 - An instruction fetch from the fonts at `0xFFFE0000`–`3FFF` reads the
   memory that these addresses alias, the ROM's `0x0000`–`3FFF` while
   the ROM is shown and the RAM's while it is hidden, where the emulator

@@ -20,7 +20,8 @@ colors, or mode 2, the bitmap mode, those words as 320x256 pixels of a
 byte each, in the colors of the palette at 0xFFFD2000. With bit 8 set,
 the sprites at 0xFFFD0000 are drawn over the picture, as niceemu's
 frame.zig draws them: sprite 127 first, so that a lower number is in
-front, each pixel a square of 2x2 pixels, and color 0 transparent. The
+front, each pixel a square of 2x2 pixels, and color 0 transparent,
+mirrored, magnified, and behind the foreground by their bits. The
 picture is the one that niceemu --snap writes, which make
 screenshottest checks (tools/screenshottest.py). The display offset is
 not drawn, as in niceemu.
@@ -101,6 +102,7 @@ import struct
 import subprocess
 import sys
 import zlib
+from collections.abc import Callable
 
 REPO    = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NICEEMU = f"{REPO}/nice_cpu/emulator/zig-out/bin/niceemu"
@@ -155,6 +157,11 @@ SPR_BMP      = 0xFFFD4000
 SPRITE_SIZE  = 32
 SPRITE_BLOCK = 2
 SHOW         = 1 << 31
+BEHIND       = 1 << 12
+MAGNIFY_Y    = 1 << 11
+MAGNIFY_X    = 1 << 10
+MIRROR_Y     = 1 << 9
+MIRROR_X     = 1 << 8
 
 # The strip: its colors and the layout of its rows, dbg.vhd's C_COLOR,
 # C_COL_*, and C_STATE_LEN. The flags are bits 25 to 31 of R14.
@@ -397,11 +404,40 @@ def draw_bitmap(mem: dict[int, int]) -> Lines:
                                      for b in range(4)])
 
 
+def foreground(mem: dict[int, int]) -> Callable[[int, int], bool]:
+    """Whether the pixel at x and y of the picture is the foreground that
+    hides a sprite behind it: of a glyph in the text, and of a color that
+    is not 0 in the chunky mode, or of a byte that is not 0 in the bitmap
+    mode. A cursor does not change which pixels are the glyph's."""
+    mode, _ = mode_of(mem[MODE])
+    if mode == MODE_CHUNKY:
+        size = WIDTH // CHUNKY_COLS
+        return lambda x, y: mem[SCREEN + y // size * CHUNKY_COLS + x // size] >> 20 != 0
+    if mode == MODE_BITMAP:
+        dot = WIDTH // BITMAP_COLS
+
+        def byte(x: int, y: int) -> bool:
+            n = y // dot * BITMAP_COLS + x // dot
+            return mem[SCREEN + n // 4] >> 8 * (n % 4) & 255 != 0
+        return byte
+    font = font_at(mem, FONT_RAM if mem[FONT_BASE] == FONT_RAM else FONT_ROM)
+
+    def glyph(x: int, y: int) -> bool:
+        word = mem[SCREEN + y // H * COLS + x // W]
+        return bool(font[(word & 0xFF) * H + y % H] >> (W - 1 - x % W) & 1)
+    return glyph
+
+
 def draw_sprites(lines: Lines, mem: dict[int, int]) -> None:
     """Draws the sprites over lines, as niceemu's frame.zig does: sprite
     127 first, so that a lower number is in front, each pixel 2x2 of the
-    picture at the signed x and y of its position, color 0 transparent."""
+    picture at the signed x and y of its position, color 0 transparent.
+    The bits of the control word mirror and magnify a sprite, and put it
+    behind the foreground, where the pixel of the screen hides the
+    sprites under it too."""
     grid_rows, grid_cols = HEIGHT // SPRITE_BLOCK, WIDTH // SPRITE_BLOCK
+    below = [bytes(line) for line in lines]
+    is_fore = foreground(mem)
     for n in reversed(range(SPRITE_COUNT)):
         ctl = mem[SPRITES + 2 * n + 1]
         if not ctl & SHOW:
@@ -411,19 +447,24 @@ def draw_sprites(lines: Lines, mem: dict[int, int]) -> None:
         y0 = (pos >> 16) - ((pos >> 16 & 0x8000) << 1)
         bmp = SPR_BMP + 128 * (ctl & 0x7F)
         pal = [rgb24(mem[SPR_PAL + 16 * n + i]) for i in range(16)]
-        for r in range(SPRITE_SIZE):
-            gy = y0 + r
+        mx = 2 if ctl & MAGNIFY_X else 1
+        my = 2 if ctl & MAGNIFY_Y else 1
+        for h in range(SPRITE_SIZE * my):
+            gy = y0 + h
             if not 0 <= gy < grid_rows:
                 continue
-            for c in range(SPRITE_SIZE):
+            r = SPRITE_SIZE - 1 - h // my if ctl & MIRROR_Y else h // my
+            for g in range(SPRITE_SIZE * mx):
+                c = SPRITE_SIZE - 1 - g // mx if ctl & MIRROR_X else g // mx
                 idx = mem[bmp + 4 * r + c // 8] >> (28 - 4 * (c % 8)) & 15
-                gx = x0 + c
+                gx = x0 + g
                 if idx == 0 or not 0 <= gx < grid_cols:
                     continue
-                x = 3 * SPRITE_BLOCK * gx
-                for y in range(SPRITE_BLOCK):
-                    lines[SPRITE_BLOCK * gy + y][x:x + 3 * SPRITE_BLOCK] = (
-                        pal[idx] * SPRITE_BLOCK)
+                for y in range(SPRITE_BLOCK * gy, SPRITE_BLOCK * (gy + 1)):
+                    for x in range(SPRITE_BLOCK * gx, SPRITE_BLOCK * (gx + 1)):
+                        hidden = ctl & BEHIND and is_fore(x, y)
+                        lines[y][3 * x:3 * x + 3] = (
+                            below[y][3 * x:3 * x + 3] if hidden else pal[idx])
 
 
 def picture(mem: dict[int, int], strip: list[list[int]] | None) -> Lines:

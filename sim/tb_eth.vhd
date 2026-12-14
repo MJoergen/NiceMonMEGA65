@@ -35,10 +35,11 @@
 -- and the frames that the station serves, the ARP request and the ping
 -- that are answered, a ping to everyone, and a ping with IP options, do
 -- not go into its queue, nor those to another station or with a wrong
--- check sequence. The four that the station does not serve do: a ping to
--- another IP address, an ARP request for one, a TCP SYN to port 80, and a
--- ping of 1514 bytes, the longest frame. A fifth is dropped, and
--- ETH_DROPPED counts it. The program reads the four frames through the
+-- check sequence. The eight that the station does not serve do: a ping to
+-- another IP address, an ARP request for one, a TCP SYN to port 80, and
+-- five pings of 1514 bytes, the longest frame. A sixth such ping finds no
+-- room in the queue's 256 chunks and is dropped, and
+-- ETH_DROPPED counts it. The program reads the eight frames through the
 -- window, word by word, and releases them. Then it sends a frame of 20
 -- bytes, which goes out padded to 60, and one of 1514 bytes, busy while
 -- it is sent. The connection and its rounds run with the port enabled,
@@ -647,7 +648,7 @@ begin
       variable ff_v   : std_logic_vector(7 downto 0);
       variable fn_v   : natural;
       -- The frames that the port must queue
-      variable q_v : t_frames(0 to 3);
+      variable q_v : t_frames(0 to 7);
 
       procedure send (d : std_logic_vector(1 downto 0); dv : std_logic) is
       begin
@@ -821,7 +822,7 @@ begin
          assert rx = n_good
             report "tb_eth: the station did not take all the frames"
             severity failure;
-         for c in 1 to 1000 loop
+         for c in 1 to 4000 loop
             wait until rising_edge(clk);
          end loop;
       end procedure settle;
@@ -959,15 +960,18 @@ begin
       q_v(2)          := tseg(X"00000001", X"00000000", C_SYN, 0, 0);
       q_v(2).b(36 to 37) := (X"00", X"50");
       send_frame(q_v(2));
-      q_v(3) := ping(C_US, C_NOT, 1472, X"0016", 50);
-      send_frame(q_v(3));
-      -- The queue is full.
-      send_frame(arp_request(C_BC, X"01", C_NOT, 51));
+      -- Five of the longest frame, of 48 chunks each, leave the queue of
+      -- 256 chunks no room for another.
+      for k in 3 to 7 loop
+         q_v(k) := ping(C_US, C_NOT, 1472, X"0013" + k, 47 + k);
+         send_frame(q_v(k));
+      end loop;
+      send_frame(ping(C_US, C_NOT, 1472, X"001B", 55));
       settle;
       wb_expect(C_ETH_CSR, 3, "ETH_CSR with frames");
       wb_expect(C_ETH_DROPPED, 1, "ETH_DROPPED");
 
-      for k in 0 to 3 loop
+      for k in 0 to 7 loop
          take_queued(q_v(k), k);
       end loop;
 
@@ -1067,7 +1071,7 @@ begin
       send_frame(q_v(1));
       -- They went into the queue, which a disable empties.
       settle;
-      take_queued(q_v(0), 4);
+      take_queued(q_v(0), 8);
       wb_expect(C_ETH_RX_LEN, q_v(1).len, "ETH_RX_LEN with the IP address 0");
       wb_write(C_ETH_CSR, 0);
       wb_expect(C_ETH_RX_LEN, 0, "ETH_RX_LEN after a disable");

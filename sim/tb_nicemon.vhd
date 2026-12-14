@@ -1080,7 +1080,6 @@ begin
       check("FFFFFF4C", G_HELLO_EVENTS(9 to 16));
       check("FFFFFF4E", G_HELLO_EVENTS(17 to 24));
       check("FFFFFF50", G_HELLO_EVENTS(25 to 32));
-      check("FFFFFF52", G_HELLO_EVENTS(33 to 40));
       -- The microsecond counter stopped with the cycle counter, so it holds
       -- the cycles over the cycles per microsecond
       read_word("FFFFFF40", cycles_v);
@@ -1829,13 +1828,13 @@ begin
       wait until running = '0' for 1 ms;
       expect_halt("01");
       check("FFFFFF42", steps(G_ETH_STEPS));
-      -- The words of "niceemu --eth-in test/eth.in -d 0x200:33" for it
+      -- The words of "niceemu --eth-in test/eth.in -d 0x200:46" for it
       check("00000200", "00000000");         -- ETH_CSR after reset
       check("00000201", "00000000");         -- ETH_RX_LEN
       check("00000202", "00000000");         -- ETH_DROPPED
       check("00000203", "00000003");         -- enabled, a frame waits
       check("00000204", "0000003C");         -- A
-      check("00000205", "00000001");         -- E dropped
+      check("00000205", "00000001");         -- C dropped
       check("00000206", "0000024E");         -- A's destination
       check("00000207", "49434500");
       check("00000208", "02000000");         -- its source
@@ -1849,20 +1848,33 @@ begin
       check("00000210", "0000013F");         -- ETH_CHUNK after 0x1FF
       check("00000211", "0000000E");         -- B
       check("00000212", "000288B5");
-      check("00000213", "0000000E");         -- C
-      check("00000214", "000388B5");
-      check("00000215", "0000000E");         -- D
-      check("00000216", "000488B5");
-      check("00000217", "00000000");         -- the queue is empty
-      check("00000218", "00000001");
-      check("00000219", "00000003");         -- F arrived after the send
-      check("0000021A", "00000014");
-      check("0000021B", "000688B5");
-      check("0000021C", "A1A2A3A4");
-      check("0000021D", "450088B5");         -- the send buffer
-      check("0000021E", "00000000");         -- after a write of 0
-      check("0000021F", "00000000");
-      check("00000220", "00000000");
+      check("00000213", "000005EA");         -- L1, long
+      check("00000214", "001188B5");
+      check("00000215", "D8D9DADB");         -- its last 4 bytes
+      check("00000216", "0000000E");         -- D, after L2 to L5
+      check("00000217", "000388B5");
+      check("00000218", "00000000");         -- the queue is empty
+      check("00000219", "00000001");
+      check("0000021A", "00000003");         -- F arrived after the send
+      check("0000021B", "000005EA");         -- it lies around the end of the queue
+      check("0000021C", "000688B5");
+      check("0000021D", "00010203");
+      check("0000021E", "70717273");
+      check("0000021F", "D8D9DADB");
+      check("00000220", "450088B5");         -- the send buffer
+      check("00000221", "00000009");         -- no broadcasts
+      check("00000222", "0000000B");         -- H, and not G, waits
+      check("00000223", "0000000E");
+      check("00000224", "000888B5");
+      check("00000225", "00000002");         -- C and M dropped
+      check("00000226", "00000003");         -- broadcasts again
+      check("00000227", "0000000B");
+      check("00000228", "00000014");         -- N, to everyone
+      check("00000229", "000E88B5");
+      check("0000022A", "00000000");         -- N released
+      check("0000022B", "00000000");         -- after a write of 0
+      check("0000022C", "00000000");
+      check("0000022D", "00000000");
       -- The port at the end, as the link reads it while the core is halted
       check("FFFFFFC0", "00000000");
       check("FFFFFFC3", "00000100");

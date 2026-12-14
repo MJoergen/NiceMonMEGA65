@@ -878,14 +878,14 @@ def steps(path: str) -> int:
 
 
 # The low words of the event counters of DEVICES.md §3: data reads, stores,
-# skips, jumps, and the word after them, which reads 0 since nice_cpu V3.0
-EVENTS = (0xFFFFFF4A, 0xFFFFFF4C, 0xFFFFFF4E, 0xFFFFFF50, 0xFFFFFF52)
+# skips, and jumps
+EVENTS = (0xFFFFFF4A, 0xFFFFFF4C, 0xFFFFFF4E, 0xFFFFFF50)
 
 
 def events(path: str) -> dict[int, int]:
     """The low words of the event counters that niceemu counts for the
-    program, from its dump of 0xFFFFFF4A-53."""
-    r = subprocess.run([NICEEMU, "-d", "0xffffff4a:10", path],
+    program, from its dump of 0xFFFFFF4A-51."""
+    r = subprocess.run([NICEEMU, "-d", "0xffffff4a:8", path],
                        stdin=subprocess.DEVNULL, capture_output=True,
                        check=True)
     words: dict[int, int] = {}

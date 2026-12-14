@@ -33,8 +33,16 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ([#219](https://github.com/MJoergen/NiceMonMEGA65/issues/219)), so a
   saved program with a variable named `COMPILE` gets a `Syntax error`.
 
+- `0xFFFFFF52`, which read 0, is nice_cpu's word of random numbers, and
+  the reserved words from `0xFFFFFF53` to `0xFFFFFF5E` read 0.
+
 **New.**
 
+- nice_cpu is at `V3.4`. The queue of the port for Ethernet frames
+  holds 256 chunks of 8 words, where it held 4 frames, so it holds 5
+  frames of 1514 bytes or 128 of 60, and drops fewer. The tools set the
+  low latency mode of the serial port on Linux, so a request of the
+  link takes about 4 ms with an FTDI cable, where it took 17.
 - BASIC's `COMPILE FNA` turns a function of `DEF FN` into machine code,
   which its calls then run, with the same values and the same errors. It
   takes functions of numbers, on one line or over lines, with

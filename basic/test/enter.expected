@@ -79,7 +79,7 @@ CD
 NICE
 READY.
 RUN "GAMES/P.BIN"
-Words loaded: 801, 00008000 to 00008320
+Words loaded: 799, 00008000 to 0000831E
 Hello from 00008000, table 0001000B
 at column 40
 on the line only
@@ -114,7 +114,7 @@ CHESS.BIN                         18
 X.BAS                             41
 BAD.BAS                           36
 R.BIN                             18
-P.BIN                          14418
+P.BIN                          14382
 Y.BAS                             18
 W.BIN                             18
 Files: 7, directories: 1

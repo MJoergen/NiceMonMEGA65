@@ -283,7 +283,8 @@ class FullRing(Script):
 class Disorder(Script):
     """3000 bytes in segments of 100: the third left out, to be sent
     again, the fifth twice, the sixth first with a bad checksum, ARP and
-    UDP broadcasts among them, and the 11th to the 30th in one burst."""
+    UDP broadcasts among them, and the 11th to the 30th in one burst,
+    five times over, some 500 chunks for a queue of 256."""
 
     def on_open(self, c: Conn) -> None:
         data = DATA[2013]
@@ -301,7 +302,9 @@ class Disorder(Script):
                       + PEER_MAC + PEER_IP + bytes(6) + bytes([10, 0, 0, 99]))
         udp = struct.pack(">HHHH", 9999, 9999, 12, 0) + b"noise"
         c.peer.send_ip(b"\xff" * 6, b"\xff" * 4, 17, udp)
-        for i in range(6, 30):
+        for i in range(6, 10):
+            seg(i)
+        for i in 5 * list(range(10, 30)):
             seg(i)
         c.snd_nxt = (base + 3000) & 0xFFFFFFFF
         c.last_send = time.monotonic()

@@ -314,7 +314,7 @@ tt_main
                 CALL    tt_echo
                 CALL    tt_close
 ; Case M, port 2013: 3000 bytes from the peer out of order, duplicated,
-; dropped, with a bad checksum, among broadcasts, and in a burst of 20
+; dropped, with a bad checksum, among broadcasts, and in a burst of 100
 ; that the queue cannot hold, which ETH_DROPPED counts
                 MOVE    R1, TT_CB0
                 MOVE    R2, 2013

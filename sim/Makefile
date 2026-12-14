@@ -134,8 +134,8 @@ check-steps: $(addprefix $(BUILD)/,hello.bin emu.bin reserved.bin bytewin.bin sd
 	[ "$$got" = "$(STEPS_SD)" ] || { echo "FAIL check-steps: niceemu runs sd in $$got steps, STEPS_SD is $(STEPS_SD)"; exit 1; }; \
 	got=$$($(EMU) --eth-in $(ETH_IN) $(BUILD)/eth.bin </dev/null | sed -n 's/.* after \([0-9]*\) steps.*/\1/p'); \
 	[ "$$got" = "$(STEPS_ETH)" ] || { echo "FAIL check-steps: niceemu runs eth in $$got steps, STEPS_ETH is $(STEPS_ETH)"; exit 1; }; \
-	got=$$($(EMU) -d 0xffffff4a:10 $(BUILD)/hello.bin </dev/null | \
-	  awk '/^ffffff4a:/ { e = $$2 $$4 $$6 $$8 } /^ffffff52:/ { e = e $$2 } END { print toupper(e) }'); \
+	got=$$($(EMU) -d 0xffffff4a:8 $(BUILD)/hello.bin </dev/null | \
+	  awk '/^ffffff4a:/ { e = $$2 $$4 $$6 $$8 } END { print toupper(e) }'); \
 	[ "$$got" = "$(EVENTS_HELLO)" ] || { echo "FAIL check-steps: niceemu counts the events of hello as $$got, EVENTS_HELLO is $(EVENTS_HELLO)"; exit 1; }; \
 	echo "PASS check-steps"
 
@@ -148,10 +148,10 @@ STEPS_EMU      = 12
 STEPS_RESERVED = 6
 STEPS_BYTEWIN  = 17
 STEPS_SD       = 59
-STEPS_ETH      = 75
-# The low words of the event counters at 0xFFFFFF4A, 4C, 4E, 50, and 52
-# after hello, in hex: its data reads, stores, skips, jumps, and interrupts
-EVENTS_HELLO   = 0000000E0000000E0000000C0000000E00000000
+STEPS_ETH      = 178
+# The low words of the event counters at 0xFFFFFF4A, 4C, 4E, and 50
+# after hello, in hex: its data reads, stores, skips, and jumps
+EVENTS_HELLO   = 0000000E0000000E0000000C0000000E
 EMU            = $(NICE_DIR)/emulator/zig-out/bin/niceemu
 
 BINS = hello rom echo fifo devices emu count reserved bytewin eof counters break sd eth
