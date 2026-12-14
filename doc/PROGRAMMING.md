@@ -385,7 +385,12 @@ The ROM fills the first 32K words of the address space: the monitor at
 `0x0000`–`0x27FF`, and BASIC at `0x2800`–`0x7FFF`. There is RAM under
 it. A program that needs more RAM can hide the ROM, or BASIC's part of
 it, so that the RAM under it is at those addresses instead, for its
-data or its code. The word `0xFFFFFF9D` says what is hidden, and
+data or its code. A program that needs that RAM for its data alone need
+not hide anything: the same words are also at the RAM's size plus the
+address, at `0x20000`–`0x27FFF` on the MEGA65 and `0x10000`–`0x17FFF` on
+the Nexys4DDR, while the ROM is shown
+([SYSTEM.md](SYSTEM.md#the-ram-under-the-rom)). `LOAD` puts no word
+there on the MEGA65, so the program fills them itself. The word `0xFFFFFF9D` says what is hidden, and
 `mon.nasm` and `mon.h` name it `MON_ROM_HIDE`:
 
 | Value | `0x0000`–`0x27FF` | `0x2800`–`0x7FFF` | RAM it adds |

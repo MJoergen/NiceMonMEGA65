@@ -38,6 +38,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ([#224](https://github.com/MJoergen/NiceMonMEGA65/issues/224)).
 - `FRAMELINE` is a new keyword of BASIC too
   ([#228](https://github.com/MJoergen/NiceMonMEGA65/issues/228)).
+- The ROM is at `0x0000`–`0x7FFF` alone, and no longer repeats with the
+  RAM. A program that read the ROM at another address, such as
+  `0x20000` on the MEGA65, reads the RAM under it there.
 - `0xFFFFFF52`, which read 0, is nice_cpu's word of random numbers, and
   the reserved words from `0xFFFFFF53` to `0xFFFFFF5E` read 0.
 - `0xFFFB0000`–`0xFFFB00FF`, which was RAM, is the block for storage.
@@ -47,6 +50,11 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - nice_cpu is at `V3.4`. The queue of the port for Ethernet frames
   holds 256 chunks of 8 words, where it held 4 frames, so it holds 5
   frames of 1514 bytes or 128 of 60, and drops fewer.
+- The RAM under the ROM, 32K words, is there for a program while the ROM
+  is shown, at `0x20000`–`0x27FFF` on the MEGA65 and
+  `0x10000`–`0x17FFF` on the Nexys4DDR
+  ([#210](https://github.com/MJoergen/NiceMonMEGA65/issues/210),
+  [SYSTEM.md](SYSTEM.md#the-ram-under-the-rom)).
 - On the MEGA65 a sprite can be mirrored and magnified twice, in x and
   in y, and put behind the characters or the picture, with bits 8 to 12
   of its control word. BASIC's `SPRITE N, ON, B` takes them as five more

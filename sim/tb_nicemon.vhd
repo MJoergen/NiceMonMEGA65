@@ -39,8 +39,10 @@
 --    with 0xFFFFFF9D, runs code from the RAM under it, and halts with
 --    BASIC's part hidden, as the link sees too; a write of 0 shows it,
 --    and a hold clears the register and drops a write to it (rom.nasm,
---    issue #177). From then on the ROM
---    is hidden, as the tools hide it, so the RAM is at 0 as in the
+--    issue #177). While the ROM is shown, the RAM under it is at the RAM's
+--    size plus its address, at its other repeats, and through the byte
+--    windows, and the core runs code from there (issue #210). From then on
+--    the ROM is hidden, as the tools hide it, so the RAM is at 0 as in the
 --    emulator. The version register reads 0x10, and the free space 16, the
 --    whole FIFO. The network station at 0xFFFFFFB0 has its addresses after
 --    reset, IP 0 and MAC 02:4E:49:43:45:00, which a write sets, its counts
@@ -1018,6 +1020,21 @@ begin
       wr("FFFFFF9D", "FFFFFFFC");            -- bits 31..2 are dropped: shown
       check("FFFFFF9D", "00000000");
       check("000007FE", "5A5A0000");         -- the ROM
+      -- While the ROM is shown, the RAM under it is at its other
+      -- addresses, as the ROM does not repeat with the RAM (issue #210):
+      -- at the RAM's size plus the address, in the top of the address
+      -- space, and through the byte windows
+      check("00001010", "00001234");
+      check("000017FE", "5A5A0001");
+      check("FFFFF7FE", "5A5A0001");
+      check("10004040", "00001234");         -- window 1, word 0x1010
+      check("20005FFB", "0000005A");         -- byte 3 of word 0x17FE
+      wr("000017FE", "7E577E57");            -- which is not a write to the ROM
+      check("000017FE", "7E577E57");
+      check("000007FE", "5A5A0000");
+      wr("20005FF8", "00000001");
+      check("000017FE", "7E577E01");
+      wr("000017FE", "5A5A0001");
       wr("FFFFFF9D", "00000002");            -- the whole ROM hidden
       check("00000010", "00001234");
       check("00000000", first_v);            -- the RAM under 0, which MOVE @0, @0 wrote
@@ -1046,6 +1063,7 @@ begin
       check("00000000", first_v);            -- the ROM
       wr("00000000", "12345678");            -- dropped
       check("00000000", first_v);
+      check("00001000", "12345678");         -- and in the RAM under it
       -- BASIC's part, 0x300-0x7FF: the core's write before the lock went
       -- to the ROM, and read back right behind it, and the one after it
       -- was dropped (rom.nasm); the link's go to the ROM after the lock,

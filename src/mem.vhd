@@ -5,13 +5,15 @@
 -- THEORY OF OPERATION
 -- The RAM has 2^G_RAM_ADDR_BITS words and repeats through the address
 -- space. The ROM, 2^G_ROM_ADDR_BITS words from G_ROM_FILE, is in front of
--- the RAM, and repeats with it, while it is shown; a build without
--- G_ROM_FILE has no ROM, and reads 0 there. The link's rom_hidden_i and
+-- the RAM at address 0 alone, while it is shown, and does not repeat with
+-- the RAM: the words of the RAM under it are always at their other
+-- addresses, the first of them 2^G_RAM_ADDR_BITS (issue #210). A build
+-- without G_ROM_FILE has no ROM, and reads 0 there. The link's rom_hidden_i and
 -- bit 1 of the core's rom_hide_i hide the whole ROM, and bit 0 of
 -- rom_hide_i hides BASIC's part, the words of the ROM from G_ROM_BASIC
 -- up, so that the RAM is there instead and the monitor's part stays
 -- (issue #177). A hidden word is RAM on port A, on port B, and through
--- the byte windows, at every alias. A fetch takes its memory from
+-- the byte windows. A fetch takes its memory from
 -- rom_hide_i in the cycle that it is taken, and a write of the core to
 -- 0xFFFFFF9D changes rom_hide_i at the end of the cycle that the bus takes
 -- it, so a fetch taken in the next cycle sees the new map, as nice_cpu's
@@ -32,7 +34,8 @@
 -- memory (stb_i), and its address, which nicemon drives in every cycle.
 -- A write goes to the screen, or else to the RAM, also when it is to the
 -- ROM while the ROM is shown: then it writes the RAM under the ROM, which
--- a read sees once the ROM is hidden. A write to the shown ROM also goes
+-- a read sees once the ROM is hidden, or at another address of the word.
+-- A write to the shown ROM also goes
 -- to the ROM when it is to BASIC's part, by the link (link_i), or by the
 -- core while the lock is open. A write by the
 -- core to the monitor's part, the words below, closes the lock, which nothing opens
@@ -176,11 +179,10 @@ architecture synthesis of mem is
    -- The clearing counts through the larger of the RAM and the screen.
    constant C_CLR_BITS : natural := maximum(G_RAM_ADDR_BITS, C_SCR_BITS);
 
-   -- Whether a memory address is in the ROM's range, which repeats with the
-   -- RAM's
+   -- Whether a word address is in the ROM's range, which is at 0 alone
    function in_rom(addr : std_logic_vector(31 downto 0)) return boolean is
    begin
-      return or(addr(G_RAM_ADDR_BITS - 1 downto G_ROM_ADDR_BITS)) = '0';
+      return or(addr(31 downto G_ROM_ADDR_BITS)) = '0';
    end function in_rom;
 
    -- G_ROM_BASIC as an address of the ROM, without numeric_std_unsigned's
@@ -666,6 +668,12 @@ begin
       -- psl f_hide_basic : assert always
       --    rom_hide_i(0) = '1' and f_upper = '1' -> f_mem /= MEM_ROM;
 
+      -- The ROM is at the first words of the address space alone, and not
+      -- in the repeats of the RAM.
+      -- psl f_rom_at_0 : assert always
+      --    (f_mem = MEM_ROM -> b_word < 2 ** G_ROM_ADDR_BITS) and
+      --    (f_imem = MEM_ROM -> ibus_word < 2 ** G_ROM_ADDR_BITS);
+
       -- A write reaches the ROM in the cycle after its request, at the word
       -- and in the bytes of its window, when it is to BASIC's part with the
       -- ROM shown, and by the link or while the lock is open; else nothing
@@ -754,6 +762,11 @@ begin
       --    {stb_i = '1' and we_i = '0' and rst_i = '0' and b_win = WIN_SHALF and f_mem = MEM_RAM; true};
       -- psl c_rom_read : cover
       --    {stb_i = '1' and we_i = '0' and rst_i = '0' and f_mem = MEM_ROM; true};
+      -- A read of the RAM under the shown ROM, at the RAM's size plus its
+      -- address
+      -- psl c_rom_under : cover
+      --    {stb_i = '1' and we_i = '0' and rst_i = '0' and rom_hidden_i = '0' and rom_hide_i = "00" and
+      --     b_word = 2 ** G_RAM_ADDR_BITS; true};
       -- psl c_rom_write : cover {stb_i = '1' and we_i = '1' and rst_i = '0' and f_mem = MEM_ROM};
       -- A read of BASIC's part while bit 0 hides it, which reads the RAM,
       -- and a fetch of the monitor's part meanwhile

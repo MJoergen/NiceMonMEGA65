@@ -37,7 +37,7 @@ effect and does not write ([DEBUG.md §3](https://github.com/MJoergen/nice_cpu/b
 | Address | What it is |
 |---|---|
 | `0x00000000`–`0xFFFFFFFF` | RAM, wherever nothing below is: 128K words on the MEGA65 and 64K on the Nexys4DDR, repeated through the address space (see [Stack, heap, and variables](#stack-heap-and-variables)). `0xFFFFFF9E` reads the number of words. |
-| `0x00000000`–`0x00007FFF` | The ROM, 32K words, in a bitstream built with one, in front of the RAM and repeating with it. The core boots from it at reset, instead of waiting held for a host. A write to it also writes the RAM under it, which a read sees once the ROM is hidden. Its lower part, `0x0000`–`0x27FF`, the monitor's, takes no write itself. Its upper part, `0x2800`–`0x7FFF`, BASIC's, takes the link's writes, and the core's until the core first writes to the lower part, which locks it until the FPGA is configured again; then the core's are dropped ([BASIC_ROM.md](BASIC_ROM.md#the-rom)). On the Nexys4DDR, whose block RAMs are too few for a ROM that takes writes, the upper part drops them too. A reset, a start, or a clear does not open the lock, and a clear does not touch the ROM. Bit 3 of the control register hides it, and the RAM under it keeps its words meanwhile ([DEBUG_LINK.md](DEBUG_LINK.md#the-control-register)). A program hides BASIC's part, or the whole ROM, with `0xFFFFFF9D` ([PROGRAMMING.md](PROGRAMMING.md#hiding-the-rom)). [PROGRAMMING.md](PROGRAMMING.md#programs-in-the-rom) has what a program in the ROM must do. |
+| `0x00000000`–`0x00007FFF` | The ROM, 32K words, in a bitstream built with one, in front of the RAM here alone: it does not repeat with the RAM. The core boots from it at reset, instead of waiting held for a host. A write to it also writes the RAM under it, which a read sees once the ROM is hidden, or, at any time, at another address of the word, such as `0x00020000`–`0x00027FFF` on the MEGA65 and `0x00010000`–`0x00017FFF` on the Nexys4DDR (see [The RAM under the ROM](#the-ram-under-the-rom)). Its lower part, `0x0000`–`0x27FF`, the monitor's, takes no write itself. Its upper part, `0x2800`–`0x7FFF`, BASIC's, takes the link's writes, and the core's until the core first writes to the lower part, which locks it until the FPGA is configured again; then the core's are dropped ([BASIC_ROM.md](BASIC_ROM.md#the-rom)). On the Nexys4DDR, whose block RAMs are too few for a ROM that takes writes, the upper part drops them too. A reset, a start, or a clear does not open the lock, and a clear does not touch the ROM. Bit 3 of the control register hides it, and the RAM under it keeps its words meanwhile ([DEBUG_LINK.md](DEBUG_LINK.md#the-control-register)). A program hides BASIC's part, or the whole ROM, with `0xFFFFFF9D` ([PROGRAMMING.md](PROGRAMMING.md#hiding-the-rom)). [PROGRAMMING.md](PROGRAMMING.md#programs-in-the-rom) has what a program in the ROM must do. |
 | `0x10000000`–`0x5FFFFFFF` | The byte windows of [nice_cpu's DEVICES.md §9](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#9-byte-windows): a word, a byte, or a halfword of the RAM, or of the ROM while it is shown, at a byte address, for the core's data accesses and the link (see [The byte windows](#the-byte-windows)). |
 | `0xFFFB0000`–`0xFFFB00FF` | The block for storage of [nice_cpu's DEVICES.md §5](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#5-sd-card), on every board: the 128 words of the SD card's buffer at `0xFFFB0000`–`7F`, which `SD_BUF0`–`SD_BUF7` show 8 at a time. The other words read 0 and take no write. |
 | `0xFFFC0000`–`0xFFFC00FF` | The block for input of [nice_cpu's DEVICES.md §14](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#14-keys-held-down), on every board: the keys held down at `0xFFFC0000`–`07`, and their signature, `0x4B455953`, at `0xFFFC0008`. The other words read 0. A program's write is dropped. A host on the debug link holds keys of its own with a write to `0xFFFC0000`–`07` (see [The keys held down](#the-keys-held-down)). |
@@ -45,7 +45,7 @@ effect and does not write ([DEBUG.md §3](https://github.com/MJoergen/nice_cpu/b
 | `0xFFFE0000`–`0xFFFE1FFF` | The font RAM of [nice_cpu's DEVICES.md §1.8](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#18-font): 256 glyphs of 32 rows, one word a row, read and written, with bits 31..16 reading 0. It is 0 at power-up and after a clear, and a start keeps it (see [The font](#the-font)). |
 | `0xFFFE2000`–`0xFFFE3FFF` | The character ROM: Spleen, in the layout of the font RAM. A write is dropped. |
 | `0xFFFF0000`–`0xFFFF7FFF` | The screen: 32768 words of memory of their own, the emulator's 80×32 screen and room for scrolling. The 2560 words from the display offset are shown on VGA and HDMI, or VGA only on the Nexys4DDR (see [The screen](#the-screen)), and the link reads them all. |
-| `0xFFFF8000`–`0xFFFFFEFF` | RAM: the top words of the RAM, as it repeats. The stacks and the monitor's variables are here (see [Stack, heap, and variables](#stack-heap-and-variables)). On the Nexys4DDR the screen ends at `0xFFFF1FFF`, and `0xFFFF2000`–`0xFFFF7FFF` are RAM too while the ROM is hidden; while it is shown, they are the ROM's words `0x2000`–`0x7FFF`, as the ROM repeats with the RAM. |
+| `0xFFFF8000`–`0xFFFFFEFF` | RAM: the top words of the RAM, as it repeats. The stacks and the monitor's variables are here (see [Stack, heap, and variables](#stack-heap-and-variables)). On the Nexys4DDR the screen ends at `0xFFFF1FFF`, and `0xFFFF2000`–`0xFFFF7FFF` are RAM too, the words `0x2000`–`0x7FFF`, which are under the ROM. |
 | `0xFFFFFF00`–`0xFFFFFFFF` | The I/O page: nice_cpu's devices, the board's registers, and the link's debug registers (see [I/O registers](#io-registers)). |
 
 ### The byte windows
@@ -101,13 +101,12 @@ On the board:
 - **The RAM repeats.** W reaches the first 64M words, `0x00000000`–
   `0x03FFFFFF`, and the RAM repeats through them as through the whole
   address space, so W reaches the word that its plain address does: RAM
-  word W mod 128K on the MEGA65, or W mod 64K on the Nexys4DDR, with
-  the ROM in front of the first `0x8000` words of each repeat while it
-  is shown. A window never reaches the screen, the font, or the I/O
+  word W mod 128K on the MEGA65, or W mod 64K on the Nexys4DDR. While
+  the ROM is shown, W from 0 to `0x7FFF` is the ROM's word. A window never reaches the screen, the font, or the I/O
   registers.
-- **No code.** An instruction fetch from a window reads the RAM or the
-  ROM that the address aliases, where the emulator reads 0, so no code
-  runs through a window.
+- **No code.** An instruction fetch from a window reads the RAM that
+  the address aliases, where the emulator reads 0, so no code runs
+  through a window.
 - **The link** reads and writes through the windows as the core does.
 
 A C or wasm program built with nicewasm's `--byte-windows`, or
@@ -168,14 +167,34 @@ below `0xFFFF8000` are the screen's, not the RAM's, so a stack from
 `0xFFFFFF00` has `0x7F00` words, nearly 32K, and one under the monitor,
 from `0xFFFFE000`, has 24K. A deeper stack writes into the screen's
 memory. On the Nexys4DDR the screen ends at `0xFFFF2000`, so a stack
-from `0xFFFFFF00` has `0xDF00` words, nearly 56K, while the ROM is
-hidden. While the ROM is shown, the words below `0xFFFF8000` are the
-ROM's there, which drops a write. Then a stack from `0xFFFFFF00` has
-`0x7F00` words, and one under the monitor, from `0xFFFFE000`, has the
-24K words that it shares with the program.
+from `0xFFFFFF00` has `0xDF00` words, nearly 56K, and one under the
+monitor, from `0xFFFFE000`, has `0xC000`, 48K, of which the upper 24K
+are those of a program at `0x8000`, and the lower 24K the RAM under the
+ROM.
 
 In the emulator the memory has 2^32 words and does not repeat, so the
 same addresses work there, but each is a word of its own.
+
+### The RAM under the ROM
+
+The ROM is at `0x00000000`–`0x00007FFF` alone, and does not repeat with
+the RAM. So the first 32K words of the RAM, which are under it, are at
+their other addresses while the ROM is shown:
+
+| Board | The RAM words `0x0000`–`0x7FFF` |
+|---|---|
+| MEGA65 | `0x00020000`–`0x00027FFF` |
+| Nexys4DDR | `0x00010000`–`0x00017FFF`, and all but the first 8K words at `0xFFFF2000`–`0xFFFF7FFF` |
+
+The core's data accesses, its fetches, the byte windows, and the link
+reach them there, as plain RAM: a write there never goes to the ROM, and
+does not lock it. A write to `0x0000`–`0x7FFF` while the ROM is shown
+still writes them too, so a stray write there changes the data that a
+program keeps in them.
+
+On a core before V3.4 the ROM repeated with the RAM, and these addresses
+read the ROM while it was shown
+([#210](https://github.com/MJoergen/NiceMonMEGA65/issues/210)).
 
 ### I/O registers
 
@@ -466,8 +485,8 @@ to it, so its text is in Spleen whatever the program did, and the
 program's font stays in the RAM. The font RAM is 0 at power-up and after
 a clear, and a start keeps it, as it keeps the screen. An instruction
 fetch in `0xFFFE0000`–`0xFFFE3FFF` reads the memory that these addresses
-alias, and not the fonts: the ROM's words `0x0000`–`0x3FFF` while the
-ROM is shown, and the RAM's while it is hidden. So a program does not
+alias, and not the fonts: on every board the RAM's words, and never
+the ROM's. So a program does not
 run from its font
 ([nice_cpu's DEVICES.md §8](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#8-systems-built-on-the-fpga-core), and [EMULATOR.md](EMULATOR.md)).
 

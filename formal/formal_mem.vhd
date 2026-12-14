@@ -11,7 +11,8 @@
 -- and the ROM, with the words of rom.bin. A read of a model's word returns
 -- the word last written there, or 0 after a clear, through port B and port
 -- A alike, also a write to the ROM's range while the ROM was shown, as it
--- writes the RAM under it; the link's rom_hidden_i and the core's
+-- writes the RAM under it, which a read at another address of the word
+-- returns while the ROM is shown (issue #210); the link's rom_hidden_i and the core's
 -- rom_hide_i, both free, hide the ROM, or BASIC's part of it, word 3
 -- (issue #177). A read of the ROM while it is shown returns the ROM's word, of
 -- rom.bin in the monitor's part, words 0 to 2, and in BASIC's part, word
@@ -219,7 +220,7 @@ begin
       begin
          if addr(31 downto 16) = X"FFFF" and addr(15 downto C_SCR_BITS) = 0 then
             return W_SCR;
-         elsif hidden = '0' and hide(1) = '0' and addr(C_RAM_BITS - 1 downto C_ROM_BITS) = 0 and
+         elsif hidden = '0' and hide(1) = '0' and addr(31 downto C_ROM_BITS) = 0 and
                not (hide(0) = '1' and to_integer(addr(C_ROM_BITS - 1 downto 0)) >= C_ROM_BASIC) then
             return W_ROM;
          end if;

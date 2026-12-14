@@ -534,7 +534,10 @@ BASIC's part again, which is dropped. The testbench checks both, that
 the link's writes still reach BASIC's part, also through a byte window,
 that the first word of BASIC's part takes the link's write and the
 last of the monitor's drops it,
-and that the lock holds through a start and a reset (#153). It checks its checksums against the examples of
+and that the lock holds through a start and a reset (#153). While the
+ROM is shown, the RAM under it is read and written at its other
+addresses, also through a byte window, and `sim/rom.nasm` runs a routine
+from there (#210). It checks its checksums against the examples of
 DEBUG.md, and the board's `b` notice. With the ROM hidden, it loads the
 "Hello" program over the link and runs it. It checks the halt notice, the
 halt reason, and the step count, which must equal niceemu's, and that the

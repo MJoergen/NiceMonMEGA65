@@ -344,32 +344,34 @@ These are the worst setup and hold slacks, in ns:
 
 | Build | Clock | Setup | Hold |
 |---|---|---|---|
-| R6, pipelined | 100 MHz | 0.086 | 0.036 |
+| R6, pipelined | 100 MHz | 0.170 | 0.036 |
 | R6, `NICE=multi` | 100 MHz | 0.187 | 0.075 |
-| R3, pipelined | 100 MHz | 0.063 | 0.020 |
-| Nexys4DDR, pipelined | 90 MHz | 0.084 | 0.033 |
+| R3, pipelined | 100 MHz | 0.195 | 0.036 |
+| Nexys4DDR, pipelined | 90 MHz | 0.136 | 0.026 |
 | Nexys4DDR, `NICE=multi` | 90 MHz | 0.186 | 0.019 |
 
-The pipelined builds are those of 2026-11-26, with nice_cpu V3.0 and
-`FLOW=timing`. The multi-cycle ones are older
+The pipelined builds are those of 2026-12-14, with nice_cpu V3.4,
+`FLOW=timing`, and the ROM at `0x0000`–`0x7FFF` alone, whose decode
+compares all the bits of the address above it (issue #210), and is in
+none of the worst paths. The multi-cycle ones are older
 and have no FPU. The pipelined core meets its clock on
-every board with `FLOW=timing` only, by less than a tenth of a
+every board with `FLOW=timing` only, by less than a fifth of a
 nanosecond. In the default flow, the R6 misses by about 0.15 ns
 inside the core, in the check of a store into fetched code (issue #107).
 
-The R6's worst path is out of the core, from FETCH's count of the
-fetches in flight to a write enable of the RAM, and its paths into the
-core have 0.211 ns, from the send buffer of the port for Ethernet
-frames into WRITE's register file. Before
+The R6's worst path is inside the core, from WRITE's register file to
+the clock enable of PREPARE's constants. Its paths out of the core have
+0.421 ns, from FETCH's count of the fetches in flight to a write enable
+of the RAM, and those into it 0.356 ns, from the RAM into WRITE's
+register file. Before
 issue #107, the RAM's cascaded block RAMs made the read data of the RAM into
-WRITE's register file the worst path of the R6. The R3's worst path is into
-the core, from the receive queue of the port for Ethernet frames into
-WRITE's register file, and its paths out of the core have 0.290 ns,
-from DBUS to a write enable of the screen. The Nexys4DDR's worst path
-is inside the core, within WRITE, from the register of its
-micro-operation to its register file. Its paths out of the core have
-0.221 ns, from DBUS to the clock of the time of day, and those into it
-0.273 ns, from the RAM. A write to BASIC's part of the ROM, which only the MEGA65
+WRITE's register file the worst path of the R6. The R3's worst path is out of
+the core, from FETCH's count of the fetches in flight to a write enable
+of the screen, and its paths into the core have 0.368 ns, from the RAM
+into WRITE's register file. The Nexys4DDR's worst path is out of the
+core too, from the same count to a write enable of the RAM, and its
+paths into the core have 0.220 ns, from the receive queue of the port
+for Ethernet frames into WRITE's register file. A write to BASIC's part of the ROM, which only the MEGA65
 has, is far from the limit: the paths to the ROM's write enables and
 to its lock have at least 2.098 ns on the R6 and 2.306 ns on the R3,
 with the part's start a comparison of the address with `G_ROM_BASIC`. With

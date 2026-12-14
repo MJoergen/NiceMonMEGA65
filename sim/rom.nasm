@@ -24,12 +24,17 @@
 ; back to RESULT+4, shows the monitor's part again, and reads the ROM's
 ; word 0x10 to RESULT+5. Back in the ROM, the program reads the RAM under
 ; 0x7FE to RESULT+2, where the write after the lock went, 0x5A5A0001 at
-; the first start, and halts with BASIC's part still hidden.
+; the first start. Then it clears RESULT+3, shows the whole ROM, and calls
+; the copy at the RAM's 4K words plus COPY, where the RAM under the ROM is
+; also while the ROM is shown (issue #210): the fetch reads the RAM there,
+; and the copy writes RESULT+3 to RESULT+5 again. It halts with BASIC's
+; part hidden, as the copy leaves it.
 SP              .EQU    R13
 CONSOLE         .EQU    0xFFFFFF00
 ROM_HIDE        .EQU    0xFFFFFF9D      ; bit 0 hides BASIC's part, bit 1 the whole ROM
 RESULT          .EQU    0x900           ; in the RAM above the ROM
 COPY            .EQU    0x780           ; UNDER's copy, in the RAM under BASIC's part
+RAM_WORDS       .EQU    0x1000          ; the RAM of the testbenches, which repeats
 
                 MOVE    SP, 0xFFFFFF00  ; the stack, at the top of the memory
                 MOVE    R1, TEXT        ; the argument: the string's address
@@ -53,6 +58,9 @@ COPY            .EQU    0x780           ; UNDER's copy, in the RAM under BASIC's
                 MOVE    @ROM_HIDE, 1    ; BASIC's part hidden, the RAM there
                 CALL    COPY            ; at once, as the core fetches again (#188)
                 MOVE    @RESULT+2, @0x7FE  ; the RAM under 0x7FE
+                MOVE    @RESULT+3, 0
+                MOVE    @ROM_HIDE, 0    ; the whole ROM shown, and the copy run
+                CALL    RAM_WORDS+COPY  ; from the RAM under it, at its repeat
                 HALT
 
 ; UNDER, which runs as its copy at COPY, from the RAM: it has no jump

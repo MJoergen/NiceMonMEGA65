@@ -1058,14 +1058,17 @@ def test_pause(link: Link, prog: str) -> None:
 ROM_HIDE = 0xFFFFFF9D
 
 
-def test_rom_hide(link: Link, prog: str) -> None:
+def test_rom_hide(link: Link, prog: str, board: str = "") -> None:
     """The core's hiding of the ROM at FFFFFF9D (issue #177), through the
     link while sim/pause.nasm is paused in the RAM, as the link sees what
     the core sees then: with the ROM shown, bit 0 puts the RAM at BASIC's
     part, 0x2800, also through byte window 1, and keeps the monitor's
     part, and bit 1 puts the RAM at 0, where the program is. A write to
     the shown ROM's monitor part writes the RAM under it, and the ROM
-    keeps its word. A hold clears the register, and drops a write to it.
+    keeps its word. While the ROM is shown, the RAM under it is at the
+    RAM's size plus its address, also through the byte windows, and in
+    the top of the address space on the Nexys4DDR, whose screen leaves
+    it there (issue #210). A hold clears the register, and drops a write to it.
     A bitstream without a ROM is not covered."""
     under, low = basic_rom.BASE, basic_rom.BASE - 1
     load(link, prog)
@@ -1098,7 +1101,21 @@ def test_rom_hide(link: Link, prog: str) -> None:
     check("hide: a write to the shown ROM writes the RAM under it",
           wr(link, low, 0x0BAD0BAD) and rd(link, low) == rom_low and
           wr(link, ROM_HIDE, 2) and rd(link, low) == 0x0BAD0BAD and
-          wr(link, low, keep))
+          wr(link, low, keep) and wr(link, ROM_HIDE, 0))
+    ram = rd(link, RAM_SIZE)
+    check(f"hide: the RAM under the shown ROM is at {ram:08X}",
+          rd(link, ram) == prog0 and rd(link, ram + low) == keep and
+          rd(link, ram + under) == 0x5AA51770 and
+          rd(link, 0x10000000 | (ram + under) << 2) == 0x5AA51770)
+    check("hide: a write there leaves the ROM",
+          wr(link, ram + under, 0x5AA51771) and
+          wr(link, 0x20000000 | (ram + under) << 2, 0x72) and
+          rd(link, ram + under) == 0x5AA51772 and
+          rd(link, under) == rom_basic)
+    if board == "nexys4ddr":           # whose screen ends at FFFF1FFF
+        check("hide: FFFF2800 is the RAM under the ROM",
+              rd(link, 0xFFFF0000 | under) == 0x5AA51772)
+    require("hide: the whole ROM hidden again", wr(link, ROM_HIDE, 2))
     link.control(HOLD | RAM)
     check("hide: a hold clears FFFFFF9D, and drops a write",
           rd(link, ROM_HIDE) == 0 and wr(link, ROM_HIDE, 3) and
@@ -4285,7 +4302,7 @@ def main() -> None:
                 test_echo(link, echo)
                 test_reset(link, echo)
                 test_pause(link, pause)
-                test_rom_hide(link, pause)
+                test_rom_hide(link, pause, board)
                 test_step(link, step)
                 test_break(link, brk, brk_at)
                 test_watch(link, brk, brk_at)

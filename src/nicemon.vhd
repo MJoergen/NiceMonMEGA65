@@ -55,9 +55,13 @@
 --   0x00000000-0x00007FFF  The ROM, 2^G_ROM_ADDR_BITS words from G_ROM_FILE
 --                          (src/rom.vhd), which the core boots from, as
 --                          QNICE-FPGA's monitor is at 0x0000-0x7FFF.
---                          It is in front of the RAM, and repeats with it. A
---                          write to it writes the RAM under it, which a
---                          read sees once the ROM is hidden (issue #177).
+--                          It is in front of the RAM here alone, and does
+--                          not repeat with it, so the RAM under it is at
+--                          0x00010000-17FFF with a RAM of 2^16 words, and
+--                          at 0x00020000-27FFF with one of 2^17 (issue
+--                          #210). A write to it writes the RAM under it,
+--                          which a read sees there, or here once the ROM
+--                          is hidden (issue #177).
 --                          A write to its lower part, the monitor's, below
 --                          G_ROM_BASIC, 0x2800, does not reach the ROM;
 --                          one by the core closes the lock of the upper
@@ -143,10 +147,9 @@
 --                          the MEGA65, the RAM words 0x18000-0x1FEFF. A
 --                          smaller screen leaves more of them: with 2^13
 --                          words and a RAM of 2^16, as on the Nexys4DDR,
---                          they start at 0xFFFF2000 while the ROM is
---                          hidden; while it is shown, the ROM, which
---                          repeats with the RAM, is at 0xFFFF2000-7FFF
---                          there. The runtime's stack
+--                          they start at 0xFFFF2000, and the first of
+--                          them, to 0xFFFF7FFF, are the RAM under the
+--                          ROM. The runtime's stack
 --                          starts at 0xFFFFFF00 and grows down into them,
 --                          and so does the stack of a program in the ROM.
 --   0xFFFFFF00             The console of DEVICES.md §1. A write sends bits
