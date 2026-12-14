@@ -555,6 +555,8 @@ function, as the call itself takes the same time as before: the loop of
 [mandelfn.bas](../examples_basic/README.md#the-mandelbrot-set-compiled)
 runs about 14 times as fast in `niceemu`, and a function on one line
 takes between a third and four fifths of its time.
+[The speed of compiled code](#the-speed-of-compiled-code), below, has
+the gain of each statement on the board, and the code itself.
 
 `COMPILE` takes a function with these statements:
 
@@ -633,6 +635,154 @@ and `FRE` shows what is left. `VARS` lists the compiled functions. `RUN`, `CLR`,
 code, so `COMPILE` goes at the program's start. A second `COMPILE` of
 the same function does nothing. `COMPILE` is a keyword, so no variable
 may be named `COMPILE`.
+
+### The speed of compiled code
+
+The gain of `COMPILE` depends on what the function does. On the MEGA65,
+a `GOTO` or an `IF` gains 10 times and more, sums and products
+6 to 10 times, the elements of arrays 3 to 4 times, and `SIN` less than
+2 times. The values never change. This section shows the code and where
+its time goes. You need none of it to use `COMPILE`.
+
+**What goes away.** Without `COMPILE`, BASIC reads a statement again
+each time it runs. It finds out what each word is, which operator comes
+first, and where the statement ends. `COMPILE` does that once, and
+leaves the instructions that do the work. These are all 11 for `K = K +
+P`, with `K` and `P` for the addresses of the two variables. The `FPU_`
+names are registers of the FPU, the floating-point unit, which computes
+with BASIC's numbers:
+
+```
+                MOVE    @V_CUR, 0x8067          ; the line, for an error
+                MOVE    @FPU_X_LO, @K           ; K to the FPU, two words
+                MOVE    @FPU_X_HI, @K+1
+                MOVE    @FPU_X_LO, @P           ; P to the FPU
+                MOVE    @FPU_X_HI, @P+1
+                MOVE    @FPU_CMD, ADD           ; add them
+                AND[M]  R0, @FPU_STATUS, 0xF00  ; an error, as Overflow?
+        ?!Z     MOVE    R15, check_flags        ; then report it
+                MOVE    @K, @FPU_X_LO           ; the sum to K
+                MOVE    @K+1, @FPU_X_HI
+                MOVE    @FPU_CMD, DROP          ; and off the FPU's stack
+```
+
+As a line of BASIC, such a statement takes about 150 instructions.
+
+**What stays.** Four things take the same time, or nearly so, in
+compiled code:
+
+- *The FPU.* Every number of BASIC is a double of 64 bits. The FPU adds
+  or multiplies two in about 15 cycles of the clock, and divides in
+  about 40, but a `SIN` or an `EXP` takes some hundreds. The code waits
+  for it as BASIC does.
+- *The checks.* The code finds the same errors, in the same line, as
+  the function's lines do, and no switch turns that off.
+- *The variables' places.* Each variable stays in memory, as the rest of
+  the program sees it. The code keeps none in a register, so it writes
+  `K` at the end of one statement and reads it again in the next.
+- *The call.* BASIC still runs the statement that calls the function,
+  and passes its parameters.
+
+**Why arrays gain less.** `F%(K) = 0` is 12 instructions of its own, and
+it calls two routines of the ROM, which run more than 30 more:
+
+```
+                MOVE    @FPU_X_LO, @K           ; the subscript to the FPU
+                MOVE    @FPU_X_HI, @K+1
+                MOVE    R2, F%                  ; the array
+                ADD     @--SP, 2, R15           ; call the routine that checks
+                MOVE    R15, ar_one             ; K, and finds the element
+                PUSH    R1                      ; keep its address
+                MOVE    @FPU_X_W, 0             ; the value to the FPU
+                AND[M]  R0, @FPU_STATUS, 0xF00  ; an error?
+        ?!Z     MOVE    R15, check_flags
+                POP     R1
+                ADD     @--SP, 2, R15           ; call the routine that checks
+                MOVE    R15, store_var          ; the value, and stores it
+```
+
+The subscript is a double, so the first routine turns it into a whole
+number. Then it looks up where the array is, whether it has one
+dimension, whether the subscript is in range, and whether an element is
+one word, as in `F%`, or two. A store in an array with `%` also checks
+that the value is a whole number that fits. A routine in assembly does
+the same with `CLR @R2`, one instruction, because its author knows all
+that.
+
+**The gain of each statement.** These are cycles of the clock on the
+MEGA65 R6, 100 for a microsecond, in a loop inside the function and
+less those of the empty loop. `I`, `J`, and `X` are variables, and the
+subscript `L` is one too:
+
+| Statement | As its line | Compiled | Gain |
+|---|---:|---:|---:|
+| `GOTO`, to the next line | 159 | 6 | 27 times |
+| `IF I < 0 THEN X = J`, not true | 517 | 39 | 13 times |
+| `IF I > 0 THEN X = J`, true | 627 | 60 | 10 times |
+| `X = J` | 298 | 31 | 10 times |
+| `X = I + J` | 412 | 54 | 8 times |
+| `X = I * J` | 413 | 55 | 8 times |
+| `X = I * J + J * J - I` | 775 | 120 | 6 times |
+| `K% = J` | 377 | 61 | 6 times |
+| `X = SQR(J)` | 429 | 68 | 6 times |
+| `X = PEEK(0x8000)` | 465 | 78 | 6 times |
+| `X = I / J` | 427 | 88 | 5 times |
+| `POKE 0x1F000, L` | 664 | 131 | 5 times |
+| `X = A(L)` | 520 | 128 | 4 times |
+| `X = A%(L)` | 525 | 131 | 4 times |
+| `A(L) = J` | 517 | 151 | 3 times |
+| `A%(L) = L` | 558 | 191 | 3 times |
+| `X = M(L, L)` | 698 | 234 | 3 times |
+| `FOR` and `NEXT`, a round of the empty loop | 340 | 101 | 3 times |
+| `X = EXP(J)` | 820 | 459 | 1.8 times |
+| `X = SIN(J)` | 857 | 497 | 1.7 times |
+
+A call from a line of BASIC, `Y = FNA(I)`, less `Y = I`, with a function
+on one line:
+
+| The function's value | As its line | Compiled | Gain |
+|---|---:|---:|---:|
+| `X` | 701 | 579 | 1.2 times |
+| `X * X + 1` | 915 | 625 | 1.5 times |
+| `((X + 1) * X - 3) * X + SQR(X * X + 4) / 2` | 1829 | 823 | 2.2 times |
+| `SIN(X)` | 1370 | 1159 | 1.2 times |
+
+**Two whole programs.** The sieve is
+[sieve.bas](../examples_basic/README.md#basic-with-machine-code), with
+its loops in a function, and the assembly is the routine that it loads.
+The picture is
+[mandelfn.bas](../examples_basic/README.md#the-mandelbrot-set-compiled):
+
+| On the MEGA65 R6 | As lines | Compiled | Machine code |
+|---|---:|---:|---:|
+| The sieve, 1899 primes | 392 ms | 91 ms | 4.0 ms, in assembly |
+| The Mandelbrot set | 8008 ms | 1620 ms | 1275 ms, from C |
+
+The sieve gains 4.3 times, as it is mostly what gains least: the stores
+in `F%` alone are about half of the compiled time, and `FOR` and `NEXT`
+about a fifth. Assembly is more than 20 times as fast again, as it counts in
+registers, with whole numbers, and checks nothing. The picture is
+mostly sums and products of doubles, which every version gives to the
+same FPU, so the C gains little more than `COMPILE`.
+
+**In `niceemu`** the gains look larger, 6 times for the sieve, when you
+count instructions or use `--step-time`. There an instruction is one
+step, whatever it does. On the board, BASIC's own instructions take 2.9
+cycles on average, and those of the compiled sieve 4.1, as more of them
+wait for the FPU.
+
+**To gain the most:**
+
+- Put the loop inside the function, not the call inside a loop. A short
+  function gains little, as the call is most of its time.
+- Take out of a loop what is the same in each round, above all `SIN`,
+  `EXP`, and a division.
+- Copy an element to a variable when you use it more than once: `E =
+  A(I)`, and then `E`.
+- Use `%` for an array to save memory, and not time.
+- When whole numbers and arrays are all that a loop does, and it must be
+  faster than this, write it as
+  [machine code](#machine-code-beside-a-program).
 
 ### Machine code beside a program
 

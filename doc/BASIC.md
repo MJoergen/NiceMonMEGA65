@@ -781,6 +781,31 @@ more than a variable, as each is a call that checks its subscript
 its lines, 4.3 times as long, as a step of the code takes more cycles
 there than one of the interpreter (measured 2026-12-14).
 
+The core's fetch statistics (nice_cpu's MICROARCH.md §8.1) say where the
+cycles of the two go, in millions (measured 2026-12-14 on the R6):
+
+| | As lines | Compiled |
+|---|---:|---:|
+| Instructions | 13.49 | 2.21 |
+| Cycles | 39.25 | 9.09 |
+| of them: work, RETIRE | 14.95 | 2.37 |
+| refills after a jump, REFILL and BUBBLE | 13.54 | 2.17 |
+| waits for data, as the FPU's result, STALL and READ | 6.20 | 2.95 |
+| the rest | 4.55 | 1.60 |
+
+So the work and the jumps fall 6 times, as the instructions do, but the
+waits only 2 times, and they grow from 16 to 32 percent of the time. The
+stores in `F%` are about half of the compiled time, at 191 cycles each,
+and the `FOR`s a fifth, at 101 cycles a round.
+[basic/README.md](../basic/README.md#the-speed-of-compiled-code) has the
+cycles of each statement. What could make the code faster, none of it
+decided: a subscript's check in the code and not in a routine, whole
+numbers in registers (point 5 of #219), and cheaper jumps. An `IF` now
+jumps over the jump to its `ELSE` when it is true, and a jump back of a
+`NEXT` or a `LOOP` is a `MOVE` to R15 with a condition, which the core
+does not predict, so each of the two costs 7 cycles, where a `JMPR` back
+costs none of them (MICROARCH.md §5.4).
+
 ### The machine
 
 Stage 10 (#121) is written, in `basic/basic_mach.nasm` (decided on
