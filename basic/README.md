@@ -1804,8 +1804,23 @@ in `HITS`, an element for each line number divided by 10:
 50 NEXT: ON FRAME OFF
 60 FOR I = 0 TO 99: IF HITS(I) THEN PRINT 10 * I, HITS(I)
 70 NEXT: END
-900 HITS(FRAMELINE DIV 10) += 1: RETURN
+900 HITS(FRAMELINE DIV 10) += 1: FOR J = 1 TO RND(1) * 8: NEXT: RETURN
 ```
+
+It prints counts such as these, for each line that got any:
+
+```
+30      49
+40      14
+50      14
+```
+
+Line 30 takes about two thirds of the time, and lines 40 and 50 a sixth
+each. The loop of `J` in the handler waits a random time. Without it, a
+loop whose every pass takes the same time can meet each frame at the
+same point, and nearly all the counts go to one line, which need not be
+the slow one. The wait uses up numbers of `RND`, so a program that needs
+the same numbers of `RND` in each run gets other ones.
 
 The counts are samples, so let the program run for some seconds, and do
 not trust small differences. The time of a function of `DEF FN` on one
