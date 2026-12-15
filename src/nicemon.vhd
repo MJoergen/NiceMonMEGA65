@@ -82,8 +82,8 @@
 --                          word, a byte, or a halfword of it, zero- or
 --                          sign-extended, by the top four bits, 1 to 5.
 --                          That word is in the RAM, or in the ROM while it
---                          is shown. A fetch there reads the RAM or the
---                          ROM that the address aliases. A read through
+--                          is shown. A fetch there reads the RAM that the
+--                          address aliases. A read through
 --                          windows 2 to 5 takes a cycle more than one of
 --                          the memory, as one of the fonts does.
 --   0xFFFB0000-0xFFFB00FF  The block for storage of DEVICES.md §5, with
@@ -132,9 +132,8 @@
 --                          A write to it is dropped. The font base, 86
 --                          below, selects the font that the display shows.
 --                          An instruction fetch in 0xFFFE0000-3FFF reads
---                          the memory that the address aliases, the ROM
---                          while it is shown and the RAM otherwise, not a
---                          font (DEVICES.md §8).
+--                          the RAM that the address aliases, not a font
+--                          (DEVICES.md §8).
 --   0xFFFF0000-0xFFFF7FFF  The screen: 2^G_SCR_ADDR_BITS words of memory of
 --                          their own, so that the emulator's 80x32 screen,
 --                          the first 2560, does not land on word 0. The rest
@@ -220,7 +219,7 @@
 --                          (nice_cpu/hdl/src/fetch_stats.vhd), part of the
 --                          performance counters of DEVICES.md §3. The
 --                          multi-cycle core reports no events to them, so
---                          only FS_CYCLES and FS_CAUSE + 14, OTHER, count.
+--                          only FS_CYCLES and FS_CAUSE + 13, OTHER, count.
 --   0xFFFFFF80-0xFFFFFF87  The screen's registers (src/scr_regs.vhd),
 --                          numbered as QNICE-FPGA's VGA registers at
 --                          0xFF30, for the display: 80 is the state, with

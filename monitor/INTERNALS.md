@@ -77,8 +77,9 @@ of [DEVICES.md §7](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.m
   own address itself.
 - **The poll** (issue #111), `net_step`, which `net_poll` is too, takes
   the frames that wait, up to `NET_TAKE`, 16, where they go, and releases
-  each. A poll that takes 16 ARP replies is about 1900 steps. It copies the first 16 words of a frame, its headers, to
-  `0xFFFFF390`, and decides from them. An ARP reply, to anyone, is
+  each. A poll that takes 16 ARP replies is about 1900 steps. It
+  copies the first 16 words of a frame, its headers, to `0xFFFFF390`,
+  and decides from them. An ARP reply, to anyone, is
   learned from there, in place, so ARP never touches the buffer of a
   frame received, `V_RXF` at `0xFFFFF180`. A datagram for the endpoint
   is copied to `V_RXF`, and held there for `udp_recv`, and the poll
@@ -512,8 +513,8 @@ assembled apart (#152): the monitor's from 0, and BASIC's from
 |---|---|---:|
 | The monitor | `0x0000`–`0x2114` | 8469 |
 | Free | `0x2115`–`0x27FF` | 1771 |
-| BASIC | `0x2800`–`0x7EEE` | 22255 |
-| Free | `0x7EEF`–`0x7FFF` | 273 |
+| BASIC | `0x2800`–`0x7EF1` | 22258 |
+| Free | `0x7EF2`–`0x7FFF` | 270 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order

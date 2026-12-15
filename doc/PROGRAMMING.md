@@ -392,8 +392,9 @@ not hide anything: the same words are also at the RAM's size plus the
 address, at `0x20000`–`0x27FFF` on the MEGA65 and `0x10000`–`0x17FFF` on
 the Nexys4DDR, while the ROM is shown
 ([SYSTEM.md](SYSTEM.md#the-ram-under-the-rom)). `LOAD` puts no word
-there on the MEGA65, so the program fills them itself. The word `0xFFFFFF9D` says what is hidden, and
-`mon.nasm` and `mon.h` name it `MON_ROM_HIDE`:
+there on the MEGA65, so the program fills them itself. The word
+`0xFFFFFF9D` says what is hidden, and `mon.nasm` and `mon.h` name it
+`MON_ROM_HIDE`:
 
 | Value | `0x0000`–`0x27FF` | `0x2800`–`0x7FFF` | RAM it adds |
 |---|---|---|---|

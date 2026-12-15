@@ -15,7 +15,9 @@ text display of its screen, with the UART's pins. [common/](common/) holds
 the rest that every board shares, as all have a 100 MHz clock and a 7-series
 FPGA: the clock and reset (`clk_rst.vhd`, an MMCM that makes the system
 clock and the 50 MHz clock of the Ethernet PHY), and the video clocks (`video_clk.vhd`, a second MMCM that makes the
-108 MHz pixel clock and the 540 MHz clock of the HDMI serializers).
+108 MHz pixel clock and the 540 MHz clock of the HDMI serializers), and
+the source of noise (`xadc_noise.vhd`, the XADC's readings of the
+FPGA's temperature, for the word of random numbers).
 [Makefile.inc](Makefile.inc) is the build; each board's `Makefile` gives it
 the part, the board's sources, and its constraints.
 
@@ -362,27 +364,27 @@ inside the core, in the check of a store into fetched code (issue #107).
 
 The R6's worst path is into the core, from the SD card's buffer into
 WRITE's register file. Its paths out of the core have 0.249 ns, from
-DBUS's store to the sample player's rate. Before
-issue #107, the RAM's cascaded block RAMs made the read data of the RAM into
-WRITE's register file the worst path of the R6. The R3's worst path is in
-`r3/max10.vhd`, from the MAX10's inputs to the reset button, and its
-paths into the core have 0.141 ns, from the RAM into WRITE's register
-file, and those out of it 0.266 ns. The Nexys4DDR's worst path is out
-of the core, from FETCH's count of the fetches in flight to a write
-enable of the RAM, and its paths into the core have 0.168 ns, from the
-SD card's buffer into WRITE's register file. A write to BASIC's part of the ROM, which only the MEGA65
-has, is far from the limit: the paths to the ROM's write enables and
-to its lock have at least 2.098 ns on the R6 and 2.306 ns on the R3,
-with the part's start a comparison of the address with `G_ROM_BASIC`. With
-the watchpoints and the clock, the R6 missed by 0.404 ns while
-`devices.vhd` picked its read data with a chain of multiplexers; it
-picks it with one AND-OR now, as `nicemon.vhd` does. The FPU's own
-paths, within it, into it, and out of it, keep at least 0.571 ns on the
-R3 and 0.608 ns on the R6. Before that,
-the R6 without the watchpoints missed by 0.112 ns, and without the
-clock met by 0.031 ns, so the clock's word in that chain cost more
-than the watchpoints. `verified.json` records
-the build of the latest release's bump, and the badge shows it.
+DBUS's store to the sample player's rate. Before issue #107, the RAM's
+cascaded block RAMs made the read data of the RAM into WRITE's register
+file the worst path of the R6. The R3's worst path is in `r3/max10.vhd`,
+from the MAX10's inputs to the reset button, and its paths into the core
+have 0.141 ns, from the RAM into WRITE's register file, and those out of
+it 0.266 ns. The Nexys4DDR's worst path is out of the core, from FETCH's
+count of the fetches in flight to a write enable of the RAM, and its
+paths into the core have 0.168 ns, from the SD card's buffer into
+WRITE's register file. A write to BASIC's part of the ROM, which only
+the MEGA65 has, is far from the limit: the paths to the ROM's write
+enables and to its lock have at least 2.098 ns on the R6 and 2.306 ns on
+the R3, with the part's start a comparison of the address with
+`G_ROM_BASIC`. With the watchpoints and the clock, the R6 missed by
+0.404 ns while `devices.vhd` picked its read data with a chain of
+multiplexers; it picks it with one AND-OR now, as `nicemon.vhd` does.
+The FPU's own paths, within it, into it, and out of it, keep at least
+0.571 ns on the R3 and 0.608 ns on the R6. Before that, the R6 without
+the watchpoints missed by 0.112 ns, and without the clock met by 0.031
+ns, so the clock's word in that chain cost more than the watchpoints.
+`verified.json` records the build of the latest release's bump, and the
+badge shows it.
 
 Every build writes the five worst paths into the TCP server, within it,
 and out of it to `build/tcp_paths.rpt`. Their worst slack is 1.408 ns on

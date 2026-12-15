@@ -143,7 +143,7 @@ The rules that every change follows are in [CLAUDE.md](CLAUDE.md), under
 | [nice_cpu/](https://github.com/MJoergen/nice_cpu) | The NICE CPU, its assembler, its emulator, and `nicewasm`, a [translator](https://github.com/MJoergen/nice_cpu/tree/main/translator) from WebAssembly to NICE assembly, as a git submodule. |
 | [src/](src/) | The synthesizable VHDL, shared by both boards (see [What is in src/](#what-is-in-src)). |
 | [src/core/](src/core/) | `nice_core_pipeline.vhd` and `nice_core_multi.vhd`, the two architectures of `nice_core`. `src/nice_core.vhd` is the entity that wraps whichever of nice_cpu's cores `core.mk` selects with `NICE=pipeline` (the default) or `NICE=multi`. |
-| [src/video/](src/video/) | The text display: `text.vhd` shows the screen at `0xFFFF0000` as 80×32 characters on a video output, with a cursor and a display offset for scrolling. `pix.vhd` and `video_pkg.vhd` are from [MandelbrotMEGA65](https://github.com/MJoergen/MandelbrotMEGA65). `scr_ram.vhd` is the screen's dual-clock memory. `font.vhd` holds the fonts at `0xFFFE0000`–`3FFF`, the font RAM (`font_ram.vhd`) and the character ROM (`font_rom.vhd`), each a memory of two clocks. `font_pkg.vhd` is the [Spleen](https://github.com/fcambus/spleen) 16×32 font of the ROM, with blocks and arrows at `0x80`–`0x99`, made by `font/gen_font_pkg.py` from niceemu's font, which `make -C sim check-font` checks. |
+| [src/video/](src/video/) | The text display: `text.vhd` shows the screen at `0xFFFF0000` as 80×32 characters on a video output, with a cursor and a display offset for scrolling. `pix.vhd` and `video_pkg.vhd` are from [MandelbrotMEGA65](https://github.com/MJoergen/MandelbrotMEGA65). `scr_ram.vhd` is the screen's dual-clock memory. `font.vhd` holds the fonts at `0xFFFE0000`–`3FFF`, the font RAM (`font_ram.vhd`) and the character ROM (`font_rom.vhd`), each a memory of two clocks. On the MEGA65, `vid_mem.vhd` is the block for video at `0xFFFD0000`–`7FFF`, the bitmap mode's palette and the sprites' memories, each a `vid_ram.vhd`, and `sprite.vhd` draws the sprites. `font_pkg.vhd` is the [Spleen](https://github.com/fcambus/spleen) 16×32 font of the ROM, with blocks and arrows at `0x80`–`0x99`, made by `font/gen_font_pkg.py` from niceemu's font, which `make -C sim check-font` checks. |
 | [font/](font/) | The script that makes `src/video/font_pkg.vhd` from niceemu's font, `nice_cpu/emulator/src/font.zig`, and Spleen's license (BSD 2-Clause). |
 | [sim/](sim/) | The GHDL testbenches. `text_synth.vhd` is the wrapper with which GHDL checks that the display synthesizes. |
 | [formal/](formal/) | The formal checks, for SymbiYosys. |
@@ -222,6 +222,8 @@ The rules that every change follows are in [CLAUDE.md](CLAUDE.md), under
   its keys into ASCII.
 - `kbd_ps2.vhd` receives the PS/2 keyboard of the Nexys4DDR, and
   `kbd_ps2_ascii.vhd` turns its scan codes into ASCII.
+- `kbd_m65_keys.vhd` and `kbd_ps2_keys.vhd` keep the keys held down,
+  a bit for each USB HID ID, which the system shows at `0xFFFC0000`.
 - `seg7.vhd` scans the Nexys4DDR's seven-segment display, and
   `rgb_pwm.vhd` dims its RGB LEDs.
 - `dbg/dbg.vhd` is the on-board debugger (doc/DEBUGGER.md), and
@@ -252,7 +254,7 @@ lint` needs vsg, 3.35.0 in CI, and `make typecheck` mypy.
 It prints a `PASS` line for each testbench, and a `FAIL` line with the log
 for one that fails. If one fails, run it alone with `make -C sim <name>`,
 such as `make -C sim tb_kbd`. `make -j test` runs all the testbenches
-side by side, in the time of `tb_basload`, the longest, and then runs
+side by side, in the time of `tb_text`, the longest, and then runs
 the demo under the monitor, the monitor, and BASIC in `niceemu`. BASIC's
 tests run side by side too, and `make -C basic test-NAME` runs one of
 them ([basic/README.md](basic/README.md#testing)). `make
@@ -509,7 +511,7 @@ The testbenches are these:
   again, which must find BASIC's part locked and load nothing. The card
   model keeps only the sectors that its file or a write fills, so a
   card of 65525 clusters fits. It takes about 13 ms of simulated time,
-  some 12 minutes, the longest of `make test`.
+  some 12 minutes.
 - `make -C sim check-steps`, part of `make test`, compares the step counts
   that `tb_nicemon` checks with those of niceemu. It is skipped when niceemu
   is not built.
@@ -1086,14 +1088,14 @@ bitstream has one. Then it hides the ROM and uses the link:
   `niceemu`'s.
 - It writes and reads the screen's registers, and checks the mode word
   at `0xFFFFFF87`, which keeps 1, 2, and `0x100` to `0x102` on the
-  MEGA65 and 0 on the Nexys4DDR, and bit 9 with each of them, and is 0 after a clear and for any
-  other mode. On the MEGA65 the palette at `0xFFFD2000` and the sprites'
-  words keep the bits of DEVICES.md, the reserved words of their block
-  read 0, and a clear makes the block 0. It checks the fonts: the
-  character ROM holds Spleen's `A`, has the blocks, as row 0 of `0x80`
-  reads `0xFFFF`, and drops a write, the font RAM keeps
-  bits 15..0 of a glyph's words, the font base is kept, and a clear
-  makes the font RAM and the base 0.
+  MEGA65 and 0 on the Nexys4DDR, and bit 9 with each of them, and is 0
+  after a clear and for any other mode. On the MEGA65 the palette at
+  `0xFFFD2000` and the sprites' words keep the bits of DEVICES.md, the
+  reserved words of their block read 0, and a clear makes the block 0.
+  It checks the fonts: the character ROM holds Spleen's `A`, has the
+  blocks, as row 0 of `0x80` reads `0xFFFF`, and drops a write, the font
+  RAM keeps bits 15..0 of a glyph's words, the font base is kept, and a
+  clear makes the font RAM and the base 0.
 - It writes and reads the board's registers:
   on the Nexys4DDR the LEDs, RGB LEDs, and display, and that the buttons
   and switches take no write, and on the MEGA65 that they read 0 and take
@@ -1399,17 +1401,18 @@ has no ROM. `nicemon.py run` must also refuse `-i`, the old name of
 `--input`, which V3.1 removed. CI runs it.
 
 `make screenshottest` runs `tools/screenshottest.py`, the test of
-`tools/screenshot.py` (issue #199). nice_cpu's
-`emulator/test/snap.nasm` leaves a screen that every mode can show,
-with sprites over it, some partly off an edge and some behind others,
-and three bytes of its console choose the mode, the sprites, the
-attributes of the text, and the cursor. For the text, the chunky mode, and the bitmap mode, each with
-and without the sprites, and for the text with its attributes, the picture of `screenshot.py` must be the
-frame of `niceemu --snap` in every pixel, and with `--debugger` above
-the strip's 4 rows. Then the program runs on `niceemu --link` with
-`nicemon.py run --tcp`, and `screenshot.py --tcp` must draw the same
-pictures from the words that the link reads, as on a board, with and
-without `--debugger`. It takes about three seconds, and CI runs it.
+`tools/screenshot.py` (issue #199). nice_cpu's `emulator/test/snap.nasm`
+leaves a screen that every mode can show, with sprites over it, some
+partly off an edge and some behind others, and three bytes of its
+console choose the mode, the sprites, the attributes of the text, and
+the cursor. For the text, the chunky mode, and the bitmap mode, each
+with and without the sprites, and for the text with its attributes, the
+picture of `screenshot.py` must be the frame of `niceemu --snap` in
+every pixel, and with `--debugger` above the strip's 4 rows. Then the
+program runs on `niceemu --link` with `nicemon.py run --tcp`, and
+`screenshot.py --tcp` must draw the same pictures from the words that
+the link reads, as on a board, with and without `--debugger`. It takes
+about three seconds, and CI runs it.
 
 `nicemon.py run` matches `niceemu` in the details too. It accepts
 `--no-cycle-counter` and ignores it, as the cycle counter always runs. A

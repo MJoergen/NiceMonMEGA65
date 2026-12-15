@@ -474,9 +474,10 @@ kind of the token tells what the name is: `K_VAR` for a number,
 
 A stored line makes an entry for each of its names, never assigned. A
 direct line makes one only by an assignment, `INPUT`, `GET`, `READ`,
-`RCURSOR`, or `DIM`, so that a typo does not write over a `.bin`
-program at `0x8000`, where BASIC's own starts on the MEGA65. Any other name with no entry is a `K_VAR` of `0xFFFFFF`,
-an `Undefined variable` when it runs.
+`RCURSOR`, or `DIM`, so that a typo does not write over a `.bin` program
+at `0x8000`, where BASIC's own starts on the MEGA65. Any other name with
+no entry is a `K_VAR` of `0xFFFFFF`, an `Undefined variable` when it
+runs.
 
 ## Variables
 

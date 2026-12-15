@@ -54,9 +54,9 @@ settle the three open questions of #54.
   assembly, #115, and every stage after it is written in assembly,
   as C would fill the ROM at stage 3
   ([The ROM's room](#the-roms-room)).
-- **Graphics and sprites** come much later, with hardware of their
-  own. They are not in this design. The sound came with its hardware
-  in V3.1, and has a section of its own ([Sound](#sound)).
+- **Graphics, sprites, and sound** came later, each with its
+  hardware, as part of stage 10 ([The machine](#the-machine)), and
+  the sound has a section of its own ([Sound](#sound)).
 - **The first stage** is only what keeps the board as usable as it is:
   `LOAD` and `SYS`, so that a program such as nice_chess still loads
   and runs, and the monitor's other commands under new names.
@@ -68,8 +68,8 @@ settle the three open questions of #54.
   of `LOAD`, `RUN`, `DIR`, `SAVE`, and `BSAVE`, with no `TFTP`. The top of BASIC's
   memory is `HIMEM`.
 - **Stage 2's numbers** are those of [Numbers](#numbers): `PRINT`
-  with the FPU's 15 digits, `DIV` and `MOD` on words, no `A%`, and
-  names of up to 16 characters, packed.
+  with the FPU's 15 digits, `DIV` and `MOD` on words, no `A%`
+  (which #161 added later), and names of up to 16 characters, packed.
 - **The stages 2 and 3 go to `V2.3.2`**, a release of BASIC alone.
   Stage 1 was in `V2.2.1`, and `V2.3.1` comes between, with BASIC's
   image on a card
@@ -775,7 +775,7 @@ lines, with their loops inside the code. 1000 rounds of the loop of
 many. The picture takes 38563 ms in `niceemu` with the loop compiled,
 `examples_basic/mandelfn.bas`, 298252 ms as `mandelbrot.bas`, and 35856
 ms with the loop in C, `mandelc.bas`. On the R6 it takes 1601 ms, where
-BASIC takes 8008 ms and the C 1274 ms. Code with no checks, written by
+BASIC takes 8008 ms and the C 1275 ms. Code with no checks, written by
 a script and called with `USR`, took 1543 ms (measured 2026-12-13).
 
 The sieve of `examples_basic/sieve.bas`, as a function with its size as
@@ -865,8 +865,9 @@ The third is **whole numbers as words** (decided on 2026-12-14, with the
 design in a comment of #223). A variable with `%` always holds a whole
 number that fits a word. So in a function with a loop the code keeps it
 as a word in a table after the code, and adds, compares, and takes
-subscripts with the processor. [basic/README.md](../basic/README.md#the-speed-of-compiled-code)
-has the forms that it takes.
+subscripts with the processor.
+[basic/README.md](../basic/README.md#the-speed-of-compiled-code) has the
+forms that it takes.
 
 - **The doubles are written back** when the function ends, and by `err`
   and the break key, as nothing else looks at a variable while the code
@@ -1921,10 +1922,10 @@ entries alone (#152). Its workspace is the program's RAM:
 | the top | The stack of the processor, of BASIC and of a routine that `SYS` calls, down from `0xFFFFE000` | Down |
 
 - The top is the size of the RAM, from `0xFFFFFF9E`, less the
-  variables and room for the stack: about 88K words on the
-  MEGA65 and 24K on the Nexys4DDR. Since #212, the program is from
-  `0x10000` on the Nexys4DDR, with the RAM under the ROM first, and it
-  has 56K words there. In `niceemu`, where the word reads
+  variables and room for the stack. The program is from `0x8000` on
+  the MEGA65, and from `0x10000` on the Nexys4DDR, with the RAM under
+  the ROM first (#212). To the default `HIMEM`, `0x1DC00`, that is 87K
+  words on the MEGA65 and 55K on the Nexys4DDR. In `niceemu`, where the word reads
   0, BASIC takes the MEGA65's size.
 - The variables are 8K words, `MON_VARS` and `BASIC_WORDS`: the
   monitor's 4K and BASIC's 4K. BASIC's were 2K, at
@@ -2615,7 +2616,11 @@ Each has an issue, under #54.
     [Data files](#data-files) has it; and the debugger, #200, whose
     four stages are written in V3.3, as [The debugger](#the-debugger)
     has it; and the compiler, #219 and #222, whose three stages are
-    written for V3.4, as [The compiler](#the-compiler) has it.
+    written for V3.4, with its faster code, #223, as
+    [The compiler](#the-compiler) has it; the sections of `LIST` and
+    `RENUMBER`, #221, as [Listings](#listings) has them; and `WADD`
+    and `ROR`, #224, `SCROLL` and `RINSTR`, #226, and `FRAMELINE`,
+    #228, in V3.4.
 
 ## What the stages need of the monitor
 
@@ -2890,6 +2895,13 @@ calls, is 472 words more, where 300 to 450 were guessed: 458 of
 `basic_comp.nasm`, 12 of the routines that `FOR` and the arrays now share
 with the code, and 2 that take a word off the FPU's stack. It leaves
 1330 free (measured 2026-12-13).
+The faster code of #223 leaves 657 free
+([The compiler](#the-compiler)), and `WADD`, `ROR`, `SCROLL`, and
+`RINSTR`, #224 and #226, take 260 words, and `FRAMELINE`, #228, 47.
+With the program at `0x10000` on 64K words, #212, and the linear
+`LOAD`, #234, BASIC's image is 22258 words, and leaves 270 free
+(measured 2026-12-15), as the table of
+[basic/README.md](../basic/README.md#its-words) has it.
 What is left to save is in the instruction set: three words of ten of
 BASIC's code are constant words, 4827, and a constant inside the
 instruction word, the idea of

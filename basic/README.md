@@ -309,9 +309,11 @@ exact.
   likely as the others. `RND` of a positive `X` gives the next number. A negative `X`
   starts the numbers again from `X`, so `RND(-1)` and the numbers after
   it are the same each time, and `RND(0)` starts them from the board's
-  [random numbers](../doc/SYSTEM.md#random-numbers), so they differ from run to run, and cannot be predicted from outside. For a secret, such as
-  a salt, read that word itself, `PEEK(0xFFFFFF52)`, each time: who sees
-  enough numbers of `RND` can compute the next. After a cold start they are
+  [random numbers](../doc/SYSTEM.md#random-numbers), so where they
+  start differs from run to run and cannot be predicted from outside.
+  For a secret, such as a salt, read that word itself,
+  `PEEK(0xFFFFFF52)`, each time: who sees enough numbers of `RND` can
+  compute the next. After a cold start they are
   the same each time.
 - **A variable** has a name of up to 16 letters and digits, the first
   a letter, every one significant, in either case, so `Total` and
@@ -382,7 +384,7 @@ program's text into BASIC and runs it, with no card
 | `LISTO N` | Sets how `LIST` shows the lines, `N` 0 to 7, the sum of 1, which indents them, 2, which colors them, and the output of `DIS`, `DUMP`, `DIR`, and `HELP`, and 4, which puts an empty line between the sections of the program (How listings look below). 3 is the default, and 0 shows them plain. Any other `N` is an `Illegal quantity`. |
 | `NEW` | Deletes the program and its variables and arrays. |
 | `DELETE N [- M]` | Deletes the lines from `N` to `M`, as `LIST` takes them: `DELETE 100`, `DELETE 100-200`, `DELETE -200`, and `DELETE 100-`. `DELETE` with a string deletes a file instead (The statements above). |
-| `RENUMBER [N] [, S]` | Numbers the lines from `N`, by `S`, 10 and 10 when not given, and changes the line numbers after `GOTO`, `GOSUB`, `RUN`, `THEN`, `ELSE`, `RESTORE`, `TRAP`, and `RESUME`, and those of `ON`'s lists, with them. A number of no line is kept. A line that starts with `REM ##` gets the next multiple of 100, so that the sections of a program keep round numbers (How listings look below). When a line would be past 65535, or `S` is 0, it is an `Illegal quantity`, and nothing changes. |
+| `RENUMBER [N] [, S]` | Numbers the lines from `N`, by `S`, 10 and 10 when not given, and changes the line numbers after `GOTO`, `GOSUB`, `RUN`, `THEN`, `ELSE`, `RESTORE`, `TRAP`, and `RESUME`, and those of `ON`'s lists, with them. A number of no line is kept. A marked line, `REM` and 1 to 4 hashtags, gets the next multiple of 10, 100, 1000, or 10000, so that the sections of a program keep round numbers (How listings look below). When a line would be past 65535, or `S` is 0, it is an `Illegal quantity`, and nothing changes. |
 | `AUTO [N] [, S]` | Types the number of each line before it: `N` first, then that of the line stored last plus `S`, 10 and 10 when not given. A line with nothing after its number ends `AUTO` and deletes no line, and so does CTRL-C, an empty line, a statement typed with no number, and an error. |
 | `FIND /T/ [, N - M]` | Lists the lines that hold the text `T`, with `T` reversed on the screen, from `N` to `M` as `LIST` takes them. `T` is looked for in each line as `LIST` shows it, with its blanks, so `FIND /A = 1/` finds `A=1` however it was typed, and `FIND /A=1/` finds nothing. The first character after `FIND` is the delimiter, which ends `T`, so `FIND !A / B!` finds `A / B`. A letter matches in either case, but in the text of a string, a `REM`, or a `DATA`, where it matches exactly. With the delimiter `"`, `T` matches only in that text: `FIND "Hello"` finds `PRINT "Hello"` but no variable `HELLO`. The line's number is no part of the text. CTRL-C stops it. |
 | `CHANGE /T/ TO /U/ [, N - M]` | Replaces `T` with `U` in the lines from `N` to `M`, `T` found as `FIND` finds it. It lists each line that holds `T`, with `T` reversed, and asks `Change (Y, N, *)?`: `Y` changes the line, `N` passes it, `*` changes it and the lines after it with no question, and any other key stops. Each `T` in the line changes, from the left. The changed line is entered as if it were typed, so `CHANGE /PRINT/ TO /?/` changes nothing that `LIST` shows, and a line that becomes empty is deleted. A change that cannot be entered, as one past 254 characters, `Line too long`, stops `CHANGE` with its error, and the lines before it stay changed. `CHANGE` ends at `READY.`, also in a program, and `CONT` cannot go on. |
@@ -433,9 +435,8 @@ frames' 512 words up to that default, 121856 (`0x1DC00`) on both
 boards. An `A` outside them, a negative one too, is `Out of memory`, and
 `HIMEM` stays. The arrays do not count, as its `CLR` frees them, so a
 `HIMEM` may go below them. A lower `HIMEM` may be raised again, but not
-above the default. An empty program writes
-no word at `0x8000`, so after `NEW` a `.bin` program there stays as it
-was.
+above the default. An empty program writes no word where the lines
+start, so after `NEW` a `.bin` program there stays as it was.
 
 So a program, its variables, and its arrays have 87K words on the
 MEGA65, and 55K on the Nexys4DDR, whose 64K words of RAM repeat:
@@ -493,12 +494,12 @@ runs whole within the statement that calls it, and `TRACE` shows none
 of its lines. The handler of `ON FRAME GOSUB` runs between two steps,
 unseen, and `TRACE` does not show its lines either.
 
-`VARS` shows the variables in the order in which the program, or a
-line typed, first named them. A string is in quotes, and one too long
-for its row is cut, with `...` before its closing quote. A name with
-no value yet, such as one after `CLR`, is left out, and so are the
-functions of `DEF FN` that are not compiled. With `LISTO`'s colors, the names, the numbers,
-and the strings have those of `LIST`:
+`VARS` shows the variables in the order in which the program, or a line
+typed, first named them. A string is in quotes, and one too long for its
+row is cut, with `...` before its closing quote. A name with no value
+yet, such as one after `CLR`, is left out, and so are the functions of
+`DEF FN` that are not compiled. With `LISTO`'s colors, the names, the
+numbers, and the strings have those of `LIST`:
 
     VARS
     A = 3.5
@@ -665,10 +666,11 @@ may be named `COMPILE`.
 ### The speed of compiled code
 
 The gain of `COMPILE` depends on what the function does. On the MEGA65,
-a `GOTO` or an `IF` gains 10 times and more, sums and products
-6 to 10 times, the elements of arrays 4 to 6 times, and `SIN` less than
-2 times. Sums and comparisons of variables with `%` gain about 30 times. The values never change. This section shows the code and where
-its time goes. You need none of it to use `COMPILE`.
+a `GOTO` or an `IF` gains 10 times and more, sums and products 6 to 10
+times, the elements of arrays 4 to 6 times, and `SIN` less than 2 times.
+Sums and comparisons of variables with `%` gain about 30 times. The
+values never change. This section shows the code and where its time
+goes. You need none of it to use `COMPILE`.
 
 **What goes away.** Without `COMPILE`, BASIC reads a statement again
 each time it runs. It finds out what each word is, which operator comes
@@ -880,8 +882,8 @@ routine lives above a lower `HIMEM`, where BASIC never writes:
 
 `HIMEM = 0x1C000` comes first, as it clears the variables. It leaves
 the 7K words from `0x1C000` up to `0x1DBFF` to the routine, on the
-MEGA65 and on the Nexys4DDR alike. The routine is assembled for its place, with `.ORG 0x1C000`,
-and not for `0x8000`, where BASIC's program is:
+MEGA65 and on the Nexys4DDR alike. The routine is assembled for its
+place, with `.ORG 0x1C000`, and not for the start of BASIC's program:
 
 ```
                 .ORG    0x1C000
@@ -2351,6 +2353,7 @@ make names the target that failed. These are the steps:
 | `compile` | The ROM, with `--step-time` and `test/compile.bas` typed | `COMPILE` (#219): each kind of number, operator, and function, with up to four parameters, before and after it; the code's words and its steps; each error both ways under a `TRAP`; what does not compile; its own errors; `VARS`, after a new variable, an edit, `RENUMBER`, `CLR`, `HIMEM`, `RUN`, and `NEW`; the words that an edit gives back; `Out of memory`; and a loop of strings whose sweeps leave the code in its place. |
 | `compile2` | The ROM, with `--step-time`, `--wav`, and `test/compile2.bas` typed | `COMPILE` of functions over lines: each statement, every form of `IF` and `DO`, as lines and compiled, with the variables that they set; each error in the middle of a function, with its line, the variables, and the parameter set back; `RESUME` and `RESUME NEXT`; what does not compile, with its line; calls from a function, a `FOR`, a `PROC`, an argument, and with 12 numbers pending; `COMPILE` in a `PROC` with a `LOCAL`; `ON FRAME`'s handler, which waits; a note that ends while the code runs; and CTRL-C in a loop without end. |
 | `compile3` | The ROM, with `--step-time` and `test/compile3.bas` typed | `COMPILE` of `FOR`, arrays, `GOTO`, `PEEK`, `POKE`, `TI`, `KEY`, and `RND`, as lines and compiled: each sign of the step, a fraction, a limit passed before the loop, nested loops, and the variable after the loop; elements of one and two dimensions, with and without `%`, also after a new variable moved them; a `GOTO` back, on, out of loops, and into an `IF`, and a variable that one passes over; each error, with its line; what does not compile, with its line; the sieve, in less than a third of the steps; no room for the code, and for the table of the lines; and CTRL-C in a loop without end. |
+| `compile4` | The ROM, with `--step-time` and `test/compile4.bas` typed | `COMPILE` of functions whose variables with `%` are words (#223): limits, steps, sums, and comparisons at the ends of a word, as lines and compiled; each error, trapped, with the variables that it leaves, and `RESUME`; a `LOCAL` around the call, `PEEK` and `POKE`, the sieve in fewer steps, and CTRL-C in a loop without end. |
 | `wadd` | The ROM, with `--step-time` and `test/wadd.bas` typed | `WADD` and `ROR` (#224): sums past a word, counts of 0, 32, 64, and below 0, rounding, their errors, and `LIST`; SHA-256 of `abc`, as lines and compiled, which must take less than a tenth of the steps; and expressions whose operands wait on the stack or go through the FPU, and errors, as lines and compiled. |
 | `arr` | The ROM alone, with `test/arr.bas` typed | `DIM`, the elements, their errors, `LET`, `INPUT`, and `GET` of an element, `INPUT` of an element outside, `CLR` and an edit with arrays, `HIMEM` read and set, too low and too high, and below the arrays, which its `CLR` frees, the layout of an array in memory, and `LOAD` below and above `HIMEM`, in a line and in a program. |
 | `load` | The ROM, with 128K words of RAM, as on the MEGA65 | `LOAD` with the monitor's `build/hello.bin` pasted: CR LF and LF line ends, tabs, blank lines, skipped lines, a line too long, blanks after a line's 76 characters, a DEL that takes back the key after them, an address given twice, and CTRL-C. Then `SYS 0x8000` runs it. |
@@ -2427,8 +2430,8 @@ table, and `make romsize` writes it again.
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 178 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 107 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
-| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1393 | 1393 |
+| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1396 | 1396 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 22255 | 2609 |
+| In all | | 22258 | 2612 |
 <!-- /romsize basic -->

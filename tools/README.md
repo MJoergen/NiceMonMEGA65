@@ -105,7 +105,7 @@ The subcommands look like one command:
   their own, "the link", with the same text in every subcommand.
 - `nicemon.py --version` prints the tags of this repository and of
   nice_cpu, from `git describe`, such as
-  `nicemon.py V3.3, nice_cpu V3.3`.
+  `nicemon.py V3.4, nice_cpu V3.4`.
 
 `tools/lib/cli.py` has the messages, the exit codes, and the `--listen`
 option that `nbd` and `tftpd` share.
@@ -1201,14 +1201,24 @@ and niceemu first, and runs it.
   display shows it into `-o`, `screen.png` by default, with the on-board
   debugger's strip over its last 4 rows with `--debugger`. It draws the
   text, the chunky mode, or the bitmap mode, as the mode word at
-  `0xFFFFFF87` chooses, the sprites over them when its bit 8 is set,
-  and the underline of the text when its bit 9 is set, as `niceemu --snap` does. It does not draw the display offset.
-  `tools/screenshot.py (link) [--debugger] [-o FILE]`, with `--eth`,
-  `--port`, `--tcp`, or `--cosim` and no program, draws a board's
-  screen instead: it pauses a running processor, reads the screen, the
-  cursor, and the fonts, the palette, or the sprites that the mode word
-  shows over the link, and lets it go on. With `--debugger` it draws
-  the strip from the registers that it reads at the pause, which a
-  processor held in reset does not have. A program, `-i`, or `-n` with
-  a link is an error. The pictures of `doc/images/` are drawn with it,
-  as its docstring says.
+  `0xFFFFFF87` chooses, the sprites over them when its bit 8 is set, and
+  the underline of the text when its bit 9 is set, as `niceemu --snap`
+  does. It does not draw the display offset. `tools/screenshot.py (link)
+  [--debugger] [-o FILE]`, with `--eth`, `--port`, `--tcp`, or `--cosim`
+  and no program, draws a board's screen instead: it pauses a running
+  processor, reads the screen, the cursor, and the fonts, the palette,
+  or the sprites that the mode word shows over the link, and lets it go
+  on. With `--debugger` it draws the strip from the registers that it
+  reads at the pause, which a processor held in reset does not have. A
+  program, `-i`, or `-n` with a link is an error. The pictures of
+  `doc/images/` are drawn with it, as its docstring says.
+- `tools/noise.py (--eth HOST | --port DEVICE) [--runs N] [--bits K]
+  [--out FILE] [--nist FILE]` records the raw samples of the board's
+  source of noise, the XADC's readings at `0xFFFFFF53`. It loads
+  `tools/noise.nasm` at 0, with the ROM hidden, and runs it N times,
+  each a run of 65536 samples. It prints how the bits are spread and
+  two estimates of their min-entropy, from NIST SP 800-90B. `--out`
+  writes the samples, two bytes each, `--read FILE` reads such a file
+  instead of a board, and `--nist FILE` writes a byte a sample for
+  NIST's own tool, `ea_non_iid -v FILE 7`
+  ([doc/SYSTEM.md](../doc/SYSTEM.md#random-numbers)).

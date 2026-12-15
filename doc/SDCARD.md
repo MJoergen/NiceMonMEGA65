@@ -168,7 +168,7 @@ and a write does only what the table says, so the debug link and the on-board
 debugger read and write them as the core does, with no rule of their own
 ([DEBUG.md §3](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEBUG.md#3-requests-and-answers)). A host reads a sector's buffer with one `R`
 request of 128 words at the block, and writes one likewise. Where
-`SD_BUFFER` reads 0, as on a board with a bitstream before `V3.4`, it takes
+`SD_BUFFER` reads 0, on a controller without the block, it takes
 16 writes of `SD_CHUNK` and 16 requests of 8 words at `SD_BUF0`. The step undo of
 [DEBUG.md §7.2](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEBUG.md#72-the-emulator) needs nothing from the controller, as no read moves anything.
 

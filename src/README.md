@@ -24,8 +24,12 @@ header of `nicemon.vhd` is the address map, and
   boots from, and the screen. It has two ports: one for the instruction
   bus and one for the data bus, which has the byte windows of [nice_cpu's
   DEVICES.md §9](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#9-byte-windows), with byte enables on the RAM.
+  `nicemon` itself answers two blocks beside it: the SD card's buffer
+  at `0xFFFB0000`, and the keys held down at `0xFFFC0000`, those of the
+  keyboard ORed with those that the link holds.
 - **DEVICES** ([devices.vhd](devices.vhd)) are nice_cpu's: the math unit, the performance counters, the clock of the time of
-  day, the fetch statistics, the floating-point unit (FPU), the sound,
+  day, the fetch statistics, the floating-point unit (FPU), the word of
+  random numbers, fed by the board's source of noise, the sound,
   an FM synthesizer and a sample player, whose sum
   ([snd/snd_mix.vhd](snd/snd_mix.vhd)) goes to the board's audio
   outputs, the SD card
@@ -38,7 +42,8 @@ header of `nicemon.vhd` is the address map, and
   display offset, the font base, and the mode word.
 - **BOARD REGS** ([board_io.vhd](board_io.vhd)) are the Nexys4DDR's
   LEDs, display, buttons, and switches, and, on every board, the size of
-  the RAM, the UART's baud rate, and the I2C master ([i2c.vhd](i2c.vhd)),
+  the RAM, the UART's baud rate, the hiding of the ROM, and the I2C
+  master ([i2c.vhd](i2c.vhd)),
   which reaches the MEGA65's real-time clock or the Nexys4DDR's
   temperature sensor.
 - **INPUT FIFO** ([rx_fifo.vhd](rx_fifo.vhd)) holds the console bytes

@@ -30,6 +30,11 @@ before each, and `RENUMBER` keeps their round numbers
 versions take the marks as remarks. The files have the empty lines too,
 which `LOAD` passes over.
 
+`sieve.bas`, `chess.bas`, `connect4.bas`, `gomoku.bas`, and
+`mandelfn.bas` use `COMPILE`, so they need V3.4 or later, and on an
+older version they stop with a `Syntax error`. `weather.bas` and
+`tennis.bas` need V3.3.1 or later.
+
 ## The tools
 
 A program needs nothing but a board with the core, as BASIC is in the
@@ -183,13 +188,13 @@ run both faster, the MEGA65 at 100 MHz and the Nexys4DDR at 90 MHz:
 
 | | BASIC | Machine code | Machine code is |
 |---|---:|---:|---:|
-| MEGA65 R6, V3.3 | 387 ms | 4 ms | 96 times as fast |
-| Nexys4DDR, V3.3 | 431 ms | 4 ms | 96 times as fast |
+| MEGA65 R6 | 387 ms | 4 ms | 96 times as fast |
+| Nexys4DDR | 431 ms | 4 ms | 96 times as fast |
 | `niceemu`, a microsecond an instruction | 13213 ms | 154 ms | 85 times as fast |
 
 The routine's time is whole milliseconds, so its ratio on a board is
-rough. The boards' times are those of V3.3, before the compiled sieve
-and `+=`, which makes the sieve in BASIC a little faster.
+rough. The times in BASIC on the boards are a little high, as they
+were taken with `C = C + 1` where the program has `C += 1`.
 
 ### Running it
 
@@ -234,9 +239,9 @@ the routine is a C function, `int sieve(int size)`
 The routine keeps its flags, a word each, from `0x1B100` up to
 `0x1DBFF`, below the stack's room, which are free on both the MEGA65 and
 the Nexys4DDR, whose 64K words of RAM BASIC uses from `0x10000` to
-`0x1DBFF`. So the same file runs on both, from V3.4 on. It returns with `RET`, and keeps the
-registers R7 to R13, which BASIC uses. `USR` prints nothing, so the
-program's output is its own.
+`0x1DBFF`. So the same file runs on both, from V3.4 on. It returns with
+`RET`, and keeps the registers R7 to R13, which BASIC uses. `USR` prints
+nothing, so the program's output is its own.
 
 `make -C examples_basic test` runs the program in `niceemu` with a card
 that holds both files, and compares what it prints with
@@ -370,14 +375,14 @@ clears the screen. The picture is the screen after three moves of
 each side, in `niceemu`.
 
 A square is 4 by 2 characters, 64 by 64 pixels, and its piece 8
-characters of a font of the program's own, drawn from the chess
-symbols of the font DejaVu Sans. At its start, the program copies the
-character ROM to the font RAM ([SYSTEM.md](../doc/SYSTEM.md#the-font))
-with `FNCOPY`, which `COMPILE` turns into machine code, 8 times as fast
-as the loop in BASIC, draws the pieces there over the codes `0xC0` to `0xEF`, the letters `À`
-to `ï`, and shows the font RAM. So while it runs, those letters show
-as pieces. The end of a game shows the character ROM again; after
-CTRL-C, `POKE 0xFFFFFF86, 0` does.
+characters of a font of the program's own, drawn from the chess symbols
+of the font DejaVu Sans. At its start, the program copies the character
+ROM to the font RAM ([SYSTEM.md](../doc/SYSTEM.md#the-font)) with
+`FNCOPY`, which `COMPILE` turns into machine code, 8 times as fast as
+the loop in BASIC, draws the pieces there over the codes `0xC0` to
+`0xEF`, the letters `À` to `ï`, and shows the font RAM. So while it
+runs, those letters show as pieces. The end of a game shows the
+character ROM again; after CTRL-C, `POKE 0xFFFFFF86, 0` does.
 
 `chess_pieces.py` draws the pieces from the font and writes them as the
 `DATA` lines at the end of `chess.bas`: `python3 chess_pieces.py
@@ -477,19 +482,20 @@ MEGA65, and 2 or 3 moves deep in its 10 seconds. It plays a legal game,
 but a weak one, and it may not find the mate in a won end game before
 the fifty-move rule.
 
-`make -C examples_basic test` types the program into BASIC in `niceemu`, sets
-its time to 2 seconds with line 30, which `--step-time` makes 2
+`make -C examples_basic test` types the program into BASIC in `niceemu`,
+sets its time to 2 seconds with line 30, which `--step-time` makes 2
 million steps, the board to text with line 50, and the book's choices
 with line 6230, `SEED = RND(-5)`, as `RND(0)` would start them from the
-steps that the typing took. It plays three moves of white against it, one of them typed wrong first, and compares what
-it prints with `test/chess.expected`. Then it plays the same moves with
-the board drawn, and compares the board's words of the screen, the
-pieces in the font RAM, and the screen with
-`test/chess_board.expected`. That run has the Nexys4DDR's 64K words of
-RAM, `0x10000` at `0xFFFFFF9E`, where the program fits with some 39000
-words to spare, so the test fails when it grows past them. The
-book's choices in the tests come from the cycle counter, which is the
-same in each run of `niceemu`, but changes with the program.
+steps that the typing took. It plays three moves of white against it,
+one of them typed wrong first, and compares what it prints with
+`test/chess.expected`. Then it plays the same moves with the board
+drawn, and compares the board's words of the screen, the pieces in the
+font RAM, and the screen with `test/chess_board.expected`. That run has
+the Nexys4DDR's 64K words of RAM, `0x10000` at `0xFFFFFF9E`, where the
+program fits with some 39000 words to spare, so the test fails when it
+grows past them. The book's choices in the tests come from the cycle
+counter, which is the same in each run of `niceemu`, but changes with
+the program.
 
 ## Connect Four in BASIC
 
@@ -525,16 +531,16 @@ and the computer's search are listed to the right of the board, and
 the question of the next move is below it. The picture is the screen
 at the end of a game in `niceemu`, whose seconds are the PC's.
 
-A cell is 6 by 3 characters, 96 by 96 pixels, and its disc 18
-characters of a font of the program's own. At its start, the program
-copies the character ROM to the font RAM
-([SYSTEM.md](../doc/SYSTEM.md#the-font)) with `FNCOPY`, which `COMPILE`
-turns into machine code, 8 times as fast as the loop in BASIC, draws a
-disc there over the codes `0xC0` to `0xD1`, the letters `À` to `Ñ`, and shows the font RAM.
-The disc is a circle, which the program computes a row at a time with
-`SQR`. The color of a character makes it red, yellow, or a black hole
-in the blue board. The end of the program shows the character ROM
-again; after CTRL-C, `POKE 0xFFFFFF86, 0` does.
+A cell is 6 by 3 characters, 96 by 96 pixels, and its disc 18 characters
+of a font of the program's own. At its start, the program copies the
+character ROM to the font RAM ([SYSTEM.md](../doc/SYSTEM.md#the-font))
+with `FNCOPY`, which `COMPILE` turns into machine code, 8 times as fast
+as the loop in BASIC, draws a disc there over the codes `0xC0` to
+`0xD1`, the letters `À` to `Ñ`, and shows the font RAM. The disc is a
+circle, which the program computes a row at a time with `SQR`. The color
+of a character makes it red, yellow, or a black hole in the blue board.
+The end of the program shows the character ROM again; after CTRL-C,
+`POKE 0xFFFFFF86, 0` does.
 
 Line 40 chooses the board, as in `chess.bas`:
 
@@ -868,7 +874,7 @@ The picture takes 8.0 seconds on the MEGA65 R6, and 295 seconds in
 
 | | Time |
 |---|---:|
-| MEGA65 R6, V3.3.1 | 8027 ms |
+| MEGA65 R6 | 8027 ms |
 | `niceemu`, a microsecond an instruction | 294936 ms |
 
 Nearly all of it is the inner loop, lines 290 to 330, which
@@ -909,15 +915,15 @@ built from `mandelc.c`. The rest is BASIC as before: the colors, the
 loops over the pixels, and the `DOT` of each. It takes 1.3 seconds
 on the MEGA65 R6, 6 times as fast as `mandelbrot.bas`. The last row is
 a routine for the same loop written by hand in NICE assembly, which is
-no example here, for comparison. It was timed in V3.3, when the program
-set each pixel with `POKE`, which took 1.4 seconds more in `niceemu`
-and 30 to 40 ms more on the board than `DOT`:
+no example here, for comparison. It was timed with a program that set
+each pixel with `POKE`, which takes 1.4 seconds more in `niceemu` and
+30 to 40 ms more on the board than `DOT`:
 
-| Inner loop | MEGA65 R6, V3.3.1 | `niceemu`, a microsecond an instruction |
+| Inner loop | MEGA65 R6 | `niceemu`, a microsecond an instruction |
 |---|---:|---:|
 | BASIC, `mandelbrot.bas` | 8027 ms | 298396 ms |
 | C, `mandelc.bas` | 1275 ms | 35924 ms |
-| NICE assembly by hand, V3.3 | 999 ms | 28267 ms |
+| NICE assembly by hand | 999 ms | 28267 ms |
 
 In `niceemu`, the iterations of all the pixels take about 280 seconds
 in BASIC and about 18 in C, so the C runs the loop about 15 times as
@@ -1025,7 +1031,7 @@ The picture is the screen in the middle of a rally, in `niceemu`. The
 two semicircles and the ball are sprites, and everything else is text.
 
 The game needs the sprites of the MEGA65. The Nexys4DDR has none, and
-there the game prints `THIS NEEDS NICEMONMEGA65 V3.2 WITH SPRITES.`
+there the game prints `THIS NEEDS NICEMONMEGA65 V3.3.1 WITH SPRITES.`
 and ends.
 
 ### Running it

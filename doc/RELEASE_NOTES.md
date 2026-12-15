@@ -39,8 +39,8 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - `FRAMELINE` is a new keyword of BASIC too
   ([#228](https://github.com/MJoergen/NiceMonMEGA65/issues/228)).
 - On the Nexys4DDR, BASIC's program starts at `0x10000`, where it
-  started at `0x8000`, and the default `HIMEM` is 121856 (`0x1DC00`), as
-  on the MEGA65, where it was 56320 (`0xDC00`)
+  started at `0x8000`, and its default `HIMEM` is 121856 (`0x1DC00`),
+  where it was 56320 (`0xDC00`), as it already was on the MEGA65
   ([#212](https://github.com/MJoergen/NiceMonMEGA65/issues/212)). A
   program that sets a `HIMEM` below `0x10000` for that board, such as
   `HIMEM = 0xC000`, stops with `Out of memory`: move its machine code to
@@ -181,7 +181,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   that compute with numbers alone. `sieve.bas` counts the primes a third
   time, with its lines in BASIC as a compiled function, 6 times as fast
   as BASIC. `weather.bas` writes its texts with `CHAR`, and needs V3.3.1
-  or later, and `tennis.bas` names V3.3.1, which it needed already
+  or later, and `tennis.bas` names V3.3.1, which it needed already.
+  `sieve.bas`, `chess.bas`, `connect4.bas`, `gomoku.bas`, and
+  `mandelfn.bas` use `COMPILE`, so they need V3.4
   ([examples_basic/README.md](../examples_basic/README.md)).
 
 **Fixed.**

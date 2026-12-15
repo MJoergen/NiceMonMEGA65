@@ -102,8 +102,8 @@ On the board:
   `0x03FFFFFF`, and the RAM repeats through them as through the whole
   address space, so W reaches the word that its plain address does: RAM
   word W mod 128K on the MEGA65, or W mod 64K on the Nexys4DDR. While
-  the ROM is shown, W from 0 to `0x7FFF` is the ROM's word. A window never reaches the screen, the font, or the I/O
-  registers.
+  the ROM is shown, W from 0 to `0x7FFF` is the ROM's word. A window
+  never reaches the screen, the font, or the I/O registers.
 - **No code.** An instruction fetch from a window reads the RAM that
   the address aliases, where the emulator reads 0, so no code runs
   through a window.
@@ -133,7 +133,7 @@ and its data from 0 up, and the runtime's start-up code sets SP to
 |---|---|---|
 | `0x00000` and up | `0x0000` and up | The program: its code, its static data, and, for C, its wasm linear memory. |
 | below `0x1FF00` | below `0xFF00` | The stack, from SP = `0xFFFFFF00` down. |
-| `0x1FF00`–`0x1FFFF` | `0xFF00`–`0xFFFF` | The words behind the I/O page. A program reaches those at `0xFFFFFF02`–`07`, `10`–`1F`, and `D0`–`FF`, where it has no registers. |
+| `0x1FF00`–`0x1FFFF` | `0xFF00`–`0xFFFF` | The words behind the I/O page. A program reaches those at `0xFFFFFF02`–`07`, `11`–`1F`, and `D0`–`FF`, where it has no registers. |
 
 A program under the monitor starts at `0x8000`, as the ROM is at
 `0x0000`–`0x7FFF`, with the monitor's image at `0x0000` and BASIC's at
@@ -194,10 +194,6 @@ still writes them too, so a stray write there changes the data that a
 program keeps in them. On the Nexys4DDR, BASIC keeps its program in them
 ([#212](https://github.com/MJoergen/NiceMonMEGA65/issues/212)), so
 `POKE 0x100, 1` there changes the program.
-
-On a core before V3.4 the ROM repeated with the RAM, and these addresses
-read the ROM while it was shown
-([#210](https://github.com/MJoergen/NiceMonMEGA65/issues/210)).
 
 ### I/O registers
 
@@ -418,11 +414,11 @@ bits 15..0 and y in bits 31..16, both signed, and its control word at
 | 6..0 | The number of its bitmap. |
 
 The control word keeps only these bits. The position is the top left
-corner of the sprite, also when it is magnified or mirrored.
-The foreground is the pixels of a character that are set in its glyph
-and its underline, while it is not blinked off, the pixels of the chunky mode whose color is not 0, and those of the
-bitmap mode whose color number is not 0. A sprite behind it shows only
-on the other pixels.
+corner of the sprite, also when it is magnified or mirrored. The
+foreground is the pixels of a character that are set in its glyph and
+its underline, while it is not blinked off, the pixels of the chunky
+mode whose color is not 0, and those of the bitmap mode whose color
+number is not 0. A sprite behind it shows only on the other pixels.
 
 Each sprite has its own palette of 16 colors at `0xFFFD1000 + 16n`,
 `0x00RRGGBB` as in the bitmap mode, where color 0 is transparent. The
@@ -433,18 +429,20 @@ one store.
 
 A pixel of a sprite is 2×2 pixels of the display, so the positions are
 on a grid of 640×512, and a sprite covers 64×64 pixels of the display,
-4×2 characters, and twice as many each way when it is magnified. The display offset does not move the sprites. A sprite
-partly off the grid shows the part on it. A sprite with a lower number
-is in front of one with a higher number, and where the two overlap only
-the one in front counts: if it is behind the foreground, the foreground
-hides both. The debugger's strip and page are in front of the sprites.
-All 128 may share the same rows, also when they are magnified. The display reads the sprites' words
-for a row of the grid just before it shows the row, and for the first
-row at the end of the vertical blank, some 0.6 ms after the frame
-counter counts. So a program that changes its sprites right after the
-frame counter changes, within that time, has the display show no frame
-half changed. BASIC's `SPRITE`, `MOVSPR`, `SPRCOLOR`, and `SPRDEF` write
-these words ([basic/README.md](../basic/README.md#sprites)).
+4×2 characters, and twice as many each way when it is magnified. The
+display offset does not move the sprites. A sprite partly off the grid
+shows the part on it. A sprite with a lower number is in front of one
+with a higher number, and where the two overlap only the one in front
+counts: if it is behind the foreground, the foreground hides both. The
+debugger's strip and page are in front of the sprites. All 128 may share
+the same rows, also when they are magnified. The display reads the
+sprites' words for a row of the grid just before it shows the row, and
+for the first row at the end of the vertical blank, some 0.6 ms after
+the frame counter counts. So a program that changes its sprites right
+after the frame counter changes, within that time, has the display show
+no frame half changed. BASIC's `SPRITE`, `MOVSPR`, `SPRCOLOR`, and
+`SPRDEF` write these words
+([basic/README.md](../basic/README.md#sprites)).
 
 ### The font
 
@@ -1032,7 +1030,7 @@ user or a program:
 | BASIC's part of the ROM | Takes writes, so a card's `BASIC*.ROM` ([BASIC_ROM.md](BASIC_ROM.md)) or the host can replace it | Takes no writes, so it is always the bitstream's |
 | Video output | VGA and HDMI | VGA, with 4 bits per color |
 | [The screen's memory](#the-screen) | 32K words | 8K words |
-| The history of the rows that left the screen | 377 rows | 70 rows |
+| The history of the rows that left the screen | 153 rows | 70 rows |
 | [The chunky mode](#the-chunky-mode), and [the bitmap mode](#the-bitmap-mode) with its palette | Yes | No: `GRAPHIC 1`, `GRAPHIC 2`, and `PALETTE` are BASIC's error 120, `No graphics` |
 | [The sprites](#the-sprites) | 128 | None: their statements are BASIC's error 119, `No sprites` |
 | [The sound](#the-sound)'s sources | The synthesizer and the sample player | The synthesizer alone: `SAMPLE` is BASIC's error 116, `No sample player` |

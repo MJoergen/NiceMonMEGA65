@@ -70,8 +70,8 @@
 -- read's word. rdata_win_o is a LUT level or two later than rdata_o, too
 -- late for the core's path from the RAM at 100 MHz, so nicemon registers
 -- it and acknowledges a read through windows 2 to 5 a cycle later. Port A does
--- not decode the windows: a fetch there reads the RAM or the ROM that the
--- address aliases, which DEVICES.md §9 allows. Every write to the
+-- not decode the windows: a fetch there reads the RAM that the address
+-- aliases, as the ROM is at 0 alone, which DEVICES.md §9 allows. Every write to the
 -- screen is also given out on scr_*_o, a cycle late, for a display that
 -- keeps a copy (src/video/text.vhd). The register keeps the core's store
 -- paths short, for the display lies far from the core on the FPGA.
