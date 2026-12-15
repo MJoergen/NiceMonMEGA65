@@ -3,13 +3,13 @@
 
     tennis.py ROM_TEST
 
-It runs "niceemu --link 0 --step-time --input FILE ROM_TEST", where FILE
+It runs "niceemu --link 0 --step-rate 8000000 --input FILE ROM_TEST", where FILE
 types examples_basic/tennis.bas into BASIC and runs it. A write watchpoint
 on the position of sprite 2, which the game's handler writes last in each
 frame, stops the game once a frame. At each stop the bot here reads the
 sprites, holds Left or Right with a write to the keys held down
 (nice_cpu's DEVICES.md section 14, and issue #216), and goes on. It acts
-only at the stops, so with --step-time each run is the same.
+only at the stops, so with --step-rate each run is the same.
 
 The bot computes where the ball comes down on its half, with the game's
 physics, and then which point of its semicircle to hit it with, so that

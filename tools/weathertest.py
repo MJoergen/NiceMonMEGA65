@@ -57,9 +57,11 @@ FONT_BASE = 0xFFFFFF86  # 0 shows the character ROM
 # of the ROM runs with --step-time instead, where both clocks are the steps.
 STEPS = 100_000_000
 # The steps of the case without a DHCP server, with --step-time: its error
-# is there after about 30 million, 8 million of them DHCP's timeout, and the
-# fetch again, 60 million later, clears it
-DHCP_STEPS = 50_000_000
+# is there after about 20 million, 8 million of them DHCP's timeout, and the
+# fetch again, 60 million later, clears it. The countdown redraws the row
+# once a second, a million steps, so the limit is half of one away from the
+# redraws, or the dump may catch the row half drawn
+DHCP_STEPS = 40_500_000
 # The codes of weather_parse.h's glyphs, those of the character ROM, are
 # the low byte of their code points, U+2580 to U+258F and U+2190 to U+2199
 

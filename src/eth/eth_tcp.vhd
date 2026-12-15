@@ -129,7 +129,10 @@
 -- c) random_i is a word in every cycle that a peer cannot predict: a
 --    connection's initial sequence number is the word of the cycle that
 --    accepts its SYN, so that a peer that does not see the segments cannot
---    forge one.
+--    forge one. It is random, not RFC 6528's clock and offset, so a new
+--    connection is not sure to start past an old one's numbers; a quick
+--    reconnect from the same port overlaps the old window with a chance of
+--    about the window over 2^32, which is accepted.
 --
 -- With G_FORMAL, it states the properties that formal/eth_tcp.sby proves
 -- for the connection, with a free parser and chooser: the pointers of the

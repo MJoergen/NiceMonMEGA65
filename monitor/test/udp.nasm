@@ -21,7 +21,7 @@
 ;  8  udp_send of hi to 255.255.255.255 port 9, 0, with no ARP: frame 3
 ;  9  udp_recv of up to 100 bytes, 6, world! from 10.0.0.2 port 7 at
 ;     UDT_BUF and UDT_SRC, after the frames that are no datagram for it:
-;     the queue's 4 frames, which the poll of udp_recv releases
+;     the frames before it, which the poll of udp_recv releases
 ; 10  udp_send of hi to 255.255.255.255 port 9 again, 0: frame 4
 ; 11  udp_recv of up to 0 bytes, 0, which copies nothing and leaves the
 ;     datagram held, so that the next call gets it

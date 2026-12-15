@@ -285,7 +285,9 @@ tcp_init
 ; tcp_isn: the connection R7 set up to start: the timeout TCP_RTO0, the
 ; peer's MSS TCP_MSS0, and the initial sequence number a word of
 ; net_random, so that a peer that does not see the segments cannot forge
-; one. Uses R1-R4.
+; one. It is random, not RFC 6528's clock and offset, so a quick reconnect
+; from the same port overlaps the old window with a chance of about the
+; window over 2^32, which is accepted. Uses R1-R4.
 tcp_isn
                 MOVE    @CB_RTO[R7], TCP_RTO0
                 CLR     @CB_SRTT[R7]

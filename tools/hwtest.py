@@ -1853,11 +1853,13 @@ def test_random(link: Link) -> None:
     # The raw samples of the XADC, the source of noise (issue #230): a
     # count of its conversions in bits 31..16, and the conversion in bits
     # 15..0, whose top 12 bits are the ADC's. A read over the link takes
-    # far longer than a conversion, so each read finds a new one.
+    # far longer than a conversion, so each read finds a new one. The
+    # count wraps several times in 64 reads over the UART, so two reads
+    # apart may find the same count: only the reads side by side differ.
     samples = [rd(link, NOISE) for _ in range(64)]
-    counts = {w >> 16 for w in samples}
+    same = sum(a >> 16 == b >> 16 for a, b in zip(samples, samples[1:]))
     check("NOISE: the XADC converts, a new count at each read",
-          len(counts) == len(samples), f"{len(counts)} counts in {len(samples)} reads")
+          same == 0, f"{same} of {len(samples) - 1} reads found the last count")
     low = {w >> 4 & 0xF for w in samples}
     temp = (samples[-1] >> 4 & 0xFFF) * 503.975 / 4096 - 273.15
     check("NOISE: the low 4 bits of the ADC's conversions change",

@@ -174,6 +174,12 @@ bas_warm
 ; and DIS at 0x8000, and then the main loop
 bas_start
                 CLR     @V_HIMEM        ; the RAM's top
+                MOVE    R2, V_LSTATS    ; the 7 counts of bin_line cleared,
+                MOVE    R3, 7           ; as its contract asks,
+:
+                CLR     @R2++
+                DEC[M]  R3, R3
+        ?!Z     JMP     :-
                 MOVE    R1, ZERO        ; where the program starts: at 0x8000,
                 MOVE    R2, V_LSTATS
                 CALL    BIN_LINE        ; an empty line, for the end of a load's RAM,
