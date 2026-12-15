@@ -22,6 +22,7 @@ alone in [examples_nasm/](../examples_nasm/README.md).
 | `mandelfn.bas` | The same picture, with its inner loop a function that `COMPILE` turns into machine code ([The Mandelbrot set, compiled](#the-mandelbrot-set-compiled), below). |
 | `mandelc.bas`, `mandelc.c` | The same picture, with its inner loop in C, a routine, `mandelc.bin`, built from `mandelc.c` through WebAssembly, that the program loads beside it and calls with `USR` ([BASIC with C](#basic-with-c), below). |
 | `tennis.bas` | A tennis game against the computer, with sprites, the keys held down, and sound ([Tennis in BASIC](#tennis-in-basic), below). |
+| `maze.bas` | A game in a maze, against the clock, in three levels, with a sprite for the player and bricks of its own font ([A maze in BASIC](#a-maze-in-basic), below). |
 
 Each section of a program starts with a line marked `REM ##`. On a
 board with V3.4 or later, `LISTO 7` before `LIST` shows an empty line
@@ -30,9 +31,9 @@ before each, and `RENUMBER` keeps their round numbers
 versions take the marks as remarks. The files have the empty lines too,
 which `LOAD` passes over.
 
-`sieve.bas`, `chess.bas`, `connect4.bas`, `gomoku.bas`, and
-`mandelfn.bas` use `COMPILE`, so they need V3.4 or later, and on an
-older version they stop with a `Syntax error`. `weather.bas` and
+`sieve.bas`, `chess.bas`, `connect4.bas`, `gomoku.bas`,
+`mandelfn.bas`, and `maze.bas` use `COMPILE`, so they need V3.4 or
+later, and on an older version they stop with a `Syntax error`. `weather.bas` and
 `tennis.bas` need V3.3.1 or later.
 
 ## The tools
@@ -133,8 +134,8 @@ ends with `HALT`, which stops the emulator when the program ends, and
 runs `sieve.bas`, with `sieve.bin` on a card, `chess.bas`,
 `connect4.bas`, `gomoku.bas`, `twinkle.bas`, `tunes.bas`,
 `mandelbrot.bas`, `mandelfn.bas`, `mandelc.bas`, with `mandelc.bin` on
-a card, and `tennis.bas` in `niceemu`, and compares what each prints
-with its file in `test/`. A script plays `tennis.bas`, and must win. It
+a card, `tennis.bas`, and `maze.bas` in `niceemu`, and compares what
+each prints, or for `maze.bas` its screen, with its file in `test/`. A script plays `tennis.bas`, and must win. It
 needs mtools and `mkfs.fat` for the card. `make weathertest` at the top
 runs it, and `weather.bas` against a server of the test
 ([CONTRIBUTING.md](../CONTRIBUTING.md#the-examples)).
@@ -1103,3 +1104,85 @@ stops the game once a frame over the debug link, reads where the sprites
 are, and holds the keys down with a write to `0xFFFC0002`. It computes
 where the ball comes down with the game's own physics, and hits it to
 where the computer's player cannot be in time.
+
+## A maze in BASIC
+
+`maze.bas` is a game in a maze. You are trapped in a maze of 39 by 14
+squares, and find your way to the `*` to escape, against the clock. It
+follows
+[`maze2d.c`](https://github.com/sy2002/QNICE-FPGA/blob/develop/c/test_programs/maze2d.c)
+of QNICE-FPGA, with its three levels:
+
+- In level 1, you see the whole maze.
+- In level 2, you see the squares that you walked.
+- In level 3, a torch lights only the square that you are in.
+
+![The screen of maze.bas in level 1, at the start of a maze](images/maze.png)
+
+The picture is the screen in level 1 at the start, in `niceemu`. The
+walls are bricks of the program's own font, the player with the torch
+is a sprite, and the rest is text.
+
+On the Nexys4DDR, which has no sprites, the player is an `@`.
+
+### Running it
+
+Copy it to the card and type `RUN "MAZE"`, or load it from the PC, as
+`twinkle.bas` above. The keys:
+
+| Key | What it does |
+|---|---|
+| G | Generate a new maze, in the menu or after an escape |
+| 1, 2, 3 | Choose the level, in the menu |
+| W, A, S, D, or H, J, K, L, or the cursor keys | Move |
+| X | Show the exit until the next key, in levels 2 and 3, for 10 seconds more on the clock |
+| R | Start the maze again, with the clock from 0 |
+| M | Go back to the menu |
+| Q | Quit |
+
+### How it works
+
+**The maze** has 39 columns and 14 rows of squares, which fill the
+screen's 80 by 32 characters with a row above for the title and two
+below. Each square is 3 by 3 characters, and two neighbors share the
+wall between them, so the maze is 79 by 29 characters. `GRID%()`
+keeps a word for each square: a bit for each of the four ways out
+that is open, and bit 7 once you were there.
+
+**The carving** starts with walls everywhere. It is a random walk, as
+in `maze2d.c`: it opens the wall to each neighbor that it finds new,
+and when it comes to a square that is already in the maze, it now and
+then jumps to another square of the maze so far. The walk is a
+function that `COMPILE` turns into machine code, `FNMAKE`. It `POKE`s
+the squares that it opens into the screen, and waits 2 ms after each, so
+the carving takes about a second on the board, and can be seen.
+
+**The drawing** is another compiled function, `FNDRAW`. It draws the
+squares that the level shows, with a `POKE` for each character. A word
+of the screen holds the character and its colors, so one `POKE` does
+both. The squares that you walked have a gray dot.
+
+**The player** is sprite 0, whose bitmap is 8 by 16 pixels of a
+sprite, one character. The handler of `ON FRAME GOSUB`, line 9000,
+moves it from square to square in two frames. It also makes the
+torch's flame flicker with `SPRCOLOR`, and shows the clock, which counts
+from `TI`. The handler runs while `GETKEY` waits for a key, so the
+clock and the flame go on between moves.
+
+**The walls** are glyph `0xC0` of the font RAM, a pattern of bricks,
+which the program writes after it copies the character ROM there with
+a compiled `FNCOPY`. Each level has the color of `maze2d.c`'s:
+light green, yellow, and orange.
+
+**The sound** is `SOUND` with the ROM's effects: a blip for a step, a
+click for a wall, a laser for a hint, and a tune with `PLAY` at the
+escape.
+
+Unlike `maze2d.c`, `R` sets the clock to 0 and puts you back at the
+start, and the end shows the whole maze with the path that you walked.
+It keeps no records of the best times yet.
+
+`make -C examples_basic test` types the program into BASIC in
+`niceemu`, with the exit put next to the start. It plays level 2 with
+a hint until it escapes, and compares the screen, the bricks in the
+font RAM, and the sprite with `test/maze.expected`.

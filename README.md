@@ -142,6 +142,7 @@ are in [examples_basic/](examples_basic/README.md):
 | `mandelfn.bas` | The same picture, 5 times as fast, with its inner loop a function that `COMPILE` turns into machine code |
 | `mandelc.bas` | The same picture, 6 times as fast, with its inner loop in C, `mandelc.bin`, that it calls with `USR` |
 | `tennis.bas` | A tennis game against the computer, with sprites, on the MEGA65 |
+| `maze.bas` | A game in a maze, against the clock, in three levels, after QNICE-FPGA's `maze2d.c` |
 | `weather.bas` | A weather display, which fetches the weather of a place from the Internet with `HTTP$` |
 | `sieve.bas` | Counts primes in BASIC, then again as a function that `COMPILE` turns into machine code, and with a routine of machine code that it calls with `USR`, and compares the times |
 

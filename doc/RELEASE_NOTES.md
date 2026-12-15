@@ -21,6 +21,16 @@ The release candidates pinned these:
 
 nice_cpu's `RC01` and `RC03` have no tag here.
 
+## V3.5 (unreleased)
+
+**New.**
+
+- `examples_basic/maze.bas` is a game in a maze, after `maze2d.c` of
+  QNICE-FPGA, in three levels, against the clock. Compiled functions
+  carve the maze and draw it, the player is a sprite that `ON FRAME
+  GOSUB` moves, and the walls are bricks of the font RAM
+  ([examples_basic/README.md](../examples_basic/README.md#a-maze-in-basic)).
+
 ## V3.4 (2026-12-15)
 
 **Upgrade notes.**

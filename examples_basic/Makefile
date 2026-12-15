@@ -87,11 +87,20 @@
 # frame, and plays it, with the keys held down over the link. It must win
 # the game.
 #
+# maze.bas is a game in a maze, after maze2d.c of QNICE-FPGA. The test
+# types it into BASIC in niceemu, with the Nexys4DDR's 64K words of RAM,
+# starts RND from -1, and puts the exit next to the start (MAZE_EXIT).
+# It plays level 2: G carves a maze, X shows the exit for 10 seconds
+# more, and W, D, A, and S step into the walls around the start until
+# the first way open, which escapes. It compares the screen's words, the
+# glyph of the bricks in the font RAM, and the player's sprite with
+# test/maze.expected.
+#
 # make          builds build/sieve.bin and build/mandelc.bin
 # make test     runs sieve.bas, chess.bas twice, connect4.bas twice,
 #               gomoku.bas twice,
 #               twinkle.bas, tunes.bas, mandelbrot.bas, mandelfn.bas,
-#               mandelc.bas, and tennis.bas in niceemu
+#               mandelc.bas, tennis.bas, and maze.bas in niceemu
 # make clean    removes build/ and test/build/
 #
 # Needs Python 3, and for mandelc.bin clang with the wasm32 target and
@@ -111,6 +120,9 @@ MANDELC  = $(BUILD)/mandelc.bin
 RAM_64K  = test/build/rom_64k.bin
 # The statements that sum the pixels of the chunky mode's picture in S
 PICTURE  = S = 0: FOR Y = 0 TO 127: FOR X = 0 TO 159: S = (S * 31 + RDOT(X, Y)) MOD 65521: NEXT: NEXT
+# The line of maze.bas that puts the exit next to the start, in its first
+# way open of north, east, west, and south, the order of the keys WDAS
+MAZE_EXIT = 1480 WAY = 0: DO WHILE (GRID%%(START) AND BIT%%(WAY)) = 0: WAY += 1: LOOP: ENDSQ = START + OFFSET%%(WAY)
 # The tools are prerequisites, so a bump of the submodule rebuilds the files.
 NICEASM  = $(wildcard $(NICE_CPU)/assembler/*.py)
 NICEWASM = $(wildcard $(NICE_CPU)/translator/*.py)
@@ -206,6 +218,12 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST) $(RAM_64K)
 	@if cmp -s test/mandelc.expected test/build/mandelc.out; then echo "PASS mandelc"; \
 	else echo "FAIL mandelc"; diff test/mandelc.expected test/build/mandelc.out; exit 1; fi
 	$(PYTHON) test/tennis.py $(ROM_TEST)
+	{ cat maze.bas; printf '30 SEED = RND(-1)\n$(MAZE_EXIT)\nRUN\n2GXWDAS'; } \
+	  | tr '\n' '\r' > test/build/maze.in
+	$(EMU) --step-time -s -n 60000000 -d 0xFFFF0000:2560 -d 0xFFFE1800:32 -d 0xFFFD0000:2 \
+	  -i test/build/maze.in $(RAM_64K) | sed -n -e '/^ffff0000:/,$$p' > test/build/maze.out
+	@if cmp -s test/maze.expected test/build/maze.out; then echo "PASS maze"; \
+	else echo "FAIL maze"; diff test/maze.expected test/build/maze.out; exit 1; fi
 
 # The card of the test: FAT32 on the whole card, with both in the
 # folder EXAMPLES of NICE
