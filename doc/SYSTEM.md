@@ -218,6 +218,7 @@ words `0xFFFFFF02`–`07` and `11`–`1F` are RAM, and so are
 | `0xFFFFFF40`–`0xFFFFFF5F` | The performance counters of [nice_cpu's DEVICES.md §3](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#3-performance-counters). The cycles are those of the board's clock, at 100 MHz on the MEGA65 and 90 MHz on the Nexys4DDR, and the microseconds come from it, so they are real time. The instructions and the event counters count as the emulator's do. A read of a low word by the link takes the snapshot, as the core's does, where `niceemu --link` takes none. |
 | `0xFFFFFF46`–`0xFFFFFF49` | The clock of the time of day of [nice_cpu's DEVICES.md §10](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#10-clock), within the performance counters, counted from the board's clock. After a reset it is not set, until the ROM's monitor sets it from the MEGA65's real-time clock at its start (see [The I2C bus](#the-i2c-bus)), or a program sets it. It keeps local time, as the real-time clock does. Only a reset of the system resets it: a start keeps the time, and it runs while the core is held, paused, or halted. A read of `0xFFFFFF46` by the link takes the snapshot too. |
 | `0xFFFFFF52` | The word of random numbers of [nice_cpu's DEVICES.md §15](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#15-random-numbers), within the performance counters: each read gives another 32 bits, never 0 (see [Random numbers](#random-numbers)). A write is ignored, and no reset restarts it. |
+| `0xFFFFFF53` | The raw sample of the board's source of noise, which the word of random numbers mixes in: a count of the samples in bits 31..16, and the last sample in bits 15..0 (see [Random numbers](#random-numbers)). A write is ignored. The emulator reads 0 there, as a system with no source does. |
 | `0xFFFFFF60`–`0xFFFFFF7F` | The fetch statistics of [MICROARCH.md §8.1](https://github.com/MJoergen/nice_cpu/blob/main/doc/MICROARCH.md#81-fetch-statistics), which the emulator does not have. With the multi-cycle core (`NICE=multi`), only two of them count. |
 | `0xFFFFFF80`–`0xFFFFFF87` | The screen's registers: the cursor, the display offset, the font base, and the mode word (see [The screen](#the-screen)). |
 | `0xFFFFFF88`–`0xFFFFFF8F` | The floating-point unit of [nice_cpu's DEVICES.md §11](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#11-floating-point-unit), as in the emulator: a stack of up to 16 binary64 values, on every board. A command takes cycles, and a request that comes while one runs stalls until it ends. A start of the core resets it. |
@@ -971,7 +972,11 @@ reads give two different words, and a read waits for nothing.
 The words come from a generator, the cipher Trivium, that steps in every
 clock cycle. It starts the same at each load of the bitstream, so what
 makes a word hard to guess is what the board has mixed into it since
-then: events whose exact cycle nobody knows. They are:
+then. Its source of noise is the FPGA's own temperature sensor, which
+the FPGA's analog-to-digital converter, the XADC, reads about a million
+times a second. The low bits of each reading are noise, and the
+generator takes its low 8 bits. It also takes events whose exact cycle
+nobody knows:
 
 - each edge of the UART's input,
 - each key of the keyboard,
@@ -980,11 +985,32 @@ then: events whose exact cycle nobody knows. They are:
 - on the MEGA65, each bit that the real-time clock answers,
 - on the Nexys4DDR, its buttons and switches.
 
-**The first words are the weakest.** Soon after power-on the board has
-heard little. With nothing connected, a word depends on the SD card, the
-real-time clock, and the length of the start alone. A program that needs
-a secret takes it after a key or a few frames, not at its first
-instruction. There is no source of noise of the board's own.
+**The first words.** The XADC starts when the FPGA does, and reads the
+sensor about 10,000 times in the 10 ms that the board holds its reset,
+before the first instruction. Each reading adds more than 3 bits of
+noise (below), so even the first word is mixed from far more noise
+than the generator's 288 bits of state can hold. That is an estimate
+from a measurement, not a proof: it does not promise the quality that
+the key of a cipher needs.
+
+**The raw samples.** `0xFFFFFF53` reads the source itself: a count of
+the readings in bits 31..16, and the last reading in bits 15..0, whose
+top 12 bits are the XADC's. The words at `0xFFFFFF52` look random
+whatever the source does, so only this word shows that it works. `make
+hwtest` checks that the count moves and the low bits change, and
+`tools/noise.py` records 65536 readings in a row, and writes them for
+NIST's tool of SP 800-90B, `ea_non_iid`, which estimates their
+min-entropy.
+
+| Board | Readings | Spread of 12 bits | Bits 7..1 | Bits 7..4 | Load to load |
+|---|---|---|---|---|---|
+| MEGA65 R6 | 1048576 | 49 values | 5.13 bits | 3.14 bits | 4 loads, all different |
+| Nexys4DDR | 1048576 | 25 values | 3.70 bits | 1.55 bits | 4 loads, all different |
+
+Bits 7..1 are those that the generator takes, but bit 0, which is
+always 0. Bits 7..4 are the low 4 of the XADC's 12, and bits 3..1 lie
+below them. Each estimate is `ea_non_iid`'s, in bits a reading: the
+smallest of its estimates, of the readings and of their bits.
 
 The ROM takes its network's numbers from this word, and so does the
 station that serves the debug link over TCP. `RND(0)` of BASIC starts

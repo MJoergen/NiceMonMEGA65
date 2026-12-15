@@ -42,6 +42,10 @@
 -- I2C master of system.vhd (src/i2c.vhd), open drain: a pin is low while
 -- the master's output is 0, and released while it is 1 (#105).
 --
+-- The FPGA's XADC converts its temperature without end, and its samples
+-- are the source of noise of the generator of random numbers
+-- (synth/common/xadc_noise.vhd, issue #230), as on the MEGA65.
+--
 -- The sound is the synthesizer alone, as the sample player's 4 block RAMs
 -- do not fit (G_SOUND = 1, #176). Its left and right channels are summed
 -- to mono, halved, and played on AUD_PWM, the input of the board's
@@ -200,6 +204,9 @@ architecture synthesis of top is
    signal snd_mono  : std_logic_vector(15 downto 0) := (others => '0');
    signal snd_bit   : std_logic;
 
+   -- The XADC's samples, the source of noise (xadc_noise.vhd)
+   signal noise : std_logic_vector(31 downto 0);
+
 begin
 
    i_clk_rst : entity work.clk_rst
@@ -323,6 +330,12 @@ begin
       ); -- i_kbd_ps2_keys
 
 
+   i_xadc_noise : entity work.xadc_noise
+      port map (
+         clk_i    => clk,
+         sample_o => noise
+      ); -- i_xadc_noise
+
    i_system : entity work.system
       generic map (
          G_CLOCK_HZ      => C_CLOCK_HZ,
@@ -375,6 +388,7 @@ begin
          i2c_sda_i    => i2c_sda_in,
          snd_left_o   => snd_left,
          snd_right_o  => snd_right,
+         noise_i      => noise,
          vga_clk_i    => vga_clk,
          vga_hs_o     => vga_hs,
          vga_vs_o     => vga_vs,

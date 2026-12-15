@@ -4,8 +4,9 @@
 -- G_SOUND = 2 the sample player (nice_cpu/hdl/src/pcm.vhd) at 0A-0C and
 -- the reserved words at 0D-0F, which it answers with 0, the
 -- math unit (MPU) of DEVICES.md §2 at 20-3F, the performance counters of §3 at 40-5F, but for
--- the clock of the time of day of §10 at 46-49 and the word of random
--- numbers of §15 at 52, the fetch statistics at
+-- the clock of the time of day of §10 at 46-49, the word of random
+-- numbers of §15 at 52, and the raw sample of its source of noise at 53,
+-- the fetch statistics at
 -- 60-7F, the floating-point unit (FPU) of §11 at 88-8F
 -- (nice_cpu/hdl/src/fpu.vhd), with G_SD_SLOTS > 0 the SD card controller
 -- of §5 at A0-AF (src/sd/sd.vhd), the registers of the network station of §6
@@ -27,7 +28,10 @@
 -- is the word of the request's cycle, as a read of the unit's port would
 -- give. The generator has no reset. Each bit of entropy_i, and DAT0 of
 -- the SD card slots, is XORed into its state in every cycle: levels that
--- change at times that a peer does not know.
+-- change at times that a peer does not know. So is each of the low 8 bits
+-- of noise_i, the board's source of noise (synth/common/xadc_noise.vhd),
+-- whose values a peer does not know. 53 reads noise_i as it was in the
+-- request's cycle, so that a test sees the source alive (issue #230).
 --
 -- The core's request goes to its device in that cycle, and the device
 -- acknowledges it on core_ack_o, with its word on rdata_o. Each device
@@ -223,8 +227,11 @@ entity devices is
       snd_left_o        : out std_logic_vector(15 downto 0);
       snd_right_o       : out std_logic_vector(15 downto 0);
       -- The sources of the generator of random numbers, synchronous to
-      -- clk_i (nicemon.vhd), and its word of each cycle, never 0
+      -- clk_i (nicemon.vhd), and its word of each cycle, never 0. noise_i
+      -- is the board's source of noise, a count in bits 31..16 and a
+      -- sample in bits 15..0, or 0 without one.
       entropy_i         : in  std_logic_vector(25 downto 0) := (others => '0');
+      noise_i           : in  std_logic_vector(31 downto 0) := (others => '0');
       random_o          : out std_logic_vector(31 downto 0)
    );
 end entity devices;
@@ -259,7 +266,7 @@ architecture synthesis of devices is
    begin
       if addr(7 downto 4) = X"4" and addr(3 downto 0) >= X"6" and addr(3 downto 0) <= X"9" then
          return DEV_TOD;
-      elsif addr = X"52" then
+      elsif addr = X"52" or addr = X"53" then
          return DEV_RND;
       elsif addr(7 downto 3) = "00001" and addr(2 downto 1) = "00" then
          return DEV_OPM;
@@ -383,10 +390,15 @@ architecture synthesis of devices is
    signal rnd_stb    : std_logic;
    signal rnd_ack    : std_logic := '0';
    signal rnd_data   : std_logic_vector(31 downto 0);
+   -- The request was to 53, and noise_i in its cycle; the word read
+   signal rnd_raw   : std_logic := '0';
+   signal rnd_noise : std_logic_vector(31 downto 0) := (others => '0');
+   signal rnd_word  : std_logic_vector(31 downto 0);
 
-   -- The sources of the generator: entropy_i and DAT0 of the SD card slots
+   -- The sources of the generator: the low byte of noise_i, entropy_i, and
+   -- DAT0 of the SD card slots
    signal sd_dat0 : std_logic_vector(1 downto 0);
-   signal entropy : std_logic_vector(27 downto 0);
+   signal entropy : std_logic_vector(35 downto 0);
 
    -- The samples of the synthesizer and of the player
    signal opm_valid : std_logic;
@@ -563,7 +575,7 @@ begin
                  gate(fpu_data, sel_oh(t_dev'pos(DEV_FPU))) or
                  gate(opm_data, sel_oh(t_dev'pos(DEV_OPM))) or
                  gate(pcm_data, sel_oh(t_dev'pos(DEV_PCM))) or
-                 gate(rnd_data, sel_oh(t_dev'pos(DEV_RND)));
+                 gate(rnd_word, sel_oh(t_dev'pos(DEV_RND)));
    busy_o     <= busy;
    owed_o     <= owed;
    stall_o    <= mpu_stall or sd_stall or eth_stall or fpu_stall or fpu_wait or opm_stall or
@@ -680,9 +692,9 @@ begin
    -- simulation, an X of the SD card's model would stay in the generator's
    -- state for good.
    p_entropy : process (all)
-      variable src_v : std_logic_vector(27 downto 0);
+      variable src_v : std_logic_vector(35 downto 0);
    begin
-      src_v   := sd_dat0 & entropy_i;
+      src_v   := noise_i(7 downto 0) & sd_dat0 & entropy_i;
       entropy <= (others => '0');
 
       for i in src_v'range loop
@@ -694,7 +706,7 @@ begin
 
    i_random : entity work.random
       generic map (
-         G_ENTROPY_BITS => 28
+         G_ENTROPY_BITS => 36
       )
       port map (
          clk_i      => clk_i,
@@ -709,11 +721,17 @@ begin
       ); -- i_random
 
    random_o <= rnd_data;
+   rnd_word <= rnd_noise when rnd_raw = '1' else
+               rnd_data;
 
    p_random : process (clk_i)
    begin
       if rising_edge(clk_i) then
          rnd_ack <= rnd_stb;
+         if rnd_stb = '1' then
+            rnd_raw   <= io_addr(0);
+            rnd_noise <= noise_i;
+         end if;
          if dev_rst = '1' then
             rnd_ack <= '0';
          end if;
@@ -1078,7 +1096,7 @@ begin
       --    (sd_ack = '1' and rdata_o = sd_data) or (net_ack = '1' and rdata_o = net_data) or
       --    (eth_ack = '1' and rdata_o = eth_data) or (tod_ack = '1' and rdata_o = tod_data) or
       --    (fpu_ack = '1' and rdata_o = fpu_data) or (opm_ack = '1' and rdata_o = opm_data) or
-      --    (pcm_ack = '1' and rdata_o = pcm_data) or (rnd_ack = '1' and rdata_o = rnd_data);
+      --    (pcm_ack = '1' and rdata_o = pcm_data) or (rnd_ack = '1' and rdata_o = rnd_word);
 
       -- The devices are reset when the core starts.
       -- psl f_start : assert always {hold_i; not hold_i} |-> {dev_rst};
@@ -1099,10 +1117,18 @@ begin
       -- psl c_tod_core : cover {core_stb_i and tod_stb and not rst_i; core_ack_o};
       -- psl c_tod_link : cover {link_stb_i and not rst_i; tod_stb; link_ack_o};
 
-      -- The word of random numbers is at 52 alone, between the words of the
-      -- counters, and the core and the link reach it.
-      -- psl f_rnd_52 : assert always dev_of(X"52") = DEV_RND and dev_of(X"51") = DEV_PERF and
-      --    dev_of(X"53") = DEV_PERF and dev_of(X"42") = DEV_PERF;
+      -- The word of random numbers and the raw sample are at 52 and 53
+      -- alone, between the words of the counters, and the core and the
+      -- link reach them.
+      -- psl f_rnd_52 : assert always dev_of(X"52") = DEV_RND and dev_of(X"53") = DEV_RND and
+      --    dev_of(X"51") = DEV_PERF and dev_of(X"54") = DEV_PERF and dev_of(X"42") = DEV_PERF;
+      -- A read of 53 gives noise_i of the request's cycle, and one of 52
+      -- the generator's word.
+      -- psl f_rnd_53 : assert always {rnd_stb = '1' and io_addr(0) = '1' and dev_rst = '0'} |=>
+      --    {rnd_ack = '1' and rnd_word = prev(noise_i)};
+      -- psl f_rnd_52_word : assert always
+      --    rnd_ack = '1' and rnd_raw = '0' -> rnd_word = rnd_data;
+      -- psl c_rnd_raw : cover {core_stb_i and rnd_stb and io_addr(0) and not rst_i; core_ack_o};
       -- psl c_rnd_core : cover {core_stb_i and rnd_stb and not rst_i; core_ack_o};
       -- psl c_rnd_link : cover {link_stb_i and not rst_i; rnd_stb; link_ack_o};
 

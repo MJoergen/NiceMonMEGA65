@@ -1836,6 +1836,7 @@ def i2c_read(chip: int, reg: int, n: int) -> int:
 
 
 RANDOM = 0xFFFFFF52
+NOISE = 0xFFFFFF53
 
 
 def test_random(link: Link) -> None:
@@ -1849,7 +1850,21 @@ def test_random(link: Link) -> None:
           f"1 in {min(ones)} to {max(ones)} of {len(words)} words")
     wr(link, RANDOM, 0x12345678)
     check("RANDOM ignores a write", rd(link, RANDOM) not in (0, 0x12345678))
-    check("the word after it reads 0", rd(link, RANDOM + 1) == 0)
+    # The raw samples of the XADC, the source of noise (issue #230): a
+    # count of its conversions in bits 31..16, and the conversion in bits
+    # 15..0, whose top 12 bits are the ADC's. A read over the link takes
+    # far longer than a conversion, so each read finds a new one.
+    samples = [rd(link, NOISE) for _ in range(64)]
+    counts = {w >> 16 for w in samples}
+    check("NOISE: the XADC converts, a new count at each read",
+          len(counts) == len(samples), f"{len(counts)} counts in {len(samples)} reads")
+    low = {w >> 4 & 0xF for w in samples}
+    temp = (samples[-1] >> 4 & 0xFFF) * 503.975 / 4096 - 273.15
+    check("NOISE: the low 4 bits of the ADC's conversions change",
+          len(low) > 1, f"{len(low)} values of 16, {samples[-1]:08X}, {temp:.1f} C")
+    wr(link, NOISE, 0x12345678)
+    check("NOISE ignores a write", rd(link, NOISE) & 0xFFFF0000 != 0x12340000)
+    check("the word after it reads 0", rd(link, NOISE + 1) == 0)
 
 
 def test_i2c(link: Link, board: str, booted: bool) -> None:

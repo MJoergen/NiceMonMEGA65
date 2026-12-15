@@ -256,8 +256,11 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   (the tables of the monitor's RAM and BASIC's in their
   `INTERNALS.md`, checked against the `.EQU`s), `screenshot.py`
   (a program's screen in niceemu, or a board's over the link, as a PNG,
-  in its mode and with its sprites, #199), and `screenshottest.py` (its
-  check against niceemu's `--snap`). The examples are in three
+  in its mode and with its sprites, #199), `screenshottest.py` (its
+  check against niceemu's `--snap`), and `noise.py` (the raw samples of
+  the board's source of noise, the XADC at `0xFFFFFF53`,
+  `synth/common/xadc_noise.vhd`, recorded by `noise.nasm`, and their
+  min-entropy, #230). The examples are in three
   folders, each with a Makefile and a README on its tools, how to build
   and run the programs: `examples_c/`, C programs built through
   nice_cpu's wasm translator, with the weather display of #128,

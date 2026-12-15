@@ -50,6 +50,9 @@
 -- in the system clock domain (snd/snd_pdm.vhd, snd/snd_i2s.vhd). With
 -- G_SOUND_INTERP, as on the MEGA65, each source follows the line between
 -- its last two samples instead (snd/snd_interp.vhd).
+-- A board with a source of noise gives its samples on noise_i, which the
+-- generator of random numbers mixes in and 0xFFFFFF53 shows
+-- (devices.vhd); the boards' is the XADC (synth/common/xadc_noise.vhd).
 --
 -- With a ROM the core boots from it at reset; without one it waits, held,
 -- for a host on the debug link (nicemon.vhd).
@@ -182,6 +185,11 @@ entity system is
       -- cycle, in the system clock domain; 0 without G_SOUND
       snd_left_o   : out std_logic_vector(15 downto 0);
       snd_right_o  : out std_logic_vector(15 downto 0);
+
+      -- The board's source of noise for the generator of random numbers,
+      -- in the system clock domain (synth/common/xadc_noise.vhd); 0
+      -- without one
+      noise_i      : in  std_logic_vector(31 downto 0) := (others => '0');
 
       -- The video, in the VGA clock domain
       vga_clk_i    : in  std_logic;
@@ -426,6 +434,7 @@ begin
          i2c_sda_i      => i2c_sda_i,
          snd_left_o     => snd_left_o,
          snd_right_o    => snd_right_o,
+         noise_i        => noise_i,
          random_o       => random
       ); -- i_nicemon
 

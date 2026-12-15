@@ -69,8 +69,8 @@
 --    its write. While the core is paused, bit 4 of the control register
 --    reads 1, the link reads the memory and R15, which points into the
 --    program, the cycle counter and the running output stop, two reads
---    of the word of random numbers at 0xFFFFFF52 differ and are not 0, a
---    write of
+--    of the word of random numbers at 0xFFFFFF52 differ and are not 0,
+--    two of the raw sample at 53 have two counts, a write of
 --    R5 takes, and a console byte waits in the FIFO. When the core goes
 --    on, it echoes the byte, a write of R5 gets `e04`, and after the halt
 --    R5 holds the word written while paused.
@@ -412,16 +412,22 @@ architecture simulation of tb_nicemon is
    -- The random word of each cycle, that of a generator with no source,
    -- and the sources that have been 0 and 1
    -- The sources that the test moves: the UART, a key, the buttons, the
-   -- switches of X"8001" and X"1234", and DAT0 of slot 0
-   constant C_SRC_UART  : std_logic_vector(27 downto 0) := X"0000001";
-   constant C_SRC_KEY   : std_logic_vector(27 downto 0) := X"0000002";
-   constant C_SRC_BOARD : std_logic_vector(27 downto 0) := X"1246BF0";
-   constant C_SRC_SD    : std_logic_vector(27 downto 0) := X"4000000";
-   constant C_SOURCES   : std_logic_vector(27 downto 0) := C_SRC_UART or C_SRC_KEY or C_SRC_BOARD or C_SRC_SD;
+   -- switches of X"8001" and X"1234", DAT0 of slot 0, and the low byte of
+   -- the source of noise
+   constant C_SRC_UART  : std_logic_vector(35 downto 0) := X"000000001";
+   constant C_SRC_KEY   : std_logic_vector(35 downto 0) := X"000000002";
+   constant C_SRC_BOARD : std_logic_vector(35 downto 0) := X"001246BF0";
+   constant C_SRC_SD    : std_logic_vector(35 downto 0) := X"004000000";
+   constant C_SRC_NOISE : std_logic_vector(35 downto 0) := X"FF0000000";
+   constant C_SOURCES   : std_logic_vector(35 downto 0) := C_SRC_UART or C_SRC_KEY or C_SRC_BOARD or C_SRC_SD or
+                                                           C_SRC_NOISE;
    signal   random      : std_logic_vector(31 downto 0);
    signal   random_none : std_logic_vector(31 downto 0);
-   signal   seen_0      : std_logic_vector(27 downto 0) := (others => '0');
-   signal   seen_1      : std_logic_vector(27 downto 0) := (others => '0');
+   signal   seen_0      : std_logic_vector(35 downto 0) := (others => '0');
+   signal   seen_1      : std_logic_vector(35 downto 0) := (others => '0');
+   -- A stand-in for the XADC (synth/common/xadc_noise.vhd): a new sample
+   -- every 104 cycles, with its count, from an LFSR
+   signal noise : std_logic_vector(31 downto 0) := (others => '0');
 
    -- Whether part n of the steps runs
    function in_part(n : natural) return boolean is
@@ -429,16 +435,17 @@ architecture simulation of tb_nicemon is
       return G_PART = 0 or G_PART = n;
    end function in_part;
 
-   -- The sources that part n moves: the UART in each, the buttons and the
-   -- switches in part 2, a key in part 3, and the card in part 4
+   -- The sources that part n moves: the UART and the noise in each, the
+   -- buttons and the switches in part 2, a key in part 3, and the card in
+   -- part 4
    function part_sources(n : natural) return std_logic_vector is
    begin
       case n is
          when 0      => return C_SOURCES;
-         when 2      => return C_SRC_UART or C_SRC_BOARD;
-         when 3      => return C_SRC_UART or C_SRC_KEY;
-         when 4      => return C_SRC_UART or C_SRC_SD;
-         when others => return C_SRC_UART;
+         when 2      => return C_SRC_UART or C_SRC_BOARD or C_SRC_NOISE;
+         when 3      => return C_SRC_UART or C_SRC_KEY or C_SRC_NOISE;
+         when 4      => return C_SRC_UART or C_SRC_SD or C_SRC_NOISE;
+         when others => return C_SRC_UART or C_SRC_NOISE;
       end case;
    end function part_sources;
 
@@ -538,8 +545,24 @@ begin
          eth_tx_addr_i     => eth_tx_addr,
          eth_tx_data_o     => eth_tx_data,
          eth_tx_done_i     => eth_tx_done,
+         noise_i           => noise,
          random_o          => random
       ); -- i_nicemon
+
+   p_noise : process (clk)
+      variable lfsr_v  : std_logic_vector(15 downto 0) := X"ACE1";
+      variable count_v : natural range 0 to 103        := 0;
+   begin
+      if rising_edge(clk) then
+         if count_v = 103 then
+            count_v := 0;
+            lfsr_v  := lfsr_v(14 downto 0) & (lfsr_v(15) xor lfsr_v(13) xor lfsr_v(12) xor lfsr_v(10));
+            noise   <= (noise(31 downto 16) + 1) & lfsr_v;
+         else
+            count_v := count_v + 1;
+         end if;
+      end if;
+   end process p_noise;
 
    -- The same generator with no source: the system's words are its own
    -- until a source changes, and others from then on (step 5).
@@ -1268,6 +1291,15 @@ begin
          assert random /= random_none
             report "tb_nicemon: the UART's input does not change the random words"
             severity failure;
+         -- The raw sample of the source of noise, a new one at each read,
+         -- and a write is ignored
+         read_word("FFFFFF53", cycles_v);
+         wr("FFFFFF53", "00000000");
+         read_word("FFFFFF53", micros_v);
+         assert cycles_v /= 0 and cycles_v(31 downto 16) /= micros_v(31 downto 16)
+            report "tb_nicemon: NOISE reads " & to_hstring(cycles_v) & " and " & to_hstring(micros_v)
+            severity failure;
+         check("FFFFFF54", "00000000");
          -- A write of R5, which the program does not use, reaches the core
          wr("FFFFFFE5", "0000CAFE");
          check("FFFFFFE5", "0000CAFE");

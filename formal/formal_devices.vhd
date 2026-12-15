@@ -56,7 +56,8 @@ entity formal_devices is
       eth_rx_bad_i : in  std_logic_vector(31 downto 0);
       eth_tx_i     : in  std_logic_vector(31 downto 0);
       net_on_i     : in  std_logic;
-      net_port_i   : in  std_logic_vector(15 downto 0)
+      net_port_i   : in  std_logic_vector(15 downto 0);
+      noise_i      : in  std_logic_vector(31 downto 0)
    );
 end entity formal_devices;
 
@@ -138,6 +139,7 @@ begin
          eth_tx_i     => eth_tx_i,
          net_on_i     => net_on_i,
          net_port_i   => net_port_i,
+         noise_i      => noise_i,
          eth_ip_o     => open,
          eth_mac_o    => open,
          snd_left_o   => open,

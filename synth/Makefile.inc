@@ -112,6 +112,7 @@ SRC += ../../src/dbg/dbg.vhd
 SRC += ../../src/system.vhd
 SRC += ../common/clk_rst.vhd
 SRC += ../common/video_clk.vhd
+SRC += ../common/xadc_noise.vhd
 SRC += $(BOARD_SRC)
 
 XDC = $(BOARD_XDC) $(SYNTH_XDC)

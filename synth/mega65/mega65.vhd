@@ -20,6 +20,10 @@
 --   serializers send them with the TMDS clock (540 MHz, on both edges).
 -- The clocks of the video come from their own MMCM (video_clk.vhd).
 --
+-- The FPGA's XADC converts its temperature without end, and its samples
+-- are the source of noise of the generator of random numbers
+-- (synth/common/xadc_noise.vhd, issue #230).
+--
 -- The Ethernet PHY (U4 = KSZ8081RNDCA) gets its 50 MHz clock from the
 -- FPGA, from clk_rst.vhd through an ODDR, and is held in reset as long as
 -- the system is: at least 10 ms after the clock starts, which is more than
@@ -162,6 +166,9 @@ architecture synthesis of mega65 is
    -- The sound's samples, mixed
    signal snd_left  : std_logic_vector(15 downto 0);
    signal snd_right : std_logic_vector(15 downto 0);
+
+   -- The XADC's samples, the source of noise (xadc_noise.vhd)
+   signal noise : std_logic_vector(31 downto 0);
 
    -- HDMI's audio: 48 kHz, and the clock regeneration's N and CTS for the
    -- TMDS clock of 108 MHz, so that 128 * 48000 / N = 1000 ACR strobes a
@@ -313,6 +320,12 @@ begin
       ); -- i_video_clk
 
 
+   i_xadc_noise : entity work.xadc_noise
+      port map (
+         clk_i    => clk,
+         sample_o => noise
+      ); -- i_xadc_noise
+
    i_system : entity work.system
       generic map (
          G_CLOCK_HZ      => C_CLOCK_HZ,
@@ -358,6 +371,7 @@ begin
          i2c_sda_i    => i2c_sda_in,
          snd_left_o   => snd_left,
          snd_right_o  => snd_right,
+         noise_i      => noise,
          vga_clk_i    => vga_clk,
          vga_hs_o     => vga_hs,
          vga_vs_o     => vga_vs,

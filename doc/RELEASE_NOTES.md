@@ -53,8 +53,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - The ROM is at `0x0000`–`0x7FFF` alone, and no longer repeats with the
   RAM. A program that read the ROM at another address, such as
   `0x20000` on the MEGA65, reads the RAM under it there.
-- `0xFFFFFF52`, which read 0, is nice_cpu's word of random numbers, and
-  the reserved words from `0xFFFFFF53` to `0xFFFFFF5E` read 0.
+- `0xFFFFFF52`, which read 0, is nice_cpu's word of random numbers,
+  `0xFFFFFF53` the raw sample of its source of noise, and the reserved
+  words from `0xFFFFFF54` to `0xFFFFFF5E` read 0.
 - `0xFFFB0000`–`0xFFFB00FF`, which was RAM, is the block for storage.
 
 **New.**
@@ -110,9 +111,13 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ([#213](https://github.com/MJoergen/NiceMonMEGA65/issues/213),
   [monitor/README.md](../monitor/README.md#the-network)).
 - `0xFFFFFF52` is a word of random numbers on every board, which is
-  hard to guess from outside, as it mixes in the times of the keys, the
-  frames, and the UART. Its first words after power-on are the weakest,
-  as the board has heard little by then. The numbers of the network come
+  hard to guess from outside, as it mixes in the noise of the FPGA's
+  temperature sensor, read by its XADC about a million times a second,
+  and the times of the keys, the frames, and the UART. Even its first
+  words after power-on have more noise in them than its state holds.
+  `0xFFFFFF53` reads the sensor's raw readings, and `tools/noise.py`
+  records them for NIST's tool of SP 800-90B
+  ([#230](https://github.com/MJoergen/NiceMonMEGA65/issues/230)). The numbers of the network come
   from it: TCP's initial sequence numbers, in the monitor and in the
   debug link's own server, DHCP's and DNS's IDs, and the ports. They
   came from clocks, which a peer could guess more easily. `RND(0)`

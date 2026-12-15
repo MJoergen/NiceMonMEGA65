@@ -205,12 +205,14 @@
 --                          instructions, and microseconds, the last
 --                          derived from G_CLOCK_HZ, and the event counters
 --                          at 4A-51: data reads, stores, skips, and
---                          jumps, of the core's own requests. 53-5E read
+--                          jumps, of the core's own requests. 54-5E read
 --                          0.
 --                          Within them, at 52, the word of random numbers
 --                          of DEVICES.md §15 (nice_cpu/hdl/src/random.vhd),
 --                          which no reset resets, with the sources of
---                          devices.vhd's entropy_i.
+--                          devices.vhd's entropy_i and noise_i, and at 53
+--                          noise_i, the raw sample of the board's source
+--                          of noise, or 0 without one (issue #230).
 --                          Within them, at 46-49, the clock of the time of
 --                          day of DEVICES.md §10 (nice_cpu/hdl/src/tod.vhd),
 --                          which only rst_i resets (devices.vhd).
@@ -639,6 +641,10 @@ entity nicemon is
       -- every cycle, and 0 without G_SOUND
       snd_left_o        : out std_logic_vector(15 downto 0);
       snd_right_o       : out std_logic_vector(15 downto 0);
+      -- The board's source of noise, a count in bits 31..16 and a sample
+      -- in bits 15..0, as 0xFFFFFF53 reads, synchronous to clk_i; 0
+      -- without one
+      noise_i           : in  std_logic_vector(31 downto 0)  := (others => '0');
       -- A random word in every cycle, as 0xFFFFFF52 reads, for the
       -- station's TCP server (eth/eth_tcp.vhd)
       random_o          : out std_logic_vector(31 downto 0)
@@ -1478,6 +1484,7 @@ begin
          snd_left_o        => snd_left_o,
          snd_right_o       => snd_right_o,
          entropy_i         => entropy,
+         noise_i           => noise_i,
          random_o          => random_o
       ); -- i_devices
 
