@@ -835,9 +835,9 @@ The picture is
 
 | On the MEGA65 R6 | As lines | Compiled | Machine code |
 |---|---:|---:|---:|
-| The sieve, 1899 primes | 392 ms | 65 ms | 4.0 ms, in assembly |
+| The sieve, 1899 primes | 394 ms | 67 ms | 4.0 ms, in assembly |
 | The same, with `%` on its variables | 414 ms | 25 ms | |
-| The Mandelbrot set | 8008 ms | 1601 ms | 1275 ms, from C |
+| The Mandelbrot set | 8101 ms | 1611 ms | 1280 ms, from C |
 
 The sieve gains 6 times. The stores in `F%` are more than a third of the
 compiled time, and `FOR` and `NEXT` about a quarter. With `%` on every

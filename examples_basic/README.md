@@ -183,18 +183,17 @@ machine code, and with the routine. It prints how long each took:
     MACHINE CODE IS 85 TIMES AS FAST AS BASIC
 
 Those times are from `niceemu`'s test, which counts a microsecond for
-each instruction, so the ratio is that of the instructions. The boards
-run both faster, the MEGA65 at 100 MHz and the Nexys4DDR at 90 MHz:
+each instruction, so the ratio is that of the instructions. A board
+runs all three faster, the MEGA65 at 100 MHz:
 
-| | BASIC | Machine code | Machine code is |
+| | BASIC | Compiled | Machine code |
 |---|---:|---:|---:|
-| MEGA65 R6 | 387 ms | 4 ms | 96 times as fast |
-| Nexys4DDR | 431 ms | 4 ms | 96 times as fast |
-| `niceemu`, a microsecond an instruction | 13213 ms | 154 ms | 85 times as fast |
+| MEGA65 R6 | 394 ms | 67 ms | 4 ms |
+| `niceemu`, a microsecond an instruction | 13213 ms | 1904 ms | 154 ms |
 
-The routine's time is whole milliseconds, so its ratio on a board is
-rough. The times in BASIC on the boards are a little high, as they
-were taken with `C = C + 1` where the program has `C += 1`.
+On the R6 the program prints that the compiled sieve is 5 times as
+fast as BASIC, and the machine code 97 times. The routine's time is
+whole milliseconds, so its ratio on a board is rough.
 
 ### Running it
 
@@ -869,12 +868,12 @@ array `C%`, so the loop of the pixels only looks them up. Line 390,
 `GRAPHIC 0`, shows the text again, cleared, before the time is
 printed.
 
-The picture takes 8.0 seconds on the MEGA65 R6, and 295 seconds in
+The picture takes 8.1 seconds on the MEGA65 R6, and 295 seconds in
 `niceemu`'s test, which counts a microsecond for each instruction:
 
 | | Time |
 |---|---:|
-| MEGA65 R6 | 8027 ms |
+| MEGA65 R6 | 8101 ms |
 | `niceemu`, a microsecond an instruction | 294936 ms |
 
 Nearly all of it is the inner loop, lines 290 to 330, which
@@ -900,9 +899,9 @@ The picture takes 1.6 seconds on the MEGA65 R6, 5 times as fast as
 
 | Inner loop | MEGA65 R6 | `niceemu`, a microsecond an instruction |
 |---|---:|---:|
-| BASIC, `mandelbrot.bas` | 8008 ms | 298396 ms |
-| Compiled, `mandelfn.bas` | 1601 ms | 38588 ms |
-| C, `mandelc.bas`, below | 1275 ms | 35924 ms |
+| BASIC, `mandelbrot.bas` | 8101 ms | 294936 ms |
+| Compiled, `mandelfn.bas` | 1611 ms | 38650 ms |
+| C, `mandelc.bas`, below | 1280 ms | 35924 ms |
 
 `make -C examples_basic test` runs it as `mandelbrot.bas`, with
 `test/mandelfn.expected`, whose sum of the pixels is the same.
@@ -921,8 +920,8 @@ each pixel with `POKE`, which takes 1.4 seconds more in `niceemu` and
 
 | Inner loop | MEGA65 R6 | `niceemu`, a microsecond an instruction |
 |---|---:|---:|
-| BASIC, `mandelbrot.bas` | 8027 ms | 298396 ms |
-| C, `mandelc.bas` | 1275 ms | 35924 ms |
+| BASIC, `mandelbrot.bas` | 8101 ms | 294936 ms |
+| C, `mandelc.bas` | 1280 ms | 35924 ms |
 | NICE assembly by hand | 999 ms | 28267 ms |
 
 In `niceemu`, the iterations of all the pixels take about 280 seconds
@@ -932,7 +931,7 @@ them, stays, and is half of the time of `mandelc.bas`. The routine by
 hand runs the loop about twice as fast as the C, as it keeps the point
 on the FPU's stack throughout, where the translated code pushes the
 operands of each operation and pops its result. The board gains less
-from either routine than `niceemu`, 6 and 8 times against 8 and 11,
+from either routine than `niceemu`, 6 and 8 times against 8 and 10,
 as a command of the FPU takes more than the one step that `niceemu`
 counts for it, and both routines are mostly such commands.
 

@@ -772,11 +772,12 @@ elements of arrays, `PEEK`, `TI`, `RND`, and `KEY`.
 The call is about 200 of them, so the gain is in the functions over
 lines, with their loops inside the code. 1000 rounds of the loop of
 `mandelbrot.bas` take 84717 steps, and 1189963 as lines, 14 times as
-many. The picture takes 38563 ms in `niceemu` with the loop compiled,
-`examples_basic/mandelfn.bas`, 298252 ms as `mandelbrot.bas`, and 35856
-ms with the loop in C, `mandelc.bas`. On the R6 it takes 1601 ms, where
-BASIC takes 8008 ms and the C 1275 ms. Code with no checks, written by
-a script and called with `USR`, took 1543 ms (measured 2026-12-13).
+many. The picture takes 38650 ms in `niceemu` with the loop compiled,
+`examples_basic/mandelfn.bas`, 294936 ms as `mandelbrot.bas`, and 35924
+ms with the loop in C, `mandelc.bas`. On the R6 it takes 1611 ms, where
+BASIC takes 8101 ms and the C 1280 ms (measured 2026-12-15). Code with
+no checks, written by a script and called with `USR`, took 1543 ms
+(measured 2026-12-13).
 
 The sieve of `examples_basic/sieve.bas`, as a function with its size as
 the parameter, takes 1.77 million steps compiled, and 13.54 million as

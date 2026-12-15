@@ -133,7 +133,7 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   sieve of `sieve.bas` takes 25 ms on the MEGA65 R6 with them, and 414 ms
   as its lines.
   `examples_basic/mandelfn.bas` is `mandelbrot.bas` with its inner loop
-  compiled, and draws the picture in 1.6 s on the MEGA65 R6, not 8.0
+  compiled, and draws the picture in 1.6 s on the MEGA65 R6, not 8.1
   ([#219](https://github.com/MJoergen/NiceMonMEGA65/issues/219),
   [#222](https://github.com/MJoergen/NiceMonMEGA65/issues/222),
   [#223](https://github.com/MJoergen/NiceMonMEGA65/issues/223),
@@ -179,7 +179,7 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   function that `COMPILE` turns into machine code, 8 times as fast, and
   `chess.bas` and `gomoku.bas` compile the functions of their searches
   that compute with numbers alone. `sieve.bas` counts the primes a third
-  time, with its lines in BASIC as a compiled function, 6 times as fast
+  time, with its lines in BASIC as a compiled function, about 6 times as fast
   as BASIC. `weather.bas` writes its texts with `CHAR`, and needs V3.3.1
   or later, and `tennis.bas` names V3.3.1, which it needed already.
   `sieve.bas`, `chess.bas`, `connect4.bas`, `gomoku.bas`, and
