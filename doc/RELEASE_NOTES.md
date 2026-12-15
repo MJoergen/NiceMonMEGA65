@@ -185,6 +185,10 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - `LIST` no longer ends the indent of a procedure at an early exit, as
   in `IF A = 0 THEN ENDPROC`. That line and those after it were one
   level too far out, also in a file that `SAVE` wrote.
+- `LOAD` and `RUN` of a program's text take a time that grows with the
+  program's length, not with its square
+  ([#234](https://github.com/MJoergen/NiceMonMEGA65/issues/234)). A
+  program of 2000 lines loads in 92 million steps instead of 340.
 
 ## V3.3.1 (2026-12-13)
 

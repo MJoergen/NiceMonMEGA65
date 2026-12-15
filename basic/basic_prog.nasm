@@ -45,6 +45,7 @@
 ; "What the stages need of the monitor").
 
 V_PBEG          .EQU    0xFFFFE0BE      ; the program's start: PROGRAM, or RAM_64K on a board of 64K words (issue #212)
+V_LTOP          .EQU    0xFFFFE0BF      ; while LOAD reads a program's text: the highest number of a line that it stored, or 0
 V_PEND          .EQU    0xFFFFED58      ; the end of the program, where the variables start
 V_CUR           .EQU    0xFFFFED59      ; the line that runs, or 0 in direct mode
 V_FP            .EQU    0xFFFFED5A      ; the last frame
@@ -146,6 +147,14 @@ enter_num
                 SUB     R9, R9, V_TOK   ; the words of the new line
                 CALL    drop_run
                 MOVE    R3, @V_LNUM
+                TST     @V_LBAS
+        ?Z      JMP     :+
+                CMP     @V_LTOP, R3
+        ?!C     JMP     :+
+                MOVE    @V_LTOP, R3     ; LOAD: a line above those it stored,
+                MOVE    R1, @V_PEND     ; at the end, with no find_line (#234)
+                JMP     :++
+:
                 CALL    find_line
         ?!Z     JMP     :+
                 PUSH    R1              ; the old line goes
@@ -155,7 +164,7 @@ enter_num
                 POP     R1
 :
                 CMP     R9, 3
-        ?Z      JMP     clear_cache     ; no tokens: the line is deleted
+        ?Z      JMP     enter_clear     ; no tokens: the line is deleted
                 ADD     R3, @V_AEND, R9
                 CALL    room
                 PUSH    R1
@@ -170,6 +179,13 @@ enter_num
                 MOVE    @R1++, @R2++
                 DEC[M]  R4, R4
         ?!Z     JMP     :-
+; The caches cleared, but not while LOAD reads a program's text, whose
+; lines start from a NEW and have not run, so that each token's cache
+; is still 0 (issue #234: a clear per line costs the square of the
+; program's length).
+enter_clear
+                TST     @V_LBAS
+        ?!Z     RET
 ; clear_cache: the addresses of the lines of the K_LINE and K_BLK tokens cleared,
 ; and those of the functions' DEFs (basic_struct.nasm),
 ; after an edit. Uses R1-R3 and R8.

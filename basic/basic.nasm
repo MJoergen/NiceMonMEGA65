@@ -642,6 +642,7 @@ bas_lrun
                 MOVE    R3, TEXT_B+4*S_DOTBAS
                 CALL    name_copy
                 ONE     @V_LBAS         ; NEW at the first line
+                CLR     @V_LTOP
 load_go
                 AND[M]  R0, R11, 2
         ?!Z     JMP     :+              ; SLOT

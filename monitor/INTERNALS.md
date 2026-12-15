@@ -512,8 +512,8 @@ assembled apart (#152): the monitor's from 0, and BASIC's from
 |---|---|---:|
 | The monitor | `0x0000`–`0x2114` | 8469 |
 | Free | `0x2115`–`0x27FF` | 1771 |
-| BASIC | `0x2800`–`0x7ED7` | 22232 |
-| Free | `0x7ED8`–`0x7FFF` | 296 |
+| BASIC | `0x2800`–`0x7EE7` | 22248 |
+| Free | `0x7EE8`–`0x7FFF` | 280 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order

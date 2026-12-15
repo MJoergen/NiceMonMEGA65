@@ -77,7 +77,7 @@ used.
 | `0xFFFFE008`–`E0A3` | `V_INST` | `basic_snd` | The voices of the instruments 10 to 15, 26 words (`VOICE`) each |
 | `0xFFFFE0A4`–`E0BD` | `V_VOICE` | `basic_snd` | The voice that `INSTRUMENT` makes |
 | `0xFFFFE0BE` | `V_PBEG` | `basic_prog` | Where the program starts: `0x8000`, or `0x10000` on a board with 64K words of RAM (#212) |
-| `0xFFFFE0BF` | — | | |
+| `0xFFFFE0BF` | `V_LTOP` | `basic_prog` | While `LOAD` reads a program's text: the highest number of a line that it stored, or 0 (#234) |
 | `0xFFFFE0C0` | `V_PON` | `basic_snd` | `PLAY`: the voices with music, a bit each |
 | `0xFFFFE0C1` | `V_PWAIT` | `basic_snd` | `PLAY`: the voices that wait at an `M` for the others |
 | `0xFFFFE0C2` | `V_UNIT` | `basic_snd` | The microseconds of a 32nd of a whole note, from `TEMPO` |
