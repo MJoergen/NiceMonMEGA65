@@ -245,10 +245,10 @@ limits of the R3.
 BASIC is the upper part of the ROM, and on the MEGA65 a card can bring
 a newer one, with no new core file. The Nexys4DDR's ROM takes no
 writes, so it always runs its bitstream's BASIC. A BASIC file from
-V3.2 on fits a core of its own release or a later one, and the file of
-V3.3.1 needs a core of V3.3.1 or later. The monitor passes over a file
-that does not fit, and runs the BASIC of its core. Each release has its
-BASIC as a file of its own, such as `BASIC-V3.3.ROM`. To use it:
+V3.2 to V3.3 fits a core of its own release or a later one, and the
+files of V3.3.1 and V3.4 need a core of V3.3.1 or later. The monitor
+passes over a file that does not fit, and runs the BASIC of its core. Each release has its
+BASIC as a file of its own, such as `BASIC-V3.4.ROM`. To use it:
 
 1. Copy the file into the folder `NICE` of a card. Older ones may stay
    there, as the monitor takes the highest version.
@@ -264,10 +264,10 @@ is switched on: the reset button and `SYS 0` keep the BASIC that runs.
 
 If a BASIC from a card hangs at its start, take the card out and
 switch the board off and on, so that the core's own BASIC runs. Then put
-the card back, and remove the file with `DELETE "BASIC-V3.3.ROM"`.
+the card back, and remove the file with `DELETE "BASIC-V3.4.ROM"`.
 
 Over the network, `tools/nicemon.py load --eth 192.168.1.65 --basic
-BASIC-V3.3.ROM` puts a BASIC into the ROM at once, until the board is
+BASIC-V3.4.ROM` puts a BASIC into the ROM at once, until the board is
 switched off ([tools/README.md](tools/README.md#loading-basic-into-the-rom)).
 
 ### The on-board debugger

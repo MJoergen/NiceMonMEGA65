@@ -21,7 +21,7 @@ The release candidates pinned these:
 
 nice_cpu's `RC01` and `RC03` have no tag here.
 
-## V3.4 (unreleased)
+## V3.4 (2026-12-15)
 
 **Upgrade notes.**
 
