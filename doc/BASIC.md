@@ -2900,8 +2900,9 @@ The faster code of #223 leaves 657 free
 ([The compiler](#the-compiler)), and `WADD`, `ROR`, `SCROLL`, and
 `RINSTR`, #224 and #226, take 260 words, and `FRAMELINE`, #228, 47.
 With the program at `0x10000` on 64K words, #212, and the linear
-`LOAD`, #234, BASIC's image is 22258 words, and leaves 270 free
-(measured 2026-12-15), as the table of
+`LOAD`, #234, BASIC's image is 22258 words, and leaves 270 free.
+Two lines of `HELP` for the functions of numbers take 30 words more,
+and leave 240 free (measured 2026-12-15), as the table of
 [basic/README.md](../basic/README.md#its-words) has it.
 What is left to save is in the instruction set: three words of ten of
 BASIC's code are constant words, 4827, and a constant inside the

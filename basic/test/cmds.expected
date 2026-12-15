@@ -71,6 +71,8 @@ CHANGE /T/ TO /U/ [, N-M]  replace T with U, asking for each line
 DATA 1, "A,B", C    the items that READ reads, numbers and strings
 READ V, W$, ...     V and W$ the next items of DATA
 RESTORE [N]         READ from the first DATA again, or from line N
+ABS SGN INT FRAC SQR EXP LOG LOG2 LOG10 SIN COS TAN ASIN ACOS ATAN PI RND PEEK
+MIN(A, B) MAX(A, B)  the smaller, the larger; HYPOT(Y, X) ATAN2(Y, X); FRE(0)
 A$ + B$             LEN ASC VAL INSTR CHR$ STR$ HEX$ BIN$ LEFT$ MID$ RIGHT$ TIME$
 RINSTR(A$, B$ [, N])  the last B$ in A$ that starts at N or before it
 STR$(X, W, D)       X in W columns, D decimals; STRING$(N, A$) UPPER$ LOWER$ TRIM$
