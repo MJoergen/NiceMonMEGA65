@@ -24,7 +24,7 @@
 280   CR = X0 + X * D: ZR = 0: ZI = 0: R2 = 0: I2 = 0: N = 0
 290   DO WHILE N < MAXIT AND R2 + I2 <= 4
 300    ZI = 2 * ZR * ZI + CI: ZR = R2 - I2 + CR
-310    R2 = ZR * ZR: I2 = ZI * ZI: N = N + 1
+310    R2 = ZR * ZR: I2 = ZI * ZI: N += 1
 320   LOOP
 330   IF R2 + I2 <= 4 THEN N = 0
 340   DOT X, Y, C%(N)

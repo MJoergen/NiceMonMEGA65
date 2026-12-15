@@ -143,7 +143,7 @@ are in [examples_basic/](examples_basic/README.md):
 | `mandelc.bas` | The same picture, 6 times as fast, with its inner loop in C, `mandelc.bin`, that it calls with `USR` |
 | `tennis.bas` | A tennis game against the computer, with sprites, on the MEGA65 |
 | `weather.bas` | A weather display, which fetches the weather of a place from the Internet with `HTTP$` |
-| `sieve.bas` | Counts primes in BASIC, then again with a routine of machine code that it calls with `USR`, and compares the times |
+| `sieve.bas` | Counts primes in BASIC, then again as a function that `COMPILE` turns into machine code, and with a routine of machine code that it calls with `USR`, and compares the times |
 
 Copy the zip's files into a folder of the card, such as `EXAMPLES`
 inside `NICE`. `RUN "EXAMPLES/CHESS"` runs a program there, and BASIC

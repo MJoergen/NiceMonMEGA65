@@ -35,7 +35,7 @@
 420  ZR = 0: ZI = 0: R2 = 0: I2 = 0: N = 0
 430  DO WHILE N < MAXIT AND R2 + I2 <= 4
 440   ZI = 2 * ZR * ZI + CI: ZR = R2 - I2 + CR
-450   R2 = ZR * ZR: I2 = ZI * ZI: N = N + 1
+450   R2 = ZR * ZR: I2 = ZI * ZI: N += 1
 460  LOOP
 470  IF R2 + I2 <= 4 THEN N = 0
 480 = N

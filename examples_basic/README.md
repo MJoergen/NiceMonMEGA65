@@ -11,7 +11,7 @@ alone in [examples_nasm/](../examples_nasm/README.md).
 
 | Program | What it does |
 |---|---|
-| `sieve.bas`, `sieve.nasm` | BASIC and machine code together: the program counts primes in BASIC, and then again with a routine of machine code, `sieve.bin`, assembled from `sieve.nasm`, that it loads beside it and calls with `USR`, and compares the times ([BASIC with machine code](#basic-with-machine-code), below). |
+| `sieve.bas`, `sieve.nasm` | BASIC and machine code together: the program counts primes in BASIC, then again as a function that `COMPILE` turns into machine code, and with a routine of machine code, `sieve.bin`, assembled from `sieve.nasm`, that it loads beside it and calls with `USR`, and compares the times ([BASIC with machine code](#basic-with-machine-code), below). |
 | `weather.bas` | A weather display, which fetches with `HTTP$` ([The weather display in BASIC](#the-weather-display-in-basic), below). |
 | `chess.bas` | A chess program in BASIC alone, which plays a legal game against a player or against itself on a board drawn with pieces of its own font ([Chess in BASIC](#chess-in-basic), below). |
 | `connect4.bas` | Connect Four in BASIC alone, for two players, or a player against the computer, on a board drawn with discs of its own font ([Connect Four in BASIC](#connect-four-in-basic), below). |
@@ -162,16 +162,20 @@ runs it, and `weather.bas` against a server of the test
 ## BASIC with machine code
 
 `sieve.bas` is a BASIC program that calls a routine of machine code,
-`sieve.bin`, for the part where BASIC is slow. Both count the primes
-with the sieve of Eratosthenes, as BYTE's benchmark does, and the
-program prints how long each took:
+`sieve.bin`, for the part where BASIC is slow. It counts the primes
+with the sieve of Eratosthenes, as BYTE's benchmark does, three times:
+in BASIC, in the same lines as a function that `COMPILE` turns into
+machine code, and with the routine. It prints how long each took:
 
     Words loaded: 36, 0001B000 to 0001B023
     BASIC:
-    1899 PRIMES IN 13539 MS
+    1899 PRIMES IN 13213 MS
+    COMPILED:
+    1899 PRIMES IN 1904 MS
     MACHINE CODE:
     1899 PRIMES IN 154 MS
-    MACHINE CODE IS 87 TIMES AS FAST
+    COMPILED IS 6 TIMES AS FAST AS BASIC
+    MACHINE CODE IS 85 TIMES AS FAST AS BASIC
 
 Those times are from `niceemu`'s test, which counts a microsecond for
 each instruction, so the ratio is that of the instructions. The boards
@@ -181,10 +185,11 @@ run both faster, the MEGA65 at 100 MHz and the Nexys4DDR at 90 MHz:
 |---|---:|---:|---:|
 | MEGA65 R6, V3.3 | 387 ms | 4 ms | 96 times as fast |
 | Nexys4DDR, V3.3 | 431 ms | 4 ms | 96 times as fast |
-| `niceemu`, a microsecond an instruction | 13539 ms | 154 ms | 87 times as fast |
+| `niceemu`, a microsecond an instruction | 13213 ms | 154 ms | 85 times as fast |
 
 The routine's time is whole milliseconds, so its ratio on a board is
-rough.
+rough. The boards' times are those of V3.3, before the compiled sieve
+and `+=`, which makes the sieve in BASIC a little faster.
 
 ### Running it
 
@@ -214,7 +219,15 @@ for `0x8000`, where a program under the monitor starts, would end it
 instead, as it is in BASIC's memory on every board
 ([basic/README.md](../basic/README.md#machine-code-beside-a-program)).
 
-Line 330, `C = USR(0x1B000, SIZE)`, calls the routine at `0x1B000` with
+Line 70, `COMPILE FNSIEVE`, turns the function of lines 520 to 640
+into machine code. The function is lines 130 to 230 again, with `N`
+for `SIZE`, so line 330, `C = FNSIEVE(SIZE)`, runs the same sieve,
+compiled. It keeps the `GOTO`s of the lines, which `COMPILE` takes
+([basic/README.md](../basic/README.md#compiled-functions)). The
+compiled sieve is still about 12 times as slow as the routine, as each
+element of `F%` is a number of BASIC, checked against its `DIM`.
+
+Line 430, `C = USR(0x1B000, SIZE)`, calls the routine at `0x1B000` with
 the size in R1, and gives the count that the routine leaves in R1, so
 the routine is a C function, `int sieve(int size)`
 ([basic/README.md](../basic/README.md#machine-code-beside-a-program)).
@@ -257,7 +270,7 @@ where to read about NICE assembly.
 `weather.bas` is the weather display of
 [examples_c/weather.c](../examples_c/README.md#the-weather-display),
 `weather.bin`, rewritten in BASIC: the screen, the keys, the fetch, and the text of the answer. It
-needs a BASIC with `HTTP$`, that of V2.6 or later
+needs a BASIC with `HTTP$`, `TRIM$`, and `+=`, that of V3.3.1 or later
 ([basic/README.md](../basic/README.md#http)).
 
 ### Running it
@@ -302,9 +315,13 @@ decoded the text from UTF-8 already, with the wind's arrows as the
 codes of their glyphs, so `FNPARSE` only splits the first line at its
 `|`s with `INSTR`, into the five fields.
 
-The program writes the screen with `POKE`, a word for each character
-with its color. The clock's blocks and the wind's arrows are the
-character ROM's, at `0x80`–`0x99`.
+The program writes its texts with `CHAR`, which cuts them at the
+screen's edges. Its colors are words of the screen, such as
+`0x036FFF00` for white on blue, as `weather.bin` has them, and
+`PROCCOLOR` turns one into `BACKGROUND` and `FOREGROUND`. The clock's
+large digits are written with `POKE`, a word for each character with
+its color. The clock's blocks and the wind's arrows are the character
+ROM's, at `0x80`–`0x99`.
 
 The clock stops while a fetch waits, for a second or so, where
 `weather.bin` fetches while it runs.
@@ -355,8 +372,9 @@ each side, in `niceemu`.
 A square is 4 by 2 characters, 64 by 64 pixels, and its piece 8
 characters of a font of the program's own, drawn from the chess
 symbols of the font DejaVu Sans. At its start, the program copies the
-character ROM to the font RAM ([SYSTEM.md](../doc/SYSTEM.md#the-font)),
-draws the pieces there over the codes `0xC0` to `0xEF`, the letters `À`
+character ROM to the font RAM ([SYSTEM.md](../doc/SYSTEM.md#the-font))
+with `FNCOPY`, which `COMPILE` turns into machine code, 8 times as fast
+as the loop in BASIC, draws the pieces there over the codes `0xC0` to `0xEF`, the letters `À`
 to `ï`, and shows the font RAM. So while it runs, those letters show
 as pieces. The end of a game shows the character ROM again; after
 CTRL-C, `POKE 0xFFFFFF86, 0` does.
@@ -406,6 +424,13 @@ keep their own variables with `LOCAL`. Those that the search calls
 most often, such as `PROCGENERATE` and `FNATTACKED`, use the program's
 variables instead, as `LOCAL` takes time.
 
+Line 60 compiles the functions of the search that compute with numbers
+alone, `FNATTACKED`, `FNEXPOSED`, `FNEVALUATE`, `FNFROM`, and `FNTO`,
+with `COMPILE` ([basic/README.md](../basic/README.md#compiled-functions)).
+Their values stay the same, but the search spends most of its time in
+the procedures, such as `PROCGENERATE` and `PROCMAKEMOVE`, which
+`COMPILE` does not take, so it gains little.
+
 The board is 10 by 12 squares, `BOARD%(119)`, with a border of 7s
 around the 8 by 8, so that a knight's jump or a slide off the board
 finds a 7 and stops. A piece is 1 to 6, pawn to king, positive for
@@ -454,8 +479,9 @@ the fifty-move rule.
 
 `make -C examples_basic test` types the program into BASIC in `niceemu`, sets
 its time to 2 seconds with line 30, which `--step-time` makes 2
-million steps, and the board to text with line 50, plays three moves
-of white against it, one of them typed wrong first, and compares what
+million steps, the board to text with line 50, and the book's choices
+with line 6230, `SEED = RND(-5)`, as `RND(0)` would start them from the
+steps that the typing took. It plays three moves of white against it, one of them typed wrong first, and compares what
 it prints with `test/chess.expected`. Then it plays the same moves with
 the board drawn, and compares the board's words of the screen, the
 pieces in the font RAM, and the screen with
@@ -502,8 +528,9 @@ at the end of a game in `niceemu`, whose seconds are the PC's.
 A cell is 6 by 3 characters, 96 by 96 pixels, and its disc 18
 characters of a font of the program's own. At its start, the program
 copies the character ROM to the font RAM
-([SYSTEM.md](../doc/SYSTEM.md#the-font)), draws a disc there over the
-codes `0xC0` to `0xD1`, the letters `À` to `Ñ`, and shows the font RAM.
+([SYSTEM.md](../doc/SYSTEM.md#the-font)) with `FNCOPY`, which `COMPILE`
+turns into machine code, 8 times as fast as the loop in BASIC, draws a
+disc there over the codes `0xC0` to `0xD1`, the letters `À` to `Ñ`, and shows the font RAM.
 The disc is a circle, which the program computes a row at a time with
 `SQR`. The color of a character makes it red, yellow, or a black hole
 in the blue board. The end of the program shows the character ROM
@@ -616,8 +643,9 @@ the screen.
 A cell is 2 by 1 characters, 32 by 32 pixels, with the lines of the
 grid through its middle, and a stone over them. At its start, the
 program copies the character ROM to the font RAM
-([SYSTEM.md](../doc/SYSTEM.md#the-font)), draws the lines and the
-stone there over the codes `0xC0` to `0xCD`, the letters `À` to `Í`,
+([SYSTEM.md](../doc/SYSTEM.md#the-font)) with `FNCOPY`, which `COMPILE`
+turns into machine code, 8 times as fast as the loop in BASIC, draws the
+lines and the stone there over the codes `0xC0` to `0xCD`, the letters `À` to `Í`,
 and shows the font RAM. The lines come in 12 glyphs, the left and the
 right half of a cell, with or without the line across, which the
 edges have on one side only, and with the line up and down, down
@@ -727,7 +755,9 @@ gets 300 for each of its threes, `TURNBONUS`, as it may make a four of
 one now, while the other side must answer. Matches of the computer
 against itself, from a few openings, showed what each part is worth:
 with the bonus, 3 moves ahead won 7 games of 8 against the score
-alone, and without it 5.
+alone, and without it 5. `FNLEAF` computes with numbers alone, so line
+60 turns it into machine code with `COMPILE`
+([basic/README.md](../basic/README.md#compiled-functions)).
 
 The search calls itself for each move, and its depth is limited by
 BASIC's 512 words of frames, so `PROCPLAY` and `PROCUNPLAY` keep their
@@ -833,13 +863,13 @@ array `C%`, so the loop of the pixels only looks them up. Line 390,
 `GRAPHIC 0`, shows the text again, cleared, before the time is
 printed.
 
-The picture takes 8.0 seconds on the MEGA65 R6, and 298 seconds in
+The picture takes 8.0 seconds on the MEGA65 R6, and 295 seconds in
 `niceemu`'s test, which counts a microsecond for each instruction:
 
 | | Time |
 |---|---:|
 | MEGA65 R6, V3.3.1 | 8027 ms |
-| `niceemu`, a microsecond an instruction | 298396 ms |
+| `niceemu`, a microsecond an instruction | 294936 ms |
 
 Nearly all of it is the inner loop, lines 290 to 330, which
 `mandelc.bas` below does in C.

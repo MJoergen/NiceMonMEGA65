@@ -173,6 +173,16 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - The examples in BASIC have their sections marked with `##`, and new
   line numbers. The lines with the settings of `weather.bas`,
   `chess.bas`, `connect4.bas`, and `gomoku.bas` keep theirs.
+- The examples in BASIC use `+=`, `-=`, `MIN`, `MAX`, `UPPER$`, and
+  `STRING$` where they spelled them out. `chess.bas`, `connect4.bas`,
+  and `gomoku.bas` copy the character ROM to the font RAM with a
+  function that `COMPILE` turns into machine code, 8 times as fast, and
+  `chess.bas` and `gomoku.bas` compile the functions of their searches
+  that compute with numbers alone. `sieve.bas` counts the primes a third
+  time, with its lines in BASIC as a compiled function, 6 times as fast
+  as BASIC. `weather.bas` writes its texts with `CHAR`, and needs V3.3.1
+  or later, and `tennis.bas` names V3.3.1, which it needed already
+  ([examples_basic/README.md](../examples_basic/README.md)).
 
 **Fixed.**
 

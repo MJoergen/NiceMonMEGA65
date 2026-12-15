@@ -136,13 +136,13 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST) $(RAM_64K)
 	  $(ROM_TEST) | sed -e '/^Halted/,$$d' > test/build/sieve.out
 	@if cmp -s test/sieve.expected test/build/sieve.out; then echo "PASS sieve"; \
 	else echo "FAIL sieve"; diff test/sieve.expected test/build/sieve.out; exit 1; fi
-	{ cat chess.bas; printf '30 THINKSECONDS = 2\n50 DRAWN = 0\nRUN\nW\ne2e4\ne2e5\nd2d4\ng1f3\n'; } \
+	{ cat chess.bas; printf '30 THINKSECONDS = 2\n50 DRAWN = 0\n6230 SEED = RND(-5)\nRUN\nW\ne2e4\ne2e5\nd2d4\ng1f3\n'; } \
 	  | tr '\n' '\r' > test/build/chess.in
 	$(EMU) --step-time -n 90000000 -i test/build/chess.in $(ROM_TEST) \
 	  | sed -e '1,/^RUN/d' -e '/Stopped at the step limit/{s/Stopped at.*//;q;}' > test/build/chess.out
 	@if cmp -s test/chess.expected test/build/chess.out; then echo "PASS chess"; \
 	else echo "FAIL chess"; diff test/chess.expected test/build/chess.out; exit 1; fi
-	{ cat chess.bas; printf '30 THINKSECONDS = 2\nRUN\nW\ne2e4\ne2e5\nd2d4\ng1f3\n'; } \
+	{ cat chess.bas; printf '30 THINKSECONDS = 2\n6230 SEED = RND(-5)\nRUN\nW\ne2e4\ne2e5\nd2d4\ng1f3\n'; } \
 	  | tr '\n' '\r' > test/build/chess_board.in
 	$(EMU) --step-time -s -n 100000000 -d 0xFFFF0000:1280 -d 0xFFFE1800:1536 \
 	  -i test/build/chess_board.in $(RAM_64K) | sed -n -e '/^ffff0000:/,$$p' > test/build/chess_board.out
