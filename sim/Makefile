@@ -9,7 +9,9 @@
 #                         host on the debug link would drive it, and
 #                         its keyboard input, with rom.nasm as its ROM. It
 #                         also runs reserved.nasm of the emulator's tests,
-#                         and bytewin.nasm, the byte windows.
+#                         and bytewin.nasm, the byte windows. Its six
+#                         parts are the targets tb_nicemon-1 to
+#                         tb_nicemon-6, which run side by side.
 #             tb_kbd      the keyboard driver, its ASCII mapping, and the
 #                         MEGA+HELP detector.
 #             tb_ps2      the PS/2 keyboard receiver, its ASCII mapping, and
@@ -203,13 +205,27 @@ tb_hello: analyze $(BUILD)/hello.bin
 	@if cmp -s hello.expected $(BUILD)/hello.out; then echo "PASS tb_hello"; \
 	else echo "FAIL tb_hello"; diff hello.expected $(BUILD)/hello.out; exit 1; fi
 
-tb_nicemon: analyze $(addprefix $(BUILD)/,$(addsuffix .bin,$(BINS))) $(BUILD)/sd.img
-	@(cd $(BUILD) && $(GHDL) --elab-run $(GHDLFLAGS) tb_nicemon \
-	  -gG_HELLO_FILE=hello.bin -gG_ROM_FILE=rom.bin -gG_ECHO_FILE=echo.bin -gG_FIFO_FILE=fifo.bin -gG_DEVICES_FILE=devices.bin -gG_EMU_FILE=emu.bin -gG_COUNT_FILE=count.bin -gG_RESERVED_FILE=reserved.bin -gG_BYTEWIN_FILE=bytewin.bin -gG_EOF_FILE=eof.bin -gG_COUNTERS_FILE=counters.bin -gG_BREAK_FILE=break.bin -gG_SD_FILE=sd.bin -gG_SD_IMAGE=sd.img -gG_NICE=$(NICE) \
-	  -gG_ETH_FILE=eth.bin -gG_ETH_IN_FILE=$(ETH_IN) -gG_ETH_OUT_FILE=eth_frames.out \
-	  -gG_HELLO_STEPS=$(STEPS_HELLO) -gG_EMU_STEPS=$(STEPS_EMU) -gG_RESERVED_STEPS=$(STEPS_RESERVED) -gG_BYTEWIN_STEPS=$(STEPS_BYTEWIN) -gG_SD_STEPS=$(STEPS_SD) -gG_ETH_STEPS=$(STEPS_ETH) -gG_HELLO_EVENTS=$(EVENTS_HELLO) > tb_nicemon.log 2>&1) && \
-	  diff $(ETH_TEST)/eth.frames.expected $(BUILD)/eth_frames.out >> $(BUILD)/tb_nicemon.log 2>&1 && \
-	  echo "PASS tb_nicemon" || (echo "FAIL tb_nicemon"; cat $(BUILD)/tb_nicemon.log; exit 1)
+# tb_nicemon's six parts (its PARTS), each a target of its own, so that
+# "make -j test" runs them side by side; tb_nicemon passes when they all
+# do. Each writes the Ethernet frames that its program sends to a file of
+# its own, and part 5, which runs eth.bin, compares them.
+NICEMON_PARTS    = 1 2 3 4 5 6
+.PHONY: $(NICEMON_PARTS:%=tb_nicemon-%)
+NICEMON_GENERICS = -gG_HELLO_FILE=hello.bin -gG_ROM_FILE=rom.bin -gG_ECHO_FILE=echo.bin -gG_FIFO_FILE=fifo.bin \
+  -gG_DEVICES_FILE=devices.bin -gG_EMU_FILE=emu.bin -gG_COUNT_FILE=count.bin -gG_RESERVED_FILE=reserved.bin \
+  -gG_BYTEWIN_FILE=bytewin.bin -gG_EOF_FILE=eof.bin -gG_COUNTERS_FILE=counters.bin -gG_BREAK_FILE=break.bin \
+  -gG_SD_FILE=sd.bin -gG_SD_IMAGE=sd.img -gG_NICE=$(NICE) -gG_ETH_FILE=eth.bin -gG_ETH_IN_FILE=$(ETH_IN) \
+  -gG_HELLO_STEPS=$(STEPS_HELLO) -gG_EMU_STEPS=$(STEPS_EMU) -gG_RESERVED_STEPS=$(STEPS_RESERVED) \
+  -gG_BYTEWIN_STEPS=$(STEPS_BYTEWIN) -gG_SD_STEPS=$(STEPS_SD) -gG_ETH_STEPS=$(STEPS_ETH) -gG_HELLO_EVENTS=$(EVENTS_HELLO)
+
+tb_nicemon: $(NICEMON_PARTS:%=tb_nicemon-%)
+	@echo "PASS tb_nicemon"
+
+$(NICEMON_PARTS:%=tb_nicemon-%): tb_nicemon-%: analyze $(addprefix $(BUILD)/,$(addsuffix .bin,$(BINS))) $(BUILD)/sd.img
+	@(cd $(BUILD) && $(GHDL) --elab-run $(GHDLFLAGS) tb_nicemon $(NICEMON_GENERICS) \
+	  -gG_PART=$* -gG_ETH_OUT_FILE=eth_frames_$*.out > tb_nicemon_$*.log 2>&1) && \
+	  { [ $* != 5 ] || diff $(ETH_TEST)/eth.frames.expected $(BUILD)/eth_frames_5.out >> $(BUILD)/tb_nicemon_$*.log 2>&1; } && \
+	  echo "PASS tb_nicemon part $*" || (echo "FAIL tb_nicemon part $*"; cat $(BUILD)/tb_nicemon_$*.log; exit 1)
 
 # The core is held from reset and never boots from a ROM there, so its data
 # address is undefined until its first access, and the memory warns of it

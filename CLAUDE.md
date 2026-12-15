@@ -128,7 +128,9 @@ header is the authoritative address map.
     make cosimtest        # nicemon.py run --cosim on make cosim against plain niceemu, no board (under an hour on each core)
 
 One testbench: `make -C sim tb_kbd` (likewise `tb_hello`, `tb_nicemon`,
-`tb_ps2`, `tb_text`, `tb_board_io`, `synth-nicemon`, ...). One test of BASIC: `make -C basic
+`tb_ps2`, `tb_text`, `tb_board_io`, `synth-nicemon`, ...); `tb_nicemon`
+is six parts, `tb_nicemon-1` to `tb_nicemon-6`, which `-j` runs side
+by side, and its `G_PART = 0` runs them as one. One test of BASIC: `make -C basic
 test-dbg` (`TESTS` in `basic/Makefile`). `make -C sim
 check-steps` compares the step counts that `tb_nicemon` checks with
 niceemu's. By hand: `make -C sim analyze` then, in

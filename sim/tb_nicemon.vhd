@@ -211,6 +211,18 @@
 --    and the board's registers, the baud rate, the station's addresses,
 --    and the breakpoints are cleared.
 --
+-- PARTS
+-- The steps are six parts, which G_PART selects, so that sim/Makefile runs
+-- them side by side: 1 to 9a and G_COUNT_FILE of 9b (part 1), the rest of
+-- 9b to 11 (part 2), 12 to 16 (part 3), 17 (part 4), 18 (part 5), and 19
+-- and 20 (part 6). Each part starts with the reset of step 1, the `b10`,
+-- the ROM's greeting, and its halt; in parts 2 to 6 the link then writes
+-- what part 1 leaves that they need: the station's addresses, the ROM's
+-- word at 0x7FE, which rom.nasm copies to 0x901 at each boot, and the hold
+-- with the ROM hidden. Each checks the sources of the random words that it
+-- moves. G_PART = 0 runs the parts in order, one after another, as one
+-- test.
+--
 -- The core's input FIFO has 16 bytes here, so that step 6 is short, and the
 -- RAM, the ROM, and the screen are small, so that the clearing is.
 --
@@ -263,7 +275,10 @@ entity tb_nicemon is
       G_ETH_STEPS      : natural;
       -- The low words of the event counters that niceemu counts for hello:
       -- the data reads, stores, skips, jumps, and interrupts, in hex
-      G_HELLO_EVENTS   : string
+      G_HELLO_EVENTS   : string;
+      -- The part of the steps that runs, 1 to 6, or 0 for all of them, one
+      -- after another (PARTS below)
+      G_PART           : natural := 0
    );
 end entity tb_nicemon;
 
@@ -398,11 +413,34 @@ architecture simulation of tb_nicemon is
    -- and the sources that have been 0 and 1
    -- The sources that the test moves: the UART, a key, the buttons, the
    -- switches of X"8001" and X"1234", and DAT0 of slot 0
-   constant C_SOURCES   : std_logic_vector(27 downto 0) := X"5246BF3";
+   constant C_SRC_UART  : std_logic_vector(27 downto 0) := X"0000001";
+   constant C_SRC_KEY   : std_logic_vector(27 downto 0) := X"0000002";
+   constant C_SRC_BOARD : std_logic_vector(27 downto 0) := X"1246BF0";
+   constant C_SRC_SD    : std_logic_vector(27 downto 0) := X"4000000";
+   constant C_SOURCES   : std_logic_vector(27 downto 0) := C_SRC_UART or C_SRC_KEY or C_SRC_BOARD or C_SRC_SD;
    signal   random      : std_logic_vector(31 downto 0);
    signal   random_none : std_logic_vector(31 downto 0);
    signal   seen_0      : std_logic_vector(27 downto 0) := (others => '0');
    signal   seen_1      : std_logic_vector(27 downto 0) := (others => '0');
+
+   -- Whether part n of the steps runs
+   function in_part(n : natural) return boolean is
+   begin
+      return G_PART = 0 or G_PART = n;
+   end function in_part;
+
+   -- The sources that part n moves: the UART in each, the buttons and the
+   -- switches in part 2, a key in part 3, and the card in part 4
+   function part_sources(n : natural) return std_logic_vector is
+   begin
+      case n is
+         when 0      => return C_SOURCES;
+         when 2      => return C_SRC_UART or C_SRC_BOARD;
+         when 3      => return C_SRC_UART or C_SRC_KEY;
+         when 4      => return C_SRC_UART or C_SRC_SD;
+         when others => return C_SRC_UART;
+      end case;
+   end function part_sources;
 
 begin
 
@@ -1007,1072 +1045,1098 @@ begin
       expect_con("Hello from the ROM!" & C_LF);
       expect_halt("01");
       first_v := first_word(G_ROM_FILE);
-      check("FFFFFFF0", "00000002");         -- halted, the ROM shown
-      -- The core's hiding of the ROM (rom.nasm): BASIC's part is hidden,
-      -- and the RAM under it has UNDER's copy and the write after the lock
-      check("FFFFFF9D", "00000001");
-      check("00000903", "00000077");         -- the copy ran from the RAM
-      check("00000904", "00001234");         -- the RAM under 0x10, the whole ROM hidden
-      check("00000902", "5A5A0001");         -- the RAM under 0x7FE
-      check("000007FE", "5A5A0001");         -- which the link sees too
-      read_word("00000905", word_v);         -- the ROM's word 0x10, shown again
-      check("00000010", to_hstring(word_v));
-      wr("FFFFFF9D", "FFFFFFFC");            -- bits 31..2 are dropped: shown
-      check("FFFFFF9D", "00000000");
-      check("000007FE", "5A5A0000");         -- the ROM
-      -- While the ROM is shown, the RAM under it is at its other
-      -- addresses, as the ROM does not repeat with the RAM (issue #210):
-      -- at the RAM's size plus the address, in the top of the address
-      -- space, and through the byte windows
-      check("00001010", "00001234");
-      check("000017FE", "5A5A0001");
-      check("FFFFF7FE", "5A5A0001");
-      check("10004040", "00001234");         -- window 1, word 0x1010
-      check("20005FFB", "0000005A");         -- byte 3 of word 0x17FE
-      wr("000017FE", "7E577E57");            -- which is not a write to the ROM
-      check("000017FE", "7E577E57");
-      check("000007FE", "5A5A0000");
-      wr("20005FF8", "00000001");
-      check("000017FE", "7E577E01");
-      wr("000017FE", "5A5A0001");
-      wr("FFFFFF9D", "00000002");            -- the whole ROM hidden
-      check("00000010", "00001234");
-      check("00000000", first_v);            -- the RAM under 0, which MOVE @0, @0 wrote
-      wr("FFFFFF9D", "00000000");
-      check("00000010", to_hstring(word_v));
-      check("FFFFFFF2", "00000010");         -- the version
-      check("FFFFFFF3", "00000010");         -- the free space: 16 bytes
-      check("FFFFFF9E", "00001000");         -- the RAM's words, 2 ** G_RAM_ADDR_BITS
-      wr("FFFFFF9E", "00000001");            -- dropped
-      check("FFFFFF9E", "00001000");
-      check("FFFFFFB0", "00000000");         -- NET_IP, 0 after reset
-      check("FFFFFFB1", "0000024E");         -- NET_MAC_HI and NET_MAC_LO, 02:4E:49:43:45:00
-      check("FFFFFFB2", "49434500");
-      check("FFFFFFB3", "00000000");         -- the counts
-      check("FFFFFFB5", "00000000");
-      check("FFFFFFB6", "0000119E");         -- NET_STATUS: no host, port 4510
-      check("FFFFFFB7", "00000000");
-      wr("FFFFFFB0", "C0A80141");            -- 192.168.1.65
-      wr("FFFFFFB1", "FFFF0002");            -- bits 31..16 are dropped
-      wr("FFFFFFB2", "4E494301");
-      wr("FFFFFFB6", "00000001");            -- read only
-      check("FFFFFFB0", "C0A80141");
-      check("FFFFFFB1", "00000002");
-      check("FFFFFFB2", "4E494301");
-      check("FFFFFFB6", "0000119E");
-      check("00000000", first_v);            -- the ROM
-      wr("00000000", "12345678");            -- dropped
-      check("00000000", first_v);
-      check("00001000", "12345678");         -- and in the RAM under it
-      -- BASIC's part, 0x300-0x7FF: the core's write before the lock went
-      -- to the ROM, and read back right behind it, and the one after it
-      -- was dropped (rom.nasm); the link's go to the ROM after the lock,
-      -- also through a byte window
-      check("00000900", "00000001");
-      check("00000901", "5A5A0000");
-      check("000007FF", "00000001");
-      check("000007FE", "5A5A0000");
-      wr("000007FE", "11223344");
-      check("000007FE", "11223344");
-      wr("20001FF9", "000000EE");            -- byte 1 of 0x7FE
-      check("000007FE", "1122EE44");
-      read_word("00000300", word_v);         -- PUTS, the first word of BASIC's part,
-      wr("00000300", "22222222");            -- takes the link's write
-      check("00000300", "22222222");
-      wr("00000300", to_hstring(word_v));
-      check("000002FF", "00000000");         -- the last word of the monitor's part
-      wr("000002FF", "11111111");            -- drops it
-      check("000002FF", "00000000");
-      check("00000800", "00000000");         -- the RAM above the ROM
-      wr("00000800", "12345678");
-      check("00000800", "12345678");
-      wr("FFFFFF9D", "00000001");
-      wr("FFFFFFF0", "00000009");            -- hold the core, and hide the ROM
-      check("FFFFFFF0", "0000000B");         -- held, and still halted until a start
-      check("FFFFFF9D", "00000000");         -- the hold shows BASIC's part
-      wr("FFFFFF9D", "00000003");            -- and drops a write
-      check("FFFFFF9D", "00000000");
-      check("00000000", "12345678");         -- the RAM under the ROM, which the
-      check("000002FF", "11111111");         -- link's writes to the ROM wrote
-      wr("00000000", "ABCD1234");
-      check("00000000", "ABCD1234");
-      wr("000007FE", "CAFEBABE");            -- the RAM under BASIC's part
-      check("000007FE", "CAFEBABE");
-      wr("FFFFFFF0", "00000001");            -- the ROM shown again
-      check("00000000", first_v);
-      check("000007FE", "1122EE44");
-      wr("FFFFFFF0", "00000000");            -- the core boots from it again
-      expect_con("Hello from the ROM!" & C_LF);
-      expect_halt("01");
-      check("FFFFFFF0", "00000002");
-      check("00000900", "00000001");         -- the lock stays closed after a start:
-      check("00000901", "1122EE44");         -- both of the core's writes missed the ROM,
-      check("00000902", "1122EE45");         -- and went to the RAM under it, which
-      check("FFFFFF9D", "00000001");         -- rom.nasm left shown
-      check("000007FF", "00000002");
-      wr("FFFFFF9D", "00000000");
-      check("000007FF", "00000001");         -- the ROM
-      check("FFFFFFB0", "C0A80141");         -- the start keeps the station's addresses
-      check("FFFFFFB2", "4E494301");
-      wr("FFFFFFF0", "00000009");            -- hidden from here on
-      check("00000000", first_v);            -- MOVE @0, @0 wrote the RAM under 0
-
-      report "tb_nicemon: load " & G_HELLO_FILE;
-      load(G_HELLO_FILE, first_v);
-      check("00000000", first_v);
-      check("FFFFFFF0", "0000000B");
-      assert running = '0'
-         report "tb_nicemon: the core runs while it is held"
-         severity failure;
-
-      report "tb_nicemon: run";
-      wr("FFFFFFF0", "00000008");
-      expect_con("Hello, NICE!" & C_LF);
-      expect_halt("01");
-      check("FFFFFFF0", "0000000A");
-      check("FFFFFFF1", "00000001");         -- halted by HALT
-      check("FFFFFF42", steps(G_HELLO_STEPS));
-      check("FFFFFF43", "00000000");
-      -- The event counters count the program's own reads and stores, not
-      -- the link's (DEVICES.md §3), as niceemu counts them
-      check("FFFFFF4A", G_HELLO_EVENTS(1 to 8));
-      check("FFFFFF4C", G_HELLO_EVENTS(9 to 16));
-      check("FFFFFF4E", G_HELLO_EVENTS(17 to 24));
-      check("FFFFFF50", G_HELLO_EVENTS(25 to 32));
-      -- The microsecond counter stopped with the cycle counter, so it holds
-      -- the cycles over the cycles per microsecond
-      read_word("FFFFFF40", cycles_v);
-      read_word("FFFFFF44", micros_v);
-      check("FFFFFF45", "00000000");         -- the microseconds' high word
-      report "tb_nicemon: " & to_hstring(micros_v) & " microseconds after " &
-             to_hstring(cycles_v) & " cycles";
-      assert to_integer(micros_v) = to_integer(cycles_v) / (C_CLOCK_HZ / 1_000_000)
-         report "tb_nicemon: the microsecond counter does not match the cycle counter at " &
-                natural'image(C_CLOCK_HZ) & " Hz"
-         severity failure;
-
-      report "tb_nicemon: load " & G_ECHO_FILE;
-      wr("FFFFFFF0", "00000009");
-      load(G_ECHO_FILE, first_v);
-      wr("FFFFFFF0", "00000008");
-      assert running = '1'
-         report "tb_nicemon: the core does not run"
-         severity failure;
-      send_con("ab");
-      expect_con("ab");
-      -- While the program runs, the link reaches its debug registers only,
-      -- and reads R0-R15 live: R15 is in the loop that waits for a byte,
-      -- the three instructions of two words at 0, 2, and 4, and moves
-      -- between reads. The pipelined core commits an instruction at a
-      -- time, so its R15 is 0, 2, or 4; the multi-cycle core adds 1 to
-      -- R15 for each word it fetches, so a read within an instruction
-      -- shows its constant word, 1, 3, or 5, or 6 while the branch at 4
-      -- is carried out. The read of the console takes most of the loop,
-      -- so most reads show 0, and the link reads until R15 has moved.
-      check("FFFFFFF0", "00000008");
-      check("FFFFFFF3", "00000010");
-      read_word("FFFFFFEF", micros_v);
-      moved_v := false;
-      for i in 1 to 16 loop
-         exit when moved_v;
-         read_word("FFFFFFEF", cycles_v);
-         assert cycles_v <= 6
-            report "tb_nicemon: R15 is " & to_hstring(cycles_v) & " while the core waits for a byte"
-            severity failure;
-         if cycles_v /= micros_v then
-            moved_v := true;
-         end if;
-      end loop;
-      assert moved_v
-         report "tb_nicemon: R15 stays " & to_hstring(micros_v) & " while the core runs"
-         severity failure;
-      send(C_ESC & pkt('R', "000001000001"));
-      expect_answer("e5202#2E");
-      send(C_ESC & pkt('W', "00000100000100000000"));
-      expect_answer(pkt('e', "5702"));
-      -- A pause, which gives the link the memory and R0-R15
-      wr_pause("00000018");
-      check("FFFFFFF0", "00000018");
-      assert running = '0'
-         report "tb_nicemon: the core runs while it is paused"
-         severity failure;
-      check("00000000", first_v);
-      read_word("FFFFFFEF", cycles_v);
-      assert cycles_v < X"00000020"
-         report "tb_nicemon: R15 is " & to_hstring(cycles_v) & " while paused"
-         severity failure;
-      read_word("FFFFFF40", cycles_v);
-      check("FFFFFF40", to_hstring(cycles_v));
-      -- The word of random numbers, also while the core is paused: not 0,
-      -- two reads differ, a write is ignored, and the UART's input has
-      -- made the words others than those of a generator with no source
-      read_word("FFFFFF52", cycles_v);
-      wr("FFFFFF52", "00000000");
-      read_word("FFFFFF52", micros_v);
-      assert cycles_v /= 0 and micros_v /= 0 and cycles_v /= micros_v
-         report "tb_nicemon: RANDOM reads " & to_hstring(cycles_v) & " and " & to_hstring(micros_v)
-         severity failure;
-      wait until rising_edge(clk);
-      assert random /= random_none
-         report "tb_nicemon: the UART's input does not change the random words"
-         severity failure;
-      -- A write of R5, which the program does not use, reaches the core
-      wr("FFFFFFE5", "0000CAFE");
-      check("FFFFFFE5", "0000CAFE");
-      send_con("y");
-      wait for 40 * bit_time;
-      assert con_len = con_pos_v
-         report "tb_nicemon: the core echoed while it was paused"
-         severity failure;
-      check("FFFFFFF3", "0000000F");
-      wr("FFFFFFF0", "00000008");
-      expect_con("y");
-      check("FFFFFFF0", "00000008");
-      -- A write of R0-R15 while the core runs gets e04
-      send(C_ESC & pkt('W', "FFFFFFE5000100000000"));
-      expect_answer(pkt('e', "5704"));
-      -- Bytes with bit 7 set, and 0xFF as ESC ESC both ways
-      for i in high_v'range loop
-         high_v(i) := character'val(127 + i);
-      end loop;
-      send_con(high_v);
-      expect_con(high_v);
-      -- A byte with a bad stop bit is dropped, and the bytes right after it
-      -- arrive.
-      send_byte('x', '0');
-      wait for bit_time;
-      send_con("cd.");
-      expect_con("cd.");
-      expect_halt("01");
-      check("FFFFFFF0", "0000000A");
-      check("FFFFFFE5", "0000CAFE");         -- the core kept the write
-
-      report "tb_nicemon: load " & G_FIFO_FILE;
-      wr("FFFFFFF0", "00000009");
-      load(G_FIFO_FILE, first_v);
-      wr("FFFFFFF0", "00000008");
-      send_con("0123456789abcdefX");
-      expect_pkt("o#6F");
-      expect_con("0123456789abcdef");
-      send_con(".");
-      expect_con(".");
-      expect_halt("01");
-      check("FFFFFFF0", "0000000A");
-
-      report "tb_nicemon: the math unit from the link";
-      wr("FFFFFF20", "000003E8");            -- A = 1000
-      wr("FFFFFF21", "00000007");            -- B = 7
-      check("FFFFFF28", "0000008E");         -- A / B = 142
-      check("FFFFFF24", "00001B58");         -- A * B = 7000
-
-      report "tb_nicemon: the clock of the time of day from the link";
-      check("FFFFFF49", "00000000");         -- not set after reset
-      wr("FFFFFF47", "12345678");            -- the seconds, staged
-      wr("FFFFFF48", "00000009");
-      wr("FFFFFF46", "000F41F6");            -- 999990 us: sets the clock
-      check("FFFFFF49", "00000001");
-      wait for 20 us;
-      read_word("FFFFFF46", micros_v);       -- takes the snapshot
-      assert to_integer(micros_v) < 100
-         report "tb_nicemon: the clock's microseconds after a second are " & to_hstring(micros_v)
-         severity failure;
-      check("FFFFFF47", "12345679");         -- the next second
-      check("FFFFFF48", "00000009");
-      check("FFFFFF45", "00000000");         -- the counters' words around it
-      wr("FFFFFF49", "00000000");            -- clears "set"
-      check("FFFFFF49", "00000000");
-      check("FFFFFF48", "00000009");
-      wr("FFFFFF46", "00000000");            -- sets it again, at the staged time
-      check("FFFFFF49", "00000001");
-
-      report "tb_nicemon: load " & G_DEVICES_FILE;
-      wr("FFFFFFF0", "00000009");
-      load(G_DEVICES_FILE, first_v);
-      wr("FFFFFFF0", "00000008");
-      expect_halt("01");
-      check("FFFFFFF0", "0000000A");
-      check("00000100", "0000008E");         -- 1000 / 7 = 142
-      check("00000101", "00000006");         -- 1000 % 7 = 6
-      check("00000102", "FFFFFF72");         -- -1000 / 7 = -142
-      check("00000103", "FFFFE4A8");         -- -1000 * 7 = -7000
-      check("00000104", "00000001");         -- instructions between two reads
-      check("00000106", "4061DB6D");         -- 1000.0 / 7.0 in the FPU
-      check("00000107", "B6DB6DB7");
-      check("00000108", "0000008E");         -- as a word, 142
-      check("FFFFFF89", "4027E792");         -- its square root, X, over the link
-      check("FFFFFF88", "0AF6B214");
-      check("FFFFFF8D", "00200001");         -- the status: depth 1, fits
-      check("FFFFFF09", "21510000");         -- the sound: 0x2151, its FIFO empty
-      wr("FFFFFF08", "000020C7");            -- a write, which the next sample takes
-      wait for 40 us;                        -- two samples' time
-      check("FFFFFF09", "21510000");
-      check("FFFFFF0C", "10000000");         -- the player: depth 4096, empty
-      wr("FFFFFF0B", "00000001");            -- a rate of 1 sets 1000 Hz
-      check("FFFFFF0B", "000003E8");
-      wr("FFFFFF0C", "80000000");            -- the reset stops it
-      check("FFFFFF0B", "00000000");
-      check("FFFFFF0C", "10000000");
-      wr("FFFFFF0D", "12345678");
-      check("FFFFFF0D", "00000000");
-      check("FFFFFF49", "00000001");         -- the start kept the clock
-      read_word("FFFFFF46", micros_v);
-      check("FFFFFF48", "00000009");
-
-      report "tb_nicemon: load " & G_EMU_FILE;
-      wr("FFFFFFF0", "00000009");
-      load(G_EMU_FILE, first_v);
-      wr("FFFFFFF0", "00000008");
-      expect_halt("01");
-      check("FFFFFFF0", "0000000A");
-      check("FFFFFF42", steps(G_EMU_STEPS));
-      check("FFFFFF20", "00000000");         -- the math unit's A, reset
-      check("FFFF0000", "00000041");         -- the screen
-      check("FFFF07CF", "00000042");
-      check("00000000", first_v);            -- not overwritten by the screen
-      check("00000110", "00001234");         -- memory at 0xFFFFFF03
-      check("FFFFFF03", "00001234");
-      check("00000111", "00000002");         -- the read counter, as the program read it
-      check("FFFFFFE0", "00000000");         -- R0
-      check("FFFFFFE5", "0000CAFE");         -- R5
-      check("FFFFFFEE", "01000000");         -- R14, the status register
-      check("FFFFFFEF", "0000001B");         -- R15, after the HALT
-      -- The link's reads of the console and the read counter return 0, and
-      -- its writes to them are dropped (DEBUG.md §3).
-      check("FFFFFF00", "00000000");
-      check("FFFFFF01", "00000000");
-      wr("FFFFFF00", "00000041");
-      wr("FFFFFF01", "00000055");
-
-      report "tb_nicemon: load " & G_COUNT_FILE;
-      wr("FFFFFFF0", "00000009");
-      load(G_COUNT_FILE, first_v);
-      wr("FFFFFFF0", "00000008");
-      expect_halt("01");
-      check("00000100", "00000003");         -- the count that emu.nasm left
-      expect_con("");
-      assert con_len = con_pos_v
-         report "tb_nicemon: the link's write to the console reached the UART"
-         severity failure;
-
-      report "tb_nicemon: the screen's registers";
-      check("FFFFFF60", "00000001");         -- the fetch statistics run
-      read_word("FFFFFF61", fs_v);           -- but not after the halt
-      wait for 1 us;
-      check("FFFFFF61", to_hstring(fs_v));
-      wr("FFFFFF60", "00000000");            -- stop them
-      check("FFFFFF60", "00000000");
-      wr("FFFFFF60", "00000003");            -- run, and clear
-      check("FFFFFF60", "00000001");
-      wr("FFFFFF80", "000000E0");            -- the cursor shown, blinking
-      wr("FFFFFF81", "0000004F");            -- column 79
-      wr("FFFFFF82", "00000018");            -- row 24
-      wr("FFFFFF85", "00000050");            -- the display offset, one row
-      check("FFFFFF80", "000000E0");
-      check("FFFFFF81", "0000004F");
-      check("FFFFFF82", "00000018");
-      check("FFFFFF85", "00000050");
-      wr("FFFFFF83", "00000001");            -- not a register
-      check("FFFFFF83", "00000000");
-      check("FFFFFF8F", "00000000");
-      assert scr_cur_x = to_slv(79, 7) and scr_cur_y = to_slv(24, 5) and scr_cur_mode = "011"
-         report "tb_nicemon: the cursor's registers do not go out"
-         severity failure;
-      assert scr_offs = 0
-         report "tb_nicemon: the display offset goes out while not enabled"
-         severity failure;
-      wr("FFFFFF80", "00000C50");            -- the offset enabled, a small cursor
-      check("FFFFFF80", "00000C50");
-      assert scr_offs = 80 and scr_cur_mode = "101"
-         report "tb_nicemon: the display offset does not go out"
-         severity failure;
-      wr("FFFFFF80", "00000000");
-
-      report "tb_nicemon: the fonts";
-      check("FFFE2829", "0000" & to_hstring(C_FONT(16#41# * 32 + 9)));  -- Spleen's A, row 9
-      check("FFFE3FFF", "0000" & to_hstring(C_FONT(8191)));
-      check("FFFE3000", "0000FFFF");                                    -- row 0 of 0x80, the upper half block
-      wr("FFFE2829", "00000000");                                       -- the ROM takes no write
-      check("FFFE2829", "0000" & to_hstring(C_FONT(16#41# * 32 + 9)));
-      check("FFFE0000", "00000000");                                    -- the font RAM, 0 at power-up
-      -- The RAM that the range aliases is not written
-      read_word("00000FFF", alias_v);
-      wr("FFFE0000", "1234ABCD");            -- bits 31..16 are dropped
-      wr("FFFE1FFF", "0000FFFF");
-      check("FFFE0000", "0000ABCD");
-      check("FFFE1FFF", "0000FFFF");
-      check("00000FFF", to_hstring(alias_v));
-      check("FFFFFF86", "00000000");         -- the font base
-      wr("FFFFFF86", "FFFE0000");
-      check("FFFFFF86", "FFFE0000");
-      assert scr_fnt_ram = '1'
-         report "tb_nicemon: the font base does not select the font RAM"
-         severity failure;
-      wr("FFFFFF86", "FFFE0001");            -- reserved, so the ROM is shown
-      check("FFFFFF86", "FFFE0001");
-      assert scr_fnt_ram = '0'
-         report "tb_nicemon: a reserved font base selects the font RAM"
-         severity failure;
-      wr("FFFFFF86", "00000000");
-
-      report "tb_nicemon: the bitmap mode, the sprites, and the frame counter";
-      wr("FFFFFF87", "00000001");            -- no chunky mode on a small screen
-      check("FFFFFF87", "00000000");
-      wr("FFFFFF87", "00000101");
-      check("FFFFFF87", "00000000");
-      wr("FFFFFF87", "00000003");
-      check("FFFFFF87", "00000000");
-      wr("FFFFFF87", "00000103");
-      check("FFFFFF87", "00000000");
-      wr("FFFFFF87", "00000301");
-      check("FFFFFF87", "00000000");
-      wr("FFFFFF87", "00000400");
-      check("FFFFFF87", "00000000");
-      wr("FFFFFF87", "00000200");            -- the text with its attributes
-      check("FFFFFF87", "00000200");
-      wr("FFFFFF87", "00000302");            -- which each mode keeps
-      check("FFFFFF87", "00000302");
-      assert scr_mode = "1110"
-         report "tb_nicemon: the mode word does not select the attributes"
-         severity failure;
-      wr("FFFFFF87", "00000100");            -- the text with the sprites
-      check("FFFFFF87", "00000100");
-      wr("FFFFFF87", "00000002");            -- the bitmap mode
-      check("FFFFFF87", "00000002");
-      wr("FFFFFF87", "00000102");            -- with the sprites, which the clear ends
-      check("FFFFFF87", "00000102");
-      assert scr_mode = "0110"
-         report "tb_nicemon: the mode word does not select the bitmap mode and the sprites"
-         severity failure;
-      -- The palette keeps bits 23..0, and leaves the RAM it aliases
-      read_word("00000000", alias_v);
-      read_word("00000100", alias2_v);
-      check("FFFD2000", "00000000");          -- 0 at power-up
-      wr("FFFD2000", "AB123456");
-      wr("FFFD20FF", "FFFFFFFF");
-      check("FFFD2000", "00123456");
-      check("FFFD20FF", "00FFFFFF");
-      -- The sprites' words: a position keeps all its bits, a control word
-      -- bits 31, 12..8, and 6..0, a color of a palette bits 23..0, and a word of a
-      -- bitmap all its bits
-      check("FFFD0000", "00000000");          -- 0 at power-up
-      check("FFFD7FFF", "00000000");
-      wr("FFFD0000", "FFF80064");
-      wr("FFFD00FE", "12345678");
-      wr("FFFD0001", "FFFFFFFF");
-      wr("FFFD00FF", "7FFFFF85");
-      wr("FFFD1001", "AB123456");
-      wr("FFFD17FF", "FFFFFFFF");
-      wr("FFFD4000", "89ABCDEF");
-      wr("FFFD7FFF", "FEDCBA98");
-      check("FFFD0000", "FFF80064");
-      check("FFFD00FE", "12345678");
-      check("FFFD0001", "80001F7F");
-      check("FFFD00FF", "00001F05");
-      check("FFFD1001", "00123456");
-      check("FFFD17FF", "00FFFFFF");
-      check("FFFD4000", "89ABCDEF");
-      check("FFFD7FFF", "FEDCBA98");
-      -- The reserved words of the block read 0 and take no write
-      wr("FFFD0100", "11111111");
-      wr("FFFD0FFF", "11111111");
-      wr("FFFD1800", "11111111");
-      wr("FFFD2100", "11111111");
-      wr("FFFD3FFF", "11111111");
-      check("FFFD0100", "00000000");
-      check("FFFD0FFF", "00000000");
-      check("FFFD1800", "00000000");
-      check("FFFD2100", "00000000");
-      check("FFFD3FFF", "00000000");
-      check("00000000", to_hstring(alias_v));
-      check("00000100", to_hstring(alias2_v));
-      check("FFFD8000", to_hstring(alias_v)); -- past the block, the RAM
-      -- The frame counter counts the toggles, one every 2 us, and drops a
-      -- write
-      -- (each read takes the link's bytes too, so the time is measured)
-      read_word("FFFFFF10", frame_v);
-      t0_v := now;
-      wait for 20 us;
-      read_word("FFFFFF10", alias2_v);
-      assert to_integer(alias2_v - frame_v) >= (now - t0_v) / 2 us - 3 and
-             to_integer(alias2_v - frame_v) <= (now - t0_v) / 2 us + 3
-         report "tb_nicemon: the frame counter counted " & to_hstring(alias2_v - frame_v) &
-                " in " & time'image(now - t0_v)
-         severity failure;
-      wr("FFFFFF10", "12345678");
-      read_word("FFFFFF10", frame_v);
-      assert frame_v - alias2_v <= 1000
-         report "tb_nicemon: the frame counter took a write: " & to_hstring(frame_v)
-         severity failure;
-
-      report "tb_nicemon: the keys held down";
-      check("FFFC0000", "00000010");         -- 0x04
-      check("FFFC0001", "00000000");
-      check("FFFC0002", "00010000");         -- 0x50
-      check("FFFC0007", "80000000");         -- 0xFF
-      check("FFFC0008", "4B455953");         -- "KEYS"
-      check("FFFC0009", "00000000");
-      check("FFFC00FF", "00000000");
-      read_word("00000001", alias_v);
-      wr("FFFC0008", "12345678");
-      wr("FFFC0009", "12345678");
-      check("FFFC0008", "4B455953");
-      check("FFFC0009", "00000000");
-      check("00000001", to_hstring(alias_v));
-      -- The host's keys, a word at a time, ORed with the keyboard's
-      for i in 0 to 7 loop
-         wr("FFFC000" & integer'image(i), "8000000" & integer'image(i + 1));
-      end loop;
-      check("FFFC0000", "80000011");
-      check("FFFC0001", "80000002");
-      check("FFFC0002", "80010003");
-      for i in 3 to 7 loop
-         check("FFFC000" & integer'image(i), "8000000" & integer'image(i + 1));
-      end loop;
-      check("00000001", to_hstring(alias_v));
-      for i in 0 to 7 loop
-         wr("FFFC000" & integer'image(i), "00000000");
-      end loop;
-      check("FFFC0000", "00000010");         -- the keyboard's keys stay
-      check("FFFC0001", "00000000");
-      check("FFFC0007", "80000000");
-      wr("FFFC0002", "00008000");            -- 0x4F, held from here on
-
-      report "tb_nicemon: the board's devices";
-      check("FFFFFF90", "00000000");         -- all clear after reset
-      wr("FFFFFF90", "0000A5C3");
-      wr("FFFFFF91", "00000123");
-      wr("FFFFFF92", "00000FED");
-      wr("FFFFFF93", "76543210");
-      wr("FFFFFF94", "FEDCBA98");
-      check("FFFFFF90", "0000A5C3");
-      check("FFFFFF91", "00000123");
-      check("FFFFFF92", "00000FED");
-      check("FFFFFF93", "76543210");
-      check("FFFFFF94", "FEDCBA98");
-      assert brd_led = X"A5C3" and brd_rgb0 = X"123" and brd_rgb1 = X"FED" and
-             brd_seg = X"FEDCBA9876543210"
-         report "tb_nicemon: the board's registers do not go out"
-         severity failure;
-      wr("FFFFFF91", "0000FFFF");            -- bits above the levels are dropped
-      check("FFFFFF91", "00000FFF");
-      brd_btn <= "10110";
-      brd_sw  <= X"8001";
-      wait for 100 ns;
-      check("FFFFFF95", "00000016");
-      check("FFFFFF96", "00008001");
-      wr("FFFFFF95", "0000001F");            -- read only
-      wr("FFFFFF96", "0000FFFF");
-      check("FFFFFF95", "00000016");
-      check("FFFFFF96", "00008001");
-      wr("FFFFFF97", "00000007");            -- not registers
-      check("FFFFFF97", "00000000");
-      wr("FFFFFF9F", "00000001");            -- not a baud rate, dropped
-      check("FFFFFF9F", "00895440");
-      check("FFFFFF90", "0000A5C3");         -- the other words took no write
-      brd_btn <= "00000";
-      brd_sw  <= X"0000";
-      wait for 100 ns;
-
-      report "tb_nicemon: load " & G_COUNTERS_FILE;
-      wr("FFFFFFF0", "00000009");
-      load(G_COUNTERS_FILE, first_v);
-      wr("FFFFFF81", "00000021");            -- the cursor's column
-      brd_btn <= "01001";
-      brd_sw  <= X"1234";
-      wait for 100 ns;
-      wr("FFFFFFF0", "00000008");
-      expect_halt("01");
-      check("FFFFFFF0", "0000000A");
-      -- The start cleared the fetch statistics, which counted since the
-      -- link cleared them, and the program stopped them
-      read_word("00000100", fs_v);
-      report "tb_nicemon: " & to_hstring(fs_v) & " cycles of fetch statistics";
-      assert fs_v /= 0 and fs_v < 64
-         report "tb_nicemon: the start does not clear the fetch statistics, or they do not count"
-         severity failure;
-      -- The FS_CAUSE words sum to FS_CYCLES, which stays stopped
-      check("00000102", to_hstring(fs_v));
-      check("FFFFFF61", to_hstring(fs_v));
-      -- Every cycle of the multi-cycle core is OTHER
-      if G_NICE = "multi" then
-         check("00000101", to_hstring(fs_v));
+      if in_part(1) then
+         check("FFFFFFF0", "00000002");         -- halted, the ROM shown
+         -- The core's hiding of the ROM (rom.nasm): BASIC's part is hidden,
+         -- and the RAM under it has UNDER's copy and the write after the lock
+         check("FFFFFF9D", "00000001");
+         check("00000903", "00000077");         -- the copy ran from the RAM
+         check("00000904", "00001234");         -- the RAM under 0x10, the whole ROM hidden
+         check("00000902", "5A5A0001");         -- the RAM under 0x7FE
+         check("000007FE", "5A5A0001");         -- which the link sees too
+         read_word("00000905", word_v);         -- the ROM's word 0x10, shown again
+         check("00000010", to_hstring(word_v));
+         wr("FFFFFF9D", "FFFFFFFC");            -- bits 31..2 are dropped: shown
+         check("FFFFFF9D", "00000000");
+         check("000007FE", "5A5A0000");         -- the ROM
+         -- While the ROM is shown, the RAM under it is at its other
+         -- addresses, as the ROM does not repeat with the RAM (issue #210):
+         -- at the RAM's size plus the address, in the top of the address
+         -- space, and through the byte windows
+         check("00001010", "00001234");
+         check("000017FE", "5A5A0001");
+         check("FFFFF7FE", "5A5A0001");
+         check("10004040", "00001234");         -- window 1, word 0x1010
+         check("20005FFB", "0000005A");         -- byte 3 of word 0x17FE
+         wr("000017FE", "7E577E57");            -- which is not a write to the ROM
+         check("000017FE", "7E577E57");
+         check("000007FE", "5A5A0000");
+         wr("20005FF8", "00000001");
+         check("000017FE", "7E577E01");
+         wr("000017FE", "5A5A0001");
+         wr("FFFFFF9D", "00000002");            -- the whole ROM hidden
+         check("00000010", "00001234");
+         check("00000000", first_v);            -- the RAM under 0, which MOVE @0, @0 wrote
+         wr("FFFFFF9D", "00000000");
+         check("00000010", to_hstring(word_v));
+         check("FFFFFFF2", "00000010");         -- the version
+         check("FFFFFFF3", "00000010");         -- the free space: 16 bytes
+         check("FFFFFF9E", "00001000");         -- the RAM's words, 2 ** G_RAM_ADDR_BITS
+         wr("FFFFFF9E", "00000001");            -- dropped
+         check("FFFFFF9E", "00001000");
+         check("FFFFFFB0", "00000000");         -- NET_IP, 0 after reset
+         check("FFFFFFB1", "0000024E");         -- NET_MAC_HI and NET_MAC_LO, 02:4E:49:43:45:00
+         check("FFFFFFB2", "49434500");
+         check("FFFFFFB3", "00000000");         -- the counts
+         check("FFFFFFB5", "00000000");
+         check("FFFFFFB6", "0000119E");         -- NET_STATUS: no host, port 4510
+         check("FFFFFFB7", "00000000");
+         wr("FFFFFFB0", "C0A80141");            -- 192.168.1.65
+         wr("FFFFFFB1", "FFFF0002");            -- bits 31..16 are dropped
+         wr("FFFFFFB2", "4E494301");
+         wr("FFFFFFB6", "00000001");            -- read only
+         check("FFFFFFB0", "C0A80141");
+         check("FFFFFFB1", "00000002");
+         check("FFFFFFB2", "4E494301");
+         check("FFFFFFB6", "0000119E");
+         check("00000000", first_v);            -- the ROM
+         wr("00000000", "12345678");            -- dropped
+         check("00000000", first_v);
+         check("00001000", "12345678");         -- and in the RAM under it
+         -- BASIC's part, 0x300-0x7FF: the core's write before the lock went
+         -- to the ROM, and read back right behind it, and the one after it
+         -- was dropped (rom.nasm); the link's go to the ROM after the lock,
+         -- also through a byte window
+         check("00000900", "00000001");
+         check("00000901", "5A5A0000");
+         check("000007FF", "00000001");
+         check("000007FE", "5A5A0000");
+         wr("000007FE", "11223344");
+         check("000007FE", "11223344");
+         wr("20001FF9", "000000EE");            -- byte 1 of 0x7FE
+         check("000007FE", "1122EE44");
+         read_word("00000300", word_v);         -- PUTS, the first word of BASIC's part,
+         wr("00000300", "22222222");            -- takes the link's write
+         check("00000300", "22222222");
+         wr("00000300", to_hstring(word_v));
+         check("000002FF", "00000000");         -- the last word of the monitor's part
+         wr("000002FF", "11111111");            -- drops it
+         check("000002FF", "00000000");
+         check("00000800", "00000000");         -- the RAM above the ROM
+         wr("00000800", "12345678");
+         check("00000800", "12345678");
+         wr("FFFFFF9D", "00000001");
+         wr("FFFFFFF0", "00000009");            -- hold the core, and hide the ROM
+         check("FFFFFFF0", "0000000B");         -- held, and still halted until a start
+         check("FFFFFF9D", "00000000");         -- the hold shows BASIC's part
+         wr("FFFFFF9D", "00000003");            -- and drops a write
+         check("FFFFFF9D", "00000000");
+         check("00000000", "12345678");         -- the RAM under the ROM, which the
+         check("000002FF", "11111111");         -- link's writes to the ROM wrote
+         wr("00000000", "ABCD1234");
+         check("00000000", "ABCD1234");
+         wr("000007FE", "CAFEBABE");            -- the RAM under BASIC's part
+         check("000007FE", "CAFEBABE");
+         wr("FFFFFFF0", "00000001");            -- the ROM shown again
+         check("00000000", first_v);
+         check("000007FE", "1122EE44");
+         wr("FFFFFFF0", "00000000");            -- the core boots from it again
+         expect_con("Hello from the ROM!" & C_LF);
+         expect_halt("01");
+         check("FFFFFFF0", "00000002");
+         check("00000900", "00000001");         -- the lock stays closed after a start:
+         check("00000901", "1122EE44");         -- both of the core's writes missed the ROM,
+         check("00000902", "1122EE45");         -- and went to the RAM under it, which
+         check("FFFFFF9D", "00000001");         -- rom.nasm left shown
+         check("000007FF", "00000002");
+         wr("FFFFFF9D", "00000000");
+         check("000007FF", "00000001");         -- the ROM
+         check("FFFFFFB0", "C0A80141");         -- the start keeps the station's addresses
+         check("FFFFFFB2", "4E494301");
+         wr("FFFFFFF0", "00000009");            -- hidden from here on
+         check("00000000", first_v);            -- MOVE @0, @0 wrote the RAM under 0
+      else
+         -- What the other parts need of what part 1 leaves: the station's
+         -- addresses, which the clear keeps, and the word of the ROM that
+         -- rom.nasm copies to 0x901 at a boot, which the reset checks. The ROM
+         -- is hidden from here on, as after part 1.
+         wr("FFFFFF9D", "00000000");
+         wr("000007FE", "1122EE44");
+         wr("FFFFFFB0", "C0A80141");
+         wr("FFFFFFB1", "00000002");
+         wr("FFFFFFB2", "4E494301");
+         wr("FFFFFFF0", "00000009");
       end if;
-      check("00000103", "00000000");         -- FS_CTRL, stopped
-      -- The microseconds, read right after the cycles
-      read_word("00000104", cycles_v);
-      read_word("00000105", micros_v);
-      report "tb_nicemon: " & to_hstring(micros_v) & " microseconds after " &
-             to_hstring(cycles_v) & " cycles, read by the core";
-      assert micros_v /= 0 and
-             (to_integer(micros_v) = to_integer(cycles_v) / (C_CLOCK_HZ / 1_000_000) or
-              to_integer(micros_v) = to_integer(cycles_v) / (C_CLOCK_HZ / 1_000_000) + 1)
-         report "tb_nicemon: the core reads a microsecond counter that does not match the cycle counter"
-         severity failure;
-      check("00000106", "00000000");                                    -- TIME_HI
-      check("00000107", "00005A5A");                                    -- the LEDs, written by the core
-      assert brd_led = X"5A5A"
-         report "tb_nicemon: the core's write to the LEDs does not go out"
-         severity failure;
-      check("00000108", "00000009");                                    -- the buttons
-      check("00000109", "00001234");                                    -- the switches
-      check("0000010A", "00001234");                                    -- the glyph's row, read at once
-      check("FFFE1005", "00001234");
-      check("0000010B", "0000" & to_hstring(C_FONT(16#41# * 32 + 9)));  -- Spleen's A
-      check("0000010C", "0000" & to_hstring(C_FONT(16#41# * 32 + 9)));  -- the write dropped
-      check("0000010D", "FFFE0000");                                    -- the font base
-      check("0000010E", "00018000");                                    -- the keys, the write dropped
-      assert scr_fnt_ram = '1'
-         report "tb_nicemon: the core's font base does not select the font RAM"
-         severity failure;
-      -- A start does not clear the screen's and the board's registers
-      check("FFFFFF81", "00000021");
-      check("FFFFFF94", "FEDCBA98");
-      check("FFFC0002", "00018000");         -- the host's keys
-      brd_btn <= "00000";
-      brd_sw  <= X"0000";
-      wait for 100 ns;
 
-      report "tb_nicemon: clear the memory";
-      wr("FFFFFFF0", "0000000D");
-      check("FFFFFFF0", "00000009");                                    -- held: the clear ends the halt
-      check("FFFFFFF1", "00000000");                                    -- and its reason
-      check("00000000", "00000000");
-      check("00000110", "00000000");
-      check("FFFF0000", "00000000");                                    -- the screen
-      check("FFFF07CF", "00000000");
-      check("FFFFFF02", "00000000");                                    -- the top of the memory
-      check("FFFFFF81", "00000000");                                    -- the screen's registers, as at the start
-      check("FFFFFF82", "00000000");
-      check("FFFFFF85", "00000000");
-      check("FFFFFF86", "00000000");                                    -- the font base
-      check("FFFC0002", "00018000");                                    -- the host's keys stay
-      assert scr_cur_x = 0 and scr_cur_y = 0 and scr_fnt_ram = '0'
-         report "tb_nicemon: the clear does not reset the cursor and the font base"
-         severity failure;
-      check("FFFE0000", "00000000");                                    -- the font RAM
-      check("FFFE1005", "00000000");
-      check("FFFE1FFF", "00000000");
-      check("FFFE2829", "0000" & to_hstring(C_FONT(16#41# * 32 + 9)));  -- the ROM stays
-      check("FFFFFF87", "00000000");                                    -- the text
-      check("FFFD2000", "00000000");                                    -- the palette
-      check("FFFD20FF", "00000000");
-      check("FFFD0000", "00000000");                                    -- the sprites
-      check("FFFD00FF", "00000000");
-      check("FFFD1001", "00000000");
-      check("FFFD4000", "00000000");
-      check("FFFD7FFF", "00000000");
-      check("FFFFFF93", "76543210");                                    -- the board's registers are kept
-      check("FFFFFFB0", "C0A80141");                                    -- and the station's addresses
+      if in_part(1) then
+         report "tb_nicemon: load " & G_HELLO_FILE;
+         load(G_HELLO_FILE, first_v);
+         check("00000000", first_v);
+         check("FFFFFFF0", "0000000B");
+         assert running = '0'
+            report "tb_nicemon: the core runs while it is held"
+            severity failure;
 
-      report "tb_nicemon: load " & G_RESERVED_FILE;
-      load(G_RESERVED_FILE, first_v);
-      wr("FFFFFFF0", "00000008");
-      expect_halt("02");                     -- a reserved control word
-      check("FFFFFFF1", "00000002");
-      check("FFFFFF42", steps(G_RESERVED_STEPS));
-      check("FFFFFFE1", "00000001");         -- R1
-      check("FFFFFFEF", "00000007");         -- R15
+         report "tb_nicemon: run";
+         wr("FFFFFFF0", "00000008");
+         expect_con("Hello, NICE!" & C_LF);
+         expect_halt("01");
+         check("FFFFFFF0", "0000000A");
+         check("FFFFFFF1", "00000001");         -- halted by HALT
+         check("FFFFFF42", steps(G_HELLO_STEPS));
+         check("FFFFFF43", "00000000");
+         -- The event counters count the program's own reads and stores, not
+         -- the link's (DEVICES.md §3), as niceemu counts them
+         check("FFFFFF4A", G_HELLO_EVENTS(1 to 8));
+         check("FFFFFF4C", G_HELLO_EVENTS(9 to 16));
+         check("FFFFFF4E", G_HELLO_EVENTS(17 to 24));
+         check("FFFFFF50", G_HELLO_EVENTS(25 to 32));
+         -- The microsecond counter stopped with the cycle counter, so it holds
+         -- the cycles over the cycles per microsecond
+         read_word("FFFFFF40", cycles_v);
+         read_word("FFFFFF44", micros_v);
+         check("FFFFFF45", "00000000");         -- the microseconds' high word
+         report "tb_nicemon: " & to_hstring(micros_v) & " microseconds after " &
+                to_hstring(cycles_v) & " cycles";
+         assert to_integer(micros_v) = to_integer(cycles_v) / (C_CLOCK_HZ / 1_000_000)
+            report "tb_nicemon: the microsecond counter does not match the cycle counter at " &
+                   natural'image(C_CLOCK_HZ) & " Hz"
+            severity failure;
 
-      report "tb_nicemon: load " & G_BYTEWIN_FILE;
-      wr("FFFFFFF0", "0000000D");
-      load(G_BYTEWIN_FILE, first_v);
-      wr("FFFFFFF0", "00000008");
-      expect_halt("01");
-      check("FFFFFF42", steps(G_BYTEWIN_STEPS));
-      check("FFFFFFE1", "00000001");         -- R1, byte 0
-      check("FFFFFFE2", "FFFFFF80");         -- R2, byte 3, signed
-      check("FFFFFFE3", "000000FF");         -- R3, byte 2
-      check("FFFFFFE4", "0000007F");         -- R4, byte 1, signed
-      check("FFFFFFE5", "FFFF8001");         -- R5, halfword 1, signed
-      check("FFFFFFE6", "00007FFF");         -- R6, halfword 0
-      check("FFFFFFE7", "80017FFF");         -- R7, the word
-      check("FFFFFFE8", "00007FFF");         -- R8, halfword 0, signed
-      check("FFFFFFE9", "00000022");         -- R9, byte 2 of word 0x204
-      check("FFFFFFEC", "00000078");         -- R12, indexed
-      check("00000202", "AB007800");         -- bytes 1 and 3
-      check("00000203", "CAFE1234");         -- halfwords 0 and 1
-      check("00000204", "11223344");         -- the word
-      check("20000809", "00000078");         -- the link reads a byte
-      check("5000080E", "FFFFCAFE");         -- and a signed halfword
-      wr("20000808", "123456EE");            -- and writes byte 0
-      check("00000202", "AB0078EE");
+         report "tb_nicemon: load " & G_ECHO_FILE;
+         wr("FFFFFFF0", "00000009");
+         load(G_ECHO_FILE, first_v);
+         wr("FFFFFFF0", "00000008");
+         assert running = '1'
+            report "tb_nicemon: the core does not run"
+            severity failure;
+         send_con("ab");
+         expect_con("ab");
+         -- While the program runs, the link reaches its debug registers only,
+         -- and reads R0-R15 live: R15 is in the loop that waits for a byte,
+         -- the three instructions of two words at 0, 2, and 4, and moves
+         -- between reads. The pipelined core commits an instruction at a
+         -- time, so its R15 is 0, 2, or 4; the multi-cycle core adds 1 to
+         -- R15 for each word it fetches, so a read within an instruction
+         -- shows its constant word, 1, 3, or 5, or 6 while the branch at 4
+         -- is carried out. The read of the console takes most of the loop,
+         -- so most reads show 0, and the link reads until R15 has moved.
+         check("FFFFFFF0", "00000008");
+         check("FFFFFFF3", "00000010");
+         read_word("FFFFFFEF", micros_v);
+         moved_v := false;
+         for i in 1 to 16 loop
+            exit when moved_v;
+            read_word("FFFFFFEF", cycles_v);
+            assert cycles_v <= 6
+               report "tb_nicemon: R15 is " & to_hstring(cycles_v) & " while the core waits for a byte"
+               severity failure;
+            if cycles_v /= micros_v then
+               moved_v := true;
+            end if;
+         end loop;
+         assert moved_v
+            report "tb_nicemon: R15 stays " & to_hstring(micros_v) & " while the core runs"
+            severity failure;
+         send(C_ESC & pkt('R', "000001000001"));
+         expect_answer("e5202#2E");
+         send(C_ESC & pkt('W', "00000100000100000000"));
+         expect_answer(pkt('e', "5702"));
+         -- A pause, which gives the link the memory and R0-R15
+         wr_pause("00000018");
+         check("FFFFFFF0", "00000018");
+         assert running = '0'
+            report "tb_nicemon: the core runs while it is paused"
+            severity failure;
+         check("00000000", first_v);
+         read_word("FFFFFFEF", cycles_v);
+         assert cycles_v < X"00000020"
+            report "tb_nicemon: R15 is " & to_hstring(cycles_v) & " while paused"
+            severity failure;
+         read_word("FFFFFF40", cycles_v);
+         check("FFFFFF40", to_hstring(cycles_v));
+         -- The word of random numbers, also while the core is paused: not 0,
+         -- two reads differ, a write is ignored, and the UART's input has
+         -- made the words others than those of a generator with no source
+         read_word("FFFFFF52", cycles_v);
+         wr("FFFFFF52", "00000000");
+         read_word("FFFFFF52", micros_v);
+         assert cycles_v /= 0 and micros_v /= 0 and cycles_v /= micros_v
+            report "tb_nicemon: RANDOM reads " & to_hstring(cycles_v) & " and " & to_hstring(micros_v)
+            severity failure;
+         wait until rising_edge(clk);
+         assert random /= random_none
+            report "tb_nicemon: the UART's input does not change the random words"
+            severity failure;
+         -- A write of R5, which the program does not use, reaches the core
+         wr("FFFFFFE5", "0000CAFE");
+         check("FFFFFFE5", "0000CAFE");
+         send_con("y");
+         wait for 40 * bit_time;
+         assert con_len = con_pos_v
+            report "tb_nicemon: the core echoed while it was paused"
+            severity failure;
+         check("FFFFFFF3", "0000000F");
+         wr("FFFFFFF0", "00000008");
+         expect_con("y");
+         check("FFFFFFF0", "00000008");
+         -- A write of R0-R15 while the core runs gets e04
+         send(C_ESC & pkt('W', "FFFFFFE5000100000000"));
+         expect_answer(pkt('e', "5704"));
+         -- Bytes with bit 7 set, and 0xFF as ESC ESC both ways
+         for i in high_v'range loop
+            high_v(i) := character'val(127 + i);
+         end loop;
+         send_con(high_v);
+         expect_con(high_v);
+         -- A byte with a bad stop bit is dropped, and the bytes right after it
+         -- arrive.
+         send_byte('x', '0');
+         wait for bit_time;
+         send_con("cd.");
+         expect_con("cd.");
+         expect_halt("01");
+         check("FFFFFFF0", "0000000A");
+         check("FFFFFFE5", "0000CAFE");         -- the core kept the write
 
-      report "tb_nicemon: load " & G_BREAK_FILE;
-      wr("FFFFFFF0", "0000000D");
-      check("FFFFFFF5", "00000004");         -- four breakpoints
-      load(G_BREAK_FILE, first_v);
-      wr("FFFFFFF8", "0000000B");            -- 0 at READ
-      wr("FFFFFFF9", "00000012");            -- 1 at ROUTINE
-      wr("FFFFFFF4", "00000003");
-      check("FFFFFFF4", "00000003");
-      wr_stop("00000008", pkt('x', "00"));
-      check("FFFFFFF0", "00000018");         -- paused
-      check("FFFFFFEF", "0000000B");         -- R15
-      check("FFFFFFF6", "00000100");         -- the stop
-      wr_stop("00000008", pkt('x', "01"));
-      check("FFFFFFEF", "00000012");
-      check("FFFFFFF6", "00000101");
-      wr("FFFFFFF4", "00000000");
-      wr("FFFFFFF0", "00000008");
-      expect_halt("01");
-      check("FFFFFFF6", "00000000");
-      check("FFFFFFE7", "00001234");         -- R7, from the routine
+         report "tb_nicemon: load " & G_FIFO_FILE;
+         wr("FFFFFFF0", "00000009");
+         load(G_FIFO_FILE, first_v);
+         wr("FFFFFFF0", "00000008");
+         send_con("0123456789abcdefX");
+         expect_pkt("o#6F");
+         expect_con("0123456789abcdef");
+         send_con(".");
+         expect_con(".");
+         expect_halt("01");
+         check("FFFFFFF0", "0000000A");
 
-      report "tb_nicemon: the watchpoints";
-      check("FFFFFFD5", "00000004");         -- four watchpoints
-      wr("FFFFFFD8", "00000200");            -- 0 and 1 at the word READ reads
-      wr("FFFFFFD9", "00000200");
-      wr("FFFFFFD4", "00000001");            -- 0 on its reads
-      check("FFFFFFD4", "00000001");
-      wr("FFFFFFF0", "00000009");
-      wr_stop("00000008", pkt('w', "00"));
-      check("FFFFFFF0", "00000018");         -- paused
-      check("FFFFFFEF", "0000000C");         -- R15 at TWO, after READ
-      check("FFFFFFD6", "0000000B");         -- the hit at READ
-      check("FFFFFFF6", "00000200");         -- the stop
-      wr("FFFFFFD4", "00000008");            -- 1 on its writes
-      wr_stop("00000008", pkt('w', "01"));
-      check("FFFFFFD6", "00000014");         -- the hit at STORE
-      check("FFFFFFF6", "00000201");
-      check("00000200", "00001234");
-      wr("FFFFFFD4", "00000000");
-      wr("FFFFFFF0", "00000008");
-      expect_halt("01");
-      check("FFFFFFD6", "00000000");
-      check("FFFFFFF6", "00000000");
-      wr("FFFFFFF4", "00000001");            -- start again, to READ
-      wr("FFFFFFF0", "00000009");
-      wr_stop("00000008", pkt('x', "00"));
-      check("FFFFFFF6", "00000100");
+         report "tb_nicemon: the math unit from the link";
+         wr("FFFFFF20", "000003E8");            -- A = 1000
+         wr("FFFFFF21", "00000007");            -- B = 7
+         check("FFFFFF28", "0000008E");         -- A / B = 142
+         check("FFFFFF24", "00001B58");         -- A * B = 7000
 
-      report "tb_nicemon: the clear ends the stop";
-      wr("FFFFFFF0", "0000000D");
-      check("FFFFFFF6", "00000000");
-      check("FFFFFFF0", "00000009");
-      wr("FFFFFFF4", "00000000");
+         report "tb_nicemon: the clock of the time of day from the link";
+         check("FFFFFF49", "00000000");         -- not set after reset
+         wr("FFFFFF47", "12345678");            -- the seconds, staged
+         wr("FFFFFF48", "00000009");
+         wr("FFFFFF46", "000F41F6");            -- 999990 us: sets the clock
+         check("FFFFFF49", "00000001");
+         wait for 20 us;
+         read_word("FFFFFF46", micros_v);       -- takes the snapshot
+         assert to_integer(micros_v) < 100
+            report "tb_nicemon: the clock's microseconds after a second are " & to_hstring(micros_v)
+            severity failure;
+         check("FFFFFF47", "12345679");         -- the next second
+         check("FFFFFF48", "00000009");
+         check("FFFFFF45", "00000000");         -- the counters' words around it
+         wr("FFFFFF49", "00000000");            -- clears "set"
+         check("FFFFFF49", "00000000");
+         check("FFFFFF48", "00000009");
+         wr("FFFFFF46", "00000000");            -- sets it again, at the staged time
+         check("FFFFFF49", "00000001");
 
-      report "tb_nicemon: load " & G_EOF_FILE;
-      wr("FFFFFFF0", "0000000D");
-      load(G_EOF_FILE, first_v);
-      wr("FFFFFFF0", "00000008");
-      send_con("ab");
-      expect_con("ab");
-      send_break;
-      expect_halt("01");
-      check("FFFFFFE1", "00000200");         -- R1, the end of the input
-      send_con("zz");                        -- dropped, as the core has halted
-      check("FFFFFFF0", "0000000A");
-      check("FFFFFFF3", "00000010");
+         report "tb_nicemon: load " & G_DEVICES_FILE;
+         wr("FFFFFFF0", "00000009");
+         load(G_DEVICES_FILE, first_v);
+         wr("FFFFFFF0", "00000008");
+         expect_halt("01");
+         check("FFFFFFF0", "0000000A");
+         check("00000100", "0000008E");         -- 1000 / 7 = 142
+         check("00000101", "00000006");         -- 1000 % 7 = 6
+         check("00000102", "FFFFFF72");         -- -1000 / 7 = -142
+         check("00000103", "FFFFE4A8");         -- -1000 * 7 = -7000
+         check("00000104", "00000001");         -- instructions between two reads
+         check("00000106", "4061DB6D");         -- 1000.0 / 7.0 in the FPU
+         check("00000107", "B6DB6DB7");
+         check("00000108", "0000008E");         -- as a word, 142
+         check("FFFFFF89", "4027E792");         -- its square root, X, over the link
+         check("FFFFFF88", "0AF6B214");
+         check("FFFFFF8D", "00200001");         -- the status: depth 1, fits
+         check("FFFFFF09", "21510000");         -- the sound: 0x2151, its FIFO empty
+         wr("FFFFFF08", "000020C7");            -- a write, which the next sample takes
+         wait for 40 us;                        -- two samples' time
+         check("FFFFFF09", "21510000");
+         check("FFFFFF0C", "10000000");         -- the player: depth 4096, empty
+         wr("FFFFFF0B", "00000001");            -- a rate of 1 sets 1000 Hz
+         check("FFFFFF0B", "000003E8");
+         wr("FFFFFF0C", "80000000");            -- the reset stops it
+         check("FFFFFF0B", "00000000");
+         check("FFFFFF0C", "10000000");
+         wr("FFFFFF0D", "12345678");
+         check("FFFFFF0D", "00000000");
+         check("FFFFFF49", "00000001");         -- the start kept the clock
+         read_word("FFFFFF46", micros_v);
+         check("FFFFFF48", "00000009");
 
-      report "tb_nicemon: the keyboard";
-      wr("FFFFFFF0", "00000009");
-      kbd_send("xyz");                       -- dropped, as the core is held
-      load(G_FIFO_FILE, first_v);
-      wr("FFFFFFF0", "00000008");
-      kbd_send("0123456789abcdefXYZ.");
-      expect_con("0123456789abcdefXYZ.");
-      expect_halt("01");
-      check("FFFFFFF0", "0000000A");
+         report "tb_nicemon: load " & G_EMU_FILE;
+         wr("FFFFFFF0", "00000009");
+         load(G_EMU_FILE, first_v);
+         wr("FFFFFFF0", "00000008");
+         expect_halt("01");
+         check("FFFFFFF0", "0000000A");
+         check("FFFFFF42", steps(G_EMU_STEPS));
+         check("FFFFFF20", "00000000");         -- the math unit's A, reset
+         check("FFFF0000", "00000041");         -- the screen
+         check("FFFF07CF", "00000042");
+         check("00000000", first_v);            -- not overwritten by the screen
+         check("00000110", "00001234");         -- memory at 0xFFFFFF03
+         check("FFFFFF03", "00001234");
+         check("00000111", "00000002");         -- the read counter, as the program read it
+         check("FFFFFFE0", "00000000");         -- R0
+         check("FFFFFFE5", "0000CAFE");         -- R5
+         check("FFFFFFEE", "01000000");         -- R14, the status register
+         check("FFFFFFEF", "0000001B");         -- R15, after the HALT
+         -- The link's reads of the console and the read counter return 0, and
+         -- its writes to them are dropped (DEBUG.md §3).
+         check("FFFFFF00", "00000000");
+         check("FFFFFF01", "00000000");
+         wr("FFFFFF00", "00000041");
+         wr("FFFFFF01", "00000055");
 
-      report "tb_nicemon: the keyboard after a break";
-      wr("FFFFFFF0", "00000009");
-      load(G_FIFO_FILE, first_v);
-      wr("FFFFFFF0", "00000008");
-      send_con("ab");
-      expect_con("ab");
-      send_break;                            -- the line's input ends
-      send_con("zz");                        -- dropped by the link
-      kbd_send("cd.");                       -- the keys still come
-      expect_con("cd.");
-      expect_halt("01");
-      check("FFFFFFF3", "00000010");         -- the FIFO is empty: no "zz"
+         report "tb_nicemon: load " & G_COUNT_FILE;
+         wr("FFFFFFF0", "00000009");
+         load(G_COUNT_FILE, first_v);
+         wr("FFFFFFF0", "00000008");
+         expect_halt("01");
+         check("00000100", "00000003");         -- the count that emu.nasm left
+         expect_con("");
+         assert con_len = con_pos_v
+            report "tb_nicemon: the link's write to the console reached the UART"
+            severity failure;
+      end if;
 
-      report "tb_nicemon: a connection over TCP renews the line";
-      wr("FFFFFFF0", "00000009");
-      load(G_FIFO_FILE, first_v);
-      wr("FFFFFFF0", "00000008");
-      net_on <= '1';                         -- a host connects: the link is on TCP
-      net_renew;
-      send_con("ab");
-      expect_con("ab");
-      net_break;                             -- the host's half-close
-      send_con("zz");                        -- dropped by the link
-      net_renew;                             -- the next host connects
-      send_con("cd.");                       -- and its bytes reach the program
-      expect_con("cd.");
-      expect_halt("01");
-      check("FFFFFFF3", "00000010");         -- the FIFO is empty: no "zz"
-      check("FFFFFFB6", "8000119E");         -- NET_STATUS: a host, on port 4510
-      net_on <= '0';                         -- the host leaves: the link goes back to the UART
-      wait until rising_edge(clk);
-      check("FFFFFFB6", "0000119E");
+      if in_part(2) then
+         report "tb_nicemon: the screen's registers";
+         check("FFFFFF60", "00000001");         -- the fetch statistics run
+         read_word("FFFFFF61", fs_v);           -- but not after the halt
+         wait for 1 us;
+         check("FFFFFF61", to_hstring(fs_v));
+         wr("FFFFFF60", "00000000");            -- stop them
+         check("FFFFFF60", "00000000");
+         wr("FFFFFF60", "00000003");            -- run, and clear
+         check("FFFFFF60", "00000001");
+         wr("FFFFFF80", "000000E0");            -- the cursor shown, blinking
+         wr("FFFFFF81", "0000004F");            -- column 79
+         wr("FFFFFF82", "00000018");            -- row 24
+         wr("FFFFFF85", "00000050");            -- the display offset, one row
+         check("FFFFFF80", "000000E0");
+         check("FFFFFF81", "0000004F");
+         check("FFFFFF82", "00000018");
+         check("FFFFFF85", "00000050");
+         wr("FFFFFF83", "00000001");            -- not a register
+         check("FFFFFF83", "00000000");
+         check("FFFFFF8F", "00000000");
+         assert scr_cur_x = to_slv(79, 7) and scr_cur_y = to_slv(24, 5) and scr_cur_mode = "011"
+            report "tb_nicemon: the cursor's registers do not go out"
+            severity failure;
+         assert scr_offs = 0
+            report "tb_nicemon: the display offset goes out while not enabled"
+            severity failure;
+         wr("FFFFFF80", "00000C50");            -- the offset enabled, a small cursor
+         check("FFFFFF80", "00000C50");
+         assert scr_offs = 80 and scr_cur_mode = "101"
+            report "tb_nicemon: the display offset does not go out"
+            severity failure;
+         wr("FFFFFF80", "00000000");
 
-      report "tb_nicemon: a flood over TCP waits for a program that reads";
-      wr("FFFFFFF0", "00000009");
-      load(G_FIFO_FILE, first_v);
-      wr("FFFFFFF0", "00000008");
-      net_on <= '1';
-      net_renew;
-      t0_v := now;
-      send_con(C_FLOOD & ".");               -- held back while the FIFO is full
-      assert now - t0_v > 20 us
-         report "tb_nicemon: the flood over TCP was not held back"
-         severity failure;
-      expect_con(C_FLOOD & ".");             -- none lost
-      expect_halt("01");                     -- and no `o` before the halt
-      check("FFFFFFF3", "00000010");
+         report "tb_nicemon: the fonts";
+         check("FFFE2829", "0000" & to_hstring(C_FONT(16#41# * 32 + 9)));  -- Spleen's A, row 9
+         check("FFFE3FFF", "0000" & to_hstring(C_FONT(8191)));
+         check("FFFE3000", "0000FFFF");                                    -- row 0 of 0x80, the upper half block
+         wr("FFFE2829", "00000000");                                       -- the ROM takes no write
+         check("FFFE2829", "0000" & to_hstring(C_FONT(16#41# * 32 + 9)));
+         check("FFFE0000", "00000000");                                    -- the font RAM, 0 at power-up
+         -- The RAM that the range aliases is not written
+         read_word("00000FFF", alias_v);
+         wr("FFFE0000", "1234ABCD");            -- bits 31..16 are dropped
+         wr("FFFE1FFF", "0000FFFF");
+         check("FFFE0000", "0000ABCD");
+         check("FFFE1FFF", "0000FFFF");
+         check("00000FFF", to_hstring(alias_v));
+         check("FFFFFF86", "00000000");         -- the font base
+         wr("FFFFFF86", "FFFE0000");
+         check("FFFFFF86", "FFFE0000");
+         assert scr_fnt_ram = '1'
+            report "tb_nicemon: the font base does not select the font RAM"
+            severity failure;
+         wr("FFFFFF86", "FFFE0001");            -- reserved, so the ROM is shown
+         check("FFFFFF86", "FFFE0001");
+         assert scr_fnt_ram = '0'
+            report "tb_nicemon: a reserved font base selects the font RAM"
+            severity failure;
+         wr("FFFFFF86", "00000000");
 
-      report "tb_nicemon: a flood over TCP to a paused program gives one o";
-      wr("FFFFFFF0", "00000009");
-      load(G_FIFO_FILE, first_v);
-      wr("FFFFFFF0", "00000008");
-      wr_pause("00000018");
-      send_con("0123456789abcdef");          -- fills the FIFO
-      send_con("X");                         -- waits in the link
-      t0_v := now;
-      send_con("YZ");                        -- Z waits behind X, until the wait ends
-      assert now - t0_v >= C_LINK_WAIT - 20 * C_PERIOD and
-             now - t0_v <= C_LINK_WAIT + 200 * C_PERIOD
-         report "tb_nicemon: the wait over TCP took " & time'image(now - t0_v) &
-                ", not " & time'image(C_LINK_WAIT)
-         severity failure;
-      expect_pkt("o#6F");                    -- X is lost
-      check("FFFFFFF3", "00000000");         -- Y and Z are lost at once, with no second `o`
-      wr("FFFFFFF0", "00000008");
-      expect_con("0123456789abcdef");
-      send_con(".");                         -- there is room again: no wait
-      expect_con(".");
-      expect_halt("01");
+         report "tb_nicemon: the bitmap mode, the sprites, and the frame counter";
+         wr("FFFFFF87", "00000001");            -- no chunky mode on a small screen
+         check("FFFFFF87", "00000000");
+         wr("FFFFFF87", "00000101");
+         check("FFFFFF87", "00000000");
+         wr("FFFFFF87", "00000003");
+         check("FFFFFF87", "00000000");
+         wr("FFFFFF87", "00000103");
+         check("FFFFFF87", "00000000");
+         wr("FFFFFF87", "00000301");
+         check("FFFFFF87", "00000000");
+         wr("FFFFFF87", "00000400");
+         check("FFFFFF87", "00000000");
+         wr("FFFFFF87", "00000200");            -- the text with its attributes
+         check("FFFFFF87", "00000200");
+         wr("FFFFFF87", "00000302");            -- which each mode keeps
+         check("FFFFFF87", "00000302");
+         assert scr_mode = "1110"
+            report "tb_nicemon: the mode word does not select the attributes"
+            severity failure;
+         wr("FFFFFF87", "00000100");            -- the text with the sprites
+         check("FFFFFF87", "00000100");
+         wr("FFFFFF87", "00000002");            -- the bitmap mode
+         check("FFFFFF87", "00000002");
+         wr("FFFFFF87", "00000102");            -- with the sprites, which the clear ends
+         check("FFFFFF87", "00000102");
+         assert scr_mode = "0110"
+            report "tb_nicemon: the mode word does not select the bitmap mode and the sprites"
+            severity failure;
+         -- The palette keeps bits 23..0, and leaves the RAM it aliases
+         read_word("00000000", alias_v);
+         read_word("00000100", alias2_v);
+         check("FFFD2000", "00000000");          -- 0 at power-up
+         wr("FFFD2000", "AB123456");
+         wr("FFFD20FF", "FFFFFFFF");
+         check("FFFD2000", "00123456");
+         check("FFFD20FF", "00FFFFFF");
+         -- The sprites' words: a position keeps all its bits, a control word
+         -- bits 31, 12..8, and 6..0, a color of a palette bits 23..0, and a word of a
+         -- bitmap all its bits
+         check("FFFD0000", "00000000");          -- 0 at power-up
+         check("FFFD7FFF", "00000000");
+         wr("FFFD0000", "FFF80064");
+         wr("FFFD00FE", "12345678");
+         wr("FFFD0001", "FFFFFFFF");
+         wr("FFFD00FF", "7FFFFF85");
+         wr("FFFD1001", "AB123456");
+         wr("FFFD17FF", "FFFFFFFF");
+         wr("FFFD4000", "89ABCDEF");
+         wr("FFFD7FFF", "FEDCBA98");
+         check("FFFD0000", "FFF80064");
+         check("FFFD00FE", "12345678");
+         check("FFFD0001", "80001F7F");
+         check("FFFD00FF", "00001F05");
+         check("FFFD1001", "00123456");
+         check("FFFD17FF", "00FFFFFF");
+         check("FFFD4000", "89ABCDEF");
+         check("FFFD7FFF", "FEDCBA98");
+         -- The reserved words of the block read 0 and take no write
+         wr("FFFD0100", "11111111");
+         wr("FFFD0FFF", "11111111");
+         wr("FFFD1800", "11111111");
+         wr("FFFD2100", "11111111");
+         wr("FFFD3FFF", "11111111");
+         check("FFFD0100", "00000000");
+         check("FFFD0FFF", "00000000");
+         check("FFFD1800", "00000000");
+         check("FFFD2100", "00000000");
+         check("FFFD3FFF", "00000000");
+         check("00000000", to_hstring(alias_v));
+         check("00000100", to_hstring(alias2_v));
+         check("FFFD8000", to_hstring(alias_v)); -- past the block, the RAM
+         -- The frame counter counts the toggles, one every 2 us, and drops a
+         -- write
+         -- (each read takes the link's bytes too, so the time is measured)
+         read_word("FFFFFF10", frame_v);
+         t0_v := now;
+         wait for 20 us;
+         read_word("FFFFFF10", alias2_v);
+         assert to_integer(alias2_v - frame_v) >= (now - t0_v) / 2 us - 3 and
+                to_integer(alias2_v - frame_v) <= (now - t0_v) / 2 us + 3
+            report "tb_nicemon: the frame counter counted " & to_hstring(alias2_v - frame_v) &
+                   " in " & time'image(now - t0_v)
+            severity failure;
+         wr("FFFFFF10", "12345678");
+         read_word("FFFFFF10", frame_v);
+         assert frame_v - alias2_v <= 1000
+            report "tb_nicemon: the frame counter took a write: " & to_hstring(frame_v)
+            severity failure;
 
-      report "tb_nicemon: a host that leaves during the wait";
-      wr("FFFFFFF0", "00000009");
-      load(G_FIFO_FILE, first_v);
-      wr("FFFFFFF0", "00000008");
-      wr_pause("00000018");
-      send_con("0123456789abcdef");
-      send_con("X");                         -- waits in the link
-      t0_v := now;
-      wait for 10 * C_PERIOD;
-      net_on <= '0';                         -- the host leaves
-      expect_pkt("o#6F");                    -- X is lost at once, and the `o` goes on the UART
-      assert now - t0_v < C_LINK_WAIT / 2
-         report "tb_nicemon: the byte waited after the host left"
-         severity failure;
-      wr("FFFFFFF0", "00000008");            -- over the UART
-      expect_con("0123456789abcdef");
-      send_con(".");
-      expect_con(".");
-      expect_halt("01");
+         report "tb_nicemon: the keys held down";
+         check("FFFC0000", "00000010");         -- 0x04
+         check("FFFC0001", "00000000");
+         check("FFFC0002", "00010000");         -- 0x50
+         check("FFFC0007", "80000000");         -- 0xFF
+         check("FFFC0008", "4B455953");         -- "KEYS"
+         check("FFFC0009", "00000000");
+         check("FFFC00FF", "00000000");
+         read_word("00000001", alias_v);
+         wr("FFFC0008", "12345678");
+         wr("FFFC0009", "12345678");
+         check("FFFC0008", "4B455953");
+         check("FFFC0009", "00000000");
+         check("00000001", to_hstring(alias_v));
+         -- The host's keys, a word at a time, ORed with the keyboard's
+         for i in 0 to 7 loop
+            wr("FFFC000" & integer'image(i), "8000000" & integer'image(i + 1));
+         end loop;
+         check("FFFC0000", "80000011");
+         check("FFFC0001", "80000002");
+         check("FFFC0002", "80010003");
+         for i in 3 to 7 loop
+            check("FFFC000" & integer'image(i), "8000000" & integer'image(i + 1));
+         end loop;
+         check("00000001", to_hstring(alias_v));
+         for i in 0 to 7 loop
+            wr("FFFC000" & integer'image(i), "00000000");
+         end loop;
+         check("FFFC0000", "00000010");         -- the keyboard's keys stay
+         check("FFFC0001", "00000000");
+         check("FFFC0007", "80000000");
+         wr("FFFC0002", "00008000");            -- 0x4F, held from here on
 
-      report "tb_nicemon: load " & G_SD_FILE;
-      wr("FFFFFFF0", "00000009");
-      load(G_SD_FILE, first_v);
-      wr("FFFFFFF0", "00000008");
-      -- The first Init after reset clocks 1024 bytes before the card's
-      -- start-up (src/sd/sd_spi.vhd), which takes about 2 ms here.
-      wait until running = '0' for 20 ms;
-      expect_halt("01");
-      check("FFFFFF42", steps(G_SD_STEPS));
-      -- The words of "niceemu --sd0 sd.img -d 0x200:32" for the program
-      check("00000200", "00000002");         -- SD_SLOTS
-      check("00000201", "00000014");         -- present, changed
-      check("00000202", "00000000");         -- SD_LAST before Init
-      check("00000203", "00000002");         -- Read before Init: not ready
-      check("00000204", "00000016");
-      check("00000205", "0000020C");         -- Init: present, ready, type 2
-      check("00000206", "000003FF");         -- SD_LAST
-      check("00000207", "00000000");
-      check("00000208", "00000000");         -- command 7 is ignored
-      check("00000209", "00000000");         -- Read of sector 1
-      check("0000020A", "0D0C0B0A");         -- bytes 512..515
-      check("0000020B", "29282726");
-      check("0000020C", "13121110");         -- chunk 15
-      check("0000020D", "00000002");         -- SD_CHUNK takes bits 3..0
-      check("0000020E", "4D4C4B4A");
-      check("0000020F", "00000007");         -- sector 1024 is out of range
-      check("00000210", "0000020E");
-      check("00000211", "00000000");         -- Write of sector 0
-      check("00000212", "81807F7E");         -- sector 1 again
-      check("00000213", "CAFEF00D");         -- sector 0, as written
-      check("00000214", "0D0C0B0A");
-      check("00000215", "00000000");
-      check("00000216", "00000001");         -- SD_SELECT takes bits 3..0
-      check("00000217", "00000000");         -- slot 1 is empty
-      check("00000218", "00000001");         -- Init: no card
-      check("00000219", "00000002");
-      check("0000021A", "00000006");         -- slot 0: not ready, not changed
-      check("0000021B", "00000000");
-      check("0000021C", "00000002");         -- Read: not ready
-      check("0000021D", "00000001");         -- slot 5: no card
-      check("0000021E", "FFFB0000");         -- SD_BUFFER
-      check("0000021F", "00000001");         -- a write of SD_ERROR is ignored
-      check("00000220", "FFFB0000");         -- and one of SD_BUFFER
-      check("00000221", "0D0C0B0A");         -- the block of the buffer: word 0
-      check("00000222", "13121110");         -- word 127
-      check("00000223", "81807F7E");         -- word 29
-      check("00000224", "DEADBEEF");         -- word 42 written, in SD_BUF2
-      check("00000225", "600DF00D");         -- SD_BUF7 written, in word 47
-      check("00000226", "00000005");         -- SD_CHUNK as it was
-      check("00000227", "00000000");         -- Write of sector 0
-      check("00000228", "A2A1A09F");         -- sector 1 again, word 100
-      check("00000229", "11223344");         -- sector 0, as written
-      check("0000022A", "DEADBEEF");
-      check("FFFFFFA0", "0000020C");         -- the controller at the end
-      check("FFFFFFA4", "00000000");
-      check("FFFFFFA8", "ADACABAA");         -- chunk 5 of sector 0
-      check("FFFFFFAF", "600DF00D");
-      -- The link reaches the registers and the buffer while the core is
-      -- halted. It starts no command here: with G_SD_HOLD_ACK its write
-      -- would wait for the end of the command, and the bytes of the packet
-      -- after it would be lost meanwhile. On the boards the ACK is not held.
-      wr("FFFFFFA2", "0000000F");
-      check("FFFFFFA2", "0000000F");
-      check("FFFFFFAF", "13121110");         -- bytes 1020..1023 of the image
-      -- The same through the block, which leaves SD_CHUNK alone, and whose
-      -- reserved words read 0 and take no write
-      check("FFFB0000", "0D0C0B0A");
-      check("FFFB002A", "DEADBEEF");
-      check("FFFB007F", "13121110");
-      wr("FFFB007F", "12345678");
-      check("FFFB007F", "12345678");
-      check("FFFFFFAF", "12345678");
-      check("FFFFFFA2", "0000000F");
-      wr("FFFB0080", "0000ABCD");
-      check("FFFB0080", "00000000");
-      check("FFFB0000", "0D0C0B0A");
-      check("FFFB00FF", "00000000");
+         report "tb_nicemon: the board's devices";
+         check("FFFFFF90", "00000000");         -- all clear after reset
+         wr("FFFFFF90", "0000A5C3");
+         wr("FFFFFF91", "00000123");
+         wr("FFFFFF92", "00000FED");
+         wr("FFFFFF93", "76543210");
+         wr("FFFFFF94", "FEDCBA98");
+         check("FFFFFF90", "0000A5C3");
+         check("FFFFFF91", "00000123");
+         check("FFFFFF92", "00000FED");
+         check("FFFFFF93", "76543210");
+         check("FFFFFF94", "FEDCBA98");
+         assert brd_led = X"A5C3" and brd_rgb0 = X"123" and brd_rgb1 = X"FED" and
+                brd_seg = X"FEDCBA9876543210"
+            report "tb_nicemon: the board's registers do not go out"
+            severity failure;
+         wr("FFFFFF91", "0000FFFF");            -- bits above the levels are dropped
+         check("FFFFFF91", "00000FFF");
+         brd_btn <= "10110";
+         brd_sw  <= X"8001";
+         wait for 100 ns;
+         check("FFFFFF95", "00000016");
+         check("FFFFFF96", "00008001");
+         wr("FFFFFF95", "0000001F");            -- read only
+         wr("FFFFFF96", "0000FFFF");
+         check("FFFFFF95", "00000016");
+         check("FFFFFF96", "00008001");
+         wr("FFFFFF97", "00000007");            -- not registers
+         check("FFFFFF97", "00000000");
+         wr("FFFFFF9F", "00000001");            -- not a baud rate, dropped
+         check("FFFFFF9F", "00895440");
+         check("FFFFFF90", "0000A5C3");         -- the other words took no write
+         brd_btn <= "00000";
+         brd_sw  <= X"0000";
+         wait for 100 ns;
 
-      report "tb_nicemon: load " & G_ETH_FILE;
-      wr("FFFFFFF0", "00000009");
-      -- niceemu's MAC address, as the frames of G_ETH_IN_FILE are to it
-      wr("FFFFFFB1", "0000024E");
-      wr("FFFFFFB2", "49434500");
-      load(G_ETH_FILE, first_v);
-      wr("FFFFFFF0", "00000008");
-      wait until running = '0' for 1 ms;
-      expect_halt("01");
-      check("FFFFFF42", steps(G_ETH_STEPS));
-      -- The words of "niceemu --eth-in test/eth.in -d 0x200:46" for it
-      check("00000200", "00000000");         -- ETH_CSR after reset
-      check("00000201", "00000000");         -- ETH_RX_LEN
-      check("00000202", "00000000");         -- ETH_DROPPED
-      check("00000203", "00000003");         -- enabled, a frame waits
-      check("00000204", "0000003C");         -- A
-      check("00000205", "00000001");         -- C dropped
-      check("00000206", "0000024E");         -- A's destination
-      check("00000207", "49434500");
-      check("00000208", "02000000");         -- its source
-      check("00000209", "000188B5");         -- and the EtherType
-      check("0000020A", "00010203");
-      check("0000020B", "04050607");
-      check("0000020C", "08090A0B");
-      check("0000020D", "0C0D0E0F");
-      check("0000020E", "10111213");         -- chunk 1
-      check("0000020F", "00000000");         -- chunk 48
-      check("00000210", "0000013F");         -- ETH_CHUNK after 0x1FF
-      check("00000211", "0000000E");         -- B
-      check("00000212", "000288B5");
-      check("00000213", "000005EA");         -- L1, long
-      check("00000214", "001188B5");
-      check("00000215", "D8D9DADB");         -- its last 4 bytes
-      check("00000216", "0000000E");         -- D, after L2 to L5
-      check("00000217", "000388B5");
-      check("00000218", "00000000");         -- the queue is empty
-      check("00000219", "00000001");
-      check("0000021A", "00000003");         -- F arrived after the send
-      check("0000021B", "000005EA");         -- it lies around the end of the queue
-      check("0000021C", "000688B5");
-      check("0000021D", "00010203");
-      check("0000021E", "70717273");
-      check("0000021F", "D8D9DADB");
-      check("00000220", "450088B5");         -- the send buffer
-      check("00000221", "00000009");         -- no broadcasts
-      check("00000222", "0000000B");         -- H, and not G, waits
-      check("00000223", "0000000E");
-      check("00000224", "000888B5");
-      check("00000225", "00000002");         -- C and M dropped
-      check("00000226", "00000003");         -- broadcasts again
-      check("00000227", "0000000B");
-      check("00000228", "00000014");         -- N, to everyone
-      check("00000229", "000E88B5");
-      check("0000022A", "00000000");         -- N released
-      check("0000022B", "00000000");         -- after a write of 0
-      check("0000022C", "00000000");
-      check("0000022D", "00000000");
-      -- The port at the end, as the link reads it while the core is halted
-      check("FFFFFFC0", "00000000");
-      check("FFFFFFC3", "00000100");
-      check("FFFFFFC8", "0000FFFF");         -- the send buffer's first words
-      check("FFFFFFC9", "FFFFFFFF");
-      check("FFFFFFCA", "024E4943");
-      check("FFFFFFCB", "450088B5");
+         report "tb_nicemon: load " & G_COUNTERS_FILE;
+         wr("FFFFFFF0", "00000009");
+         load(G_COUNTERS_FILE, first_v);
+         wr("FFFFFF81", "00000021");            -- the cursor's column
+         brd_btn <= "01001";
+         brd_sw  <= X"1234";
+         wait for 100 ns;
+         wr("FFFFFFF0", "00000008");
+         expect_halt("01");
+         check("FFFFFFF0", "0000000A");
+         -- The start cleared the fetch statistics, which counted since the
+         -- link cleared them, and the program stopped them
+         read_word("00000100", fs_v);
+         report "tb_nicemon: " & to_hstring(fs_v) & " cycles of fetch statistics";
+         assert fs_v /= 0 and fs_v < 64
+            report "tb_nicemon: the start does not clear the fetch statistics, or they do not count"
+            severity failure;
+         -- The FS_CAUSE words sum to FS_CYCLES, which stays stopped
+         check("00000102", to_hstring(fs_v));
+         check("FFFFFF61", to_hstring(fs_v));
+         -- Every cycle of the multi-cycle core is OTHER
+         if G_NICE = "multi" then
+            check("00000101", to_hstring(fs_v));
+         end if;
+         check("00000103", "00000000");         -- FS_CTRL, stopped
+         -- The microseconds, read right after the cycles
+         read_word("00000104", cycles_v);
+         read_word("00000105", micros_v);
+         report "tb_nicemon: " & to_hstring(micros_v) & " microseconds after " &
+                to_hstring(cycles_v) & " cycles, read by the core";
+         assert micros_v /= 0 and
+                (to_integer(micros_v) = to_integer(cycles_v) / (C_CLOCK_HZ / 1_000_000) or
+                 to_integer(micros_v) = to_integer(cycles_v) / (C_CLOCK_HZ / 1_000_000) + 1)
+            report "tb_nicemon: the core reads a microsecond counter that does not match the cycle counter"
+            severity failure;
+         check("00000106", "00000000");                                    -- TIME_HI
+         check("00000107", "00005A5A");                                    -- the LEDs, written by the core
+         assert brd_led = X"5A5A"
+            report "tb_nicemon: the core's write to the LEDs does not go out"
+            severity failure;
+         check("00000108", "00000009");                                    -- the buttons
+         check("00000109", "00001234");                                    -- the switches
+         check("0000010A", "00001234");                                    -- the glyph's row, read at once
+         check("FFFE1005", "00001234");
+         check("0000010B", "0000" & to_hstring(C_FONT(16#41# * 32 + 9)));  -- Spleen's A
+         check("0000010C", "0000" & to_hstring(C_FONT(16#41# * 32 + 9)));  -- the write dropped
+         check("0000010D", "FFFE0000");                                    -- the font base
+         check("0000010E", "00018000");                                    -- the keys, the write dropped
+         assert scr_fnt_ram = '1'
+            report "tb_nicemon: the core's font base does not select the font RAM"
+            severity failure;
+         -- A start does not clear the screen's and the board's registers
+         check("FFFFFF81", "00000021");
+         check("FFFFFF94", "FEDCBA98");
+         check("FFFC0002", "00018000");         -- the host's keys
+         brd_btn <= "00000";
+         brd_sw  <= X"0000";
+         wait for 100 ns;
 
-      report "tb_nicemon: the UART's baud rate";
-      check("FFFFFF9F", "00895440");         -- 9000000, G_UART_BAUDRATE
-      wr("FFFFFF9F", "00001234");            -- not a rate it takes, dropped
-      check("FFFFFF9F", "00895440");
-      -- The line quiet for longer than the wait, which then starts at the
-      -- write
-      wait for 1100 us;
-      wr("FFFFFF9F", "001E8480");            -- 2000000, and the k at the old rate
-      -- The new rate waits for 1 ms with nothing sent: a read before it
-      -- is answered at the old rate, and starts the wait again
-      wait for 600 us;
-      check("FFFFFF9F", "001E8480");
-      wait for 600 us;
-      check("FFFFFF9F", "001E8480");
-      wait for 1100 us;
-      bit_time <= C_BIT_2M;
-      wait for 1 us;                         -- for the new bit time to show
-      check("FFFFFF9F", "001E8480");         -- at 2 Mbaud
-      check("FFFFFFF2", "00000010");
+         report "tb_nicemon: clear the memory";
+         wr("FFFFFFF0", "0000000D");
+         check("FFFFFFF0", "00000009");                                    -- held: the clear ends the halt
+         check("FFFFFFF1", "00000000");                                    -- and its reason
+         check("00000000", "00000000");
+         check("00000110", "00000000");
+         check("FFFF0000", "00000000");                                    -- the screen
+         check("FFFF07CF", "00000000");
+         check("FFFFFF02", "00000000");                                    -- the top of the memory
+         check("FFFFFF81", "00000000");                                    -- the screen's registers, as at the start
+         check("FFFFFF82", "00000000");
+         check("FFFFFF85", "00000000");
+         check("FFFFFF86", "00000000");                                    -- the font base
+         check("FFFC0002", "00018000");                                    -- the host's keys stay
+         assert scr_cur_x = 0 and scr_cur_y = 0 and scr_fnt_ram = '0'
+            report "tb_nicemon: the clear does not reset the cursor and the font base"
+            severity failure;
+         check("FFFE0000", "00000000");                                    -- the font RAM
+         check("FFFE1005", "00000000");
+         check("FFFE1FFF", "00000000");
+         check("FFFE2829", "0000" & to_hstring(C_FONT(16#41# * 32 + 9)));  -- the ROM stays
+         check("FFFFFF87", "00000000");                                    -- the text
+         check("FFFD2000", "00000000");                                    -- the palette
+         check("FFFD20FF", "00000000");
+         check("FFFD0000", "00000000");                                    -- the sprites
+         check("FFFD00FF", "00000000");
+         check("FFFD1001", "00000000");
+         check("FFFD4000", "00000000");
+         check("FFFD7FFF", "00000000");
+         check("FFFFFF93", "76543210");                                    -- the board's registers are kept
+         check("FFFFFFB0", "C0A80141");                                    -- and the station's addresses
 
-      report "tb_nicemon: a reset while the core runs";
-      wr("FFFFFF81", "00000021");
-      wr("FFFFFF86", "FFFE0000");
-      wr("FFFFFF85", "00000050");
-      wr("FFFFFF90", "0000A5C3");
-      wr("FFFFFFF8", "00001000");            -- a breakpoint the echo never reaches
-      wr("FFFFFFF4", "00000001");
-      wr("FFFFFFF0", "00000009");
-      load(G_ECHO_FILE, first_v);
-      wr("FFFFFFF0", "00000008");
-      send_con("ab");
-      expect_con("ab");
-      wait until rising_edge(clk);
-      rst      <= '1';
-      bit_time <= C_BIT_TIME;
-      wait for 100 ns;
-      wait until rising_edge(clk);
-      rst <= '0';
-      -- The core boots from the ROM again, and the UART is back at
-      -- G_UART_BAUDRATE
-      expect_pkt("b10#C3");
-      expect_con("Hello from the ROM!" & C_LF);
-      expect_halt("01");
-      check("FFFFFFF0", "00000002");
-      check("FFFFFF9D", "00000001");         -- rom.nasm hid BASIC's part,
-      check("000007FF", "00000002");         -- whose RAM has its write after the lock
-      wr("FFFFFF9D", "00000000");
-      check("000007FF", "00000001");         -- a reset keeps the ROM's lock closed
-      check("00000901", "1122EE44");
-      check("FFFFFF81", "00000000");         -- the screen's registers
-      check("FFFFFF85", "00000000");
-      check("FFFFFF86", "00000000");
-      check("FFFC0002", "00010000");         -- the host's keys
-      check("FFFFFF90", "00000000");         -- the board's registers
-      check("FFFFFF94", "00000000");
-      check("FFFFFF9F", "00895440");         -- the baud rate
-      check("FFFFFFB0", "00000000");         -- the station's addresses
-      check("FFFFFFB2", "49434500");
-      check("FFFFFFF4", "00000000");         -- the breakpoints
-      check("FFFFFFF8", "00000000");
-      assert scr_cur_x = 0 and scr_offs = 0 and brd_led = 0 and brd_seg = 0
-         report "tb_nicemon: the reset does not clear the screen's and the board's registers"
-         severity failure;
-      -- The sources of the random words that the test moves: the UART, a
+         report "tb_nicemon: load " & G_RESERVED_FILE;
+         load(G_RESERVED_FILE, first_v);
+         wr("FFFFFFF0", "00000008");
+         expect_halt("02");                     -- a reserved control word
+         check("FFFFFFF1", "00000002");
+         check("FFFFFF42", steps(G_RESERVED_STEPS));
+         check("FFFFFFE1", "00000001");         -- R1
+         check("FFFFFFEF", "00000007");         -- R15
+
+         report "tb_nicemon: load " & G_BYTEWIN_FILE;
+         wr("FFFFFFF0", "0000000D");
+         load(G_BYTEWIN_FILE, first_v);
+         wr("FFFFFFF0", "00000008");
+         expect_halt("01");
+         check("FFFFFF42", steps(G_BYTEWIN_STEPS));
+         check("FFFFFFE1", "00000001");         -- R1, byte 0
+         check("FFFFFFE2", "FFFFFF80");         -- R2, byte 3, signed
+         check("FFFFFFE3", "000000FF");         -- R3, byte 2
+         check("FFFFFFE4", "0000007F");         -- R4, byte 1, signed
+         check("FFFFFFE5", "FFFF8001");         -- R5, halfword 1, signed
+         check("FFFFFFE6", "00007FFF");         -- R6, halfword 0
+         check("FFFFFFE7", "80017FFF");         -- R7, the word
+         check("FFFFFFE8", "00007FFF");         -- R8, halfword 0, signed
+         check("FFFFFFE9", "00000022");         -- R9, byte 2 of word 0x204
+         check("FFFFFFEC", "00000078");         -- R12, indexed
+         check("00000202", "AB007800");         -- bytes 1 and 3
+         check("00000203", "CAFE1234");         -- halfwords 0 and 1
+         check("00000204", "11223344");         -- the word
+         check("20000809", "00000078");         -- the link reads a byte
+         check("5000080E", "FFFFCAFE");         -- and a signed halfword
+         wr("20000808", "123456EE");            -- and writes byte 0
+         check("00000202", "AB0078EE");
+      end if;
+
+      if in_part(3) then
+         report "tb_nicemon: load " & G_BREAK_FILE;
+         wr("FFFFFFF0", "0000000D");
+         check("FFFFFFF5", "00000004");         -- four breakpoints
+         load(G_BREAK_FILE, first_v);
+         wr("FFFFFFF8", "0000000B");            -- 0 at READ
+         wr("FFFFFFF9", "00000012");            -- 1 at ROUTINE
+         wr("FFFFFFF4", "00000003");
+         check("FFFFFFF4", "00000003");
+         wr_stop("00000008", pkt('x', "00"));
+         check("FFFFFFF0", "00000018");         -- paused
+         check("FFFFFFEF", "0000000B");         -- R15
+         check("FFFFFFF6", "00000100");         -- the stop
+         wr_stop("00000008", pkt('x', "01"));
+         check("FFFFFFEF", "00000012");
+         check("FFFFFFF6", "00000101");
+         wr("FFFFFFF4", "00000000");
+         wr("FFFFFFF0", "00000008");
+         expect_halt("01");
+         check("FFFFFFF6", "00000000");
+         check("FFFFFFE7", "00001234");         -- R7, from the routine
+
+         report "tb_nicemon: the watchpoints";
+         check("FFFFFFD5", "00000004");         -- four watchpoints
+         wr("FFFFFFD8", "00000200");            -- 0 and 1 at the word READ reads
+         wr("FFFFFFD9", "00000200");
+         wr("FFFFFFD4", "00000001");            -- 0 on its reads
+         check("FFFFFFD4", "00000001");
+         wr("FFFFFFF0", "00000009");
+         wr_stop("00000008", pkt('w', "00"));
+         check("FFFFFFF0", "00000018");         -- paused
+         check("FFFFFFEF", "0000000C");         -- R15 at TWO, after READ
+         check("FFFFFFD6", "0000000B");         -- the hit at READ
+         check("FFFFFFF6", "00000200");         -- the stop
+         wr("FFFFFFD4", "00000008");            -- 1 on its writes
+         wr_stop("00000008", pkt('w', "01"));
+         check("FFFFFFD6", "00000014");         -- the hit at STORE
+         check("FFFFFFF6", "00000201");
+         check("00000200", "00001234");
+         wr("FFFFFFD4", "00000000");
+         wr("FFFFFFF0", "00000008");
+         expect_halt("01");
+         check("FFFFFFD6", "00000000");
+         check("FFFFFFF6", "00000000");
+         wr("FFFFFFF4", "00000001");            -- start again, to READ
+         wr("FFFFFFF0", "00000009");
+         wr_stop("00000008", pkt('x', "00"));
+         check("FFFFFFF6", "00000100");
+
+         report "tb_nicemon: the clear ends the stop";
+         wr("FFFFFFF0", "0000000D");
+         check("FFFFFFF6", "00000000");
+         check("FFFFFFF0", "00000009");
+         wr("FFFFFFF4", "00000000");
+
+         report "tb_nicemon: load " & G_EOF_FILE;
+         wr("FFFFFFF0", "0000000D");
+         load(G_EOF_FILE, first_v);
+         wr("FFFFFFF0", "00000008");
+         send_con("ab");
+         expect_con("ab");
+         send_break;
+         expect_halt("01");
+         check("FFFFFFE1", "00000200");         -- R1, the end of the input
+         send_con("zz");                        -- dropped, as the core has halted
+         check("FFFFFFF0", "0000000A");
+         check("FFFFFFF3", "00000010");
+
+         report "tb_nicemon: the keyboard";
+         wr("FFFFFFF0", "00000009");
+         kbd_send("xyz");                       -- dropped, as the core is held
+         load(G_FIFO_FILE, first_v);
+         wr("FFFFFFF0", "00000008");
+         kbd_send("0123456789abcdefXYZ.");
+         expect_con("0123456789abcdefXYZ.");
+         expect_halt("01");
+         check("FFFFFFF0", "0000000A");
+
+         report "tb_nicemon: the keyboard after a break";
+         wr("FFFFFFF0", "00000009");
+         load(G_FIFO_FILE, first_v);
+         wr("FFFFFFF0", "00000008");
+         send_con("ab");
+         expect_con("ab");
+         send_break;                            -- the line's input ends
+         send_con("zz");                        -- dropped by the link
+         kbd_send("cd.");                       -- the keys still come
+         expect_con("cd.");
+         expect_halt("01");
+         check("FFFFFFF3", "00000010");         -- the FIFO is empty: no "zz"
+
+         report "tb_nicemon: a connection over TCP renews the line";
+         wr("FFFFFFF0", "00000009");
+         load(G_FIFO_FILE, first_v);
+         wr("FFFFFFF0", "00000008");
+         net_on <= '1';                         -- a host connects: the link is on TCP
+         net_renew;
+         send_con("ab");
+         expect_con("ab");
+         net_break;                             -- the host's half-close
+         send_con("zz");                        -- dropped by the link
+         net_renew;                             -- the next host connects
+         send_con("cd.");                       -- and its bytes reach the program
+         expect_con("cd.");
+         expect_halt("01");
+         check("FFFFFFF3", "00000010");         -- the FIFO is empty: no "zz"
+         check("FFFFFFB6", "8000119E");         -- NET_STATUS: a host, on port 4510
+         net_on <= '0';                         -- the host leaves: the link goes back to the UART
+         wait until rising_edge(clk);
+         check("FFFFFFB6", "0000119E");
+
+         report "tb_nicemon: a flood over TCP waits for a program that reads";
+         wr("FFFFFFF0", "00000009");
+         load(G_FIFO_FILE, first_v);
+         wr("FFFFFFF0", "00000008");
+         net_on <= '1';
+         net_renew;
+         t0_v := now;
+         send_con(C_FLOOD & ".");               -- held back while the FIFO is full
+         assert now - t0_v > 20 us
+            report "tb_nicemon: the flood over TCP was not held back"
+            severity failure;
+         expect_con(C_FLOOD & ".");             -- none lost
+         expect_halt("01");                     -- and no `o` before the halt
+         check("FFFFFFF3", "00000010");
+
+         report "tb_nicemon: a flood over TCP to a paused program gives one o";
+         wr("FFFFFFF0", "00000009");
+         load(G_FIFO_FILE, first_v);
+         wr("FFFFFFF0", "00000008");
+         wr_pause("00000018");
+         send_con("0123456789abcdef");          -- fills the FIFO
+         send_con("X");                         -- waits in the link
+         t0_v := now;
+         send_con("YZ");                        -- Z waits behind X, until the wait ends
+         assert now - t0_v >= C_LINK_WAIT - 20 * C_PERIOD and
+                now - t0_v <= C_LINK_WAIT + 200 * C_PERIOD
+            report "tb_nicemon: the wait over TCP took " & time'image(now - t0_v) &
+                   ", not " & time'image(C_LINK_WAIT)
+            severity failure;
+         expect_pkt("o#6F");                    -- X is lost
+         check("FFFFFFF3", "00000000");         -- Y and Z are lost at once, with no second `o`
+         wr("FFFFFFF0", "00000008");
+         expect_con("0123456789abcdef");
+         send_con(".");                         -- there is room again: no wait
+         expect_con(".");
+         expect_halt("01");
+
+         report "tb_nicemon: a host that leaves during the wait";
+         wr("FFFFFFF0", "00000009");
+         load(G_FIFO_FILE, first_v);
+         wr("FFFFFFF0", "00000008");
+         wr_pause("00000018");
+         send_con("0123456789abcdef");
+         send_con("X");                         -- waits in the link
+         t0_v := now;
+         wait for 10 * C_PERIOD;
+         net_on <= '0';                         -- the host leaves
+         expect_pkt("o#6F");                    -- X is lost at once, and the `o` goes on the UART
+         assert now - t0_v < C_LINK_WAIT / 2
+            report "tb_nicemon: the byte waited after the host left"
+            severity failure;
+         wr("FFFFFFF0", "00000008");            -- over the UART
+         expect_con("0123456789abcdef");
+         send_con(".");
+         expect_con(".");
+         expect_halt("01");
+      end if;
+
+      if in_part(4) then
+         report "tb_nicemon: load " & G_SD_FILE;
+         wr("FFFFFFF0", "00000009");
+         load(G_SD_FILE, first_v);
+         wr("FFFFFFF0", "00000008");
+         -- The first Init after reset clocks 1024 bytes before the card's
+         -- start-up (src/sd/sd_spi.vhd), which takes about 2 ms here.
+         wait until running = '0' for 20 ms;
+         expect_halt("01");
+         check("FFFFFF42", steps(G_SD_STEPS));
+         -- The words of "niceemu --sd0 sd.img -d 0x200:32" for the program
+         check("00000200", "00000002");         -- SD_SLOTS
+         check("00000201", "00000014");         -- present, changed
+         check("00000202", "00000000");         -- SD_LAST before Init
+         check("00000203", "00000002");         -- Read before Init: not ready
+         check("00000204", "00000016");
+         check("00000205", "0000020C");         -- Init: present, ready, type 2
+         check("00000206", "000003FF");         -- SD_LAST
+         check("00000207", "00000000");
+         check("00000208", "00000000");         -- command 7 is ignored
+         check("00000209", "00000000");         -- Read of sector 1
+         check("0000020A", "0D0C0B0A");         -- bytes 512..515
+         check("0000020B", "29282726");
+         check("0000020C", "13121110");         -- chunk 15
+         check("0000020D", "00000002");         -- SD_CHUNK takes bits 3..0
+         check("0000020E", "4D4C4B4A");
+         check("0000020F", "00000007");         -- sector 1024 is out of range
+         check("00000210", "0000020E");
+         check("00000211", "00000000");         -- Write of sector 0
+         check("00000212", "81807F7E");         -- sector 1 again
+         check("00000213", "CAFEF00D");         -- sector 0, as written
+         check("00000214", "0D0C0B0A");
+         check("00000215", "00000000");
+         check("00000216", "00000001");         -- SD_SELECT takes bits 3..0
+         check("00000217", "00000000");         -- slot 1 is empty
+         check("00000218", "00000001");         -- Init: no card
+         check("00000219", "00000002");
+         check("0000021A", "00000006");         -- slot 0: not ready, not changed
+         check("0000021B", "00000000");
+         check("0000021C", "00000002");         -- Read: not ready
+         check("0000021D", "00000001");         -- slot 5: no card
+         check("0000021E", "FFFB0000");         -- SD_BUFFER
+         check("0000021F", "00000001");         -- a write of SD_ERROR is ignored
+         check("00000220", "FFFB0000");         -- and one of SD_BUFFER
+         check("00000221", "0D0C0B0A");         -- the block of the buffer: word 0
+         check("00000222", "13121110");         -- word 127
+         check("00000223", "81807F7E");         -- word 29
+         check("00000224", "DEADBEEF");         -- word 42 written, in SD_BUF2
+         check("00000225", "600DF00D");         -- SD_BUF7 written, in word 47
+         check("00000226", "00000005");         -- SD_CHUNK as it was
+         check("00000227", "00000000");         -- Write of sector 0
+         check("00000228", "A2A1A09F");         -- sector 1 again, word 100
+         check("00000229", "11223344");         -- sector 0, as written
+         check("0000022A", "DEADBEEF");
+         check("FFFFFFA0", "0000020C");         -- the controller at the end
+         check("FFFFFFA4", "00000000");
+         check("FFFFFFA8", "ADACABAA");         -- chunk 5 of sector 0
+         check("FFFFFFAF", "600DF00D");
+         -- The link reaches the registers and the buffer while the core is
+         -- halted. It starts no command here: with G_SD_HOLD_ACK its write
+         -- would wait for the end of the command, and the bytes of the packet
+         -- after it would be lost meanwhile. On the boards the ACK is not held.
+         wr("FFFFFFA2", "0000000F");
+         check("FFFFFFA2", "0000000F");
+         check("FFFFFFAF", "13121110");         -- bytes 1020..1023 of the image
+         -- The same through the block, which leaves SD_CHUNK alone, and whose
+         -- reserved words read 0 and take no write
+         check("FFFB0000", "0D0C0B0A");
+         check("FFFB002A", "DEADBEEF");
+         check("FFFB007F", "13121110");
+         wr("FFFB007F", "12345678");
+         check("FFFB007F", "12345678");
+         check("FFFFFFAF", "12345678");
+         check("FFFFFFA2", "0000000F");
+         wr("FFFB0080", "0000ABCD");
+         check("FFFB0080", "00000000");
+         check("FFFB0000", "0D0C0B0A");
+         check("FFFB00FF", "00000000");
+      end if;
+
+      if in_part(5) then
+         report "tb_nicemon: load " & G_ETH_FILE;
+         wr("FFFFFFF0", "00000009");
+         -- niceemu's MAC address, as the frames of G_ETH_IN_FILE are to it
+         wr("FFFFFFB1", "0000024E");
+         wr("FFFFFFB2", "49434500");
+         load(G_ETH_FILE, first_v);
+         wr("FFFFFFF0", "00000008");
+         wait until running = '0' for 1 ms;
+         expect_halt("01");
+         check("FFFFFF42", steps(G_ETH_STEPS));
+         -- The words of "niceemu --eth-in test/eth.in -d 0x200:46" for it
+         check("00000200", "00000000");         -- ETH_CSR after reset
+         check("00000201", "00000000");         -- ETH_RX_LEN
+         check("00000202", "00000000");         -- ETH_DROPPED
+         check("00000203", "00000003");         -- enabled, a frame waits
+         check("00000204", "0000003C");         -- A
+         check("00000205", "00000001");         -- C dropped
+         check("00000206", "0000024E");         -- A's destination
+         check("00000207", "49434500");
+         check("00000208", "02000000");         -- its source
+         check("00000209", "000188B5");         -- and the EtherType
+         check("0000020A", "00010203");
+         check("0000020B", "04050607");
+         check("0000020C", "08090A0B");
+         check("0000020D", "0C0D0E0F");
+         check("0000020E", "10111213");         -- chunk 1
+         check("0000020F", "00000000");         -- chunk 48
+         check("00000210", "0000013F");         -- ETH_CHUNK after 0x1FF
+         check("00000211", "0000000E");         -- B
+         check("00000212", "000288B5");
+         check("00000213", "000005EA");         -- L1, long
+         check("00000214", "001188B5");
+         check("00000215", "D8D9DADB");         -- its last 4 bytes
+         check("00000216", "0000000E");         -- D, after L2 to L5
+         check("00000217", "000388B5");
+         check("00000218", "00000000");         -- the queue is empty
+         check("00000219", "00000001");
+         check("0000021A", "00000003");         -- F arrived after the send
+         check("0000021B", "000005EA");         -- it lies around the end of the queue
+         check("0000021C", "000688B5");
+         check("0000021D", "00010203");
+         check("0000021E", "70717273");
+         check("0000021F", "D8D9DADB");
+         check("00000220", "450088B5");         -- the send buffer
+         check("00000221", "00000009");         -- no broadcasts
+         check("00000222", "0000000B");         -- H, and not G, waits
+         check("00000223", "0000000E");
+         check("00000224", "000888B5");
+         check("00000225", "00000002");         -- C and M dropped
+         check("00000226", "00000003");         -- broadcasts again
+         check("00000227", "0000000B");
+         check("00000228", "00000014");         -- N, to everyone
+         check("00000229", "000E88B5");
+         check("0000022A", "00000000");         -- N released
+         check("0000022B", "00000000");         -- after a write of 0
+         check("0000022C", "00000000");
+         check("0000022D", "00000000");
+         -- The port at the end, as the link reads it while the core is halted
+         check("FFFFFFC0", "00000000");
+         check("FFFFFFC3", "00000100");
+         check("FFFFFFC8", "0000FFFF");         -- the send buffer's first words
+         check("FFFFFFC9", "FFFFFFFF");
+         check("FFFFFFCA", "024E4943");
+         check("FFFFFFCB", "450088B5");
+      end if;
+
+      if in_part(6) then
+         report "tb_nicemon: the UART's baud rate";
+         check("FFFFFF9F", "00895440");         -- 9000000, G_UART_BAUDRATE
+         wr("FFFFFF9F", "00001234");            -- not a rate it takes, dropped
+         check("FFFFFF9F", "00895440");
+         -- The line quiet for longer than the wait, which then starts at the
+         -- write
+         wait for 1100 us;
+         wr("FFFFFF9F", "001E8480");            -- 2000000, and the k at the old rate
+         -- The new rate waits for 1 ms with nothing sent: a read before it
+         -- is answered at the old rate, and starts the wait again
+         wait for 600 us;
+         check("FFFFFF9F", "001E8480");
+         wait for 600 us;
+         check("FFFFFF9F", "001E8480");
+         wait for 1100 us;
+         bit_time <= C_BIT_2M;
+         wait for 1 us;                         -- for the new bit time to show
+         check("FFFFFF9F", "001E8480");         -- at 2 Mbaud
+         check("FFFFFFF2", "00000010");
+
+         report "tb_nicemon: a reset while the core runs";
+         wr("FFFFFF81", "00000021");
+         wr("FFFFFF86", "FFFE0000");
+         wr("FFFFFF85", "00000050");
+         wr("FFFFFF90", "0000A5C3");
+         wr("FFFFFFF8", "00001000");            -- a breakpoint the echo never reaches
+         wr("FFFFFFF4", "00000001");
+         wr("FFFFFFF0", "00000009");
+         load(G_ECHO_FILE, first_v);
+         wr("FFFFFFF0", "00000008");
+         send_con("ab");
+         expect_con("ab");
+         wait until rising_edge(clk);
+         rst      <= '1';
+         bit_time <= C_BIT_TIME;
+         wait for 100 ns;
+         wait until rising_edge(clk);
+         rst <= '0';
+         -- The core boots from the ROM again, and the UART is back at
+         -- G_UART_BAUDRATE
+         expect_pkt("b10#C3");
+         expect_con("Hello from the ROM!" & C_LF);
+         expect_halt("01");
+         check("FFFFFFF0", "00000002");
+         check("FFFFFF9D", "00000001");         -- rom.nasm hid BASIC's part,
+         check("000007FF", "00000002");         -- whose RAM has its write after the lock
+         wr("FFFFFF9D", "00000000");
+         check("000007FF", "00000001");         -- a reset keeps the ROM's lock closed
+         check("00000901", "1122EE44");
+         check("FFFFFF81", "00000000");         -- the screen's registers
+         check("FFFFFF85", "00000000");
+         check("FFFFFF86", "00000000");
+         check("FFFC0002", "00010000");         -- the host's keys
+         check("FFFFFF90", "00000000");         -- the board's registers
+         check("FFFFFF94", "00000000");
+         check("FFFFFF9F", "00895440");         -- the baud rate
+         check("FFFFFFB0", "00000000");         -- the station's addresses
+         check("FFFFFFB2", "49434500");
+         check("FFFFFFF4", "00000000");         -- the breakpoints
+         check("FFFFFFF8", "00000000");
+         assert scr_cur_x = 0 and scr_offs = 0 and brd_led = 0 and brd_seg = 0
+            report "tb_nicemon: the reset does not clear the screen's and the board's registers"
+            severity failure;
+      end if;
+
+      -- The sources of the random words that the part moves: the UART, a
       -- key, the buttons and the switches, and the card of slot 0
-      assert (seen_0 and seen_1 and C_SOURCES) = C_SOURCES
+      assert (seen_0 and seen_1 and part_sources(G_PART)) = part_sources(G_PART)
          report "tb_nicemon: the sources that changed are " & to_hstring(seen_0 and seen_1)
          severity failure;
       assert pkt_len = pkt_pos_v and con_len = con_pos_v

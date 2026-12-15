@@ -585,6 +585,16 @@ rate are cleared. The header of
 `sim/tb_nicemon.vhd` lists the steps in order. `tb_nicemon` and
 `tb_hello` take `-gG_*_FILE=` generics, as `sim/Makefile` shows.
 
+The steps are six parts, which the generic `G_PART` selects, and
+`make -C sim tb_nicemon` runs them as the targets `tb_nicemon-1` to
+`tb_nicemon-6`, side by side with `-j`, each with a log of its own,
+`tb_nicemon_N.log`. Each part starts from a reset, and the link writes
+what the earlier parts leave that it needs. They take about 10 minutes
+together, where the steps one after another took over an hour. The SD
+card's part is the slowest for its simulated time, as the card's model
+runs its SPI clock. `G_PART = 0`, the default, runs all the steps in
+order, as one test.
+
 ### The simulated board
 
 `make cosim` runs the system in GHDL, with its debug UART on a TCP port of
