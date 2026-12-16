@@ -210,6 +210,7 @@ begin
       variable line_v  : unsigned(4 downto 0);
       variable i_v     : unsigned(2 downto 0);
       variable j_v     : unsigned(1 downto 0);
+      variable sh_v    : unsigned(31 downto 0);
       variable low_v   : unsigned(1 downto 0);
       variable g_v     : unsigned(1 downto 0);
       variable group_v : signed(14 downto 0);
@@ -299,10 +300,13 @@ begin
                   end if;
                   i_v := i_v xor (2 downto 0 => mirror_x);
                   j_v := j_v xor (1 downto 0 => mirror_x);
+                  -- A shift, not a slice by a variable, which GHDL 4.1 cannot synthesize
                   if bit8 = '1' then
-                     px_value(g) <= bm_i(8 * to_integer(j_v) + 7 downto 8 * to_integer(j_v));
+                     sh_v        := shift_right(unsigned(bm_i), 8 * to_integer(j_v));
+                     px_value(g) <= std_logic_vector(sh_v(7 downto 0));
                   else
-                     px_value(g) <= "0000" & bm_i(31 - 4 * to_integer(i_v) downto 28 - 4 * to_integer(i_v));
+                     sh_v        := shift_right(unsigned(bm_i), 28 - 4 * to_integer(i_v));
+                     px_value(g) <= "0000" & std_logic_vector(sh_v(3 downto 0));
                   end if;
                end loop;
                px_valid  <= '1';
