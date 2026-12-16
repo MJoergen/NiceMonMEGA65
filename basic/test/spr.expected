@@ -37,10 +37,14 @@ READY.
 SPRITE 1, OFF: ? HEX$(PEEK(0xFFFD0003))
 00001F05
 READY.
-SPRITE 1, ON, 5, 1, 1, 1, 1, 1, 1
+SPRITE 1, ON, 5, 0, 0, 0, 0, 0, 1: ? HEX$(PEEK(0xFFFD0003)): SPRITE 1, ON, 5, 1, 1, 1, 1, 1, 1: ? HEX$(PEEK(0xFFFD0003))
+80002005
+80003F05
+READY.
+SPRITE 1, ON, 5, 1, 1, 1, 1, 1, 1, 1
 Syntax error
 SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
-SPRITE N, ON, B, P, EX, EY, MX, MY  1: behind text, wide, high, mirrored
+SPRITE N, ON, B, P, EX, EY, MX, MY, C  1: behind, wide, high, mirrored, 8-bit
 SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
 READY.
 SPRCOLOR 0, 1, 255, 128, 0: SPRCOLOR 127, 15, 1, 2, 3: ? HEX$(PEEK(0xFFFD1001)), HEX$(PEEK(0xFFFD17FF))
@@ -54,6 +58,14 @@ FFFD7FFC 00000000 00000000 00000000 00000000
 READY.
 A$ = "1": SPRDEF 5, 1, A$ + "2345678.......................F": DUMP 0xFFFD4284, 4
 FFFD4284 12345678 00000000 00000000 0000000F
+READY.
+SPRDEF 7, 2, "0123456789ABCDEFfedcba9876543210................1.2.3.4.FF00FF0.": DUMP 0xFFFD4310, 8
+FFFD4310 67452301 EFCDAB89 98BADCFE 10325476
+FFFD4314 00000000 00000000 40302010 00FF00FF
+READY.
+SPRDEF 6, 31, "F" + STRING$(62, ".") + "1": DUMP 0xFFFD43F8, 8
+FFFD43F8 000000F0 00000000 00000000 00000000
+FFFD43FC 00000000 00000000 00000000 01000000
 READY.
 SPRITE OFF: ? HEX$(PEEK(0xFFFD0001)), HEX$(PEEK(0xFFFD00FF)), HEX$(PEEK(0xFFFFFF87))
 00000000        0000007F        00000000
@@ -70,25 +82,25 @@ READY.
 SPRITE 0, ON, 1,
 Syntax error
 SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
-SPRITE N, ON, B, P, EX, EY, MX, MY  1: behind text, wide, high, mirrored
+SPRITE N, ON, B, P, EX, EY, MX, MY, C  1: behind, wide, high, mirrored, 8-bit
 SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
 READY.
 SPRITE 0
 Syntax error
 SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
-SPRITE N, ON, B, P, EX, EY, MX, MY  1: behind text, wide, high, mirrored
+SPRITE N, ON, B, P, EX, EY, MX, MY, C  1: behind, wide, high, mirrored, 8-bit
 SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
 READY.
 SPRITE 0, 1
 Syntax error
 SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
-SPRITE N, ON, B, P, EX, EY, MX, MY  1: behind text, wide, high, mirrored
+SPRITE N, ON, B, P, EX, EY, MX, MY, C  1: behind, wide, high, mirrored, 8-bit
 SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
 READY.
 SPRITE
 Syntax error
 SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
-SPRITE N, ON, B, P, EX, EY, MX, MY  1: behind text, wide, high, mirrored
+SPRITE N, ON, B, P, EX, EY, MX, MY, C  1: behind, wide, high, mirrored, 8-bit
 SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
 READY.
 MOVSPR 0, 32768, 0
@@ -126,6 +138,22 @@ READY.
 SPRDEF 0, 0, "...............................G"
 Illegal quantity
 READY.
+SPRDEF 6, 32, STRING$(64, "1")
+Illegal quantity
+READY.
+SPRDEF 6, 0, STRING$(63, "1")
+Illegal quantity
+READY.
+SPRDEF 6, 0, STRING$(65, "1")
+Illegal quantity
+READY.
+SPRDEF 6, 0, STRING$(63, "1") + "g"
+Illegal quantity
+READY.
+DUMP 0xFFFD4300, 8
+FFFD4300 00000000 00000000 00000000 00000000
+FFFD4304 00000000 00000000 00000000 00000000
+READY.
 SPRDEF 0, 0, 1
 Type mismatch
 READY.
@@ -154,7 +182,7 @@ READY.
 SPRITE = 1
 Syntax error
 SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
-SPRITE N, ON, B, P, EX, EY, MX, MY  1: behind text, wide, high, mirrored
+SPRITE N, ON, B, P, EX, EY, MX, MY, C  1: behind, wide, high, mirrored, 8-bit
 SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
 READY.
 HALT
@@ -186,7 +214,7 @@ Screen:
 |SPRITE = 1
 |Syntax error
 |SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
-|SPRITE N, ON, B, P, EX, EY, MX, MY  1: behind text, wide, high, mirrored
+|SPRITE N, ON, B, P, EX, EY, MX, MY, C  1: behind, wide, high, mirrored, 8-bit
 |SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
 |READY.
 |HALT

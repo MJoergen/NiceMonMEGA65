@@ -1,7 +1,7 @@
 -- The memories of the block for video at 0xFFFD0000-7FFF of nice_cpu's
 -- doc/DEVICES.md §1.12 and §13: the palette of the bitmap mode, with
--- G_BITMAP, and the sprites' positions, control words, palettes, and
--- bitmaps, with G_SPRITES (issues #189 and #190). The bus reads and writes
+-- G_BITMAP or G_SPRITES, and the sprites' positions, control words,
+-- palettes, and bitmaps, with G_SPRITES (issues #189, #190, and #233). The bus reads and writes
 -- them in the system clock domain, and the display reads them in the VGA
 -- clock domain.
 --
@@ -10,20 +10,25 @@
 -- is decoded by bits 14..12, and the parts within:
 --   0x0000-00FF  the sprites' positions, at the even words, all 32 bits,
 --                and their control words, at the odd words, which keep
---                bits 31, 12..8, and 6..0
+--                bits 31, 13..8, and 6..0
 --   0x1000-17FF  the sprites' palettes, 16 colors a sprite, bits 23..0
---   0x2000-20FF  the palette of the bitmap mode, bits 23..0
+--   0x2000-20FF  the palette of the bitmap mode, bits 23..0, which the
+--                sprites of 8 bits a pixel have too
 --   0x4000-7FFF  the bitmaps, 128 of 32 rows of 4 words, all 32 bits
 -- Each part is a memory of its own (vid_ram.vhd), so each word is read
 -- back as it was kept, and a part that is missing, and the reserved words
 -- between them, read 0 and take no write. we_i writes wdata_i at addr_i,
 -- and rdata_o is the word at addr_i a cycle later, as block RAM reads, as
--- nicemon.vhd reads the fonts. A control word is kept as 13 bits,
--- bits 31, 12..8, and 6..0 in this order.
+-- nicemon.vhd reads the fonts. A control word is kept as 14 bits,
+-- bits 31, 13..8, and 6..0 in this order.
 --
 -- The display's ports, in the VGA clock domain, give the word at their
 -- address a cycle later: the palette's color, a sprite's position and
--- control word, a color of a sprite's palette, and a word of a bitmap.
+-- control word, a color of a sprite's palette, a word of a bitmap, and a
+-- color of the palette for the sprites of 8 bits a pixel. The display
+-- reads the palette for the bitmap mode on the one port and the sprites
+-- read it on the other, so the sprites have a copy of their own, written
+-- with the palette, from which they read.
 --
 -- RESET
 -- None. The memories start as zeros, and nicemon.vhd's clear zeros them.
@@ -51,11 +56,13 @@ entity vid_mem is
       pal_o       : out std_logic_vector(23 downto 0);
       spr_addr_i  : in  std_logic_vector(6 downto 0);
       pos_o       : out std_logic_vector(31 downto 0);
-      ctl_o       : out std_logic_vector(12 downto 0);
+      ctl_o       : out std_logic_vector(13 downto 0);
       spal_addr_i : in  std_logic_vector(10 downto 0);
       spal_o      : out std_logic_vector(23 downto 0);
       bm_addr_i   : in  std_logic_vector(13 downto 0);
-      bm_o        : out std_logic_vector(31 downto 0)
+      bm_o        : out std_logic_vector(31 downto 0);
+      bpal_addr_i : in  std_logic_vector(7 downto 0);
+      bpal_o      : out std_logic_vector(23 downto 0)
    );
 end entity vid_mem;
 
@@ -73,7 +80,7 @@ architecture synthesis of vid_mem is
          return PART_CTL;
       elsif G_SPRITES and addr(14 downto 11) = "0010" then
          return PART_SPAL;
-      elsif G_BITMAP and addr(14 downto 8) = "0100000" then
+      elsif (G_BITMAP or G_SPRITES) and addr(14 downto 8) = "0100000" then
          return PART_PAL;
       elsif G_SPRITES and addr(14) = '1' then
          return PART_BM;
@@ -85,7 +92,7 @@ architecture synthesis of vid_mem is
    signal part_rd  : t_part := PART_NONE;
 
    signal pos_rdata  : std_logic_vector(31 downto 0) := (others => '0');
-   signal ctl_rdata  : std_logic_vector(12 downto 0) := (others => '0');
+   signal ctl_rdata  : std_logic_vector(13 downto 0) := (others => '0');
    signal spal_rdata : std_logic_vector(23 downto 0) := (others => '0');
    signal pal_rdata  : std_logic_vector(23 downto 0) := (others => '0');
    signal bm_rdata   : std_logic_vector(31 downto 0) := (others => '0');
@@ -121,8 +128,8 @@ begin
          when PART_POS =>
             rdata_o <= pos_rdata;
          when PART_CTL =>
-            rdata_o(31)          <= ctl_rdata(12);
-            rdata_o(12 downto 8) <= ctl_rdata(11 downto 7);
+            rdata_o(31)          <= ctl_rdata(13);
+            rdata_o(13 downto 8) <= ctl_rdata(12 downto 7);
             rdata_o(6 downto 0)  <= ctl_rdata(6 downto 0);
          when PART_SPAL =>
             rdata_o(23 downto 0) <= spal_rdata;
@@ -135,7 +142,7 @@ begin
       end case;
    end process p_rdata;
 
-   gen_pal : if G_BITMAP generate
+   gen_pal : if G_BITMAP or G_SPRITES generate
 
       i_pal_ram : entity work.vid_ram
          generic map (
@@ -178,13 +185,13 @@ begin
       i_ctl_ram : entity work.vid_ram
          generic map (
             G_ADDR_BITS => 7,
-            G_DATA_BITS => 13
+            G_DATA_BITS => 14
          )
          port map (
             a_clk_i   => clk_i,
             a_we_i    => ctl_we,
             a_addr_i  => addr_i(7 downto 1),
-            a_wdata_i => wdata_i(31) & wdata_i(12 downto 8) & wdata_i(6 downto 0),
+            a_wdata_i => wdata_i(31) & wdata_i(13 downto 8) & wdata_i(6 downto 0),
             a_rdata_o => ctl_rdata,
             b_clk_i   => vga_clk_i,
             b_addr_i  => spr_addr_i,
@@ -223,11 +230,30 @@ begin
             b_rdata_o => bm_o
          ); -- i_bm_ram
 
+      -- The copy of the palette for the sprites, written with it; its own
+      -- read port is not used
+      i_bpal_ram : entity work.vid_ram
+         generic map (
+            G_ADDR_BITS => 8,
+            G_DATA_BITS => 24
+         )
+         port map (
+            a_clk_i   => clk_i,
+            a_we_i    => pal_we,
+            a_addr_i  => addr_i(7 downto 0),
+            a_wdata_i => wdata_i(23 downto 0),
+            a_rdata_o => open,
+            b_clk_i   => vga_clk_i,
+            b_addr_i  => bpal_addr_i,
+            b_rdata_o => bpal_o
+         ); -- i_bpal_ram
+
    else generate
       pos_o  <= (others => '0');
       ctl_o  <= (others => '0');
       spal_o <= (others => '0');
       bm_o   <= (others => '0');
+      bpal_o <= (others => '0');
    end generate gen_sprites;
 
 end architecture synthesis;

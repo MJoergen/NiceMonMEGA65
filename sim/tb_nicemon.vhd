@@ -650,7 +650,9 @@ begin
          spal_addr_i => (others => '0'),
          spal_o      => open,
          bm_addr_i   => (others => '0'),
-         bm_o        => open
+         bm_o        => open,
+         bpal_addr_i => (others => '0'),
+         bpal_o      => open
       ); -- i_vid_mem
 
    frame <= not frame after 2 us;
@@ -1538,7 +1540,7 @@ begin
          check("FFFD2000", "00123456");
          check("FFFD20FF", "00FFFFFF");
          -- The sprites' words: a position keeps all its bits, a control word
-         -- bits 31, 12..8, and 6..0, a color of a palette bits 23..0, and a word of a
+         -- bits 31, 13..8, and 6..0, a color of a palette bits 23..0, and a word of a
          -- bitmap all its bits
          check("FFFD0000", "00000000");          -- 0 at power-up
          check("FFFD7FFF", "00000000");
@@ -1552,8 +1554,8 @@ begin
          wr("FFFD7FFF", "FEDCBA98");
          check("FFFD0000", "FFF80064");
          check("FFFD00FE", "12345678");
-         check("FFFD0001", "80001F7F");
-         check("FFFD00FF", "00001F05");
+         check("FFFD0001", "80003F7F");
+         check("FFFD00FF", "00003F05");
          check("FFFD1001", "00123456");
          check("FFFD17FF", "00FFFFFF");
          check("FFFD4000", "89ABCDEF");

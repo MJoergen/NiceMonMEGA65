@@ -1728,24 +1728,26 @@ A sprite is a small picture of 32 by 32 pixels that moves over the
 screen, in front of the text, without changing it. There are 128
 sprites, 0 to 127, and 128 bitmaps, the pictures they show, also 0 to
 127. A pixel has one of 15 colors of the sprite's own palette, or is
-clear. Only the MEGA65 has them: on the Nexys4DDR each of these
+clear. A sprite of 255 colors has those of `PALETTE` instead, and takes
+two bitmaps. Only the MEGA65 has them: on the Nexys4DDR each of these
 statements is the error 119, `No sprites`.
 
 | Statement | What it does |
 |---|---|
 | `SPRITE N, ON [, B]` | Shows sprite `N` with bitmap `B`, by default bitmap `N`. |
-| `SPRITE N, ON, B, P, EX, EY, MX, MY` | Shows it behind the text, larger, or mirrored, as the table below says. The last of them can be left out, and are then 0. |
+| `SPRITE N, ON, B, P, EX, EY, MX, MY, C` | Shows it behind the text, larger, mirrored, or in 255 colors, as the table below says. The last of them can be left out, and are then 0. |
 | `SPRITE N, OFF` | Hides sprite `N`. |
 | `SPRITE OFF` | Hides all the sprites. |
 | `MOVSPR N, X, Y` | Puts sprite `N`'s top left corner at `X`, `Y`, on a grid of 640 by 512 over the screen, two of its pixels to one of a sprite. `X` and `Y` are -32768 to 32767, so a sprite can be partly or wholly off the screen. |
 | `SPRCOLOR N, I, R, G, B` | Sets color `I`, 1 to 15, of sprite `N`'s palette, with red, green, and blue each 0 to 255. |
 | `SPRDEF B, R, A$` | Sets row `R`, 0 to 31 from the top, of bitmap `B`, from `A$`: 32 characters, one a pixel from the left, each a hex digit `0` to `F`, the pixel's color, or `.`, which is `0`, clear. |
+| `SPRDEF B, R, A$` | With 64 characters, two a pixel, sets row `R` of a picture of 255 colors: each pair is a color of `PALETTE`, `01` to `FF`, or `00` or `..`, clear. |
 
-A number past its limits, or a string of `SPRDEF` that is not 32 such
-characters, is an `Illegal quantity`, and the row stays as it was. A
+A number past its limits, or a string of `SPRDEF` that is not 32 or 64
+such characters, is an `Illegal quantity`, and the row stays as it was. A
 sprite with a lower number is in front of one with a higher number.
 
-Each of the last five numbers of `SPRITE` is 0 for no, and any other
+Each of the last six numbers of `SPRITE` is 0 for no, and any other
 number, such as 1, for yes:
 
 | Number | What it does |
@@ -1753,9 +1755,13 @@ number, such as 1, for yes:
 | `P` | Puts the sprite behind the characters of the text, so that it shows only in their background. In the chunky mode of `GRAPHIC` it shows only where the pixels are color 0, and in the bitmap mode where they are color number 0. |
 | `EX`, `EY` | Makes the sprite twice as wide, and twice as high. Its top left corner stays at `X`, `Y`. |
 | `MX`, `MY` | Mirrors the sprite, left to right, and top to bottom, so that one bitmap serves a figure that walks both ways. |
+| `C` | Gives the sprite 255 colors, those of `PALETTE`, in every mode of `GRAPHIC`. Its picture is two bitmaps, `B` and `B + 1` for an even `B`, or `B - 1` and `B` for an odd one, and `SPRDEF` sets its rows with 64 characters. |
 
 `SPRITE 0, ON, 5, 0, 1, 1` shows bitmap 5 at twice its size. Each
 `SPRITE N, ON` sets all of them again, so `SPRITE 0, ON, 5` ends them.
+`SPRITE 0, ON, 4, 0, 0, 0, 0, 0, 1` shows bitmaps 4 and 5 as one picture
+of 255 colors. The palette is black at power-up, so a program sets its
+colors with `PALETTE` first.
 
 This draws a ball, and moves it across the screen:
 
@@ -2487,7 +2493,7 @@ table, and `make romsize` writes it again.
 | `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1162 | 5 |
 | `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1284 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 873 | 45 |
-| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 852 | 11 |
+| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 880 | 11 |
 | `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 472 | 20 |
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 1950 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 714 | 22 |
@@ -2496,8 +2502,8 @@ table, and `make romsize` writes it again.
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
-| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1428 | 1428 |
+| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1441 | 1441 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 19867 | 2647 |
+| In all | | 19908 | 2660 |
 <!-- /romsize basic -->

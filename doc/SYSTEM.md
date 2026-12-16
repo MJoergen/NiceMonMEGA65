@@ -406,6 +406,7 @@ bits 15..0 and y in bits 31..16, both signed, and its control word at
 | Bit | What it does |
 |---|---|
 | 31 | Shows the sprite. |
+| 13 | Gives it 8 bits a pixel, in the colors of the bitmap mode's palette. |
 | 12 | Puts the sprite behind the foreground of the screen. |
 | 11 | Magnifies it in y: each row of the bitmap covers two rows of the grid. |
 | 10 | Magnifies it in x, its columns likewise. |
@@ -427,6 +428,15 @@ Each sprite has its own palette of 16 colors at `0xFFFD1000 + 16n`,
 leftmost in bits 31..28. Sprites share the bitmaps, so one image needs
 one store.
 
+A sprite with bit 13 has an image of 32×32 bytes, 256 words, in two
+bitmaps: 2k and 2k + 1, for a bitmap number of 2k or 2k + 1. Row r is
+the 8 words from `0xFFFD4000 + 256k + 8r`, 4 pixels a word, the leftmost
+in bits 7..0, as in the bitmap mode. A pixel of value v has color v of
+the bitmap mode's palette at `0xFFFD2000`, in every mode of the screen,
+and the sprite's own palette is not used. Value 0 is transparent. In the
+text and the chunky mode the screen does not use that palette, so a
+program writes it for its sprites.
+
 A pixel of a sprite is 2×2 pixels of the display, so the positions are
 on a grid of 640×512, and a sprite covers 64×64 pixels of the display,
 4×2 characters, and twice as many each way when it is magnified. The
@@ -435,7 +445,7 @@ shows the part on it. A sprite with a lower number is in front of one
 with a higher number, and where the two overlap only the one in front
 counts: if it is behind the foreground, the foreground hides both. The
 debugger's strip and page are in front of the sprites. All 128 may share
-the same rows, also when they are magnified. The display reads the
+the same rows, also when they are magnified or have 8 bits a pixel. The display reads the
 sprites' words for a row of the grid just before it shows the row, and
 for the first row at the end of the vertical blank, some 0.6 ms after
 the frame counter counts. So a program that changes its sprites right

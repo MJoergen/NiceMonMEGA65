@@ -311,14 +311,16 @@ The testbenches are these:
   the character ROM,
   and checks the first five rows of the third. Then it checks a whole
   frame of the chunky mode, one of the bitmap mode with its palette,
-  and one with the sprites over the bitmap, 38 of them, past the edges
-  of the grid, in front of each other, and under the strip. Last it
+  and one with the sprites over the bitmap, 40 of them, past the edges
+  of the grid, in front of each other, and under the strip, three of
+  them of 8 bits a pixel, in the colors of the bitmap mode's palette. Last it
   moves two sprites right after the toggle of the vertical blank, as a
   program does that waits for the frame counter, and checks that the
   first lines of the next frame show them moved. Then come the bits of
   the sprites' control words: 128 magnified and mirrored sprites on the
-  same rows, the most that the drawing has to do in two lines, over the
-  bitmap, and each combination of the bits, with magnified sprites past
+  same rows, half of them of 8 bits a pixel, the most that the drawing
+  has to do in two lines, over the
+  bitmap, and each combination of the bits, of 4 bits a pixel and of 8, with magnified sprites past
   each edge and sprites behind the foreground, over a whole frame of the
   chunky mode and one of the text. Last come two frames of the text with
   its attributes, one in each half of the blink, with a steady cursor on

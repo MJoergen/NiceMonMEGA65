@@ -49,7 +49,9 @@
 -- the bit behind shows only where the screen has no foreground (issue
 -- #205): the pixels of a glyph in the text, whatever the cursor does to
 -- the colors, those of the chunky mode whose color is not 0, and those of
--- the bitmap mode whose byte is not 0. The palette and
+-- the bitmap mode whose byte is not 0. A sprite of 8 bits a pixel has the
+-- colors of the bitmap mode's palette, in every mode (issue #233). The
+-- palette and
 -- the sprites' memories are the block for video at 0xFFFD0000-7FFF
 -- (vid_mem.vhd), which the bus reads and writes through vid_*_i and
 -- vid_rdata_o, in the system clock domain, as the fonts.
@@ -331,9 +333,11 @@ architecture synthesis of text is
    signal spr_color_3 : std_logic_vector(23 downto 0);
    signal spr_addr    : std_logic_vector(6 downto 0);
    signal spr_pos     : std_logic_vector(31 downto 0);
-   signal spr_ctl     : std_logic_vector(12 downto 0);
+   signal spr_ctl     : std_logic_vector(13 downto 0);
    signal spal_addr   : std_logic_vector(10 downto 0);
    signal spal_word   : std_logic_vector(23 downto 0);
+   signal bpal_addr   : std_logic_vector(7 downto 0);
+   signal bpal_word   : std_logic_vector(23 downto 0);
    signal bm_addr     : std_logic_vector(13 downto 0);
    signal bm_word     : std_logic_vector(31 downto 0);
 
@@ -456,7 +460,9 @@ begin
          spal_addr_i => spal_addr,
          spal_o      => spal_word,
          bm_addr_i   => bm_addr,
-         bm_o        => bm_word
+         bm_o        => bm_word,
+         bpal_addr_i => bpal_addr,
+         bpal_o      => bpal_word
       ); -- i_vid_mem
 
 
@@ -482,6 +488,8 @@ begin
             spal_i      => spal_word,
             bm_addr_o   => bm_addr,
             bm_i        => bm_word,
+            bpal_addr_o => bpal_addr,
+            bpal_i      => bpal_word,
             hit_o       => spr_hit_3,
             behind_o    => spr_bhd_3,
             color_o     => spr_color_3
@@ -491,6 +499,7 @@ begin
       spr_addr    <= (others => '0');
       spal_addr   <= (others => '0');
       bm_addr     <= (others => '0');
+      bpal_addr   <= (others => '0');
       spr_hit_3   <= '0';
       spr_bhd_3   <= '0';
       spr_color_3 <= (others => '0');

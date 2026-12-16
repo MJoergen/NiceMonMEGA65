@@ -39,9 +39,10 @@
 -- bus's port, which keeps 24 bits, and reads two words back. frame_o
 -- toggles once in each frame. Last it shows the sprites of §13 over the
 -- bitmap (issue #190), and checks the whole sixth frame: the sprites that
--- p_write sets, 38 of them, past each edge of the grid, in front of each
+-- p_write sets, 40 of them, past each edge of the grid, in front of each
 -- other by their numbers, 31 on the same rows, and under the strip, with
--- pixels of 2x2 in the colors of their palettes. p_write writes their
+-- pixels of 2x2 in the colors of their palettes, and three of 8 bits a
+-- pixel (issue #233) in those of the bitmap mode's. p_write writes their
 -- memories, the bitmaps with transparent pixels, and reads words back.
 -- Then, in the vertical blank after that frame, after frame_o's toggle, it
 -- hides the strip, and p_write moves sprites 0 and 5 on row 0 of the
@@ -51,9 +52,10 @@
 -- the blank. Then it shows the bits of the sprites' control words (issue
 -- #205): in the first 130 lines of the eighth frame, 128 magnified and
 -- mirrored sprites on the same rows over the bitmap, some of them behind
--- its foreground; in the whole ninth frame, over the chunky mode, a sprite
--- of each combination of the bits, one behind the foreground in front of
--- one that is not, and magnified ones past each edge of the grid; and in
+-- its foreground, and half of them of 8 bits a pixel; in the whole ninth
+-- frame, over the chunky mode, a sprite of each combination of the bits,
+-- 4 bits a pixel and 8, one behind the foreground in front of one that is
+-- not, and magnified ones past each edge of the grid; and in
 -- the whole tenth frame the same over the text, with the cursor over a
 -- sprite behind. The eighth frame takes the longest row that the drawing
 -- has. Last come the attributes of the text (issue #202), with words of
@@ -212,12 +214,24 @@ architecture simulation of tb_text is
                      if sctl(n)(8) = '1' then
                         c_v := 31 - c_v;
                      end if;
-                     word_v := sbm(to_integer(sctl(n)(6 downto 0)) * 128 + r_v * 4 + c_v / 8);
-                     idx_v  := to_integer(word_v(31 - 4 * (c_v mod 8) downto 28 - 4 * (c_v mod 8)));
+                     if sctl(n)(13) = '1' then
+                        -- 8 bits a pixel: the two bitmaps from the number
+                        -- with bit 0 cleared, the leftmost pixel in the
+                        -- low byte, in the colors of the palette
+                        word_v := sbm(to_integer(sctl(n)(6 downto 1)) * 256 + r_v * 8 + c_v / 4);
+                        idx_v  := to_integer(word_v(8 * (c_v mod 4) + 7 downto 8 * (c_v mod 4)));
+                     else
+                        word_v := sbm(to_integer(sctl(n)(6 downto 0)) * 128 + r_v * 4 + c_v / 8);
+                        idx_v  := to_integer(word_v(31 - 4 * (c_v mod 8) downto 28 - 4 * (c_v mod 8)));
+                     end if;
                      if idx_v /= 0 then
                         hit    := true;
                         behind := sctl(n)(12) = '1';
-                        color  := spal(n * 16 + idx_v);
+                        if sctl(n)(13) = '1' then
+                           color := pal(idx_v);
+                        else
+                           color := spal(n * 16 + idx_v);
+                        end if;
                         return;
                      end if;
                   end if;
@@ -473,35 +487,73 @@ begin
             severity failure;
       end procedure check_vid;
 
+      -- A bitmap b of 4 bits a pixel, with its pixels from its number
+      procedure put_bitmap4(b : natural) is
+         variable word_v : std_logic_vector(31 downto 0);
+      begin
+         -- Pixel k of word w of row r is (b + r + 8w + k) mod 5, so a
+         -- fifth of the pixels are transparent
+         for i in 0 to 127 loop
+            for k in 0 to 7 loop
+               word_v(31 - 4 * k downto 28 - 4 * k) := to_slv((b + i / 4 + 8 * (i mod 4) + k) mod 5, 4);
+            end loop;
+            if i = 0 then
+               word_v(31 downto 28) := X"1";  -- the mark of a bitmap written
+            end if;
+            bm_model(b * 128 + i) <= word_v;
+            put_vid(16#4000# + b * 128 + i, word_v);
+         end loop;
+      end procedure put_bitmap4;
+
+      -- A bitmap b as half of an image of 8 bits a pixel, with its pixels
+      -- from its number: a sixth of them transparent, the others of every
+      -- value
+      procedure put_bitmap8(b : natural) is
+         variable word_v : std_logic_vector(31 downto 0);
+         variable p_v    : natural;
+      begin
+         for i in 0 to 127 loop
+            for k in 0 to 3 loop
+               p_v := b * 128 + i * 4 + k;
+               if (p_v * 7 + p_v / 32) mod 6 = 0 then
+                  word_v(8 * k + 7 downto 8 * k) := X"00";
+               else
+                  word_v(8 * k + 7 downto 8 * k) := to_slv((p_v * 37 + 11) mod 255 + 1, 8);
+               end if;
+            end loop;
+            if i = 0 then
+               word_v(31 downto 28) := X"1";  -- the mark of a bitmap written
+            end if;
+            bm_model(b * 128 + i) <= word_v;
+            put_vid(16#4000# + b * 128 + i, word_v);
+         end loop;
+      end procedure put_bitmap8;
+
       -- Sprite n at (x, y) of the grid with the control word ctl, its
       -- palette's colors from n, and the bitmap of ctl, if it is not yet
-      -- written, with its pixels from its number
+      -- written, or both bitmaps of its image of 8 bits a pixel with bit 13
       procedure put_sprite(n : natural; x, y : integer; ctl : std_logic_vector(31 downto 0)) is
-         variable b_v    : natural;
-         variable word_v : std_logic_vector(31 downto 0);
+         variable b_v : natural;
       begin
          pos_model(n) <= std_logic_vector(to_signed(y, 16)) & std_logic_vector(to_signed(x, 16));
          put_vid(2 * n, std_logic_vector(to_signed(y, 16)) & std_logic_vector(to_signed(x, 16)));
-         ctl_model(n) <= ctl and X"80001F7F";
+         ctl_model(n) <= ctl and X"80003F7F";
          put_vid(2 * n + 1, ctl);
          for i in 1 to 15 loop
             spal_model(n * 16 + i) <= to_slv(((n * 16 + i) * 40503 + 99) mod 2 ** 24, 24);
             put_vid(16#1000# + n * 16 + i, x"5A" & to_slv(((n * 16 + i) * 40503 + 99) mod 2 ** 24, 24));
          end loop;
          b_v := to_integer(ctl(6 downto 0));
-         if bm_model(b_v * 128) = X"00000000" then
-            -- Pixel k of word w of row r is (b + r + 8w + k) mod 5, so a
-            -- fifth of the pixels are transparent
-            for i in 0 to 127 loop
-               for k in 0 to 7 loop
-                  word_v(31 - 4 * k downto 28 - 4 * k) := to_slv((b_v + i / 4 + 8 * (i mod 4) + k) mod 5, 4);
-               end loop;
-               if i = 0 then
-                  word_v(31 downto 28) := X"1";  -- the mark of a bitmap written
+         if ctl(13) = '1' then
+            -- A bitmap that one of 4 bits a pixel wrote before stays
+            b_v := b_v - b_v mod 2;
+            for b in b_v to b_v + 1 loop
+               if bm_model(b * 128) = X"00000000" then
+                  put_bitmap8(b);
                end if;
-               bm_model(b_v * 128 + i) <= word_v;
-               put_vid(16#4000# + b_v * 128 + i, word_v);
             end loop;
+         elsif bm_model(b_v * 128) = X"00000000" then
+            put_bitmap4(b_v);
          end if;
          wait until rising_edge(clk);
       end procedure put_sprite;
@@ -580,12 +632,17 @@ begin
       put_sprite(2, 110, 70, X"80000002");
       put_sprite(3, 300, 300, X"00000001");
       put_sprite(5, 200, 2, X"80000001");
+      -- Of 8 bits a pixel (issue #233): 1, whose bits 30..14 are dropped,
+      -- with the bitmaps 0 and 1 of 4 bits a pixel, 4 with an odd number,
+      -- and 6 past the right edge
+      put_sprite(4, 400, 100, X"80002005");
+      put_sprite(6, 630, 10, X"80002004");
       for n in 10 to 40 loop
          put_sprite(n, (n - 10) * 20, 200, X"80000000" or to_slv(n mod 3, 32));
       end loop;
       put_sprite(50, -31, 511, X"80000002");
       put_sprite(127, 630, 500, X"80000001");
-      check_vid(16#0003#, X"80000001");
+      check_vid(16#0003#, X"80002001");
       check_vid(16#0002#, pos_model(1));
       check_vid(16#1011#, X"00" & spal_model(16#11#));
       check_vid(16#4081#, bm_model(16#81#));
@@ -601,8 +658,9 @@ begin
       -- The bits of a control word (issue #205). First all 128 sprites on
       -- the same rows of the grid, past its top edge, each magnified in x
       -- and in y, in each combination of the mirrors, every other four of
-      -- them behind the foreground, over a bitmap that has a byte of 0 in
-      -- each second word
+      -- them behind the foreground, every other eight of 8 bits a pixel
+      -- (issue #233), over a bitmap that has a byte of 0 in each second
+      -- word
       wait until scene_req = 1;
       wait until rising_edge(clk);
       for i in 20000 to 20000 + 34 * 80 - 1 loop
@@ -612,11 +670,12 @@ begin
       end loop;
       for n in 0 to 127 loop
          put_sprite(n, n * 5 - 30, -3, X"80000C00" or to_slv((n mod 4) * 256, 32) or
-                                       to_slv((n / 4) mod 2 * 4096, 32) or to_slv(n mod 3, 32));
+                                       to_slv((n / 4) mod 2 * 4096, 32) or
+                                       to_slv((n / 8) mod 2 * 8192, 32) or to_slv(n mod 3, 32));
       end loop;
       check_vid(16#00FF#, ctl_model(127));
       put_vid(16#00FF#, X"FFFFFFFF");
-      check_vid(16#00FF#, X"80001F7F");
+      check_vid(16#00FF#, X"80003F7F");
       put_vid(16#00FF#, ctl_model(127));
       scene_done <= 1;
 
@@ -650,6 +709,18 @@ begin
       put_sprite(47, 400, 450, X"80000002");
       put_sprite(48, -21, 200, X"80000700");
       put_sprite(49, 500, 511, X"80001C01");
+      -- Of 8 bits a pixel (issue #233): each combination of the mirrors
+      -- and the magnifies, every other one behind, with the bitmaps 1, 2,
+      -- 4, and 5, and magnified ones past the left, right, and bottom
+      -- edges
+      for n in 51 to 66 loop
+         put_sprite(n, ((n - 51) mod 8) * 78 + 40, ((n - 51) / 8) * 220 + 60,
+                    X"80002000" or to_slv(((n - 51) mod 16) * 256, 32) or
+                    to_slv((n mod 2) * 4096, 32) or to_slv(n mod 4 + 1 + (n mod 4) / 2, 32));
+      end loop;
+      put_sprite(67, -40, 300, X"80002C05");
+      put_sprite(68, 620, 100, X"80002D04");
+      put_sprite(69, 200, 490, X"80002E01");
       scene_done <= 2;
 
       -- The text with its attributes (issue #202): words of every color and

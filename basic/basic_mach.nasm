@@ -74,9 +74,9 @@ SPR_SHOW        .EQU    0x100
 SPR_POS         .EQU    0xFFFD0000      ; sprite N's position at 2N,
 SPR_CTL         .EQU    0xFFFD0001      ; its control word at 2N: bit 31 shows it, bits 6..0 its bitmap,
 SPR_PAL         .EQU    0xFFFD1000      ; its palette at 16N,
-SPR_BITMAP      .EQU    0xFFFD4000      ; and bitmap B at 128B, 4 words a row
+SPR_BITMAP      .EQU    0xFFFD4000      ; and bitmap B at 128B, 4 words a row, or 8 for two of 8 bits a pixel
 SPR_N           .EQU    128             ; the sprites, and the bitmaps
-SPR_BITS        .EQU    0x98BAC         ; the bits of SPRITE's P, EX, EY, MX, and MY, from the low end
+SPR_BITS        .EQU    0xD98BAC        ; the bits of SPRITE's P, EX, EY, MX, MY, and C, from the low end
 GR_MODES        .EQU    0xFF            ; the mode word's bits of the mode: 0 the text, 1 the chunky mode, 2 the bitmap mode
 GR_KEEP         .EQU    0x300           ; and those that a change of the mode keeps: bit 8, the sprites, and bit 9, the attributes of the text
 GR_PAL          .EQU    0xFFFD2000      ; the bitmap mode's palette, 256 words of 0x00RRGGBB
@@ -598,10 +598,12 @@ spr_num
         ?!C     JMP     err_quant
                 RET
 
-; SPRITE N, ON [, B [, P, EX, EY, MX, MY]]: sprite N shown, with bitmap B,
-; by default N, and the sprites with it. P puts it behind the foreground,
-; EX and EY make it twice as wide and high, and MX and MY mirror it, each
-; where it is not 0, and 0 where it is left out (issue #205); SPRITE N, OFF:
+; SPRITE N, ON [, B [, P, EX, EY, MX, MY, C]]: sprite N shown, with bitmap
+; B, by default N, and the sprites with it. P puts it behind the
+; foreground, EX and EY make it twice as wide and high, MX and MY mirror
+; it (issue #205), and C gives it 8 bits a pixel, in the colors of the
+; palette of PALETTE (issue #233), each where it is not 0, and 0 where it
+; is left out; SPRITE N, OFF:
 ; sprite N hidden, the rest of its control word kept; SPRITE OFF: every
 ; sprite hidden, and the sprites with them. R10 is 2N, R11 the control
 ; word, and R12 the bits of the arguments still to come, 4 bits each.
@@ -726,64 +728,102 @@ rgb
 
 ; SPRDEF B, R, A$: row R, 0 to 31, of bitmap B from the 32 characters of
 ; A$, a pixel's color each, from the left: a hex digit, or . for 0,
-; which is transparent. Any other string is an Illegal quantity, and
-; the row is written only when all of it is right. R10 is the row's
-; first word, R11 the characters, and R12 the words to go, which are
-; pushed until the last.
+; which is transparent; or with 64 characters, two a pixel, row R of the
+; image of 8 bits a pixel in bitmaps B and B + 1, or B - 1 and B for an
+; odd B, the leftmost pixel in a word's low byte (issue #233). Any other
+; string is an Illegal quantity, and the row is written only when all of
+; it is right. R10 is the row's first word, R11 the characters, and R12
+; R, then the words to go, which are pushed until the last.
 st_sprdef
                 CALL    spr_check
                 CALL    spr_num         ; B
-                SHL     R10, R1, 7
+                MOVE    R10, R1
                 CMP     @R8++, T_COMMA
         ?!Z     JMP     err_syntax
                 CALL    eval_word       ; R
                 CMP     R1, 32
         ?!C     JMP     err_quant
-                SHL     R1, R1, 2
-                ADD     R10, R10, R1
+                MOVE    R12, R1
                 CMP     @R8++, T_COMMA
         ?!Z     JMP     err_syntax
                 CALL    k_string
         ?!Z     JMP     err_type
                 MOVE    R11, R1
                 CALL    stmt_end
+                MOVE    R2, R11         ; the length, plus 1
+:
+                TST     @R2++
+        ?!Z     JMP     :-
+                SUB     R2, R2, R11
+                CMP     R2, 33
+        ?Z      JMP     spr_def4
+                CMP     R2, 65
+        ?!Z     JMP     err_quant
+                AND     R10, R10, 0x7E  ; 8 bits a pixel: 8 words a row
+                SHL     R10, R10, 7
+                SHL     R1, R12, 3
+                ADD     R10, R10, R1
+                MOVE    R12, 8
+spr_word8
+                MOVE    R4, 4
+:
+                CALL    spr_digit
+                SHL     R5, R1, 4
+                CALL    spr_digit
+                OR      R5, R5, R1
+                SHL     R5, R5, 24      ; into the top byte, so that the
+                SHR     R3, R3, 8       ; leftmost ends in the low one
+                OR      R3, R3, R5
+                DEC[M]  R4, R4
+        ?!Z     JMP     :-
+                PUSH    R3
+                DEC[M]  R12, R12
+        ?!Z     JMP     spr_word8
+                MOVE    R12, 8
+                JMP     spr_pop
+spr_def4
+                SHL     R10, R10, 7     ; 4 bits a pixel: 4 words a row
+                SHL     R1, R12, 2
+                ADD     R10, R10, R1
                 MOVE    R12, 4
 spr_word
-                CLR     R3
                 MOVE    R4, 8
 :
-                MOVE    R2, @R11++
-                CMP     R2, 0x2E        ; .
-        ?Z      CLR     R2
-        ?Z      JMP     :++
-                SUB     R1, R2, 0x30    ; 0
-                CMP     R1, 10
-        ?C      JMP     :+              ; 0 to 9
-                OR      R1, R2, 0x20    ; a to f, in either case
-                SUB     R1, R1, 0x57    ; a, less 10
-                CMP     R1, 10
-        ?C      JMP     err_quant
-                CMP     R1, 16
-        ?!C     JMP     err_quant
-:
-                MOVE    R2, R1
-:
+                CALL    spr_digit
                 SHL     R3, R3, 4
-                OR      R3, R3, R2
+                OR      R3, R3, R1
                 DEC[M]  R4, R4
-        ?!Z     JMP     :---
+        ?!Z     JMP     :-
                 PUSH    R3
                 DEC[M]  R12, R12
         ?!Z     JMP     spr_word
-                TST     @R11            ; 32 characters, no more
-        ?!Z     JMP     err_quant
                 MOVE    R12, 4
+spr_pop
 :
                 DEC     R12, R12
                 ADD     R1, R10, R12
                 POP     @SPR_BITMAP[R1]
                 TST     R12
         ?!Z     JMP     :-
+                RET
+
+; spr_digit: R1 the value of the character at R11, a hex digit in either
+; case, or . for 0, and R11 past it, else an Illegal quantity. Uses R1
+; and R2.
+spr_digit
+                MOVE    R2, @R11++
+                CLR     R1
+                CMP     R2, 0x2E        ; .
+        ?Z      RET
+                SUB     R1, R2, 0x30    ; 0
+                CMP     R1, 10
+        ?C      RET                     ; 0 to 9
+                OR      R1, R2, 0x20    ; a to f, in either case
+                SUB     R1, R1, 0x57    ; a, less 10
+                CMP     R1, 10
+        ?C      JMP     err_quant
+                CMP     R1, 16
+        ?!C     JMP     err_quant
                 RET
 
 S_NOSPR         .ASCII_B 'No sprites'

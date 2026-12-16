@@ -37,11 +37,6 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   --long` or `nicebuild.py --long`. A program of `V3.4` runs unchanged.
 - A card's `BASIC-V3.5.ROM` halts on a bitstream of `V3.4` or before,
   for the same reason.
-- Bit 13 of a sprite's control word, 8 bits a pixel in nice_cpu `V3.5`,
-  reads 0 on the board, so its sprites keep 4 bits a pixel
-  ([#233](https://github.com/MJoergen/NiceMonMEGA65/issues/233),
-  [EMULATOR.md](EMULATOR.md)).
-
 **New.**
 
 - The ROM is smaller with the quick instructions: the monitor has 7035
@@ -64,9 +59,18 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ([basic/README.md](../basic/README.md#the-disassembler)).
 - The debugger's row 30 decodes a quick instruction as the instruction
   that it stands for ([DEBUGGER.md](DEBUGGER.md)).
+- A sprite on the MEGA65 may have 8 bits a pixel, by bit 13 of its
+  control word: its image is two bitmaps, 32×32 bytes, in the colors of
+  the bitmap mode's palette, in every mode of the screen, as in nice_cpu
+  `V3.5` ([#233](https://github.com/MJoergen/NiceMonMEGA65/issues/233),
+  [SYSTEM.md](SYSTEM.md#the-sprites)).
+- `SPRITE`'s ninth number, `C`, gives a sprite 255 colors, those of
+  `PALETTE`, and `SPRDEF` with 64 hex digits, two a pixel, sets a row
+  of its picture of two bitmaps
+  ([#233](https://github.com/MJoergen/NiceMonMEGA65/issues/233),
+  [basic/README.md](../basic/README.md#sprites)).
 - `tools/screenshot.py` draws a sprite of 8 bits a pixel as niceemu
-  does, in the colors of the bitmap mode's palette, for a screenshot of
-  `niceemu --link`.
+  does, in the colors of the bitmap mode's palette.
 
 - `examples_basic/maze.bas` is a game in a maze, after `maze2d.c` of
   QNICE-FPGA, in three levels, against the clock. Compiled functions

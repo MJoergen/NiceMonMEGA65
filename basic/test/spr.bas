@@ -9,11 +9,14 @@ SPRITE 1, ON, 5, 1: ? HEX$(PEEK(0xFFFD0003)): SPRITE 1, ON, 5, 0, 1: ? HEX$(PEEK
 SPRITE 1, ON, 5, 0, 0, 1: ? HEX$(PEEK(0xFFFD0003)): SPRITE 1, ON, 5, 0, 0, 0, 2: ? HEX$(PEEK(0xFFFD0003))
 SPRITE 1, ON, 5, 0, 0, 0, 0, -1: ? HEX$(PEEK(0xFFFD0003)): SPRITE 1, ON, 5, 1, 1, 1, 1, 1 = 1: ? HEX$(PEEK(0xFFFD0003))
 SPRITE 1, OFF: ? HEX$(PEEK(0xFFFD0003))
-SPRITE 1, ON, 5, 1, 1, 1, 1, 1, 1
+SPRITE 1, ON, 5, 0, 0, 0, 0, 0, 1: ? HEX$(PEEK(0xFFFD0003)): SPRITE 1, ON, 5, 1, 1, 1, 1, 1, 1: ? HEX$(PEEK(0xFFFD0003))
+SPRITE 1, ON, 5, 1, 1, 1, 1, 1, 1, 1
 SPRCOLOR 0, 1, 255, 128, 0: SPRCOLOR 127, 15, 1, 2, 3: ? HEX$(PEEK(0xFFFD1001)), HEX$(PEEK(0xFFFD17FF))
 SPRDEF 0, 0, "0123456789ABCDEFabcdef..........": DUMP 0xFFFD4000, 4
 SPRDEF 127, 31, "................................": DUMP 0xFFFD7FFC, 4
 A$ = "1": SPRDEF 5, 1, A$ + "2345678.......................F": DUMP 0xFFFD4284, 4
+SPRDEF 7, 2, "0123456789ABCDEFfedcba9876543210................1.2.3.4.FF00FF0.": DUMP 0xFFFD4310, 8
+SPRDEF 6, 31, "F" + STRING$(62, ".") + "1": DUMP 0xFFFD43F8, 8
 SPRITE OFF: ? HEX$(PEEK(0xFFFD0001)), HEX$(PEEK(0xFFFD00FF)), HEX$(PEEK(0xFFFFFF87))
 SPRITE 128, ON
 SPRITE -1, ON
@@ -33,6 +36,11 @@ SPRDEF 0, 32, "................................"
 SPRDEF 0, 0, "..............................."
 SPRDEF 0, 0, "................................."
 SPRDEF 0, 0, "...............................G"
+SPRDEF 6, 32, STRING$(64, "1")
+SPRDEF 6, 0, STRING$(63, "1")
+SPRDEF 6, 0, STRING$(65, "1")
+SPRDEF 6, 0, STRING$(63, "1") + "g"
+DUMP 0xFFFD4300, 8
 SPRDEF 0, 0, 1
 DUMP 0xFFFD4000, 4
 ? ER, ERR$(119)

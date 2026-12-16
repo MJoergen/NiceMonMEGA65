@@ -139,11 +139,12 @@ SAMPLE "NAME" [, S]  play the WAV file NAME.WAV of the card, PCM, 8 or 16 bits
 SAMPLE              stop the sample player
 RSAMPLE             the samples that SAMPLE has left to play
 SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
-SPRITE N, ON, B, P, EX, EY, MX, MY  1: behind text, wide, high, mirrored
+SPRITE N, ON, B, P, EX, EY, MX, MY, C  1: behind, wide, high, mirrored, 8-bit
 SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
 MOVSPR N, X, Y      the top left of sprite N to X, Y, on a grid of 640 by 512
 SPRCOLOR N, I, R, G, B  color I, 1 to 15, of sprite N: R, G, B each 0 to 255
 SPRDEF B, R, A$     row R, 0 to 31, of bitmap B: 32 hex digits, . for 0, clear
+SPRDEF B, R, A$     64 hex digits, two a pixel: row R of the 8-bit image of B
 KEY(N)              -1 while the key with USB HID ID N is held, else 0
 FRAME               the frames that the screen has shown, about 60 a second
 FRAMELINE           in ON FRAME's handler, the line that ran before it, else -1

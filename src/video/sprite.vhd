@@ -13,13 +13,20 @@
 -- domain, which gives the word at its address a cycle later.
 --
 -- A control word, ctl_i as vid_mem.vhd keeps it, has the bits of §13.1
--- beside the bitmap's number: the sprite is shown, it is behind the
--- foreground of the screen, and it is magnified and mirrored in y and in x
--- (issue #205).
+-- beside the bitmap's number: the sprite is shown, it has 8 bits a pixel
+-- (issue #233), it is behind the foreground of the screen, and it is
+-- magnified and mirrored in y and in x (issue #205). A sprite of 4 bits a
+-- pixel has its bitmap, 4 words a row, and the colors of its own palette.
+-- One of 8 bits a pixel has the two bitmaps from its number with bit 0
+-- cleared, 8 words a row, the leftmost pixel of a word in its low byte,
+-- and the colors of the bitmap mode's palette, of which vid_mem.vhd keeps
+-- a copy for the sprites.
 --
 -- Two line buffers hold a row of the grid each: 640 entries of the bit
--- behind of the sprite in front, its number, 7 bits, and the index of its
--- color, 4 bits, 0 where no sprite is. While the display shows the row of one, the drawing
+-- behind of the sprite in front, the bit of its kind, 1 for 8 bits a
+-- pixel, and 11 bits: for 4 bits a pixel its number, 7 bits, and the index
+-- of its color, 4 bits, and for 8 bits a pixel the pixel's value, in the
+-- low 8. An entry is 0 where no sprite is. While the display shows the row of one, the drawing
 -- fills the other with the next row. It starts at the first line of each
 -- row of the grid, pix_y_i - C_Y0 even, with the next row, and two lines
 -- before the grid's first line with row 0, the last two lines of the
@@ -37,13 +44,17 @@
 -- from 127 down to 0, so that a lower number, written later, ends in front.
 -- For each it reads the position and the control word. A sprite that is
 -- shown and has the row (0 <= row - y < 32, or < 64 magnified in y) reads
--- the 4 words of a row of its bitmap, and writes its 32 columns, or 64
--- magnified in x, 4 a clock, where the index is not 0 and the column is on
--- the grid; the others take 2 clocks. The row of the bitmap is row - y,
+-- the words of a row of its image, and writes its 32 columns, or 64
+-- magnified in x, 4 a clock, where the value is not 0 and the column is on
+-- the grid; the others take 2 clocks. The row of the image is row - y,
 -- halved if the sprite is magnified in y, and taken from 31 if it is
 -- mirrored in y. Mirrored in x, the words and the pixels in them are read
--- from the right. A register holds the 4 pixels before they are turned to
--- their memories, so the writes come 2 clocks after the state S_PIXELS.
+-- from the right. A word of 4 bits a pixel lasts 2 clocks, or 4 magnified
+-- in x, and one of 8 bits a pixel a clock, or 2 magnified. The memory
+-- gives a word 2 clocks after its address is set, so for a word a clock
+-- the address of the second word is set in S_BITMAP. A register holds the
+-- 4 pixels before they are turned to their memories, so the writes come 2
+-- clocks after the state S_PIXELS.
 -- A row takes at most 160 + 128 * 19 = 2592 clocks, within the 3376 of two
 -- lines, so every sprite may share a row, also when all are magnified.
 --
@@ -51,8 +62,10 @@
 -- pix_x_i and pix_y_i give, with the pipeline of text.vhd:
 --   1: the address of the entry, from the column of the grid
 --   2: the entry, read; its sprite and index are the address of the
---      color in the sprites' palettes
---   3: the color, read, on color_o, hit_o '1' when the index is not 0, and
+--      color in the sprites' palettes, and its low 8 bits that in the copy
+--      of the bitmap mode's palette
+--   3: the color, read, on color_o, of the palette of the entry's kind,
+--      hit_o '1' when the index, or the value of 8 bits, is not 0, and
 --      behind_o, the bit behind of the sprite
 -- text.vhd shows color_o where hit_o is '1' and the sprites are shown,
 -- under the debugger's overlay, and where behind_o is '1' only where the
@@ -83,11 +96,14 @@ entity sprite is
       -- of a sprite, a color of its palette, and a word of a bitmap
       spr_addr_o  : out std_logic_vector(6 downto 0);
       pos_i       : in  std_logic_vector(31 downto 0);
-      ctl_i       : in  std_logic_vector(12 downto 0);
+      ctl_i       : in  std_logic_vector(13 downto 0);
       spal_addr_o : out std_logic_vector(10 downto 0);
       spal_i      : in  std_logic_vector(23 downto 0);
       bm_addr_o   : out std_logic_vector(13 downto 0);
       bm_i        : in  std_logic_vector(31 downto 0);
+      -- A color of the bitmap mode's palette, for 8 bits a pixel
+      bpal_addr_o : out std_logic_vector(7 downto 0);
+      bpal_i      : in  std_logic_vector(23 downto 0);
 
       -- Stage 3: a sprite's pixel, whether it is behind the foreground,
       -- and its color
@@ -117,12 +133,16 @@ architecture synthesis of sprite is
    constant C_CTL_MAGNIFY_X : natural := 9;
    constant C_CTL_MAGNIFY_Y : natural := 10;
    constant C_CTL_BEHIND    : natural := 11;
-   constant C_CTL_SHOW      : natural := 12;
+   constant C_CTL_BIT8      : natural := 12;
+   constant C_CTL_SHOW      : natural := 13;
 
    -- An entry of the line buffers, and four side by side: the bit behind,
-   -- the sprite's number, and the color's index
+   -- the kind, and the sprite's number and the color's index, or the value
+   -- of 8 bits
+   constant C_E_BEHIND : natural := 12;
+   constant C_E_BIT8   : natural := 11;
 
-   subtype t_entry is std_logic_vector(11 downto 0);
+   subtype t_entry is std_logic_vector(12 downto 0);
 
    type t_entries is array (0 to 3) of t_entry;
 
@@ -143,18 +163,20 @@ architecture synthesis of sprite is
    signal mirror_x  : std_logic := '0';
    signal magnify_x : std_logic := '0';
    signal behind    : std_logic := '0';
+   signal bit8      : std_logic := '0';
    signal cnt       : unsigned(3 downto 0)  := (others => '0');
    signal bm_addr   : unsigned(13 downto 0) := (others => '0');
 
-   -- The 4 pixels of S_PIXELS, a cycle later: the indexes of their colors,
+   -- The 4 pixels of S_PIXELS, a cycle later: their values, 4 bits or 8,
    -- the leftmost at 0, and its column
-   type t_indexes is array (0 to 3) of std_logic_vector(3 downto 0);
+   type t_values is array (0 to 3) of std_logic_vector(7 downto 0);
 
    signal px_valid  : std_logic := '0';
    signal px_x      : signed(16 downto 0) := (others => '0');
-   signal px_index  : t_indexes := (others => (others => '0'));
+   signal px_value  : t_values := (others => (others => '0'));
    signal px_num    : unsigned(6 downto 0) := (others => '0');
    signal px_behind : std_logic := '0';
+   signal px_bit8   : std_logic := '0';
 
    -- The writes of the drawing, a cycle later still
    signal lb_we    : std_logic_vector(3 downto 0) := (others => '0');
@@ -169,6 +191,7 @@ architecture synthesis of sprite is
    signal entry_2  : t_entry;
    signal hit_3    : std_logic := '0';
    signal behind_3 : std_logic := '0';
+   signal bit8_3   : std_logic := '0';
 
 begin
 
@@ -186,6 +209,7 @@ begin
       variable dy_v    : signed(17 downto 0);
       variable line_v  : unsigned(4 downto 0);
       variable i_v     : unsigned(2 downto 0);
+      variable j_v     : unsigned(1 downto 0);
       variable low_v   : unsigned(1 downto 0);
       variable g_v     : unsigned(1 downto 0);
       variable group_v : signed(14 downto 0);
@@ -223,12 +247,17 @@ begin
                mirror_x  <= ctl_i(C_CTL_MIRROR_X);
                magnify_x <= ctl_i(C_CTL_MAGNIFY_X);
                behind    <= ctl_i(C_CTL_BEHIND);
+               bit8      <= ctl_i(C_CTL_BIT8);
                spr_x     <= resize(signed(pos_i(15 downto 0)), 17);
                cnt       <= (others => '0');
                if ctl_i(C_CTL_SHOW) = '1' and dy_v >= 0 and dy_v < 32 then
                   -- The first word of the row, or the last if mirrored in x
-                  bm_addr <= unsigned(ctl_i(6 downto 0)) & line_v & (1 downto 0 => ctl_i(C_CTL_MIRROR_X));
-                  state   <= S_BITMAP;
+                  if ctl_i(C_CTL_BIT8) = '1' then
+                     bm_addr <= unsigned(ctl_i(6 downto 1)) & line_v & (2 downto 0 => ctl_i(C_CTL_MIRROR_X));
+                  else
+                     bm_addr <= unsigned(ctl_i(6 downto 0)) & line_v & (1 downto 0 => ctl_i(C_CTL_MIRROR_X));
+                  end if;
+                  state <= S_BITMAP;
                elsif num = 0 then
                   state <= S_IDLE;
                else
@@ -238,33 +267,60 @@ begin
 
             when S_BITMAP =>
                -- bm_addr_o is the row's first word; the memory reads it now.
+               -- For a word a clock, 8 bits a pixel not magnified in x,
+               -- the second word's address is set here.
+               if bit8 = '1' and magnify_x = '0' then
+                  if mirror_x = '1' then
+                     bm_addr(2 downto 0) <= bm_addr(2 downto 0) - 1;
+                  else
+                     bm_addr(2 downto 0) <= bm_addr(2 downto 0) + 1;
+                  end if;
+               end if;
                state <= S_PIXELS;
 
             when S_PIXELS =>
                -- The columns 4 * cnt to 4 * cnt + 3 of the sprite, g_v of
                -- them here. They show the pixels 4 * cnt + g_v of the row,
-               -- or (4 * cnt + g_v) / 2 magnified in x, 8 to a word, the
-               -- leftmost in its top bits, so a word lasts 2 clocks or 4.
-               -- i_v is the pixel in the word, counted from the right if
+               -- or (4 * cnt + g_v) / 2 magnified in x. With 4 bits a
+               -- pixel, 8 are in a word, the leftmost in its top bits, so a
+               -- word lasts 2 clocks or 4, and i_v is the pixel in the
+               -- word. With 8 bits, 4 are in a word, the leftmost in its
+               -- low byte, so a word lasts 1 clock or 2, and j_v is the
+               -- pixel in the word. Both are counted from the right if
                -- mirrored.
                for g in 0 to 3 loop
                   g_v := to_unsigned(g, 2);
                   if magnify_x = '1' then
                      i_v := cnt(1 downto 0) & g_v(1);
+                     j_v := cnt(0) & g_v(1);
                   else
                      i_v := cnt(0) & g_v;
+                     j_v := g_v;
                   end if;
-                  i_v         := i_v xor (2 downto 0 => mirror_x);
-                  px_index(g) <= bm_i(31 - 4 * to_integer(i_v) downto 28 - 4 * to_integer(i_v));
+                  i_v := i_v xor (2 downto 0 => mirror_x);
+                  j_v := j_v xor (1 downto 0 => mirror_x);
+                  if bit8 = '1' then
+                     px_value(g) <= bm_i(8 * to_integer(j_v) + 7 downto 8 * to_integer(j_v));
+                  else
+                     px_value(g) <= "0000" & bm_i(31 - 4 * to_integer(i_v) downto 28 - 4 * to_integer(i_v));
+                  end if;
                end loop;
                px_valid  <= '1';
                px_x      <= spr_x + signed(shift_left(resize(cnt, 17), 2));
                px_num    <= num;
                px_behind <= behind;
+               px_bit8   <= bit8;
                -- The memory gives a word 2 clocks after its address is set
-               -- here, when the one before is done.
-               if (magnify_x = '0' and cnt(0) = '0') or
-                  (magnify_x = '1' and cnt(1 downto 0) = "10") then
+               -- here, when the one before is done, or for a word a clock
+               -- the one before that.
+               if bit8 = '1' and (magnify_x = '0' or cnt(0) = '0') then
+                  if mirror_x = '1' then
+                     bm_addr(2 downto 0) <= bm_addr(2 downto 0) - 1;
+                  else
+                     bm_addr(2 downto 0) <= bm_addr(2 downto 0) + 1;
+                  end if;
+               elsif bit8 = '0' and ((magnify_x = '0' and cnt(0) = '0') or
+                                     (magnify_x = '1' and cnt(1 downto 0) = "10")) then
                   if mirror_x = '1' then
                      bm_addr(1 downto 0) <= bm_addr(1 downto 0) - 1;
                   else
@@ -293,11 +349,16 @@ begin
                if m < low_v then
                   group_v := group_v + 1;
                end if;
-               if group_v >= 0 and group_v < 160 and px_index(to_integer(g_v)) /= "0000" then
+               if group_v >= 0 and group_v < 160 and px_value(to_integer(g_v)) /= X"00" then
                   lb_we(m) <= '1';
                end if;
                lb_waddr(m) <= row(0) & unsigned(group_v(7 downto 0));
-               lb_wdata(m) <= px_behind & std_logic_vector(px_num) & px_index(to_integer(g_v));
+               if px_bit8 = '1' then
+                  lb_wdata(m) <= px_behind & '1' & "000" & px_value(to_integer(g_v));
+               else
+                  lb_wdata(m) <= px_behind & '0' & std_logic_vector(px_num) &
+                                 px_value(to_integer(g_v))(3 downto 0);
+               end if;
             end loop;
          end if;
 
@@ -366,19 +427,23 @@ begin
          -- Stage 2: the entry, read
          lane_2 <= lane_1;
 
-         -- Stage 3: the color, read
+         -- Stage 3: the color, read, from the palette of the entry's kind
          hit_3 <= '0';
-         if entry_2(3 downto 0) /= "0000" then
+         if entry_2(3 downto 0) /= "0000" or
+            (entry_2(C_E_BIT8) = '1' and entry_2(7 downto 4) /= "0000") then
             hit_3 <= '1';
          end if;
-         behind_3 <= entry_2(11);
+         behind_3 <= entry_2(C_E_BEHIND);
+         bit8_3   <= entry_2(C_E_BIT8);
       end if;
    end process p_show;
 
    entry_2     <= lb_q_2(to_integer(lane_2));
    spal_addr_o <= entry_2(10 downto 0);
+   bpal_addr_o <= entry_2(7 downto 0);
    hit_o       <= hit_3;
    behind_o    <= behind_3;
-   color_o     <= spal_i;
+   color_o     <= bpal_i when bit8_3 = '1' else
+                  spal_i;
 
 end architecture synthesis;
