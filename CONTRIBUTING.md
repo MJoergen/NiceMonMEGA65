@@ -368,7 +368,8 @@ The testbenches are these:
 - `sim/tb_dbg_decode.vhd` tests the decode of the debugger's row 30
   (`src/dbg/dbg_decode.vhd`) against nicedis: `sim/gen_decode.py`
   writes about 3000 instruction words of every class, condition,
-  modifier, and mode, with constant words, each at an address, as the
+  modifier, and mode, the quick instructions among them, with constant
+  words, each at an address, as the
   target of a jump or a call depends on it, and the text nicedis writes
   for each, which the decode must write too, also after a start in the
   middle of another decode.
@@ -544,7 +545,11 @@ DEBUG.md, and the board's `b` notice. With the ROM hidden, it loads the
 "Hello" program over the link and runs it. It checks the halt notice, the
 halt reason, and the step count, which must equal niceemu's, and that the
 microsecond counter matches the cycle counter at its clock of 90 MHz.
-Then it loads and runs these programs:
+Then it loads and runs these programs. Those whose words the testbench
+counts by hand, `emu.nasm`, `reserved.nasm`, and `break.nasm`, are
+assembled with `niceasm --long`, with a constant word for each constant,
+and the others with the quick instructions of nice_cpu's ISA.md §5.4
+(`LONG_BINS` in `sim/Makefile`):
 
 | Program | What it checks |
 |---|---|

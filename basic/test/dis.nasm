@@ -4,9 +4,11 @@
 ; SHIFT opcode, every operand mode in each field, every condition, the
 ; modifiers, the control instructions, the reserved control words, unused
 ; fields that are not R0, the pairs that are CALL and RET and those that
-; are not, and the words of the other pseudo-instructions, NOP, JMP, PUSH,
-; POP, CLR, TST, and CMP, and those that are not. They are written as
-; instructions, as the words are what u is tested on.
+; are not, the words of the other pseudo-instructions, NOP, JMP, PUSH,
+; POP, CLR, TST, and CMP, and those that are not, and the quick
+; instructions of nice_cpu's ISA.md §5.4. They are written as
+; instructions, as the words are what u is tested on. An [L] keeps the
+; long form of an instruction where niceasm would write a quick one.
 
                 .ORG    0x8000
 ; The ALU opcodes
@@ -27,15 +29,15 @@ target          MOVE    R1, R2
                 ONE     R1
                 OR      R1, R2, R3
 ; The SHIFT opcodes, with the aliases, and counts in each mode
-                SHL     R1, R2, 1
+                SHL[L]  R1, R2, 1
                 0<1     R1, R2, R3
                 0<C     R1, R2, R3
                 C<0     R1, R2, R3
                 C<1     R1, R2, R3
                 C<C     R1, R2, R3
-                ROL     R1, R2, 0x1F
+                ROL[L]  R1, R2, 0x1F
                 BPL     R1, R2, R3
-                SHR     R1, R2, 31
+                SHR[L]  R1, R2, 31
                 1>0     R1, R2, @R3
                 C>0     R1, R2, --R3
                 0>C     R1, R2, R3++
@@ -51,8 +53,8 @@ target          MOVE    R1, R2
                 MOVE    @R1, R2
                 MOVE    @--R1, R2
                 MOVE    @R1++, R2
-                MOVE    @0x10[R1], R2
-                MOVE    @0x0, R2
+                MOVE[L] @0x10[R1], R2
+                MOVE[L] @0x0, R2
 ; The modes of s0, with the constants in hex without leading zeros
                 MOVE    R1, R2
                 MOVE    R1, --R2
@@ -62,8 +64,8 @@ target          MOVE    R1, R2
                 MOVE    R1, @--R2
                 MOVE    R1, @R2++
                 MOVE    R1, @0xABCDEF[R2]
-                MOVE    R1, 0
-                MOVE    R1, 0xFFFFFFFF
+                MOVE[L] R1, 0
+                MOVE[L] R1, 0xFFFFFFFF
 ; The modes of s1, and the registers R10 to R15
                 ADD     R10, R11, R12
                 ADD     R13, R14, --R15
@@ -95,10 +97,10 @@ target          MOVE    R1, R2
         ?!F1    MOVE    R1, R2
 ; The modifiers
                 ADD[C]  R1, R2, R3
-                SUB[M]  R0, R1, 0x20
+                SUB[ML] R0, R1, 0x20
                 ADD[CM] R1, R2, R3
         ?!C     SUB[CM] R1, R2, R3
-                SHL[M]  R1, R2, 1
+                SHL[ML] R1, R2, 1
                 MOVE[M] R0, @R1
 ; The control instructions: HALT, and JMP, JMPR, and CALL of one word,
 ; forward, back, to themselves, and as far as they reach both ways
@@ -181,14 +183,14 @@ target          MOVE    R1, R2
         ?!V     MOVE    @R2, @R13++
                 MOVE    R1, R0          ; CLR
                 MOVE    @R2++, R0
-                MOVE    @0x10[R3], R0
+                MOVE[L] @0x10[R3], R0
         ?X      MOVE    R1--, R0
                 MOVE[M] R0, R1          ; TST
                 MOVE[M] R0, 0x12345678
                 MOVE[M] R0, @0x10[R3]
         ?!Z     MOVE[M] R0, @--R2
                 SUB[M]  R0, R1, R2      ; CMP
-                SUB[M]  R0, R1, 0x20
+                SUB[ML] R0, R1, 0x20
                 SUB[M]  R0, 0x12345678, @0x10[R3]
         ?C      SUB[M]  R0, @R1++, @R2
 ; The words of two forms, which are the first in the order of the README:
@@ -223,6 +225,61 @@ target          MOVE    R1, R2
                 .DAT    0x00004002      ; MOVE R1, R0 with s1 R2
                 .DAT    0x00000003      ; MOVE R0, R0 with s1 R3
                 .DAT    0x02000101      ; MOVE[M] R0, R2 with s1 R1
+; The quick instructions, each command, with the least and the greatest
+; constant of its field, and a condition; those that are the
+; pseudo-instructions CMP, CLR, and TST; and the long forms of those,
+; which are plain instructions where they have a quick form, and
+; pseudo-instructions where the constant is out of its range
+                MOVE    R1, 5
+                MOVE    R14, -65536
+        ?N      MOVE    R0, 65535
+                CMP     R1, 0x20
+                CMP     R15, -1
+                MOVE    @0xFFFF, R2
+                MOVE    @-1, R15
+                CLR     @0x10
+                MOVE    R1, @0x20
+                MOVE[M] R2, @-0x10000
+                TST     @0x30
+                AND[M]  R0, R1, 0x80
+                ADD     R1, R2, -4096
+                SUB     R3, R4, 1
+                ADD     R1, R15, 4095
+                AND     R1, R2, 0xFF
+                MOVE    @0x10[R1], R2
+                CLR     @-4096[R3]
+                MOVE    R1, @7[R13]
+                SHL     R1, R2, 4
+        ?!N     ROR[M]  R3, R4, 255
+                C>C     R1, R2, 0
+                SUB[ML] R0, R1, 0x20
+                MOVE[L] @0x10, R0
+                MOVE[ML] R0, @0x30
+                MOVE[L] @4095[R3], R0
+                CMP     R1, -65537
+                CMP     R1, 0x10000
+                CLR     @0x1000[R3]
+                CLR     @0x10000
+                TST     @-65537
+; Long forms with constants just out of the range of a quick form
+                MOVE    R1, 0x10000
+                ADD     R1, R2, 4096
+                SHL     R1, R2, 256
+; The quick words that niceasm writes otherwise, which are a .DAT: Rx
+; R15 where it is the dest, of MOVE, of the loads, of ADD, of AND, and of
+; a shift, and Ry R0; and the reserved commands 14, 15, and 21
+                .DAT    0x3D1E0005      ; ?Z MOVE R15, 5
+                .DAT    0x0D7E0020      ; MOVE R15, @0x20
+                .DAT    0x0D9E0001      ; MOVE[M] R15, @1
+                .DAT    0x0E1E2002      ; ADD R15, R1, 2
+                .DAT    0x0E3E4003      ; AND R15, R2, 3
+                .DAT    0x0E7E4001      ; MOVE R15, @1[R2]
+                .DAT    0x0E9E2001      ; SHL R15, R1, 1
+                .DAT    0x0E420005      ; MOVE @5[R0], R1
+                .DAT    0x0E620005      ; MOVE R1, @5[R0]
+                .DAT    0x0DC00000
+                .DAT    0x0DE00000
+                .DAT    0x0EA00000
 ; A CALL whose MOVE is the last instruction
                 ADD     @--R13, 2, R15
                 MOVE    R15, target

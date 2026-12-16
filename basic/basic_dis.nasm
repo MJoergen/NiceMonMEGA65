@@ -39,11 +39,7 @@ dis_row
         ?Z      JMP     dis_ctrl
 ; An ALU or SHIFT instruction: its fields, and the constant words that
 ; follow it, in field order dest, s0, s1
-                SHR     R1, R9, 14
-                AND     @V_UF, R1, 0x7F
-                SHR     R1, R9, 7
-                AND     @V_UF+1, R1, 0x7F
-                AND     @V_UF+2, R9, 0x7F
+                CALL    dis_fields
                 CLR     R11
 :
                 AND     R1, @V_UF[R11], 0x30
@@ -54,6 +50,7 @@ dis_row
         ?!Z     JMP     :-
 ; RET, the first half of a CALL, another pseudo-instruction, or another
 ; instruction
+dis_kind
                 AND     R1, R9, 0x0FFFFFFF  ; without the condition
                 MOVE    R10, 2
                 CMP     R1, 0x0003F680  ; MOVE R15, @R13++
@@ -92,19 +89,120 @@ dis_find
 :
                 AND     R3, R1, @R2++   ; the mask
                 CMP     R3, @R2++       ; the value
-        ?Z      JMP     dis_print
+        ?Z      JMP     dis_long
                 ADD     R2, R2, 3
                 MOVE    R10++, R10
                 CMP     R10, 5+U_PSEUDOS
         ?!Z     JMP     :-
                 CLR     R10
                 JMP     dis_print
+; A CLR, TST, or CMP with a constant word that has a quick form (nice_cpu's
+; ISA.md §5.4) is a plain instruction, kind 0, as niceasm writes the
+; quick one for the pseudo-instruction: MOVE @c, R0 and MOVE[M] R0, @c,
+; and SUB[M] R0, Rx, c, with c of 17 bits, and MOVE @c[Ry], R0, with c of
+; 13 bits. The other pseudo-instructions have no quick form.
+dis_long
+                SUB     R1, R12, R7
+                CMP     R1, 1
+        ?Z      JMP     dis_print       ; no constant word
+                MOVE    R2, 0x10000     ; half the range of c
+                CMP     R10, 9          ; CLR
+        ?!Z     JMP     :+
+                MOVE    R1, @V_UF
+                AND     R3, R1, 0x70
+                CMP     R3, 0x70
+        ?!Z     JMP     dis_print       ; not @c or @c[Ry]
+                CMP     R1, 0x70
+        ?!Z     MOVE    R2, 0x1000      ; @c[Ry]
+                MOVE    R1, @V_UC
+                JMP     dis_range
+:               CMP     R10, 10         ; TST
+        ?!Z     JMP     :+
+                CMP     @V_UF+1, 0x70
+        ?!Z     JMP     dis_print       ; not @c
+                MOVE    R1, @V_UC+1
+                JMP     dis_range
+:               CMP     R10, 11         ; CMP
+        ?!Z     JMP     dis_print
+                CMP     @V_UF+1, 0x10
+        ?!C     JMP     dis_print       ; s0 is no register
+                CMP     @V_UF+2, 0x30
+        ?!Z     JMP     dis_print       ; s1 is no constant alone
+                MOVE    R1, @V_UC+2
+dis_range
+                ADD     R1, R1, R2
+                SHL     R2, R2, 1
+                CMP     R1, R2
+        ?C      CLR     R10             ; c is in the range
+                JMP     dis_print
+; A quick instruction, commands 8 to 13 and 16 to 20 (nice_cpu's ISA.md
+; §5.4): the instruction word and the constant of the instruction that it
+; stands for, in R9 and in each of V_UC, from its entry of U_QUICK. Rx and
+; Ry go to dest and s0, or to s0 and dest. It is that instruction, but
+; a .DAT, kind 12, where niceasm writes another word for that: Rx R15
+; where Rx is the dest, and Ry R0. R1 is the command.
+dis_quick
+                AND     R4, R9, 0xF0000000  ; the condition
+                AND     R2, R3, 0x0FFFFFFF
+                OR      R4, R4, R2
+                SHR     R5, R9, 17
+                AND     R5, R5, 0xF     ; Rx
+                SHR     R6, R9, 13
+                AND     R6, R6, 0xF     ; Ry
+                CLR     R11             ; not 0 for a .DAT
+                AND[M]  R0, R3, 0x10000000
+        ?Z      SHL     R2, R5, 14      ; Rx is the dest
+        ?Z      SHL     R10, R6, 7
+        ?!Z     SHL     R2, R5, 7       ; Rx is s0
+        ?!Z     SHL     R10, R6, 14
+                OR      R4, R4, R2
+        ?Z      CMP     R5, 15
+        ?Z      ONE     R11             ; the dest R15
+                AND[M]  R0, R3, 0x20000000
+        ?!Z     JMP     :+
+                AND     R2, R9, 0x1FFFF  ; one register: c of 17 bits
+                XOR     R2, R2, 0x10000
+                SUB     R2, R2, 0x10000
+                JMP     dis_qdone
+:               OR      R4, R4, R10     ; two registers
+                AND[M]  R0, R3, 0x40000000
+        ?Z      JMP     :+
+                TST     R6
+        ?Z      ONE     R11             ; Ry R0
+:               AND     R2, R9, 0x1FFF  ; c of 13 bits
+                XOR     R2, R2, 0x1000
+                SUB     R2, R2, 0x1000
+                CMP     R1, 20
+        ?!Z     JMP     dis_qdone
+                AND     R2, R9, 0xFF    ; a shift: the count n
+                SHR     R5, R9, 9
+                AND     R5, R5, 0xF     ; the opcode
+                SHL     R5, R5, 21
+                OR      R4, R4, R5
+                AND[M]  R0, R9, 0x100   ; M
+        ?!Z     OR      R4, R4, 0x02000000
+dis_qdone
+                MOVE    R9, R4
+                MOVE    @V_UC, R2
+                MOVE    @V_UC+1, R2
+                MOVE    @V_UC+2, R2
+                CALL    dis_fields
+                MOVE    R10, 5+U_PSEUDOS
+                TST     R11
+        ?Z      JMP     dis_kind
+                JMP     dis_print
 ; A control instruction (nice_cpu's ISA.md §5.3): HALT, with bits 20..0
 ; 0, or JMP, JMPR, or CALL, commands 4 to 6, kind 1; else reserved, kind 4
 dis_ctrl
-                MOVE    R10, 4
                 SHR     R1, R9, 21
-                AND[M]  R1, R1, 0x1F    ; the command
+                AND     R1, R1, 0x1F    ; the command
+                SUB     R2, R1, 8
+                CMP     R2, 13
+        ?!C     JMP     :+
+                MOVE[M] R3, @U_QUICK[R2]
+        ?!Z     JMP     dis_quick       ; commands 8 to 13 and 16 to 20
+:               MOVE    R10, 4
+                TST     R1
         ?!Z     JMP     :+
                 AND[M]  R0, R9, 0x001FFFFF
         ?Z      ONE     R10             ; HALT
@@ -145,15 +243,20 @@ dis_print
                 MOVE    R1, S_UGAP
                 CALL    puts_b
                 JMP     @DIS_KINDS[R10]
+; Kind 12, a quick instruction that niceasm writes as another word, a
+; .DAT with the instruction that it stands for, and " (quick)", as
+; nicedis.py writes it
+dis_other
+                CALL    dis_nops
+                CALL    u_dat
+                CALL    u_stmt
+                MOVE    R1, S_UQUICK
+                CALL    puts_b
+                JMP     dis_end
 ; Kind 0, an ALU or SHIFT instruction, which is a .DAT if a field that its
 ; mnemonic does not use is not R0
 dis_insn
-                SHR     R1, R9, 21
-                AND     R1, R1, 0xF     ; the opcode
-                MOVE    R2, 3
-                AND[M]  R0, R9, 0x08000000
-        ?Z      MOVE    R2, @U_NOPS[R1]  ; an ALU instruction's
-                MOVE    @V_UNOPS, R2
+                CALL    dis_nops
                 CLR     R3
 :
                 CMP     R2, 3
@@ -245,6 +348,27 @@ dis_end         CALL    _io_crlf
         ?!Z     JMP     dis_row
                 MOVE    @V_UNEXT, R7
                 JMP     hue_off         ; which returns to the caller
+
+; dis_fields: the fields of the ALU or SHIFT instruction R9 at V_UF, in
+; field order dest, s0, s1. Uses R1.
+dis_fields
+                SHR     R1, R9, 14
+                AND     @V_UF, R1, 0x7F
+                SHR     R1, R9, 7
+                AND     @V_UF+1, R1, 0x7F
+                AND     @V_UF+2, R9, 0x7F
+                RET
+
+; dis_nops: the number of operands of the mnemonic of the ALU or SHIFT
+; instruction R9, in R2 and at V_UNOPS. Uses R1 and R2.
+dis_nops
+                SHR     R1, R9, 21
+                AND     R1, R1, 0xF     ; the opcode
+                MOVE    R2, 3
+                AND[M]  R0, R9, 0x08000000
+        ?Z      MOVE    R2, @U_NOPS[R1]  ; an ALU instruction's
+                MOVE    @V_UNOPS, R2
+                RET
 
 ; u_stmt: the condition, the mnemonic with its modifiers, and the operands
 ; of the ALU or SHIFT instruction R9. Uses R1-R6 and R10.
@@ -480,7 +604,25 @@ U_FIELDS
 DIS_KINDS
                 .DAT    dis_insn, dis_cmd, dis_ret, dis_call, dis_rsvd
                 .DAT    dis_pseudo, dis_pseudo, dis_pseudo, dis_pseudo
-                .DAT    dis_pseudo, dis_pseudo, dis_pseudo
+                .DAT    dis_pseudo, dis_pseudo, dis_pseudo, dis_other
+; The quick instructions by command, from 8 to 20 (nice_cpu's ISA.md
+; §5.4), 0 for the reserved 14 and 15: the word of the instruction that
+; each stands for, with R0 in its registers and condition, and above it
+; bit 28 for Rx in s0, where it is not the dest, bit 29 for an Ry, in
+; the other field, and bit 30 for an Ry that is not to be R0
+U_QUICK
+                .DAT    0x00001800      ; MOVE Rx, c
+                .DAT    0x12200030      ; SUB[M] R0, Rx, c
+                .DAT    0x101C0000      ; MOVE @c, Rx
+                .DAT    0x00003800      ; MOVE Rx, @c
+                .DAT    0x02003800      ; MOVE[M] Rx, @c
+                .DAT    0x13A00030      ; AND[M] R0, Rx, c
+                .DAT    0, 0
+                .DAT    0x20600030      ; ADD Rx, Ry, c
+                .DAT    0x21A00030      ; AND Rx, Ry, c
+                .DAT    0x701C0000      ; MOVE @c[Ry], Rx
+                .DAT    0x60003800      ; MOVE Rx, @c[Ry]
+                .DAT    0x28000030      ; SHL Rx, Ry, n, with its opcode and M
 ; The pseudo-instructions of u, in the order in which they are tried, after
 ; RET and CALL (README.md): the mask and the value of the instruction word
 ; without its condition, the name, the first field shown, and the number
@@ -557,6 +699,9 @@ S_UFLAGS
 S_URET          .ASCII_B 'RET'
 S_UCALL         .ASCII_B 'CALL '
 S_URSVD         .ASCII_B 'reserved control word'
+S_UQUICK
+                .ASCII_B ' (quick)'
+                .DAT    0
 S_UDAT          .ASCII_B '.DAT '
 S_U0X           .ASCII_B '0x'
 S_USEMI         .ASCII_B ' ; '

@@ -359,6 +359,8 @@ from lib.boardlink import (BAUD, BAUDS, BRK_COUNT, BRK_EN, CONTROL,
                            LinkError, Serial, Tcp, packet)
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, f"{REPO}/nice_cpu/assembler")
+import nicedis  # noqa: E402
 NICEEMU = f"{REPO}/nice_cpu/emulator/zig-out/bin/niceemu"
 # The tools' front end, as the programs run and load with it (issue #156)
 NICEMON = [sys.executable, f"{REPO}/tools/nicemon.py"]
@@ -546,6 +548,18 @@ def load(link: Link, path: str) -> int:
     load_words(link, words)
     start(link)
     return len(words)
+
+
+def instructions(prog: str) -> list[int]:
+    """The addresses of the instructions of the .bin file prog, from its
+    first word on, as nicedis decodes them: a quick instruction (nice_cpu's
+    ISA.md §5.4) is one word, and a long one has its constant words."""
+    words = dict(read_bin(prog))
+    addr, out = min(words), []
+    while addr in words:
+        out.append(addr)
+        addr += len(nicedis.decode(addr, words.get).words)
+    return out
 
 
 def assemble(src: str, out_dir: str) -> str:
@@ -1012,8 +1026,8 @@ def test_pause(link: Link, prog: str) -> None:
     stored = rd(link, 0x100)
     check("R1 and memory agree while paused", r1 - stored in (0, 1),
           f"R1 {r1:08X}, 0x100 {stored:08X}")
-    check("R15 at an instruction while paused", r15 in (2, 4, 6),
-          f"{r15:08X}")
+    check("R15 at an instruction of the loop while paused",
+          r15 in instructions(prog)[1:], f"{r15:08X}")
     cycles = rd(link, 0xFFFFFF40)
     time.sleep(0.2)
     check("paused core does not run",

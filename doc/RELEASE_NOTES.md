@@ -23,7 +23,40 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 ## V3.5 (unreleased)
 
+**Upgrade notes.**
+
+- nice_cpu is at `V3.5`, whose quick instructions hold a small constant
+  in the instruction word, so that an instruction like `MOVE R1, 5` or
+  `ADD R2, R3, -1` takes one word, not two
+  ([nice_cpu#252](https://github.com/MJoergen/nice_cpu/issues/252),
+  [#232](https://github.com/MJoergen/NiceMonMEGA65/issues/232)). The ROM
+  is built with them, so the bitstream and the ROM go together: this
+  ROM halts on the core of `V3.4` with "reserved control instruction",
+  and so does a program that nice_cpu's tools of `V3.5` build. A
+  program for a board with an older bitstream is built with `niceasm
+  --long` or `nicebuild.py --long`. A program of `V3.4` runs unchanged.
+- A card's `BASIC-V3.5.ROM` halts on a bitstream of `V3.4` or before,
+  for the same reason.
+- Bit 13 of a sprite's control word, 8 bits a pixel in nice_cpu `V3.5`,
+  reads 0 on the board, so its sprites keep 4 bits a pixel
+  ([#233](https://github.com/MJoergen/NiceMonMEGA65/issues/233),
+  [EMULATOR.md](EMULATOR.md)).
+
 **New.**
+
+- The ROM is smaller with the quick instructions: the monitor has 7035
+  words, where it had 8469, and BASIC 19741, where it had 22288, so
+  2787 are free for BASIC.
+- `DIS` shows a quick instruction as the instruction that it stands
+  for, and a quick one that `niceasm` writes as another word as a
+  `.DAT`, as nicedis.py does. A long `CLR`, `TST`, or `CMP` that has a
+  quick form is the plain instruction, as `SUB[M] R0, R1, 0x20`
+  ([basic/README.md](../basic/README.md#the-disassembler)).
+- The debugger's row 30 decodes a quick instruction as the instruction
+  that it stands for ([DEBUGGER.md](DEBUGGER.md)).
+- `tools/screenshot.py` draws a sprite of 8 bits a pixel as niceemu
+  does, in the colors of the bitmap mode's palette, for a screenshot of
+  `niceemu --link`.
 
 - `examples_basic/maze.bas` is a game in a maze, after `maze2d.c` of
   QNICE-FPGA, in three levels, against the clock. Compiled functions

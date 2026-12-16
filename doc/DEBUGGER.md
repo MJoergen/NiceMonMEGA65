@@ -119,7 +119,9 @@ top, row 28 is row 0, and so on.
   the constant words folded in, in hex, such as `?!Z MOVE R15, 0x2`. The
   target of a `JMP`, `JMPR`, or `CALL`, which is one word, is the address
   after it plus its distance, in hex, as in `?Z JMP 0x8000`, and the
-  conditions F0 and F1 are `?F0` and `?F1`. A
+  conditions F0 and F1 are `?F0` and `?F1`. A quick instruction, one
+  word with its constant inside ([ISA.md §5.4](https://github.com/MJoergen/nice_cpu/blob/main/doc/ISA.md#54-quick-instructions)), is the instruction that
+  it stands for, as `0d020005` is `MOVE R1, 0x5`. A
   text longer than the 34 columns ends in `>`, and a reserved control
   word is `reserved`. The debugger reads the constant words that the
   instruction word says it takes, and none past them, which could be a

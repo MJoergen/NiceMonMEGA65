@@ -156,7 +156,10 @@ BITMAP_COLS  = 320  # each pixel 4x4, 4 a word, the leftmost in bits 7-0
 # The block for video (DEVICES.md sections 1.12 and 13): the bitmap mode's
 # palette, and the sprites' positions and control words, their palettes
 # of 16 colors, and the 128 bitmaps of 32 rows of 4 words. A sprite's
-# pixel is 2x2 pixels of the picture.
+# pixel is 2x2 pixels of the picture. A sprite with BIT8 has 8 bits a
+# pixel, in the colors of the bitmap mode's palette: its image is the two
+# bitmaps from its own with bit 0 cleared, 8 words a row, the leftmost
+# pixel of a word in bits 7-0.
 PALETTE      = 0xFFFD2000
 PALETTE_WORDS = 256
 SPRITES      = 0xFFFD0000
@@ -166,6 +169,7 @@ SPR_BMP      = 0xFFFD4000
 SPRITE_SIZE  = 32
 SPRITE_BLOCK = 2
 SHOW         = 1 << 31
+BIT8         = 1 << 13
 BEHIND       = 1 << 12
 MAGNIFY_Y    = 1 << 11
 MAGNIFY_X    = 1 << 10
@@ -286,7 +290,12 @@ def read_board(args: argparse.Namespace
             get(SPRITES, 2 * SPRITE_COUNT)
             for n in range(SPRITE_COUNT):
                 ctl_n = mem[SPRITES + 2 * n + 1]
-                if ctl_n & SHOW:
+                if ctl_n & SHOW and ctl_n & BIT8:
+                    if PALETTE not in mem:
+                        get(PALETTE, PALETTE_WORDS)
+                    if SPR_BMP + 128 * (ctl_n & 0x7E) not in mem:
+                        get(SPR_BMP + 128 * (ctl_n & 0x7E), 256)
+                elif ctl_n & SHOW:
                     get(SPR_PAL + 16 * n, 16)
                     if SPR_BMP + 128 * (ctl_n & 0x7F) not in mem:
                         get(SPR_BMP + 128 * (ctl_n & 0x7F), 128)
@@ -458,6 +467,7 @@ def draw_sprites(lines: Lines, mem: dict[int, int]) -> None:
     """Draws the sprites over lines, as niceemu's frame.zig does: sprite
     127 first, so that a lower number is in front, each pixel 2x2 of the
     picture at the signed x and y of its position, color 0 transparent.
+    A sprite with BIT8 has 8 bits a pixel, in the bitmap mode's palette.
     The bits of the control word mirror and magnify a sprite, and put it
     behind the foreground, where the pixel of the screen hides the
     sprites under it too."""
@@ -471,8 +481,13 @@ def draw_sprites(lines: Lines, mem: dict[int, int]) -> None:
         pos = mem[SPRITES + 2 * n]
         x0 = (pos & 0xFFFF) - ((pos & 0x8000) << 1)
         y0 = (pos >> 16) - ((pos >> 16 & 0x8000) << 1)
-        bmp = SPR_BMP + 128 * (ctl & 0x7F)
-        pal = [rgb24(mem[SPR_PAL + 16 * n + i]) for i in range(16)]
+        bit8 = bool(ctl & BIT8)
+        if bit8:
+            bmp = SPR_BMP + 128 * (ctl & 0x7E)
+            pal = [rgb24(mem[PALETTE + i]) for i in range(PALETTE_WORDS)]
+        else:
+            bmp = SPR_BMP + 128 * (ctl & 0x7F)
+            pal = [rgb24(mem[SPR_PAL + 16 * n + i]) for i in range(16)]
         mx = 2 if ctl & MAGNIFY_X else 1
         my = 2 if ctl & MAGNIFY_Y else 1
         for h in range(SPRITE_SIZE * my):
@@ -482,7 +497,10 @@ def draw_sprites(lines: Lines, mem: dict[int, int]) -> None:
             r = SPRITE_SIZE - 1 - h // my if ctl & MIRROR_Y else h // my
             for g in range(SPRITE_SIZE * mx):
                 c = SPRITE_SIZE - 1 - g // mx if ctl & MIRROR_X else g // mx
-                idx = mem[bmp + 4 * r + c // 8] >> (28 - 4 * (c % 8)) & 15
+                if bit8:
+                    idx = mem[bmp + 8 * r + c // 4] >> (8 * (c % 4)) & 0xFF
+                else:
+                    idx = mem[bmp + 4 * r + c // 8] >> (28 - 4 * (c % 8)) & 15
                 gx = x0 + g
                 if idx == 0 or not 0 <= gx < grid_cols:
                     continue

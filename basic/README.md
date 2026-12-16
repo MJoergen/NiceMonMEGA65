@@ -2021,13 +2021,14 @@ variables.
 `nicemon.py mon` do, so the three disassemblers agree, but for the
 pseudo-instructions below, which only `DIS` shows:
 
-    DIS 0x8000, 6
+    DIS 0x8000, 7
     00008000 0cc00122                             CALL 0x8123
     00008001 0003f680                             RET
-    00008002 022000b0 00000020                    CMP R1, 0x20
-    00008004 3c9ffffb                             ?Z JMP 0x8000
-    00008005 0c200000                             .DAT 0x0c200000 ; reserved control word
-    00008006 0077580f 00000001 0003c080           CALL R1
+    00008002 0d220020                             CMP R1, 0x20
+    00008003 3c9ffffc                             ?Z JMP 0x8000
+    00008004 0c200000                             .DAT 0x0c200000 ; reserved control word
+    00008005 0077580f 00000001 0003c080           CALL R1
+    00008008 022000b0 00000020                    SUB[M] R0, R1, 0x20
 
 - The text has the condition, the mnemonic with `[C]` and `[M]`, the
   SHIFT aliases, such as `SHL` and `ROR`, and the operands in the syntax
@@ -2035,10 +2036,17 @@ pseudo-instructions below, which only `DIS` shows:
   leading zeros. `JMP`, `JMPR`, and `CALL` of one word show their
   target, the address that the distance gives, in hex, as in `JMP 0x8000`,
   and the conditions F0 and F1 are `?F0` and `?F1`.
+- A quick instruction, one word with a small constant in it ([nice_cpu's ISA.md §5.4](https://github.com/MJoergen/nice_cpu/blob/main/doc/ISA.md#54-quick-instructions)),
+  is shown as the instruction that it stands for, as `0d020005` is
+  `MOVE R1, 0x5`. Only its one word tells it from the long form, which
+  has the constant in a word of its own.
 - A reserved control word, and an instruction with a field that its
   mnemonic does not use and that is not R0, are a `.DAT` of their words,
   with what they would do as a comment, as nicedis.py writes them:
-  `.DAT 0x00000001 ; MOVE R0, R0 (s1: R1)`.
+  `.DAT 0x00000001 ; MOVE R0, R0 (s1: R1)`. So is a quick instruction
+  for which `niceasm` writes another word, with `(quick)` at the end:
+  one whose dest is R15, as `.DAT 0x0d1e0005 ; MOVE R15, 0x5 (quick)`,
+  and one with Ry R0, which has a form without Ry.
 - `ADD @--R13, n, R15` followed by `MOVE R15, target`, where `n` is the
   number of words of the `MOVE` and `target` is not a constant alone, is one row, `CALL target`, and
   `MOVE R15, @R13++` is `RET`: pseudo-instructions of [ISA.md §10.1](https://github.com/MJoergen/nice_cpu/blob/main/doc/ISA.md#101-statements),
@@ -2064,6 +2072,13 @@ pseudo-instructions below, which only `DIS` shows:
   | `MOVE x, R0` | `CLR x` |
   | `MOVE[M] R0, a` | `TST a` |
   | `SUB[M] R0, a, b` | `CMP a, b` |
+
+  `CLR`, `TST`, and `CMP` have quick forms, `CLR @0x10` and `CMP R1,
+  0x20` among them, which `niceasm` writes for them. So the long form
+  of one of these, with a constant that a quick form takes, is shown as
+  the plain instruction, as `022000b0 00000020` is `SUB[M] R0, R1,
+  0x20` above. A constant out of that range, as in `CMP R1, 0x10000`, keeps
+  the pseudo-instruction.
 
   As with `CALL` and `RET`, a condition is shown, as in `?Z JMP 0x8000`,
   and any other modifier makes the plain instruction: `MOVE[C] R15, R1`
@@ -2210,10 +2225,10 @@ make names the target that failed. These are the steps:
    "keep" ([doc/BASIC_ROM.md](../doc/BASIC_ROM.md)).
 3. **The disassembler.** `test/dis.py` runs `DIS` over `test/dis.nasm`,
    which has every opcode, operand mode, condition, and modifier, the
-   control instructions, the reserved words, and each pseudo-instruction
-   with its near-misses. It compares each row with the text of
-   `nicedis.py`, rewritten by the rules of "The disassembler" above,
-   for a pseudo-instruction. It assembles each row again
+   control instructions, the reserved words, each quick instruction,
+   and each pseudo-instruction with its near-misses. It compares each
+   row with the text of `nicedis.py`, rewritten by the rules of "The
+   disassembler" above, for a pseudo-instruction. It assembles each row again
    and compares the words.
 4. **The numbers.** `test/print_numbers.py` types `?` with 515
    numbers: 510 from a fixed seed, constants of 1 to 20 significant
@@ -2426,27 +2441,27 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 1083 | 290 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1955 | 39 |
-| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 2204 | 52 |
-| `basic_cmd.nasm` | The routines of the statements that were the commands | 1488 | 308 |
-| `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2074 | 237 |
-| `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 210 | 44 |
-| `basic_dis.nasm` | The disassembler of `DIS` | 704 | 78 |
-| `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1353 | 5 |
-| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1448 | 11 |
-| `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 979 | 45 |
-| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 974 | 11 |
-| `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 559 | 20 |
-| `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 2239 | 14 |
-| `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 815 | 22 |
-| `basic_dbg.nasm` | The debugger: `TRACE`, `STEP`, the line shown at a stop, `BREAK`, `VARS`, and `WHERE` | 522 | 17 |
-| `basic_comp.nasm` | The compiler: `COMPILE` | 1953 | 4 |
-| `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 178 | 3 |
-| `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 107 | 0 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 976 | 290 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1696 | 39 |
+| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1883 | 52 |
+| `basic_cmd.nasm` | The routines of the statements that were the commands | 1291 | 308 |
+| `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 1780 | 237 |
+| `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 192 | 44 |
+| `basic_dis.nasm` | The disassembler of `DIS` | 744 | 81 |
+| `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1162 | 5 |
+| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1284 | 11 |
+| `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 851 | 45 |
+| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 852 | 11 |
+| `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 472 | 20 |
+| `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 1950 | 14 |
+| `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 714 | 22 |
+| `basic_dbg.nasm` | The debugger: `TRACE`, `STEP`, the line shown at a stop, `BREAK`, `VARS`, and `WHERE` | 434 | 17 |
+| `basic_comp.nasm` | The compiler: `COMPILE` | 1778 | 4 |
+| `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 152 | 3 |
+| `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1426 | 1426 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 22288 | 2642 |
+| In all | | 19741 | 2645 |
 <!-- /romsize basic -->

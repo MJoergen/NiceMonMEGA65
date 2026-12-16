@@ -511,10 +511,10 @@ assembled apart (#152): the monitor's from 0, and BASIC's from
 <!-- romsize layout -->
 | Part | Address | Words |
 |---|---|---:|
-| The monitor | `0x0000`–`0x2114` | 8469 |
-| Free | `0x2115`–`0x27FF` | 1771 |
-| BASIC | `0x2800`–`0x7F0F` | 22288 |
-| Free | `0x7F10`–`0x7FFF` | 240 |
+| The monitor | `0x0000`–`0x1B7A` | 7035 |
+| Free | `0x1B7B`–`0x27FF` | 3205 |
+| BASIC | `0x2800`–`0x751C` | 19741 |
+| Free | `0x751D`–`0x7FFF` | 2787 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order
@@ -527,19 +527,19 @@ ROM is built:
 <!-- romsize monitor -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 926 | 0 |
-| `monitor_sd.nasm` | The sector routines | 61 | 0 |
-| `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2484 | 0 |
-| `monitor_eth.nasm` | The network, and its entries | 1863 | 10 |
-| `monitor_tcp.nasm` | TCP | 1888 | 0 |
-| `monitor_clock.nasm` | The clock: `clock_set`, the dates of files, and the real-time clock | 262 | 0 |
-| `monitor_basic.nasm` | The loader of BASIC's image from a card | 596 | 51 |
-| `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 178 | 3 |
-| `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 205 | 0 |
+| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 772 | 0 |
+| `monitor_sd.nasm` | The sector routines | 48 | 0 |
+| `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2062 | 0 |
+| `monitor_eth.nasm` | The network, and its entries | 1533 | 10 |
+| `monitor_tcp.nasm` | TCP | 1574 | 0 |
+| `monitor_clock.nasm` | The clock: `clock_set`, the dates of files, and the real-time clock | 220 | 0 |
+| `monitor_basic.nasm` | The loader of BASIC's image from a card | 497 | 51 |
+| `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 152 | 3 |
+| `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 171 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `build/folder.nasm` | The folder's name | 3 | 3 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 8469 | 69 |
+| In all | | 7035 | 69 |
 <!-- /romsize monitor -->
 
 

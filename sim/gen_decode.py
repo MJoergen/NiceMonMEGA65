@@ -8,7 +8,8 @@ Usage: gen_decode.py [--seed N] [--count N] > decode.txt
 A line is the instruction's address, its word, and three constant words
 in hex, then the text, padded with spaces to LEN characters. A text
 longer than LEN ends in > at the last place. A reserved control word is
-"reserved"."""
+"reserved". A quick instruction is the instruction that it stands for,
+also where nicedis writes a .DAT for it."""
 
 import argparse
 import os
@@ -52,11 +53,19 @@ def field() -> int:
     return random.randrange(8) << 4 | reg
 
 
+QUICK = list(range(8, 14)) + list(range(16, 21))  # ISA.md §5.4
+
+
 def word() -> int:
-    k = random.randrange(5)
+    k = random.randrange(6)
     cond = random.randrange(16) << 28 if random.randrange(2) else 0
     if k == 0:
         return random.randrange(1 << 32)
+    if k == 5:  # a quick instruction, with R0 and R15 often
+        rx = random.choice([0, 15, random.randrange(16)]) << 17
+        ry = random.choice([0, 15, random.randrange(16)]) << 13
+        return (cond | 3 << 26 | random.choice(QUICK) << 21 | rx | ry |
+                random.randrange(1 << 13))
     if k == 1:  # a valid control word: HALT, or JMP, JMPR, or CALL
         cmd = random.choice([0, 4, 5, 6])
         dist = random.randrange(1 << 21) if cmd else 0
@@ -86,6 +95,17 @@ def main() -> None:
              0x0CB00000, 0x6CC00010, 0xFC9FFFF0, 0x60000000, 0xF0000000]
     # The longest: three constants of 8 digits with R10 to R15
     fixed.append(0x01 << 25 | 0x3 << 21 | 0x7F << 14 | 0x7E << 7 | 0x7D)
+    # The quick instructions of ISA.md §5.4, each command with the least
+    # and the greatest constant, and the reserved commands 14, 15, and 21
+    for cmd in QUICK:
+        if cmd < 16:  # Rx and a constant of 17 bits
+            low, high = 1 << 17 | 0x10000, 15 << 17 | 0xFFFF
+        elif cmd < 20:  # Rx, Ry, and a constant of 13 bits
+            low, high = 1 << 17 | 2 << 13 | 0x1000, 15 << 17 | 15 << 13 | 0x0FFF
+        else:  # a shift: Rx, Ry, the opcode, M, and the count
+            low, high = 1 << 17 | 2 << 13, 15 << 17 | 15 << 13 | 0x1FFF
+        fixed += [0x0C000000 | cmd << 21 | low, 0x4C000000 | cmd << 21 | high]
+    fixed += [0x0DC00000, 0x0DE00000, 0x0EA00000]
     for i in range(len(fixed) + args.count):
         w = fixed[i] if i < len(fixed) else word()
         c = [const() for _ in range(3)]

@@ -773,7 +773,7 @@ The call is about 200 of them, so the gain is in the functions over
 lines, with their loops inside the code. 1000 rounds of the loop of
 `mandelbrot.bas` take 84717 steps, and 1189963 as lines, 14 times as
 many. The picture takes 38650 ms in `niceemu` with the loop compiled,
-`examples_basic/mandelfn.bas`, 294936 ms as `mandelbrot.bas`, and 35924
+`examples_basic/mandelfn.bas`, 294936 ms as `mandelbrot.bas`, and 35944
 ms with the loop in C, `mandelc.bas`. On the R6 it takes 1611 ms, where
 BASIC takes 8101 ms and the C 1280 ms (measured 2026-12-15). Code with
 no checks, written by a script and called with `USR`, took 1543 ms
@@ -2904,11 +2904,13 @@ With the program at `0x10000` on 64K words, #212, and the linear
 Two lines of `HELP` for the functions of numbers take 30 words more,
 and leave 240 free (measured 2026-12-15), as the table of
 [basic/README.md](../basic/README.md#its-words) has it.
-What is left to save is in the instruction set: three words of ten of
-BASIC's code are constant words, 4827, and a constant inside the
-instruction word, the idea of
-[nice_cpu#252](https://github.com/MJoergen/nice_cpu/issues/252), would
-save about 2700 of them.
+Three words of ten of BASIC's code were constant words, 4827, and the
+quick instructions of nice_cpu `V3.5`, a constant inside the instruction
+word ([nice_cpu#252](https://github.com/MJoergen/nice_cpu/issues/252)),
+saved 2679 of them, where about 2700 were guessed, with no change to the
+sources (#232). The quick instructions in `DIS` take 132 words, so
+BASIC's image is 19741 words, and leaves 2787 free (measured
+2026-12-16).
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

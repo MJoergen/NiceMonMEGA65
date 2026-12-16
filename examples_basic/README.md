@@ -173,7 +173,7 @@ with the sieve of Eratosthenes, as BYTE's benchmark does, three times:
 in BASIC, in the same lines as a function that `COMPILE` turns into
 machine code, and with the routine. It prints how long each took:
 
-    Words loaded: 36, 0001B000 to 0001B023
+    Words loaded: 31, 0001B000 to 0001B01E
     BASIC:
     1899 PRIMES IN 13213 MS
     COMPILED:
@@ -902,7 +902,7 @@ The picture takes 1.6 seconds on the MEGA65 R6, 5 times as fast as
 |---|---:|---:|
 | BASIC, `mandelbrot.bas` | 8101 ms | 294936 ms |
 | Compiled, `mandelfn.bas` | 1611 ms | 38650 ms |
-| C, `mandelc.bas`, below | 1280 ms | 35924 ms |
+| C, `mandelc.bas`, below | 1280 ms | 35944 ms |
 
 `make -C examples_basic test` runs it as `mandelbrot.bas`, with
 `test/mandelfn.expected`, whose sum of the pixels is the same.
@@ -922,7 +922,7 @@ each pixel with `POKE`, which takes 1.4 seconds more in `niceemu` and
 | Inner loop | MEGA65 R6 | `niceemu`, a microsecond an instruction |
 |---|---:|---:|
 | BASIC, `mandelbrot.bas` | 8101 ms | 294936 ms |
-| C, `mandelc.bas` | 1280 ms | 35924 ms |
+| C, `mandelc.bas` | 1280 ms | 35944 ms |
 | NICE assembly by hand | 999 ms | 28267 ms |
 
 In `niceemu`, the iterations of all the pixels take about 280 seconds
@@ -977,7 +977,7 @@ NICE assembly, and assembles it
 - `--inline-fpu` makes each operation on doubles a few accesses of the
   FPU, with no call of a library, which is faster.
 
-The file has 1530 words, most of them nice_cpu's runtime library, which
+The file has 1146 words, most of them nice_cpu's runtime library, which
 every routine in C gets. The next section shows what it is good for.
 
 `make -C examples_basic test` runs the program in `niceemu` with a card

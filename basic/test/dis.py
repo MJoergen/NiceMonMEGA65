@@ -13,10 +13,12 @@ blanks, and its text. The text is nicedis.py's, but for the pairs of
 words that DIS shows as CALL and RET, and the words that it shows as the
 other pseudo-instructions of nice_cpu's ISA.md §10.1, NOP, JMP, PUSH,
 POP, CLR, TST, and CMP, which nicedis.py does not: pseudo() rewrites
-nicedis.py's text for those, in the order of the README. Those rows are
+nicedis.py's text for those, in the order of the README, but for a long
+instruction that has a quick form (nice_cpu's ISA.md §5.4), which
+niceasm would write for the pseudo-instruction. Those rows are
 assembled with niceasm, which must give the words of the row. Each kind
-of row, and each pseudo-instruction, must occur. Exits with status 1
-when a check fails.
+of row, each pseudo-instruction, and each quick instruction must occur.
+Exits with status 1 when a check fails.
 Only the Python standard library and nice_cpu's assembler are used.
 """
 
@@ -115,7 +117,7 @@ def rows(words: Dict[int, int]) -> List[Row]:
             text, n = nicedis.disassemble(addr, words.get)
             kind = "dis"
             p = pseudo(text)
-            if p:
+            if p and not nicedis.decode(addr, words.get).long:
                 text, kind = p, "pseudo"
         out.append((addr, n, text, kind))
         addr += n
@@ -205,10 +207,16 @@ def main() -> None:
         if need not in shown:
             fail = 1
             print(f"FAIL monitor dis: no {need} row")
-    for need in (".DAT", "reserved control word", "(s1: ", "JMPR 0x", "?!F1", "?F0", "[CM]", "BPR"):
+    for need in (".DAT", "reserved control word", "(s1: ", "JMPR 0x", "?!F1", "?F0", "[CM]", "BPR",
+                 "(quick)"):
         if need not in texts:
             fail = 1
             print(f"FAIL monitor dis: no row with {need}")
+    commands = {w >> 21 & 0x1F for w in words.values() if w >> 26 & 3 == 3}
+    for command in list(range(8, 14)) + list(range(16, 21)):
+        if command not in commands:
+            fail = 1
+            print(f"FAIL monitor dis: no quick instruction of command {command}")
     if not fail:
         print(f"PASS monitor dis: {len(expected)} rows")
     sys.exit(fail)

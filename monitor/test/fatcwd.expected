@@ -36,7 +36,7 @@ segment 0
   readname 0 -> 0
   close 0 -> 0
   open 0 "/" 2 -> 0
-  readname 0 -> 1 "HELLO   BIN" attr 20 size 14382 name "HELLO.BIN"
+  readname 0 -> 1 "HELLO   BIN" attr 20 size 11556 name "HELLO.BIN"
   close 0 -> 0
   chdir "old/" -> 0
   cwd  -> 9 "GAMES/old"
@@ -178,46 +178,46 @@ segment 4
 exit 0
 Slot 0: What the card holds that path.img did not:
 Sectors changed outside the volume: none
-FSInfo free count: 0001F7D7 -> FFFFFFFF
-FSInfo next free: 00000028 -> 00000025
+FSInfo free count: 0001F7DD -> FFFFFFFF
+FSInfo next free: 00000022 -> 0000001F
 FAT entries changed: 4
-  37-38: 0FFFFFFF -> 00000000
-  41: 00000000 -> 0FFFFFFF
-  43: 00000000 -> 0FFFFFFF
+  31-32: 0FFFFFFF -> 00000000
+  35: 00000000 -> 0FFFFFFF
+  37: 00000000 -> 0FFFFFFF
 FAT 2: the same changes
 NICE C3 entry 8:
   was zeros
-  now "\xe5OP     TXT" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 42 size 1
-NICE/GAMES C33 entry 3:
-  was "CHESS   BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 37 size 18
-  now "\xe5HESS   BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 37 size 18
-NICE/GAMES C33 entry 4:
+  now "\xe5OP     TXT" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 36 size 1
+NICE/GAMES C27 entry 3:
+  was "CHESS   BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 31 size 18
+  now "\xe5HESS   BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 31 size 18
+NICE/GAMES C27 entry 4:
   was zeros
   now long 43 "le.txt\u0000\uffff\uffff\uffff\uffff\uffff\uffff" attr 0F type 00 sum 58 cluster 0000
-NICE/GAMES C33 entry 5:
+NICE/GAMES C27 entry 5:
   was zeros
   now long 02 " name of a fi" attr 0F type 00 sum 58 cluster 0000
-NICE/GAMES C33 entry 6:
+NICE/GAMES C27 entry 6:
   was zeros
   now long 01 "a much longer" attr 0F type 00 sum 58 cluster 0000
-NICE/GAMES C33 entry 7:
+NICE/GAMES C27 entry 7:
   was zeros
-  now "AMUCHL~1TXT" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 43 size 40
-NICE/GAMES/OLD C34 entry 2:
-  was "PONG    BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 38 size 18
-  now "\xe5ONG    BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 38 size 18
-NICE/GAMES/OLD C34 entry 3:
+  now "AMUCHL~1TXT" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 37 size 40
+NICE/GAMES/OLD C28 entry 2:
+  was "PONG    BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 32 size 18
+  now "\xe5ONG    BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 32 size 18
+NICE/GAMES/OLD C28 entry 3:
   was zeros
-  now "NEW     TXT" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 41 size 5
+  now "NEW     TXT" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 35 size 5
 NICE/GAMES/OLD/NEW.TXT: 5 bytes, "NEW\x0a2"
 NICE/GAMES/OLD/NEW.TXT: its sector 0 past the size: 507 bytes, zeros
-C42, of no file: 1 bytes not 0, SHA-256 015461a3f717d6c0
+C36, of no file: 1 bytes not 0, SHA-256 015461a3f717d6c0
 NICE/GAMES/AMUCHL~1.TXT: 40 bytes, "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDE\x0aGHIJKLMN"
 NICE/GAMES/AMUCHL~1.TXT: its sector 0 past the size: 472 bytes, zeros
 Slot 1: The card as cwd.img was
 fsck.fat -n:
-Free cluster summary uninitialized (should be 128983)
-IMAGE: 10 files, 39/129022 clusters
+Free cluster summary uninitialized (should be 128989)
+IMAGE: 10 files, 33/129022 clusters
 == fs_mount of a slot with no card, which sets NICE all the same
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements

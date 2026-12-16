@@ -320,8 +320,8 @@ Screen:
 U at the halt 000000
 exit 0
 fsck.fat -n:
-Free cluster summary uninitialized (should be 128990)
-IMAGE: 3 files, 32/129022 clusters
+Free cluster summary uninitialized (should be 128996)
+IMAGE: 3 files, 26/129022 clusters
 Files in NICE: HELLO.BIN SECT.BAS
 SECT.BAS:
   100 REM ## THE TOP

@@ -315,6 +315,13 @@ cosim: analyze
 analyze: | $(BUILD)
 	@cd $(BUILD) && $(GHDL) -a $(GHDLFLAGS) $(addprefix ../../,$(NICE_SOURCES) $(NICE_SIM) $(SOURCES))
 
+# The testbenches count the words of these programs by hand, with one for
+# each constant, as nice_cpu's probes are written, reserved.nasm among
+# them: niceasm writes them without the quick instructions of nice_cpu's
+# ISA.md §5.4, with --long. The other programs have them.
+LONG_BINS = emu reserved break dbg dbg_watch host
+long      = $(if $(filter $(1),$(LONG_BINS)),--long)
+
 $(BUILD)/hello.bin: $(NICE_DIR)/doc/intro/examples/hello.nasm $(ASM_PY) | $(BUILD)
 	@$(ASM) -o $@ $<
 
@@ -328,13 +335,13 @@ $(BUILD)/fifo.bin: fifo.nasm $(ASM_PY) | $(BUILD)
 	@$(ASM) -o $@ $<
 
 $(BUILD)/emu.bin: emu.nasm $(ASM_PY) | $(BUILD)
-	@$(ASM) -o $@ $<
+	@$(ASM) $(call long,emu) -o $@ $<
 
 $(BUILD)/count.bin: count.nasm $(ASM_PY) | $(BUILD)
 	@$(ASM) -o $@ $<
 
 $(BUILD)/reserved.bin: $(NICE_DIR)/emulator/test/reserved.nasm $(ASM_PY) | $(BUILD)
-	@$(ASM) -o $@ $<
+	@$(ASM) $(call long,reserved) -o $@ $<
 
 $(BUILD)/bytewin.bin: bytewin.nasm $(ASM_PY) | $(BUILD)
 	@$(ASM) -o $@ $<
@@ -349,7 +356,7 @@ $(BUILD)/counters.bin: counters.nasm $(ASM_PY) | $(BUILD)
 	@$(ASM) -o $@ $<
 
 $(BUILD)/break.bin: break.nasm $(ASM_PY) | $(BUILD)
-	@$(ASM) -o $@ $<
+	@$(ASM) $(call long,break) -o $@ $<
 
 $(BUILD)/sd.bin: sd.nasm $(ASM_PY) | $(BUILD)
 	@$(ASM) -o $@ $<
@@ -358,13 +365,13 @@ $(BUILD)/eth.bin: $(ETH_TEST)/eth.nasm $(ASM_PY) | $(BUILD)
 	@$(ASM) -o $@ $<
 
 $(BUILD)/dbg.bin: dbg.nasm $(ASM_PY) | $(BUILD)
-	@$(ASM) -o $@ $<
+	@$(ASM) $(call long,dbg) -o $@ $<
 
 $(BUILD)/dbg_watch.bin: dbg_watch.nasm $(ASM_PY) | $(BUILD)
-	@$(ASM) -o $@ $<
+	@$(ASM) $(call long,dbg_watch) -o $@ $<
 
 $(BUILD)/host.bin: host.nasm $(ASM_PY) | $(BUILD)
-	@$(ASM) -o $@ $<
+	@$(ASM) $(call long,host) -o $@ $<
 
 $(BUILD)/switch.bin: switch.nasm $(ASM_PY) | $(BUILD)
 	@$(ASM) -o $@ $<

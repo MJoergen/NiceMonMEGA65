@@ -6,7 +6,10 @@
 -- THEORY OF OPERATION
 -- start_i takes the instruction word, its address, and its constant
 -- words, in the order of the fields that take one: dest, s0, then s1
--- (ISA.md §2.3). The text
+-- (ISA.md §2.3). A quick instruction (ISA.md §5.4) is taken as the
+-- instruction that it stands for, with its constant in the place of the
+-- constant word, by nice_pkg's quick_iw, quick_field, and quick_const, so
+-- it reads no constant word. The text
 -- is then written into text_o one character a cycle, from the left, by a
 -- sequencer: the condition and a space, unless it is "always"; the
 -- mnemonic, the alias where a SHIFT has one, with its modifiers, [C],
@@ -22,8 +25,10 @@
 -- at most about 70 cycles.
 --
 -- Unlike nicedis.py, the decode shows an instruction with an unused field
--- that is not R0 as the instruction, without the field, where nicedis.py
--- writes .DAT: the debugger shows the raw word beside it.
+-- that is not R0 as the instruction, without the field, and a quick
+-- instruction for which niceasm writes another word as the instruction
+-- that it stands for, where nicedis.py writes .DAT: the debugger shows
+-- the raw word beside it.
 --
 -- RESET
 -- Synchronous to clk_i, by rst_i. The text is spaces, and valid_o is '0'.
@@ -32,6 +37,9 @@ library ieee;
    use ieee.std_logic_1164.all;
    use ieee.numeric_std.all;
    use ieee.numeric_std_unsigned.all;
+
+library work;
+   use work.nice_pkg.all;
 
 entity dbg_decode is
    generic (
@@ -101,7 +109,8 @@ architecture synthesis of dbg_decode is
    constant C_FLAGS : t_bytes := bytes(C_FLAGS_S);
 
    -- Whether a control word is reserved: a command but HALT, JMP, JMPR,
-   -- and CALL, or HALT with a bit of 20..0 set (ISA.md §5.3)
+   -- and CALL, or HALT with a bit of 20..0 set (ISA.md §5.3). It is taken
+   -- after quick_iw, which leaves no quick instruction a control word.
    function reserved(w : std_logic_vector(31 downto 0)) return boolean is
    begin
       return w(27 downto 26) = "11" and
@@ -165,6 +174,7 @@ begin
       variable cmd_v  : natural range 0 to 31;
       variable mode_v : std_logic_vector(2 downto 0);
       variable dest_v : boolean;
+      variable iw_v   : t_word;
 
       -- Starts operand k
       procedure operand(k : natural range 0 to 2) is
@@ -405,7 +415,9 @@ begin
          end if;
 
          if start_i = '1' then
-            word   <= instr_i;
+            -- A quick instruction as the one that it stands for
+            iw_v   := quick_iw(instr_i);
+            word   <= iw_v;
             -- The address after the word plus the distance, sign-extended
             target <= addr_i + 1 + ((31 downto 21 => instr_i(20)) & instr_i(20 downto 0));
             text  <= (others => X"20");
@@ -413,20 +425,24 @@ begin
             step  <= 0;
             valid <= '0';
             -- The fields, and the constant word of each that takes one
-            fields <= (instr_i(20 downto 14), instr_i(13 downto 7), instr_i(6 downto 0));
+            fields <= (iw_v(20 downto 14), iw_v(13 downto 7), iw_v(6 downto 0));
             j_v    := 0;
             consts <= (others => (others => '0'));
             for k in 0 to 2 loop
-               if takes_const(instr_i(20 - 7 * k downto 14 - 7 * k)) then
+               if is_quick(instr_i) then
+                  if k = quick_field(instr_i) then
+                     consts(k) <= quick_const(instr_i);
+                  end if;
+               elsif takes_const(iw_v(20 - 7 * k downto 14 - 7 * k)) then
                   consts(k) <= const_i(32 * j_v + 31 downto 32 * j_v);
                   j_v       := j_v + 1;
                end if;
             end loop;
-            opc_v := to_integer(instr_i(24 downto 21));
-            cmd_v := to_integer(instr_i(25 downto 21));
-            if instr_i(27 downto 26) = "11" then
+            opc_v := to_integer(iw_v(24 downto 21));
+            cmd_v := to_integer(iw_v(25 downto 21));
+            if iw_v(27 downto 26) = "11" then
                nops <= 0;
-               if reserved(instr_i) then
+               if reserved(iw_v) then
                   name <= C_RESERVED;
                elsif cmd_v = 0 then
                   name <= C_HALT;
@@ -434,7 +450,7 @@ begin
                   name <= C_JMP + cmd_v - 4;
                   nops <= 1;
                end if;
-            elsif instr_i(27) = '1' then
+            elsif iw_v(27) = '1' then
                name <= 16 + opc_v;
                nops <= 3;
             else
@@ -447,9 +463,9 @@ begin
             end if;
             -- No condition when it is "always", and none for a reserved
             -- word, which is not an instruction
-            if instr_i(30 downto 28) = 0 and instr_i(31) = '0' then
+            if iw_v(30 downto 28) = 0 and iw_v(31) = '0' then
                st <= NAME_ST;
-            elsif reserved(instr_i) then
+            elsif reserved(iw_v) then
                st <= NAME_ST;
             else
                st <= COND_ST;
