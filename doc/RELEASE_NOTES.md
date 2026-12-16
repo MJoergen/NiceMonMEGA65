@@ -37,6 +37,11 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   --long` or `nicebuild.py --long`. A program of `V3.4` runs unchanged.
 - A card's `BASIC-V3.5.ROM` halts on a bitstream of `V3.4` or before,
   for the same reason.
+- `PACK` and `UNPACK$` are new keywords of BASIC
+  ([#225](https://github.com/MJoergen/NiceMonMEGA65/issues/225)), so a
+  saved program with a variable of either name gets a `Syntax error`.
+  So is `WINDOW`
+  ([#227](https://github.com/MJoergen/NiceMonMEGA65/issues/227)).
 **New.**
 
 - The ROM is smaller with the quick instructions: the monitor has 7035
@@ -71,6 +76,16 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   [basic/README.md](../basic/README.md#sprites)).
 - `tools/screenshot.py` draws a sprite of 8 bits a pixel as niceemu
   does, in the colors of the bitmap mode's palette.
+- BASIC's `PACK(A$ [, N])` is four characters of `A$` as a word, the
+  first in the highest byte, as a hash such as SHA-256 takes text, and
+  `UNPACK$(X)` the word `X` as four characters again
+  ([#225](https://github.com/MJoergen/NiceMonMEGA65/issues/225),
+  [basic/README.md](../basic/README.md#strings)).
+- BASIC's `WINDOW C1, R1, C2, R2` keeps `PRINT` inside a rectangle of
+  the screen, which scrolls alone, while the rest of the screen stays,
+  until the program ends
+  ([#227](https://github.com/MJoergen/NiceMonMEGA65/issues/227),
+  [basic/README.md](../basic/README.md#the-screen-and-the-time)).
 
 - `examples_basic/maze.bas` is a game in a maze, after `maze2d.c` of
   QNICE-FPGA, in three levels, against the clock. Compiled functions
@@ -93,6 +108,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   good, 289 words with rings of 512 bytes. A new channel's block now
   takes the room that a closed channel left
   ([#237](https://github.com/MJoergen/NiceMonMEGA65/issues/237)).
+- `FRAMELINE` in `ON FRAME`'s handler no longer gives the handler's own
+  line, the line of its `RETURN`, when the frame came as a `SLEEP` that
+  had called the handler ended. It gives the `SLEEP`'s line.
 
 ## V3.4 (2026-12-15)
 

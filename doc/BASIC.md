@@ -597,6 +597,15 @@ Stage 5 (#116) has strings, as V2 has them, written in
   and `lvalue_s` find it, which `USR` passes to a routine. A C routine
   turns it into a byte offset in its entry, as `POINTER` has no second
   form for C.
+- **`PACK` and `UNPACK$`, of #225**: `PACK(A$ [, N])` takes four
+  characters from `N`, `MID$`'s position, the first in bits 31..24, the
+  order of SHA-256 and of the network, and 0 for each past the end, as
+  the block of a hash is filled with zeros. A position past the end is
+  the end, as in `s_cut`, so that no count of characters wraps. The
+  order is the opposite of `BGET`'s, `BPUT#`'s, and of `.ASCII_B`, and
+  has no argument for the other, as no program needs it yet.
+  `UNPACK$(X)` is its inverse, a new block of four characters, so that
+  a digest kept as words can be turned back into text.
 - **`TIME$`** is `YYYY-MM-DD HH:MM:SS`, or `""` when the clock is not
   set, and `TIME$ = A$` sets the clock as `TIME` does. A string it
   does not take is `Illegal quantity`.
@@ -1125,6 +1134,31 @@ BASIC uses the FPU's.
   slide in from a side, but such a rectangle is a mistake. In the
   graphics modes it moves the words of the picture, as `CHAR` writes
   them, and it leaves `scr_links` alone.
+- **`WINDOW C1, R1, C2, R2`** (#227, decided on 2026-12-16) keeps
+  `PRINT` inside a rectangle of the screen, the name BASIC 7's and BASIC
+  65's. Since #226 the games' `PROCSAY` is six lines of `SCROLL` and
+  `CHAR`, so the window had to be small to be worth its words, and it
+  is in BASIC alone: the monitor's `mon_putc`, `scr_cls`, and
+  `scr_moveto` stay as they are, with no new entry and no new version
+  of the table. BASIC's `putc` sends a character in a window to the
+  line alone through `mon_putc`, with `mon_out`, and puts it on the
+  screen itself, at the window's own cursor, `V_WCUR`, and moves the
+  screen's cursor there with `scr_moveto`. `PRINT`'s commas, `TAB`,
+  `SPC`, and its CR LF go through `putc`, so they are the window's too.
+  The window scrolls with `SCROLL`'s routine, so its rows go into no
+  history and `scr_links` stays, and `CLS` scrolls it a row at a time.
+  A line breaks in the middle of a word, as on the screen, as
+  `RINSTR` breaks a text at a blank. It is for `PRINT` alone: `INPUT`'s
+  prompt goes through the monitor's `_io_puts` and `puts_b`, and the
+  editor has the whole screen, so the window ends at `READY.`, and at
+  a run's end or stop, in `gr_stop`, so `CONT` goes on without it, and
+  at `RUN`, `CLR`, and `NEW`, in `clr_vars`, and at `GRAPHIC`. `CURSOR`
+  and `RCURSOR` keep the screen's columns and rows, and do not move the
+  window's cursor, so a game asks below its board and goes on printing
+  in its window. It is the first stage of the virtual screens of #163,
+  with one window and no text kept behind it. The 2 words of `V_WIN`
+  and `V_WCUR` come from the buffers of the data files, 111 bytes each
+  where they were 112, as BASIC's RAM had no word free.
 - **`GRAPHIC N [, CLR]`, `DOT X, Y, C`, `RDOT(X, Y)`, and `PALETTE I,
   R, G, B`** (#204, decided on 2026-12-11) show the chunky mode and the
   bitmap mode, and set and read their pixels, so that a program needs
@@ -1647,9 +1681,9 @@ monitor (measured 2026-12-04), with every item the issue named:
   at `0xFFFFE7F2`–`E7FF`, and matches each name with `*` and `?`, in
   either case, before a folder's `/` is added.
 
-Each channel buffers 112 words of bytes, a byte to a word, in BASIC's
-RAM, so a statement calls `fs_read` or `fs_write` once per 112
-bytes. `RUN`, `NEW`, `CLR`, `LOAD` of a program, CTRL-C, `END`, an
+Each channel buffers 111 words of bytes, a byte to a word, in BASIC's
+RAM, so a statement calls `fs_read` or `fs_write` once per 111
+bytes. It was 112 until `WINDOW`, #227, took the 2 words after them. `RUN`, `NEW`, `CLR`, `LOAD` of a program, CTRL-C, `END`, an
 error that stops the program, and a mount close the channels and the
 listing of `DIR$`, and drop the errors of these closes; `STOP` keeps
 them. An error of a channel's handle closes the channel. `DOPEN` fails
@@ -1983,7 +2017,8 @@ entries alone (#152). Its workspace is the program's RAM:
   The pointer to the end of the names and the variables is one of
   BASIC's own words there.
 - The data files of #180 take `0xFFFFE700`–`E7F1`: the two buffers of
-  the channels, 112 words each, their state, 8 words each, and the
+  the channels, 111 words each, with the 2 words of `WINDOW`, #227,
+  after them, their state, 8 words each, and the
   handle of `DIR$`'s listing and the size of its last entry, and #186
   takes `0xFFFFE7F2`–`E7FF`, `DIR$`'s pattern.
 - UDP's statements of #194 take `0xFFFFE895`–`E898`: the program's
@@ -2659,7 +2694,8 @@ Each has an issue, under #54.
     #231, in V3.5, as [The compiler](#the-compiler) has it; the sections of `LIST` and
     `RENUMBER`, #221, as [Listings](#listings) has them; and `WADD`
     and `ROR`, #224, `SCROLL` and `RINSTR`, #226, and `FRAMELINE`,
-    #228, in V3.4.
+    #228, in V3.4, and `PACK` and `UNPACK$`, #225, and `WINDOW`,
+    #227, in V3.5.
 
 ## What the stages need of the monitor
 
@@ -2953,6 +2989,11 @@ The procedures of `COMPILE`, with `LOCAL`, #231, are 126 words more,
 where 80 to 150 were guessed: 102 of `basic_comp.nasm`, 22 of the call
 and of `LOCAL`, and 2 of `HELP`. They leave 2661 free (measured
 2026-12-16).
+`PACK` and `UNPACK$`, #225, are 58 words more: 43 of `basic_str.nasm`,
+10 of `HELP`, and 5 of the keywords and their tokens. They leave 2499
+free (measured 2026-12-16).
+`WINDOW`, #227, is 196 words more, where about 150 were guessed. It
+leaves 2303 free (measured 2026-12-16).
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431
 were its packed texts, the help among them, less 1032 words that left

@@ -102,7 +102,9 @@ used.
 | `0xFFFFE0F8`–`E0FF` | `V_PLOOP` | `basic_snd` | The index in each voice's queue where an `L` goes back to |
 | `0xFFFFE100`–`E4FF` | `V_PQ` | `basic_snd` | `PLAY`'s queues of events, 128 words (`PQ_SIZE`) for each voice |
 | `0xFFFFE500`–`E6FF` | `V_WBUF` | `basic_snd` | The bytes read from a WAV file, one a word, 512 words |
-| `0xFFFFE700`–`E7DF` | `V_CBUF` | `basic_file` | The buffers of the channels 1 and 2, 112 bytes (`CBUF`) each, one a word |
+| `0xFFFFE700`–`E7DD` | `V_CBUF` | `basic_file` | The buffers of the channels 1 and 2, 111 bytes (`CBUF`) each, one a word |
+| `0xFFFFE7DE` | `V_WIN` | `basic_mach` | The `WINDOW`: its left column plus 0x80, its right column times 0x100, its top row times 0x10000, and its bottom row times 0x1000000, or 0 for none (#227) |
+| `0xFFFFE7DF` | `V_WCUR` | `basic_mach` | The window's cursor: its column plus its row times 0x10000, on the screen |
 | `0xFFFFE7E0`–`E7EF` | `V_CH` | `basic_file` | The channels' states, 8 words (`CH_WORDS`) each: the handle plus 1, the mode, the next byte, the end of the bytes, the buffer, a word not used, and `PRINT#`'s column |
 | `0xFFFFE7F0` | `V_DHAND` | `basic_file` | `DIR$`'s folder, its handle plus 1, or 0 |
 | `0xFFFFE7F1` | `V_DSIZE` | `basic_file` | The size of the entry that `DIR$` gave last, `LOF(0)` |

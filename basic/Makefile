@@ -567,7 +567,10 @@ LOAD_TAIL = \rload\r9001 7\003sys 0x8000\rdump 0x9000, 4\rdump 0x1DBFF, 1\rhalt\
 # LOCAL are set back.
 # wadd: WADD and ROR (issue #224), test/wadd.bas typed line by line, with
 # --step-time. Sums past a word, counts of 0, 32, 64, and below 0,
-# numbers rounded toward zero, and their errors; SHA-256 of "abc", as
+# numbers rounded toward zero, and their errors; PACK and UNPACK$
+# (issue #225) of 0 to 5 characters, a position at and past the end,
+# the characters 0, 128, and 255, the largest and the smallest word,
+# the round trip both ways, and their errors; SHA-256 of "abc", as
 # lines and compiled, which must take less than a tenth of the steps;
 # and expressions with AND, OR, XOR, NOT, and shifts, whose operands wait
 # on the stack, or which go through the FPU, and errors, both ways.
@@ -694,6 +697,12 @@ MACH_TAIL = \003CONT\rNEW\r10 A = TI: SLEEP 0.25: B = TI: PRINT B - A >= 250000,
 # errors: SCRCHR and SCRCOL off the screen, colors past 15 and below 0,
 # a number for A$, a string for C, none, and SCRCHR as a variable; and
 # LIST of the tokens.
+# window: WINDOW (issue #227), test/window.bas typed line by line. The
+# errors of the corners and of the arguments first; then a program that
+# prints past the window's right edge and its last row, with commas,
+# TAB, SPC, CHR$(9), and CHR$(8), outside it after CURSOR and INPUT, CLS of a
+# window in a color, WINDOW alone, and STOP, after which CONT has no
+# window. The screen at the end is compared too.
 # dbg: the debugger's TRACE and STEP (issue #200), test/dbg.bas typed
 # line by line, with --step-time, for ON FRAME. TRACE ON over FOR,
 # GOSUB, and STOP, with CONT; STEP after STOP at a line's end, into a
@@ -1005,7 +1014,7 @@ ecma55: $(ROM_TEST)
 SCRIPT_TESTS = header dis numbers functions compiled bench ntp tftp web udp tcp
 BASIC_TESTS  = cmds basic expr funcs prog keys edit long move view redo \
                lines arr str struct proc mach frame snd inst play loop \
-               sample wav snd_none trap int kw sfn swap spr char graphic dbg \
+               sample wav snd_none trap int kw sfn swap spr char window graphic dbg \
                find pack listo sect usr load load_emu load_64k time files \
                dir data cd enter compile compile2 compile3 compile4 compile5 wadd
 TESTS        = $(SCRIPT_TESTS) $(BASIC_TESTS) $(TESTS_64K:%=%_64k)
@@ -1050,7 +1059,7 @@ test-web test-udp test-tcp: test-%:
 TYPED      = tr '\n' '\r' < test/$*.bas
 TYPED_HALT = $(TYPED); printf 'HALT\r'
 TYPED_IN   = tr '\n' '\r' < test/$*.in
-$(foreach t,char wadd graphic listo sect dir usr frame inst play loop sample wav,\
+$(foreach t,char window wadd graphic listo sect dir usr frame inst play loop sample wav,\
   $(eval INPUT_$(t) = $$(TYPED_HALT)))
 $(foreach t,files data cd enter,$(eval INPUT_$(t) = $$(TYPED_IN)))
 INPUT_cmds = printf '$(CMDS)'
@@ -1090,7 +1099,7 @@ $(foreach t,str mach frame swap dbg time files sect cd enter compile compile3 co
 $(foreach t,sample wav,$(eval OPTS_$(t) = --step-time --pcm-wav $(BUILD)/$(t).wav))
 $(foreach t,snd inst play loop compile2,$(eval OPTS_$(t) = --step-time --wav $(BUILD)/$(t).wav))
 OPTS_snd_none = --no-sound
-$(foreach t,listo dbg loop data compile compile2,$(eval STEPS_$(t) = $(MAX_STEPS_LONG)))
+$(foreach t,listo dbg loop data compile compile2 wadd cmds basic,$(eval STEPS_$(t) = $(MAX_STEPS_LONG)))
 STEPS_compile3 = 60000000
 PROG_usr      = $(BUILD)/usr.bin
 PROG_load     = $(BUILD)/ram128k.bin

@@ -25,7 +25,7 @@
 ; so that CONT goes on.
 
 V_CBUF          .EQU    0xFFFFE700      ; the channels' buffers, CBUF words each,
-CBUF            .EQU    112
+CBUF            .EQU    111
 V_CH            .EQU    0xFFFFE7E0      ; and their states, CH_WORDS words each,
 CH_WORDS        .EQU    8
 V_DHAND         .EQU    0xFFFFE7F0      ; DIR$'s folder, its handle plus 1, or 0,

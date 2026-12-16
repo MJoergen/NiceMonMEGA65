@@ -539,7 +539,7 @@ READY.
 100 PRINT ER; DS; " "; DS$: PRINT I: PRINT#1, "X"
 RUN
 11230 File error 30, the card or the folder is full
-39
+38
 File not open in 100
 READY.
 HALT
@@ -571,7 +571,7 @@ Screen:
 |100 PRINT ER; DS; " "; DS$: PRINT I: PRINT#1, "X"
 |RUN
 |11230 File error 30, the card or the folder is full
-|39
+|38
 |File not open in 100
 |READY.
 |HALT

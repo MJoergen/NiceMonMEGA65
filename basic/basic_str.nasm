@@ -608,7 +608,7 @@ s_num_arg
 SFNS
                 .DAT    f_chr, f_str, f_hex, f_left, f_mid, f_right, f_time, f_err, f_ds, f_http, f_url
                 .DAT    f_dirs, f_udps, f_udpip, f_string, f_upper, f_lower, f_trim, f_bin
-                .DAT    f_tcps, f_tcpip
+                .DAT    f_tcps, f_tcpip, f_unpack
 
 ; CHR$(N): the character of code N, 0 to 255
 f_chr
@@ -735,6 +735,22 @@ f_hex
                 CMP     R2, 0x3A
         ?!C     ADD     R2, R2, 7       ; A to F
                 MOVE    @R4++, R2
+                DEC[M]  R3, R3
+        ?!Z     JMP     :-
+                RET
+
+; UNPACK$(X): the word X as four characters, the first from bits 31..24,
+; as PACK takes them (issue #225)
+f_unpack
+                CALL    paren_word
+                PUSH    R1
+                MOVE    R1, 4
+                CALL    s_new
+                POP     R2
+                MOVE    R3, 4
+:
+                ROL     R2, R2, 8
+                AND     @R1++, R2, 0xFF
                 DEC[M]  R3, R3
         ?!Z     JMP     :-
                 RET
@@ -938,7 +954,7 @@ p_snum
                 JMP     @SNUMS[R1]
 SNUMS
                 .DAT    f_len, f_asc, f_val, f_instr, f_usr, f_rplay, f_bget, f_eof, f_lof
-                .DAT    f_tcpst, f_rinstr
+                .DAT    f_tcpst, f_rinstr, f_pack
 
 ; LEN(A$): its characters
 f_len
@@ -957,6 +973,39 @@ f_asc
                 TST     R2
         ?Z      JMP     err_quant
                 MOVE    @FPU_X_W, @R1
+                RET
+
+; PACK(A$ [, N]): the four characters of A$ from its N-th, from 1, or
+; from its first, as a signed word, the first in bits 31..24, and 0 for
+; each past its end (issue #225). N is MID$'s position.
+f_pack
+                CALL    s_lpar
+                ONE     R1
+                CMP     @R8, T_COMMA
+        ?!Z     JMP     :+
+                MOVE    R8++, R8
+                CALL    eval_word
+                TST     R1
+        ?N      JMP     err_quant
+        ?Z      JMP     err_quant
+:
+                CALL    rpar
+                DEC     R4, R1          ; the offset in A$
+                CALL    s_top
+                DEC     @V_SSP, @V_SSP
+                CMP     R2, R4
+        ?C      MOVE    R4, R2          ; not past the end
+                ADD     R1, R1, R4
+                SUB     R2, R2, R4      ; the characters from there
+                CLR     R5
+                MOVE    R3, 4
+:
+                SHL     R5, R5, 8
+                DEC[M]  R2, R2
+        ?!N     OR      R5, R5, @R1++
+                DEC[M]  R3, R3
+        ?!Z     JMP     :-
+                MOVE    @FPU_X_W, R5
                 RET
 
 ; VAL(A$): the number at its start, after blanks and a sign, or 0

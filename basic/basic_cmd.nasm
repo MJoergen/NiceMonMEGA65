@@ -1125,6 +1125,8 @@ putc
 :
                 TST     @V_FPOS
         ?!Z     CALL    find_mark
+                TST     @V_WIN
+        ?!Z     JMP     w_putc          ; in a WINDOW (basic_mach.nasm)
                 JMP     MON_PUTC
 
 ; putdec: R1 in decimal, unsigned, with putc, as _io_putdec writes it

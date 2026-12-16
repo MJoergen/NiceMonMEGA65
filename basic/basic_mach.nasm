@@ -81,6 +81,8 @@ GR_MODES        .EQU    0xFF            ; the mode word's bits of the mode: 0 th
 GR_KEEP         .EQU    0x300           ; and those that a change of the mode keeps: bit 8, the sprites, and bit 9, the attributes of the text
 GR_PAL          .EQU    0xFFFD2000      ; the bitmap mode's palette, 256 words of 0x00RRGGBB
 V_GMODE         .EQU    0xFFFFEE3D      ; the mode at the last stop, which CONT and STEP show again
+V_WIN           .EQU    0xFFFFE7DE      ; the WINDOW, its corners, or 0 for none (issue #227)
+V_WCUR          .EQU    0xFFFFE7DF      ; the window's cursor: its column plus its row times 0x10000
 USR_ARGS        .EQU    4               ; USR's words after A, in R1 to R4
 
 ; TI: the microsecond counter, on the FPU's stack, which primary's p_fn
@@ -322,7 +324,8 @@ sc_row
                 DEC[M]  R4, R4
         ?!N     JMP     :-
                 RET
-; sc_corner: R1 the column and R3 the address of the corner C, R at R8.
+; sc_corner: R1 the column, R2 the row, and R3 the address of the corner
+; C, R at R8.
 ; scr_cell: R3 the address of column R1 of row R3, else an Illegal
 ; quantity. Uses R4.
 sc_corner
@@ -332,6 +335,7 @@ sc_corner
         ?!Z     JMP     err_syntax
                 CALL    eval_word
                 MOVE    R3, R1
+                MOVE    R2, R1
                 POP     R1
 scr_cell
                 CMP     R1, 80
@@ -343,6 +347,185 @@ scr_cell
                 ADD     R3, R3, R1
                 ADD     R3, R3, SCREEN
                 RET
+
+; WINDOW C1, R1, C2, R2: PRINT inside the rectangle from column C1 of
+; row R1 to column C2 of row R2, both in it, and WINDOW alone the whole
+; screen again (issue #227). V_WIN is C1 plus 0x80, C2 times 0x100, R1
+; times 0x10000, and R2 times 0x1000000, or 0 for none, and V_WCUR the
+; window's cursor, its column plus its row times 0x10000, on the screen,
+; at its top left corner at first. A corner off the screen, or the
+; second left of the first or above it, is an Illegal quantity. The
+; window ends at READY., at a run's end or stop, and at RUN, CLR, NEW,
+; and GRAPHIC.
+st_window
+                CLR     @V_WIN
+                CALL    at_end
+        ?Z      JMP     stmt_end
+                CALL    w_corner
+                PUSH    R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    w_corner
+                MOVE    R6, R1
+                CALL    stmt_end
+                POP     R5
+                AND     R1, R5, 0xFF
+                AND     R2, R6, 0xFF
+                CMP     R2, R1
+        ?C      JMP     err_quant       ; C2 left of C1
+                SHR     R1, R5, 16
+                SHR     R2, R6, 16
+                CMP     R2, R1
+        ?C      JMP     err_quant       ; R2 above R1
+                MOVE    @V_WCUR, R5
+                SHL     R1, R6, 8
+                OR      R1, R1, R5
+                OR      @V_WIN, R1, 0x80
+                RET
+; w_corner: R1 the column plus the row times 0x10000 of the corner at R8
+w_corner
+                CALL    sc_corner
+                SHL     R2, R2, 16
+                OR      R1, R1, R2
+                RET
+
+; w_putc: putc's character R1 in the WINDOW: to the line as mon_putc
+; puts it, and on the screen at the window's cursor, V_WCUR, in the
+; colors of scr_color, with the screen's cursor moved there. The cursor
+; goes to the next row past the window's right edge, and the window alone
+; scrolls past its last row, whose rows go into no history. CR goes to
+; the left edge, LF to the next row, TAB to the next column of 8 from the
+; left edge, and BS a column back; the other control codes and 0x7F put
+; nothing. Uses R1-R4, as mon_putc.
+w_putc
+                AND     R1, R1, 0xFF
+                PUSH    R1
+                MOVE    R1, MON_OUT_LINE
+                CALL    MON_OUT         ; the line alone
+                PUSH    R1              ; the outputs before
+                AND[M]  R0, R1, MON_OUT_LINE
+                MOVE    R1, @1[SP]
+        ?!Z     CALL    MON_PUTC
+                MOVE    R1, @SP
+                CALL    MON_OUT         ; the outputs again
+                POP     R2
+                POP     R1
+                AND[M]  R0, R2, MON_OUT_SCREEN
+        ?Z      RET
+                AND     R2, @V_WCUR, 0xFFFF  ; the column
+                SHR     R3, @V_WCUR, 16  ; and the row
+                CMP     R1, 0x20
+        ?C      JMP     w_ctl
+                CMP     R1, 0x7F
+        ?Z      RET
+                PUSH    R1
+                PUSH    R2
+                CLR     R1
+                CALL    SCR_COLOR       ; the color now, which scr_color
+                PUSH    R1              ; changes only in R1 and R2
+                CALL    SCR_COLOR
+                POP     R4
+                POP     R2
+                POP     R1
+                OR      R4, R4, R1      ; the screen's word
+                SHL     R1, R3, 2
+                ADD     R1, R1, R3
+                SHL     R1, R1, 4       ; 80 times the row
+                ADD     R1, R1, R2
+                MOVE    @SCREEN[R1], R4
+                MOVE    R2++, R2
+w_edge
+                SHR     R1, @V_WIN, 8
+                AND     R1, R1, 0xFF
+                CMP     R1, R2
+        ?C      JMP     w_next          ; past the right edge
+                JMP     w_set
+w_ctl
+                CMP     R1, 0x0D
+        ?Z      AND     R2, @V_WIN, 0x7F
+        ?Z      JMP     w_set
+                CMP     R1, 0x0A
+        ?Z      JMP     w_next
+                CMP     R1, 0x08
+        ?Z      JMP     :+
+                CMP     R1, 0x09
+        ?!Z     RET
+                AND     R1, @V_WIN, 0x7F  ; TAB
+                SUB     R2, R2, R1
+                OR      R2, R2, 7
+                MOVE    R2++, R2
+                ADD     R2, R2, R1
+                JMP     w_edge
+:
+                AND     R1, @V_WIN, 0x7F  ; BS
+                CMP     R1, R2
+        ?C      DEC     R2, R2
+                JMP     w_set
+; w_next: the left edge of the next row, after a scroll at the last
+w_next
+                AND     R2, @V_WIN, 0x7F
+                MOVE    R3++, R3
+                SHR     R1, @V_WIN, 24
+                CMP     R1, R3
+        ?!C     JMP     w_set
+                MOVE    R3, R1
+                CALL    w_scroll
+; w_set: the window's cursor at column R2 of row R3, and the screen's
+w_set
+                SHL     R1, R3, 16
+                OR      @V_WCUR, R1, R2
+                MOVE    R1, R2
+                MOVE    R2, R3
+                JMP     SCR_MOVETO
+; w_scroll: the window up by a row, as SCROLL moves it, with blanks in
+; its last row. Uses R1 and R4.
+w_scroll
+                PUSH    R2
+                PUSH    R3
+                PUSH    R5
+                PUSH    R10
+                PUSH    R11
+                PUSH    R12
+                CALL    ch_now
+                AND     R10, R10, 0xFFFFFF00
+                OR      R10, R10, 0x20
+                SHR     R3, @V_WIN, 16
+                AND     R3, R3, 0xFF    ; the top row
+                AND     R1, @V_WIN, 0x7F
+                CALL    scr_cell
+                MOVE    R11, R3         ; the top left corner
+                SHR     R12, @V_WIN, 8
+                AND     R12, R12, 0xFF
+                SUB     R12, R12, R1    ; the columns less 1
+                SHR     R3, @V_WIN, 24
+                CALL    scr_cell
+                MOVE    R5, R3          ; the last row's first word
+                CALL    sc_row
+                POP     R12
+                POP     R11
+                POP     R10
+                POP     R5
+                POP     R3
+                POP     R2
+                RET
+
+; CLS: the screen cleared with scr_color, or in a WINDOW the window
+; alone, a row at a time, and its cursor at its top left corner
+st_cls
+                MOVE[M] R1, @V_WIN
+        ?Z      JMP     SCR_CLS
+                SHR     R7, R1, 24
+                SHR     R1, R1, 16
+                AND     R1, R1, 0xFF
+                SUB     R7, R7, R1      ; the rows less 1
+:
+                CALL    w_scroll
+                DEC[M]  R7, R7
+        ?!N     JMP     :-
+                AND     R2, @V_WIN, 0x7F
+                SHR     R3, @V_WIN, 16
+                AND     R3, R3, 0xFF
+                JMP     w_set
 
 ; ch_color: R1 the color 0 to 15 at R8, as a screen word's 12 bits, else
 ; an Illegal quantity. Uses R1-R7 and R9.
@@ -836,6 +1019,7 @@ S_NOSPR         .ASCII_B 'No sprites'
 ; 15 those of FOREGROUND N; GRAPHIC 0 clears the text when it leaves a
 ; picture, and with CLR always. R10 is N, and R11 1 with CLR.
 st_graphic
+                CLR     @V_WIN
                 CALL    eval_word
                 CMP     R1, 3
         ?!C     JMP     err_quant
@@ -904,12 +1088,13 @@ gr_try
         ?!Z     MOVE    @SCR_MODE, R2
                 RET
 
-; gr_stop: at a run's end or stop, before its message, the mode in
-; V_GMODE for CONT and STEP, and gr_text. gr_text: the text shown and
+; gr_stop: at a run's end or stop, before its message, no WINDOW, the
+; mode in V_GMODE for CONT and STEP, and gr_text. gr_text: the text shown and
 ; cleared, if a picture is, the bits of GR_KEEP kept, for main. gr_cls: the
 ; text cleared, as CLS does, but with the cursor as it was. Uses R1 and
 ; R3.
 gr_stop
+                CLR     @V_WIN          ; no WINDOW, which CONT does not bring back
                 AND     @V_GMODE, @SCR_MODE, GR_MODES
 gr_text
                 AND[M]  R0, @SCR_MODE, GR_MODES

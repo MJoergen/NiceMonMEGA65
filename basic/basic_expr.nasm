@@ -57,9 +57,10 @@
 ;            (basic_str.nasm) in bits 7..0: CHR$, STR$, HEX$, LEFT$, MID$,
 ;            RIGHT$, TIME$, ERR$, DS$, HTTP$, URL$, DIR$, UDP$, UDPIP$,
 ;            STRING$, UPPER$, LOWER$, TRIM$, and BIN$ (issue #206), and
-;            TCP$ and TCPIP$ (issue #207)
+;            TCP$ and TCPIP$ (issue #207), and UNPACK$ (issue #225)
 ;   K_SNUM   a function of strings that gives a number, its index in
-;            SNUMS: LEN, ASC, VAL, INSTR, and RINSTR, and USR, which calls a
+;            SNUMS: LEN, ASC, VAL, INSTR, RINSTR, and PACK (issue #225),
+;            and USR, which calls a
 ;            routine with words (basic_mach.nasm), RPLAY, BGET, EOF,
 ;            and LOF of the files (basic_file.nasm), and TCPSTATE
 ;            (basic_net.nasm)
@@ -259,7 +260,7 @@ KW_TOK
                 .DAT    K_FN*K+FN_TWO+0x17, K_FN*K+FN_TWO+0x18, T_FRAC, T_FRE
                 .DAT    K_SFN*K+14, K_SFN*K+15, K_SFN*K+16, K_SFN*K+17, K_SFN*K+18, T_POINTER
                 .DAT    T_LISTEN, T_TCPS, T_TCPSTATE, T_TCPIPS, T_RDOT
-                .DAT    K_SNUM*K+10, T_WADD, T_ROR, T_FRAMEL
+                .DAT    K_SNUM*K+10, T_WADD, T_ROR, T_FRAMEL, K_SNUM*K+11, K_SFN*K+21
 KW_TOK_END
 
 ; The characters of one-character tokens, each with its token
@@ -1431,7 +1432,9 @@ bas_poke
 ; either (eval_any), with ; between them, or a
 ; comma, which goes to the next column of 8, and TAB(N), which goes to
 ; column N, and SPC(N), N blanks. A ; or a comma at the end leaves the
-; cursor after the last item; else a CR LF ends the line. PRINT#
+; cursor after the last item; else a CR LF ends the line. All of it goes
+; through putc, and so into a WINDOW, whose columns count from its left
+; edge. PRINT#
 ; writes a file (basic_file.nasm, pr_file).
 st_printk
                 CMP     @R8, T_HASH
@@ -1451,12 +1454,15 @@ st_print
                 CALL    put_num
                 JMP     st_print
 pr_end
-                CALL    _io_crlf
+                MOVE    R1, 0x0D
+                CALL    putc
+                MOVE    R1, 0x0A
+                CALL    putc
                 JMP     stmt_end
 pr_comma
                 MOVE    R1, 0x20
-                CALL    MON_PUTC
-                CALL    SCR_GETXY
+                CALL    putc
+                CALL    pr_col
                 AND[M]  R0, R1, 7
         ?!Z     JMP     pr_comma
 pr_next
@@ -1485,16 +1491,25 @@ pr_tab
                 POP     R1
                 CMP     R1, T_TAB
         ?!Z     JMP     :+
-                CALL    SCR_GETXY
+                CALL    pr_col
                 SUB[M]  R7, R7, R1
         ?N      CLR     R7
 :
                 TST     R7
         ?Z      JMP     st_print
                 MOVE    R1, 0x20
-                CALL    MON_PUTC
+                CALL    putc
                 DEC     R7, R7
                 JMP     :-
+; pr_col: R1 PRINT's column, the cursor's on the screen, or in a WINDOW
+; from its left edge. Uses R1 and R2.
+pr_col
+                MOVE[M] R2, @V_WIN
+        ?Z      JMP     SCR_GETXY
+                AND     R1, @V_WCUR, 0xFFFF
+                AND     R2, R2, 0x7F
+                SUB     R1, R1, R2
+                RET
 
 ; put_num: X, taken off the FPU's stack, as %.15G writes it: DIGITS 15
 ; with the trailing zeros dropped, in fixed notation for the exponents

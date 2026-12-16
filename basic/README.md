@@ -1263,9 +1263,11 @@ A string where a number goes, or a number where a string goes, is a
 | `VAL(A$)` | The number at the start of `A$`, after blanks, as `INPUT` reads it, such as `VAL("0x1F")`, `VAL("0b101")`, and `VAL("-3E2X")`, or 0 when there is none. |
 | `INSTR(A$, B$ [, N])` | The position of the first `B$` in `A$`, from 1, or 0 when there is none, looked for from position `N` or 1. An empty `B$` is found at `N`. |
 | `RINSTR(A$, B$ [, N])` | The position of the last `B$` in `A$` that starts at position `N` or before it, from 1, or 0 when there is none. Without `N` it looks from the end. `RINSTR(A$, " ", W + 1)` is the blank at which a text breaks for a line of `W` characters. An empty `B$` is found at `N`, or after the last character when `N` is past it. |
+| `PACK(A$ [, N])` | The four characters of `A$` from position `N`, or from 1, as a signed word, the first in bits 31..24: `PACK("ABCD")` is `0x41424344`. A character past the end counts as 0, so `PACK("A")` is `0x41000000` and `PACK("")` is 0. Hashes, such as SHA-256, and network protocols take text so. The order is the opposite of `BGET`'s and `BPUT#`'s, which put the first byte lowest. |
 | `CHR$(N)` | The character of code `N`, from 0 to 255. `CHR$(0x80)` to `CHR$(0x99)` print blocks and arrows, which the editor gives no key for: ▀ at `0x80`, ▄ at `0x84`, █ at `0x88`, ▌ at `0x8C`, and ← ↑ → ↓ at `0x90` to `0x93` ([SYSTEM.md](../doc/SYSTEM.md#the-font) has them all). |
 | `STR$(X [, W [, D]])` | The number `X` as `PRINT` shows it, such as `0.333333333333333`. With `W`, from 0 to 255, blanks before it up to `W` characters, so `STR$(7, 3)` is `"  7"`; a longer text stays whole. With `D`, from 0 to 15, `X` rounded to `D` decimals and shown with all of them, as C's `printf` shows it with `%.Df`, so `STR$(3.14159, 8, 2)` is `"    3.14"` and `STR$(2, 0, 2)` is `"2.00"`. A result of 0 has no sign, and a number of more than 15 digits before the point and after it is shown as `PRINT` shows it. |
 | `HEX$(X)` | The word `X` as 8 hex digits in upper case, such as `000000FF`. |
+| `UNPACK$(X)` | The word `X` as four characters, the first from bits 31..24, so `UNPACK$(0x41424344)` is `ABCD` and `PACK(UNPACK$(X))` is `X`. `X` is taken as the word operators take it. |
 | `BIN$(X [, N])` | The word `X` in binary, from its first 1, such as `BIN$(5)`, `101`, and `0` for 0; with `N`, from 1 to 32, its low `N` digits with the zeros in front, so `BIN$(5, 8)` is `00000101`. |
 | `LEFT$(A$, N)`, `RIGHT$(A$, N)` | The first and the last `N` characters of `A$`, or all of them when it has fewer. |
 | `MID$(A$, N [, M])` | `M` characters of `A$` from position `N`, from 1, or all of them from `N` on. A position past the end gives `""`. |
@@ -1277,6 +1279,7 @@ A string where a number goes, or a number where a string goes, is a
 | `TIME$` | The clock's date and time, as `YYYY-MM-DD HH:MM:SS`, or `""` when it is not set. `TIME$ = A$` sets the clock, as `TIME` does, and a string that it does not take is an `Illegal quantity`. |
 
 A position below 1 and a negative count are an `Illegal quantity`.
+`PACK` and `UNPACK$` are keywords, so they are no names of variables.
 
 | Statement | What it does |
 |---|---|
@@ -1287,7 +1290,7 @@ A position below 1 and a negative count are an `Illegal quantity`.
 The characters of a string are one to a word, as on the screen. A
 string in quotes stays in its line, and `LEFT$`, `MID$`, `RIGHT$`,
 and `TRIM$` point into their string, but a new string, of `+`,
-`CHR$`, `STR$`, `HEX$`, `STRING$`, `UPPER$`, `LOWER$`, `TIME$`,
+`CHR$`, `STR$`, `HEX$`, `UNPACK$`, `STRING$`, `UPPER$`, `LOWER$`, `TIME$`,
 `URL$`, `HTTP$`, `INPUT`, `READ`, and `GET`, takes a block of the heap
 below the frames: its characters and 2 words. An assignment that
 replaces a string leaves its old block unused. When a new block does
@@ -1602,12 +1605,14 @@ names are those of BASIC 65, the MEGA65's own BASIC.
 | `SCRCHR(C, R)` | The code of the character at column `C` and row `R`. |
 | `SCRCOL(C, R)` | Its colors: the background's red, green, and blue times 4096, plus the foreground's, so that `HEX$` shows `0000FFF0` for yellow on blue. |
 | `SCROLL C1, R1, C2, R2` | Moves the characters of a rectangle of the screen up by one row, with their colors, and fills its last row with blanks in the colors of `FOREGROUND` and `BACKGROUND`. `C1, R1` is its top left corner and `C2, R2` its bottom right, both in it. The cursor stays where it is. |
+| `WINDOW C1, R1, C2, R2` | Keeps the output of `PRINT` inside a rectangle of the screen, a window, with `C1, R1` its top left corner and `C2, R2` its bottom right, both in it. `PRINT` starts at the top left corner, as the text after this table has it. `WINDOW` alone gives the whole screen to `PRINT` again. |
 | `SLEEP S` | Waits `S` seconds, such as `SLEEP 0.5`. CTRL-C stops it, and `CONT` goes on after it. `ON FRAME`'s handler runs while it waits (Once a frame below). |
 
 A color's number, or the number past 15 of a part, or a negative
 column or row of `CURSOR`, is an `Illegal quantity`, and so is a
-column or row off the screen of `SCRCHR`, `SCRCOL`, and `SCROLL`, or a
-second corner of `SCROLL` that is left of the first or above it. The colors stay after a
+column or row off the screen of `SCRCHR`, `SCRCOL`, `SCROLL`, and
+`WINDOW`, or a second corner of `SCROLL` or `WINDOW` that is left of
+the first or above it. The colors stay after a
 program ends, and `CLS` clears the screen in them. `READY.` shows the
 cursor again, blinking, as a program may have hidden it.
 
@@ -1652,8 +1657,35 @@ columns and 10 rows, whose new lines come in at the bottom:
 30 NEXT
 ```
 
-`TI`, `OFF`, `CHAR`, `SCRCHR`, `SCRCOL`, and `SCROLL` are keywords, so
-they are no names of variables.
+In a window, `PRINT` works as on the whole screen, but inside it:
+
+- A line goes on at the window's left edge past its right edge, in the
+  middle of a word, as on the screen. `RINSTR` finds the blank to break
+  a text at.
+- At its last row, only the window scrolls, and the rows that leave it
+  are lost, as no history keeps them.
+- The commas, `TAB`, and `SPC` count the columns from the window's left
+  edge.
+- `CLS` clears the window alone.
+- The window has a cursor of its own, so `CURSOR` and `INPUT` do not
+  move it. `INPUT`, `CURSOR`, `RCURSOR`, `CHAR`, `SCRCHR`, and `SCRCOL`
+  keep the whole screen, so a program asks below its window, and draws
+  beside it.
+- The window ends when the program ends or stops, so `CONT` goes on
+  without it, and at `RUN`, `CLR`, `NEW`, and `GRAPHIC`. A window typed
+  in direct mode ends at `READY.`.
+
+Here the game's messages go into a window of 30 columns and 6 rows on
+the right, while the move is asked below the board:
+
+```
+10 CLS: WINDOW 50, 2, 79, 7
+20 FOR N = 1 TO 20: PRINT "MOVE"; N; " IS E2E4, A LONG MESSAGE": NEXT
+30 CURSOR 0, 20: INPUT "YOUR MOVE"; M$: PRINT "YOU PLAY "; M$
+```
+
+`TI`, `OFF`, `CHAR`, `SCRCHR`, `SCRCOL`, `SCROLL`, and `WINDOW` are
+keywords, so they are no names of variables.
 `TIME$` is the time of day (Strings above).
 
 ### The keys held down
@@ -2433,6 +2465,7 @@ make names the target that failed. These are the steps:
 | `int` | The ROM alone, with `test/int.bas` typed | The names with `%`: a value cut toward zero, the largest and smallest word, and a value past them; `%` in a function's and a procedure's name; arrays with `%` of one and two dimensions, and their errors; `INPUT`, with a value past a word and a subscript outside, `GET`, `FOR`, `RCURSOR`, `READ`, `LOCAL`, and the parameters into them; `A`, `A%`, and `A$` side by side, `LIST`, and the layout of an array with `%` in memory. |
 | `spr` | The ROM alone, with `test/spr.bas` typed | `MOVSPR`, `SPRITE`, `SPRCOLOR`, `SPRDEF`, and `SPRITE OFF`, each read back from the words of the block for video and the mode word; their errors, which leave the words as they were; and a program whose `END` leaves its sprite shown. |
 | `char` | The ROM, with `test/char.bas` typed | `CHAR` with `CHR$(0)` and `CHR$(13)`, the cursor left where it was, its colors, the columns and rows off the screen, and the last row, which does not scroll; `SCRCHR` and `SCRCOL`; `SCROLL` of a rectangle, whose colors move too, with what is around it, the cursor kept, one cell, and the last column; their errors and `LIST`. |
+| `window` | The ROM, with `test/window.bas` typed | `WINDOW` (#227): a line past the right edge, the scroll of the window alone, the commas, `TAB`, `SPC`, `CHR$(9)`, and `CHR$(8)` in it, `CURSOR` and `INPUT` outside it, which leave its cursor alone, `CLS` of the window in a color, `WINDOW` alone, the end at `STOP` with no window after `CONT`, the end at `READY.`, the errors of the corners and the arguments, and `LIST`. The screen at the end is compared too. |
 | `graphic` | The ROM, with `test/graphic.bas` typed | `GRAPHIC`, `DOT`, `RDOT`, and `PALETTE` in each mode, read back from the screen's words, the palette, and the mode word; `GRAPHIC 2, CLR`'s palette; the pixels off the picture; the sprites' bit and the attributes' kept; the text at `READY.`; their errors; a program that stops in the chunky mode, `CONT`, `END` in the bitmap mode, and `LIST`; an error that `TRAP` takes, which keeps the picture; and CTRL-C in a picture. |
 | `kw` | The ROM alone, with `test/kw.bas` typed | A keyword where a variable's name goes, named in its `Syntax error`, at the start of a statement, in a direct line and in a program, and in `FOR`, `NEXT`'s list, `READ`, `INPUT`, `DIM`, `GET`, `LET`, `RCURSOR`, a `DEF`'s parameters, and `LOCAL`; a number, a `+`, and an item of `DATA` that does not fit, which name none; and one trapped, as error 11. |
 | `sfn` | The ROM alone, with `test/sfn.bas` typed | `STRING$`, `UPPER$`, `LOWER$`, `TRIM$`, and `STR$` with a width and decimals, rounded as C's `printf`, with 0.05 to one decimal, which is above the half in binary, their errors, `LIST` of them, and a loop under a low `HIMEM` whose sweeps come while they make their strings. |
@@ -2442,7 +2475,7 @@ make names the target that failed. These are the steps:
 | `compile3` | The ROM, with `--step-time` and `test/compile3.bas` typed | `COMPILE` of `FOR`, arrays, `GOTO`, `PEEK`, `POKE`, `TI`, `KEY`, and `RND`, as lines and compiled: each sign of the step, a fraction, a limit passed before the loop, nested loops, and the variable after the loop; elements of one and two dimensions, with and without `%`, also after a new variable moved them; a `GOTO` back, on, out of loops, and into an `IF`, and a variable that one passes over; each error, with its line; what does not compile, with its line; the sieve, in less than a third of the steps; no room for the code, and for the table of the lines; and CTRL-C in a loop without end. |
 | `compile4` | The ROM, with `--step-time` and `test/compile4.bas` typed | `COMPILE` of functions whose variables with `%` are words (#223): limits, steps, sums, and comparisons at the ends of a word, as lines and compiled; each error, trapped, with the variables that it leaves, and `RESUME`; a `LOCAL` around the call, `PEEK` and `POKE`, the sieve in fewer steps, and CTRL-C in a loop without end. |
 | `compile5` | The ROM, with `--step-time` and `test/compile5.bas` typed | `COMPILE` of procedures (#231): `ENDPROC` in an `IF`, a `DO`, and a `FOR`, and `LOCAL` with and without `%`, also after an assignment, as lines and compiled; an error, trapped, with `RESUME` and `RESUME NEXT`, and the parameter and the `LOCAL` set back; calls from a function, a `FOR`, and an expression; what does not compile, with its line; a procedure in fewer steps; and CTRL-C in a loop without end, with the `LOCAL` set back. |
-| `wadd` | The ROM, with `--step-time` and `test/wadd.bas` typed | `WADD` and `ROR` (#224): sums past a word, counts of 0, 32, 64, and below 0, rounding, their errors, and `LIST`; SHA-256 of `abc`, as lines and compiled, which must take less than a tenth of the steps; and expressions whose operands wait on the stack or go through the FPU, and errors, as lines and compiled. |
+| `wadd` | The ROM, with `--step-time` and `test/wadd.bas` typed | `WADD` and `ROR` (#224): sums past a word, counts of 0, 32, 64, and below 0, rounding, their errors, and `LIST`; `PACK` and `UNPACK$` (#225): strings of 0 to 5 characters, a position at and past the end, the characters 0, 128, and 255, the largest and the smallest word, the round trip both ways, and their errors; SHA-256 of `abc`, as lines and compiled, which must take less than a tenth of the steps; and expressions whose operands wait on the stack or go through the FPU, and errors, as lines and compiled. |
 | `arr` | The ROM alone, with `test/arr.bas` typed | `DIM`, the elements, their errors, `LET`, `INPUT`, and `GET` of an element, `INPUT` of an element outside, `CLR` and an edit with arrays, `HIMEM` read and set, too low and too high, and below the arrays, which its `CLR` frees, the layout of an array in memory, and `LOAD` below and above `HIMEM`, in a line and in a program. |
 | `load` | The ROM, with 128K words of RAM, as on the MEGA65 | `LOAD` with the monitor's `build/hello.bin` pasted: CR LF and LF line ends, tabs, blank lines, skipped lines, a line too long, blanks after a line's 76 characters, a DEL that takes back the key after them, an address given twice, and CTRL-C. Then `SYS 0x8000` runs it. |
 | `load_64k` | The ROM, with 64K words, as on the Nexys4DDR | `HIMEM`, a line at `0x10000`, `LOAD` at the ends of that RAM's two ranges, with the addresses that it skips, and its `NEW` after a word at `0x8000`, but not after one above a lower `HIMEM`. |
@@ -2499,17 +2532,17 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 978 | 290 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1698 | 39 |
-| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1884 | 52 |
-| `basic_cmd.nasm` | The routines of the statements that were the commands | 1291 | 308 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 984 | 295 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1711 | 39 |
+| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1886 | 52 |
+| `basic_cmd.nasm` | The routines of the statements that were the commands | 1293 | 308 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 1814 | 237 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 192 | 44 |
 | `basic_dis.nasm` | The disassembler of `DIS` | 744 | 81 |
 | `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1162 | 5 |
-| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1284 | 11 |
+| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1327 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 873 | 45 |
-| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 880 | 11 |
+| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 1059 | 11 |
 | `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 496 | 20 |
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 1950 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 714 | 22 |
@@ -2518,8 +2551,8 @@ table, and `make romsize` writes it again.
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
-| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1441 | 1441 |
+| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1463 | 1463 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 19971 | 2660 |
+| In all | | 20238 | 2687 |
 <!-- /romsize basic -->

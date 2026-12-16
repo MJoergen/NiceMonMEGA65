@@ -71,7 +71,7 @@ programs (#207), `TCP LISTEN`, `TCP OPEN`, `TCP SEND`, `TCP CLOSE`,
 `TCP$`, `TCPSTATE`, and `TCPIP$`, and the sections of `LIST` and
 `RENUMBER` (#221), `LISTO`'s bit 2 and lines marked `REM ##`, as those
 of `examples_basic/`, and `WADD` and `ROR` (#224), and `SCROLL` and
-`RINSTR` (#226).
+`RINSTR` (#226), and `PACK` and `UNPACK$` (#225), and `WINDOW` (#227).
 `doc/BASIC_ROM.md` is the design of BASIC's image from a card's
 `BASIC*.ROM`, which replaces BASIC's part of the ROM at the first
 cold start (#153), of which all five stages are written.

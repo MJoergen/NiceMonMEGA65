@@ -329,9 +329,10 @@ new_prog
                 JMP     drop_run
 
 ; clr_vars: every variable not assigned, every array not made, no
-; strings, and no frames and no CONT. A length of 0 or above 16 cuts the
+; strings, no frames and no CONT, and no WINDOW. A length of 0 or above 16 cuts the
 ; table there, as var_find does. Uses R1 and R2.
 clr_vars
+                CLR     @V_WIN          ; and no WINDOW
                 CALL    heap_reset
                 MOVE    R1, @V_PEND
 :
@@ -557,6 +558,7 @@ st_return
                 AND[M]  R0, R2, FH_SLEEP
         ?!Z     MOVE    R9, @3[R1]      ; the rest of the SLEEP
         ?!Z     MOVE    R10, @4[R1]
+        ?!Z     MOVE    @V_STMT, R8     ; the SLEEP's, not the RETURN, for FRAMELINE
         ?!Z     JMP     sleep_wait      ; basic_mach.nasm
                 POP     R1              ; not to run_next: the statement
                 JMP     run_stmt        ; runs before the next call
