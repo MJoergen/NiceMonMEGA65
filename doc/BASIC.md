@@ -810,6 +810,12 @@ each is a call that checks its subscript
 its lines, 6 times as long, as a step of the code takes more cycles
 there than one of the interpreter (measured 2026-12-14).
 
+The procedures of `examples_basic/connect4.bas` and `gomoku.bas`
+(#231) make a game of the computer against itself 2.8 and 4.6 times as
+fast on the R6: 20.2 s where it took 56.2 for Connect Four, and 7.6 s
+where it took 34.9 for Gomoku, with the same moves and nodes as in
+`niceemu` (measured 2026-12-16).
+
 The core's fetch statistics (nice_cpu's MICROARCH.md §8.1) say where the
 cycles of the two go, in millions (measured 2026-12-14 on the R6):
 

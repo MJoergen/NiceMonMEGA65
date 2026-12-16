@@ -50,8 +50,8 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   [basic/README.md](../basic/README.md#compiled-functions-and-procedures)).
 - `examples_basic/gomoku.bas` compiles `PROCPLAY`, `PROCUNPLAY`, and
   `PROCCANDIDATES`, and `connect4.bas` `PROCPLAY` and `PROCUNPLAY`, so
-  the computer's moves take a fifth and a third of the time in
-  `niceemu`.
+  a game of the computer against itself takes 7.6 seconds on the
+  MEGA65 R6, where it took 35, and 20, where it took 56.
 - `DIS` shows a quick instruction as the instruction that it stands
   for, and a quick one that `niceasm` writes as another word as a
   `.DAT`, as nicedis.py does. A long `CLR`, `TST`, or `CMP` that has a

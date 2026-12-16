@@ -879,6 +879,17 @@ registers, with whole numbers, and checks nothing. The picture is
 mostly sums and products of doubles, which every version gives to the
 same FPU, so the C gains little more than `COMPILE`.
 
+**Two games.** [connect4.bas](../examples_basic/README.md#connect-four-in-basic)
+and [gomoku.bas](../examples_basic/README.md#gomoku-in-basic) compile the
+procedures that play a move and take it back, and Gomoku also the one
+that scores the free cells. A game of the computer against itself, with
+the same moves either way:
+
+| On the MEGA65 R6 | As lines | Compiled |
+|---|---:|---:|
+| Connect Four, 6 moves ahead, 39 moves | 56.2 s | 20.2 s |
+| Gomoku, 3 moves ahead, 31 moves | 34.9 s | 7.6 s |
+
 **In `niceemu`** the gains look larger, 8 times for the sieve, when you
 count instructions or use `--step-time`. There an instruction is one
 step, whatever it does. On the board, BASIC's own instructions take 2.9
