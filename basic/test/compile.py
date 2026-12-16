@@ -38,6 +38,16 @@ with a variable that has no value yet. As the first call gives it one,
 the same program runs in two machines, of which one compiles. After each
 call the variables and the arrays must be the same too.
 
+Last of all, the same as procedures of DEF PROC (issue #231), with a
+LOCAL of some of the variables at the start, ENDPROC in the place of
+each =, and R set before the last, compared in the same two machines,
+PER_PROC to a program. After a call that ends with an error, the code
+has set its LOCALs back, as the error is the call's, and the lines have
+not, so these are not compared then. The LOCALs are among the variables
+that each call sets first, so that this does not reach the next call.
+Each such call of the lines keeps its frames, so a program has fewer of
+them than BASIC's frames hold.
+
 Exits with status 1 when a pair differs. Only the Python standard
 library is used.
 """
@@ -57,6 +67,8 @@ LINED_PROGRAMS = 10
 LINED = 20
 LOOPED_PROGRAMS = 8
 WORD_PROGRAMS = 8
+PROC_PROGRAMS = 20
+PER_PROC = 8
 STEPS = 1_000_000_000
 MAX_LINE = 240                          # the characters of a DEF, below BASIC's 254
 
@@ -407,12 +419,13 @@ class Words:
     variables with % are words while its code runs: some have no value
     before the call, and the numbers come near the ends of a word."""
 
-    def __init__(self, r: random.Random, k: int) -> None:
+    def __init__(self, r: random.Random, k: int, proc: bool = False) -> None:
         self.r = r
         self.number = 100 * k + 100
         self.text: List[str] = []
         self.fors = 0
         self.own = f"U{k}%"             # a variable of this function alone, with no value yet
+        self.ret = "ENDPROC" if proc else "= G%"  # how it returns
 
     def put(self, text: str) -> None:
         self.text.append(f"{self.number} {text}")
@@ -490,7 +503,7 @@ class Words:
         return self.statement()
 
     def guard(self) -> None:
-        self.put("G% += 1: IF G% > 25 THEN = G%")
+        self.put(f"G% += 1: IF G% > 25 THEN {self.ret}")
 
     def block(self, n: int, depth: int) -> None:
         for _ in range(n):
@@ -536,39 +549,66 @@ class Words:
                 self.put(self.simple())
 
 
-def worded(r: random.Random, k: int) -> List[str]:
-    """DEF FNFk(X%, Y) on whole numbers, with a loop."""
+LOCALS: Dict[int, List[str]] = {}       # the LOCALs of each procedure
+
+
+def worded(r: random.Random, k: int, proc: bool = False) -> List[str]:
+    """DEF FNFk(X%, Y) on whole numbers, with a loop, or DEF PROCFk(X%, Y)
+    with LOCALs, which sets R."""
     while True:
-        f = Words(r, k)
-        f.put(f"DEF FNF{k}(X%,Y): G% = 0")
+        f = Words(r, k, proc)
+        if proc:
+            f.put(f"DEF PROCF{k}(X%,Y): G% = 0")
+            LOCALS[k] = r.sample(["A%", "B%", "C%", "D%", "Y", "X%", "I%"], r.randint(0, 3))
+            if LOCALS[k]:
+                f.put("LOCAL " + ", ".join(LOCALS[k]))
+        else:
+            f.put(f"DEF FNF{k}(X%,Y): G% = 0")
         f.block(r.randint(2, 6), 0)
-        f.put(f"= {f.x()}")
+        f.put(f"R = {f.x()}: ENDPROC" if proc else f"= {f.x()}")
         if len(f.text) < 100:
             return f.text
 
 
-def check_words(emu: str, rom: str, r: random.Random, programs: int) -> int:
-    """The functions on whole numbers, in a machine that compiles them and
-    in one that does not, as a variable with no value gets one in the first
-    call: the functions that differ."""
+def unset(k: int, one: List[str], got: List[List[str]]) -> List[List[str]]:
+    """The answers of procedure K, with its LOCALs blank after each call
+    that ended with an error."""
+    names = ["A%", "B%", "C%", "D%", "I%", "G%"]
+    out = [list(a) for a in got]
+    for i, line in enumerate(one):
+        if not line.startswith("PROC") or (len(got[i]) == 1 and got[i][0][:1] in "-.0123456789"):
+            continue
+        if i + 1 < len(out) and len(out[i + 1]) == 1:
+            values = out[i + 1][0].split(" ")
+            out[i + 1] = [" ".join("-" if n in LOCALS[k] else v for n, v in zip(names, values))]
+    return out
+
+
+def check_words(emu: str, rom: str, r: random.Random, programs: int, proc: bool = False) -> int:
+    """The functions on whole numbers, or the procedures, in a machine
+    that compiles them and in one that does not, as a variable with no
+    value gets one in the first call: the functions that differ."""
     bad = values = calls = compiled = 0
+    name, what = ("PROCF", "procedures") if proc else ("FNF", "functions")
+    count = PER_PROC if proc else LINED
     for _ in range(programs):
-        functions = [worded(r, k) for k in range(LINED)]
+        functions = [worded(r, k, proc) for k in range(count)]
         program = [line for f in functions for line in f] + ["DIM P(3), W%(3), Q%(3,3)"]
         early = [r.random() < 0.5 for _ in functions]
         typed = []
-        for k in range(LINED):
-            one = [f"COMPILE FNF{k}"] if early[k] else []
+        for k in range(count):
+            one = [f"COMPILE {name}{k}"] if early[k] else []
             for c in range(CALLS):
+                args = f"({r.choice(['2', '0', '-3', '2147483646', '1.9'])},{r.randint(0, 3)}.5)"
                 one += [f"A%={r.randint(-3, 5)}:B%={r.choice(['2', '3', '-1', '2147483647'])}:C%=1:"
-                        "D%=-4:I%=2:G%=0",
+                        "D%=-4:I%=2:G%=0:R=0",
                         "FOR K=0 TO 3:P(K)=K*1.5-1:W%(K)=K-1:Q%(K,0)=K-2:Q%(K,1)=3-K:NEXT",
-                        f"?FNF{k}({r.choice(['2', '0', '-3', '2147483646', '1.9'])},{r.randint(0, 3)}.5)",
+                        f"PROCF{k}{args}:?R" if proc else f"?FNF{k}{args}",
                         '?A%;" ";B%;" ";C%;" ";D%;" ";I%;" ";G%',
                         'FOR K=0 TO 3:?P(K);" ";W%(K);" ";Q%(K,0);" ";Q%(K,1);" ";:NEXT:?',
                         f"?U{k}%"]
                 if c == 0 and not early[k]:
-                    one.append(f"COMPILE FNF{k}")
+                    one.append(f"COMPILE {name}{k}")
             typed.append(one)
         both = []
         for compile_ in (False, True):
@@ -576,23 +616,25 @@ def check_words(emu: str, rom: str, r: random.Random, programs: int) -> int:
                                for one in typed for line in one]
             both.append(answers(lines + ["VARS"], run(emu, rom, lines + ["VARS", "HALT"])))
         at = len(program)
-        for f, one in zip(functions, typed):
+        for k, (f, one) in enumerate(zip(functions, typed)):
             before, after = (b[at:at + len(one)] for b in both)
+            if proc:
+                before, after = unset(k, one, before), unset(k, one, after)
             calls += CALLS
             values += sum(len(a) == 1 and a[0][:1] in "-.0123456789" for line, a in zip(one, before)
-                          if line.startswith("?FN"))
+                          if line.startswith(("?FN", "PROC")))
             if before != after or ["no answer"] in before:
                 print("FAIL compile:", "\n".join(f), sep="\n")
                 for line, a, b in zip(one, before, after):
                     print("  " if a == b else "* ", line, a, b)
                 bad += 1
             at += len(one)
-        compiled += sum(text.startswith("COMPILE FNF") for text in both[1][-1])
-    if compiled != programs * LINED or not calls // 4 < values < calls:
-        print(f"FAIL compile: {compiled} functions compiled, {values} of {calls} calls have a value")
+        compiled += sum(text.startswith(f"COMPILE {name}") for text in both[1][-1])
+    if compiled != programs * count or not calls // 4 < values < calls:
+        print(f"FAIL compile: {compiled} {what} compiled, {values} of {calls} calls have a value")
         bad += 1
-    print(f"{'FAIL' if bad else 'PASS'} basic compile_words: {programs * LINED} functions on whole "
-          f"numbers, {values} values and {calls - values} errors"
+    print(f"{'FAIL' if bad else 'PASS'} basic compile_{'procs' if proc else 'words'}: "
+          f"{programs * count} {what} on whole numbers, {values} values and {calls - values} errors"
           + ("" if bad else ", each the same compiled"))
     return bad
 
@@ -635,6 +677,7 @@ def main() -> None:
     ARRAYS.extend(["P", "Q%"])
     bad += check_lined(emu, rom, r, LOOPED_PROGRAMS)
     bad += check_words(emu, rom, r, WORD_PROGRAMS)
+    bad += check_words(emu, rom, r, PROC_PROGRAMS, True)
     sys.exit(1 if bad else 0)
 
 

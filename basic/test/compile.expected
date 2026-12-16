@@ -201,10 +201,11 @@ READY.
 200 PRINT ER; " "; EL; ", ";: RESUME NEXT
 RUN
 113-1111121011111M1
-121 30, 121 31, 121 32, 121 33, 121 34, 121 35, 121 36, 121 37, 121 38, 121 39, 121 40, 121 155, 121 92, 121 44, 121 45, 121 46, 121 47, 121 48, 121 98, 113-1111121221111M1
+121 30, 121 31, 121 32, 121 33, 121 34, 121 35, 121 36, 121 37, 121 38, 121 39, 121 40, 121 155, 121 92, 121 44, 121 45, 121 46, 121 47, 121 48, 113-1111121221111M1
 B(3)
 S$ = "AB"
 Q = 1
+COMPILE PROCA
 READY.
 COMPILE FNA
 Can't compile in 30
@@ -214,11 +215,11 @@ Undefined function
 READY.
 COMPILE
 Syntax error
-COMPILE FNA [, FNB ...]  machine code for functions of numbers
+COMPILE FNA [, PROCB ...]  machine code for functions and procedures of numbers
 READY.
 COMPILE Q
 Syntax error
-COMPILE FNA [, FNB ...]  machine code for functions of numbers
+COMPILE FNA [, PROCB ...]  machine code for functions and procedures of numbers
 READY.
 NEW
 READY.
@@ -226,11 +227,11 @@ READY.
 20 DEF FNB(X) = X + 1
 COMPILE FNA FNB
 Syntax error
-COMPILE FNA [, FNB ...]  machine code for functions of numbers
+COMPILE FNA [, PROCB ...]  machine code for functions and procedures of numbers
 READY.
 COMPILE FNA,
 Syntax error
-COMPILE FNA [, FNB ...]  machine code for functions of numbers
+COMPILE FNA [, PROCB ...]  machine code for functions and procedures of numbers
 READY.
 VARS
 COMPILE FNA

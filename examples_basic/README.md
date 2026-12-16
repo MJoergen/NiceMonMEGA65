@@ -228,7 +228,7 @@ Line 70, `COMPILE FNSIEVE`, turns the function of lines 520 to 640
 into machine code. The function is lines 130 to 230 again, with `N`
 for `SIZE`, so line 330, `C = FNSIEVE(SIZE)`, runs the same sieve,
 compiled. It keeps the `GOTO`s of the lines, which `COMPILE` takes
-([basic/README.md](../basic/README.md#compiled-functions)). The
+([basic/README.md](../basic/README.md#compiled-functions-and-procedures)). The
 compiled sieve is still about 12 times as slow as the routine, as each
 element of `F%` is a number of BASIC, checked against its `DIM`.
 
@@ -431,10 +431,11 @@ variables instead, as `LOCAL` takes time.
 
 Line 60 compiles the functions of the search that compute with numbers
 alone, `FNATTACKED`, `FNEXPOSED`, `FNEVALUATE`, `FNFROM`, and `FNTO`,
-with `COMPILE` ([basic/README.md](../basic/README.md#compiled-functions)).
+with `COMPILE` ([basic/README.md](../basic/README.md#compiled-functions-and-procedures)).
 Their values stay the same, but the search spends most of its time in
-the procedures, such as `PROCGENERATE` and `PROCMAKEMOVE`, which
-`COMPILE` does not take, so it gains little.
+the procedures, such as `PROCGENERATE` and `PROCMAKEMOVE`, which call
+other procedures and functions, so `COMPILE` does not take them, and it
+gains little.
 
 The board is 10 by 12 squares, `BOARD%(119)`, with a border of 7s
 around the 8 by 8, so that a knight's jump or a slide off the board
@@ -591,7 +592,10 @@ is worth nothing. The score is red's fours less yellow's. A move,
 through its cell, and a fourth disc in a four is a win. `PROCUNPLAY`
 takes the move back. So a move costs a few statements for each of its
 fours, and the search never looks at the whole board. The fours favor
-the middle columns, as more of them pass through the middle.
+the middle columns, as more of them pass through the middle. Line 50
+compiles both procedures with `COMPILE`
+([basic/README.md](../basic/README.md#compiled-functions-and-procedures)),
+so the computer's move takes about a third of the time of their lines.
 
 The search is negamax with alpha-beta to the depth of line 30. It
 tries the columns from the middle out, 4, 3, 5, 2, 6, 1, 7, as the
@@ -745,9 +749,11 @@ The search is negamax with alpha-beta to the depth of line 30, as in
 `connect4.bas`, but a position of Gomoku has up to 225 moves, too many
 to try them all. So it tries only the `WIDTH` cells of the best score,
 best first, which also makes the cutoffs of alpha-beta come early.
-Scoring the cells is most of the work: about a million steps of
-`niceemu` a position, so a move takes the nodes times that, up to
-some 80 million steps. A win is worth 10000000 plus the moves still to
+Scoring the cells is most of the work. Line 60 compiles
+`PROCCANDIDATES`, `PROCPLAY`, and `PROCUNPLAY` with `COMPILE`
+([basic/README.md](../basic/README.md#compiled-functions-and-procedures)),
+so a position takes about 200000 steps of `niceemu`, a fifth of the
+steps of their lines, and a move the nodes times that. A win is worth 10000000 plus the moves still to
 look at, so that the computer wins as soon as it can.
 
 At the end of the search, `FNLEAF` values the position with the score
@@ -763,7 +769,7 @@ against itself, from a few openings, showed what each part is worth:
 with the bonus, 3 moves ahead won 7 games of 8 against the score
 alone, and without it 5. `FNLEAF` computes with numbers alone, so line
 60 turns it into machine code with `COMPILE`
-([basic/README.md](../basic/README.md#compiled-functions)).
+([basic/README.md](../basic/README.md#compiled-functions-and-procedures)).
 
 The search calls itself for each move, and its depth is limited by
 BASIC's 512 words of frames, so `PROCPLAY` and `PROCUNPLAY` keep their
@@ -892,7 +898,7 @@ loop, the iterations of one pixel, as the function `FNM` of lines 410 to
 480. Line 40, `COMPILE FNM`, turns it into machine code, and line 270
 calls it for each pixel. It needs V3.4, no other file, and no tool of
 the PC. Without line 40 the picture is the same, but slower.
-[basic/README.md](../basic/README.md#compiled-functions) says what
+[basic/README.md](../basic/README.md#compiled-functions-and-procedures) says what
 `COMPILE` takes.
 
 The picture takes 1.6 seconds on the MEGA65 R6, 5 times as fast as

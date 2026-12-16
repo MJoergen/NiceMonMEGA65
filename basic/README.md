@@ -405,7 +405,7 @@ program's text into BASIC and runs it, with no card
 | `ON X GOTO N, M`, `ON X GOSUB N, M` | Goes to the line of the X-th number, as `GOTO` and `GOSUB` do: `ON 2 GOTO 100, 200` goes to 200. `X` is rounded toward zero. An `X` of 0 or past the list goes on after the statement, and below 0 it is an `Illegal quantity`. A `GOSUB` comes back after the statement. `ON FRAME GOSUB N` is a handler of the frames (The screen and the time below). |
 | `DEF FNA(X, Y$) = E` | Defines the function `FNA` of the parameters `X` and `Y$`, with the value of the expression `E`, which `FNA(1, "S")` gives, `E` with `X` 1 and `Y$` `"S"`. `DEF FNP = 3.14` has no parameters, and `FNP` calls it. `DEF FNA$(X) = ...` gives a string. The parameters are variables of numbers or strings, which have their own values again after the call, and the other variables are the program's. A name that starts with `FN` is a function's, and a call finds its `DEF` anywhere in the program; with none it is an `Undefined function`, with another count of arguments a `Syntax error`, and with an argument of the other kind a `Type mismatch`. A `DEF` that runs does nothing, as `REM`. |
 | `DEF FNA(X)`, `= E` | A function over lines: with no `=` after its parameters, a call runs the statements after them up to a statement `= E`, whose `E` is its value, as `IF N < 2 THEN = 1`. A function calls itself about 30 deep, as its calls have 512 words of the processor's stack, past which it is `Formula too complex`. A `DEF` that runs does nothing, so a program that reaches one runs on into the function's lines: they go after the program's `END`. The program's end in one is `FN without =`, and `=` with no function running is `= without FN`. |
-| `COMPILE FNA [, FNB ...]` | Turns a function of numbers, on one line or over lines, into machine code, which its calls then run. The value stays the same, and a function with a loop runs many times as fast (Compiled functions below). |
+| `COMPILE FNA [, PROCB ...]` | Turns a function of numbers, on one line or over lines, or a procedure, into machine code, which its calls then run. The results stay the same, and one with a loop runs many times as fast (Compiled functions and procedures below). |
 | `DEF PROCA(X, Y$)`, `ENDPROC` | Defines the procedure `PROCA`, a statement, which `PROCA(1, "S")` calls: it runs the statements after the parameters up to `ENDPROC`, which goes on after the call. Its parameters are as a function's, and it calls itself as deep as the frames have room, 73 deep with one parameter. A procedure's lines go after the program's `END` too, as a `DEF` that runs does nothing. With no `DEF` it is an `Undefined procedure`, and `ENDPROC` with no procedure running is `ENDPROC without PROC`. |
 | `LOCAL X, Y$` | In a procedure or a function, keeps the values of `X` and `Y$`, and sets them to 0 and an empty string, until the `ENDPROC` or `=`. It comes before the loops of the procedure, whose `NEXT` or `LOOP` it would hide. With no procedure or function running it is `LOCAL without PROC`. |
 | `HIMEM = A` | Sets the top of BASIC's memory, and does a `CLR`. `A` is from the end of the variables plus 512 words up to the default, as below; outside them it is `Out of memory`. `HIMEM` in an expression reads it, such as `PRINT HIMEM`. |
@@ -463,7 +463,7 @@ is in.
 |---|---|
 | `TRACE ON`, `TRACE OFF` | Prints `[N]` as the first statement of line `N` runs, or stops doing so. It may be in the program, around the lines to watch. `RUN` and `NEW` keep it. |
 | `STEP` | After a stop that `CONT` goes on after, runs one statement and stops again before the next. It is typed alone, or last on a line. Where `CONT` cannot go on, it is `Can't continue`. In a program it is a `Syntax error`. |
-| `VARS` | Lists the variables that have a value, one a row, as `LET` writes them, the arrays that `DIM` made, as `DIM` writes them, and the compiled functions, as `COMPILE FNA`. It may be in the program too. CTRL-C stops it. |
+| `VARS` | Lists the variables that have a value, one a row, as `LET` writes them, the arrays that `DIM` made, as `DIM` writes them, and the compiled functions and procedures, as `COMPILE FNA` and `COMPILE PROCB`. It may be in the program too. CTRL-C stops it. |
 | `BREAK N` | Sets a breakpoint at line `N`: the program stops before the line's first statement, as `STOP` stops it, with `Break in N`, and `CONT` and `STEP` go on. There may be 8; a 9th is `Out of memory`, and a line that is not there `Undefined line`. |
 | `BREAK` | Lists the lines that have a breakpoint, on a row, in the order they were set. |
 | `BREAK OFF [N]` | Removes the breakpoint at line `N`, or all of them. |
@@ -559,7 +559,7 @@ A program that has `TRACE` on or a breakpoint, or that runs after
 keyboard at each statement. So the keys typed while it runs go into the
 keys typed ahead at once, and CTRL-C stops it at the next statement.
 
-### Compiled functions
+### Compiled functions and procedures
 
 `COMPILE` turns a function of `DEF FN` into machine code, in the memory
 of the program, and every call after it runs the code:
@@ -584,7 +584,20 @@ takes between a third and four fifths of its time.
 [The speed of compiled code](#the-speed-of-compiled-code), below, has
 the gain of each statement on the board, and the code itself.
 
-`COMPILE` takes a function with these statements:
+`COMPILE` takes a procedure of `DEF PROC` as well, `COMPILE PROCA`,
+and every call of it after that runs the code:
+
+```
+10 COMPILE PROCSUM
+20 PROCSUM(100): PRINT S
+30 END
+40 DEF PROCSUM(N)
+50  LOCAL I
+60  S = 0: FOR I = 1 TO N: S = S + I: NEXT
+70 ENDPROC
+```
+
+`COMPILE` takes a function or a procedure with these statements:
 
 - `V = X`, `LET`, `V += X`, and `V -= X`, with a variable of a number,
   also one with `%`, the program's or a parameter,
@@ -596,13 +609,21 @@ the gain of each statement on the board, and the code itself.
 - `GOTO N`, `THEN N`, `ELSE N`, and `IF X GOTO N`, to a line of the
   function after its `DEF`,
 - `POKE`,
-- `= X`, also in an `IF` or a loop, and `REM`.
+- `= X` in a function and `ENDPROC` in a procedure, also in an `IF` or
+  a loop,
+- `LOCAL` of variables of numbers, also those with `%`, outside every
+  `IF` and loop, and not after a `GOTO`, nor on a line that a `GOTO`
+  goes back to, so that it runs once,
+- `REM`.
 
 An element of an array of numbers may stand where a variable does, but
 as the variable of a `FOR`.
 
-The function ends at the first `= X` outside every `IF` and loop, or
-before the next line that starts with `DEF`. Each `LOOP`, `NEXT`, and
+A function ends at the first `= X` outside every `IF` and loop, or
+before the next line that starts with `DEF`. A procedure ends at the
+first `ENDPROC` outside every `IF` and loop, and one with no `ENDPROC`
+there does not compile, nor does one with `= X`, nor a function with
+`ENDPROC`. Each `LOOP`, `NEXT`, and
 `ENDIF` closes the `DO`, `FOR`, or `IF` before it in the text, so `IF A
 THEN LOOP` and `IF A THEN NEXT` do not compile.
 
@@ -638,12 +659,12 @@ An expression may have only:
 - `PEEK`, `TI`, `RND`, `KEY`, `SCRCHR`, `SCRCOL`, and `RDOT`.
 
 Anything else is the error 121, `Can't compile`, with the line of the
-function where it is: another statement, such as `PRINT`, `GOSUB`, or
-`LOCAL`, a function that gives a string, and an expression with a
-string, another function of `DEF FN`, or a function such as `LEN`,
-`FRE`, `FRAME`, or `FRAMELINE`. The function then runs as its
-lines, as before. When the code does not fit, it is `Out of memory`, and
-the function runs as its lines too.
+function or the procedure where it is: another statement, such as
+`PRINT` or `GOSUB`, a call of a procedure, a `LOCAL` of a string, a
+function that gives a string, and an expression with a string, another
+function of `DEF FN`, or a function such as `LEN`, `FRE`, `FRAME`, or
+`FRAMELINE`. It then runs as its lines, as before. When the code does
+not fit, it is `Out of memory`, and it runs as its lines too.
 
 An array may get its `DIM` before or after the `COMPILE`. The code
 checks each subscript, as the function's lines do.
@@ -653,11 +674,23 @@ While the code runs, CTRL-C stops it within 64 rounds of a loop, with no
 `PLAY` end and go on as often. The handler of `ON FRAME GOSUB` waits
 until the function returns.
 
+A compiled procedure runs as a function over lines does, so a few
+things differ from its lines:
+
+- `TRACE`, `STEP`, and `BREAK` do not see its lines, and CTRL-C has
+  no `CONT` after it.
+- An error in it is the call's. The handler of `TRAP`, and the program
+  after an error that no `TRAP` takes, find its parameters and its
+  `LOCAL`s as they were before the call. `RESUME` runs the call again,
+  and `RESUME NEXT` goes on after it.
+- In an expression, such as `X = PROCA`, it runs up to its `ENDPROC`,
+  which is then `ENDPROC without PROC`, as for its lines.
+
 The code takes 3 to 11 words for each number, variable, and operator,
 about 11 more for the subscript of an element, about 10 for a store in
 one, and about 100 for a `FOR`
 with its `NEXT`, the function of `mandelfn.bas` 382 in all,
-and `FRE` shows what is left. `VARS` lists the compiled functions. `RUN`, `CLR`,
+and `FRE` shows what is left. `VARS` lists the compiled functions and procedures. `RUN`, `CLR`,
 `NEW`, `HIMEM`, and an edit of the program, `RENUMBER` too, drop the
 code, so `COMPILE` goes at the program's start. A second `COMPILE` of
 the same function does nothing. `COMPILE` is a keyword, so no variable
@@ -1824,7 +1857,7 @@ the same numbers of `RND` in each run gets other ones.
 
 The counts are samples, so let the program run for some seconds, and do
 not trust small differences. The time of a function of `DEF FN` on one
-line, and of a compiled function, counts for the line that calls it. The
+line, and of a compiled function or procedure, counts for the line that calls it. The
 wait of `INPUT`, `GET`, and `PLAY`, in which the handler does not run,
 counts once at most.
 
@@ -2255,7 +2288,9 @@ make names the target that failed. These are the steps:
    words, or the same error. It calls 200 random functions over lines
    as well, of assignments, `IF`s, and loops, and 160 that also have
    `FOR`, arrays, `GOTO`, `PEEK`, `RND`, and `KEY`, and compares the
-   variables, and the arrays, after each call too.
+   variables, and the arrays, after each call too. Last come 160
+   functions on whole numbers, and 160 procedures with `LOCAL`s like
+   them, each run in two machines, of which one compiles them.
 6. **The benchmarks.** `test/bench.py` types Rugg/Feldman's
    benchmarks 1 to 8, the sieve, and `str.bas`, which fills the heap
    with strings until it is swept, in `bench/`, and checks their
@@ -2384,6 +2419,7 @@ make names the target that failed. These are the steps:
 | `compile2` | The ROM, with `--step-time`, `--wav`, and `test/compile2.bas` typed | `COMPILE` of functions over lines: each statement, every form of `IF` and `DO`, as lines and compiled, with the variables that they set; each error in the middle of a function, with its line, the variables, and the parameter set back; `RESUME` and `RESUME NEXT`; what does not compile, with its line; calls from a function, a `FOR`, a `PROC`, an argument, and with 12 numbers pending; `COMPILE` in a `PROC` with a `LOCAL`; `ON FRAME`'s handler, which waits; a note that ends while the code runs; and CTRL-C in a loop without end. |
 | `compile3` | The ROM, with `--step-time` and `test/compile3.bas` typed | `COMPILE` of `FOR`, arrays, `GOTO`, `PEEK`, `POKE`, `TI`, `KEY`, and `RND`, as lines and compiled: each sign of the step, a fraction, a limit passed before the loop, nested loops, and the variable after the loop; elements of one and two dimensions, with and without `%`, also after a new variable moved them; a `GOTO` back, on, out of loops, and into an `IF`, and a variable that one passes over; each error, with its line; what does not compile, with its line; the sieve, in less than a third of the steps; no room for the code, and for the table of the lines; and CTRL-C in a loop without end. |
 | `compile4` | The ROM, with `--step-time` and `test/compile4.bas` typed | `COMPILE` of functions whose variables with `%` are words (#223): limits, steps, sums, and comparisons at the ends of a word, as lines and compiled; each error, trapped, with the variables that it leaves, and `RESUME`; a `LOCAL` around the call, `PEEK` and `POKE`, the sieve in fewer steps, and CTRL-C in a loop without end. |
+| `compile5` | The ROM, with `--step-time` and `test/compile5.bas` typed | `COMPILE` of procedures (#231): `ENDPROC` in an `IF`, a `DO`, and a `FOR`, and `LOCAL` with and without `%`, also after an assignment, as lines and compiled; an error, trapped, with `RESUME` and `RESUME NEXT`, and the parameter and the `LOCAL` set back; calls from a function, a `FOR`, and an expression; what does not compile, with its line; a procedure in fewer steps; and CTRL-C in a loop without end, with the `LOCAL` set back. |
 | `wadd` | The ROM, with `--step-time` and `test/wadd.bas` typed | `WADD` and `ROR` (#224): sums past a word, counts of 0, 32, 64, and below 0, rounding, their errors, and `LIST`; SHA-256 of `abc`, as lines and compiled, which must take less than a tenth of the steps; and expressions whose operands wait on the stack or go through the FPU, and errors, as lines and compiled. |
 | `arr` | The ROM alone, with `test/arr.bas` typed | `DIM`, the elements, their errors, `LET`, `INPUT`, and `GET` of an element, `INPUT` of an element outside, `CLR` and an edit with arrays, `HIMEM` read and set, too low and too high, and below the arrays, which its `CLR` frees, the layout of an array in memory, and `LOAD` below and above `HIMEM`, in a line and in a program. |
 | `load` | The ROM, with 128K words of RAM, as on the MEGA65 | `LOAD` with the monitor's `build/hello.bin` pasted: CR LF and LF line ends, tabs, blank lines, skipped lines, a line too long, blanks after a line's 76 characters, a DEL that takes back the key after them, an address given twice, and CTRL-C. Then `SYS 0x8000` runs it. |
@@ -2450,18 +2486,18 @@ table, and `make romsize` writes it again.
 | `basic_dis.nasm` | The disassembler of `DIS` | 744 | 81 |
 | `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1162 | 5 |
 | `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1284 | 11 |
-| `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 851 | 45 |
+| `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 873 | 45 |
 | `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 852 | 11 |
 | `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 472 | 20 |
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 1950 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 714 | 22 |
 | `basic_dbg.nasm` | The debugger: `TRACE`, `STEP`, the line shown at a stop, `BREAK`, `VARS`, and `WHERE` | 434 | 17 |
-| `basic_comp.nasm` | The compiler: `COMPILE` | 1778 | 4 |
+| `basic_comp.nasm` | The compiler: `COMPILE` | 1880 | 4 |
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
-| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1426 | 1426 |
+| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1428 | 1428 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 19741 | 2645 |
+| In all | | 19867 | 2647 |
 <!-- /romsize basic -->

@@ -47,6 +47,16 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - The ROM is smaller with the quick instructions: the monitor has 7035
   words, where it had 8469, and BASIC 19741, where it had 22288, so
   2787 are free for BASIC.
+- `COMPILE PROCA` turns a procedure of `DEF PROC` into machine code, as
+  it does a function, and `LOCAL` of numbers compiles, in procedures and
+  in functions. An error in a compiled procedure is its call's, so its
+  parameters and its `LOCAL`s are set back, and `RESUME` runs the call
+  again ([#231](https://github.com/MJoergen/NiceMonMEGA65/issues/231),
+  [basic/README.md](../basic/README.md#compiled-functions-and-procedures)).
+- `examples_basic/gomoku.bas` compiles `PROCPLAY`, `PROCUNPLAY`, and
+  `PROCCANDIDATES`, and `connect4.bas` `PROCPLAY` and `PROCUNPLAY`, so
+  the computer's moves take a fifth and a third of the time in
+  `niceemu`.
 - `DIS` shows a quick instruction as the instruction that it stands
   for, and a quick one that `niceasm` writes as another word as a
   `.DAT`, as nicedis.py does. A long `CLR`, `TST`, or `CMP` that has a
@@ -180,7 +190,7 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ([#219](https://github.com/MJoergen/NiceMonMEGA65/issues/219),
   [#222](https://github.com/MJoergen/NiceMonMEGA65/issues/222),
   [#223](https://github.com/MJoergen/NiceMonMEGA65/issues/223),
-  [basic/README.md](../basic/README.md#compiled-functions)).
+  [basic/README.md](../basic/README.md#compiled-functions-and-procedures)).
 - BASIC's `WADD(A, B)` adds two words modulo 2^32, and `ROR(X, N)`
   rotates one, as hashes and checksums need. In a compiled loop on
   variables with `%` they stay in the processor, and so do `AND`, `OR`,

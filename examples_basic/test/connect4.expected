@@ -20,7 +20,7 @@ RED PLAYS 1
  . . . . . . .
  R . . . . . .
  1 2 3 4 5 6 7
-VALUE -6, 107 NODES, 6.5 S
+VALUE -6, 107 NODES, 2.0 S
 YELLOW PLAYS 3
 
  . . . . . . .
@@ -40,7 +40,7 @@ RED PLAYS 1
  R . . . . . .
  R . Y . . . .
  1 2 3 4 5 6 7
-VALUE -5, 117 NODES, 8.1 S
+VALUE -5, 117 NODES, 2.5 S
 YELLOW PLAYS 1
 
  . . . . . . .
@@ -60,7 +60,7 @@ RED PLAYS 1
  R . . . . . .
  R . Y . . . .
  1 2 3 4 5 6 7
-VALUE -2, 92 NODES, 5.2 S
+VALUE -2, 92 NODES, 1.6 S
 YELLOW PLAYS 4
 
  . . . . . . .
@@ -80,7 +80,7 @@ RED PLAYS 1
  R . . . . . .
  R . Y Y . . .
  1 2 3 4 5 6 7
-VALUE 10002, 108 NODES, 8.3 S
+VALUE 10002, 108 NODES, 2.5 S
 YELLOW PLAYS 5
 
  . . . . . . .
@@ -100,7 +100,7 @@ RED PLAYS 1
  R . . . . . .
  R . Y Y Y . .
  1 2 3 4 5 6 7
-VALUE 10004, 46 NODES, 4.0 S
+VALUE 10004, 46 NODES, 1.2 S
 YELLOW PLAYS 2
 
  R . . . . . .
@@ -131,7 +131,7 @@ RED PLAYS 4
  . . . . . . .
  . . . R . . .
  1 2 3 4 5 6 7
-VALUE -9, 97 NODES, 6.0 S
+VALUE -9, 97 NODES, 1.8 S
 YELLOW PLAYS 4
 
  . . . . . . .

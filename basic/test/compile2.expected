@@ -242,9 +242,10 @@ READY.
 342 IF X THEN X = 2: PRINT X
 343 = X
 RUN
-121 201, 121 211, 121 221, 121 231, 121 241, 121 251, 121 262, 32 272, 108 282, 121 291, 121 301, 121 311, 121 321, 121 331, 121 342, 
+121 201, 121 211, 121 221, 121 231, 121 241, 121 262, 32 272, 108 282, 121 291, 121 301, 121 311, 121 321, 121 331, 121 342, 
 S$ = ""
 D(3)
+COMPILE FNF
 4111111
 READY.
 NEW
@@ -352,10 +353,10 @@ Screen:
 |Halted
 U at the halt 000000
 exit 0
-wav: 55930 Hz, 787743 samples, the first sound at sample 751909
+wav: 55930 Hz, 788269 samples, the first sound at sample 752432
      0 ms peak  8176,   420 Hz x2
    100 ms peak  8176,   520 Hz
    150 ms peak  8176,   880 Hz
-   200 ms peak  3400,   880 Hz
+   200 ms peak  3368,   880 Hz
    250 ms peak    21,   240 Hz
    300 ms silence x6

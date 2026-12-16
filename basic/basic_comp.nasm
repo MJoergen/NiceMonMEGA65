@@ -1,5 +1,6 @@
 ; BASIC's compiler (issue #219): COMPILE, which turns a function of DEF
-; FN of numbers, on one line or over lines, into machine code.
+; FN of numbers, on one line or over lines, or a procedure of DEF PROC
+; (issue #231), into machine code.
 ;
 ; The compiler walks the tokens of an expression as expr and primary of
 ; basic_expr.nasm do, in the same order, and writes the instructions
@@ -14,12 +15,20 @@
 ; a constant in it.
 ;
 ; The statements are the assignments, IF, DO, LOOP, EXIT, =, and REM
-; (stage 2), and FOR, NEXT, GOTO, and POKE (stage 3, issue #222). A block
-; closes at the LOOP, NEXT, ELSE, or ENDIF that comes for it in the text,
-; so a loop is jumps alone, with no frame. The function ends at the first
-; = outside every block and IF, or before the next line that starts with
-; DEF. A LOOP, a NEXT, and a GOTO that go back count V_POLL down as run
-; does, and call poll_tick, for the break key and the sound.
+; (stage 2), FOR, NEXT, GOTO, and POKE (stage 3, issue #222), and
+; ENDPROC and LOCAL (issue #231). A block closes at the LOOP, NEXT,
+; ELSE, or ENDIF that comes for it in the text, so a loop is jumps
+; alone, with no frame. A function ends at the first = outside every
+; block and IF, or before the next line that starts with DEF, and a
+; procedure at the first ENDPROC there. A LOOP, a NEXT, and a GOTO that
+; go back count V_POLL down as run does, and call poll_tick, for the
+; break key and the sound.
+;
+; A procedure's code runs as that of a function over lines does, in a FN
+; frame that st_proc makes, of the kind K_SFNU, with no value, and its
+; ENDPROC returns through fn_leave. A LOCAL calls local_frame, the
+; interpreter's, and runs once (cp_local), so each = and ENDPROC finds
+; the FN frame under the L frames of the LOCALs before it in the text.
 ;
 ; A FOR keeps its limit, its step, and the command that compares in the
 ; code, before its body, six words as the first of a FOR frame, as a
@@ -105,16 +114,19 @@ V_WTAB          .EQU    0xFFFFE81E      ; the table of the words of the compiled
 CP_IN           .EQU    1               ; R6: in a block or an IF,
 CP_LINE         .EQU    2               ; in an IF on one line,
 CP_ONE          .EQU    4               ; a function on one line,
-CP_TEST         .EQU    8               ; and every variable tested
-CP_LEFT         .EQU    16              ; in the R6 that a FOR keeps: a GOTO left a loop in it
-CP_WFOR         .EQU    32              ; and: its limit and its step are words,
-CP_DOWN         .EQU    64              ; and the step is below 0
-CP_SUB          .EQU    128             ; R6 again: in a subscript,
-CP_PEND         .EQU    256             ; and of an element in an expression
+CP_TEST         .EQU    8               ; every variable tested,
+CP_PROC         .EQU    16              ; and a procedure
+CP_LEFT         .EQU    32              ; in the R6 that a FOR keeps: a GOTO left a loop in it
+CP_WFOR         .EQU    64              ; and: its limit and its step are words,
+CP_DOWN         .EQU    128             ; and the step is below 0
+CP_SUB          .EQU    256             ; R6 again: in a subscript,
+CP_PEND         .EQU    512             ; and of an element in an expression
+V_CPLW          .EQU    0xFFFFE0F6      ; while the walk lasts: the words of the L frames of the LOCALs so far,
+V_CPLL          .EQU    0xFFFFE0F7      ; and the line of the last one, or 0
 FOR_KEPT        .EQU    6               ; the words of a FOR in the code
 
-; COMPILE FNNAME [, FNNAME ...]: each function compiled, but one that is
-; already
+; COMPILE FNNAME [, PROCNAME ...]: each function and procedure compiled,
+; but one that is already
 st_compile
                 MOVE    R1, @R8++
                 SHR     R2, R1, 24
@@ -123,10 +135,13 @@ st_compile
                 CMP     R2, K_UFN
         ?!Z     JMP     err_syntax
                 MOVE    R9, S_FN
+                AND     R2, R1, 0xFFFFFF
+                CMP     R2, NO_VAR
+        ?Z      JMP     :+              ; which fn_entry reports
+                CALL    cp_isproc
+        ?Z      MOVE    R9, S_PROC
+:
                 CALL    fn_entry
-                AND     R1, @3[R11], 0xFF
-                CMP     R1, 0x46        ; F, not PROCNAME
-        ?!Z     JMP     err_compile
                 TST     @1[R11]
         ?N      JMP     cp_next         ; compiled already
                 PUSH    R8
@@ -142,6 +157,15 @@ cp_next
         ?!Z     JMP     stmt_end
                 MOVE    R8++, R8
                 JMP     st_compile
+
+; cp_isproc: Z when the K_UFN token R1, which has a variable, is a
+; procedure's, PROCNAME, and not a function's. Uses R2.
+cp_isproc
+                AND     R2, R1, 0xFFFFFF
+                ADD     R2, R2, @V_PEND
+                AND     R2, @3[R2], 0xFF
+                CMP     R2, 0x50        ; P
+                RET
 
 ; cp_func: the function whose entry is below the return address, in a FN
 ; frame: the words counted, the block made, and the code written
@@ -207,6 +231,8 @@ cp_count
                 MOVE    R11, @V_AEND
 cp_walk
                 CLR     @V_CPGO
+                CLR     @V_CPLW
+                CLR     @V_CPLL
                 PUSH    @V_FP           ; the FN frame
                 CALL    himem
                 MOVE    R6, CP_TEST     ; in a PROC, an assigned variable may be its LOCAL
@@ -215,6 +241,9 @@ cp_walk
         ?Z      CLR     R6
                 MOVE    R1, @V_SBASE
                 MOVE    R1, @1[R1]      ; the entry
+                AND     R2, @3[R1], 0xFF
+                CMP     R2, 0x50        ; P, as cp_isproc
+        ?Z      OR      R6, R6, CP_PROC
                 MOVE    @V_CUR, @1[R1]
                 MOVE    R12, @V_CUR     ; which the call sets
                 MOVE    R8, @R1         ; the DEF's tokens after its name
@@ -243,6 +272,8 @@ cp_walk
         ?Z      JMP     :+
                 TST     R1
         ?!Z     JMP     err_compile     ; a LOOP, a NEXT, an ELSE, or an ENDIF
+                AND[M]  R0, R6, CP_PROC
+        ?!Z     JMP     err_compile     ; a procedure with no ENDPROC at its end
                 MOVE    R2, CT_NOEQ
                 CALL    cp_code
 :
@@ -266,7 +297,8 @@ cp_known
 
 ; cp_lines: the code of the statements from R8 on, over lines, up to one
 ; that closes a block, with R8 at it and R1 its token, or up to the
-; function's end, the first = outside every block and IF, with R1 T_EQ,
+; function's end, the first = outside every block and IF, or a
+; procedure's, the first ENDPROC there, with R1 T_EQ,
 ; or a line that starts with DEF or the program's end, with R1 0. In an IF
 ; on one line, up to the line's end.
 cp_lines
@@ -298,7 +330,7 @@ cp_lines
 
 ; cp_stmts: the code of the statements from R8 to the line's end, with R1
 ; 0, or up to one that ends them, with R1 its token: ELSE, LOOP, NEXT, or
-; ENDIF, or the = that ends the function, whose code is written. R6 has
+; ENDIF, or the = or the ENDPROC that ends it, whose code is written. R6 has
 ; the bits CP_*, and R12 the line that V_CUR has when the code runs, or 0.
 ; R7 is the loop that it is in, or 0, words on the stack: 0, the jumps out
 ; of a DO, or a FOR's variable's token with bit 31 set; 1, the address of
@@ -330,6 +362,10 @@ cp_stmt
         ?Z      JMP     cp_stmt
                 CMP     R1, T_EQ
         ?Z      JMP     cp_ret
+                CMP     R2, K_KW*K+I_ENDPROC*0x100
+        ?Z      JMP     cp_endproc
+                CMP     R2, K_KW*K+I_LOCAL*0x100
+        ?Z      JMP     cp_local
                 CMP     R2, K_KW*K+I_LET*0x100
         ?Z      JMP     cp_let
                 CMP     R2, K_KW*K+I_IF*0x100
@@ -357,19 +393,35 @@ cp_end
         ?!Z     JMP     err_compile
                 JMP     cp_stmt
 
-; = X
+; = X, in a function, and ENDPROC, in a procedure. The FN frame is under
+; the L frames of the LOCALs, V_CPLW words, as each LOCAL that comes
+; before in the text ran, once (cp_local).
 cp_ret
+                AND[M]  R0, R6, CP_PROC
+        ?!Z     JMP     err_compile
                 CALL    cp_setline
                 CALL    cp_expr0
                 MOVE    R2, CT_END
                 AND[M]  R0, R6, CP_ONE
-        ?!Z     JMP     :+
+        ?!Z     JMP     cp_close
                 CALL    cp_flags
+                MOVE    R2, CT_RET
+                TST     @V_CPLW
+        ?!Z     MOVE    R2, CT_LRET
+                JMP     :+
+cp_endproc
+                AND[M]  R0, R6, CP_PROC
+        ?Z      JMP     err_compile
+                CALL    cp_setline
+                MOVE    R2, CT_PRET
+:
+                PUSH    R2
                 TST     @V_CPW
                 MOVE    R2, CT_WOUT
         ?!Z     CALL    cp_code
-                MOVE    R2, CT_RET
-:
+                POP     R2
+                MOVE    R4, @V_CPLW
+cp_close
                 CALL    cp_code
                 AND[M]  R0, R6, CP_IN
         ?!Z     JMP     cp_end
@@ -451,6 +503,32 @@ cp_letv
                 JMP     cp_end
 cp_end0
                 POP     R1
+                JMP     cp_end
+
+; LOCAL V [, W ...], of numbers, outside every block and IF, and not
+; after a GOTO, nor on a line that a GOTO goes back to (cp_goto), so
+; that it runs once, and the L frames of the LOCALs that ran are known
+; at each = and ENDPROC. The variables have a value from here on.
+cp_local
+                AND[M]  R0, R6, CP_IN
+        ?Z      TST     @V_CPGO
+        ?!Z     JMP     err_compile
+                CALL    cp_setline
+                MOVE    @V_CPLL, @V_CUR
+                MOVE    R4, R8
+                MOVE    R2, CT_LOCAL
+                CALL    cp_code
+                ADD     @V_CPLW, @V_CPLW, 1  ; its tag
+:
+                MOVE    R2, @R8++
+                SHR     R3, R2, 24
+                CMP     R3, K_VAR
+        ?!Z     JMP     err_compile     ; a string's
+                ADD     @V_CPLW, @V_CPLW, 3
+                CALL    cp_known
+                CMP     @R8, T_COMMA
+        ?Z      MOVE    R8++, R8
+        ?Z      JMP     :-
                 JMP     cp_end
 
 ; cp_entry: R4 the entry of the variable or the array of the token R1
@@ -1247,6 +1325,8 @@ cp_goto
         ?!Z     JMP     err_compile
                 ONE     @V_CPGO
                 MOVE    R4, R1
+                CMP     @V_CPLL, R4
+        ?!C     JMP     err_compile     ; back to a LOCAL
                 CLR     R5
                 CMP     @V_CUR, R4
         ?!C     ONE     R5              ; back, with a poll
@@ -1676,6 +1756,18 @@ CT_RET
                 MOVE    R1, @V_FP       ; the FN frame, as the code makes none
                 JMP     fn_leave
                 .DAT    0
+CT_LRET
+                ADD     R1, @V_FP, CT_A  ; the FN frame, under the LOCALs'
+                JMP     fn_leave
+                .DAT    0
+CT_PRET
+                MOVE    R1, CT_A        ; the same for a procedure
+                CALL    pc_leave
+                .DAT    0
+CT_LOCAL
+                MOVE    R8, CT_A        ; the variables
+                CALL    lc_local
+                .DAT    0
 CT_FITS
                 AND[M]  R0, @FPU_STATUS, FPU_FITS  ; as to_whole
         ?Z      JMP     err_quant
@@ -1854,6 +1946,26 @@ CT_WNEXT
         ?N      ADD     R15, R15, CT_NEND-CT_NPOLL  ; to the code after CT_NPOLL's
                 .DAT    0
 
+; pc_leave: ENDPROC of a compiled procedure, whose FN frame is R1 words
+; after V_FP: fn_leave, which returns to st_proc; or ENDPROC without PROC
+; when an expression called it, as for its lines
+pc_leave
+                ADD     R1, R1, @V_FP
+                CMP     @4[R1], K_SFNU
+        ?Z      JMP     fn_leave
+                JMP     err_endproc
+; lc_local: LOCAL of compiled code, the variables at R8, as local_frame
+; makes it (basic_struct.nasm), with each word written to its double
+; first and read again after, as the double may change. Uses R1-R9.
+lc_local
+                MOVE    R1, @V_WTAB
+                PUSH    R1
+                CALL    w_out
+                CALL    local_frame
+                POP     R1
+                TST     R1
+        ?!Z     JMP     w_in
+                RET
 ; w_limit: R1 after an overflow, the largest word, or the smallest
 w_limit
                 TST     R1

@@ -555,6 +555,16 @@ LOAD_TAIL = \rload\r9001 7\003sys 0x8000\rdump 0x9000, 4\rdump 0x1DBFF, 1\rhalt\
 # a function keeps the doubles; the sieve, which must take less than an
 # eighth of the steps; and CTRL-C in a loop without end, after which the
 # variables have the loop's values, and the parameter its own.
+# compile5: COMPILE of procedures of DEF PROC, with LOCAL (issue #231),
+# test/compile5.bas typed line by line, with --step-time. ENDPROC in an
+# IF, a DO, and a FOR, and LOCAL with and without %, after an assignment
+# too, as lines and compiled; an error, trapped, with RESUME and RESUME
+# NEXT, which after the code go on at the call, with the parameter and
+# the LOCAL set back; calls from a function, a FOR, and an expression,
+# which is ENDPROC without PROC; what does not compile, with its line; a
+# procedure in fewer than a third of the steps; and CTRL-C in a loop
+# without end, after which CONT is refused, and the parameter and the
+# LOCAL are set back.
 # wadd: WADD and ROR (issue #224), test/wadd.bas typed line by line, with
 # --step-time. Sums past a word, counts of 0, 32, 64, and below 0,
 # numbers rounded toward zero, and their errors; SHA-256 of "abc", as
@@ -994,7 +1004,7 @@ BASIC_TESTS  = cmds basic expr funcs prog keys edit long move view redo \
                lines arr str struct proc mach frame snd inst play loop \
                sample wav snd_none trap int kw sfn swap spr char graphic dbg \
                find pack listo sect usr load load_emu load_64k time files \
-               dir data cd enter compile compile2 compile3 compile4 wadd
+               dir data cd enter compile compile2 compile3 compile4 compile5 wadd
 TESTS        = $(SCRIPT_TESTS) $(BASIC_TESTS) $(TESTS_64K:%=%_64k)
 
 test:
@@ -1061,6 +1071,7 @@ INPUT_pack = $(TYPED); printf '$(PACK_TAIL)'
 INPUT_mach = $(TYPED); printf '$(MACH_TAIL)'
 INPUT_compile2 = $(TYPED); printf '\003CONT\rPRINT X\rHALT\r'
 INPUT_compile4 = $(TYPED); printf '\003PRINT A%% > 0; B%% - A%%; X%%\rHALT\r'
+INPUT_compile5 = $(TYPED); printf '\003PRINT A%%; " "; X%%\rCONT\rHALT\r'
 INPUT_compile3 = $(TYPED); \
   printf '\003CONT\rPRINT X\r40 X = X + 1\r50 GOTO 40\rRUN\r\003HALT\r'
 INPUT_trap = $(TYPED); printf '$(TRAP_TAIL)'
@@ -1072,7 +1083,7 @@ INPUT_load = printf '$(LOAD_HEAD)'; \
 # The options of niceemu, OPTS_NAME, the step limit where it is not
 # MAX_STEPS, STEPS_NAME, the program after the ROM, PROG_NAME, and the
 # card that slot 0 gets a copy of, BASE0_NAME
-$(foreach t,str mach frame swap dbg time files sect cd enter compile compile3 compile4 wadd,$(eval OPTS_$(t) = --step-time))
+$(foreach t,str mach frame swap dbg time files sect cd enter compile compile3 compile4 compile5 wadd,$(eval OPTS_$(t) = --step-time))
 $(foreach t,sample wav,$(eval OPTS_$(t) = --step-time --pcm-wav $(BUILD)/$(t).wav))
 $(foreach t,snd inst play loop compile2,$(eval OPTS_$(t) = --step-time --wav $(BUILD)/$(t).wav))
 OPTS_snd_none = --no-sound

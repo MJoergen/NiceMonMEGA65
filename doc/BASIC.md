@@ -718,7 +718,8 @@ of `DEF FN` into machine code in `basic/basic_comp.nasm`. Stage 1, the
 functions on one line, an expression of numbers, is written, and so is
 stage 2, the functions over lines, with the assignments, `IF`, `DO`,
 `LOOP`, and `EXIT`, and stage 3 (#222), with `FOR`, `GOTO`, `POKE`, the
-elements of arrays, `PEEK`, `TI`, `RND`, and `KEY`.
+elements of arrays, `PEEK`, `TI`, `RND`, and `KEY`. The procedures of
+`DEF PROC`, with `LOCAL` in procedures and functions, are #231.
 
 - **A statement with no value.** The function's own call runs the code,
   so the program has no address to keep, and prints the same with and
@@ -754,6 +755,28 @@ elements of arrays, `PEEK`, `TI`, `RND`, and `KEY`.
   `RESUME`, and the break key work with no code of their own. The walk
   marks a variable as assigned with the L frame of a `LOCAL`, which an
   error takes back.
+- **A procedure runs as a function over lines** (#231): its call makes
+  a FN frame with no value, of the kind of a string's function, between
+  the PROC frame and its `LOCAL`s, and its `ENDPROC` leaves through the
+  same routine as `=`. So `TRAP`, `RESUME`, and CTRL-C treat its call
+  as they treat a function's: an error is the call's, which unwinds its
+  parameters and its `LOCAL`s, `RESUME` runs the call again, and there
+  is no `CONT`. Its lines keep their frames after an error, so the
+  variables after one differ. Called in an expression, the code runs up
+  to `ENDPROC`, which is then `ENDPROC without PROC`, as for its lines.
+- **`LOCAL` runs once, where the text puts it** (decided on 2026-12-16):
+  outside every block and `IF`, not after a `GOTO`, and on no line that
+  a `GOTO` goes back to. So the frames of the `LOCAL`s are the same
+  each time at each `=` and `ENDPROC`, which find the FN frame at a
+  constant offset. The code calls the interpreter's routine for the
+  frame, and writes the words of the variables with `%` to their
+  doubles first, and reads them again after, as the frame keeps the
+  doubles. `= X` in a procedure, `ENDPROC` in a function, and a
+  procedure with no `ENDPROC` at its end do not compile, as they are
+  errors of the program (decided on 2026-12-16).
+- **The debugger stays off in the code** (decided on 2026-12-16), as for
+  a function: `TRACE`, `STEP`, and `BREAK` do not see the lines of a
+  compiled procedure.
 - **The test for a value goes** where the compiler knows the answer: for
   a parameter, for a variable that the function assigned before, outside
   every block, and for one that has a value when `COMPILE` runs with no
@@ -2617,8 +2640,8 @@ Each has an issue, under #54.
     [Data files](#data-files) has it; and the debugger, #200, whose
     four stages are written in V3.3, as [The debugger](#the-debugger)
     has it; and the compiler, #219 and #222, whose three stages are
-    written for V3.4, with its faster code, #223, as
-    [The compiler](#the-compiler) has it; the sections of `LIST` and
+    written for V3.4, with its faster code, #223, and its procedures,
+    #231, in V3.5, as [The compiler](#the-compiler) has it; the sections of `LIST` and
     `RENUMBER`, #221, as [Listings](#listings) has them; and `WADD`
     and `ROR`, #224, `SCROLL` and `RINSTR`, #226, and `FRAMELINE`,
     #228, in V3.4.
@@ -2910,6 +2933,10 @@ word ([nice_cpu#252](https://github.com/MJoergen/nice_cpu/issues/252)),
 saved 2679 of them, where about 2700 were guessed, with no change to the
 sources (#232). The quick instructions in `DIS` take 132 words, so
 BASIC's image is 19741 words, and leaves 2787 free (measured
+2026-12-16).
+The procedures of `COMPILE`, with `LOCAL`, #231, are 126 words more,
+where 80 to 150 were guessed: 102 of `basic_comp.nasm`, 22 of the call
+and of `LOCAL`, and 2 of `HELP`. They leave 2661 free (measured
 2026-12-16).
 
 Stage 1 was `basic.c`, 1510 words, and `basic.nasm`, 624, of which 431

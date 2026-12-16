@@ -97,7 +97,8 @@ used.
 | `0xFFFFE0F3` | `V_WHAND` | `basic_snd` | The WAV file's handle |
 | `0xFFFFE0F4` | `V_WFMT` | `basic_snd` | The WAV file's format, 0 to 3: 2 for 16 bits, and 1 for stereo |
 | `0xFFFFE0F5` | `V_WRATE` | `basic_snd` | The WAV file's rate |
-| `0xFFFFE0F6`–`E0F7` | — | | |
+| `0xFFFFE0F6` | `V_CPLW` | `basic_comp` | While `COMPILE` walks a function or a procedure: the words of the L frames of the `LOCAL`s so far (#231) |
+| `0xFFFFE0F7` | `V_CPLL` | `basic_comp` | While `COMPILE` walks: the line of the last `LOCAL`, or 0, which no `GOTO` may go back to (#231) |
 | `0xFFFFE0F8`–`E0FF` | `V_PLOOP` | `basic_snd` | The index in each voice's queue where an `L` goes back to |
 | `0xFFFFE100`–`E4FF` | `V_PQ` | `basic_snd` | `PLAY`'s queues of events, 128 words (`PQ_SIZE`) for each voice |
 | `0xFFFFE500`–`E6FF` | `V_WBUF` | `basic_snd` | The bytes read from a WAV file, one a word, 512 words |

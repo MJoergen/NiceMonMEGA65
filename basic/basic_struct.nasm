@@ -537,7 +537,9 @@ frame_find
 
 ; PROCNAME[(X, ...)]: the lines of DEF PROCNAME from after its
 ; parameters, which hold the arguments, up to ENDPROC, which goes on
-; after the call
+; after the call. A compiled procedure's code runs in a FN frame of the
+; kind K_SFNU, with no value, as a function's over lines does, and its
+; ENDPROC returns here through fn_leave (basic_comp.nasm).
 st_proc
                 MOVE    R1, PROC_WORDS
                 CALL    frame_new
@@ -545,15 +547,38 @@ st_proc
                 MOVE    @2[R1], @V_CUR
                 PUSH    R1
                 MOVE    R1, @R8++
+                PUSH    R1
                 MOVE    R9, S_PROC
                 CALL    fn_args
-                TST     R11             ; FNNAME, compiled, as a statement: the
-        ?N      MOVE    R11, @-0x80000000[R11]  ; line that its block has
+                POP     R1
+                TST     R11
+        ?N      JMP     sp_code
+sp_lines
                 CALL    stmt_end
                 POP     R1
                 MOVE    @1[R1], R8
                 MOVE    @V_CUR, R11
                 MOVE    @V_TP, R10
+                RET
+; sp_code: compiled, a procedure's code, or FNNAME as a statement, the
+; lines from the DEF's line that its block has
+sp_code
+                CALL    cp_isproc
+                MOVE    R9, R11
+                MOVE    R11, @-CODE_FN[R11]
+        ?!Z     JMP     sp_lines
+                CALL    stmt_end
+                PUSH    R8
+                SUB     R9, R9, CODE_FN-1
+                MOVE    R6, K_SFNU
+                CALL    fn_frame
+                MOVE    @V_CUR, R11
+                CALL    fn_body
+                POP     R8
+                POP     R1              ; the PROC frame, and the parameters'
+                CALL    frame_end
+                CALL    unwind
+                MOVE    @V_TP, R8
                 RET
 
 ; ENDPROC: on after the call of the latest PROC, without its frame and
@@ -580,6 +605,11 @@ st_local
                 CALL    frame_find
         ?Z      CMP     R1, R2
         ?Z      JMP     err_local
+                CALL    local_frame
+                JMP     stmt_end
+; local_frame: the L frame of LOCAL's variables at R8, with R8 after
+; them, for st_local and compiled code. Uses R1-R7.
+local_frame
                 MOVE    R6, R8          ; the variables, counted
                 CLR     R7
 :
@@ -609,7 +639,7 @@ st_local
                 CMP     @R8, T_COMMA
         ?Z      MOVE    R8++, R8
         ?Z      JMP     :-
-                JMP     stmt_end
+                RET
 
 ; fn_find: the DEF of the function or procedure of the token R10 in the
 ; program, whose tokens after the name go into the entry R11, and its
