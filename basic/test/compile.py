@@ -45,8 +45,6 @@ PER_PROC to a program. After a call that ends with an error, the code
 has set its LOCALs back, as the error is the call's, and the lines have
 not, so these are not compared then. The LOCALs are among the variables
 that each call sets first, so that this does not reach the next call.
-Each such call of the lines keeps its frames, so a program has fewer of
-them than BASIC's frames hold.
 
 Exits with status 1 when a pair differs. Only the Python standard
 library is used.
@@ -68,7 +66,7 @@ LINED = 20
 LOOPED_PROGRAMS = 8
 WORD_PROGRAMS = 8
 PROC_PROGRAMS = 20
-PER_PROC = 8
+PER_PROC = 20
 STEPS = 1_000_000_000
 MAX_LINE = 240                          # the characters of a DEF, below BASIC's 254
 

@@ -284,6 +284,8 @@ main_line
                 MOVE    R8, V_TOK
                 TST     @R8
         ?Z      JMP     main_line       ; blanks only
+                TST     @V_EFR
+        ?!Z     CALL    tr_typed        ; the frames that an error kept (basic_trap.nasm)
 ; run: the statements from R8, with colons between them. A statement is
 ; a keyword, or a variable and =. Each returns to run_next, with the end
 ; of the statement at V_TP. At the end of a line, the next line of the
@@ -938,6 +940,7 @@ ACTS
 I_DELETE        .EQU    4               ; the index of DELETE,
 I_POKE          .EQU    18              ; of POKE,
 I_CLR           .EQU    20              ; of CLR, also after GRAPHIC,
+I_RETURN        .EQU    24              ; of RETURN,
 I_PRINT         .EQU    25              ; the index of PRINT, the first statement without ops,
 I_LET           .EQU    26              ; of LET,
 I_RUN           .EQU    27              ; of RUN,
@@ -967,6 +970,8 @@ I_RCURSOR       .EQU    56              ; of RCURSOR,
 I_TRAP          .EQU    57              ; of TRAP,
 I_RESUME        .EQU    58              ; of RESUME,
 I_LISTO         .EQU    59              ; of LISTO,
+I_VARS          .EQU    81              ; of VARS,
+I_WHERE         .EQU    82              ; of WHERE,
 I_FIND          .EQU    84              ; of FIND,
 I_CHANGE        .EQU    85              ; of CHANGE,
 I_GETKEY        .EQU    86              ; of GETKEY,

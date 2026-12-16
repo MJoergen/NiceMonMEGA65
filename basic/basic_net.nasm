@@ -366,6 +366,16 @@ tch_ring
 ; File open when that channel is not closed, and else a new block for
 ; it, pinned, after a sweep: R6 the block, R7 the channel's word, and R2
 ; the sizes. Uses R1-R7.
+;
+; The sweep leaves the room above a pinned block one dead block, a hole,
+; which no string can take while the pinned block stays, as the strings
+; go at V_SBOT (issue #237). So the new block goes into the first hole
+; from the top that it fits, exactly or with 2 words or more left over,
+; which stay a hole below it, and only else at V_SBOT. A channel that
+; closes leaves its room in the hole above the next pinned block below
+; it, so channels with rings of the same sizes that take turns take the
+; same room again, and the heap's bottom stays where it is. R3 is the
+; end of the next block down, R5 its length, and R6 its first word.
 tch_new
                 PUSH    R2
                 PUSH    R1
@@ -385,7 +395,41 @@ tch_new
                 ADD     R1, R1, TCP_CB+1  ; and the handle and the control block
                 ADD     R2, R7, TAG_PIN-V_TCH
                 CALL    gc
+                MOVE    R3, @V_STOP
+tn_next
+                SUB     R4, R3, @V_SBOT
+                CMP     R4, 2
+        ?C      JMP     tn_new          ; no hole that fits
+                MOVE    R5, @-2[R3]
+                SUB     R4, R4, 2
+                CMP     R4, R5
+        ?C      JMP     tn_new          ; a block that ended the sweep
+                SUB     R6, R3, R5
+                SUB     R6, R6, 2
+                CMP     @-1[R3], 0xFFFFFFFF
+        ?!Z     JMP     tn_down         ; no hole
+                CMP     R5, R1
+        ?C      JMP     tn_down         ; too short
+        ?Z      JMP     tn_fit          ; just right
+                SUB     R4, R5, R1      ; the words left over,
+                CMP     R4, 2
+        ?C      JMP     tn_down         ; one, which can be no block
+                ADD     R5, R6, R4
+                SUB     R4, R4, 2
+                MOVE    @-2[R5], R4     ; a hole below the new block
+                MOVE    @-1[R5], 0xFFFFFFFF
+tn_fit
+                MOVE    @-2[R3], R1     ; the new block at the top of the hole
+                MOVE    @-1[R3], R2
+                SUB     R1, R3, R1
+                SUB     R1, R1, 2
+                JMP     tn_end
+tn_down
+                MOVE    R3, R6
+                JMP     tn_next
+tn_new
                 CALL    salloc
+tn_end
                 MOVE    R6, R1
                 POP     R2
                 RET

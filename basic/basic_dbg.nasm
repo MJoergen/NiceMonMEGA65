@@ -339,7 +339,9 @@ vars_skip
 ; and DO in N, N the line of the FOR and the DO, and no row for an L
 ; frame. A frame made in direct mode has no line. After an error that no
 ; TRAP took, the frames are those that a TRAP's handler would have
-; (tr_level, basic_trap.nasm), until RUN, CLR, NEW, or an edit. In
+; (tr_level, basic_trap.nasm), until a typed line that does not start
+; with WHERE, VARS, RETURN, NEXT, ENDPROC, or LOOP (tr_typed), RUN, CLR,
+; NEW, or an edit. In
 ; LIST's colors with LISTO's bit 1, and the break key stops it, as it
 ; stops LIST. Uses R1-R12.
 st_where

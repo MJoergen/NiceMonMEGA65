@@ -1779,6 +1779,7 @@ err
                 CALL    tr_level        ; the frames as a TRAP's handler has them, for WHERE,
                 POP     R7
                 CALL    drop_state      ; and no CONT
+                ONE     @V_EFR          ; up to the next typed line (tr_typed)
                 CALL    snd_reset       ; and no note goes on sounding
                 MOVE    R1, R7
                 CALL    put_msg         ; with the line's number in a program

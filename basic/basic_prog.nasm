@@ -300,10 +300,12 @@ mem_top
 ; handler, no TRAP and no error that waits for its RESUME, READ from the
 ; first DATA, no channel open (basic_file.nasm), and no endpoint of UDP
 ; (basic_net.nasm), for an error, which keeps the frames for WHERE
-; (basic_dbg.nasm). Uses R2.
+; (basic_dbg.nasm) up to the next typed line (tr_typed, basic_trap.nasm).
+; Uses R2.
 drop_run
                 CALL    himem
                 MOVE    @V_FP, R2
+                CLR     @V_EFR          ; none that an error kept
 drop_state
                 CALL    prog_drop
                 CLR     @V_BSKIP        ; no breakpoint passed over (basic_dbg.nasm)

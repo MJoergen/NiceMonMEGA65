@@ -254,7 +254,7 @@ used.
 | `0xFFFFEE3D` | `V_GMODE` | `basic_mach` | The mode word's bits 7..0 at the last stop, which `CONT` and `STEP` show again (#204) |
 | `0xFFFFEE3E`–`EE3F` | `V_RND` | `basic_prog` | The state of `RND`'s generator, low word first, never 0 |
 | `0xFFFFEE40`–`EF3E` | `V_LINE` | `basic_prog` | The line typed, 254 characters (`EDIT_MAX`) and a 0, or `LOAD`'s line of a `.bin` file, 76 (`LINE_MAX`), one over, and a 0 |
-| `0xFFFFEF3F` | — | | |
+| `0xFFFFEF3F` | `V_EFR` | `basic_trap` | Not 0 while the frames are those that an error kept, up to the next typed line (#236) |
 | `0xFFFFEF40`–`EF90` | `V_SARG1` | `basic_str` | A statement's first string, 80 characters (`SARG_MAX`) and a 0 |
 | `0xFFFFEF91`–`EFE1` | `V_SARG2` | `basic_str` | Its second string, likewise |
 | `0xFFFFEFE2` | `V_TRAP` | `basic_trap` | The `K_LINE` token of `TRAP`'s line, or 0 for no `TRAP` |

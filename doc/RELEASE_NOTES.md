@@ -78,6 +78,22 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   GOSUB` moves, and the walls are bricks of the font RAM
   ([examples_basic/README.md](../examples_basic/README.md#a-maze-in-basic)).
 
+**Fixed.**
+
+- An error in a procedure that a typed line called no longer leaves the
+  procedure's frames behind. After a few dozen such errors, every line
+  that made a frame was `Out of memory`. The next typed line now drops
+  the frames, and each `LOCAL` gets its value back, unless the line
+  starts with `WHERE` or `VARS`, which show them, or with `RETURN`,
+  `NEXT`, `ENDPROC`, or `LOOP`, which go on with them
+  ([#236](https://github.com/MJoergen/NiceMonMEGA65/issues/236),
+  [basic/README.md](../basic/README.md#finding-mistakes)).
+- A program that serves callers on more than one TCP channel no longer
+  runs out of memory. Each new connection took a block of the heap for
+  good, 289 words with rings of 512 bytes. A new channel's block now
+  takes the room that a closed channel left
+  ([#237](https://github.com/MJoergen/NiceMonMEGA65/issues/237)).
+
 ## V3.4 (2026-12-15)
 
 **Upgrade notes.**

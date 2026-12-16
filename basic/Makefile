@@ -719,7 +719,10 @@ MACH_TAIL = \003CONT\rNEW\r10 A = TI: SLEEP 0.25: B = TI: PRINT B - A >= 250000,
 # that the tokenizer did not end, which end at READY., RETURN after a
 # short one, which goes on in it, and a typed PROC and a typed LOOP of
 # the program's DO, whose EXIT finds the program's LOOP, and whose
-# ENDPROC ends at READY. BREAK (stage 4):
+# ENDPROC ends at READY. An error in a PROC that a typed line called, 40
+# times with no Out of memory: its frames kept for WHERE and VARS, and
+# dropped by the next line, with the LOCALs set back, or gone on with by
+# ENDPROC (issue #236). BREAK (stage 4):
 # set, again, listed, and removed, Undefined line, a 9th, CONT and STEP
 # from its stop, in a PROC and in a FN over lines, with TRACE, after
 # RENUMBER and an edit, with no number, in a program, after NEW, and of

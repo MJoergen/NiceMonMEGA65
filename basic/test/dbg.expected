@@ -314,8 +314,10 @@ DO in 100
 GOSUB from 10
 FOR I in 10
 READY.
-PRINT I; " "; N; " "; A
-1 2 5
+VARS
+I = 1
+N = 2
+A = 5
 READY.
 RETURN
 RETURN without GOSUB
@@ -327,22 +329,10 @@ X = 1 / 0
 Division by zero
 READY.
 WHERE
-PROC from 100
-DO in 100
-GOSUB from 10
-FOR I in 10
 READY.
 FOR J = 1 TO 2: WHERE: NEXT
 FOR J
-PROC from 100
-DO in 100
-GOSUB from 10
-FOR I in 10
 FOR J
-PROC from 100
-DO in 100
-GOSUB from 10
-FOR I in 10
 READY.
 WHERE 1
 Syntax error
@@ -387,9 +377,10 @@ ON FRAME from 10
 READY.
 NEW
 READY.
-100 Q = 1 / 0
+100 STOP
 GOSUB 100: PRINT "BACK"
-Division by zero in 100
+Break in 100
+100 STOP
 READY.
 PRINT "A LINE AS LONG AS THE GOSUB'S": WHERE
 A LINE AS LONG AS THE GOSUB'S
@@ -400,13 +391,13 @@ READY.
 WHERE
 READY.
 GOSUB 100: PRINT "BACK"
-Division by zero in 100
+Break in 100
+100 STOP
 READY.
 RETURN
 BACK
 READY.
-FOR J = 1 TO 2: Q = 1 / 0
-Division by zero
+FOR J = 1 TO 2: STOP
 READY.
 PRINT "A LINE AS LONG AS THE FOR'S": Q = 0: Q = 0
 A LINE AS LONG AS THE FOR'S
@@ -417,7 +408,8 @@ NEXT: PRINT "DONE"; J
 DONE3
 READY.
 GOSUB 100: PRINT "BACK"
-Division by zero in 100
+Break in 100
+100 STOP
 READY.
 PRINT "A LINE THAT THE TOKENIZER ENDS": Q = 0x
 Syntax error
@@ -615,6 +607,158 @@ READY.
 RUN
 1
 3
+READY.
+NEW
+READY.
+10 DEF PROCA(X): LOCAL Y, Z: Y = 1 / X
+20 ENDPROC
+Y = 5
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+WHERE
+PROC
+READY.
+VARS
+X = 0
+Y = 0
+Z = 0
+READY.
+WHERE
+PROC
+READY.
+PRINT Y
+5
+READY.
+WHERE
+READY.
+PROCA(0)
+Division by zero in 10
+READY.
+ENDPROC: PRINT "AFTER"
+READY.
+PRINT Y
+5
+READY.
+WHERE
 READY.
 NEW
 READY.

@@ -14,6 +14,14 @@
 ; is not trapped, so a handler that fails stops the program. The break
 ; key is no error, and stops the program with a TRAP too.
 ;
+; The frames that such an error kept stay up to the next typed line
+; (issue #236), with V_EFR set. tr_typed unwinds them then, as RETURN
+; unwinds them, so each LOCAL has its value of before the call again,
+; unless the line's first statement is WHERE or VARS, which show them,
+; or RETURN, NEXT, ENDPROC, or LOOP, which go on with them. So an error
+; in a PROC that a typed line called leaves nothing of it, and errors
+; one after the other do not fill the frames' room.
+;
 ; run keeps the statement that runs, its first token at V_STMT, and V_FP
 ; at its start at V_SFP, which trap unwinds to. In a FN over lines, a
 ; statement runs on the processor's stack of the expression that called
@@ -37,6 +45,7 @@
 ; fixed text. When it is not trapped, err shows the text of DS$ in the
 ; place of the error's message, as the statement showed it before.
 
+V_EFR           .EQU    0xFFFFEF3F      ; not 0 while the frames are those that an error kept
 V_TRAP          .EQU    0xFFFFEFE2      ; the K_LINE token of TRAP's line, or 0 for no TRAP
 V_ER            .EQU    0xFFFFEFE3      ; ER, the last error's number, or 0
 V_EL            .EQU    0xFFFFEFE4      ; EL, its line's number, or -1
@@ -132,6 +141,31 @@ tr_unwind
                 CMP     @V_FP, R1
         ?C      JMP     unwind          ; the statement's frames, which returns
                 RET
+
+; tr_typed: for the typed line at R8, after an error that no TRAP took:
+; the frames that it kept unwound, with V_EFR 0, unless the line starts
+; with WHERE or VARS, which keep V_EFR, or with RETURN, NEXT, ENDPROC, or
+; LOOP, which go on with them, with V_EFR 0. Uses R1-R7.
+tr_typed
+                SHR     R1, @R8, 8      ; a keyword's kind and index
+                MOVE    R2, TR_KEEP
+:
+                MOVE[M] R3, @R2++
+        ?Z      JMP     :+              ; none of them
+                CMP     R3, R1
+        ?!Z     JMP     :-
+                CMP     R2, TR_KEEP+3
+        ?C      RET                     ; WHERE and VARS
+                CLR     @V_EFR
+                RET
+:
+                CLR     @V_EFR
+                CALL    himem
+                MOVE    R1, R2
+                JMP     unwind          ; which returns
+TR_KEEP         .DAT    K_KW*0x10000+I_WHERE, K_KW*0x10000+I_VARS
+                .DAT    K_KW*0x10000+I_RETURN, K_KW*0x10000+I_NEXT
+                .DAT    K_KW*0x10000+I_ENDPROC, K_KW*0x10000+I_LOOP, 0
 
 ; TRAP N: an error while the program runs goes on at line N; TRAP alone:
 ; none does. Either ends the wait of an error for its RESUME.

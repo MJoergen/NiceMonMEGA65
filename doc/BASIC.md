@@ -761,8 +761,8 @@ elements of arrays, `PEEK`, `TI`, `RND`, and `KEY`. The procedures of
   same routine as `=`. So `TRAP`, `RESUME`, and CTRL-C treat its call
   as they treat a function's: an error is the call's, which unwinds its
   parameters and its `LOCAL`s, `RESUME` runs the call again, and there
-  is no `CONT`. Its lines keep their frames after an error, so the
-  variables after one differ. Called in an expression, the code runs up
+  is no `CONT`. Its lines keep their frames after an error, up to the
+  next typed line (#236), so the variables after one differ. Called in an expression, the code runs up
   to `ENDPROC`, which is then `ENDPROC without PROC`, as for its lines.
 - **`LOCAL` runs once, where the text puts it** (decided on 2026-12-16):
   outside every block and `IF`, not after a `GOTO`, and on no line that
@@ -1561,8 +1561,12 @@ monitor had the entries, 26 to 31, since #111.
   in its place while the channel's word has its address, as the ROM
   writes the rings while the program runs. A close need only clear the
   word: the next sweep takes the block. Before it makes a block, `TCP
-  LISTEN` and `TCP OPEN` sweep, so the hole of a closed channel's
-  block is free again.
+  LISTEN` and `TCP OPEN` sweep. The sweep leaves the room above a
+  pinned block a hole, which no string takes while that block stays,
+  as new blocks go at the heap's bottom. So the new block goes into
+  the first hole from the top that it fits, and only else at the
+  bottom (decided on 2026-12-16, #237). Two channels that take turns
+  then use the same room, where each connection took a block for good.
 - **`TCP SEND`** waits, without `K`, with `poll_tick`, as `PLAY`
   does, so the tick of the sound and the break key go on. It counts 10
   seconds from the last byte that the ring took, and then resets the
@@ -1737,7 +1741,12 @@ Stage 3 settled these (decided on 2026-12-08):
   frames that stay are live, as after `STOP`, so a typed `RETURN` or
   `NEXT` goes on with them, while `CONT` stays `Can't continue`. An
   error typed in direct mode keeps them too. `RUN`, `CLR`, `NEW`, and
-  an edit drop them, as before.
+  an edit drop them, as before. So does the next typed line (decided
+  on 2026-12-16, #236), unwound as `RETURN` unwinds them, so that each
+  `LOCAL` has its value again, unless its first statement is `WHERE`
+  or `VARS`, which show them, or `RETURN`, `NEXT`, `ENDPROC`, or
+  `LOOP`, which go on with them. Else each error in a procedure that a
+  typed line called left its frames, and a few dozen filled their room.
 - **A frame of a typed line goes on there only while its tokens are
   still in `V_TOK`.** Such a frame, of a `GOSUB`, a `FOR`, a `PROC`, or
   a `DO`, has the address of a token in `V_TOK` and the line 0, and
