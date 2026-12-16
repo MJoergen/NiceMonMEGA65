@@ -21,7 +21,7 @@ The release candidates pinned these:
 
 nice_cpu's `RC01` and `RC03` have no tag here.
 
-## V3.5 (unreleased)
+## V3.5 (2026-12-16)
 
 **Upgrade notes.**
 
@@ -42,11 +42,13 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   saved program with a variable of either name gets a `Syntax error`.
   So is `WINDOW`
   ([#227](https://github.com/MJoergen/NiceMonMEGA65/issues/227)).
+
 **New.**
 
 - The ROM is smaller with the quick instructions: the monitor has 7035
   words, where it had 8469, and BASIC 19741, where it had 22288, so
-  2787 are free for BASIC.
+  2787 were free for BASIC. With this release's additions, BASIC has
+  20225 words, and 2303 are free.
 - `COMPILE PROCA` turns a procedure of `DEF PROC` into machine code, as
   it does a function, and `LOCAL` of numbers compiles, in procedures and
   in functions. An error in a compiled procedure is its call's, so its
@@ -87,6 +89,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ([#227](https://github.com/MJoergen/NiceMonMEGA65/issues/227),
   [basic/README.md](../basic/README.md#the-screen-and-the-time)).
 
+- `examples_basic/chess.bas` shows the move that it plays when its time
+  runs out in the middle of a depth, on a line marked `IN PART`, where
+  it showed the move of the depth before.
 - `examples_basic/maze.bas` is a game in a maze, after `maze2d.c` of
   QNICE-FPGA, in three levels, against the clock. Compiled functions
   carve the maze and draw it, the player is a sprite that `ON FRAME
