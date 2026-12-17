@@ -868,14 +868,15 @@ The picture is
 
 | On the MEGA65 R6 | As lines | Compiled | Machine code |
 |---|---:|---:|---:|
-| The sieve, 1899 primes | 394 ms | 67 ms | 4.0 ms, in assembly |
-| The same, with `%` on its variables | 414 ms | 25 ms | |
+| The sieve, 1899 primes, with `%` on its variables | 316 ms | 38 ms | 3.9 ms, in assembly |
+| The same, without `%` | 298 ms | 65 ms | |
 | The Mandelbrot set | 8101 ms | 1611 ms | 1280 ms, from C |
 
-The sieve gains 6 times. The stores in `F%` are more than a third of the
-compiled time, and `FOR` and `NEXT` about a quarter. With `%` on every
-variable it gains 17 times. Assembly is about 6 times as fast again, as it counts in
-registers, with whole numbers, and checks nothing. The picture is
+The sieve gains 8 times, and without `%` 5 times, as the compiled code
+keeps a variable with `%` as a word, and counts without the FPU. As
+lines it is a little slower with `%`, as each value of such a variable
+becomes a double. Assembly is about 10 times as fast again, as it
+counts in registers and checks nothing. The picture is
 mostly sums and products of doubles, which every version gives to the
 same FPU, so the C gains little more than `COMPILE`.
 

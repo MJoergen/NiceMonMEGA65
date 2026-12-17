@@ -58,6 +58,13 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - The ROM is 64K words on the MEGA65, where it was 32K, so a ROM
   image of a core file may grow to `0xFFFF`. The ROM of this
   repository still ends at `0x7FFF`. The Nexys4DDR's stays at 32K.
+- `chess.bas`, `connect4.bas`, and `gomoku.bas` print the text beside
+  the drawn board in a `WINDOW`, so it also goes out on the debug link.
+  The Mandelbrot programs wait for a key with `GETKEY`. `sieve.bas`
+  strikes out the multiples with a `FOR` loop, and its variables are
+  whole numbers, with `%`, which make its compiled sieve almost twice
+  as fast
+  ([#240](https://github.com/MJoergen/NiceMonMEGA65/issues/240)).
 
 **Fixed.**
 

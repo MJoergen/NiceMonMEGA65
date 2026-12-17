@@ -175,13 +175,13 @@ machine code, and with the routine. It prints how long each took:
 
     Words loaded: 31, 0004B000 to 0004B01E
     BASIC:
-    1899 PRIMES IN 13213 MS
+    1899 PRIMES IN 9904 MS
     COMPILED:
-    1899 PRIMES IN 1904 MS
+    1899 PRIMES IN 1209 MS
     MACHINE CODE:
     1899 PRIMES IN 154 MS
-    COMPILED IS 6 TIMES AS FAST AS BASIC
-    MACHINE CODE IS 85 TIMES AS FAST AS BASIC
+    COMPILED IS 8 TIMES AS FAST AS BASIC
+    MACHINE CODE IS 64 TIMES AS FAST AS BASIC
 
 Those times are from `niceemu`'s test, which counts a microsecond for
 each instruction, so the ratio is that of the instructions. A board
@@ -189,11 +189,11 @@ runs all three faster, the MEGA65 at 100 MHz:
 
 | | BASIC | Compiled | Machine code |
 |---|---:|---:|---:|
-| MEGA65 R6 | 394 ms | 67 ms | 4 ms |
-| `niceemu`, a microsecond an instruction | 13213 ms | 1904 ms | 154 ms |
+| MEGA65 R6 | 316 ms | 38 ms | 3.9 ms |
+| `niceemu`, a microsecond an instruction | 9904 ms | 1209 ms | 154 ms |
 
-On the R6 the program prints that the compiled sieve is 5 times as
-fast as BASIC, and the machine code 97 times. The routine's time is
+On the R6 the program prints that the compiled sieve is 8 times as
+fast as BASIC, and the machine code 80 times. The routine's time is
 whole milliseconds, so its ratio on a board is rough.
 
 ### Running it
@@ -225,14 +225,24 @@ instead, as it is in BASIC's memory on every board
 ([basic/README.md](../basic/README.md#machine-code-beside-a-program)).
 
 Line 70, `COMPILE FNSIEVE`, turns the function of lines 520 to 640
-into machine code. The function is lines 130 to 230 again, with `N`
-for `SIZE`, so line 330, `C = FNSIEVE(SIZE)`, runs the same sieve,
-compiled. It keeps the `GOTO`s of the lines, which `COMPILE` takes
-([basic/README.md](../basic/README.md#compiled-functions-and-procedures)). The
-compiled sieve is still about 12 times as slow as the routine, as each
-element of `F%` is a number of BASIC, checked against its `DIM`.
+into machine code. The function is lines 130 to 230 again, with `N%`
+for `SIZE%`, so line 330, `C% = FNSIEVE(SIZE%)`, runs the same sieve,
+compiled. Its loops are `FOR` loops, which `COMPILE` takes
+([basic/README.md](../basic/README.md#compiled-functions-and-procedures)).
+The inner one, lines 180 and 580, strikes out the multiples of the
+prime `P%` with `STEP P%`. It starts only when the first multiple is
+in the array, `IF I% + P% <= SIZE%`, as the body of a `FOR` runs once
+at least.
 
-Line 430, `C = USR(0x4B000, SIZE)`, calls the routine at `0x4B000` with
+Every variable of the sieve has `%`, so it holds a whole number. The
+compiled code keeps such a variable as a word, and counts without the
+FPU, which makes it almost twice as fast as with doubles on the R6.
+BASIC's lines, which compute in doubles anyway, get a little slower, as
+each `%` variable is turned into a double and back. The compiled sieve
+is still about 10 times as slow as the routine on the R6, as each
+element of `F%` is checked against its `DIM`.
+
+Line 430, `C% = USR(0x4B000, SIZE%)`, calls the routine at `0x4B000` with
 the size in R1, and gives the count that the routine leaves in R1, so
 the routine is a C function, `int sieve(int size)`
 ([basic/README.md](../basic/README.md#machine-code-beside-a-program)).
@@ -397,7 +407,8 @@ Line 50 chooses the board:
 With `DRAWN = 0`, the program prints the board after each move, as
 text, with white's pieces in upper case and black's in lower case, and
 prints the moves below it. Only the screen has the picture, so a
-terminal on the debug link sees the game with `DRAWN = 0` alone.
+terminal on the debug link sees the board with `DRAWN = 0` alone, but
+the moves and the lines of the search in either case.
 
 The program thinks 10 seconds on a move. Line 30 sets that, and line
 40 the deepest search, in plies, which a test may lower:
@@ -463,6 +474,18 @@ as `ALPHA%(PLY)` and `BETA%(PLY)`, in arrays and not in parameters, as
 a ply takes 12 of BASIC's 512 words of frames as it is, for the
 procedure and its `DO` loop. So the quiescence search stops at ply 32,
 `MAXPLY`, where the frames still have room.
+
+With the board drawn, the text at its right is a window, which
+`PROCGRAPHICSTART` sets with `WINDOW PANELX, 0, 79, PANELROWS - 1`,
+columns 34 to 79 and rows 0 to 24, after it drew the board's labels
+([basic/README.md](../basic/README.md#the-screen-and-the-time)). So
+`PROCSAY` only prints, in either case, and the window scrolls on its
+own. It breaks a long line at a blank, which `RINSTR` finds, as the
+window would break it in the middle of a word. The question of your
+move is below the window, as `INPUT` and `CHAR` keep the whole screen,
+and `PROCGRAPHICEND` gives the whole screen back to `PRINT` with
+`WINDOW` alone before its `CLS`. The window ends when the program
+stops, so after CTRL-C, `CONT` prints the text on the whole screen.
 
 The opening book is `FNBOOKMOVE`. It reads the book's `DATA` until
 it finds the last move, or `""` for none, and takes one of its
@@ -608,6 +631,12 @@ that the computer wins as soon as it can, and loses as late as it can.
 loop take, so `PROCPLAY` and `PROCUNPLAY` keep their variables in the
 program's, without `LOCAL`, which is faster too. 12 moves ahead fit,
 and 13 are `Out of memory`.
+
+The text at the right of the drawn board is a window of `PRINT`, as in
+`chess.bas`, columns 46 to 79 and rows 0 to 24, so the program prints
+its lines in either case, and a new game clears the window with `CLS`.
+The question of the next move is written below the board with `CHAR`,
+`PROCASK`, which keeps the whole screen.
 
 `make -C examples_basic test` types the program into BASIC in
 `niceemu`, looks 4 moves ahead with line 30, prints the board as text
@@ -782,6 +811,12 @@ variables in the program's, without `LOCAL`. 11 moves ahead fit, and
 As a rule, the computer blocks the fours and threes that it sees, and
 makes its own, but 3 moves ahead do not see every threat of two
 threes at once, and 8 cells may leave out the move that answers one.
+
+The text at the right of the drawn board is a window of `PRINT`, as in
+`chess.bas`, columns 37 to 79 and rows 0 to 24, so the program prints
+its lines in either case, and a new game clears the window with `CLS`.
+The question of the next move is written below the board with `CHAR`,
+`PROCASK`, which keeps the whole screen.
 
 `make -C examples_basic test` types the program into BASIC in
 `niceemu`, prints the board as text with line 50, and plays black
