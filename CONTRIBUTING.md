@@ -1552,7 +1552,7 @@ examples that run in `niceemu`:
   the RAM, and compares the screen, the bricks in the font RAM, and the
   player's sprite with `examples_basic/test/maze.expected`.
 - `tools/weathertest.py` checks first that the program ends 1K words
-  below `0xE000`, the variables of the Nexys4DDR, so that it fits in the Nexys4DDR's memory with its
+  below `0x4E000`, the variables of the Nexys4DDR, so that it fits in the Nexys4DDR's memory with its
   page of wasm memory. Then it runs the program under the monitor of the
   tests in `niceemu`, with a card that holds `NICE/WEATHER.CFG` and
   `tools/lib/tcppeer.py` as the HTTP server at 10.0.0.2. Each case runs

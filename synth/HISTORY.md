@@ -36,6 +36,8 @@ V2.0 on:
 | V3.1 | 2026-12-01 | 0.057 | 0.048 |
 | V3.2 | 2026-12-04 | 0.233 | 0.036 |
 | V3.3 | 2026-12-10 | 0.037 | 0.036 |
+| V3.4 | 2026-12-15 | 0.057 | 0.036 |
+| V3.5 | 2026-12-16 | 0.052 | 0.019 |
 
 From V1.9 on, `verified.json` has the Nexys4DDR too, at 90 MHz: it
 missed by 0.27 ns in the default flow and met by 0.033 ns with

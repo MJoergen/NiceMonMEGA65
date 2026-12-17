@@ -663,7 +663,7 @@ Typed at `READY.`, before `RUN`, it is these words. The words are what
 | `4001D` | `010F4240` | 1000000 |
 | `4001E` | `0800003B` | `;` |
 | `4001F` | `05000008` | `K_STR` of 8 characters |
-| `40020`–`8027` | `00000020` … `00000053` | `" SECONDS"`, a character a word |
+| `40020`–`40027` | `00000020` … `00000053` | `" SECONDS"`, a character a word |
 | `40028` | `00000000` | The string's 0 |
 | `40029` | `00000000` | The end of the line, and of the program |
 | `4002A` | `00000000 FFFFFFFF` | `V_PEND`, offset 0: `START`'s double, never assigned |
