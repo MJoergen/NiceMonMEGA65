@@ -1145,9 +1145,10 @@ its message, so a handler that fails does not run again and again. A
 `GOTO` instead of `RESUME`, when the program runs a `TRAP` again.
 `RESUME` with no error to go back to is `Can't resume`.
 
-An error in a function over lines, `DEF FNA(X)` above, cannot go back
+An error in a function, on one line or over lines, cannot go back
 into the function. `RESUME` runs the statement again that called the
-function, and `RESUME NEXT` goes on after that statement. `EL` is
+function, and `RESUME NEXT` goes on after that statement, so the rest
+of that statement is dropped, such as the rest of a `PRINT`. `EL` is
 still the line in the function.
 
 Only a running program goes to its `TRAP`: an error in a line typed
