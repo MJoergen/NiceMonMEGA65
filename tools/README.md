@@ -1208,12 +1208,18 @@ and niceemu first, and runs it.
   text, the chunky mode, or the bitmap mode, as the mode word at
   `0xFFFFFF87` chooses, the sprites over them when its bit 8 is set, and
   the underline of the text when its bit 9 is set, as `niceemu --snap`
-  does. It does not draw the display offset. `tools/screenshot.py (link)
+  does. niceemu has no display offset, so its picture starts at
+  `0xFFFF0000`. `tools/screenshot.py (link)
   [--debugger] [-o FILE]`, with `--eth`, `--port`, `--tcp`, or `--cosim`
   and no program, draws a board's screen instead: it pauses a running
   processor, reads the screen, the cursor, and the fonts, the palette,
   or the sprites that the mode word shows over the link, and lets it go
-  on. With `--debugger` it draws the strip from the registers that it
+  on. When bit 10 of `0xFFFFFF80` turns the display offset on, it reads
+  the screen from the offset at `0xFFFFFF85`, wrapped at the end of the
+  screen's memory, as the display shows it. It finds the memory's size
+  as the monitor does, by a write of `0xFFFFFFFF` to the offset and of
+  the offset back, so the display shows another offset for a moment.
+  The cursor and the sprites do not move with the offset. With `--debugger` it draws the strip from the registers that it
   reads at the pause, which a processor held in reset does not have. A
   program, `-i`, or `-n` with a link is an error. The pictures of
   `doc/images/` are drawn with it, as its docstring says.

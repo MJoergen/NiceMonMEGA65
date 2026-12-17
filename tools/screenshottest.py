@@ -12,7 +12,11 @@ With --debugger, the picture must be the same above the strip's 4 rows.
 Then the program runs on "niceemu --link 0" with nicemon.py run --tcp,
 and screenshot.py --tcp draws it as on a board, from the words that the
 link reads, with and without --debugger. Each picture must be the one
-that screenshot.py drew from niceemu alone (issue #199).
+that screenshot.py drew from niceemu alone (issue #199). Last, on the
+same niceemu --link, the display offset is set near the end of the
+screen's memory, in the text and in the chunky mode, and the picture
+that screenshot.py draws from the offset, wrapped, must be the one of
+the same words at 0 (hwtest.py's test_screen_offset, issue #201).
 
 It prints one line for each check, and last how many passed, and exits
 with status 1 when one fails. niceemu must be built first, with make -C
@@ -27,7 +31,9 @@ import sys
 import tempfile
 import zlib
 
-from hwtest import NICEEMU, NICEMON, REPO, assemble, check, results, start_emu
+from hwtest import (NICEEMU, NICEMON, REPO, assemble, check, results,
+                    start_emu, test_screen_offset)
+from lib.boardlink import Link, Tcp
 
 SCREENSHOT = [sys.executable, f"{REPO}/tools/screenshot.py"]
 SNAP_NASM = f"{REPO}/nice_cpu/emulator/test/snap.nasm"
@@ -166,6 +172,11 @@ def test_link(prog: str, tmp: str, plains: Pictures, shots: Pictures
             if got is not None and name in shots:
                 d = diff(got, shots[name])
                 check(f"link: {name}, with --debugger", not d, d)
+        link = Link(Tcp(int(port)))
+        try:
+            test_screen_offset(link, "emu")
+        finally:
+            link.close()
     finally:
         emu.terminate()
         emu.wait()

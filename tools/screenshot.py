@@ -23,8 +23,8 @@ frame.zig draws them: sprite 127 first, so that a lower number is in
 front, each pixel a square of 2x2 pixels, and color 0 transparent,
 mirrored, magnified, and behind the foreground by their bits. The
 picture is the one that niceemu --snap writes, which make
-screenshottest checks (tools/screenshottest.py). The display offset is
-not drawn, as in niceemu.
+screenshottest checks (tools/screenshottest.py). niceemu has no
+display offset, so a program's picture there starts at 0xFFFF0000.
 
 With bit 9 of the mode word set, the text has the attributes of
 DEVICES.md section 1.1: bit 8 of a word underlines its character, and a
@@ -50,7 +50,16 @@ read from a board over the debug link instead, as the program there has
 drawn it: the tool pauses a running processor, reads the screen's
 registers, then the screen and the fonts, the palette, or the sprites
 that they show, and lets it go on. Of the sprites, it reads the
-palettes and bitmaps of those shown alone.
+palettes and bitmaps of those shown alone. When bit 10 of the cursor's
+state at 0xFFFFFF80 turns the display offset at 0xFFFFFF85 on, the
+screen is read from the offset, as the display shows it: word i of the
+picture is word (offset + i) mod size of the screen, which wraps at the
+end of the screen's memory. The cursor and the sprites do not move with
+the offset. The size is found as the monitor finds it, from the bits of
+the offset that the board keeps: the tool writes 0xFFFFFFFF to the
+offset and the old offset back, so the display shows another offset
+for a moment. The words of niceemu --link are plain memory, so the
+size there is 32768 words.
 
 The pictures of doc/images/ are made from the ROM of the release, the
 monitor and BASIC, with its tag. doc/images/basic.png, the picture at
@@ -115,8 +124,8 @@ NICEEMU = f"{REPO}/nice_cpu/emulator/zig-out/bin/niceemu"
 sys.path.insert(0, f"{REPO}/nice_cpu/assembler")
 import nicedis  # noqa: E402
 from lib.boardlink import (CONTROL, HALT_REASON, HALTED, HOLD,  # noqa: E402
-                           PAUSE, RAM, REGS, LinkError, add_arguments, fail,
-                           open_link)
+                           PAUSE, RAM, REGS, Link, LinkError, add_arguments,
+                           fail, open_link)
 
 COLS = 80
 ROWS = 32
@@ -132,7 +141,12 @@ HEIGHT = ROWS * H
 SCREEN      = 0xFFFF0000
 PIC_WORDS   = 20480  # the words of a picture of the chunky or bitmap mode
 SCR_REGS    = 0xFFFFFF80
+SCR_OFFS    = 0xFFFFFF85
 MODE        = 0xFFFFFF87
+# Bit 10 of the cursor's state turns the display offset on, and the
+# offset keeps 15 bits at most, those of a screen of 32768 words
+OFFSET_ON   = 0x400
+OFFSET_MASK = 0x7FFF
 
 # The fonts (DEVICES.md section 1.8): the font RAM, the character ROM, each
 # 256 glyphs of H rows, and the font base, whose value FONT_RAM selects the
@@ -249,23 +263,63 @@ def run(args: argparse.Namespace, dumps: tuple[str, ...] | list[str] = ()
     return mem, [regs.get(i, 0) for i in range(16)], stop
 
 
+def screen_size(link: Link, offs: int) -> int:
+    """The words of the screen's memory, from the bits of the display
+    offset that the board keeps, as the monitor finds them: 0xFFFFFFFF
+    is written to the offset, and offs, the offset, back after the
+    read."""
+    try:
+        link.write(SCR_OFFS, [0xFFFFFFFF])
+        kept = link.read_word(SCR_OFFS)
+    finally:
+        link.write(SCR_OFFS, [offs])
+    return (kept & OFFSET_MASK) + 1
+
+
+def read_shown(link: Link, offs: int, n: int) -> list[int]:
+    """The n words of the screen that the display shows from the offset
+    offs: word i is word (offs + i) mod size of the screen."""
+    size = screen_size(link, offs)
+    words: list[int] = []
+    while len(words) < n:
+        addr = (offs + len(words)) % size
+        words += link.read(SCREEN + addr, min(n - len(words), size - addr))
+    return words
+
+
 def read_board(args: argparse.Namespace
-               ) -> tuple[dict[int, int], list[int], Stop | None]:
-    """Reads the words that picture() draws from a board over the link:
-    the screen's registers, then the screen, and the fonts, the palette,
-    or the sprites that they show. A running processor is paused for the
-    reads, and goes on after them, also when they fail or CTRL-C ends
-    them. With args.debugger, it also returns
-    R0-R15, the words at the PC in mem, and the stop: ("PAUSED", 0) for a
-    running or paused processor, or ("HALTED", reason)."""
+               ) -> tuple[dict[int, int], list[int], Stop | None,
+                          dict[int, int]]:
+    """Reads the words that picture() draws from a board over the link,
+    with read_link(), and lets the link go."""
     link = open_link(args)
+    try:
+        return read_link(link, args.debugger)
+    except LinkError as e:
+        fail(str(e))
+    finally:
+        link.close()
+
+
+def read_link(link: Link, debugger: bool = False
+              ) -> tuple[dict[int, int], list[int], Stop | None,
+                         dict[int, int]]:
+    """Reads the words that picture() draws from a board over the link:
+    the screen's registers, then the screen that the display shows, from
+    the display offset when it is on, and the fonts, the palette, or the
+    sprites that they show. A running processor is paused for the reads,
+    and goes on after them, also when they fail or CTRL-C ends them.
+    With debugger, it also returns R0-R15, the stop: ("PAUSED", 0) for a
+    running or paused processor, or ("HALTED", reason), and the words at
+    the PC, apart from the screen's, which the offset moves."""
     regs: list[int] = []
+    code: dict[int, int] = {}
     stop: Stop | None = None
     ctl = 0
     paused_here = False
     try:
         ctl = link.read_word(CONTROL)
-        if args.debugger and ctl & HOLD:
+        if debugger and ctl & HOLD:
             fail("the processor is held, so it has no registers to show")
         if not ctl & (HOLD | HALTED | PAUSE):
             paused_here = True
@@ -278,10 +332,15 @@ def read_board(args: argparse.Namespace
 
         get(SCR_REGS, 8)
         mode, sprites, _ = mode_of(mem[MODE])
-        get(SCREEN, COLS * ROWS if mode == MODE_TEXT else PIC_WORDS)
+        shown = COLS * ROWS if mode == MODE_TEXT else PIC_WORDS
+        if mem[SCR_REGS] & OFFSET_ON:
+            for i, word in enumerate(read_shown(link, mem[SCR_OFFS], shown)):
+                mem[SCREEN + i] = word
+        else:
+            get(SCREEN, shown)
         if mode == MODE_TEXT and mem[FONT_BASE] == FONT_RAM:
             get(FONT_RAM, FONT_WORDS)
-        if mode == MODE_TEXT or args.debugger:
+        if mode == MODE_TEXT or debugger:
             get(FONT_ROM, FONT_WORDS)
         if mode == MODE_BITMAP:
             get(PALETTE, PALETTE_WORDS)
@@ -299,16 +358,15 @@ def read_board(args: argparse.Namespace
                     get(SPR_PAL + 16 * n, 16)
                     if SPR_BMP + 128 * (ctl_n & 0x7F) not in mem:
                         get(SPR_BMP + 128 * (ctl_n & 0x7F), 128)
-        if args.debugger:
+        if debugger:
             regs = link.read(REGS, 16)
-            get(regs[15], 4)
+            code = {(regs[15] + i) & 0xFFFFFFFF: word
+                    for i, word in enumerate(link.read(regs[15], 4))}
             stop = (("HALTED", link.read_word(HALT_REASON))
                     if ctl & HALTED else ("PAUSED", 0))
         if paused_here:
             link.control(ctl & RAM)
             paused_here = False
-    except LinkError as e:
-        fail(str(e))
     finally:
         # After an error of the link or CTRL-C, the processor goes on too,
         # when the link still takes the write
@@ -317,9 +375,7 @@ def read_board(args: argparse.Namespace
                 link.control(ctl & RAM)
         except (LinkError, OSError):
             pass
-        finally:
-            link.close()
-    return mem, regs, stop
+    return mem, regs, stop, code
 
 
 def screen_rows(mem: dict[int, int]) -> list[list[int]]:
@@ -331,7 +387,8 @@ def screen_rows(mem: dict[int, int]) -> list[list[int]]:
 def strip_rows(regs: list[int], stop: Stop | None,
                mem: dict[int, int]) -> list[list[int]]:
     """The 4 rows of the strip at a stop, as dbg.vhd writes them: R0-R15,
-    the state, the PC, the word there, the flags, the decode, and the keys."""
+    the state, the PC, the word there, the flags, the decode, and the keys.
+    mem has the words at the PC."""
     if stop is None:
         sys.exit("screenshot.py: the program did not stop; give -n N")
     rows = [[" "] * COLS for _ in range(STRIP_ROWS)]
@@ -568,7 +625,7 @@ def main() -> None:
     if board:
         if args.file or args.input or args.max_steps:
             p.error("a board's screen takes no program, -i, or -n")
-        mem, regs, stop = read_board(args)
+        mem, regs, stop, code = read_board(args)
     else:
         if not args.file:
             p.error("give a program, or a board's link")
@@ -579,7 +636,8 @@ def main() -> None:
         if args.debugger:
             # The instruction at the PC and its constant words, in a second run
             mem, regs, stop = run(args, [f"0x{regs[15]:X}:4"])
-    strip = strip_rows(regs, stop, mem) if args.debugger else None
+        code = mem
+    strip = strip_rows(regs, stop, code) if args.debugger else None
     write_png(args.output, picture(mem, strip))
 
 if __name__ == "__main__":

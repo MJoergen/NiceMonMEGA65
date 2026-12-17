@@ -344,6 +344,7 @@ from lib.sdcard import (E_NOFOLDER, FOLDER, SD_BUF, SD_BUFFER, SD_CHUNK, SD_CSR,
                         Entry, FolderError, Volume, read_buffer, read_chunks, sd_command,
                         to_bytes)
 import basic_rom
+import screenshot
 from lib.load import (BAS_LINE, BAS_RUN, MAX_RAM_WORDS, MON_VARS, PROGRAM,
                       RAM_SIZE, basic_image, load_basic, load_words, read_bas,
                       read_bin, read_part, start)
@@ -2133,6 +2134,65 @@ def test_screen_mode(link: Link, board: str) -> None:
     got = rd(link, SCR_MODE)
     check("the mode word keeps 0 for a mode that is missing", got == 0,
           f"{got:08X}")
+
+
+# The screen and its registers: the cursor's state, whose bit 10 turns
+# the display offset on, and the offset
+SCREEN = 0xFFFF0000
+SCR_STATE = 0xFFFFFF80
+SCR_OFFS = 0xFFFFFF85
+
+
+def test_screen_offset(link: Link, board: str) -> None:
+    """screenshot.py draws the screen from the display offset (issue
+    #201). The offset is set near the end of the screen's memory, so
+    that the picture wraps there, in the text and, where the board has
+    it, in the chunky mode. The picture must be the one of the same
+    words at the offset 0, and the offset must be kept. board is
+    "mega65", "nexys4ddr", or "emu" for niceemu --link, whose screen's
+    words are plain memory, as on the MEGA65. The display shows the
+    words for a moment."""
+    size = 8192 if board == "nexys4ddr" else 32768
+    keep = {a: rd(link, a) for a in (SCR_STATE, SCR_OFFS, FONT_BASE,
+                                     SCR_MODE)}
+    for mode, n in ((0, 80 * 32), (1, 160 * 128)):
+        if mode and board == "nexys4ddr":
+            continue
+        name = "the chunky mode" if mode else "the text"
+        # Words that do not repeat, and an offset that is not a row's
+        offs = size - 2 * 80 - 7
+        seed, words = 1, []
+        for _ in range(n):
+            seed = (seed * 1103515245 + 12345) & 0xFFFFFFFF
+            words.append(seed)
+        ok = (wr(link, SCR_MODE, mode) and wr(link, FONT_BASE, 0)
+              and wr_words(link, SCREEN + offs, words[:size - offs])
+              and wr_words(link, SCREEN, words[size - offs:])
+              and wr(link, SCR_OFFS, offs) and wr(link, SCR_STATE, 0x400))
+        check(f"W {name} from the offset {offs:#x}", ok)
+        try:
+            mem = screenshot.read_link(link)[0]
+            shown = screenshot.picture(mem, None)
+        except LinkError as e:
+            check(f"screenshot.py reads {name} from the offset", False,
+                  str(e))
+            continue
+        got = rd(link, SCR_OFFS)
+        check("screenshot.py keeps the offset", got == offs,
+              f"{got:08X}, want {offs:08X}")
+        # The same words at 0, with the offset off but not 0
+        ok = (wr_words(link, SCREEN, words) and wr(link, SCR_STATE, 0))
+        try:
+            mem = screenshot.read_link(link)[0]
+            plain = screenshot.picture(mem, None)
+        except LinkError as e:
+            check(f"screenshot.py reads {name} at 0", False, str(e))
+            continue
+        check(f"screenshot.py draws {name} from the offset, wrapped",
+              ok and shown == plain,
+              "" if ok else "the words at 0 not written")
+    for addr, value in keep.items():
+        wr(link, addr, value)
 
 
 # The fonts of nice_cpu's DEVICES.md section 1.8
@@ -4385,6 +4445,7 @@ def main() -> None:
                 test_clock(link)
                 test_screen_registers(link)
                 test_screen_mode(link, board)
+                test_screen_offset(link, board)
                 test_fonts(link)
                 test_board_devices(link, board)
                 baud = line_fast(link, uart, args.baud)

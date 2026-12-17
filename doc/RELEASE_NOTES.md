@@ -73,6 +73,12 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 **Fixed.**
 
+- `tools/screenshot.py` draws a board's screen from the display offset
+  when bit 10 of `0xFFFFFF80` turns it on, wrapped at the end of the
+  screen's memory, as the display shows it. Before, it drew the first
+  words of the screen, so a picture of the monitor's scrollback, or of
+  a program that scrolls with the offset, was wrong
+  ([#201](https://github.com/MJoergen/NiceMonMEGA65/issues/201)).
 - A TCP channel that opens below a program's strings no longer traps
   the room of those strings for as long as it stays open. The heap lost
   their size, thousands of words for a program with many strings,

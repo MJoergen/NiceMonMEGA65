@@ -1104,6 +1104,10 @@ bitstream has one. Then it hides the ROM and uses the link:
   after a clear and for any other mode. On the MEGA65 the palette at
   `0xFFFD2000` and the sprites' words keep the bits of DEVICES.md, the
   reserved words of their block read 0, and a clear makes the block 0.
+  It sets the display offset near the end of the screen's memory, in
+  the text and, on the MEGA65, in the chunky mode, and the picture that
+  `tools/screenshot.py` draws from it, wrapped, must be the one of the
+  same words at the offset 0, with the offset kept (issue #201).
   It checks the fonts: the character ROM holds Spleen's `A`, has the
   blocks, as row 0 of `0x80` reads `0xFFFF`, and drops a write, the font
   RAM keeps bits 15..0 of a glyph's words, the font base is kept, and a
@@ -1423,8 +1427,12 @@ picture of `screenshot.py` must be the frame of `niceemu --snap` in
 every pixel, and with `--debugger` above the strip's 4 rows. Then the
 program runs on `niceemu --link` with `nicemon.py run --tcp`, and
 `screenshot.py --tcp` must draw the same pictures from the words that
-the link reads, as on a board, with and without `--debugger`. It takes
-about three seconds, and CI runs it.
+the link reads, as on a board, with and without `--debugger`. Last,
+on the same `niceemu --link`, `hwtest.py`'s `test_screen_offset` sets
+the display offset near the end of the screen's memory, in the text
+and in the chunky mode, and the picture that `screenshot.py` draws from
+it, wrapped, must be the one of the same words at the offset 0 (issue
+#201). It takes about three seconds, and CI runs it.
 
 `nicemon.py run` matches `niceemu` in the details too. It accepts
 `--no-cycle-counter` and ignores it, as the cycle counter always runs. A
