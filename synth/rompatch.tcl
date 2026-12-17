@@ -9,7 +9,10 @@
 # the bitstream meets timing as the checkpoint did.
 #
 # The ROM (src/rom.vhd) has two banks, the even words and the odd ones,
-# of C_BANK_WORDS words of 32 bits each. Synthesis splits each bank into
+# of C_BANK_WORDS words of 32 bits each, half of the board's ROM: 32K
+# words on the MEGA65 and 16K on the Nexys4DDR (src/system.vhd). The
+# script takes it from the checkpoint, the end of the highest addresses
+# of the block RAMs. Synthesis splits each bank into
 # block RAMs of a slice of the bits, here 2 bits of every address, and
 # records the slice and the addresses of each in its properties
 # ram_slice_begin, ram_slice_end, ram_addr_begin, and ram_addr_end. The
@@ -26,9 +29,6 @@
 #   the checkpoint, so it got the layout or the reference wrong;
 # - new.bin has a word beyond the ROM, which src/rom.vhd refuses too.
 # Nothing is written then, and Vivado exits with an error.
-
-# 2^G_ROM_ADDR_BITS words in all (src/system.vhd), half in each bank
-set C_BANK_WORDS 16384
 
 if {[llength $argv] != 4} {
    error "rompatch: give checkpoint ref.bin new.bin out.bit"
@@ -69,9 +69,6 @@ proc init_string {arr odd w sb ab i} {
    return [format %064llX $v]
 }
 
-read_bin $refbin ref
-read_bin $newbin new
-
 open_checkpoint $dcp
 
 set cells [get_cells -hier -filter {PRIMITIVE_TYPE =~ BMEM.*.* && NAME =~ *i_mem/*i_rom/*}]
@@ -96,6 +93,13 @@ foreach c $cells {
    }
    lappend layout [list $c $odd $w $sb $ab]
 }
+# The words of a bank, 2^(G_ROM_ADDR_BITS - 1), from the block RAMs
+set C_BANK_WORDS 0
+foreach c $cells {
+   set C_BANK_WORDS [expr {max($C_BANK_WORDS, [get_property ram_addr_end $c] + 1)}]
+}
+read_bin $refbin ref
+read_bin $newbin new
 foreach odd {0 1} {
    for {set b 0} {$b < 32} {incr b} {
       set next 0

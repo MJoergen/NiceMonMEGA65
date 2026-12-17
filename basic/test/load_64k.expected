@@ -2,81 +2,78 @@ NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
 ? HIMEM
-121856
+318464
 READY.
 10 PRINT 1
-dump 0x10000, 4
-00010000 00000005 0000000A 0B001922 01000001
+dump 0x40000, 4
+00040000 00000005 0000000A 0B001922 01000001
 READY.
 load
 ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-Words loaded: 3, 0000DBFF to 0001DBFF
-Lines skipped: 5, first line 1; ADDR WORD in hex, ADDR 00008000 to 0001DBFF
+Words loaded: 2, 00040000 to 0004DBFF
+Lines skipped: 4, first line 1; ADDR WORD in hex, ADDR 00040000 to 0004DBFF
 READY.
 list
 READY.
-dump 0xDBFF, 2
-0000DBFF 00000001 00000000
+dump 0x4DBFF, 2
+0004DBFF 00000001 00000000
 READY.
-dump 0xFFFF, 2
-0000FFFF 00000000 00000004
+dump 0x4FFFF, 2
+0004FFFF 00000000 00000000
 READY.
-dump 0x1DBFF, 2
-0001DBFF 00000005 00000000
-READY.
-himem = 0x1B000
+himem = 0x4B000
 READY.
 10 PRINT 1
 load
 ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-Words loaded: 1, 0001B000 to 0001B000
+Words loaded: 1, 0004B000 to 0004B000
 READY.
 list
 10 PRINT 1
 READY.
 load
 ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-Words loaded: 1, 00008000 to 00008000
+Words loaded: 1, 00040000 to 00040000
 READY.
 list
 READY.
 ? himem
-110592
+307200
 READY.
-himem = 0xC000
+himem = 0x3C000
 Out of memory
 READY.
 halt
 Halted
-ffffe816: 0001dc00
+ffffe816: 0004dc00
 Screen:
 |READY.
-|dump 0xFFFF, 2
-|0000FFFF 00000000 00000004
+|dump 0x4DBFF, 2
+|0004DBFF 00000001 00000000
 |READY.
-|dump 0x1DBFF, 2
-|0001DBFF 00000005 00000000
+|dump 0x4FFFF, 2
+|0004FFFF 00000000 00000000
 |READY.
-|himem = 0x1B000
+|himem = 0x4B000
 |READY.
 |10 PRINT 1
 |load
 |ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-|Words loaded: 1, 0001B000 to 0001B000
+|Words loaded: 1, 0004B000 to 0004B000
 |READY.
 |list
 |10 PRINT 1
 |READY.
 |load
 |ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-|Words loaded: 1, 00008000 to 00008000
+|Words loaded: 1, 00040000 to 00040000
 |READY.
 |list
 |READY.
 |? himem
-|110592
+|307200
 |READY.
-|himem = 0xC000
+|himem = 0x3C000
 |Out of memory
 |READY.
 |halt

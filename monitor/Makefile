@@ -7,7 +7,7 @@
 # make test     checks the layout of the sources and the table of the
 #               monitor's RAM in INTERNALS.md, and runs the ROM of the
 #               tests, ../build/rom_test.bin, in niceemu with the inputs
-#               below, alone and with the programs of test/ at 0x8000, and
+#               below, alone and with the programs of test/ at 0x40000, and
 #               compares the output with test/*.expected
 # make clean    removes build/
 #
@@ -71,7 +71,7 @@ $(BUILD)/monitor_8k.bin $(BUILD)/monitor_4k.bin: $(BUILD)/monitor_%.bin: $(ROM_T
 	@$(ASM) -o $(BUILD)/monitor_$*_image.bin $(BUILD)/monitor_$*_all.nasm
 	@cat $(BUILD)/monitor_$*_image.bin $(ROOT)/basic/build/basic_image_test.bin > $@
 
-# The programs of the tests, at 0x8000: hello.nasm with the runtime's
+# The programs of the tests, at 0x40000: hello.nasm with the runtime's
 # start-up code for a program under a monitor, and hello.c through
 # nicebuild, which needs clang.
 $(BUILD)/hello.bin: test/hello.nasm monlib.nasm mon.nasm $(RUNTIME)/start_mon.nasm \
@@ -82,8 +82,8 @@ $(BUILD)/hello.bin: test/hello.nasm monlib.nasm mon.nasm $(RUNTIME)/start_mon.na
 
 # The test of the sector routines, test/sd.nasm, which calls them by their
 # labels, so it is assembled after the monitor's sources, and only its words,
-# from 0x8000, are kept: the monitor's are those of monitor_image_test.bin. The
-# addresses below 0x8000 start with 0000 and a digit of 0 to 7.
+# from 0x40000, are kept: the monitor's are those of monitor_image_test.bin. The
+# addresses of the monitor, below 0x8000, start with 0000 and a digit of 0 to 7.
 $(BUILD)/sd.bin: $(BUILD)/monitor_image_test.bin test/sd.nasm
 	@cat $(BUILD)/monitor_test_all.nasm test/sd.nasm > $(BUILD)/sd_all.nasm
 	@$(ASM) -o $(BUILD)/sd_full.bin $(BUILD)/sd_all.nasm
@@ -119,7 +119,7 @@ $(BUILD)/net.bin $(BUILD)/nobc.bin $(BUILD)/netdhcp.bin $(BUILD)/dns.bin $(BUILD
 	@$(ASM) -o $(BUILD)/$*_full.bin $(BUILD)/$*_all.nasm
 	@grep -v '^0000[0-7]' $(BUILD)/$*_full.bin > $@
 
-# The test of the file entries, test/fs.nasm, at 0x8000, which calls them
+# The test of the file entries, test/fs.nasm, at 0x40000, which calls them
 # through the stubs of mon.nasm, as hello.nasm does
 $(BUILD)/fs.bin: test/fs.nasm mon.nasm $(TOOLS) | $(BUILD)
 	@cat test/fs.nasm mon.nasm > $(BUILD)/fs_all.nasm
@@ -173,7 +173,7 @@ $(FAT_IMAGES) &: test/fat_image.py test/fat_tool.py $(BUILD)/hello.bin
 	@mkdir -p $(BUILD)/fat
 	@$(PYTHON) test/fat_image.py $(BUILD)/hello.bin $(BUILD)/fat
 
-# The test of the FPU at a program's end, test/fpu.nasm, at 0x8000
+# The test of the FPU at a program's end, test/fpu.nasm, at 0x40000
 $(BUILD)/fpu.bin: test/fpu.nasm $(TOOLS) | $(BUILD)
 	@$(ASM) -o $@ test/fpu.nasm
 
@@ -185,45 +185,45 @@ $(BUILD)/hello_c.bin: test/hello.c mon.h mon.nasm $(TOOLS) | $(BUILD)
 $(BUILD)/tcp_c.bin: test/tcp_c.c mon.h mon.nasm mon_c.nasm $(TOOLS) | $(BUILD)
 	@$(NICEBUILD) --monitor --asm mon.nasm --asm mon_c.nasm -I . -o $@ test/tcp_c.c
 
-RUN  = sys 0x8000\rhalt\r
-# hal16: sys 0x8000 runs test/hal16.nasm, whose con_getline reads the
+RUN  = sys 0x40000\rhalt\r
+# hal16: sys 0x40000 runs test/hal16.nasm, whose con_getline reads the
 # line after it: 12, a DEL, 345678x9, of which the 9 does not fit, and a
 # TAB, which completes nothing with no card.
-HAL16 = sys 0x8000\r12\177345678x9\t\rhalt\r
-# hal17: sys 0x8000 runs test/hal17.nasm, whose con_key reads a and b,
+HAL16 = sys 0x40000\r12\177345678x9\t\rhalt\r
+# hal17: sys 0x40000 runs test/hal17.nasm, whose con_key reads a and b,
 # and finds no key after them; the program halts the core itself.
-HAL17 = sys 0x8000\rab
-# hal18: sys 0x8000 runs test/hal18.nasm, which halts the core itself.
-HAL18 = sys 0x8000\r
-# links: sys 0x8000 runs the first program of test/links.nasm, which
+HAL17 = sys 0x40000\rab
+# hal18: sys 0x40000 runs test/hal18.nasm, which halts the core itself.
+HAL18 = sys 0x40000\r
+# links: sys 0x40000 runs the first program of test/links.nasm, which
 # wraps a line and returns, and dump shows the word of scr_links, V_LINKS,
-# with the bit of the line's second row, row 5. sys 0x8020 runs the
+# with the bit of the line's second row, row 5. sys 0x40020 runs the
 # second, which wraps a line and moves the cursor to row 20 through its
 # registers: the word is 0, and the status and the dump are from row 20.
-# sys 0x8040 runs the third, whose 80 characters leave the cursor at the
+# sys 0x40040 runs the third, whose 80 characters leave the cursor at the
 # start of the next row, where the status is a line of its own: 0 again.
-LINKS = sys 0x8000\rdump 0xFFFFF004, 1\rsys 0x8020\rdump 0xFFFFF004, 1\rsys 0x8040\rdump 0xFFFFF004, 1\rhalt\r
+LINKS = sys 0x40000\rdump 0xFFFFF004, 1\rsys 0x40020\rdump 0xFFFFF004, 1\rsys 0x40040\rdump 0xFFFFF004, 1\rhalt\r
 # reset: sys 0, the cold start, which shows the banner again and leaves
-# the RAM from 0x8000 alone, so that sys 0x8000 then runs hello.
-RESET = sys 0\rsys 0x8000\rhalt\r
+# the RAM from 0x40000 alone, so that sys 0x40000 then runs hello.
+RESET = sys 0\rsys 0x40000\rhalt\r
 # scroll: Page Up and Page Down with no history, which move the cursor
 # to the screen's first row and its last (issue #187), so that dump goes
 # there, and the line, after the move, again after a CR; dump
-# 0x8000, 0x700, the zeros of the empty RAM, 448 rows, which fill the
+# 0x40000, 0x700, the zeros of the empty RAM, 448 rows, which fill the
 # history of 153 rows and go round its ring; two Page Ups and a Page
 # Down, which turn the ring and show 31 rows back; and ver, which shows
 # the screen again.
-SCROLL = \033[5~\033[6~dump 0x8000, 0x700\r\033[5~\033[5~\033[6~ver\rhalt\r
-# fpu: sys 0x8000 runs test/fpu.nasm three times, which leaves values
+SCROLL = \033[5~\033[6~dump 0x40000, 0x700\r\033[5~\033[5~\033[6~ver\rhalt\r
+# fpu: sys 0x40000 runs test/fpu.nasm three times, which leaves values
 # and flags on the FPU, and returns, leaves through mon_exit, and returns,
-# then sys 0x8100, which leaves them too and jumps to 0, the cold start,
-# and sys 0x8000 once more, which leaves through mon_exit (issue #141).
+# then sys 0x40100, which leaves them too and jumps to 0, the cold start,
+# and sys 0x40000 once more, which leaves through mon_exit (issue #141).
 # Each run leaves the chunky mode selected too (issue #144), and samples
 # in the sample player's FIFO (issue #176).
-FPU  = sys 0x8000\rsys 0x8000\rsys 0x8000\rsys 0x8100\rsys 0x8000\rhalt\r
-# sd_write: sys 0x8000 runs test/sd.nasm, which writes sector 2, which
+FPU  = sys 0x40000\rsys 0x40000\rsys 0x40000\rsys 0x40100\rsys 0x40000\rhalt\r
+# sd_write: sys 0x40000 runs test/sd.nasm, which writes sector 2, which
 # the image shows.
-SD_WRITE = sys 0x8000\rhalt\r
+SD_WRITE = sys 0x40000\rhalt\r
 # fat: fat32.img of test/fat_image.py in slot 0 and super.img in slot 1.
 # dir mounts slot 0, DIR 1 and dir 0 mount each slot. load "frag.bin"
 # reads the fragmented FRAG.BIN, whose words dump shows, the first and
@@ -233,7 +233,7 @@ SD_WRITE = sys 0x8000\rhalt\r
 # has no slot and changes nothing, dir with two numbers, and a slot of 33
 # bits.
 # load "HELLO.BIN", in upper case, and sys runs it.
-FAT  = dir\rDIR 1\rdir 0\rload "frag.bin"\rdump 0x9000, 4\rdump 0x9068, 4\rload "nofile.bin"\rload "sub.bin"\rload "toolongname.bin"\rload "readme.txt"\rload frag.bin\rload "a.bin" "b.bin"\rdirx\rdir 2\rdir 1 2\rdir 0x123456789\rLOAD "HELLO.BIN"\rsys 0x8000\rhalt\r
+FAT  = dir\rDIR 1\rdir 0\rload "frag.bin"\rdump 0x41000, 4\rdump 0x41068, 4\rload "nofile.bin"\rload "sub.bin"\rload "toolongname.bin"\rload "readme.txt"\rload frag.bin\rload "a.bin" "b.bin"\rdirx\rdir 2\rdir 1 2\rdir 0x123456789\rLOAD "HELLO.BIN"\rsys 0x40000\rhalt\r
 # fatbad: fat16.img in slot 0 and exfat.img in slot 1, which dir rejects
 # with the errors of each, and fat1: no card in slot 0 and super.img in
 # slot 1, which the first dir mounts
@@ -254,7 +254,7 @@ FATNONE = dir\rload "hello.bin"\rdir 1\rload "hello.bin"\rhalt\r
 # delete alone, with two names, and deletex. On full.img, save of 256 words fills the card
 # with FULL.BIN's first 1536 bytes, which dir shows, and is error 30;
 # delete frees them, and a save of 2 words fits.
-FATW = load\r8000 1234ABCD\r8001 5\r\rbsave "test", 0x8000, 2\rdir\rload "TEST.BIN"\rdump 0x8000, 2\rbsave "hello.bin", 0x8000, 0\rload "hello.bin"\rdelete "test.bin"\rdelete "test.bin"\rsave\rsave "x",\rsave "x", 0x8000\rbsave "x", 0x8000, 1, 2\rbsave "x", 0x8000, 0x100000000\rsavex\rBSAVE "a:b", 0x8000, 1\rdelete\rdelete "a" "b"\rdeletex\rdir 1\rbsave "full.bin", 0x8000, 256\rdir\rdelete "full.bin"\rbsave "full.bin", 0x8000, 2\rdir\rhalt\r
+FATW = load\r40000 1234ABCD\r40001 5\r\rbsave "test", 0x40000, 2\rdir\rload "TEST.BIN"\rdump 0x40000, 2\rbsave "hello.bin", 0x40000, 0\rload "hello.bin"\rdelete "test.bin"\rdelete "test.bin"\rsave\rsave "x",\rsave "x", 0x40000\rbsave "x", 0x40000, 1, 2\rbsave "x", 0x40000, 0x100000000\rsavex\rBSAVE "a:b", 0x40000, 1\rdelete\rdelete "a" "b"\rdeletex\rdir 1\rbsave "full.bin", 0x40000, 256\rdir\rdelete "full.bin"\rbsave "full.bin", 0x40000, 2\rdir\rhalt\r
 # fatl: lfn.img of test/fat_image.py in slot 0, with long names. dir
 # shows them, load reads my prog.bin by its long name, which sys runs,
 # then by its 8.3 name, and by its long name in upper case; the text
@@ -265,7 +265,7 @@ FATW = load\r8000 1234ABCD\r8001 5\r\rbsave "test", 0x8000, 2\rdir\rload "TEST.B
 # shows café.bin, which reaches it (issue #151, B5); λx.bin by its 8.3
 # name, _X.BIN; and *.bin, which is no file, as a name has no patterns
 # and a ? matches only a character outside ASCII.
-FATL = dir\rload "my prog.bin"\rsys 0x8000\rload "MYPROG~1.BIN"\rload "MY PROG.BIN"\rload "mixed.bin"\rload "LOWER.BIN"\rload "across a sector.bin"\rload "ACROSS A CLUSTER.BIN"\rload "bad sum.bin"\rload "badsum~1.bin"\rload "my prog.bin\rload "caf?.bin"\rload "_x.bin"\rload "*.bin"\rhalt\r
+FATL = dir\rload "my prog.bin"\rsys 0x40000\rload "MYPROG~1.BIN"\rload "MY PROG.BIN"\rload "mixed.bin"\rload "LOWER.BIN"\rload "across a sector.bin"\rload "ACROSS A CLUSTER.BIN"\rload "bad sum.bin"\rload "badsum~1.bin"\rload "my prog.bin\rload "caf?.bin"\rload "_x.bin"\rload "*.bin"\rhalt\r
 # tab: lfn.img in slot 0, and TAB (issue #137). my is "my prog.bin",
 # with an opening quote, and in quotes with BS; mand is "mandelbrot, a
 # second TAB lists the two, and 1 is one; pad2 lists four at once, and
@@ -284,7 +284,7 @@ TAB = load my\t\rload "my\t\rload mand\t\t1\t\rload pad2\t1\t\rlo\t\003load x\t\
 # mandelbrot1.txt and mandelbrot2.txt, whose 4 entries in a row take the
 # 4 of a much longer name of a file.bin, and x.bin goes at the end. dir
 # shows them, and load reads two back.
-FATLW = load\r8000 1234ABCD\r8001 5\r\rbsave "mandelbrot.bin", 0x8000, 2\rbsave "mandelbrot3.txt", 0x8000, 2\rbsave "Hello.bin", 0x8000, 2\rbsave "lower2.bin", 0x8000, 2\rbsave "a b.bin", 0x8000, 2\rbsave "MIXED.BIN", 0x8000, 1\rbsave "a*b", 0x8000, 1\rbsave "end.", 0x8000, 1\rdelete "mandelbrot1.txt"\rdelete "mandelbrot2.txt"\rbsave "a much longer name of a file.bin", 0x8000, 2\rbsave "x.bin", 0x8000, 2\rdir\rload "A MUCH LONGER NAME OF A FILE.BIN"\rdump 0x8000, 2\rload "mandel~1.bin"\rhalt\r
+FATLW = load\r40000 1234ABCD\r40001 5\r\rbsave "mandelbrot.bin", 0x40000, 2\rbsave "mandelbrot3.txt", 0x40000, 2\rbsave "Hello.bin", 0x40000, 2\rbsave "lower2.bin", 0x40000, 2\rbsave "a b.bin", 0x40000, 2\rbsave "MIXED.BIN", 0x40000, 1\rbsave "a*b", 0x40000, 1\rbsave "end.", 0x40000, 1\rdelete "mandelbrot1.txt"\rdelete "mandelbrot2.txt"\rbsave "a much longer name of a file.bin", 0x40000, 2\rbsave "x.bin", 0x40000, 2\rdir\rload "A MUCH LONGER NAME OF A FILE.BIN"\rdump 0x40000, 2\rload "mandel~1.bin"\rhalt\r
 
 # clock: with --no-cycle-counter, so that the clock's words are memory,
 # which build/clock.bin sets: "set", 999999 microseconds, and the seconds
@@ -296,8 +296,8 @@ FATLW = load\r8000 1234ABCD\r8001 5\r\rbsave "mandelbrot.bin", 0x8000, 2\rbsave 
 # the last seconds written, with 0 above them, 0 microseconds, and "set".
 # clockpast: the same with 2^32 seconds, so time shows that the clock is
 # past 2106, and save writes p.bin with the fixed date.
-CLOCK = time\rload\r8000 1\r\rbsave "a.bin", 0x8000, 1\rtime "2099-12-31 23:59:58"\rbsave "b.bin", 0x8000, 1\rtime "1980-01-01 00:00:01"\rbsave "c.bin", 0x8000, 1\rtime "1979-12-31 23:59:59"\rbsave "d.bin", 0x8000, 1\rtime "2106-01-01 00:00:00"\rhalt\r
-CLOCKPAST = time\rload\r8000 1\r\rbsave "p.bin", 0x8000, 1\rhalt\r
+CLOCK = time\rload\r40000 1\r\rbsave "a.bin", 0x40000, 1\rtime "2099-12-31 23:59:58"\rbsave "b.bin", 0x40000, 1\rtime "1980-01-01 00:00:01"\rbsave "c.bin", 0x40000, 1\rtime "1979-12-31 23:59:59"\rbsave "d.bin", 0x40000, 1\rtime "2106-01-01 00:00:00"\rhalt\r
+CLOCKPAST = time\rload\r40000 1\r\rbsave "p.bin", 0x40000, 1\rhalt\r
 CLOCK_WORDS = FFFFFF46 000F423F\nFFFFFF47 6AF85571\nFFFFFF48 00000000\nFFFFFF49 00000001\n
 CLOCKPAST_WORDS = FFFFFF46 00000000\nFFFFFF47 00000000\nFFFFFF48 00000001\nFFFFFF49 00000001\n
 DUMP_clock    = -d 0xFFFFFF46:4
@@ -319,37 +319,37 @@ DUMP_scroll  = -d 0xFFFFF000:4 -d 0xFFFFF005:6 -d 0xFFFFFF80:6 -d 0xFFFF7FB4:4 -
 DUMP_hello   = -d 0xFFFF01B8:13 -d 0xFFFFFF80:1 -d 0xFFFFFF86:1 -d 0xFFFE1000:1
 DUMP_hello_c = -d 0xFFFF01B8:12
 # For sd_write the results of test/sd.nasm's calls
-DUMP_sd_write = -d 0x9100:6
+DUMP_sd_write = -d 0x41100:6
 # For fs the results of test/fs.nasm's calls, the entries that fs_readdir
 # and fs_readname wrote, the first 45 bytes that fs_read wrote, and the
 # names of fs_readname, for fsw the results
 # of test/fsw.nasm's, and for fat the counts of LOAD "NAME", BASIC's
 # V_LSTATS
-DUMP_fs       = -d 0x9100:36 -d 0x9180:8 -d 0x9200:45 -d 0x9280:16 -d 0x92A0:11
-DUMP_fsw      = -d 0x9100:42
+DUMP_fs       = -d 0x41100:36 -d 0x41180:8 -d 0x41200:45 -d 0x41280:16 -d 0x412A0:11
+DUMP_fsw      = -d 0x41100:42
 # For hal16 the results of test/hal16.nasm's calls, the line of
 # con_getline, the counts of bin_line, the servers of net_servers, and the
 # words that bin_line wrote
-DUMP_hal16    = -d 0x9100:16 -d 0x9180:9 -d 0x9190:7 -d 0x9198:2 -d 0x9200:2
+DUMP_hal16    = -d 0x41100:16 -d 0x41180:9 -d 0x41190:7 -d 0x41198:2 -d 0x41200:2
 # For hal17 its results, and the two lines that fs_complete completed
-DUMP_hal17    = -d 0x9100:13 -d 0x9180:18 -d 0x91A0:18
+DUMP_hal17    = -d 0x41100:13 -d 0x41180:18 -d 0x411A0:18
 # For hal18 its results
-DUMP_hal18    = -d 0x9100:18
+DUMP_hal18    = -d 0x41100:18
 DUMP_fat      = -d 0xFFFFE810:5
 # For fpu the number of test/fpu.nasm's runs, the FPU's status, the
-# screen's mode word, the player's status and rate, and the hiding of
-# the ROM at the start of each run, and all but the rate at the halt
-DUMP_fpu      = -d 0x9100:5 -d 0x9111:4 -d 0x9121:8 -d 0x9131:4 -d 0xFFFFFF8D:1 -d 0xFFFFFF87:1 -d 0xFFFFFF0C:1 -d 0xFFFFFF9D:1
+# screen's mode word, and the player's status and rate at the start of
+# each run, and all but the rate at the halt
+DUMP_fpu      = -d 0x41100:5 -d 0x41111:4 -d 0x41121:8 -d 0xFFFFFF8D:1 -d 0xFFFFFF87:1 -d 0xFFFFFF0C:1
 # For arp the results of test/arp.nasm's calls, and the cache it copied,
 # and for udp the results of test/udp.nasm's, and the bytes and the
 # sources that udp_recv wrote
-DUMP_arp      = -d 0x9100:37
-DUMP_udp      = -d 0x9100:20 -d 0x9180:14
+DUMP_arp      = -d 0x41100:37
+DUMP_udp      = -d 0x41100:20 -d 0x41180:14
 # For net the results of test/net.nasm's calls, the words of net_config,
 # and the bytes and the sources that udp_recv wrote
-DUMP_net      = -d 0x9100:24 -d 0x9180:8 -d 0x9190:16
+DUMP_net      = -d 0x41100:24 -d 0x41180:8 -d 0x41190:16
 # For nobc the results of test/nobc.nasm
-DUMP_nobc     = -d 0x9100:23
+DUMP_nobc     = -d 0x41100:23
 MAX_STEPS = 10000000
 # The suites of test/fat_runs.py, each of several runs on the cards of
 # test/fat_image.py, compared with test/SUITE.expected: make test

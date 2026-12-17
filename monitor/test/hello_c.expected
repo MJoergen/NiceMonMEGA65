@@ -1,8 +1,8 @@
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8000
-Hello from C at 00008000, table 1.11
+sys 0x40000
+Hello from C at 00040000, table 1.11
 at column 40
 on the line only
 Returned 00000007
@@ -15,8 +15,8 @@ Screen:
 |NiceMon V9.9, BASIC V9.9
 |HELP lists the statements
 |READY.
-|sys 0x8000
-|Hello from C at 00008000, table 1.11
+|sys 0x40000
+|Hello from C at 00040000, table 1.11
 |                                        at column 40
 |Returned 00000007
 |READY.

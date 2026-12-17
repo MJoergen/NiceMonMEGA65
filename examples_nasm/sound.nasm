@@ -1,5 +1,5 @@
-; SOUND.BIN: a test of the sound by ear (issue #176), a program at 0x8000
-; for the monitor: LOAD "SOUND.BIN" and SYS 0x8000, or nicemon.py load
+; SOUND.BIN: a test of the sound by ear (issue #176), a program at 0x40000
+; for the monitor: LOAD "SOUND.BIN" and SYS 0x40000, or nicemon.py load
 ; --monitor. It plays a scale on the synthesizer, C4 to C5, a note each
 ; 0.4 seconds, with the note of nice_cpu's DEVICES.md §12.5, and then,
 ; where there is a sample player, a tone of 500 Hz for one second, a
@@ -28,7 +28,7 @@ TONE_SAMPLES    .EQU    8000            ; a second at 8000 Hz
 HIGH            .EQU    0x20000800      ; left 0x2000, right 0x0800
 LOW             .EQU    0xE000F800      ; their negatives
 
-                .ORG    0x8000
+                .ORG    0x40000
 sound
                 MOVE    R1, @OPM_STATUS
                 SHR     R1, R1, 16

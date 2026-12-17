@@ -21,6 +21,44 @@ The release candidates pinned these:
 
 nice_cpu's `RC01` and `RC03` have no tag here.
 
+## V4.0 (unreleased)
+
+**Upgrade notes.**
+
+- nice_cpu is at `V4.0`, which moves a program under a monitor from
+  `0x8000` to `0x40000`, the RAM's first word
+  ([nice_cpu#257](https://github.com/MJoergen/nice_cpu/issues/257),
+  [#238](https://github.com/MJoergen/NiceMonMEGA65/issues/238)). So
+  every `.bin` file for the monitor is built again, with the start-up
+  files or `nicebuild.py --monitor` of `V4.0`: one of `V3.5` or before
+  starts at `0x8000`, where this monitor's `SYS` and `RUN` do not call
+  it, and this release's programs do not run under an older monitor.
+  `demo.bin`, `weather.bin`, and the examples are built again. A
+  program at 0 runs unchanged.
+- A BASIC program that names an address of the program's RAM is
+  changed by hand: `SYS 0x8000` is `SYS 0x40000`, and a routine above
+  `HIMEM` at `0x1B000` moves to `0x4B000`, with its `HIMEM`, its `USR`,
+  and its `.ORG`, as `examples_basic/sieve.bas` has it.
+- The program's RAM is `0x40000`–`0x5DFFF` on the MEGA65, 120K words,
+  and `0x40000`–`0x4DFFF` on the Nexys4DDR, 56K, the words under the
+  ROM first. BASIC's default `HIMEM` is `0x5DC00` and `0x4DC00`.
+  A write to the ROM's addresses writes the program's first words
+  ([SYSTEM.md](SYSTEM.md#the-ram-under-the-rom)).
+- The register `0xFFFFFF9D`, which hid the ROM, is gone, and reads 0.
+  Bit 3 of the link's control register still hides the ROM for a
+  program at 0. The monitor's layout is 5, so a card's `BASIC*.ROM` of
+  `V3.5` or before is passed over.
+- `nicemon.py load --rom` and `run --rom` run in `niceemu` only, as a
+  board's RAM at 0 is the program's too. On a board, `make r6
+  ROMPATCH=f.bin` puts another ROM into the bitstream, and
+  `nicemon.py load --basic` another BASIC.
+
+**New.**
+
+- The ROM is 64K words on the MEGA65, where it was 32K, so a ROM
+  image of a core file may grow to `0xFFFF`. The ROM of this
+  repository still ends at `0x7FFF`. The Nexys4DDR's stays at 32K.
+
 ## V3.5 (2026-12-16)
 
 **Upgrade notes.**

@@ -3,7 +3,7 @@
 ; mon_reset calls bas_load at its end, before the lock and the jump to
 ; BASIC's cold start.
 ;
-; BASIC's part of the ROM, BASIC_BASE to PROGRAM - 1, takes the core's
+; BASIC's part of the ROM, BASIC_BASE to ROM_END - 1, takes the core's
 ; writes from the FPGA's configuration until the core writes to the
 ; monitor's part, which mon_reset does right before BAS_COLD (src/mem.vhd).
 ; So the first cold start after a configuration may put another BASIC
@@ -17,9 +17,13 @@
 ; when the BASIC in the ROM has the flag "keep", as an image that a tool
 ; loaded into the RAM has, where the ROM is RAM.
 ;
+; Each write to the ROM also lands in the RAM under it, which is the
+; program's, at PROGRAM and up (src/mem.vhd, issue #238), so the probe
+; puts that word back too, and a load zeroes those words when it is done.
+;
 ; Nor does it load over a program. It stages a file in the program's RAM
-; from PROGRAM, the staging area, as many words as BASIC's part, which is
-; all zeros after a configuration. When it is not, a host has loaded a
+; from PROGRAM, the staging area, ROM_END words, which are all zeros after
+; a configuration. When it is not, a host has loaded a
 ; program there while the ROM was still open, and the BASIC in the ROM
 ; runs it, when that BASIC is whole, with its header and its checksum
 ; right (bl_whole); the cards' BASIC then waits for the next
@@ -38,7 +42,9 @@
 ; file into the staging area, BASIC_BASE words higher than each line's
 ; address, and checks it there: its lines, its header, and its checksum.
 ; Only a file that passes is copied into the ROM, over its length, and
-; the rest of BASIC's part zeroed; else its reason is shown, and the next
+; the rest of BASIC's part zeroed. The copy goes from the top down, as the
+; word that it writes at A lands in the RAM under the ROM at A, which is
+; the staged word of A + BASIC_BASE, one that it has copied already; else its reason is shown, and the next
 ; one is taken, the one with the highest version below it. The staging
 ; area is zeroed before each file and after the last, as the RAM is at
 ; the configuration, the only cold start that loads.
@@ -79,7 +85,7 @@ BL_BUSY         .EQU    0xFFFFF70D      ; not 0 while the staging area or the RO
 BL_LMAX         .EQU    76              ; the characters of a line, as LOAD's
 BL_BUFN         .EQU    128             ; the bytes of a read
 BL_STAGE        .EQU    PROGRAM-BASIC_BASE  ; a word's offset in the staging area
-BAS_LAST        .EQU    PROGRAM-1       ; the last word of BASIC's part
+BAS_LAST        .EQU    ROM_END-1       ; the last word of BASIC's part
 
 ; The reasons of a file that is not taken
 BL_E_IMAGE      .EQU    1               ; no header: no magic word, or its lines out of place
@@ -99,12 +105,15 @@ bas_load
                 PUSH    R10
                 PUSH    R11
                 PUSH    R12
-; Is the ROM still open? A write that sticks says so.
+; Is the ROM still open? A write that sticks says so. The word of the RAM
+; under it, the program's, is put back.
+                MOVE    R4, @PROGRAM+BAS_LAST
                 MOVE    R1, @BAS_LAST
                 NOT     R2, R1
                 MOVE    @BAS_LAST, R2
                 MOVE    R3, @BAS_LAST
                 MOVE    @BAS_LAST, R1
+                MOVE    @PROGRAM+BAS_LAST, R4
                 CMP     R3, R2
         ?!Z     JMP     bl_end          ; locked
 ; Is the BASIC in the ROM to be kept?
@@ -166,19 +175,18 @@ bl_ok
                 CALL    puts_b
 :
                 CALL    _io_crlf
-                MOVE    R2, @BL_STAGE+BAS_H_LENGTH
-                MOVE    R3, BL_STAGE+BASIC_BASE
-                MOVE    R4, BASIC_BASE
+                ADD     R4, @BL_STAGE+BAS_H_LENGTH, BASIC_BASE  ; past the image
+                MOVE    R3, R4
 :
-                MOVE    @R4++, @R3++
-                DEC[M]  R2, R2
-        ?!Z     JMP     :-
-:
-                CMP     R4, PROGRAM
-        ?Z      JMP     :+
-                CLR     @R4++
+                CMP     R3, ROM_END     ; the rest of BASIC's part zeroed,
+        ?Z      JMP     :+              ; whose staged words are not read
+                CLR     @R3++
                 JMP     :-
 :
+                DEC     R4, R4          ; then the image, from the top down
+                MOVE    @R4, @BL_STAGE[R4]
+                CMP     R4, BASIC_BASE
+        ?!Z     JMP     :-
                 CALL    bl_zero
 bl_done
                 CLR     @BL_BUSY        ; the staging area is all zeros
@@ -358,7 +366,7 @@ bl_check
         ?!C     JMP     ck_iface        ; more entries than the table has
                 MOVE    R2, @BAS_H_LENGTH[R1]
                 SUB     R3, R2, BAS_H_WORDS
-                CMP     R3, PROGRAM-BASIC_BASE-BAS_H_WORDS+1
+                CMP     R3, ROM_END-BASIC_BASE-BAS_H_WORDS+1
         ?!C     JMP     ck_header       ; shorter than the header, or longer than BASIC's part
                 SUB     R3, @BAS_H_TEXT[R1], BASIC_BASE+BAS_H_WORDS
                 SUB     R2, R2, BAS_H_WORDS
@@ -410,7 +418,7 @@ bs_line
         ?N      JMP     bs_bad_line
                 CMP     R8, R6
         ?!C     JMP     bs_bad_addr     ; not above the one before
-                CMP     R6, PROGRAM
+                CMP     R6, ROM_END
         ?!C     JMP     bs_bad_addr     ; past BASIC's part
                 MOVE    R8, R6
                 MOVE    @BL_STAGE[R6], R2
@@ -459,17 +467,18 @@ bl_empty
 :
                 TST     @R1++
         ?!Z     RET
-                CMP     R1, PROGRAM+PROGRAM-BASIC_BASE
+                CMP     R1, PROGRAM+ROM_END
         ?!Z     JMP     :-
                 RET
 
-; bl_zero: the staging area, the program's RAM from PROGRAM, as many words
-; as BASIC's part, zeroed. Uses R1.
+; bl_zero: the staging area, the program's RAM from PROGRAM, ROM_END
+; words, zeroed: the staged words, and those under the ROM that the copy
+; wrote. Uses R1.
 bl_zero
                 MOVE    R1, PROGRAM
 :
                 CLR     @R1++
-                CMP     R1, PROGRAM+PROGRAM-BASIC_BASE
+                CMP     R1, PROGRAM+ROM_END
         ?!Z     JMP     :-
                 RET
 

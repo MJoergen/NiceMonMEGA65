@@ -7,7 +7,7 @@ Usage: test/tftp.py NICEEMU ROM.bin EXPECTED OUT
 Each run has --step-time, so that it takes the same steps each time, and
 the port that udp_open picks from the microseconds is the same in each
 run with the input RUN: IP "10.0.0.9", LOAD "prog.bin", "10.0.0.2", DUMP
-0x9000, 4, and HALT. The first run, none, has only the server's ARP reply: the monitor
+0x41000, 4, and HALT. The first run, none, has only the server's ARP reply: the monitor
 sends the RRQ TFTP_TRIES times and says that the server did not answer.
 The script takes the client's port from its RRQ and builds the frames of
 the next runs with it, each line waiting for the frames sent before it
@@ -96,11 +96,11 @@ from typing import List, Optional, Tuple
 
 MAC = bytes.fromhex("024E49434500")      # the station's after reset
 SERVER_MAC = bytes.fromhex("0A0000000002")
-RUN = b'ip "10.0.0.9"\rload "prog.bin", "10.0.0.2"\rdump 0x9000, 4\rhalt\r'
+RUN = b'ip "10.0.0.9"\rload "prog.bin", "10.0.0.2"\rdump 0x41000, 4\rhalt\r'
 LIST = (b'ip "10.0.0.9"\rcls: dir "10.0.0.2", "*.bin"\r'
         b'for r = 0 to 9: a = 0xffff0000 + 80 * r: '
         b'print hex$(peek(a)); " "; hex$(peek(a + 34)): next\rhalt\r')
-PORT = b'ip "10.0.0.9"\rload "prog.bin", "10.0.0.2:6969"\rdump 0x9000, 4\rhalt\r'
+PORT = b'ip "10.0.0.9"\rload "prog.bin", "10.0.0.2:6969"\rdump 0x41000, 4\rhalt\r'
 BAS = b'ip "10.0.0.9"\rload "games/prog", "10.0.0.2"\rcd\rlist\rrun\rhalt\r'
 BASBAD = b'ip "10.0.0.9"\rload "bad", "10.0.0.2"\rlist\rhalt\r'
 BAS_TEXT = b'10 print "from tftp"\r\n20 end\r\n'
@@ -109,7 +109,7 @@ TRAP = (b'ip "10.0.0.9"\r10 trap 100\r20 load "nope.bin", "10.0.0.2"\r30 end\r'
         b'100 print er, el, ds, err$(er)\r110 print ds$\r120 print len(ds$)\r'
         b'run\rhalt\r')
 TRAP_TEXT = b"File not found: " + b"x" * 100
-ARGS = (b'load\r9000 1\r\r10 print "kept"\rdir "10.0.0.2"\rlist\r'
+ARGS = (b'load\r41000 1\r\r10 print "kept"\rdir "10.0.0.2"\rlist\r'
         b'load "a.bin", "x"\rload "a.bin", 10\rdir "10.0.0.2", "a", "b"\r'
         b'load "a.bin", "10.0.0.256"\rload "a.bin", "10.0.0.2x"\r'
         b'load "a.bin", "10.0.0.2:"\rload "a.bin", "10.0.0.2:0"\r'
@@ -117,12 +117,12 @@ ARGS = (b'load\r9000 1\r\r10 print "kept"\rdir "10.0.0.2"\rlist\r'
         b'dir "10.0.0.2" "*"\rload "a.txt", "10.0.0.2"\r'
         b'load "a.bin", "10.0.0.2"\rdir "10.0.0.2"\rsave "a", "10.0.0.2"\r'
         b'ip "10.0.0.9"\rload "a.bin", "10.0.0.3"\r'
-        b'bsave "a", 0x9000, 1, "10.0.0.3"\rhalt\r')
+        b'bsave "a", 0x41000, 1, "10.0.0.3"\rhalt\r')
 REM_LINES = b"".join(b"%d rem %s\r" % (10 * (n + 1), b"x" * 120) for n in range(8))
-W0 = b'ip "10.0.0.9"\rbsave "e", 0x9000, 0, "10.0.0.2"\rhalt\r'
+W0 = b'ip "10.0.0.9"\rbsave "e", 0x41000, 0, "10.0.0.2"\rhalt\r'
 W512 = b'ip "10.0.0.9"\r' + REM_LINES[:4 * 128] + b'save "t512", "10.0.0.2"\rhalt\r'
 W1024 = b'ip "10.0.0.9"\r' + REM_LINES + b'save "t1024", "10.0.0.2"\rhalt\r'
-WERR = b'ip "10.0.0.9"\rbsave "w", 0x9000, 300, "10.0.0.2"\rhalt\r'
+WERR = b'ip "10.0.0.9"\rbsave "w", 0x41000, 300, "10.0.0.2"\rhalt\r'
 WREF = b'ip "10.0.0.9"\rsave "t", "10.0.0.2"\rhalt\r'
 WBRK = (b'ip "10.0.0.9"\r' + REM_LINES[:4 * 128] + b'save "t", "10.0.0.2"\r\x03'
         b'halt\r')
@@ -203,11 +203,11 @@ def arp_reply() -> str:
 def prog() -> bytes:
     """40 lines in 692 bytes that write 9000 to 9025, with the edits of
     the header."""
-    lines = [f"{0x9000 + i:08X} {i * 0x01010101:08X}\n".encode() for i in range(37)]
+    lines = [f"{0x41000 + i:08X} {i * 0x01010101:08X}\n".encode() for i in range(37)]
     lines[3] = lines[3].replace(b"\n", b"\r\n")
     lines.insert(10, b"\n")
     lines.insert(20, b"90XX 1\n")
-    lines.append(b"00009025 FFFFFFFF")
+    lines.append(b"00041025 FFFFFFFF")
     text = b"".join(lines)
     assert 512 < len(text) < 1024, len(text)
     return text
@@ -282,7 +282,7 @@ def main() -> None:
             "2:" + datagram(port, struct.pack(">HH", 3, 1) + first, src="10.0.0.3"),
             "3:" + data(port, 1, first),
             "# after ACK 1: DATA 2 of another TID; after ACK 1 again: DATA 1 again",
-            "4:" + data(port, 2, b"00009000 DEADBEEF\n", sport=TID + 1),
+            "4:" + data(port, 2, b"00041000 DEADBEEF\n", sport=TID + 1),
             "5:" + data(port, 1, first),
             "# after ACK 1 once more: DATA 2",
             "6:" + data(port, 2, second),
@@ -305,7 +305,7 @@ def main() -> None:
             "3:" + datagram(port, struct.pack(">HH", 5, 2) + b"Access violation\x00"),
             ""])
         runs.append(("half", *run(emu, monitor, RUN, half_in, tmp, "half")))
-        exact = b"".join(f"{0x9000 + i:08X} {i:08X}\r\n".encode() for i in range(25)) + b"\n" * 37
+        exact = b"".join(f"{0x41000 + i:08X} {i:08X}\r\n".encode() for i in range(25)) + b"\n" * 37
         assert len(exact) == 512
         exact_in = "\n".join([
             "1:" + arp_reply(),

@@ -13,26 +13,29 @@ A word beyond the board's RAM, which 0xFFFFFF9E reads after the hold,
 is refused, as it would overwrite another.
 
 With --monitor, the program runs under the monitor in the ROM
-(monitor/README.md, "Programs"): it must be at 0x8000 or above, as a
-program for the monitor is assembled, and below the monitor's variables
-at the top of the RAM, and the ROM stays visible. The top words below
+(monitor/README.md, "Programs"): it must be at 0x40000 or above, as a
+program for the monitor is assembled, the RAM's first word on both
+boards, and below the monitor's variables at the top of the RAM, and the
+ROM stays visible. The top words below
 the variables are the stack that the monitor and the program share,
 which the monitor uses before the program runs, so a word there is
 overwritten; a program leaves room for the stack anyway. A word in the
 screen is refused, as the monitor clears the screen when it boots. The
 memory is cleared and the program written with the core held, and the
 core is started, so the monitor boots cold, which leaves the RAM from
-0x8000 alone. Then SYS 0x8000 and CR are typed on the console, BASIC's
-statement that runs the program. A bitstream without a ROM, and niceemu,
-have no monitor: --rom FILE loads FILE at 0 in its place, such as
-build/rom.bin, the monitor and BASIC, with the ROM hidden. The
+0x40000 alone. Then SYS 0x40000 and CR are typed on the console, BASIC's
+statement that runs the program. niceemu has no monitor: --rom FILE
+loads FILE at 0 in its place, such as build/rom.bin, the monitor and
+BASIC. A board refuses --rom, as its RAM's first word is both 0, where
+the image would be with the ROM hidden, and 0x40000, where the program
+is (issue #238). The
 variables at the top are the monitor's 4K words and BASIC's RAM below
 them, as many words as the header of the BASIC says, that of FILE, or
 else of the ROM's (doc/BASIC_ROM.md).
 
 A ROM image loaded at 0 gets BASIC's flag "keep" set, with its checksum
 again, so that the monitor runs that BASIC and does not replace it with
-a card's BASIC*.ROM, which would also zero the RAM from 0x8000.
+a card's BASIC*.ROM, which would also zero the RAM from 0x40000.
 
 With --bas, FILE is the text of a BASIC program, as BASIC's LOAD "NAME"
 reads a file: the memory is cleared as for --monitor, the monitor boots
@@ -44,8 +47,8 @@ LF, or CR, a TAB is a blank, and a line of blanks is passed over. A line
 that does not start with its number, one longer than BASIC's 254
 characters, and a byte that is no printable ASCII are refused before
 the link opens, as LOAD would stop there, and so is a file with no line.
---rom FILE loads FILE at 0 in place of the ROM, as for --monitor
-(issue #167).
+--rom FILE loads FILE at 0 in place of the ROM, as for --monitor, in
+niceemu (issue #167).
 
 With --basic, FILE is an image of BASIC, such as basic/build/basic.rom
 or a release's BASIC-V2.4.ROM, which goes into BASIC's part of the ROM,
@@ -97,13 +100,14 @@ RAM_SIZE = 0xFFFFFF9E
 SCREEN_BASE = 0xFFFF0000
 SCREEN_WORDS = 0x2000
 
-# A program under the monitor: where it starts, above the ROM, the words
+# A program under the monitor: where it starts, the RAM's first word on
+# both boards, under the ROM (nice_cpu's runtime/ABI.md), the words
 # of the monitor's variables at the top of the RAM, at 0xFFFFF000, below
 # which BASIC's RAM is, of the size that BASIC's header gives, and the
 # statement of the ROM's BASIC that runs it (monitor/README.md)
-PROGRAM = 0x8000
+PROGRAM = 0x40000
 MON_VARS = 0x1000
-RUN_COMMAND = b"SYS 0x8000\r"
+RUN_COMMAND = b"SYS 0x40000\r"
 
 # A BASIC program typed (read_bas): the statement that runs it, the most
 # characters of a line that BASIC's line input takes, what BASIC prints
@@ -114,6 +118,23 @@ BAS_RUN = b"RUN\r"
 BAS_LINE = 254
 READY = b"READY."
 READY_WAIT = 60.0
+
+
+def in_program(addr: int) -> bool:
+    """Whether addr is in a program's RAM under the monitor, the RAM from
+    its first word, PROGRAM, as large as the MEGA65's."""
+    return PROGRAM <= addr < PROGRAM + MAX_RAM_WORDS
+
+
+def refuse_rom_on_board(link: Link, rom: str | None) -> None:
+    """Refuses --rom on a board, simulated or not: there the RAM's first
+    word is both 0, where the image would run with the ROM hidden, and
+    PROGRAM, where the program is, so the program would overwrite the
+    monitor (issue #238). niceemu's memory does not repeat."""
+    if rom and link.board:
+        fail(f"--rom {rom} runs in niceemu only: on a board, the RAM at "
+             f"0 is also the program's at {PROGRAM:x}; run under the "
+             f"board's own ROM instead")
 
 
 def in_screen(addr: int) -> bool:
@@ -156,11 +177,12 @@ def check_fit(link: Link, words: Words, monitor: bool) -> None:
     program's RAM ends at the variables, BASIC's first, and
     monitor_words() has refused the screen. The link must reach RAM_SIZE:
     the core is held. It reads 0 in niceemu, which has no limit, and in
-    a bitstream older than the register."""
+    a bitstream older than the register. The RAM under the monitor
+    starts at PROGRAM, its first word."""
     ram = link.read_word(RAM_SIZE)
     if not ram:
         return
-    end = ram - vars_words(link, words) if monitor else ram
+    end = PROGRAM + ram - vars_words(link, words) if monitor else ram
     high = [a for a, _ in words if a >= end and not in_screen(a)]
     if high:
         what = (f"the program's RAM under the monitor, {PROGRAM:x} to "
@@ -178,10 +200,11 @@ def read_bin(path: str) -> Words:
     has one word, so the words are in the order of those lines."""
     words = nicebin.read_bin(path)
     for (line_no, _), (addr, _) in zip(read_lines(path), words):
-        if not (addr < MAX_RAM_WORDS or in_screen(addr)):
+        if not (addr < MAX_RAM_WORDS or in_program(addr) or in_screen(addr)):
             fail(f"{path}:{line_no}: address {addr:08x} is not in the RAM "
-                 f"(0 to {MAX_RAM_WORDS - 1:x} on the MEGA65) or the "
-                 f"screen ({SCREEN_BASE:x} to "
+                 f"(0 to {MAX_RAM_WORDS - 1:x} on the MEGA65, or "
+                 f"{PROGRAM:x} to {PROGRAM + MAX_RAM_WORDS - 1:x} under "
+                 f"the monitor) or the screen ({SCREEN_BASE:x} to "
                  f"{SCREEN_BASE + SCREEN_WORDS - 1:x}), so the board "
                  f"cannot load it as the emulator does; move the "
                  f"program into those ranges")
@@ -356,14 +379,14 @@ def start(link: Link, rom: bool = False) -> None:
 def add_monitor_arguments(parser: argparse.ArgumentParser) -> None:
     """--monitor, --bas, and --rom, which load.py and run.py share."""
     parser.add_argument("--monitor", action="store_true",
-                        help="run the program, at 0x8000, under the monitor "
-                        "in the ROM, which boots and gets SYS 0x8000 and CR")
+                        help="run the program, at 0x40000, under the monitor "
+                        "in the ROM, which boots and gets SYS 0x40000 and CR")
     parser.add_argument("--bas", action="store_true",
                         help="the file is a BASIC program's text: type it "
                         "into the ROM's BASIC, which boots, then RUN and CR")
     parser.add_argument("--rom", metavar="FILE",
                         help="with --monitor or --bas, load FILE at 0 in "
-                        "place of the ROM, such as build/rom.bin")
+                        "place of the ROM, such as build/rom.bin; niceemu only")
 
 
 def rom_words(path: str) -> Words:
@@ -436,6 +459,7 @@ def command(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     under = args.monitor or args.bas
     in_rom = under and not args.rom
     link = open_link(args)
+    refuse_rom_on_board(link, args.rom)
     try:
         load_words(link, words, rom=in_rom, monitor=under)
         if args.bas:
@@ -449,7 +473,7 @@ def command(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
             cli.note("started the core")
             if args.monitor:
                 link.send_console(typed)
-                cli.note("typed SYS 0x8000 for the monitor")
+                cli.note(f"typed SYS 0x{PROGRAM:X} for the monitor")
             elif args.bas:
                 type_bas(link, typed)
                 lines = typed.count(b"\r") - 1

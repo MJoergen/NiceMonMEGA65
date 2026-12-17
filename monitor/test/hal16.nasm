@@ -1,9 +1,9 @@
 ; The test of the entries of table 1.6 (README.md, "The dispatch table",
 ; issue #152), con_getline, bin_line, clock_set, net_servers, and
-; mon_restore, a program at 0x8000 that calls them through the stubs of
+; mon_restore, a program at 0x40000 that calls them through the stubs of
 ; mon.nasm, which the Makefile joins after it, as test/fs.nasm does. It
 ; runs with --step-time, so that the clock starts at 0 and not set, and
-; with the line 12, DEL, 345678x9, and TAB typed after sys 0x8000. The
+; with the line 12, DEL, 345678x9, and TAB typed after sys 0x40000. The
 ; program stores the result of each call at H16_RESULTS, which the test
 ; dumps, with the line that con_getline wrote at H16_LINE, the counts of
 ; bin_line at H16_COUNTS, the words that it wrote at H16_WORDS, and the
@@ -32,12 +32,12 @@
 ; skipped, the first the third, 5 lines, and the end of a program's RAM,
 ; the screen in niceemu. It returns the number of results, 16.
 
-                .ORG    0x8000
-H16_RESULTS     .EQU    0x9100
-H16_LINE        .EQU    0x9180
-H16_COUNTS      .EQU    0x9190
-H16_SRV         .EQU    0x9198
-H16_WORDS       .EQU    0x9200
+                .ORG    0x40000
+H16_RESULTS     .EQU    0x41100
+H16_LINE        .EQU    0x41180
+H16_COUNTS      .EQU    0x41190
+H16_SRV         .EQU    0x41198
+H16_WORDS       .EQU    0x41200
 H16_SECS        .EQU    0x6AF85571      ; 2026-11-14 12:34:57
 H16_USEC        .EQU    0xFFFFFF46      ; the clock's microseconds, whose read takes a snapshot
 H16_CLOCK       .EQU    0xFFFFFF47      ; of the seconds, bits 31..0
@@ -103,9 +103,9 @@ h16_main
 ; The lines of bin_line, each up to a 0 word, and a second 0 after the
 ; last
 H16_LINES
-                .ASCII_L '9201 12345678'
+                .ASCII_L '41201 12345678'
                 .ASCII_L '   '
                 .ASCII_L '100 5'
-                .ASCII_L '9201 5 6'
-                .ASCII_L ' 9200 ABCDEF01 '
+                .ASCII_L '41201 5 6'
+                .ASCII_L ' 41200 ABCDEF01 '
                 .DAT    0

@@ -29,9 +29,9 @@
 ;
 ; It returns the number of results, 23.
 
-                .ORG    0x8000
-NBT_RESULTS     .EQU    0x9100
-NBT_CB          .EQU    0xA000          ; the control block
+                .ORG    0x40000
+NBT_RESULTS     .EQU    0x41100
+NBT_CB          .EQU    0x42000         ; the control block
 
 nbt_main
                 MOVE    R7, NBT_RESULTS

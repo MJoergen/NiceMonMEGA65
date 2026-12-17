@@ -9,7 +9,7 @@ routine in assembly that a BASIC program calls
 
 | Program | What it does |
 |---|---|
-| `sound.nasm` | A test of the sound by ear: a scale from C4 to C5 on the synthesizer, and then a tone of 500 Hz for a second from the sample player, louder on the left. It runs under the monitor, at `0x8000`. The Nexys4DDR plays the scale alone ([SYSTEM.md](../doc/SYSTEM.md#the-sound)). |
+| `sound.nasm` | A test of the sound by ear: a scale from C4 to C5 on the synthesizer, and then a tone of 500 Hz for a second from the sample player, louder on the left. It runs under the monitor, at `0x40000`. The Nexys4DDR plays the scale alone ([SYSTEM.md](../doc/SYSTEM.md#the-sound)). |
 | `hightone.nasm` | A test of the sound by ear at a high rate: sines of 4, 8, and 12 kHz from the sample player at 48000 samples a second, two seconds each. Each should sound as one clean tone, with no other tones that rise and fall beside it. It runs under the monitor, as `sound.nasm` does. The Nexys4DDR has no sample player, so it plays nothing there. |
 
 ## The tools
@@ -54,12 +54,12 @@ nice_cpu's runtime, is joined with them before it is assembled
 ## Running
 
 `sound.bin` and `hightone.bin` are programs **under the monitor**: they
-start at `0x8000`, and return to the monitor with `RET`. Copy one to the
+start at `0x40000`, and return to the monitor with `RET`. Copy one to the
 folder `NICE` of the SD card, with a card reader or over the link:
 
     tools/nicemon.py sd --eth 192.168.1.65 put examples_nasm/build/sound.bin SOUND.BIN
 
-Then type `LOAD "SOUND.BIN"` and `SYS 0x8000`, or `RUN "SOUND.BIN"`, at
+Then type `LOAD "SOUND.BIN"` and `SYS 0x40000`, or `RUN "SOUND.BIN"`, at
 BASIC's `READY.`. From the PC, `--monitor` loads it and runs it under
 the monitor in one step
 ([tools/README.md](../tools/README.md#running-a-program-under-the-monitor)):
@@ -72,14 +72,14 @@ serial port in place of `--eth`.
 
 `niceemu` has no ROM, so the ROM, the monitor and BASIC, built with
 `make rom`, is joined in front of the program, and the input types
-`SYS 0x8000`, and `HALT` when it has returned. `--wav` writes what the
+`SYS 0x40000`, and `HALT` when it has returned. `--wav` writes what the
 synthesizer plays to a WAV file, and `--pcm-wav` what the sample player
 plays, and `--step-time` makes the time of the program that of its
 steps, so that the files have their whole length:
 
     make rom
     cat build/rom.bin examples_nasm/build/sound.bin > sound_joined.bin
-    printf 'SYS 0x8000\rHALT\r' | nice_cpu/emulator/zig-out/bin/niceemu \
+    printf 'SYS 0x40000\rHALT\r' | nice_cpu/emulator/zig-out/bin/niceemu \
         --step-time --wav scale.wav --pcm-wav tone.wav -i - sound_joined.bin
 
 ## Testing

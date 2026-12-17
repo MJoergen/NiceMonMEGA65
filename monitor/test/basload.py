@@ -18,7 +18,7 @@ BUILD/basload.out.
 The ROM in niceemu is RAM, so the loader finds BASIC's part open at
 every cold start: SYS 0 loads again, where a board finds it locked.
 
-Some runs have words in the staging area, 0x8000 to 0xD7FF, at the
+Some runs have words in the staging area, 0x40000 to 0x47FFF, at the
 start, as a program that a host loaded while the ROM was open, which
 the loader leaves alone, or, with the loader's BL_BUSY set, as what a
 load leaves that a reset broke off, which it does again.
@@ -179,23 +179,23 @@ class Run(NamedTuple):
     extra: str = ""             # lines of the .bin file, after the ROM
 
 
-# A program at 0xD800, above the staging area, 0x8000-0xD7FF, which mon_exit, entry 1,
+# A program at 0x48000, above the staging area, 0x40000-0x47FFF, which mon_exit, entry 1,
 # leaves with R1 a word that it pushes at the top of its stack, below
 # BASIC's RAM: at 0xFFFFCFFF for 8K words of it, and 0xFFFFE7FF for 2K.
-EXIT = """                .ORG    0xD800
+EXIT = """                .ORG    0x48000
                 MOVE    R1, 0x1234ABCD
                 JMP     2
 """
 # The RAM's words for bin_line, 128K as on the MEGA65
 RAM128K = "FFFFFF9E 00020000\n"
-# The same program at 0x8000, in the staging area, as a host loads one
-STAY = EXIT.replace("0xD800", "0x8000")
+# The same program at 0x40000, in the staging area, as a host loads one
+STAY = EXIT.replace("0x48000", "0x40000")
 # The last word of the staging area alone
-LAST = "0000D7FF 00000001\n"
+LAST = "00047FFF 00000001\n"
 # What a load leaves that a reset broke off: words of a file in the
 # staging area, and the loader's BL_BUSY, 0xFFFFF70D, not 0
-BROKEN_OFF = "00008000 DEADBEEF\n0000A000 00000001\nFFFFF70D 00000001\n"
-BUSY_DUMP = "-d 0x8000:1 -d 0xA000:1 -d 0xFFFFF70D:1"
+BROKEN_OFF = "00040000 DEADBEEF\n00042000 00000001\nFFFFF70D 00000001\n"
+BUSY_DUMP = "-d 0x40000:1 -d 0x42000:1 -d 0xFFFFF70D:1"
 
 
 def card(path: str, files: list[File]) -> None:
@@ -332,21 +332,21 @@ def main() -> None:
             [File("BASIC-V10.ROM", v(10, 0, "A", keep=True))], keys="sys 0\rhalt\r"),
         Run("8K words of BASIC's RAM: mon_exit's stack, and LOAD's end",
             [File("BASIC-V10.ROM", v(10, 0, "A", ram=0x2000))],
-            keys="sys 0xD800\rload\r1CBFF 5\r1CC00 6\r\rhalt\r",
-            prog=EXIT, dump="-d 0xFFFFCFFF:1 -d 0x1CBFF:2"),
+            keys="sys 0x48000\rload\r5CBFF 5\r5CC00 6\r\rhalt\r",
+            prog=EXIT, dump="-d 0xFFFFCFFF:1 -d 0x5CBFF:2"),
         Run("2K words: the same", [File("BASIC-V10.ROM", v(10, 0, "A", ram=0x800))],
-            keys="sys 0xD800\rload\r1E3FF 5\r1E400 6\r\rhalt\r",
-            prog=EXIT, dump="-d 0xFFFFDFFF:1 -d 0xFFFFE7FF:1 -d 0x1E3FF:2"),
-        Run("a program at 0x8000: it stays, and the ROM's BASIC runs it",
-            [File("BASIC-V10.ROM", v(10, 0, "A"))], keys="sys 0x8000\rhalt\r",
-            prog=STAY, dump="-d 0x8000:3"),
+            keys="sys 0x48000\rload\r5E3FF 5\r5E400 6\r\rhalt\r",
+            prog=EXIT, dump="-d 0xFFFFDFFF:1 -d 0xFFFFE7FF:1 -d 0x5E3FF:2"),
+        Run("a program at 0x40000: it stays, and the ROM's BASIC runs it",
+            [File("BASIC-V10.ROM", v(10, 0, "A"))], keys="sys 0x40000\rhalt\r",
+            prog=STAY, dump="-d 0x40000:3"),
         Run("a word at the end of the staging area: no load either",
-            [File("BASIC-V10.ROM", v(10, 0, "A"))], extra=LAST, dump="-d 0xD7FF:1"),
+            [File("BASIC-V10.ROM", v(10, 0, "A"))], extra=LAST, dump="-d 0x47FFF:1"),
         Run("a program, and the ROM's BASIC not whole: the card's, and no program",
-            [File("BASIC-V10.ROM", v(10, 0, "A"))], prog=STAY, dump="-d 0x8000:3",
+            [File("BASIC-V10.ROM", v(10, 0, "A"))], prog=STAY, dump="-d 0x40000:3",
             rom_break=True),
-        Run("the same with no card: the program stays", None, keys="sys 0x8000\rhalt\r",
-            prog=STAY, dump="-d 0x8000:3", rom_break=True),
+        Run("the same with no card: the program stays", None, keys="sys 0x40000\rhalt\r",
+            prog=STAY, dump="-d 0x40000:3", rom_break=True),
         Run("a load that a reset broke off: again",
             [File("BASIC-V10.ROM", v(10, 0, "A"))], extra=BROKEN_OFF, dump=BUSY_DUMP),
         Run("the same with no card: the staging area zeroed", None,

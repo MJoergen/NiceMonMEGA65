@@ -3,11 +3,11 @@ HELP lists the statements
 READY.
 load
 ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-Words loaded: 2, 00010000 to FFFEFFFF
-Lines skipped: 1, first line 3; ADDR WORD in hex, ADDR 00008000 to FFFEFFFF
+Words loaded: 2, 00050000 to FFFEFFFF
+Lines skipped: 1, first line 3; ADDR WORD in hex, ADDR 00040000 to FFFEFFFF
 READY.
-dump 0x10000, 1
-00010000 00000007
+dump 0x50000, 1
+00050000 00000007
 READY.
 halt
 Halted
@@ -19,11 +19,11 @@ Screen:
 |READY.
 |load
 |ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-|Words loaded: 2, 00010000 to FFFEFFFF
-|Lines skipped: 1, first line 3; ADDR WORD in hex, ADDR 00008000 to FFFEFFFF
+|Words loaded: 2, 00050000 to FFFEFFFF
+|Lines skipped: 1, first line 3; ADDR WORD in hex, ADDR 00040000 to FFFEFFFF
 |READY.
-|dump 0x10000, 1
-|00010000 00000007
+|dump 0x50000, 1
+|00050000 00000007
 |READY.
 |halt
 |Halted

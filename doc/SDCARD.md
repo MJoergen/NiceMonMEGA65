@@ -38,7 +38,7 @@ the end.
   with an image file in place of the card.
 - The board reads and writes the FAT32 cards that MEGA65 users already
   have, and does not damage what is on them.
-- The monitor loads a program from the card to `0x8000`, and saves one.
+- The monitor loads a program from the card to `0x40000`, and saves one.
 - BASIC saves and loads its programs as text that a PC can read and edit.
 
 ## The cards on the boards

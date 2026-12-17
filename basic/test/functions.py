@@ -5,7 +5,7 @@ Usage: test/functions.py NICEEMU ROM.bin
 
 The ROM runs in niceemu with a line for each case, after a line that
 makes the variables X, Y, and A, in that order, after a NEW, so that
-their doubles are at 0x8000, 0x8004, and 0x8008 (doc/BASIC.md, "The
+their doubles are at 0x40000, 0x40004, and 0x40008 (doc/BASIC.md, "The
 memory"). A case writes the bits of X, and of Y for ^, with POKE, so
 that no constant is read, computes A, and prints A's two words with
 PEEK. The cases (issue #117, stage 6), from a fixed seed:
@@ -66,19 +66,19 @@ def poke(addr: int, x: float) -> str:
 
 
 def show() -> str:
-    return '?PEEK(0x8008);" ";PEEK(0x8009)'
+    return '?PEEK(0x40008);" ";PEEK(0x40009)'
 
 
 def fn_case(name: str, f: Callable[[float], float], x: float) -> Case:
-    return (poke(0x8000, x) + f"A={name}(X):" + show(), bits(f(x)), 1)
+    return (poke(0x40000, x) + f"A={name}(X):" + show(), bits(f(x)), 1)
 
 
 def pow_case(x: float, y: float, ulps: int = 1) -> Case:
-    return (poke(0x8000, x) + poke(0x8004, y) + "A=X^Y:" + show(), bits(x ** y), ulps)
+    return (poke(0x40000, x) + poke(0x40004, y) + "A=X^Y:" + show(), bits(x ** y), ulps)
 
 
 def two_case(name: str, f: Callable[[float, float], float], y: float, x: float) -> Case:
-    return (poke(0x8004, y) + poke(0x8000, x) + f"A={name}(Y,X):" + show(), bits(f(y, x)), 1)
+    return (poke(0x40004, y) + poke(0x40000, x) + f"A={name}(Y,X):" + show(), bits(f(y, x)), 1)
 
 
 def xorshift(s: int) -> int:
@@ -105,7 +105,7 @@ def rnd_cases() -> List[Case]:
             s = bits(-x) ^ RND_SEED
             for _ in range(RND_MIX + 1):
                 s = xorshift(s)
-            out.append((poke(0x8000, x) + "A=RND(-X):" + show(), bits(rnd_value(s)), 0))
+            out.append((poke(0x40000, x) + "A=RND(-X):" + show(), bits(rnd_value(s)), 0))
             s = xorshift(s)
             out.append(("A=RND(5):" + show(), bits(rnd_value(s)), 0))
     return out

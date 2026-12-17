@@ -14,8 +14,8 @@
 ; the steps, and V_ARPNEXT. The frames sent, ARP_TRIES + 7 requests, are
 ; compared too.
 
-                .ORG    0x8000
-ART_RESULTS     .EQU    0x9100
+                .ORG    0x40000
+ART_RESULTS     .EQU    0x41100
 
 art_main
                 MOVE    R7, ART_RESULTS

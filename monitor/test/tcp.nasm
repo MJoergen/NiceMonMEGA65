@@ -8,21 +8,21 @@
 ; peer saw. In the cases of tcp_listen, from R on, the peer connects to
 ; the board, when a datagram from the program says which case listens.
 
-                .ORG    0x8000
-TT_RES          .EQU    0x9100          ; the results, a word each
-TT_CB0          .EQU    0xA000          ; the control blocks, 4096 words apart
-TT_CB1          .EQU    0xB000
-TT_CB2          .EQU    0xC000
-TT_CB3          .EQU    0xD000
-TT_CB4          .EQU    0xE000
-TT_TX           .EQU    0x10000         ; the bytes to send, packed
-TT_RX           .EQU    0x14000         ; the bytes received, packed
+                .ORG    0x40000
+TT_RES          .EQU    0x41100         ; the results, a word each
+TT_CB0          .EQU    0x42000         ; the control blocks, 4096 words apart
+TT_CB1          .EQU    0x43000
+TT_CB2          .EQU    0x44000
+TT_CB3          .EQU    0x45000
+TT_CB4          .EQU    0x46000
+TT_TX           .EQU    0x48000         ; the bytes to send, packed
+TT_RX           .EQU    0x4C000         ; the bytes received, packed
 TT_TXB          .EQU    0x20000000+4*TT_TX
 TT_RXB          .EQU    0x20000000+4*TT_RX
 TT_PEER         .EQU    0x0A000002      ; tcppeer.py's address
 TT_SEC          .EQU    1000000
 TT_SIG          .EQU    7000            ; the UDP port of the signals, the program's and the peer's
-TT_SIGW         .EQU    0x9000          ; the word of a signal's byte
+TT_SIGW         .EQU    0x41000         ; the word of a signal's byte
 
 tt_main
                 MOVE    R7, TT_RES
@@ -30,7 +30,7 @@ tt_main
 ; tcp_listen; then, with
 ; 10.0.0.9 set, the ports 0 and 65536, E_PORT; a ring of 63 bytes to
 ; receive, and to send, a block at a word-window address that is not
-; aligned, and one below 0x8000, E_TSIZE; an address that answers no
+; aligned, and one below 0x40000, E_TSIZE; an address that answers no
 ; ARP, after 3 seconds, and 255.255.255.255, E_NOROUTE; and the handles
 ; 4 and -1, a free one, and the entries with a handle, E_THANDLE.
                 MOVE    R1, TT_CB0

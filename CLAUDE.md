@@ -6,7 +6,7 @@ UART, VGA, a PS/2 keyboard, and its LEDs, seven-segment display, buttons,
 and switches as registers. It has nice_cpu's debug link
 (`nice_cpu/doc/DEBUG.md`, `hdl/src/debug_link.vhd`) on the debug UART, a
 text display on VGA and HDMI, a ROM at address 0 with the monitor, a
-QMON-like hardware abstraction layer for programs at 0x8000
+QMON-like hardware abstraction layer for programs at 0x40000
 (`monitor/README.md`), and BASIC at 0x2800, an image of its own on the
 monitor's entries alone (`basic/README.md`, #152), and host
 tools that load and run programs. The goal is that a program runs on the
@@ -101,12 +101,12 @@ header is the authoritative address map.
     make romsize          # the tables of the ROM's words in monitor/INTERNALS.md and basic/README.md and the demo's in demo/README.md, which make -C monitor test and make -C demo test check
     make diagrams         # src/system.tex and src/eth/eth.tex -> the PNGs of their READMEs (pdflatex)
     make examples         # examples_c (clang wasm32, lld, llvm), examples_nasm, and examples_basic's sieve.nasm and mandelc.c -> their build/*.bin, gathered with examples_basic/*.bas in build/examples, which make tftpd serves and the release zips
-    make demo             # nice_cpu's demo at 0x8000 -> demo/build/demo.bin, a release asset, not in the ROM (#129); make -C demo test runs it under the monitor in niceemu
+    make demo             # nice_cpu's demo at 0x40000 -> demo/build/demo.bin, a release asset, not in the ROM (#129); make -C demo test runs it under the monitor in niceemu
     make rom [FOLDER=NICE] # the ROM -> build/rom.bin (rom.mk), the monitor's image and BASIC's joined, and BASIC's as a card's file, basic/build/basic.rom, with its header (tools/basic_rom.py, #153), its files in the card's folder FOLDER; make -C monitor test and make -C basic test run build/rom_test.bin in niceemu
     make r6 [ROM=f.bin]   # Vivado bitstream, synth/r6/build/top.bit, the ROM (build/rom.bin) in the ROM unless ROM= (none) or ROM=f.bin; make r3 and make nexys4ddr likewise
     make r6 ROMPATCH=f.bin # the ROM alone into the last build's checkpoint, about a minute (synth/rompatch.tcl, #122); r3, nexys4ddr, and cor likewise
     make cor [ROM=f.bin]  # MEGA65 core files for MEGAFLASH, synth/r{3,6}/build/NiceMonMEGA65-r{3,6}.cor (coretool)
-    make load FILE=p.bin  # load and start a program on the board (ETH=IP or PORT=/dev/ttyUSB1, one needed); ARGS=--monitor for one at 0x8000 under the ROM's monitor, ARGS=--bas for a BASIC program's text, typed and RUN (#167), ARGS=--basic for an image of BASIC into the ROM (#153)
+    make load FILE=p.bin  # load and start a program on the board (ETH=IP or PORT=/dev/ttyUSB1, one needed); ARGS=--monitor for one at 0x40000 under the ROM's monitor, ARGS=--bas for a BASIC program's text, typed and RUN (#167), ARGS=--basic for an image of BASIC into the ROM (#153)
     make run FILE=p.bin   # run it and print what niceemu prints, for diffing
     make mon [FILE=p.bin] # interactive shell on the link: memory, pause, step, breakpoints, disassembly, --symbols
     make bump TAG=V1.0    # nice_cpu to the tag, R6 and Nexys4DDR bitstreams, badge-mega65.json, badge-nexys4ddr.json, and verified.json, committed (--push with ARGS)
@@ -299,8 +299,8 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   niceemu.
   `demo/`: nice_cpu's demo (`nice_cpu/demo`,
   since V1.7), built by its Makefile with the board's `text.nasm`, a
-  program at 0x8000, `demo.bin`, which the release ships as an asset of
-  its own and BASIC's `LOAD "DEMO.BIN"` and `SYS 0x8000` run; it left the ROM
+  program at 0x40000, `demo.bin`, which the release ships as an asset of
+  its own and BASIC's `LOAD "DEMO.BIN"` and `SYS 0x40000` run; it left the ROM
   in V2.1 (#129).
   The ROM is two images, assembled apart (#152), which `rom.mk` joins
   into `build/rom.bin`, and the tests' into `build/rom_test.bin`: the
@@ -315,7 +315,7 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   the errors, and `PRINT`, `LET`, and `POKE`, with the functions of
   stage 6 (#117), `basic_prog.nasm`, the
   programs of stage 3 (#114): the lines from `V_PBEG`,
-  `0x8000`, or `0x10000` on a board of 64K words of RAM (#212), `LIST`, `RUN`,
+  `0x40000` (#238), `LIST`, `RUN`,
   the jumps, the loops, BASIC's line input, the break key, the keys
   typed ahead, `INPUT`, `GET`, the arrays, `HIMEM`, and the indent and
   the colors of `LISTO` (#174), `basic_cmd.nasm`, the routines of the statements

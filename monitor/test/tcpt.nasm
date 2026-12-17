@@ -12,12 +12,12 @@
 ; interrupt. On the board the write does nothing, and the program polls
 ; more often.
 
-                .ORG    0x8000
-TW_CASE         .EQU    0x9000          ; the case, which tcptest.py writes
-TW_RES          .EQU    0x9100          ; the results, a word each
-TW_CB           .EQU    0xA000          ; the control block
-TW_TXB          .EQU    0x20000000+4*0x10000  ; the bytes to send
-TW_RXB          .EQU    0x20000000+4*0x14000  ; the bytes received
+                .ORG    0x40000
+TW_CASE         .EQU    0x41000         ; the case, which tcptest.py writes
+TW_RES          .EQU    0x41100         ; the results, a word each
+TW_CB           .EQU    0x42000         ; the control block
+TW_TXB          .EQU    0x20000000+4*0x48000  ; the bytes to send
+TW_RXB          .EQU    0x20000000+4*0x4C000  ; the bytes received
 TW_PEER         .EQU    0x0A000002      ; tcppeer.py's address
 TW_TICK         .EQU    10000           ; the period of the polls, 10 ms
 TIME_SKIP       .EQU    0xFFFFFF5F      ; skips the microseconds written

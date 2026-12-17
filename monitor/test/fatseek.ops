@@ -4,7 +4,7 @@
 ; LF, so a read of 8 bytes shows where it read. The clusters are one
 ; sector, 512 bytes. The format is test/fat_tool.py's, OPS.
 
-seg                             ; 0x8000: POS.BIN, 293 clusters in a row
+seg                             ; 0x40000: POS.BIN, 293 clusters in a row
 open 0, "POS.BIN", 0            ; 0
 size 0                          ; 0, position 0, size 150000
 read 0, 8                       ; "0000000\n"
@@ -40,7 +40,7 @@ close 0
 seek 0, 0                       ; -24: closed
 size 0                          ; -24
 
-seg                             ; 0x8400: MIX.BIN, the same bytes, linked in another order
+seg                             ; 0x40400: MIX.BIN, the same bytes, linked in another order
 open 0, "MIX.BIN", 0            ; 0
 read 0, 8                       ; "0000000\n"
 seek 0, 1000
@@ -65,7 +65,7 @@ seek 0, 0
 read 0, 8                       ; "0000000\n"
 close 0
 
-seg                             ; 0x8800: whole clusters, an empty file, and a broken chain
+seg                             ; 0x40800: whole clusters, an empty file, and a broken chain
 open 0, "WHOLE.BIN", 0          ; 0: 3 clusters, 1536 bytes
 seek 0, 1536                    ; its size, the end of its chain
 read 0, 8                       ; 0, not -26
@@ -108,7 +108,7 @@ size 2                          ; -24
 raw 2, -1
 seek 2, 0                       ; -24
 
-seg                             ; 0x8C00: two files at once, which share FATBUF
+seg                             ; 0x40C00: two files at once, which share FATBUF
 open 0, "POS.BIN", 0            ; 0
 open 1, "MIX.BIN", 0            ; 1
 seek 0, 100000
@@ -126,7 +126,7 @@ size 1                          ; position 5008
 close 0
 close 1
 
-seg                             ; 0x9000: a mount dropped under an open file
+seg                             ; 0x41000: a mount dropped under an open file
 open 0, "POS.BIN", 0            ; 0
 seek 0, 1000                    ; 0
 select 1                        ; another slot: the mount dropped

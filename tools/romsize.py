@@ -276,8 +276,8 @@ def demo_tables(args: argparse.Namespace) -> dict[str, list[str]]:
                 marker.line(line)
                 # The image starts here; the .ORG and .RES before it are
                 # the variables, which are not in it
-                if re.match(r"^\s+\.ORG\s+0x8000\b", line):
-                    marker.part("`demo.nasm`, from `0x8000`",
+                if re.match(r"^\s+\.ORG\s+0x40000\b", line):
+                    marker.part("`demo.nasm`, from `0x40000`",
                                 "The entry, which jumps to the typewriter")
         else:
             marker.part(f"`demo/{base}`" if base == "text.nasm" else source_name(path),

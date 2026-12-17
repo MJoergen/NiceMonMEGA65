@@ -12,7 +12,7 @@ assembly in [examples_nasm/](../examples_nasm/README.md).
 |---|---|
 | `primes.c` | Asks for a limit, counts the primes up to it, and prints how many cycles and instructions that took, until it reads 0. It runs on its own, from address 0. |
 | `bench.bin`, `bench_win.bin` | nice_cpu's benchmark, `nice_cpu/bench/bench.c`, which `make hwtest` runs. It runs on its own, from address 0 ([CONTRIBUTING.md](../CONTRIBUTING.md#the-examples)). |
-| `weather.c`, `weather_parse.c` | A weather display on the screen, which fetches the weather from wttr.in over the board's Ethernet port ([The weather display](#the-weather-display), below). It runs under the monitor, at `0x8000`. |
+| `weather.c`, `weather_parse.c` | A weather display on the screen, which fetches the weather from wttr.in over the board's Ethernet port ([The weather display](#the-weather-display), below). It runs under the monitor, at `0x40000`. |
 
 ## The tools
 
@@ -51,7 +51,7 @@ A program on its own, at address 0, such as `primes.c`:
 
     nice_cpu/translator/nicebuild.py -o primes.bin examples_c/primes.c
 
-A program under the monitor, at `0x8000`, which calls the monitor's
+A program under the monitor, at `0x40000`, which calls the monitor's
 routines through `monitor/mon.h`, such as `weather.c`:
 
     nice_cpu/translator/nicebuild.py --monitor -O z \
@@ -93,13 +93,13 @@ serial port in place of `--eth`. In the emulator, the input comes from
     printf '1000\r0\r' | \
         nice_cpu/emulator/zig-out/bin/niceemu -i - examples_c/build/primes.bin
 
-A program **under the monitor** starts at `0x8000`, and the board's
+A program **under the monitor** starts at `0x40000`, and the board's
 monitor and BASIC load it. Copy `weather.bin` to the folder `NICE` of
 the SD card, with a card reader or over the link:
 
     tools/nicemon.py sd --eth 192.168.1.65 put examples_c/build/weather.bin WEATHER.BIN
 
-Then type `LOAD "WEATHER.BIN"` and `SYS 0x8000`, or `RUN
+Then type `LOAD "WEATHER.BIN"` and `SYS 0x40000`, or `RUN
 "WEATHER.BIN"`, at BASIC's `READY.`. `make tftpd` serves it from the PC
 instead, for `LOAD "WEATHER.BIN", "IP"`
 ([monitor/README.md](../monitor/README.md#the-network)). From the PC,
@@ -109,7 +109,7 @@ instead, for `LOAD "WEATHER.BIN", "IP"`
     make load FILE=examples_c/build/weather.bin ETH=192.168.1.65 ARGS=--monitor
 
 `niceemu` has no ROM, so the ROM, built with `make rom`, is joined in
-front of the program, and the input types `SYS 0x8000`
+front of the program, and the input types `SYS 0x40000`
 ([doc/PROGRAMMING.md](../doc/PROGRAMMING.md#programs-under-the-monitor)).
 `weather.bin` needs a network, which `niceemu` has only with
 `--eth-udp`, so `make weathertest` runs it against a server of the
@@ -168,7 +168,7 @@ Nexys4DDR, set it after each reset. Without it, the screen shows
 2. Write the settings file `WEATHER.CFG` (below) into the same folder,
    or leave it out and type the place at the start.
 3. On the board, at BASIC's `READY.`, type `LOAD "WEATHER.BIN"` and
-   then `SYS 0x8000`.
+   then `SYS 0x40000`.
 
 The board needs a network with a DHCP server, the service that hands out
 IP addresses, as most home routers have. When the board has no IP

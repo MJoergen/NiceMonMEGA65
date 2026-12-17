@@ -42,12 +42,12 @@
 ;
 ; It returns the number of results, 20.
 
-                .ORG    0x8000
-UDT_RESULTS     .EQU    0x9100
-UDT_BUF         .EQU    0x9180          ; the bytes of result 9
-UDT_SRC         .EQU    0x9188          ; and its source
-UDT_BUF2        .EQU    0x918A          ; the bytes of result 12
-UDT_SRC2        .EQU    0x918C          ; and its source
+                .ORG    0x40000
+UDT_RESULTS     .EQU    0x41100
+UDT_BUF         .EQU    0x41180         ; the bytes of result 9
+UDT_SRC         .EQU    0x41188         ; and its source
+UDT_BUF2        .EQU    0x4118A         ; the bytes of result 12
+UDT_SRC2        .EQU    0x4118C         ; and its source
 
 udt_main
                 MOVE    R7, UDT_RESULTS

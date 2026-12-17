@@ -39,7 +39,7 @@ PROGRAM = os.path.join(REPO, "monitor", "build", "tcp.bin")
 TIMERS = os.path.join(REPO, "monitor", "build", "tcpt.bin")
 PROGRAM_C = os.path.join(REPO, "monitor", "build", "tcp_c.bin")
 PROGRAM_HW = os.path.join(REPO, "monitor", "build", "tcphw.bin")
-RESULTS = 0x9100
+RESULTS = 0x41100
 E_NOIP, E_TCLOSED = -40, -56
 
 passed = 0
@@ -515,7 +515,7 @@ def free_port() -> int:
         return port
 
 
-def run(tmp: str, program: str, scripts: Mapping[int, Callable[[], Script]], keys: str = "SYS 0x8000\rHALT\r",
+def run(tmp: str, program: str, scripts: Mapping[int, Callable[[], Script]], keys: str = "SYS 0x40000\rHALT\r",
         extra: str = "", setup: Optional[Callable[[Peer], None]] = None) -> Tuple[List[int], int]:
     """A program run against a peer with scripts, which becomes PEER, with
     the monitor's input keys, the lines of a .bin file extra, and setup
@@ -599,7 +599,7 @@ def checks(r: Results) -> None:
     r.expect("tcp_open and tcp_listen without an IP address give E_NOIP", E_NOIP, E_NOIP)
     r.expect("tcp_open gives E_PORT for the ports 0 and 65536", -41, -41)
     r.expect("tcp_open gives E_TSIZE for a ring of 63 bytes, received or sent", -52, -52)
-    r.expect("tcp_open gives E_TSIZE for a block not aligned, or below 0x8000", -52, -52)
+    r.expect("tcp_open gives E_TSIZE for a block not aligned, or below 0x40000", -52, -52)
     r.expect("tcp_open gives E_NOROUTE for a host with no ARP, and the broadcast", -44, -44)
     check("ARP asked for 10.0.0.77, not for the broadcast",
           bytes([10, 0, 0, 77]) in peer.arps and b"\xff" * 4 not in peer.arps)
@@ -904,10 +904,10 @@ def timer_case(tmp: str, case: int) -> Tuple[List[int], List[bytes]]:
     results, and the frames it sent."""
     image = os.path.join(tmp, f"tcpt{case}.bin")
     with open(image, "w") as f:
-        f.write(open(MONITOR).read() + open(TIMERS).read() + f"00009000 {case:08X}\n")
+        f.write(open(MONITOR).read() + open(TIMERS).read() + f"00041000 {case:08X}\n")
     inp = os.path.join(tmp, "input")
     with open(inp, "w") as f:
-        f.write("SYS 0x8000\rHALT\r")
+        f.write("SYS 0x40000\rHALT\r")
     eth_in = os.path.join(tmp, f"in{case}")
     eth_out = os.path.join(tmp, f"out{case}")
     lines: List[str] = []
@@ -1031,15 +1031,15 @@ def main() -> None:
             check("tcp_c.c: the peer's 200 bytes came back on port 3010",
                   c.received == ask and c.got_fin, f"{len(c.received)} bytes, FIN {c.got_fin}")
             n = 20000
-            _, value = run(tmp, PROGRAM_HW, {2001: Echo}, 'IP "10.0.0.9"\rSYS 0x8000\rHALT\r',
-                           f"00009000 0A000002\n00009001 000007D1\n00009002 {n:08X}\n")
+            _, value = run(tmp, PROGRAM_HW, {2001: Echo}, 'IP "10.0.0.9"\rSYS 0x40000\rHALT\r',
+                           f"00041000 0A000002\n00041001 000007D1\n00041002 {n:08X}\n")
             check("tcphw.nasm, hwtest's program: 20000 bytes echoed after IP \"10.0.0.9\"",
                   value == 0, f"returned {value}")
             c = conn(2001)
             check("tcphw.nasm: the peer received them", c.received == bytes(
                 (7 * i + (i >> 8)) & 0xFF for i in range(n)) and c.got_fin)
-            _, value = run(tmp, PROGRAM_HW, {}, 'IP "10.0.0.9"\rSYS 0x8000\rHALT\r',
-                           f"00009000 00000000\n00009001 00000BCC\n00009002 {n:08X}\n",
+            _, value = run(tmp, PROGRAM_HW, {}, 'IP "10.0.0.9"\rSYS 0x40000\rHALT\r',
+                           f"00041000 00000000\n00041001 00000BCC\n00041002 {n:08X}\n",
                            setup=connect_at_start(3020, Echo()))
             check("tcphw.nasm: 20000 bytes echoed by a peer that connects to port 3020, where "
                   "it listens", value == 0, f"returned {value}")

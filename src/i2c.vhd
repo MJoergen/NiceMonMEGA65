@@ -1,4 +1,4 @@
--- The I2C master at 0xFFFFFF97-9D (issue #105), a device of board_io.vhd:
+-- The I2C master at 0xFFFFFF97-9C (issue #105), a device of board_io.vhd:
 -- a whole transaction with a chip on the board's I2C bus, started by one
 -- write of its command, with up to 16 bytes of data. The ROM reads the
 -- MEGA65's real-time clock through it, and the Nexys4DDR has its

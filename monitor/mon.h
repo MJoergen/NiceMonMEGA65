@@ -3,7 +3,7 @@
 // mon.nasm, whose stubs call the entries: a call to one of these functions
 // is a call to the stub of its name, such as _mon_scr_cls for the entry
 // scr_cls. Every function here starts with mon_, so that its name clashes
-// with none of the program's. The program runs at 0x8000, with the ROM
+// with none of the program's. The program runs at 0x40000, with the ROM
 // visible, as every program for the monitor does. printf and the other
 // output of the C library reach the monitor's outputs through the putc
 // vector, without this header.
@@ -72,17 +72,6 @@ unsigned mon_scr_color(unsigned color);
 #define MON_BG_LIGHT_GREEN   0x8E800000u
 #define MON_BG_LIGHT_BLUE    0x0DF00000u
 #define MON_BG_DARK_BLUE     0x03600000u
-
-// The hiding of the ROM (issue #177, doc/PROGRAMMING.md, "Hiding the
-// ROM"): a write of
-// MON_HIDE_BASIC to the word MON_ROM_HIDE, with nice_poke, puts the RAM at
-// 0x2800-0x7FFF instead of BASIC, one of MON_HIDE_ALL at 0x0000-0x7FFF
-// instead of the whole ROM, and one of 0 shows it again, as the monitor
-// does when the program returns. While the whole ROM is hidden, the
-// program calls no function of this header.
-#define MON_ROM_HIDE         0xFFFFFF9Du
-#define MON_HIDE_BASIC       1u
-#define MON_HIDE_ALL         2u
 
 // The files of the SD card's FAT32 file system, from table 1.1, and
 // mon_fs_write and mon_fs_delete from table 1.2 (monitor/README.md,

@@ -44,13 +44,13 @@
 ;
 ; It returns the number of results, 20.
 
-                .ORG    0x8000
-NTT_RESULTS     .EQU    0x9100
-NTT_CFG         .EQU    0x9180          ; the words of results 0 and 2
-NTT_BUF         .EQU    0x9190          ; the bytes of result 9
-NTT_SRC         .EQU    0x9193          ; and its source
-NTT_BUF2        .EQU    0x9195          ; the bytes of result 13
-NTT_SRC2        .EQU    0x919A          ; and its source
+                .ORG    0x40000
+NTT_RESULTS     .EQU    0x41100
+NTT_CFG         .EQU    0x41180         ; the words of results 0 and 2
+NTT_BUF         .EQU    0x41190         ; the bytes of result 9
+NTT_SRC         .EQU    0x41193         ; and its source
+NTT_BUF2        .EQU    0x41195         ; the bytes of result 13
+NTT_SRC2        .EQU    0x4119A         ; and its source
 
 ntt_main
                 MOVE    R7, NTT_RESULTS

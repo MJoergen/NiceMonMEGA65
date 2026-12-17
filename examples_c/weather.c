@@ -1,7 +1,7 @@
 // A weather display (issue #128): the weather of a place from wttr.in over
 // plain HTTP, fetched again every 10 minutes, and the date and the time,
 // large, from the clock of the time of day. It runs under the monitor,
-// at 0x8000, and uses the network of the ROM from C: DNS, a TCP
+// at 0x40000, and uses the network of the ROM from C: DNS, a TCP
 // connection, and the poll (monitor/README.md, "TCP and DNS"). R fetches
 // at once, and Q returns to the monitor. The blocks of the clock and the
 // arrows of the wind are the character ROM's, so it needs the core of

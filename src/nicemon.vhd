@@ -52,16 +52,19 @@
 --                          stack below 0xFFFFFF00 lands in the top of the
 --                          memory, and so do the words of 0xFFFFFF00-FF
 --                          that are not registers.
---   0x00000000-0x00007FFF  The ROM, 2^G_ROM_ADDR_BITS words from G_ROM_FILE
+--   0x00000000-0x0000FFFF  The ROM, 2^G_ROM_ADDR_BITS words from G_ROM_FILE
 --                          (src/rom.vhd), which the core boots from, as
---                          QNICE-FPGA's monitor is at 0x0000-0x7FFF.
+--                          QNICE-FPGA's monitor is at 0x0000-0x7FFF: 64K
+--                          words on the MEGA65, and 32K, to 0x7FFF, on
+--                          the Nexys4DDR. The image ends at 0x7FFF.
 --                          It is in front of the RAM here alone, and does
 --                          not repeat with it, so the RAM under it is at
---                          0x00010000-17FFF with a RAM of 2^16 words, and
---                          at 0x00020000-27FFF with one of 2^17 (issue
---                          #210). A write to it writes the RAM under it,
---                          which a read sees there, or here once the ROM
---                          is hidden (issue #177).
+--                          0x00010000 and 0x00040000 with a RAM of 2^16
+--                          words, and at 0x00020000 and 0x00040000 with
+--                          one of 2^17 (issue #210). 0x00040000 is where a
+--                          program is (issue #238), so a write to the ROM
+--                          writes the RAM under it, the program's, which a
+--                          read sees there, or here once the ROM is hidden.
 --                          A write to its lower part, the monitor's, below
 --                          G_ROM_BASIC, 0x2800, does not reach the ROM;
 --                          one by the core closes the lock of the upper
@@ -72,10 +75,8 @@
 --                          (issue #153); with G_ROM_WRITE false, as on the
 --                          Nexys4DDR, none does. Bit 3 of the link's
 --                          control register hides it, so that the RAM is at
---                          0 as in the emulator, and so does bit 1 of
---                          0xFFFFFF9D, the core's; bit 0 of 0xFFFFFF9D
---                          hides BASIC's part alone, 0x2800-0x7FFF. A
---                          build without G_ROM_FILE has no ROM.
+--                          0 as in the emulator. A build without
+--                          G_ROM_FILE has no ROM.
 --   0x10000000-0x5FFFFFFF  The byte windows of DEVICES.md §9 (src/mem.vhd),
 --                          for the data bus and the link: an address A
 --                          reaches word (A >> 2) AND 0x03FFFFFF, the
@@ -254,11 +255,11 @@
 --                          until it ends. A start of the core resets it.
 --   0xFFFFFF90-0xFFFFFF9F  The board's devices (src/board_io.vhd): 90-96
 --                          with G_BOARD_IO (the Nexys4DDR), 97-9C with G_I2C,
---                          and 9D-9F on every board. Without them, and in
+--                          and 9E-9F on every board. Without them, and in
 --                          the words that are not registers, a read
 --                          returns 0 and a write is dropped. Reset clears the writable ones, or
 --                          sets them as 9F says; a start of the core does
---                          not, but for 9D.
+--                          not.
 --     90  The 16 LEDs, bit n for LED n. Read and write.
 --     91  RGB LED 0: bits 11..8 red, 7..4 green, 3..0 blue, each a level
 --         of 0 to 15. Read and write.
@@ -279,12 +280,7 @@
 --         0, no I2C master, as long as nothing writes it.
 --     99-9C  Its data, 16 bytes, byte 0 in bits 7..0 of 99. Read and
 --         write.
---     9D  The core's hiding of the ROM (issue #177): bit 0 hides BASIC's
---         part, 0x2800-0x7FFF, and bit 1 the whole ROM, so that the RAM
---         under it is there instead, for the core, the link, and the byte
---         windows. Bits 31..2 read 0. Read and write. It is 0 while the
---         core is held, so reset, a start, and a clear leave the ROM
---         shown. In niceemu it is plain memory, whose ROM is RAM.
+--     9D  Reserved, reads 0 (issue #238).
 --     9E  The words of the RAM, 2^G_RAM_ADDR_BITS: 0x20000 on the MEGA65
 --         and 0x10000 on the Nexys4DDR. Read only. In niceemu it is plain
 --         memory, which reads 0 after the clear, and 0 means no limit.
@@ -473,7 +469,7 @@ entity nicemon is
       -- has the sprites of §13 too with G_SPRITES.
       G_BITMAP           : boolean := false;
       G_SPRITES          : boolean := false;
-      -- The board has an I2C bus, whose master is at 0xFFFFFF97-9D
+      -- The board has an I2C bus, whose master is at 0xFFFFFF97-9C
       G_I2C              : boolean := false;
       -- The sound at 0xFFFFFF08-0F: 0 none, 1 the synthesizer alone, 2 the
       -- synthesizer and the sample player (src/devices.vhd). The
@@ -851,9 +847,6 @@ architecture synthesis of nicemon is
    signal brd_rdata   : std_logic_vector(31 downto 0);
    -- The cycles of the UART's bit, from the baud rate at 0xFFFFFF9F
    signal uart_div : std_logic_vector(15 downto 0);
-   -- The core's hiding of the ROM at 0xFFFFFF9D, for src/mem.vhd
-   signal rom_hide : std_logic_vector(1 downto 0);
-
    -- The number of the core's data reads of 0xFFFFFF01 since it was written
    signal read_count : std_logic_vector(31 downto 0) := (others => '0');
 
@@ -1039,16 +1032,12 @@ begin
 
    cpu_rst <= rst_i or cpu_hold;
 
-   -- A write to the core's hiding of the ROM, 0xFFFFFF9D, changes the
-   -- memory map, so the core fetches again from the next instruction
-   -- (ISA.md §8.2, issue #188). board_io.vhd takes the write in the cycle
-   -- the bus takes it, and mem.vhd's fetches see it from the next cycle.
+   -- No write of the core changes the memory map (ISA.md §8.2, issue
+   -- #238), so nice_core names no word with G_MAP_BASE and G_MAP_MASK.
    i_core : entity work.nice_core
       generic map (
-         G_BREAKS   => G_BREAKS,
-         G_WATCHES  => G_WATCHES,
-         G_MAP_BASE => C_BRD_BASE & X"D",
-         G_MAP_MASK => X"FFFFFFFF"
+         G_BREAKS  => G_BREAKS,
+         G_WATCHES => G_WATCHES
       )
       port map (
          clk_i         => clk_i,
@@ -1510,7 +1499,6 @@ begin
          clk_i        => clk_i,
          rst_i        => rst_i,
          rom_hidden_i => rom_hidden,
-         rom_hide_i   => rom_hide,
          link_i       => link_owns,
          rom_wr_o     => mem_rom_wr,
          core_rst_i   => cpu_rst,
@@ -1552,7 +1540,6 @@ begin
       port map (
          clk_i       => clk_i,
          rst_i       => rst_i,
-         core_rst_i  => cpu_rst,
          stb_i       => brd_stb,
          we_i        => bus_we,
          addr_i      => bus_addr(3 downto 0),
@@ -1566,7 +1553,6 @@ begin
          sw_i        => brd_sw_i,
          uart_baud_o => uart_baud_o,
          uart_div_o  => uart_div,
-         rom_hide_o  => rom_hide,
          i2c_scl_o   => i2c_scl_o,
          i2c_sda_o   => i2c_sda_o,
          i2c_scl_i   => i2c_scl_i,
@@ -2045,17 +2031,6 @@ begin
       -- psl c_link_paused : cover
       --    {link_take and cpu_paused and not cpu_hold and not cpu_halted and not rst_i; link_ack};
       -- psl c_clear : cover {clearing and not rst_i};
-
-      -- A write of the core to 0xFFFFFF9D, the word that G_MAP_BASE names,
-      -- changes mem.vhd's map for every fetch that the bus takes from the
-      -- next cycle on, as nice_cpu's pipeline.vhd needs (its contract a,
-      -- issue #188): board_io.vhd takes it in the cycle the bus does.
-      -- psl f_map_write : assert always
-      --    {core_take = '1' and dbus_we = '1' and dbus_addr = X"FFFFFF9D"} |=>
-      --    {rom_hide = prev(dbus_wdata(1 downto 0))};
-      -- psl c_map_write : cover
-      --    {core_take = '1' and dbus_we = '1' and dbus_addr = X"FFFFFF9D" and
-      --     dbus_wdata(1 downto 0) = "11"};
 
       gen_formal_rom : if G_ROM_FILE /= "" generate
       begin

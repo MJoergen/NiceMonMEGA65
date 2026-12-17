@@ -3,10 +3,10 @@ HELP lists the statements
 READY.
 load
 ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-Words loaded: 2, 00008000 to 00008001
+Words loaded: 2, 00040000 to 00040001
 READY.
-bsave "test", 0x8000, 2
-Words saved: 2, 00008000 to 00008001
+bsave "test", 0x40000, 2
+Words saved: 2, 00040000 to 00040001
 READY.
 dir
 Directory of NICE in slot 0
@@ -15,12 +15,12 @@ test.BIN                          36
 Files: 2, directories: 0
 READY.
 load "TEST.BIN"
-Words loaded: 2, 00008000 to 00008001
+Words loaded: 2, 00040000 to 00040001
 READY.
-dump 0x8000, 2
-00008000 1234ABCD 00000005
+dump 0x40000, 2
+00040000 1234ABCD 00000005
 READY.
-bsave "hello.bin", 0x8000, 0
+bsave "hello.bin", 0x40000, 0
 Words saved: 0
 READY.
 load "hello.bin"
@@ -42,19 +42,19 @@ Syntax error
 SAVE "NAME" [, S]   save the program as the text NAME.BAS
 SAVE "NAME", "IP"   save it to the TFTP server at IP (nicemon.py tftpd --write)
 READY.
-save "x", 0x8000
+save "x", 0x40000
 File error 27, no such slot
 READY.
-bsave "x", 0x8000, 1, 2
+bsave "x", 0x40000, 1, 2
 File error 27, no such slot
 READY.
-bsave "x", 0x8000, 0x100000000
+bsave "x", 0x40000, 0x100000000
 Illegal quantity
 READY.
 savex
 Syntax error; HELP lists the statements
 READY.
-BSAVE "a:b", 0x8000, 1
+BSAVE "a:b", 0x40000, 1
 File error 20, not a valid name
 READY.
 delete
@@ -75,7 +75,7 @@ Directory of NICE in slot 1
 HELLO.BIN                      11556
 Files: 1, directories: 0
 READY.
-bsave "full.bin", 0x8000, 256
+bsave "full.bin", 0x40000, 256
 File error 30, the card or the folder is full
 READY.
 dir
@@ -87,8 +87,8 @@ READY.
 delete "full.bin"
 Deleted full.bin
 READY.
-bsave "full.bin", 0x8000, 2
-Words saved: 2, 00008000 to 00008001
+bsave "full.bin", 0x40000, 2
+Words saved: 2, 00040000 to 00040001
 READY.
 dir
 Directory of NICE in slot 1
@@ -107,7 +107,7 @@ Screen:
 |HELLO.BIN                      11556
 |Files: 1, directories: 0
 |READY.
-|bsave "full.bin", 0x8000, 256
+|bsave "full.bin", 0x40000, 256
 |File error 30, the card or the folder is full
 |READY.
 |dir
@@ -119,8 +119,8 @@ Screen:
 |delete "full.bin"
 |Deleted full.bin
 |READY.
-|bsave "full.bin", 0x8000, 2
-|Words saved: 2, 00008000 to 00008001
+|bsave "full.bin", 0x40000, 2
+|Words saved: 2, 00040000 to 00040001
 |READY.
 |dir
 |Directory of NICE in slot 1
@@ -142,8 +142,8 @@ Free cluster summary uninitialized (should be 2)
 IMAGE: 3 files, 68526/68528 clusters
 Files in NICE: HELLO.BIN full.bin
 FULL.BIN:
-00008000 1234abcd
-00008001 00000005
+00040000 1234abcd
+00040001 00000005
 What the card holds that super.img did not:
 Sectors changed outside the volume: none
 FSInfo free count: 0001F7E5 -> FFFFFFFF
@@ -157,7 +157,7 @@ NICE C3 entry 2:
 NICE C3 entry 3:
   was zeros
   now "\xe5EST    BIN" attr 20 case 08 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 27 size 36
-C27, of no file: 36 bytes not 0, SHA-256 c1e808d474a019ac
+C27, of no file: 36 bytes not 0, SHA-256 a2ead374cfa40a24
 What the card holds that full.img did not:
 Sectors changed outside the volume: none
 FSInfo free count: 00000003 -> FFFFFFFF
@@ -168,10 +168,10 @@ FAT 2: the same changes
 NICE C3 entry 3:
   was zeros
   now "FULL    BIN" attr 20 case 18 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 68527 size 36
-NICE/FULL.BIN: 36 bytes, "00008000 1234abcd\x0a00008001 00000005\x0a"
+NICE/FULL.BIN: 36 bytes, "00040000 1234abcd\x0a00040001 00000005\x0a"
 NICE/FULL.BIN: its sector 0 past the size: 476 bytes, zeros
-C68528, of no file: 512 bytes not 0, SHA-256 360f0687e40ef46a
-C68529, of no file: 512 bytes not 0, SHA-256 cfa1eb6481dbc380
+C68528, of no file: 512 bytes not 0, SHA-256 9c9ed7d31575821d
+C68529, of no file: 512 bytes not 0, SHA-256 88507625c7df9fab
 Sector writes, 91:
 mount 0, C3, FSInfo, FAT1+0, FAT2+0, C27, C3, FSInfo, C3, FAT1+0, FAT2+0,
 FAT1+0, FAT2+0, FAT1+0, FAT2+0, FAT1+0, FAT2+0, FAT1+0, FAT2+0, FAT1+0,

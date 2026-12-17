@@ -2,7 +2,7 @@
 -- SymbiYosys. Every input is free, so the solver writes and reads any word,
 -- and presses any button, at any time. G_BOARD_IO is the task's: with the
 -- registers, or without them; and so is G_I2C, with the I2C master, whose
--- lines are free too. The core's reset, crst_i, is free as well.
+-- lines are free too.
 --
 -- RESET
 -- The first cycle is a reset.
@@ -18,7 +18,6 @@ entity formal_board_io is
    port (
       clk_i   : in  std_logic;
       rst_i   : in  std_logic;
-      crst_i  : in  std_logic;
       stb_i   : in  std_logic;
       we_i    : in  std_logic;
       addr_i  : in  std_logic_vector(3 downto 0);
@@ -50,7 +49,6 @@ begin
       port map (
          clk_i       => clk_i,
          rst_i       => rst_i,
-         core_rst_i  => crst_i,
          stb_i       => stb_i,
          we_i        => we_i,
          addr_i      => addr_i,
@@ -64,7 +62,6 @@ begin
          sw_i        => sw_i,
          uart_baud_o => open,
          uart_div_o  => open,
-         rom_hide_o  => open,
          i2c_scl_o   => open,
          i2c_sda_o   => open,
          i2c_scl_i   => scl_i,

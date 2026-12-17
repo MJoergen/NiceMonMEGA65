@@ -48,7 +48,7 @@ settle the three open questions of #54.
   fallback in software ([The FPU](#the-fpu)).
 - **BASIC is the ROM's main loop.** It replaces `monitor_cmd.nasm`
   whole: the monitor's commands become statements. The dispatch table,
-  the HAL, and the programs at `0x8000` stay as they are.
+  the HAL, and the programs at `0x40000` stay as they are.
 - **NICE assembly from stage 2 on.** Stage 1, the shell, was written
   in C, in `basic.c`. The first step of stage 2 ported it to
   assembly, #115, and every stage after it is written in assembly,
@@ -263,11 +263,11 @@ hex.
 - **A `.bin` file and BASIC share the RAM.** BASIC has its variables
   there from stage 2 on, and its program from stage 3 on, so a `.bin`
   word below the top of BASIC's memory means `NEW` first. A program
-  at `0x8000` is started before a variable is made. A routine for a
+  at `0x40000` is started before a variable is made. A routine for a
   BASIC program to call is loaded above that top, which `HIMEM`
   holds, as BBC BASIC has it: `PRINT HIMEM` reads it, and
-  `HIMEM = 0x9000` lowers it, where the C64 has `POKE 55` and `56`.
-- **nice_chess** is then `LOAD "CHESS.BIN"` and `SYS 0x8000`, where it
+  `HIMEM = 0x41000` lowers it, where the C64 has `POKE 55` and `56`.
+- **nice_chess** is then `LOAD "CHESS.BIN"` and `SYS 0x40000`, where it
   was `load CHESS.BIN` and `r`. `RUN "CHESS.BIN"` does both, since
   stage 4.
 
@@ -1589,7 +1589,7 @@ monitor had the entries, 26 to 31, since #111.
   variable `K` of `TCP SEND#N, A$, K`, as it does after `INPUT`.
 - **The block** is one of the heap, the handle, the control block of
   32 words, and the two rings, packed: 289 words with the rings of 512
-  bytes. The monitor takes a control block at `0x8000` or above only,
+  bytes. The monitor takes a control block at `0x40000` or above only,
   so BASIC's own RAM is no place for it. The block's back word is
   `TAG_PIN` plus the channel's number less 1, and the sweep leaves it
   in its place while the channel's word has its address, as the ROM
@@ -1987,7 +1987,7 @@ entries alone (#152). Its workspace is the program's RAM:
 
 | From | What | Grows |
 |---|---|---|
-| `0x8000` | The program: its lines, tokenized | Up, at an edit |
+| `0x40000` | The program: its lines, tokenized | Up, at an edit |
 | after it | The names, the variables, and the arrays | Up, as a program makes them |
 | | Free | |
 | below the frames | The strings | Down |
@@ -1995,11 +1995,11 @@ entries alone (#152). Its workspace is the program's RAM:
 | the top | The stack of the processor, of BASIC and of a routine that `SYS` calls, down from `0xFFFFE000` | Down |
 
 - The top is the size of the RAM, from `0xFFFFFF9E`, less the
-  variables and room for the stack. The program is from `0x8000` on
-  the MEGA65, and from `0x10000` on the Nexys4DDR, with the RAM under
-  the ROM first (#212). To the default `HIMEM`, `0x1DC00`, that is 87K
-  words on the MEGA65 and 55K on the Nexys4DDR. In `niceemu`, where the word reads
-  0, BASIC takes the MEGA65's size.
+  variables and room for the stack. The program is from `0x40000`, the
+  RAM's first word, with the RAM under the ROM first (#238). To the
+  default `HIMEM`, `0x5DC00` on the MEGA65 and `0x4DC00` on the
+  Nexys4DDR, that is 119K words and 55K. In `niceemu`, where the word
+  reads 0, BASIC takes the MEGA65's size.
 - The variables are 8K words, `MON_VARS` and `BASIC_WORDS`: the
   monitor's 4K and BASIC's 4K. BASIC's were 2K, at
   `0xFFFFE800`–`EFFF`, of which its stage 3 used 1585, and left 463
@@ -2043,7 +2043,7 @@ entries alone (#152). Its workspace is the program's RAM:
   is read with no step over the name. In stage 2 a variable is made by
   an assignment alone, `V =` at the start of a statement or after `LET`,
   so that a line that only names one, or a typo, does not write over a
-  program at `0x8000`. A name with no variable is an `Undefined
+  program at `0x40000`. A name with no variable is an `Undefined
   variable` when it runs. A variable that was never assigned has
   `0xFFFFFFFF` in the high word of its double, a NaN, which no variable
   holds otherwise, as a program never sees one. Stage 3 keeps the
@@ -2068,7 +2068,7 @@ entries alone (#152). Its workspace is the program's RAM:
   offset. So `CLR` drops the arrays by setting a pointer and the
   entries' high words.
 - The program's end is a pointer in BASIC's own RAM, and an empty
-  program writes no word at `0x8000`. So the `NEW` of a `.bin` file's
+  program writes no word at `0x40000`. So the `NEW` of a `.bin` file's
   load leaves the file's words as they are. A `LOAD` of a `.bin` file
   that writes a word below `HIMEM` may write over the program and its
   variables, so it ends with a `NEW`, and at `READY.`, also in a
@@ -2098,7 +2098,7 @@ entries alone (#152). Its workspace is the program's RAM:
   variables.
 - A routine that `SYS` calls keeps the variables, whether it
   returns or ends through `mon_exit`, as a routine above `HIMEM`
-  must. So a program at `0x8000` that `SYS` starts may leave the
+  must. So a program at `0x40000` that `SYS` starts may leave the
   table broken, and the walk of the table stops at its end pointer
   and at a length above 16, and is never lost in it.
 

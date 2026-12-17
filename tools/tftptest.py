@@ -82,18 +82,18 @@ def check(name: str, ok: bool, detail: str = "") -> None:
 
 # The files of the folder served
 def prog() -> bytes:
-    """300 lines that write 9000 to 912B."""
-    return b"".join(f"{0x9000 + i:08X} {i * 3:08X}\n".encode() for i in range(300))
+    """300 lines that write 41000 to 4112B."""
+    return b"".join(f"{0x41000 + i:08X} {i * 3:08X}\n".encode() for i in range(300))
 
 
 def lines_bin() -> bytes:
-    """Lines of issue #151's L1 and L2: A000, A006, and A007 load, a line
+    """Lines of issue #151's L1 and L2: 42000, 42006, and 42007 load, a line
     of blanks only is passed over, and five are skipped from line 2: a
     DEL, a NUL, a byte from 0x80, a control code, and text after 80
-    blanks. The 100 blanks after A006's word are dropped."""
-    return b"".join([b"A000 1\n", b"A001 2\x7f\n", b"A002 3\x00\n", b"A003 4\x80\n",
-                     b"A004\x01 5\n", b" " * 100 + b"\n", b" " * 80 + b"A005 6\n",
-                     b"A006 7" + b" " * 100 + b"\n", b"A007 8\r\n"])
+    blanks. The 100 blanks after 42006's word are dropped."""
+    return b"".join([b"42000 1\n", b"42001 2\x7f\n", b"42002 3\x00\n", b"42003 4\x80\n",
+                     b"42004\x01 5\n", b" " * 100 + b"\n", b" " * 80 + b"42005 6\n",
+                     b"42006 7" + b" " * 100 + b"\n", b"42007 8\r\n"])
 
 
 FILES = {
@@ -266,10 +266,10 @@ def test_write(port: int, folder: str) -> None:
     with open(os.path.join(folder, "f512.bin"), "rb") as f:
         check("tftpd --write f512.bin, which is there: replaced", f.read() == b"replaced\n",
               str(res))
-    res = put(port, "PROG.BIN", b"00009000 00000001\n")
+    res = put(port, "PROG.BIN", b"00041000 00000001\n")
     with open(os.path.join(folder, "prog.bin"), "rb") as f:
         check("tftpd --write PROG.BIN: prog.bin replaced, with its name",
-              f.read() == b"00009000 00000001\n" and "PROG.BIN" not in os.listdir(folder),
+              f.read() == b"00041000 00000001\n" and "PROG.BIN" not in os.listdir(folder),
               str(res))
     os.mkdir(os.path.join(folder, "sub"))
     for name, mode, code in (("a/b", "octet", 2), (".x", "octet", 2), ("", "octet", 2),
@@ -443,11 +443,11 @@ def test_monitor(server_port: int, folder: str, readonly: str, ro_port: int,
     inp = os.path.join(tmp, "input")
     with open(inp, "w") as f:
         f.write('IP "10.0.0.9"\rDIR "10.0.0.2"\rLOAD "PROG.BIN", "10.0.0.2"\r'
-                'DUMP 0x9000, 4\rDUMP 0x912B, 1\rLOAD "nosuch.bin", "10.0.0.2"\r'
-                'LOAD "lines.bin", "10.0.0.2"\rDUMP 0xA000, 8\rNEW\r'
+                'DUMP 0x41000, 4\rDUMP 0x4112B, 1\rLOAD "nosuch.bin", "10.0.0.2"\r'
+                'LOAD "lines.bin", "10.0.0.2"\rDUMP 0x42000, 8\rNEW\r'
                 '10 PRINT "SAVED"\r20 END\rSAVE "hi", "10.0.0.2"\r'
-                'BSAVE "words", 0x9000, 300, "10.0.0.2"\r'
-                'BSAVE "w256", 0x9000, 256, "10.0.0.2"\rBSAVE "w0", 0x9000, 0, "10.0.0.2"\r'
+                'BSAVE "words", 0x41000, 300, "10.0.0.2"\r'
+                'BSAVE "w256", 0x41000, 256, "10.0.0.2"\rBSAVE "w0", 0x41000, 0, "10.0.0.2"\r'
                 f'SAVE "ro", "10.0.0.2:{ro_port}"\rNEW\rLOAD "hi", "10.0.0.2"\rLIST\r'
                 'HALT\r')
     try:
@@ -468,21 +468,21 @@ def test_monitor(server_port: int, folder: str, readonly: str, ro_port: int,
     at = lines.index(listed) + 1 if listed in lines else -1
     check("monitor: DIR \"10.0.0.2\" lists the folder",
           at > 0 and lines[at:at + len(want)] == want, "\n".join(lines[at:at + 9]))
-    for line in ("Words loaded: 300, 00009000 to 0000912B",
-                 "00009000 00000000 00000003 00000006 00000009",
-                 "0000912B 00000381",
+    for line in ("Words loaded: 300, 00041000 to 0004112B",
+                 "00041000 00000000 00000003 00000006 00000009",
+                 "0004112B 00000381",
                  "TFTP error 1, File not found",
-                 "Words loaded: 3, 0000A000 to 0000A007",
-                 "0000A000 00000001 00000000 00000000 00000000",
-                 "0000A004 00000000 00000000 00000007 00000008",
-                 "Words saved: 300, 00009000 to 0000912B",
-                 "Words saved: 256, 00009000 to 000090FF",
+                 "Words loaded: 3, 00042000 to 00042007",
+                 "00042000 00000001 00000000 00000000 00000000",
+                 "00042004 00000000 00000000 00000007 00000008",
+                 "Words saved: 300, 00041000 to 0004112B",
+                 "Words saved: 256, 00041000 to 000410FF",
                  "Words saved: 0",
                  "TFTP error 2, Writing is not allowed: tftpd --write allows it",
                  '10 PRINT "SAVED"',
                  "20 END"):
         check(f"monitor: {line}", line in lines, out[-600:])
-    words = b"".join(f"{0x9000 + i:08x} {i * 3:08x}\n".encode() for i in range(300))
+    words = b"".join(f"{0x41000 + i:08x} {i * 3:08x}\n".encode() for i in range(300))
     for name, content in (("hi.BAS", b'10 PRINT "SAVED"\n20 END\n'), ("words.BIN", words),
                           ("w256.BIN", words[:256 * 18]), ("w0.BIN", b"")):
         path = os.path.join(folder, name)

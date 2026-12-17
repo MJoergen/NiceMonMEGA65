@@ -9,7 +9,7 @@ size of the screen's memory (Makefile): 32768, as niceemu and the MEGA65
 have it, with 153 rows of history after the 20480 words of a picture,
 8192, as the Nexys4DDR has, with 70 after the screen's rows, and 4096,
 the fewest that a board can have, which leaves room for 19 rows. For each, the
-monitor runs with DUMP 0x8000, N, for an N whose rows fill part of the
+monitor runs with DUMP 0x40000, N, for an N whose rows fill part of the
 history and one whose rows go round its ring, and
 with Page Up more times than there are rows back, then the same and
 three Page Downs, then the same and one Page Up more, then the same and
@@ -17,7 +17,7 @@ VER, which shows the screen again. The cursor keys up and down are
 BASIC's screen editor's, as vim's (issue #187): up at the top line
 scrolls the history back a row, with the cursor on the display's top
 row, and while the history is shown the cursor moves a row, and the
-view scrolls with it. The monitor runs with DUMP 0x8000, N, HOME, and
+view scrolls with it. The monitor runs with DUMP 0x40000, N, HOME, and
 five ups, then more ups than there are rows back, which stop at the
 history's first row, then the same and three downs, which move the
 cursor alone, then the same and as many downs as take it to the
@@ -132,7 +132,7 @@ def expected(text: list[str], back: int) -> list[str]:
 def test(emu: str, monitor: str, words: int, tmp: str) -> None:
     hcap = history(words)
     for count in COUNTS[words]:
-        base = f"dump 0x8000, 0x{count:X}\r".encode()
+        base = f"dump 0x40000, 0x{count:X}\r".encode()
         ups = PAGE_UP * 20
         downs = ups + PAGE_DOWN * 3
         rows = downs + PAGE_UP
@@ -154,7 +154,7 @@ def test(emu: str, monitor: str, words: int, tmp: str) -> None:
                 want_back = min(want_back + PAGE, min(scrolled, hcap))
             else:
                 want_back = 0
-            what = f"{words} words, DUMP 0x8000, 0x{count:X}, {name}"
+            what = f"{words} words, DUMP 0x40000, 0x{count:X}, {name}"
             check(f"{what}: V_HSIZE {words}, V_HCAP {hcap}",
                   (hsize, hcap_got) == (words, hcap),
                   f"got {hsize}, {hcap_got}")
@@ -176,7 +176,7 @@ def test_rows(emu: str, monitor: str, words: int, tmp: str) -> None:
     """The cursor keys up and down, a row of the history at a time."""
     hcap = history(words)
     count = COUNTS[words][0]
-    base = f"dump 0x8000, 0x{count:X}\r".encode() + HOME
+    base = f"dump 0x40000, 0x{count:X}\r".encode() + HOME
     text, _ = run(emu, monitor, words, base, tmp)
     most = min(max(0, len(text) - ROWS), hcap)
     ups = base + UP * (most + 5)
@@ -195,7 +195,7 @@ def test_rows(emu: str, monitor: str, words: int, tmp: str) -> None:
     for name, keys, want_back, y in stages:
         text, mem = run(emu, monitor, words, keys, tmp)
         got_back = mem.get(VARS + 9, -1)
-        what = f"{words} words, DUMP 0x8000, 0x{count:X}, {name}"
+        what = f"{words} words, DUMP 0x40000, 0x{count:X}, {name}"
         check(f"{what}: V_BACK {want_back}", got_back == want_back,
               f"got {got_back}")
         on = bool(mem[SCR_CTL] & HIST_SHOWN)

@@ -41,53 +41,53 @@ BADSUM~1.BIN                      15
 Files: 34, directories: 0
 READY.
 load "my prog.bin"
-Words loaded: 642, 00008000 to 00008281
+Words loaded: 642, 00040000 to 00040281
 READY.
-sys 0x8000
-Hello from 00008000, table 0001000B
+sys 0x40000
+Hello from 00040000, table 0001000B
 at column 40
 on the line only
 Returned 0000002A
 READY.
 load "MYPROG~1.BIN"
-Words loaded: 642, 00008000 to 00008281
+Words loaded: 642, 00040000 to 00040281
 READY.
 load "MY PROG.BIN"
-Words loaded: 642, 00008000 to 00008281
+Words loaded: 642, 00040000 to 00040281
 READY.
 load "mixed.bin"
 Words loaded: 0
-Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00008000 to FFFEFFFF
+Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00040000 to FFFEFFFF
 READY.
 load "LOWER.BIN"
 Words loaded: 0
-Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00008000 to FFFEFFFF
+Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00040000 to FFFEFFFF
 READY.
 load "across a sector.bin"
 Words loaded: 0
-Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00008000 to FFFEFFFF
+Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00040000 to FFFEFFFF
 READY.
 load "ACROSS A CLUSTER.BIN"
 Words loaded: 0
-Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00008000 to FFFEFFFF
+Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00040000 to FFFEFFFF
 READY.
 load "bad sum.bin"
 File error 21, no such file
 READY.
 load "badsum~1.bin"
 Words loaded: 0
-Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00008000 to FFFEFFFF
+Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00040000 to FFFEFFFF
 READY.
 load "my prog.bin
-Words loaded: 642, 00008000 to 00008281
+Words loaded: 642, 00040000 to 00040281
 READY.
 load "caf?.bin"
 Words loaded: 0
-Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00008000 to FFFEFFFF
+Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00040000 to FFFEFFFF
 READY.
 load "_x.bin"
 Words loaded: 0
-Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00008000 to FFFEFFFF
+Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00040000 to FFFEFFFF
 READY.
 load "*.bin"
 File error 21, no such file
@@ -97,29 +97,29 @@ Halted
 Screen:
 |load "across a sector.bin"
 |Words loaded: 0
-|Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00008000 to FFFEFFFF
+|Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00040000 to FFFEFFFF
 |READY.
 |load "ACROSS A CLUSTER.BIN"
 |Words loaded: 0
-|Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00008000 to FFFEFFFF
+|Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00040000 to FFFEFFFF
 |READY.
 |load "bad sum.bin"
 |File error 21, no such file
 |READY.
 |load "badsum~1.bin"
 |Words loaded: 0
-|Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00008000 to FFFEFFFF
+|Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00040000 to FFFEFFFF
 |READY.
 |load "my prog.bin
-|Words loaded: 642, 00008000 to 00008281
+|Words loaded: 642, 00040000 to 00040281
 |READY.
 |load "caf?.bin"
 |Words loaded: 0
-|Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00008000 to FFFEFFFF
+|Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00040000 to FFFEFFFF
 |READY.
 |load "_x.bin"
 |Words loaded: 0
-|Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00008000 to FFFEFFFF
+|Lines skipped: 1, first line 1; ADDR WORD in hex, ADDR 00040000 to FFFEFFFF
 |READY.
 |load "*.bin"
 |File error 21, no such file

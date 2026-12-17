@@ -3,7 +3,7 @@
 ; GAMES/OLD, My Games, V2.0, and FILE.TXT. The format is
 ; test/fat_tool.py's, OPS.
 
-seg                             ; 0x8000: reads through a path
+seg                             ; 0x40000: reads through a path
 open 0, "GAMES/CHESS.BIN", 0    ; 0
 read 0, 20                      ; 18, its line
 close 0
@@ -28,7 +28,7 @@ close 0
 open 0, "/", 2                  ; 0: NICE
 close 0
 
-seg                             ; 0x8400: the errors
+seg                             ; 0x40400: the errors
 open 0, "GAMES/../HELLO.BIN", 0 ; -20: never above NICE
 open 0, "../HELLO.BIN", 0       ; -20
 open 0, "./HELLO.BIN", 0        ; -20
@@ -51,7 +51,7 @@ delete "NOPE/X.BIN"             ; -21
 open 0, "a/" * 127 + "b", 0     ; -21: 255 characters are a path,
 open 0, "a/" * 128, 0           ; -20: 256 are not
 
-seg                             ; 0x8800: writes through a path
+seg                             ; 0x40800: writes through a path
 open 0, "GAMES/OLD/NEW.TXT", 1  ; 0
 writew 0, 0x4E, 0x45, 0x57, 0x0A  ; 4
 close 0

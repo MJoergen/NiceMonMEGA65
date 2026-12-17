@@ -35,13 +35,11 @@
 --    monitor's part, the lock, and drops it after (rom.nasm), takes the
 --    link's after it, also through a byte window, and stays locked
 --    through a start and a reset. Every write to the shown ROM also writes
---    the RAM under it, and the core hides BASIC's part, or the whole ROM,
---    with 0xFFFFFF9D, runs code from the RAM under it, and halts with
---    BASIC's part hidden, as the link sees too; a write of 0 shows it,
---    and a hold clears the register and drops a write to it (rom.nasm,
---    issue #177). While the ROM is shown, the RAM under it is at the RAM's
+--    the RAM under it, a program's on a board (issue #238), as the link
+--    sees too. While the ROM is shown, the RAM under it is at the RAM's
 --    size plus its address, at its other repeats, and through the byte
---    windows, and the core runs code from there (issue #210). From then on
+--    windows, and the core runs code from there (rom.nasm, issue #210).
+--    0xFFFFFF9D reads 0 and drops a write. From then on
 --    the ROM is hidden, as the tools hide it, so the RAM is at 0 as in the
 --    emulator. The version register reads 0x10, and the free space 16, the
 --    whole FIFO. The network station at 0xFFFFFFB0 has its addresses after
@@ -1072,18 +1070,17 @@ begin
       first_v := first_word(G_ROM_FILE);
       if in_part(1) then
          check("FFFFFFF0", "00000002");         -- halted, the ROM shown
-         -- The core's hiding of the ROM (rom.nasm): BASIC's part is hidden,
-         -- and the RAM under it has UNDER's copy and the write after the lock
-         check("FFFFFF9D", "00000001");
+         -- The RAM under the ROM (rom.nasm) has UNDER's copy, which ran
+         -- from there, and the write after the lock
          check("00000903", "00000077");         -- the copy ran from the RAM
-         check("00000904", "00001234");         -- the RAM under 0x10, the whole ROM hidden
+         check("00000904", "00001234");         -- the RAM under 0x10
          check("00000902", "5A5A0001");         -- the RAM under 0x7FE
-         check("000007FE", "5A5A0001");         -- which the link sees too
-         read_word("00000905", word_v);         -- the ROM's word 0x10, shown again
+         read_word("00000905", word_v);         -- the ROM's word 0x10
          check("00000010", to_hstring(word_v));
-         wr("FFFFFF9D", "FFFFFFFC");            -- bits 31..2 are dropped: shown
-         check("FFFFFF9D", "00000000");
          check("000007FE", "5A5A0000");         -- the ROM
+         check("FFFFFF9D", "00000000");         -- reserved: reads 0,
+         wr("FFFFFF9D", "00000003");            -- and drops a write
+         check("FFFFFF9D", "00000000");
          -- While the ROM is shown, the RAM under it is at its other
          -- addresses, as the ROM does not repeat with the RAM (issue #210):
          -- at the RAM's size plus the address, in the top of the address
@@ -1099,11 +1096,7 @@ begin
          wr("20005FF8", "00000001");
          check("000017FE", "7E577E01");
          wr("000017FE", "5A5A0001");
-         wr("FFFFFF9D", "00000002");            -- the whole ROM hidden
-         check("00000010", "00001234");
-         check("00000000", first_v);            -- the RAM under 0, which MOVE @0, @0 wrote
-         wr("FFFFFF9D", "00000000");
-         check("00000010", to_hstring(word_v));
+         check("00001000", first_v);            -- the RAM under 0, which MOVE @0, @0 wrote
          check("FFFFFFF2", "00000010");         -- the version
          check("FFFFFFF3", "00000010");         -- the free space: 16 bytes
          check("FFFFFF9E", "00001000");         -- the RAM's words, 2 ** G_RAM_ADDR_BITS
@@ -1150,12 +1143,8 @@ begin
          check("00000800", "00000000");         -- the RAM above the ROM
          wr("00000800", "12345678");
          check("00000800", "12345678");
-         wr("FFFFFF9D", "00000001");
          wr("FFFFFFF0", "00000009");            -- hold the core, and hide the ROM
          check("FFFFFFF0", "0000000B");         -- held, and still halted until a start
-         check("FFFFFF9D", "00000000");         -- the hold shows BASIC's part
-         wr("FFFFFF9D", "00000003");            -- and drops a write
-         check("FFFFFF9D", "00000000");
          check("00000000", "12345678");         -- the RAM under the ROM, which the
          check("000002FF", "11111111");         -- link's writes to the ROM wrote
          wr("00000000", "ABCD1234");
@@ -1171,10 +1160,8 @@ begin
          check("FFFFFFF0", "00000002");
          check("00000900", "00000001");         -- the lock stays closed after a start:
          check("00000901", "1122EE44");         -- both of the core's writes missed the ROM,
-         check("00000902", "1122EE45");         -- and went to the RAM under it, which
-         check("FFFFFF9D", "00000001");         -- rom.nasm left shown
-         check("000007FF", "00000002");
-         wr("FFFFFF9D", "00000000");
+         check("00000902", "1122EE45");         -- and went to the RAM under it
+         check("000017FF", "00000002");
          check("000007FF", "00000001");         -- the ROM
          check("FFFFFFB0", "C0A80141");         -- the start keeps the station's addresses
          check("FFFFFFB2", "4E494301");
@@ -1185,7 +1172,6 @@ begin
          -- addresses, which the clear keeps, and the word of the ROM that
          -- rom.nasm copies to 0x901 at a boot, which the reset checks. The ROM
          -- is hidden from here on, as after part 1.
-         wr("FFFFFF9D", "00000000");
          wr("000007FE", "1122EE44");
          wr("FFFFFFB0", "C0A80141");
          wr("FFFFFFB1", "00000002");
@@ -2147,10 +2133,8 @@ begin
          expect_con("Hello from the ROM!" & C_LF);
          expect_halt("01");
          check("FFFFFFF0", "00000002");
-         check("FFFFFF9D", "00000001");         -- rom.nasm hid BASIC's part,
-         check("000007FF", "00000002");         -- whose RAM has its write after the lock
-         wr("FFFFFF9D", "00000000");
-         check("000007FF", "00000001");         -- a reset keeps the ROM's lock closed
+         check("000017FF", "00000002");         -- the RAM under BASIC's part has its
+         check("000007FF", "00000001");         -- write after the lock: a reset keeps it closed
          check("00000901", "1122EE44");
          check("FFFFFF81", "00000000");         -- the screen's registers
          check("FFFFFF85", "00000000");

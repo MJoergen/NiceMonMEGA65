@@ -124,8 +124,8 @@ READY.
 NEW
 READY.
 RUN "HELLO.BIN"
-Words loaded: 642, 00008000 to 00008281
-Hello from 00008000, table 0001000B
+Words loaded: 642, 00040000 to 00040281
+Hello from 00040000, table 0001000B
 at column 40
 on the line only
 Returned 0000002A
@@ -137,10 +137,10 @@ LOAD "PROG", 0
 READY.
 SAVE "S", 0
 READY.
-BSAVE "W", 0x8000, 2, 0
-Words saved: 2, 00008000 to 00008001
+BSAVE "W", 0x40000, 2, 0
+Words saved: 2, 00040000 to 00040001
 READY.
-BSAVE "W", 0x8000, 2, 5
+BSAVE "W", 0x40000, 2, 5
 File error 27, no such slot
 READY.
 LOAD "W.BIN", 2
@@ -160,7 +160,7 @@ READY.
 RUN "PROG", "1.2.3.4" X
 Syntax error
 RUN [N]             run the program, from line N or its first, after CLR
-RUN "NAME" [, S]    load NAME and run it; NAME.BIN at 0x8000
+RUN "NAME" [, S]    load NAME and run it; NAME.BIN at 0x40000
 RUN "NAME", "IP"    load NAME from the TFTP server at IP and run it
 READY.
 10 RUN "PC"
@@ -184,7 +184,7 @@ READY.
 NEW
 READY.
 10 TRAP 100
-20 BSAVE "W", 0x8000, 2, 1
+20 BSAVE "W", 0x40000, 2, 1
 30 LOAD "NOPE.BIN", 0
 40 DELETE "NOPE.BIN"
 50 END

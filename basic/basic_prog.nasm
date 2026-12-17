@@ -44,7 +44,7 @@
 ; one, on the entries con_key, scr_back, and fs_complete (doc/BASIC.md,
 ; "What the stages need of the monitor").
 
-V_PBEG          .EQU    0xFFFFE0BE      ; the program's start: PROGRAM, or RAM_64K on a board of 64K words (issue #212)
+V_PBEG          .EQU    0xFFFFE0BE      ; the program's start: PROGRAM, the RAM's first word
 V_LTOP          .EQU    0xFFFFE0BF      ; while LOAD reads a program's text: the highest number of a line that it stored, or 0
 V_PEND          .EQU    0xFFFFED58      ; the end of the program, where the variables start
 V_CUR           .EQU    0xFFFFED59      ; the line that runs, or 0 in direct mode
@@ -279,17 +279,15 @@ TOK_SKIPS
                 .DAT    ts_0, ts_0, ts_0, ts_0, ts_0, ts_1, ts_pack, ts_0, ts_0
                 .DAT    ts_0, ts_0, ts_0, ts_pack, ts_0, ts_0, ts_1, ts_text
 
-; himem: R2 the top of BASIC's memory, HIMEM, or that of the RAM, less
-; the variables and the stack's room. A RAM of 64K words ends at 0x20000
-; when the program is from 0x10000 there (V_PBEG). mem_top: R2 the top of the
-; arrays, below the frames.
+; himem: R2 the top of BASIC's memory, HIMEM, or that of the RAM from
+; PROGRAM, less the variables and the stack's room. mem_top: R2 the top
+; of the arrays, below the frames.
 himem
                 MOVE[M] R2, @V_HIMEM
         ?!Z     RET
                 MOVE[M] R2, @RAM_WORDS
-        ?!Z     CMP     R2, @V_PBEG     ; both are RAM_64K
-        ?Z      MOVE    R2, RAM_MEGA65
-                SUB     R2, R2, MON_VARS+BASIC_WORDS+STACK_ROOM
+        ?Z      MOVE    R2, RAM_NONE
+                ADD     R2, R2, PROGRAM-MON_VARS-BASIC_WORDS-STACK_ROOM
                 RET
 mem_top
                 CALL    himem
@@ -454,7 +452,7 @@ run_prog
 
 ; RUN "NAME" [, "IP"] and RUN "NAME", SLOT: LOAD "NAME" [, "IP"] or
 ; LOAD "NAME", SLOT with V_RUNF set, after which load_fin runs the
-; program, or calls a .bin file at 0x8000. R11 has bit 2 for a SLOT, as
+; program, or calls a .bin file at PROGRAM. R11 has bit 2 for a SLOT, as
 ; bas_op leaves it for LOAD.
 run_file
                 MOVE    R1++, R8        ; the name
@@ -1780,7 +1778,7 @@ load_fin
                 TST     @V_LSTATS
         ?Z      JMP     main            ; no word
                 CLR     @V_CUR
-                MOVE    R1, PROGRAM     ; SYS 0x8000, and READY.
+                MOVE    R1, PROGRAM     ; SYS 0x40000, and READY.
                 PUSH    main
                 JMP     st_sys
 :

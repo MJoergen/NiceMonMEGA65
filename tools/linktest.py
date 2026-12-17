@@ -279,9 +279,11 @@ def main() -> None:
             test_mon(port, brk[0], tmp)
             test_console(port)
             test_run(tcp, comparisons(tmp))
-            test_monitor(tcp, tmp)
-            test_bas(tcp, tmp)
-            test_selftest(tcp, tmp)
+            # niceemu has no ROM: run.py loads the tests' with --rom
+            rom = hwtest.rom_test()
+            test_monitor(tcp, tmp, rom, demo=True, emu_rom=True)
+            test_bas(tcp, tmp, rom, emu_rom=True)
+            test_selftest(tcp, tmp, rom, emu_rom=True)
         for name in ("bench.bin", "bench_win.bin"):
             bench = f"{REPO}/examples_c/build/{name}"
             if os.path.exists(bench):

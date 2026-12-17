@@ -6,7 +6,7 @@
 ; VERSION at column 15, and the others 76, from column 2.
 
 NAME            .ASCII_L 'NiceMonMEGA65'
-T1              .ASCII_L 'This is the demo, a program that BASIC runs with SYS 0x8000. What you type'
+T1              .ASCII_L 'This is the demo, a program that BASIC runs with SYS 0x40000. What you type'
 T2              .ASCII_L 'on the keyboard, or send to the console, appears below the blue bar.'
 T3              .ASCII_L 'To run your programs, give the board an IP address with IP in BASIC,'
 T4              .ASCII_L 'then load and debug them with tools/nicemon.py mon --eth IP. More is at'

@@ -96,7 +96,7 @@ ffff02f0: 96400020 000fff20 000fff44 000fff45 000fff50 000fff54 000fff48 000fff2
 ffff02f8: 000fff31 000fff2c 000fff20 000fff53 000fff43 000fff4f 000fff52 000fff45
 ffff0300: 000fff20 000fff33 000fff30 000fff2c 000fff20 000fff66 000fff36 000fff65
 ffff0308: 000fff34 000fff2c 000fff20 000fff4e 000fff4f 000fff44 000fff45 000fff53
-ffff0310: 000fff20 000fff32 000fff34 000fff2c 000fff20 000fff30 000fff2e 000fff38
+ffff0310: 000fff20 000fff32 000fff34 000fff2c 000fff20 000fff30 000fff2e 000fff37
 ffff0318: 000fff20 000fff53 000fff20 000fff20 000fff20 000fff20 000fff20 000fff20
 ffff0320: 000fff33 96400020 96400020 96400020 96400020 db800020 db800020 db800020
 ffff0328: db800020 96400020 96400020 96400020 96400020 db800020 db800020 db800020
@@ -360,7 +360,7 @@ Screen:
 |5                                 DEPTH 1, SCORE -50, g8f6, NODES 27, 2.3 S
 |                                  2... g8f6
 |4                                 3. g1f3
-|                                  DEPTH 1, SCORE 30, f6e4, NODES 24, 0.8 S
+|                                  DEPTH 1, SCORE 30, f6e4, NODES 24, 0.7 S
 |3                                 3... f6e4
 |
 |2

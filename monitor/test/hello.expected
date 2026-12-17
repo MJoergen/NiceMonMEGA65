@@ -1,8 +1,8 @@
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8000
-Hello from 00008000, table 0001000B
+sys 0x40000
+Hello from 00040000, table 0001000B
 at column 40
 on the line only
 Returned 0000002A
@@ -18,8 +18,8 @@ Screen:
 |NiceMon V9.9, BASIC V9.9
 |HELP lists the statements
 |READY.
-|sys 0x8000
-|Hello from 00008000, table 0001000B
+|sys 0x40000
+|Hello from 00040000, table 0001000B
 |                                        at column 40
 |Returned 0000002A
 |READY.

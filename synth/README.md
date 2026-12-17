@@ -39,7 +39,8 @@ Python alone ([monitor/](../monitor/INTERNALS.md#building-and-testing)). With
 
     make -C synth/r6 ROM=/path/to/rom.bin
 
-the core boots at reset from a ROM of 32K words at address 0 with the words
+the core boots at reset from a ROM at address 0, of 64K words on the
+MEGA65 and 32K on the Nexys4DDR (`G_ROM_ADDR_BITS`), with the words
 of the `.bin` file (`src/rom.vhd`, through `G_ROM_FILE` of `top.vhd`), as
 [PROGRAMMING.md](../doc/PROGRAMMING.md#programs-in-the-rom) describes. Vivado reads the file during
 synthesis, so the bitstream is rebuilt when it changes, and a word
@@ -346,16 +347,17 @@ These are the worst setup and hold slacks, in ns:
 
 | Build | Clock | Setup | Hold |
 |---|---|---|---|
-| R6, pipelined | 100 MHz | 0.031 | 0.036 |
+| R6, pipelined | 100 MHz | 0.044 | 0.051 |
 | R6, `NICE=multi` | 100 MHz | 0.187 | 0.075 |
 | R3, pipelined | 100 MHz | 0.012 | 0.036 |
-| Nexys4DDR, pipelined | 90 MHz | 0.087 | 0.015 |
+| Nexys4DDR, pipelined | 90 MHz | 0.016 | 0.027 |
 | Nexys4DDR, `NICE=multi` | 90 MHz | 0.186 | 0.019 |
 
-The R6's and the Nexys4DDR's pipelined builds are those of 2026-12-16,
-with nice_cpu V3.5, whose cores run the quick instructions (issue
-#232), and the R3's that of 2026-12-15, with nice_cpu V3.4. All have
-`FLOW=timing`, the ROM at `0x0000`–`0x7FFF` alone, whose decode
+The R6's and the Nexys4DDR's pipelined builds are those of 2026-12-17,
+with nice_cpu V4.0 and the ROM of 64K words on the R6 (issue #238),
+the Nexys4DDR's with the placement `ExtraTimingOpt`, and the R3's that
+of 2026-12-15, with nice_cpu V3.4. All have
+`FLOW=timing`, the ROM at the first words alone, whose decode
 compares all the bits of the address above it (issue #210), and the
 XADC as the source of noise (issue #230). Neither is in the worst
 paths. The multi-cycle ones are older
@@ -364,18 +366,18 @@ every board with `FLOW=timing` only, by less than a fifth of a
 nanosecond. In the default flow, the R6 misses by about 0.15 ns
 inside the core, in the check of a store into fetched code (issue #107).
 
-The R6's worst path is out of the core, from FETCH's address to the
-enable of a block RAM of the RAM. With nice_cpu V3.4 it was into the
-core, from the SD card's buffer into WRITE's register file, with
-0.179 ns. Before issue #107, the RAM's
+The R6's worst path is into the core, from the SD card's buffer into
+WRITE's register file. With nice_cpu V3.5 it was out of the core, from
+FETCH's address to the enable of a block RAM of the RAM, with
+0.031 ns. Before issue #107, the RAM's
 cascaded block RAMs made the read data of the RAM into WRITE's register
 file the worst path of the R6. The R3's worst path is in `r3/max10.vhd`,
 from the MAX10's inputs to the reset button, and its paths into the core
 have 0.141 ns, from the RAM into WRITE's register file, and those out of
-it 0.266 ns. The Nexys4DDR's worst path is into the core, from the SD card's
-buffer into WRITE's register file. With nice_cpu V3.4 it was out of the
-core, from FETCH's count of the fetches in flight to a write enable of
-the RAM, with 0.033 ns. A write to BASIC's part of the ROM, which only
+it 0.266 ns. The Nexys4DDR's worst path is inside the core, from FETCH's
+address to its count of the fetches in flight. With nice_cpu V3.5 it was
+into the core, from the SD card's buffer into WRITE's register file,
+with 0.087 ns. A write to BASIC's part of the ROM, which only
 the MEGA65 has, is far from the limit: the paths to the ROM's write
 enables and to its lock have at least 2.098 ns on the R6 and 2.306 ns on
 the R3, with the part's start a comparison of the address with
@@ -410,7 +412,7 @@ The block RAMs, of 36 Kbit, are these:
 | Memory | MEGA65 | Nexys4DDR |
 |---|---|---|
 | The RAM (`i_ram`), 128K words on the MEGA65 and 64K on the Nexys4DDR | 128 | 64 |
-| The ROM (`i_rom`), 32K words, with a ROM only | 32 | 32 |
+| The ROM (`i_rom`), 64K words on the MEGA65 and 32K on the Nexys4DDR, with a ROM only | 64 | 32 |
 | The screen (`i_scr` in `mem.vhd`), 32K or 8K words | 32 | 8 |
 | Its copy in `text.vhd` (`scr_ram.vhd`) | 32 | 8 |
 | The fonts in `text.vhd` (`font.vhd`): the font RAM, 8K words of 16 bits, and the character ROM, one dual-port ROM | 8 | 8 |
@@ -431,7 +433,7 @@ The block RAMs, of 36 Kbit, are these:
 | The sound's synthesizer (nice_cpu's `opm.vhd`): its ROMs of the sine, the exponential, and the phase steps, three RAMB18 on the MEGA65 and LUTs on the Nexys4DDR (issue #176) | 1.5 | 0 |
 | The sound's sample player (nice_cpu's `pcm.vhd`): its FIFO of 4096 samples of 32 bits, on the MEGA65 alone | 4 | 0 |
 | Total without the ROM, pipelined | 245 of 365 | 102 of 135 |
-| Total with the ROM, pipelined | 277 | 134 |
+| Total with the ROM, pipelined | 310.5 | 134 |
 
 The copy of the screen keeps all 32 bits, as the display reads the
 character and both 12-bit colors, so it takes as many block RAMs as the

@@ -1,20 +1,20 @@
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8000
+sys 0x40000
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 Returned 00000000
 READY.
 dump 0xFFFFF004, 1
 FFFFF004 00000020
 READY.
-sys 0x8020
+sys 0x40020
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxReturned 00000000
 READY.
 dump 0xFFFFF004, 1
 FFFFF004 00000000
 READY.
-sys 0x8040
+sys 0x40040
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxReturned 00000000
 READY.
 dump 0xFFFFF004, 1
@@ -23,7 +23,7 @@ READY.
 halt
 Halted
 Screen:
-|sys 0x8000
+|sys 0x40000
 |xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 |x
 |Returned 00000000
@@ -31,7 +31,7 @@ Screen:
 |dump 0xFFFFF004, 1
 |FFFFF004 00000020
 |READY.
-|sys 0x8020
+|sys 0x40020
 |xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 |x
 |
@@ -45,7 +45,7 @@ Screen:
 |dump 0xFFFFF004, 1
 |FFFFF004 00000000
 |READY.
-|sys 0x8040
+|sys 0x40040
 |xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 |Returned 00000000
 |READY.

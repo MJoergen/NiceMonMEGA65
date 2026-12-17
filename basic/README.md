@@ -19,18 +19,18 @@ The BASIC of the ROM, whose `READY.` the boards show at power-up. Its
 design is in [doc/BASIC.md](../doc/BASIC.md), how it keeps a program in
 memory, its lines, tokens, and variables, in
 [INTERNALS.md](INTERNALS.md), and the monitor that it runs on, with the files, the network, and the
-programs at `0x8000`, in [monitor/README.md](../monitor/README.md).
+programs at `0x40000`, in [monitor/README.md](../monitor/README.md).
 
 BASIC is an image of its own in the ROM, at `0x2800`, assembled apart
 from the monitor's at `0x0000`. It calls the monitor through the entries
 of the [dispatch table](../monitor/README.md#the-dispatch-table) alone,
-as a program at `0x8000` does, so everything that BASIC does, a program
+as a program at `0x40000` does, so everything that BASIC does, a program
 can do too. The monitor knows of BASIC only its two vectors, at
 `0x2800`, the cold start, and `0x2802`, the warm start, after a program.
 BASIC's own state is in 4K words of its own at `0xFFFFE000`, below the
 monitor's, and the stack starts below them. BASIC's programs, their
-variables, and their arrays are in the program's RAM, from `0x8000` on
-the MEGA65, and from `0x10000` on the Nexys4DDR (Programs below).
+variables, and their arrays are in the program's RAM, from `0x40000`
+(Programs below).
 
 ## The statements
 
@@ -62,7 +62,7 @@ A line has one statement or more, with colons between them, such as
 `A = 5: PRINT A * 2`. A statement is a keyword, in either case, and its
 arguments, with commas between them, or an assignment. A keyword is a
 whole name: `LOADX` is no `LOAD`, but a variable. An argument is a
-number, which is an expression (Numbers below), such as `SYS 0x8000`
+number, which is an expression (Numbers below), such as `SYS 0x40000`
 or `DUMP A + 4, 2`, or a string, which is a string expression of up
 to 80 characters (Strings below), such as `LOAD "HELLO.BIN"` or
 `LOAD N$ + ".BIN"`. A string that the line ends without its closing
@@ -164,7 +164,7 @@ fails, TAB does nothing.
 
 | Statement | What it does |
 |---|---|
-| `SYS A` | Calls the program at `A` ([Programs](../monitor/README.md#programs)), and prints its status when it returns: `Returned 0000002A`. The variables stay, so a program that wrote over them leaves them broken. A word of 0 at `A` is no program, and `SYS` says so: `No program at 00008000`. `SYS 0` runs entry 0 of the dispatch table, the cold start, so it restarts BASIC and leaves the RAM from `0x8000` alone. |
+| `SYS A` | Calls the program at `A` ([Programs](../monitor/README.md#programs)), and prints its status when it returns: `Returned 0000002A`. The variables stay, so a program that wrote over them leaves them broken. A word of 0 at `A` is no program, and `SYS` says so: `No program at 00040000`. `SYS 0` runs entry 0 of the dispatch table, the cold start, so it restarts BASIC and leaves the RAM from `0x40000` alone. |
 | `DUMP [A] [, N]` | Shows `N` words from `A`, 4 to a row with the row's address first, all in hex. Without `A`, the words after the last shown; without `N`, 32 words. The address and the words have colors of their own (How listings look below). |
 | `DIS [A] [, N]` | Disassembles `N` instructions from `A`, a row each: the address, the instruction's 1 to 4 words, and its text, all in hex (The disassembler below). Without `A`, the instructions after the last shown; without `N`, 20. The address, the numbers, and the registers have colors of their own (How listings look below). |
 | `CLS` | Clears the screen. |
@@ -175,7 +175,7 @@ fails, TAB does nothing.
 | `TIME ["YYYY-MM-DD HH:MM:SS"]` | Shows the clock of the time of day, `2026-11-11 14:30:00`, or sets it first to the date and the time given, two digits for each part but the year, in the years 1970 to 2105, such as `TIME "2026-11-11 14:30:00"`. The clock keeps local time, as the MEGA65's real-time clock does, and knows no time zones. After a reset of the system it is not set. The cold start sets it from the MEGA65's real-time clock, unless the real-time clock lost its time ([SYSTEM.md](../doc/SYSTEM.md#the-i2c-bus)), and leaves a clock that is set already. On the MEGA65, `TIME` with a date and a time in the years 2000 to 2099 sets the real-time clock too, so that later starts, and the MEGA65's other cores, have the time. Until the clock is set, as on the Nexys4DDR, which has no real-time clock, `TIME` prints `Clock not set`; a program, a host, `TIME`, or `NTP` sets it. A start of a program keeps it. Anything else is no time, and `TIME` says so and sets nothing. A clock that a program set past 2106-02-07 shows as `Clock past 2106`. In `niceemu` the clock is the host's time in UTC from the start. |
 | `NTP ["SERVER"] [, "+HH:MM"]` | Sets the clock from a time server on the network, and on the MEGA65 the real-time clock too, as `TIME` with a date does, and shows the time it set, the server, and how far the clock was off, such as `Clock set 2026-11-14 12:30:05 from 192.168.1.1, was 7 s behind`. SERVER is a name, such as `"pool.ntp.org"`, or an IP address. Without it, or with `""`, the server is the NTP server that `DHCP` got, or else `pool.ntp.org`. A time server gives UTC, and the clock keeps local time, so the offset is local time less UTC, `"+HH:MM"` or `"-HH:MM"` from `-12:00` to `+14:00`, such as `NTP "", "+01:00"` for Central European Time and `"+02:00"` for its summer time; without it the clock is set to UTC. It needs an IP address, and for a name a DNS server, from `DHCP`. Its errors are a line each: no IP address, no answer to ARP from the server or the gateway, no DNS server, no such name, an error of the DNS server, no answer from the DNS server or the time server after 3 tries of 2 seconds, a server that refused, and an answer that is not to be trusted ([The network](../monitor/README.md#the-network)). |
 | `BAUD [RATE]` | Shows the UART's baud rate, `Baud rate 230400`, or writes it first: 115200, 230400, 460800, 921600, 1000000, 1500000, or 2000000, such as `BAUD 921600`. Anything else is no rate, and `BAUD` says so and writes nothing. It writes `0xFFFFFF9F` ([DEBUG_LINK.md](../doc/DEBUG_LINK.md#the-baud-rate)), as the on-board debugger's settings page does. The UART takes the new rate once it has sent nothing for 1 ms, so the answer and `READY.` still come at the old rate, and a terminal on the UART then changes to the new one; only a reset brings back 230400. Over Ethernet the rate does not matter. In `niceemu` the word is memory, which reads 0 after a clear. |
-| `LOAD` | Enters words into the RAM from lines of `ADDR WORD` in hex, as a `.bin` file has them (Loading without a host below), up to an empty line, and prints the words written and the lines skipped: `Words loaded: 600, 00008000 to 00008257`. A `LOAD` that writes a word below `HIMEM` (Programs below) may write over BASIC's program and its variables, so it ends with a `NEW`, and at `READY.`, also in a program. One that writes above `HIMEM` alone keeps them, and the line goes on, so that a program may load a routine of machine code there and call it with `SYS` (Machine code beside a program below). One that writes no word ends the line. |
+| `LOAD` | Enters words into the RAM from lines of `ADDR WORD` in hex, as a `.bin` file has them (Loading without a host below), up to an empty line, and prints the words written and the lines skipped: `Words loaded: 600, 00040000 to 00040257`. A `LOAD` that writes a word below `HIMEM` (Programs below) may write over BASIC's program and its variables, so it ends with a `NEW`, and at `READY.`, also in a program. One that writes above `HIMEM` alone keeps them, and the line goes on, so that a program may load a routine of machine code there and call it with `SYS` (Machine code beside a program below). One that writes no word ends the line. |
 | `DIR [SLOT]` | Lists the current folder of the SD card's FAT32 file system ([Files](../monitor/README.md#files)), which is the folder `NICE` until a `CD` sets another: `Directory of NICE in slot 0`, with the slot of the card mounted, then a row for each file, its name in 24 columns, the long name where it has one or else the 8.3 name, and its size in decimal, and for each directory, its name and `<DIR>`, then `Files: 25, directories: 1`. A name of 24 characters or more has a row of its own, and the size is on the next. With `SLOT`, it mounts the card in it first, which sets the current folder to `NICE`, as another card has other folders, so `DIR 0` lists `NICE`; a slot that the board does not have is `File error 27`, and changes nothing. Without, it lists the card mounted, which the first `DIR` or `LOAD` after reset mounts. `LOAD`, `SAVE`, `BSAVE`, `DELETE`, and `RUN` of a file take a `SLOT` too, as their last argument, a number, and mount it the same way, so with a `SLOT` each looks in `NICE`, and leaves the current folder there, or, for a program that `LOAD` or `RUN` found by a path, in its folder. The slot stays mounted for the statements after it, also when its card fails, until another `SLOT` or a reset. It reads the folder through a handle, as a program does, so after a program that left both handles open it is `File error 23`, as `LOAD` and `SAVE` are; `DIR 0` mounts again, which closes them. On the screen, the names have [colors](#how-listings-look) by their kind. An error is shown with its number and meaning: `File error 18, FAT16, which is not supported`. |
 | `DIR "PATH"` | Lists a folder by its path from the current folder, such as `DIR "GAMES"` or `DIR "GAMES/OLD"`, as `DIR` lists the current folder, with the folder's whole path in its first row: `Directory of NICE/GAMES in slot 0`. A path with a leading `/` starts in `NICE`, so `DIR "/"` lists `NICE` itself, and a `/` at the end is taken, as TAB puts one after a directory. A string that is an IP address, with `:PORT` or not, or that has a pattern after it, is a TFTP server's (`DIR "IP"` below), so a folder whose name is an IP address, such as `10.0.0.1`, cannot be listed. A folder that is not there is `File error 21`, and a file is `File error 22`. |
 | `CD "PATH"` | Sets the current folder of the card, which `DIR` lists, and where the names of `LOAD`, `SAVE`, and the other statements of files start: `CD "GAMES"` goes into the folder `GAMES` of the current folder, `CD "GAMES/OLD"` two folders down, `CD ".."` to the folder above, and `CD "/"` back to `NICE`. A path with a leading `/`, such as `CD "/GAMES/OLD"`, starts in `NICE`. It prints nothing. It runs in a program too, and the folder stays after the program ends, and over `NEW`, `RUN`, and `CLR`. A reset, `SYS 0`, and a statement with a `SLOT` set `NICE` again, and `LOAD "GAMES/CHESS"` and `RUN "GAMES/CHESS"` go into `GAMES`, as `CD "GAMES"` does. A folder that is not there is `File error 21`, a file is `File error 22`, and `CD ".."` in `NICE` is `File error 20`, as the current folder is never above `NICE`. After an error the current folder is as it was. |
@@ -183,7 +183,7 @@ fails, TAB does nothing.
 | `LOAD "NAME.BIN" [, SLOT]` | Loads the `.bin` file `NAME.BIN` of the card's current folder as `LOAD` loads lines, and prints the same summary, so a program copied to the card on a PC loads with no host. Unlike the lines typed, an empty line is passed over, the end of the file ends the load, and a skipped line is counted from the first line of the file. A line with a byte that is not printable ASCII, a control code other than TAB, CR, or LF, DEL, or a byte from `0x80`, is skipped, as `niceemu` rejects it, so that no byte is dropped from the middle of a number. An error in the middle of the file, such as `File error 26, the FAT is damaged`, comes after the summary of the lines before it, whose words are in the RAM. The name is the long name or the 8.3 name, in either case, such as `LOAD "my prog.bin"`. A path, `LOAD "GAMES/PONG.BIN"`, leaves the current folder as it is. Any other name is a BASIC program, `LOAD "NAME"` below. |
 | `LOAD "NAME" [, SLOT]` | Loads the BASIC program `NAME.BAS` of the card's current folder, or `NAME` when it has a dot, such as `LOAD "CHESS"` or `LOAD "game.txt"`. It reads the lines as if they were typed, after a `NEW` at the first, so a program written on a PC loads too: CR LF, LF, and CR end a line, a TAB is a blank, the keywords are in either case, and a line of blanks is passed over. The blanks before a line's number, and all but one after it, as `SAVE` writes the indent of `LIST`, do not count toward its 254 characters. The first line that cannot be stored ends the load, with its error and the line itself, and the lines before it stay: `Line without a number`; `Line too long`, of more than 254 characters, or with more tokens than the 160 words of a line; `A byte that is no character`, a control code or a byte from `0x80`; and the tokenizer's `Syntax error`. A file that is not there, or that has no line, keeps the program, as the `NEW` comes only with the first line stored. A path, `LOAD "GAMES/CHESS"`, goes into the folder of the file, once the file is found, so `SAVE "CHESS"` writes the same file. A second `LOAD "GAMES/CHESS"`, from `GAMES`, is then `File error 21`, as the path starts in the current folder, but `LOAD "/GAMES/CHESS"`, with a leading `/`, starts in `NICE` and loads it from any folder. It ends at `READY.`, also in a program. |
 | `SAVE "NAME" [, SLOT]` | Writes the program to the file `NAME.BAS` of the card's current folder, or `NAME` when it has a dot, as the text that `LIST` shows, with its indent but no colors, each line ended by LF, so that `LOAD "NAME"` reads it back and an editor on a PC opens it. The text of a line may be longer than the line typed, as `LIST` adds blanks and writes `?` as `PRINT`; `LOAD` takes 254 characters. It makes the file, or truncates it, as `BSAVE` does, and prints nothing. When the card fills up, it prints error 30. CTRL-C stops it, and the file keeps the lines before. `SAVE "NAME", "IP"` writes it to a TFTP server instead, below. |
-| `BSAVE "NAME", A, N [, SLOT]` | Writes `N` words from `A` to the file `NAME` of the card's current folder as a `.bin` file, a line of `ADDR WORD` in hex for each, and prints `Words saved: 600, 00008000 to 00008257`. A name with no extension gets `.BIN`: `BSAVE "PROG", 0x8000, 600` writes `PROG.BIN`. It makes the file, or truncates it when it is there, and `LOAD` reads it back. When the card fills up, the file keeps what fitted, and `BSAVE` prints error 30. |
+| `BSAVE "NAME", A, N [, SLOT]` | Writes `N` words from `A` to the file `NAME` of the card's current folder as a `.bin` file, a line of `ADDR WORD` in hex for each, and prints `Words saved: 600, 00040000 to 00040257`. A name with no extension gets `.BIN`: `BSAVE "PROG", 0x40000, 600` writes `PROG.BIN`. It makes the file, or truncates it when it is there, and `LOAD` reads it back. When the card fills up, the file keeps what fitted, and `BSAVE` prints error 30. |
 | `DELETE "NAME" [, SLOT]` | Deletes the file `NAME` of the card's current folder, its long name or its 8.3 name, as for `LOAD`, with its long-name entries, if it has them, and prints `Deleted NAME`. |
 | `LOAD "NAME", "IP"` | Loads the `.bin` file `NAME.BIN`, or the BASIC program `NAME.BAS`, from the TFTP server at the IP address `IP`, such as `LOAD "HELLO.BIN", "192.168.1.10"`, as `LOAD` loads one from the card, and prints the same summary for a `.bin` file ([The network](../monitor/README.md#the-network)). `"IP:PORT"` sends the request to `PORT` instead of 69. It needs an IP address, from `IP` or `DHCP`. Without an answer, it prints `No answer from the TFTP server` after about 5 seconds; an error of the server is shown with its code and its message: `TFTP error 1, File not found`. A file that is not there keeps the program, as from the card. |
 | `SAVE "NAME", "IP"`, `BSAVE "NAME", A, N, "IP"` | Writes the program's text, or the words, as to the card, to the file `NAME.BAS`, or `NAME.BIN`, of the TFTP server at `IP`, such as `SAVE "CHESS", "192.168.1.10"`, with `"IP:PORT"` as for `LOAD` ([The network](../monitor/README.md#the-network)). `BSAVE` prints the same summary as to the card. The server must take writes, as `tools/nicemon.py tftpd --write` does; without `--write` it answers `TFTP error 2, Writing is not allowed: tftpd --write allows it`. It needs an IP address, from `IP` or `DHCP`. Without an answer, it prints `No answer from the TFTP server` after about 5 seconds, and an error of the server ends it with its code and its message. CTRL-C stops `SAVE`, and sends the server an ERROR, so that it drops the file. `tools/nicemon.py tftpd` writes a file only when all of it came, so a write that fails leaves the file that was there. |
@@ -192,7 +192,7 @@ fails, TAB does nothing.
 | `[LET] V = X` | Sets the variable `V` to the number `X`, such as `LET TOTAL = TOTAL + 1` or `TOTAL = TOTAL + 1`. |
 | `[LET] V += X`, `V -= X` | Adds `X` to `V`, or subtracts it, so `TOTAL += 1` is `TOTAL = TOTAL + 1`. `V` may be an element of an array, whose subscripts are evaluated once, and a `V` with `%` is cut toward zero, as an assignment does. `A$ += B$` adds `B$` to the end of `A$`, and `-=` of a string is a `Type mismatch`. A `V` with no value is an `Undefined variable`. |
 | `SWAP V, W` | Exchanges the values of `V` and `W`: two numbers, each stored as an assignment stores it, so a `%` is cut, or two strings, which are not copied. Variables and elements of arrays alike; one of each type is a `Type mismatch`, and a variable with no value an `Undefined variable`. |
-| `POKE A, X` | Writes the word `X` to the address `A`, such as `POKE 0x9000, -1`. `PEEK(A)` reads it (Numbers below). |
+| `POKE A, X` | Writes the word `X` to the address `A`, such as `POKE 0x41000, -1`. `PEEK(A)` reads it (Numbers below). |
 | `HALT` | Halts the core, which the reset button, or a host over the link, starts again. The tests end with it. |
 | `HELP` | Lists the statements, and the keys of the history. |
 
@@ -379,7 +379,7 @@ program's text into BASIC and runs it, with no card
 | Statement | What it does |
 |---|---|
 | `RUN [N]` | Runs the program, from line `N` or from its first, after a `CLR`. |
-| `RUN "NAME" [, "IP"]`, `RUN "NAME", SLOT` | Loads `NAME` as `LOAD "NAME"` does, from the card, the one in `SLOT`, or from the TFTP server at `IP`, and runs it: a BASIC program as `RUN` runs it, and a `.bin` file as `SYS 0x8000` calls it, so `RUN "CHESS.BIN"` starts nice_chess. A program may load and run the next this way. A path on the card, `RUN "GAMES/CHESS"` or `RUN "GAMES/PONG.BIN"`, goes into the folder of the file, so the program finds the files beside it by their names alone, and the folder stays after it ends. A path starts in the current folder, so a second `RUN "GAMES/CHESS"`, from `GAMES`, looks for `GAMES/GAMES/CHESS` and is `File error 21`; one with a leading `/`, `RUN "/GAMES/CHESS"`, starts in `NICE`, so it runs the program from any folder, as often as it is typed. A file that is not there, or that has no line, runs nothing and keeps the program. |
+| `RUN "NAME" [, "IP"]`, `RUN "NAME", SLOT` | Loads `NAME` as `LOAD "NAME"` does, from the card, the one in `SLOT`, or from the TFTP server at `IP`, and runs it: a BASIC program as `RUN` runs it, and a `.bin` file as `SYS 0x40000` calls it, so `RUN "CHESS.BIN"` starts nice_chess. A program may load and run the next this way. A path on the card, `RUN "GAMES/CHESS"` or `RUN "GAMES/PONG.BIN"`, goes into the folder of the file, so the program finds the files beside it by their names alone, and the folder stays after it ends. A path starts in the current folder, so a second `RUN "GAMES/CHESS"`, from `GAMES`, looks for `GAMES/GAMES/CHESS` and is `File error 21`; one with a leading `/`, `RUN "/GAMES/CHESS"`, starts in `NICE`, so it runs the program from any folder, as often as it is typed. A file that is not there, or that has no line, runs nothing and keeps the program. |
 | `LIST [N] [- [M]]` | Lists the lines from `N` to `M`: `LIST 100`, `LIST 100-200`, `LIST -200`, and `LIST 100-`. The keywords are in upper case, with a blank between two tokens, but before `)`, `,`, `;`, and `:`, after `(` and a sign, and between a function or an array and its `(`. A constant is shown as `PRINT` shows it, a hex one in hex, and a binary one with its digits as typed. The lines in a loop or a block are indented, and the parts of a line have colors (How listings look below). CTRL-C stops it. |
 | `LISTO N` | Sets how `LIST` shows the lines, `N` 0 to 7, the sum of 1, which indents them, 2, which colors them, and the output of `DIS`, `DUMP`, `DIR`, and `HELP`, and 4, which puts an empty line between the sections of the program (How listings look below). 3 is the default, and 0 shows them plain. Any other `N` is an `Illegal quantity`. |
 | `NEW` | Deletes the program and its variables and arrays. |
@@ -424,32 +424,29 @@ without PROC`, `Can't continue`, `Undefined array`, `Bad subscript`,
 and `Redimensioned array`. A program can catch them with `TRAP` (Errors
 in a program below).
 
-The program's lines start at `0x8000` on the MEGA65, and at `0x10000` on
-the Nexys4DDR, a word for each token and
+The program's lines start at `0x40000`, a word for each token and
 constant, and the variables follow them, then the arrays, each element
 a double, and the frames. `HIMEM` is the top of them, by default the
 top of the RAM less the room of BASIC's RAM and its stack, so that a
 routine that `SYS` calls may live above a lower `HIMEM`, as in BBC
 BASIC. `HIMEM = A` takes an `A` from the end of the variables plus the
-frames' 512 words up to that default, 121856 (`0x1DC00`) on both
-boards. An `A` outside them, a negative one too, is `Out of memory`, and
+frames' 512 words up to that default, 384000 (`0x5DC00`) on the
+MEGA65 and 318464 (`0x4DC00`) on the Nexys4DDR. An `A` outside them, a negative one too, is `Out of memory`, and
 `HIMEM` stays. The arrays do not count, as its `CLR` frees them, so a
 `HIMEM` may go below them. A lower `HIMEM` may be raised again, but not
 above the default. An empty program writes no word where the lines
 start, so after `NEW` a `.bin` program there stays as it was.
 
-So a program, its variables, and its arrays have 87K words on the
-MEGA65, and 55K on the Nexys4DDR, whose 64K words of RAM repeat:
-`0x10000` to `0x17FFF` are the RAM under the ROM, and `0x18000` up to
-`HIMEM` are the words `0x8000` to `0xDBFF`
+So a program, its variables, and its arrays have 119K words on the
+MEGA65, and 55K on the Nexys4DDR. `0x40000` is the RAM's first word,
+which is under the ROM at 0 too
 ([doc/SYSTEM.md](../doc/SYSTEM.md#the-ram-under-the-rom)). Two things
-follow there. A `.bin` file loaded at `0x8000` writes into the middle
-of BASIC's memory, below `HIMEM`, so the `LOAD` ends with `NEW`, as on
-the MEGA65. And a write to the ROM's addresses, such as
-`POKE 0x100, 1`, writes the RAM under it, which is the program: on the
-Nexys4DDR it changes the program in memory, where on the MEGA65 it
-changes nothing that BASIC uses. In `niceemu`, the program is at
-`0x8000`, and `HIMEM` is 121856 too.
+follow. A `.bin` file loaded at `0x40000` writes into BASIC's memory,
+below `HIMEM`, so the `LOAD` ends with `NEW`. And a write to the ROM's
+addresses, such as `POKE 0x100, 1`, writes the RAM under it, which is
+the program: it changes the program in memory. In `niceemu`, which has
+no ROM and no RAM under it, the write changes word `0x100` alone; the
+program is at `0x40000`, and `HIMEM` is 384000, as on the MEGA65.
 
 ### Finding mistakes
 
@@ -823,7 +820,7 @@ subscript `L` is one too:
 | `POKE 0x1F000, L` | 664 | 91 | 7 times |
 | `K% = J` | 377 | 61 | 6 times |
 | `X = SQR(J)` | 429 | 68 | 6 times |
-| `X = PEEK(0x8000)` | 465 | 77 | 6 times |
+| `X = PEEK(0x40000)` | 465 | 77 | 6 times |
 | `X = I / J` | 427 | 88 | 5 times |
 | `X = A(L)` | 520 | 94 | 6 times |
 | `X = A%(L)` | 524 | 96 | 5 times |
@@ -921,19 +918,20 @@ what BASIC is too slow for, or for what only the hardware does. The
 routine lives above a lower `HIMEM`, where BASIC never writes:
 
 ```
-10 HIMEM = 0x1C000
+10 HIMEM = 0x4C000
 20 LOAD "FAST.BIN"
-30 SYS 0x1C000
+30 SYS 0x4C000
 40 PRINT "BACK"
 ```
 
-`HIMEM = 0x1C000` comes first, as it clears the variables. It leaves
-the 7K words from `0x1C000` up to `0x1DBFF` to the routine, on the
-MEGA65 and on the Nexys4DDR alike. The routine is assembled for its
-place, with `.ORG 0x1C000`, and not for the start of BASIC's program:
+`HIMEM = 0x4C000` comes first, as it clears the variables. It leaves
+the 7K words from `0x4C000` up to `0x4DBFF` to the routine on the
+Nexys4DDR, and more on the MEGA65, up to `0x5DBFF`, so the program runs
+on both. The routine is assembled for its place, with `.ORG 0x4C000`,
+and not for the start of BASIC's program:
 
 ```
-                .ORG    0x1C000
+                .ORG    0x4C000
                 MOVE    R1, 42          ; the status that SYS prints
                 RET
 ```
@@ -942,7 +940,7 @@ place, with `.ORG 0x1C000`, and not for the start of BASIC's program:
 only when every word it wrote is at `HIMEM` or above. A word below
 `HIMEM` may be over the program or its variables, so the `LOAD` ends
 with `NEW`, and at `READY.`. A file that writes no word ends the
-program too. A word from `0x1DC00` up is the stack's, and is skipped
+program too. A word from the default `HIMEM` up is the stack's, and is skipped
 (Loading without a host below).
 
 `SYS` calls the routine on BASIC's stack, and prints `Returned` and the
@@ -959,8 +957,8 @@ has a whole example, `sieve.bas`, which compares the two.
 quietly, for a program that calls it many times a second:
 
 ```
-50 N = USR(0x1C000, 3, 4)
-60 PRINT 1 + USR(0x1C000, N, 2) * 3
+50 N = USR(0x4C000, 3, 4)
+60 PRINT 1 + USR(0x4C000, N, 2) * 3
 ```
 
 | | `SYS A` | `USR(A, X, ...)` |
@@ -969,7 +967,7 @@ quietly, for a program that calls it many times a second:
 | Passes | R1 the entry of `mon_putc`, R2 and R3 0 | Up to four numbers in R1 to R4, each rounded toward zero to a word, and 0 for those not given |
 | Gives | Nothing; prints `Returned` and R1 | R1, as a signed word, -2147483648 to 2147483647; prints nothing |
 | After the return | Clears the FPU, the sound, the font base, and the mode word, closes the network, and shows the cursor again, blinking, with the display offset off, as after a program (`mon_restore`) | Leaves the screen, the sound, the font, the mode word, and the network as the routine left them |
-| No program at `A` | Prints `No program at 0001C000` | The error 114, `No program`, which a `TRAP` takes |
+| No program at `A` | Prints `No program at 0004C000` | The error 114, `No program`, which a `TRAP` takes |
 
 So the routine of `USR` is a C function of nice_cpu's
 [ABI.md](../nice_cpu/runtime/ABI.md): `int f(int a, int b)` is called
@@ -988,7 +986,7 @@ own variables and arrays:
 
 ```
 60 DIM F%(8190)
-240 C = USR(0x1C000, POINTER(F%(0)), 8190)
+240 C = USR(0x4C000, POINTER(F%(0)), 8190)
 ```
 
 - `POINTER(A%(0))` is the address of the first element of an array
@@ -2106,20 +2104,20 @@ variables.
 `nicemon.py mon` do, so the three disassemblers agree, but for the
 pseudo-instructions below, which only `DIS` shows:
 
-    DIS 0x8000, 7
-    00008000 0cc00122                             CALL 0x8123
-    00008001 0003f680                             RET
-    00008002 0d220020                             CMP R1, 0x20
-    00008003 3c9ffffc                             ?Z JMP 0x8000
-    00008004 0c200000                             .DAT 0x0c200000 ; reserved control word
-    00008005 0077580f 00000001 0003c080           CALL R1
-    00008008 022000b0 00000020                    SUB[M] R0, R1, 0x20
+    DIS 0x40000, 7
+    00040000 0cc00122                             CALL 0x40123
+    00040001 0003f680                             RET
+    00040002 0d220020                             CMP R1, 0x20
+    00040003 3c9ffffc                             ?Z JMP 0x40000
+    00040004 0c200000                             .DAT 0x0c200000 ; reserved control word
+    00040005 0077580f 00000001 0003c080           CALL R1
+    00040008 022000b0 00000020                    SUB[M] R0, R1, 0x20
 
 - The text has the condition, the mnemonic with `[C]` and `[M]`, the
   SHIFT aliases, such as `SHL` and `ROR`, and the operands in the syntax
   of [nice_cpu's ISA.md §10.2](https://github.com/MJoergen/nice_cpu/blob/main/doc/ISA.md#102-operands). Constants are in lower-case hex without
   leading zeros. `JMP`, `JMPR`, and `CALL` of one word show their
-  target, the address that the distance gives, in hex, as in `JMP 0x8000`,
+  target, the address that the distance gives, in hex, as in `JMP 0x40000`,
   and the conditions F0 and F1 are `?F0` and `?F1`.
 - A quick instruction, one word with a small constant in it ([nice_cpu's ISA.md §5.4](https://github.com/MJoergen/nice_cpu/blob/main/doc/ISA.md#54-quick-instructions)),
   is shown as the instruction that it stands for, as `0d020005` is
@@ -2165,7 +2163,7 @@ pseudo-instructions below, which only `DIS` shows:
   0x20` above. A constant out of that range, as in `CMP R1, 0x10000`, keeps
   the pseudo-instruction.
 
-  As with `CALL` and `RET`, a condition is shown, as in `?Z JMP 0x8000`,
+  As with `CALL` and `RET`, a condition is shown, as in `?Z JMP 0x40000`,
   and any other modifier makes the plain instruction: `MOVE[C] R15, R1`
   and `SUB[CM] R0, R1, R2` stay as they are, and so do `MOVE[M]` and
   `SUB[M]` with a dest that is not R0. A field that the `MOVE` does not
@@ -2191,14 +2189,11 @@ passes it. DEL and backspace delete, and the cursor and function keys do
 nothing. A line keeps 76 characters: blanks after them are dropped, as
 `niceemu` ignores them, and anything else after them skips the line. A
 line with anything else, or one with an address outside a program's RAM,
-`0x8000` to `0x1DBFF` ([Programs](../monitor/README.md#programs)), is
-skipped: the RAM repeats
-through the address space, so a larger address could reach the
-variables or the stack. On the Nexys4DDR `0xDC00` to `0xFFFF` are
-skipped too, as the stack and the variables are there as well, and
-`0x8000` to `0xDBFF` are the same words as `0x18000` to `0x1DBFF`. The
-1K words above that range, up to `0x1DFFF`, and to `0xDFFF` on the
-Nexys4DDR, are the stack's, which `LOAD` and `SYS` run on, so a load
+`0x40000` to `0x5DBFF` on the MEGA65 and `0x40000` to `0x4DBFF` on the
+Nexys4DDR ([Programs](../monitor/README.md#programs)), is skipped: the
+RAM repeats through the address space, so another address could reach
+the variables or the stack. The 1K words above that range, up to
+`0x5DFFF`, and to `0x4DFFF` on the Nexys4DDR, are the stack's, which `LOAD` and `SYS` run on, so a load
 leaves them, as `HIMEM` does. A second line for an address writes its
 word over the first's, where `niceemu` rejects the file. In `niceemu`,
 where `0xFFFFFF9E` reads 0, the program's RAM goes up to the screen,
@@ -2209,8 +2204,8 @@ drops one, so a program there does not read back as loaded. At the end
 highest address, and the number of lines skipped, with the first of them
 and the last address that a line may have:
 
-    Words loaded: 601, 00008000 to 00009000
-    Lines skipped: 4, first line 2; ADDR WORD in hex, ADDR 00008000 to 0001DBFF
+    Words loaded: 601, 00040000 to 00041000
+    Lines skipped: 4, first line 2; ADDR WORD in hex, ADDR 00040000 to 0005DBFF
 
 The lines are shown in one row of the screen, which each line clears,
 and not on the debug link, so the screen does not scroll, and a paste
@@ -2453,7 +2448,7 @@ make names the target that failed. These are the steps:
 | `find` | The ROM alone, with `test/find.bas` typed | `FIND` with no program; by a keyword in either case, in a `REM`, a `DATA`, and a string, with the delimiter `"` too, which matches exactly; with another delimiter, of a quote; a constant in hex; each form of the range, and no match; the `Syntax error`s of `FIND` and `CHANGE`; the reversed matches on the screen, read with `PEEK`, in `LIST`'s colors, over a colon, and with `LISTO 1` in the user's, and `LIST` plain after them, and a match at a line's end in the screen's last row, with the row after it not reversed; `CHANGE` answered `Y`, `N`, another key, and `*`; a change of a name, of a string's text, of a constant in hex, one that fails at its entry, and one that empties a line; `FIND` in a program, which goes on, and `CHANGE` there, which ends at `READY.` with no `CONT`; a change to fewer than 255 characters and one past them; a line longer than `FIND`'s buffer; and the break key after `CHANGE`. |
 | `pack` | The card's image, with `test/pack.bas` typed | The text of `REM` and `DATA`, packed four characters a word: texts of 0 to 5 characters, their `LIST`, and their words, read with `PEEK`; `READ` of items in quotes with commas and colons, of a last item that ends at a word's boundary, of an empty `DATA`, and after `RESTORE`; `FIND` and `CHANGE` in that text, and `FIND` in a program; `SAVE` and `LOAD` of the program; a `REM` and a `DATA` of 254 characters; and a `DATA` with characters above `0x7F`. |
 | `frame` | The ROM, with `--step-time` and `test/frame.bas` typed | `FRAME`; `ON FRAME GOSUB`'s handler, counted per frame, `ON FRAME OFF`, in `SLEEP`, past a program's `GOSUB`, slower than a frame, and after `STOP` and `CONT`; an error in it, with `TRAP` and without; its errors; `FRAMELINE`, which counts a slow line and not the one after it, in `SLEEP`, in a `PROC` of the handler, outside the handler, and after `STOP` and `CONT`. |
-| `usr` | The ROM, with the routines of `test/usr.nasm` at `0x18000` and `test/usr.bas` typed | `USR` with two, one, and no words, rounded toward zero; a routine on all 16 values of the FPU's stack in an expression whose numbers wait, with a `USR` in its argument; -1 and the least word; a routine that breaks the rules of ABI.md, after which the expression, `PRINT`, and a `FOR` loop go on; the cursor that `CURSOR OFF` hid stays hidden; `No program`, a number that is no word, five numbers, a string, and no parentheses; 100 calls in a program, which print nothing, `USR` in a `DEF FN`, and `No program` trapped as 114. |
+| `usr` | The ROM, with the routines of `test/usr.nasm` at `0x50000` and `test/usr.bas` typed | `USR` with two, one, and no words, rounded toward zero; a routine on all 16 values of the FPU's stack in an expression whose numbers wait, with a `USR` in its argument; -1 and the least word; a routine that breaks the rules of ABI.md, after which the expression, `PRINT`, and a `FOR` loop go on; the cursor that `CURSOR OFF` hid stays hidden; `No program`, a number that is no word, five numbers, a string, and no parentheses; 100 calls in a program, which print nothing, `USR` in a `DEF FN`, and `No program` trapped as 114. |
 | `trap` | The ROM alone, with `test/trap.bas` typed | `ER`, `EL`, and `ERR$` before any error; each error that a program can come to, trapped once, with its number, its line, and its message, and `RESUME NEXT` after it: after `THEN`, a block `IF`, and a `DO`, in a `FOR` loop, which goes on, in a subroutine, whose `GOSUB` to no line is dropped, in a `FN` over lines, after which its caller goes on with its parameter set again, and in a `PROC`; `RESUME` after a fix, `RESUME N`, `ERR$` of 0 to 113, an error in the handler, `TRAP` alone, `RENUMBER` and `LIST` of the lines; `DS` and `DS$` before any failure, the failures with no card and no IP address, of a server and an offset that are not, and of a slot that is not, trapped, with the dump of the program's tokens, with the 0 after each string, which `BSAVE` leaves as they were, a failure with no `TRAP`, and `LOAD` and `RUN` of a program's text with no card, trapped; the `Bad subscript` of `INPUT`'s element, trapped, and a `RESUME` to no line in the handler, which stops the program; a handler that goes on with `GOTO` and a `TRAP`, and CTRL-C, which a `TRAP` does not take. |
 | `snd` | The ROM, with `--step-time`, `--wav`, and `test/snd.bas` typed | The sound: `OPM`, `VOL`, and `SOUND` and their errors; a note's end by the statements of a loop, `SLEEP`, the wait for a key, and after `END`; `VOL` on a held note; `SOUND` alone; the lowest and highest notes; a note of `OPM`'s writes; and the silence of CTRL-C, an error, `NEW`, and `RUN`. `test/wav.py` shows the samples as the peak and frequency of each 50 ms. |
 | `inst` | The ROM, with `--step-time`, `--wav`, and `test/inst.bas` typed | The instruments: `ENVELOPE`, `INSTRUMENT`, and `SOUND`'s instrument, and their errors, with arrays too small, of two dimensions, and of strings; the voices that they make, with every field at its largest; `NEW`, which sets the program's instruments back; a note of each instrument of the ROM; and a note after an `ENVELOPE` of its instrument. |
@@ -2477,9 +2472,9 @@ make names the target that failed. These are the steps:
 | `compile5` | The ROM, with `--step-time` and `test/compile5.bas` typed | `COMPILE` of procedures (#231): `ENDPROC` in an `IF`, a `DO`, and a `FOR`, and `LOCAL` with and without `%`, also after an assignment, as lines and compiled; an error, trapped, with `RESUME` and `RESUME NEXT`, and the parameter and the `LOCAL` set back; calls from a function, a `FOR`, and an expression; what does not compile, with its line; a procedure in fewer steps; and CTRL-C in a loop without end, with the `LOCAL` set back. |
 | `wadd` | The ROM, with `--step-time` and `test/wadd.bas` typed | `WADD` and `ROR` (#224): sums past a word, counts of 0, 32, 64, and below 0, rounding, their errors, and `LIST`; `PACK` and `UNPACK$` (#225): strings of 0 to 5 characters, a position at and past the end, the characters 0, 128, and 255, the largest and the smallest word, the round trip both ways, and their errors; SHA-256 of `abc`, as lines and compiled, which must take less than a tenth of the steps; and expressions whose operands wait on the stack or go through the FPU, and errors, as lines and compiled. |
 | `arr` | The ROM alone, with `test/arr.bas` typed | `DIM`, the elements, their errors, `LET`, `INPUT`, and `GET` of an element, `INPUT` of an element outside, `CLR` and an edit with arrays, `HIMEM` read and set, too low and too high, and below the arrays, which its `CLR` frees, the layout of an array in memory, and `LOAD` below and above `HIMEM`, in a line and in a program. |
-| `load` | The ROM, with 128K words of RAM, as on the MEGA65 | `LOAD` with the monitor's `build/hello.bin` pasted: CR LF and LF line ends, tabs, blank lines, skipped lines, a line too long, blanks after a line's 76 characters, a DEL that takes back the key after them, an address given twice, and CTRL-C. Then `SYS 0x8000` runs it. |
-| `load_64k` | The ROM, with 64K words, as on the Nexys4DDR | `HIMEM`, a line at `0x10000`, `LOAD` at the ends of that RAM's two ranges, with the addresses that it skips, and its `NEW` after a word at `0x8000`, but not after one above a lower `HIMEM`. |
-| `arr_64k`, `prog_64k`, `str_64k`, `int_64k`, `trap_64k`, `proc_64k`, `pack_64k`, `swap_64k`, `sfn_64k`, and `compile_64k` | As the test of that name, with 64K words, as on the Nexys4DDR | The same input, with its addresses moved up by `0x8000` by `test/shift64.py`, as the program is at `0x10000` there (#212). The expected file has only the lines that differ from the other test's: addresses, and offsets from them. `niceemu`'s memory does not repeat, so `make hwtest` and `make cosimtest` check the RAM under the ROM. |
+| `load` | The ROM, with 128K words of RAM, as on the MEGA65 | `LOAD` with the monitor's `build/hello.bin` pasted: CR LF and LF line ends, tabs, blank lines, skipped lines, a line too long, blanks after a line's 76 characters, a DEL that takes back the key after them, an address given twice, and CTRL-C. Then `SYS 0x40000` runs it. |
+| `load_64k` | The ROM, with 64K words, as on the Nexys4DDR | `HIMEM`, a line at `0x40000`, `LOAD` at the ends of that RAM's range, with the addresses that it skips, and its `NEW` after a word at `0x40000`, but not after one above a lower `HIMEM`. |
+| `arr_64k`, `prog_64k`, `str_64k`, `int_64k`, `trap_64k`, `proc_64k`, `pack_64k`, `swap_64k`, `sfn_64k`, and `compile_64k` | As the test of that name, with 64K words, as on the Nexys4DDR | The same input. The program is at `0x40000` there too, and its RAM ends lower. The expected file has only the lines that differ from the other test's: `HIMEM`, `FRE`, and the like. `niceemu`'s memory does not repeat, so `make hwtest` and `make cosimtest` check the RAM under the ROM. |
 | `load_emu` | The ROM, with `0xFFFFFF9E` reading 0, as in `niceemu` | `LOAD` up to the screen. |
 | `files` | The ROM, with `--step-time` and a copy of the card without partitions, with the files of `test/files_card.py`, and `test/files.in` typed | `SAVE "NAME"` and `LOAD "NAME"` of a program with each kind of token, and `RUN "NAME"`; a file written on a PC, with CR LF, lower case, a TAB, and lines of blanks; the lines that end a load: one without a number, one with too many tokens, one too long, and one with a byte from `0x80`, with the lines before them kept; a file that is not there, to `LOAD` and to `RUN`, which keep the program; a name with a dot, an empty program, `RUN "HELLO.BIN"`, a `SLOT` with no card, one that the board does not have, and slot 0 again for `LOAD`, `SAVE`, `BSAVE`, and `DELETE`, a program that runs the next, and the failures of the files as errors: `BSAVE` to a slot with no card, and `LOAD` and `DELETE` of a file that is not there, trapped, a failure with no `TRAP`, `LOAD` and `RUN` of a program's text that is not there, trapped, with the program kept, a `LOAD` whose first line that is not blank has no number, trapped too, and a `LOAD` that fails after the file's first line with a number, which a `TRAP` does not take; and a program with an indent saved and loaded again, with a line of 257 characters in the file. Its output ends with `fsck.fat` on the card, and the files that it wrote, as `od -c` shows them. |
 | `dir` | The ROM, with a copy of the card without partitions, with the files of `test/dir_card.py`, and `test/dir.bas` typed | The colors of `DIR`, read back from the screen's words: a folder whose name ends in `.BAS`, each extension with a color, in either case, names with none, and one with a row of its own; with `LISTO 1`, with a background of a kind's color, and the color after a `DIR`; and a folder that is not there. |
@@ -2532,9 +2527,9 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 984 | 295 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 976 | 295 |
 | `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1711 | 39 |
-| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1886 | 52 |
+| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1885 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1293 | 308 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 1814 | 237 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 192 | 44 |
@@ -2551,8 +2546,8 @@ table, and `make romsize` writes it again.
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
-| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1463 | 1463 |
+| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1464 | 1464 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 20238 | 2687 |
+| In all | | 20230 | 2688 |
 <!-- /romsize basic -->

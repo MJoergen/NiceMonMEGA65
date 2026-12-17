@@ -1,8 +1,8 @@
 ; The test of the entry of table 1.8 (README.md, "The dispatch table",
 ; issue #118), scr_links, and of the bits that mon_putc and scr_cls keep
-; for it, a program at 0x8000 that calls them through the stubs of
+; for it, a program at 0x40000 that calls them through the stubs of
 ; mon.nasm, which the Makefile joins after it, as test/hal17.nasm does.
-; It runs after sys 0x8000, and halts the core itself. The program stores
+; It runs after sys 0x40000, and halts the core itself. The program stores
 ; its results at H18_RESULTS, which the test dumps:
 ;
 ;  0  mon_version, 0x00010008, table 1.8
@@ -34,8 +34,8 @@
 ;
 ; It halts with R1 the number of results, 18.
 
-                .ORG    0x8000
-H18_RESULTS     .EQU    0x9100
+                .ORG    0x40000
+H18_RESULTS     .EQU    0x41100
 
 h18_main
                 MOVE    R7, H18_RESULTS
@@ -145,4 +145,4 @@ h18_chars
         ?!Z     JMP     h18_chars
                 RET
 
-                .ORG    0x9200          ; mon.nasm's stubs, after the results
+                .ORG    0x41200         ; mon.nasm's stubs, after the results

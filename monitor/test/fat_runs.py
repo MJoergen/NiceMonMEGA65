@@ -5,7 +5,7 @@ monitor_fat.nasm does, card by card and sector by sector, so that a
 change of it shows (issue #149). Each suite is a list of runs; each run
 puts copies of test/fat_image.py's images into the slots, types its
 input, with the program of a file of fs_* calls of test/
-(test/fat_tool.py, OPS) at 0x8000 when it has one, and shows:
+(test/fat_tool.py, OPS) at 0x40000 when it has one, and shows:
 
 - the console output, a CR before an LF left out, another control code
   as ^ and a letter, and a byte from 0x7F as \\xNN, and the exit status;
@@ -50,15 +50,15 @@ class Run(NamedTuple):
     sd0: Optional[str]          # an image of BUILD/fat, copied
     sd1: Optional[str] = None
     keys: str = "halt\r"        # the console input
-    ops: Optional[str] = None   # a file of test/, the program at 0x8000
+    ops: Optional[str] = None   # a file of test/, the program at 0x40000
     ro1: bool = False           # slot 1's card write-protected
     fsck: bool = False
     order: bool = False
     steps: int = STEPS
 
 
-RUN = "sys 0x8000\rhalt\r"
-LOAD_WORDS = 'bsave "{}", 0x8000, {}\r'
+RUN = "sys 0x40000\rhalt\r"
+LOAD_WORDS = 'bsave "{}", 0x40000, {}\r'
 
 SUITES = {
     # P3: what the cold start and a program's return keep
@@ -66,22 +66,22 @@ SUITES = {
         Run("A handle across SYS 0, which closes it; both handles in use after a "
             "return, so LOAD, SAVE, and DIR get error 23 and TAB works; then the "
             "program's handles still read", "super.img",
-            keys='sys 0x8000\rsys 0\rsys 0x8400\rsys 0x8800\rload "hello.bin"\r'
-                 'bsave "x", 0x8000, 1\rdir\rload h\t\003sys 0x8C00\rhalt\r',
+            keys='sys 0x40000\rsys 0\rsys 0x40400\rsys 0x40800\rload "hello.bin"\r'
+                 'bsave "x", 0x40000, 1\rdir\rload h\t\003sys 0x40C00\rhalt\r',
             ops="fatstate.ops"),
         Run("SYS 0 forgets the mount of slot 1: DIR mounts slot 0 again",
             "lfn.img", "super.img", keys="dir 1\rsys 0\rdir\rhalt\r"),
         Run("DIR 0 mounts the mounted slot again and closes the program's handle",
-            "super.img", keys="sys 0x9000\rdir 0\rsys 0x9400\rhalt\r", ops="fatstate.ops"),
+            "super.img", keys="sys 0x41000\rdir 0\rsys 0x41400\rhalt\r", ops="fatstate.ops"),
     ],
     # P4: LOAD's lines
     "fatload": [
         Run("LOAD of CR LF, of blank lines only, of a chain cut after its second "
             "cluster, and of lines of every kind", "lines.img",
-            keys='load "crlf.bin"\rdump 0x8100, 4\rdump 0xFFFFE810, 5\r'
+            keys='load "crlf.bin"\rdump 0x40100, 4\rdump 0xFFFFE810, 5\r'
                  'load "blank.bin"\rdump 0xFFFFE810, 5\r'
-                 'load "cut.bin"\rdump 0xFFFFE810, 5\rdump 0x9036, 4\r'
-                 'load "lines.bin"\rdump 0x8000, 0x14\rdump 0x8020, 1\rdump 0xFFFFE810, 5\r'
+                 'load "cut.bin"\rdump 0xFFFFE810, 5\rdump 0x41036, 4\r'
+                 'load "lines.bin"\rdump 0x40000, 0x14\rdump 0x40020, 1\rdump 0xFFFFE810, 5\r'
                  'halt\r'),
     ],
     # P5: TAB, and the cases of issue #145
@@ -99,7 +99,7 @@ SUITES = {
             keys='dir 1\rload h\t\003load hd\t\003load a\t\003load b\t\003load "a\t\003'
                  'load "b\t\003load r\t\t\003halt\r'),
         Run("TAB after SAVE and DELETE", "super.img",
-            keys='load z\t\003bsave "zebra", 0x8000, 1\rload z\t\003bsave "Hz", 0x8000, 1\r'
+            keys='load z\t\003bsave "zebra", 0x40000, 1\rload z\t\003bsave "Hz", 0x40000, 1\r'
                  'load h\t\003delete "zebra.bin"\rload z\t\003halt\r', order=True),
         Run("TAB in the current folder (issue #217): a file and a folder of it, a "
             "name of NICE after a /, the folder below after another CD, and "
@@ -112,14 +112,14 @@ SUITES = {
     # P6: a mount dropped under open files
     "fatdrop": [
         Run("SD_SELECT written under open files, and fs_mount under a file open "
-            "to write", "super.img", "super.img", keys="sys 0x8000\rdir\rhalt\r",
+            "to write", "super.img", "super.img", keys="sys 0x40000\rdir\rhalt\r",
             ops="fatdrop.ops", fsck=True, order=True),
     ],
     # P7: damaged chains
     "fatchain": [
         Run("Reads, opens, and deletes of damaged chains; SAVE over a file whose "
             "chain meets a free cluster, which ends it (issue #151, B3)", "chains.img",
-            keys='sys 0x8000\rbsave "free.txt", 0x8000, 1\rdir\rhalt\r',
+            keys='sys 0x40000\rbsave "free.txt", 0x40000, 1\rdir\rhalt\r',
             ops="fatchain.ops", fsck=True, order=True),
     ],
     # P8: long names on the card
@@ -129,7 +129,7 @@ SUITES = {
         Run("Damaged entries: 0x05 for 0xE5, orphan long-name entries, a label, a "
             "broken set, a name of 256 characters, and a byte from 0x80 in an "
             "8.3 name, reached as DIR shows them (issue #151, B5)", "lfnx.img",
-            keys="dir\rsys 0x8000\rhalt\r", ops="fatlfn_bad.ops"),
+            keys="dir\rsys 0x40000\rhalt\r", ops="fatlfn_bad.ops"),
         Run("DELETE of long names across a sector and a cluster, and of an 8.3 "
             "name whose long name's checksum is wrong, whose long-name entries "
             "go too (issue #151, B2)", "lfn.img",
@@ -152,8 +152,8 @@ SUITES = {
     ],
     # P10: other geometries
     "fatgeo": [Run(f"SAVE, LOAD, DIR, and DELETE on {img}", img,
-                   keys='bsave "big", 0x8000, 2000\rbsave "a long name of a file.bin", 0x8000, 3\r'
-                        'bsave "two", 0x8000, 2\rdelete "two.bin"\rload "big.bin"\r'
+                   keys='bsave "big", 0x40000, 2000\rbsave "a long name of a file.bin", 0x40000, 3\r'
+                        'bsave "two", 0x40000, 2\rdelete "two.bin"\rload "big.bin"\r'
                         'load "A LONG NAME OF A FILE.BIN"\rdir\rhalt\r',
                    fsck=True, order=True)
                for img in ("spc8.img", "spc64.img", "fat1.img")],
@@ -161,7 +161,7 @@ SUITES = {
     "fatinfo": [Run(title, img, keys=keys, ops="fatinfo.ops", order=True) for title, img, keys in (
         ("A file of 3 clusters from FSInfo's hint", "super.img", RUN),
         ("The file, then its delete, which moves the hint back", "super.img",
-         "sys 0x8000\rsys 0x8400\rhalt\r"),
+         "sys 0x40000\rsys 0x40400\rhalt\r"),
         ("The hint at the last cluster, which is free, so the hint goes round",
          "i_last.img", RUN),
         ("The hint at the last cluster, which is in use, so the search goes round",
@@ -172,9 +172,9 @@ SUITES = {
         ("No FSInfo in the boot sector: 0xFFFF, past the reserved sectors",
          "i_bpbff.img", RUN),
         ("The free entries 32 to 39 with their top 4 bits set", "i_top.img", RUN),
-        ("The same, the file deleted", "i_top.img", "sys 0x8000\rsys 0x8400\rhalt\r"),
+        ("The same, the file deleted", "i_top.img", "sys 0x40000\rsys 0x40400\rhalt\r"),
         ("A volume larger than its FATs: the last cluster that they hold, and "
-         "the one after it", "i_total.img", "sys 0x8800\rhalt\r"))],
+         "the one after it", "i_total.img", "sys 0x40800\rhalt\r"))],
     # P12: a full card, and a full folder
     "fatfull": [
         Run("fs_write on a card with 3 free clusters", "full.img", keys=RUN,
@@ -191,11 +191,11 @@ SUITES = {
     "fatapi": [
         Run("Names and modes, reads of 0 bytes and of a file open twice, words "
             "above 0xFF written, and a directory handle's sector", "super.img",
-            keys="sys 0x8000\rsys 0x8400\rsys 0x8800\rhalt\r", ops="fatapi.ops",
+            keys="sys 0x40000\rsys 0x40400\rsys 0x40800\rhalt\r", ops="fatapi.ops",
             fsck=True, order=True),
         Run("Mode 1 of a directory, the order of the errors with both handles in "
             "use, and fs_delete of a file open to write", "fat32.img",
-            keys="sys 0x8C00\rhalt\r", ops="fatapi.ops", order=True),
+            keys="sys 0x40C00\rhalt\r", ops="fatapi.ops", order=True),
     ],
     # fs_seek and fs_size (issue #184)
     "fatseek": [
@@ -204,7 +204,7 @@ SUITES = {
             "F_CPOS and the byte before it; whole clusters, an empty file, a "
             "broken chain, handles that are not a file's to read, two files at "
             "once, and a mount dropped", "seek.img", "super.img",
-            keys="sys 0x8000\rsys 0x8400\rsys 0x8800\rsys 0x8C00\rsys 0x9000\rhalt\r",
+            keys="sys 0x40000\rsys 0x40400\rsys 0x40800\rsys 0x40C00\rsys 0x41000\rhalt\r",
             ops="fatseek.ops"),
     ],
     # Mode 3 of fs_open, to append, and fs_size of a file opened to write
@@ -213,16 +213,16 @@ SUITES = {
         Run("Appends to a new file, inside a sector, at a sector's end inside a "
             "cluster, at a cluster's end, and of nothing, fs_size while it is "
             "written, and the errors", "lfn.img",
-            keys="sys 0x8000\rsys 0x8400\rhalt\r", ops="fatappend.ops", fsck=True, order=True),
+            keys="sys 0x40000\rsys 0x40400\rhalt\r", ops="fatappend.ops", fsck=True, order=True),
         Run("Appends to a file of 293 clusters, to whole clusters, to an empty "
             "file, to a broken chain, and to a chain in another order", "seek.img",
-            keys="sys 0x8800\rhalt\r", ops="fatappend.ops", fsck=True),
+            keys="sys 0x40800\rhalt\r", ops="fatappend.ops", fsck=True),
     ],
     # Paths to the folders inside NICE (issue #168)
     "fatpath": [
         Run("fs_open, fs_delete, and mode 2 through paths, two levels deep, in "
             "either case, with long names, and their errors", "path.img",
-            keys="sys 0x8000\rsys 0x8400\rsys 0x8800\rhalt\r", ops="fatpath.ops",
+            keys="sys 0x40000\rsys 0x40400\rsys 0x40800\rhalt\r", ops="fatpath.ops",
             fsck=True),
         Run("BASIC's DIR, LOAD, SAVE, BSAVE, RUN, and DELETE through paths, "
             "SAVE into V2.0, a folder with a dot, which gets .BAS, and names "
@@ -230,11 +230,11 @@ SUITES = {
             "each path after the LOAD that enters V2.0 (issue #218)",
             "path.img",
             keys='dir "games"\rdir "/GAMES/OLD/"\rdir "nope"\rdir "file.txt"\r'
-                 'dir "1.2.3.4"\rload "games/chess.bin"\rdump 0x9000, 1\r'
-                 'bsave "games/old/w", 0x9000, 1\r10 print "v2"\rsave "v2.0/prog"\r'
+                 'dir "1.2.3.4"\rload "games/chess.bin"\rdump 0x41000, 1\r'
+                 'bsave "games/old/w", 0x41000, 1\r10 print "v2"\rsave "v2.0/prog"\r'
                  'new\rload "V2.0/PROG"\rlist\rrun "/v2.0/prog"\rdir "/v2.0"\r'
                  'delete "/games/old/w.bin"\rdir "/GAMES/OLD"\rsave "/games/"\r'
-                 'load "/games/"\rrun "/games/"\rbsave "/games/", 0x9000, 1\r'
+                 'load "/games/"\rrun "/games/"\rbsave "/games/", 0x41000, 1\r'
                  'save ""\rdir "/games"\rhalt\r', fsck=True),
         Run("TAB down a path: a folder gets a /, then its names; a long name in a "
             "path, and none in a folder that is not there, nor after //, which "
@@ -248,10 +248,10 @@ SUITES = {
         Run("fs_chdir and fs_cwd: down and up, plain names in the folder, a "
             "leading / for NICE, the errors, which keep the folder, writes and "
             "deletes, the mounts, and a card without the folder", "path.img", "cwd.img",
-            keys="sys 0x8000\rsys 0x8400\rsys 0x8800\rsys 0x8C00\rsys 0x9000\rhalt\r",
+            keys="sys 0x40000\rsys 0x40400\rsys 0x40800\rsys 0x40C00\rsys 0x41000\rhalt\r",
             ops="fatcwd.ops", fsck=True),
         Run("fs_mount of a slot with no card, which sets NICE all the same",
-            "path.img", keys="sys 0x9400\rhalt\r", ops="fatcwd.ops"),
+            "path.img", keys="sys 0x41400\rhalt\r", ops="fatcwd.ops"),
     ],
 }
 

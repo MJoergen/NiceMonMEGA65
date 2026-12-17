@@ -14,7 +14,9 @@ FLOW      = timing
 
 # With FLOW=timing, ExtraTimingOpt missed 90 MHz by 0.010 ns on the path
 # from the core's DBUS to the timer after issues #25 and #165;
-# AltSpreadLogic_high met it by 0.001 ns.
-PLACE_TIMING = AltSpreadLogic_high
+# AltSpreadLogic_high met it by 0.001 ns. With nice_cpu V4.0 (issue #238),
+# AltSpreadLogic_high missed by 0.088 ns, from the core's WRITE to its
+# PREPARE, and ExtraTimingOpt met it by 0.016 ns.
+PLACE_TIMING = ExtraTimingOpt
 
 include ../Makefile.inc

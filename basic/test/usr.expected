@@ -1,9 +1,9 @@
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-HIMEM = 0x18000
+HIMEM = 0x50000
 READY.
-A = 0x18000: F = 0x18010: N = 0x18030: M = 0x18038: D = 0x18040: Z = 0x18080
+A = 0x50000: F = 0x50010: N = 0x50030: M = 0x50038: D = 0x50040: Z = 0x50080
 READY.
 PRINT USR(A, 2, 3)
 5
@@ -41,7 +41,7 @@ CURSOR OFF: X = USR(A, 1, 2): PRINT HEX$(PEEK(0xFFFFFF80))
 00000020
 READY.
 PRINT USR(Z)
-No program at 00018080
+No program at 00050080
 READY.
 PRINT USR(A, 1E10)
 Illegal quantity
@@ -59,7 +59,7 @@ Syntax error
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
 PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
 READY.
-5 A = 0x18000: Z = 0x18080
+5 A = 0x50000: Z = 0x50080
 10 S = 0: FOR I = 1 TO 100: S = S + USR(A, I, 0): NEXT: PRINT S
 20 DEF FNU(X) = USR(A, X, 1)
 30 PRINT FNU(41)
@@ -69,7 +69,7 @@ READY.
 70 END
 100 PRINT ER, EL, ERR$(ER): RESUME NEXT
 LIST
-  5 A = 0x18000: Z = 0x18080
+  5 A = 0x50000: Z = 0x50080
  10 S = 0: FOR I = 1 TO 100: S = S + USR(A, I, 0): NEXT: PRINT S
  20 DEF FNU(X) = USR(A, X, 1)
  30 PRINT FNU(41)
@@ -91,7 +91,7 @@ READY.
 HALT
 Halted
 Screen:
-|5 A = 0x18000: Z = 0x18080
+|5 A = 0x50000: Z = 0x50080
 |10 S = 0: FOR I = 1 TO 100: S = S + USR(A, I, 0): NEXT: PRINT S
 |20 DEF FNU(X) = USR(A, X, 1)
 |30 PRINT FNU(41)
@@ -101,7 +101,7 @@ Screen:
 |70 END
 |100 PRINT ER, EL, ERR$(ER): RESUME NEXT
 |LIST
-|  5 A = 0x18000: Z = 0x18080
+|  5 A = 0x50000: Z = 0x50080
 | 10 S = 0: FOR I = 1 TO 100: S = S + USR(A, I, 0): NEXT: PRINT S
 | 20 DEF FNU(X) = USR(A, X, 1)
 | 30 PRINT FNU(41)

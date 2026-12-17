@@ -1,4 +1,4 @@
-; The words that test/dis.py disassembles with the monitor's u, at 0x8000,
+; The words that test/dis.py disassembles with the monitor's u, at 0x40000,
 ; to compare its rows with nicedis.py's text, and its rows of
 ; pseudo-instructions with niceasm. It is never run. It has every ALU and
 ; SHIFT opcode, every operand mode in each field, every condition, the
@@ -10,7 +10,7 @@
 ; instructions, as the words are what u is tested on. An [L] keeps the
 ; long form of an instruction where niceasm would write a quick one.
 
-                .ORG    0x8000
+                .ORG    0x40000
 ; The ALU opcodes
 target          MOVE    R1, R2
                 SUB     R3, R4, R5

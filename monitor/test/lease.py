@@ -4,7 +4,7 @@
 Usage: test/lease.py NICEEMU MONITOR.bin LEASE.bin
 
 LEASE.bin, test/lease.nasm, runs under the monitor with the input SYS
-0x8000 and HALT, and --step-time, so that a microsecond is a step and a run counts
+0x40000 and HALT, and --step-time, so that a microsecond is a step and a run counts
 the same each time. It takes a lease with net_dhcp, opens the UDP
 endpoint, which keeps the network on, and polls for the case's time,
 noting when it sent a frame. Each case is run again with the answers to
@@ -42,7 +42,7 @@ from typing import Dict, List, Tuple
 from dhcp import BCAST, MAC, XID_AT, ip, reply
 
 SERVER_MAC = bytes.fromhex("0A0000000001")  # the source of dhcp.py's replies
-RESULTS = 0x9100
+RESULTS = 0x41100
 S = 1_000_000
 TICK = 1 << 20                           # arp_tick's, in microseconds
 SLACK = 1_200_000                        # a tick, and a poll's period
@@ -103,10 +103,10 @@ def run_case(emu: str, monitor: str, prog: str, tmp: str,
     frames, and its console output."""
     image = os.path.join(tmp, f"lease{case}.bin")
     with open(image, "w") as f:
-        f.write(open(monitor).read() + open(prog).read() + f"00009000 {case:08X}\n")
+        f.write(open(monitor).read() + open(prog).read() + f"00041000 {case:08X}\n")
     inp = os.path.join(tmp, "input")
     with open(inp, "w") as f:
-        f.write("sys 0x8000\rhalt\r")
+        f.write("sys 0x40000\rhalt\r")
     eth_in = os.path.join(tmp, f"in{case}")
     eth_out = os.path.join(tmp, f"out{case}")
     lines: List[str] = []

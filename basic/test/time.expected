@@ -6,10 +6,10 @@ Clock not set
 READY.
 load
 ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-Words loaded: 1, 00008000 to 00008000
+Words loaded: 1, 00040000 to 00040000
 READY.
-bsave "old.bin", 0x8000, 1
-Words saved: 1, 00008000 to 00008000
+bsave "old.bin", 0x40000, 1
+Words saved: 1, 00040000 to 00040000
 READY.
 time "2026-11-11 14:30:01"
 2026-11-11 14:30:01
@@ -17,8 +17,8 @@ READY.
 time
 2026-11-11 14:30:01
 READY.
-bsave "new.bin", 0x8000, 1
-Words saved: 1, 00008000 to 00008000
+bsave "new.bin", 0x40000, 1
+Words saved: 1, 00040000 to 00040000
 READY.
 time "2023-02-29 00:00:00"
 Not a date and time: "YYYY-MM-DD HH:MM:SS", such as "2026-11-11 14:30:00"
@@ -128,8 +128,8 @@ READY.
 TIME  "1970-01-01 00:00:00" 
 1970-01-01 00:00:00
 READY.
-bsave "y1970.bin", 0x8000, 1
-Words saved: 1, 00008000 to 00008000
+bsave "y1970.bin", 0x40000, 1
+Words saved: 1, 00040000 to 00040000
 READY.
 halt
 Halted
@@ -160,8 +160,8 @@ Screen:
 |TIME  "1970-01-01 00:00:00"
 |1970-01-01 00:00:00
 |READY.
-|bsave "y1970.bin", 0x8000, 1
-|Words saved: 1, 00008000 to 00008000
+|bsave "y1970.bin", 0x40000, 1
+|Words saved: 1, 00040000 to 00040000
 |READY.
 |halt
 |Halted
@@ -191,11 +191,11 @@ NICE C3 entry 4:
 NICE C3 entry 5:
   was zeros
   now "Y1970   BIN" attr 20 case 18 created 2026-01-01 **:**:** +** accessed 2026-01-01 written 2026-01-01 **:**:** cluster 29 size 18
-NICE/OLD.BIN: 18 bytes, "00008000 00000001\x0a"
+NICE/OLD.BIN: 18 bytes, "00040000 00000001\x0a"
 NICE/OLD.BIN: its sector 0 past the size: 494 bytes, zeros
-NICE/NEW.BIN: 18 bytes, "00008000 00000001\x0a"
+NICE/NEW.BIN: 18 bytes, "00040000 00000001\x0a"
 NICE/NEW.BIN: its sector 0 past the size: 494 bytes, zeros
-NICE/Y1970.BIN: 18 bytes, "00008000 00000001\x0a"
+NICE/Y1970.BIN: 18 bytes, "00040000 00000001\x0a"
 NICE/Y1970.BIN: its sector 0 past the size: 494 bytes, zeros
 Sector writes, 19:
 mount 0, C3, FSInfo, FAT1+0, FAT2+0, C27, C3, FSInfo, C3, FAT1+0, FAT2+0,

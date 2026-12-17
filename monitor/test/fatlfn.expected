@@ -2,7 +2,7 @@
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8000
+sys 0x40000
 Returned 0000041F
 READY.
 halt
@@ -87,7 +87,7 @@ across a cluster.bin              16
 BADSUM~1.BIN                      15
 Files: 32, directories: 0
 READY.
-sys 0x8000
+sys 0x40000
 Returned 00000946
 READY.
 halt

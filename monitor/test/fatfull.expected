@@ -2,7 +2,7 @@
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8000
+sys 0x40000
 Returned 000007E0
 READY.
 halt
@@ -52,7 +52,7 @@ C68529, C3, FSInfo, C3 x2, mount 0, C3 x2
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8000
+sys 0x40000
 Returned 00000009
 READY.
 halt

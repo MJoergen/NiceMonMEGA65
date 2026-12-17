@@ -1,17 +1,17 @@
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8000
+sys 0x40000
 Returned 00000035
 READY.
 halt
-00009100: 00000000 01020304 ffffffd8 eeeeeeee 00000000 ffffffd2 eeeeeeee 00000000
-00009108: ffffffd0 eeeeeeee ffffffd0 eeeeeeee ffffffd0 eeeeeeee ffffffd0 eeeeeeee
-00009110: ffffffd0 eeeeeeee 00001388 00000000 5db8d822 00000001 00000000 00000000
-00009118: 5db8d823 00000000 0a010203 ffffffd0 eeeeeeee ffffffcf eeeeeeee ffffffcf
-00009120: eeeeeeee ffffffd0 eeeeeeee 00000000 0a040404 ffffffcf eeeeeeee 00000000
-00009128: 0a050505 ffffffd0 eeeeeeee 00000000 00000000 0a060606 00000000 ffffffd4
-00009130: eeeeeeee 00000000 ffffffd1 eeeeeeee 00000000
+00041100: 00000000 01020304 ffffffd8 eeeeeeee 00000000 ffffffd2 eeeeeeee 00000000
+00041108: ffffffd0 eeeeeeee ffffffd0 eeeeeeee ffffffd0 eeeeeeee ffffffd0 eeeeeeee
+00041110: ffffffd0 eeeeeeee 00001388 00000000 5db8d822 00000001 00000000 00000000
+00041118: 5db8d823 00000000 0a010203 ffffffd0 eeeeeeee ffffffcf eeeeeeee ffffffcf
+00041120: eeeeeeee ffffffd0 eeeeeeee 00000000 0a040404 ffffffcf eeeeeeee 00000000
+00041128: 0a050505 ffffffd0 eeeeeeee 00000000 00000000 0a060606 00000000 ffffffd4
+00041130: eeeeeeee 00000000 ffffffd1 eeeeeeee 00000000
 
 exit 0
 frame 1, 42 bytes

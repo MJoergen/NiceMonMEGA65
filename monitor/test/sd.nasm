@@ -1,7 +1,7 @@
 ; The test of the sector routines, sd_init, sd_read, and sd_write, which
 ; have no entries in the dispatch table (README.md). The Makefile
 ; assembles this program after the sources of the monitor, so that it calls
-; them by their labels, and keeps only its words, from 0x8000, which r runs
+; them by their labels, and keeps only its words, from 0x40000, which r runs
 ; under the monitor of the tests. The image of slot 0, from test/sd_image.py,
 ; has 4 sectors, the bytes 0 to 255 twice in sector 1, and no slot 1. The
 ; program stores the result of each call at SDT_RESULTS, which the test
@@ -11,9 +11,9 @@
 ; Makefile compares the image with the one that sd_image.py --written
 ; makes.
 
-                .ORG    0x8000
-SDT_BUF         .EQU    0x9000          ; a sector, 128 words
-SDT_RESULTS     .EQU    0x9100
+                .ORG    0x40000
+SDT_BUF         .EQU    0x41000         ; a sector, 128 words
+SDT_RESULTS     .EQU    0x41100
 
 sdt_main
                 MOVE    R7, SDT_RESULTS

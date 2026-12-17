@@ -11,7 +11,7 @@
 int main(void)
 {
     unsigned v = mon_version();
-    printf("Hello from C at 00008000, table %u.%u\n", v >> 16, v & 0xFFFF);
+    printf("Hello from C at 00040000, table %u.%u\n", v >> 16, v & 0xFFFF);
     mon_scr_moveto(40, mon_scr_gety());
     unsigned old = mon_scr_color(MON_FG_YELLOW | MON_BG_BLACK);
     printf("at column 40\n");

@@ -98,6 +98,9 @@ entity system is
       -- BASIC's part of the ROM takes writes (issue #153), or none, as on
       -- the Nexys4DDR, whose block RAMs are too few for it
       G_ROM_WRITE     : boolean      := true;
+      -- The ROM has 2^G_ROM_ADDR_BITS words, 64K on the MEGA65 and 32K on
+      -- the Nexys4DDR, whose block RAMs are too few for more (issue #238)
+      G_ROM_ADDR_BITS : natural      := 15;
       -- The RAM has 2^G_RAM_ADDR_BITS words, 128K on the MEGA65 and 64K on
       -- the Nexys4DDR.
       G_RAM_ADDR_BITS : natural      := 16;
@@ -122,7 +125,7 @@ entity system is
       G_SD_SLOTS      : natural range 0 to 2         := 0;
       G_SD_DETECT     : std_logic_vector(1 downto 0) := "11";
       G_SD_POWER      : boolean                      := false;
-      -- The board's I2C bus, with the master at 0xFFFFFF97-9D (nicemon.vhd)
+      -- The board's I2C bus, with the master at 0xFFFFFF97-9C (nicemon.vhd)
       G_I2C           : boolean                      := false;
       -- The sound at 0xFFFFFF08-0F, 0 for none (nicemon.vhd)
       G_SOUND         : natural range 0 to 2         := 0;
@@ -336,7 +339,7 @@ begin
          G_SPRITES          => C_SPRITES,
          G_ROM_FILE         => G_ROM_FILE,
          G_ROM_WRITE        => G_ROM_WRITE,
-         G_ROM_ADDR_BITS    => 15,
+         G_ROM_ADDR_BITS    => G_ROM_ADDR_BITS,
          G_CPU_RUN_AT_RESET => G_ROM_FILE /= "",
          G_BOARD_IO         => G_BOARD_IO,
          G_BREAKS           => G_BREAKS,

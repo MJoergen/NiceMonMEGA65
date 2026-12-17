@@ -3,16 +3,16 @@
 ; program that SYS ran: three programs, which the Makefile joins with the
 ; stubs of mon.nasm, as test/hal18.nasm. The first two print 81
 ; characters, which wrap, so that the second row goes on from the first,
-; and return. The first, at 0x8000, leaves the cursor where mon_putc put
+; and return. The first, at 0x40000, leaves the cursor where mon_putc put
 ; it, so the word keeps the row's bit, which DUMP of the word shows after
-; it. The second, at 0x8020, moves the cursor to row 20 through its
+; it. The second, at 0x40020, moves the cursor to row 20 through its
 ; registers, as a program does that writes the screen itself: the word
-; is 0 after it. The third, at 0x8040, prints 80 characters, so the wrap
+; is 0 after it. The third, at 0x40040, prints 80 characters, so the wrap
 ; leaves the cursor at the next row's start, where the status goes: it
 ; is a line of its own, and the word is 0, as mon_restore forgets the
 ; wrap.
 
-                .ORG    0x8000
+                .ORG    0x40000
 SCR_X           .EQU    0xFFFFFF81      ; the cursor's column
 SCR_Y           .EQU    0xFFFFFF82      ; the cursor's row
 
@@ -34,7 +34,7 @@ lk_chars
                 POP     R7
                 RET
 
-                .ORG    0x8020
+                .ORG    0x40020
 lk_own
                 MOVE    R1, 81
                 CALL    lk_chars
@@ -43,7 +43,7 @@ lk_own
                 CLR     R1
                 RET
 
-                .ORG    0x8040
+                .ORG    0x40040
 lk_end
                 MOVE    R1, 80
                 CALL    lk_chars

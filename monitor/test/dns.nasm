@@ -50,10 +50,10 @@
 ;
 ; It returns the number of results, 53.
 
-                .ORG    0x8000
-DTT_RESULTS     .EQU    0x9100
-DTT_NAME        .EQU    0x9200          ; the name, packed, from byte 1
-DTT_IP          .EQU    0x92FF          ; the address that dns_lookup writes
+                .ORG    0x40000
+DTT_RESULTS     .EQU    0x41100
+DTT_NAME        .EQU    0x41200         ; the name, packed, from byte 1
+DTT_IP          .EQU    0x412FF         ; the address that dns_lookup writes
 
 dtt_main
                 MOVE    R7, DTT_RESULTS

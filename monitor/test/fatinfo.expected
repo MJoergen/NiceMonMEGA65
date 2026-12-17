@@ -2,7 +2,7 @@
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8000
+sys 0x40000
 Returned 00000004
 READY.
 halt
@@ -32,10 +32,10 @@ C28, FAT1+0, FAT2+0, FAT1+0, FAT2+0, C29, C3, FSInfo
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8000
+sys 0x40000
 Returned 00000004
 READY.
-sys 0x8400
+sys 0x40400
 Returned 00000006
 READY.
 halt
@@ -68,7 +68,7 @@ FAT1+0, FAT2+0, FAT1+0, FAT2+0, FSInfo
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8000
+sys 0x40000
 Returned 00000004
 READY.
 halt
@@ -100,7 +100,7 @@ FSInfo
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8000
+sys 0x40000
 Returned 00000004
 READY.
 halt
@@ -130,7 +130,7 @@ C28, FAT1+0, FAT2+0, FAT1+0, FAT2+0, C29, C3, FSInfo
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8000
+sys 0x40000
 Returned 00000004
 READY.
 halt
@@ -160,7 +160,7 @@ C28, FAT1+0, FAT2+0, FAT1+0, FAT2+0, C29, C3, FSInfo
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8000
+sys 0x40000
 Returned 00000004
 READY.
 halt
@@ -188,7 +188,7 @@ FAT1+0, FAT2+0, FAT1+0, FAT2+0, C29, C3
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8000
+sys 0x40000
 Returned 00000004
 READY.
 halt
@@ -216,7 +216,7 @@ FAT1+0, FAT2+0, FAT1+0, FAT2+0, C29, C3
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8000
+sys 0x40000
 Returned 00000004
 READY.
 halt
@@ -244,7 +244,7 @@ FAT1+0, FAT2+0, FAT1+0, FAT2+0, C29, C3
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8000
+sys 0x40000
 Returned 00000004
 READY.
 halt
@@ -276,10 +276,10 @@ C28, FAT1+0, FAT2+0, FAT1+0, FAT2+0, C29, C3, FSInfo
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8000
+sys 0x40000
 Returned 00000004
 READY.
-sys 0x8400
+sys 0x40400
 Returned 00000006
 READY.
 halt
@@ -312,7 +312,7 @@ FAT1+0, FAT2+0, FAT1+0, FAT2+0, FSInfo
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8800
+sys 0x40800
 Returned 00000003
 READY.
 halt

@@ -2,7 +2,7 @@
 ; small cases. The first three segments run on super.img, the fourth on
 ; fat32.img. The format is test/fat_tool.py's, OPS.
 
-seg                             ; 0x8000: names and modes
+seg                             ; 0x40000: names and modes
 open 0, "", 2                   ; 0: the folder
 close 0                         ; 0
 open 0, "x", 2                  ; -21: mode 2 takes "", /, or a folder's path (issue #168)
@@ -23,7 +23,7 @@ open 0, "a\tb", 1               ; -20: a control code
 open 0, "a ", 1                 ; -20: a final blank
 open 0, "a.", 1                 ; -20: a final dot
 
-seg                             ; 0x8400: reads, and words written
+seg                             ; 0x40400: reads, and words written
 open 0, "HELLO.BIN", 0          ; 0
 open 1, "hello.bin", 0          ; 1: a file may be open twice to read
 read 1, 0                       ; 0
@@ -38,7 +38,7 @@ open 0, "W.TXT", 0
 read 0, 5                       ; 3, "AB\n"
 close 0
 
-seg                             ; 0x8800: a directory handle's sector
+seg                             ; 0x40800: a directory handle's sector
 open 1, "", 2                   ; 0
 readdir 1                       ; 1, HELLO.BIN, and its sector read
 open 0, "LATE.TXT", 1           ; 1, after W.TXT, in the entry that ended the folder
@@ -55,7 +55,7 @@ readdir 1                       ; LATE.TXT
 readdir 1                       ; 0
 close 1
 
-seg                             ; 0x8C00, on fat32.img
+seg                             ; 0x40C00, on fat32.img
 open 0, "SUB", 1                ; -22: a directory, in mode 1 too
 open 0, "sub", 0                ; -22
 open 0, "HELLO.BIN", 0          ; 0

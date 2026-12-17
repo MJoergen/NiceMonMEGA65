@@ -20,7 +20,7 @@ with option 50.
 - nak: an OFFER, a NAK of the REQUEST, which starts again from a
   DISCOVER, a second OFFER of another address, and its ACK.
 The runs entry-none and entry run NETDHCP.bin, test/netdhcp.nasm, under
-the monitor, with the input SYS 0x8000 and HALT: a program that calls net_dhcp,
+the monitor, with the input SYS 0x40000 and HALT: a program that calls net_dhcp,
 entry 23, with the address 192.168.1.50 set and the UDP endpoint open.
 entry-none has no frames, and net_dhcp returns E_NODHCP; entry has, after
 the DISCOVER, an ARP reply of 192.168.1.1, which is learned while
@@ -47,10 +47,10 @@ from typing import List, Optional, Tuple
 MAC = bytes.fromhex("024E49434500")      # the station's after reset
 BCAST = b"\xff" * 6
 INPUT = b'ip "10.0.0.9"\rdhcp\rip\rhalt\r'
-INPUT_PROG = b"sys 0x8000\rhalt\r"
+INPUT_PROG = b"sys 0x40000\rhalt\r"
 STEPS = 30_000_000
 DUMPS = ["-d", "0xFFFFFFB0:1", "-d", "0xFFFFFFC0:1"]
-DUMPS_PROG = ["-d", "0x9100:14"]
+DUMPS_PROG = ["-d", "0x41100:14"]
 XID_AT = 46                              # the transaction's bytes in a frame
 ID_AT = 18                               # the IPv4 identification
 SUM_AT = 24                              # and the IPv4 header's checksum

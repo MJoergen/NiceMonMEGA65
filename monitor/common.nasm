@@ -32,8 +32,8 @@ BASIC_WORDS     .EQU    0x1000          ; as this BASIC's header has them, which
 MON_RAM         .EQU    0xFFFFF000      ; and the monitor's, to 0xFFFFFEFF, below the devices,
 MON_VARS        .EQU    0x1000          ; MON_VARS words, with the I/O page
 STACK_ROOM      .EQU    0x400           ; the stack's first words, down from SP's start, which no load writes, and HIMEM leaves
-MON_LAYOUT      .EQU    4               ; the version of the layout of the monitor's RAM, of the screen's ROWS, and of the jumps, in BASIC's header
-BASIC_BASE      .EQU    0x2800          ; BASIC's image, above the monitor's, to PROGRAM:
+MON_LAYOUT      .EQU    5               ; the version of the layout of the monitor's RAM, of the screen's ROWS, and of the jumps, in BASIC's header
+BASIC_BASE      .EQU    0x2800          ; BASIC's image, above the monitor's, to ROM_END:
 BAS_COLD        .EQU    BASIC_BASE      ; its cold start, where mon_reset goes at its end,
 BAS_WARM        .EQU    BASIC_BASE+2    ; and its warm start, where mon_exit goes, R1 the status,
 BAS_H_MAGIC     .EQU    BASIC_BASE+4    ; and its header (issue #153, doc/BASIC_ROM.md, "The image"): the magic word,
@@ -49,9 +49,9 @@ BAS_MAGIC       .EQU    0x5341424E      ; NBAS in packed ASCII
 BAS_KEEP        .EQU    1               ; the flag "keep": the monitor does not replace this BASIC
 BAS_RAM_MIN     .EQU    0x400           ; the words of BASIC's RAM that the monitor takes, from 1K
 BAS_RAM_MAX     .EQU    0x2000          ; to 8K
-PROGRAM         .EQU    0x8000          ; where a program is, above the ROM
+ROM_END         .EQU    0x8000          ; the end of the ROM's image, one past BASIC's part
+PROGRAM         .EQU    0x40000         ; where a program is: the RAM's first word, under the ROM (nice_cpu's runtime/ABI.md, issue #238)
 RAM_WORDS       .EQU    0xFFFFFF9E      ; the words of the RAM, 0 in niceemu, where there is no limit
-RAM_64K         .EQU    0x10000         ; which reads this on the Nexys4DDR, whose RAM is at 0x10000 again, with the words under the ROM (issue #210)
 RANDOM          .EQU    0xFFFFFF52      ; a word that cannot be predicted, never 0, or 0 where there is none (nice_cpu's DEVICES.md §15)
 CLOCK_USEC      .EQU    0xFFFFFF46      ; the microseconds, and a read takes a snapshot of the seconds
 CLOCK_SEC_LO    .EQU    0xFFFFFF47      ; the seconds since 1970, bits 31..0

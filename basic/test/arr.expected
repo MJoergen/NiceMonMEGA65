@@ -71,7 +71,7 @@ LIST
 30 Q = 1: PRINT P(10); Q
 READY.
 RUN
-385121855
+385383999
 1001
 READY.
 ? P(2)
@@ -83,7 +83,7 @@ READY.
 Undefined array
 READY.
 RUN
-385121855
+385383999
 1001
 READY.
 40 R = 2
@@ -91,27 +91,27 @@ READY.
 100
 READY.
 RUN
-385121855
+385383999
 1001
 READY.
 ? HIMEM
-121856
+384000
 READY.
-HIMEM = 0x9000
+HIMEM = 0x41000
 READY.
 ? HIMEM
-36864
+266240
 READY.
 ? Q
 Undefined variable
 READY.
-HIMEM = 0x8010
+HIMEM = 0x40010
 Out of memory
 READY.
 HIMEM = 0x7FFFFFFF
 Out of memory
 READY.
-HIMEM = 0x10000
+HIMEM = 0x48000
 READY.
 DIM Z(30000)
 Out of memory
@@ -121,12 +121,12 @@ READY.
 ? Z(3000)
 0
 READY.
-HIMEM = 0x9000
+HIMEM = 0x41000
 READY.
 ? Z(3000)
 Undefined array
 READY.
-HIMEM = 0x10000
+HIMEM = 0x48000
 READY.
 HIMEM =
 Syntax error
@@ -141,21 +141,21 @@ READY.
 DIM E(9, 9): E(9, 9) = 81: F = 1: ? E(9, 9); F
 811
 READY.
-DUMP 0x8000, 12
-00008000 00000000 00000000 00000101 00000045
-00008004 00000000 3FF00000 00000001 00000046
-00008008 0000000A 0000000A 00000000 00000000
+DUMP 0x40000, 12
+00040000 00000000 00000000 00000101 00000045
+00040004 00000000 3FF00000 00000001 00000046
+00040008 0000000A 0000000A 00000000 00000000
 READY.
 NEW
 READY.
 10 PRINT "A"
-HIMEM = 0x9000
+HIMEM = 0x41000
 READY.
 LOAD
 ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-Words loaded: 1, 00009000 to 00009000
+Words loaded: 1, 00041000 to 00041000
 READY.
-? PEEK(0x9000)
+? PEEK(0x41000)
 5
 READY.
 LIST
@@ -163,21 +163,21 @@ LIST
 READY.
 LOAD
 ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-Words loaded: 1, 00008100 to 00008100
+Words loaded: 1, 00040100 to 00040100
 READY.
 LIST
 READY.
 10 LOAD: PRINT "ON"
-HIMEM = 0x9000
+HIMEM = 0x41000
 READY.
 RUN
 ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-Words loaded: 1, 00009001 to 00009001
+Words loaded: 1, 00041001 to 00041001
 ON
 READY.
 RUN
 ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-Words loaded: 1, 00008101 to 00008101
+Words loaded: 1, 00040101 to 00040101
 READY.
 LIST
 READY.
@@ -185,9 +185,9 @@ HALT
 Halted
 Screen:
 |ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-|Words loaded: 1, 00009000 to 00009000
+|Words loaded: 1, 00041000 to 00041000
 |READY.
-|? PEEK(0x9000)
+|? PEEK(0x41000)
 |5
 |READY.
 |LIST
@@ -195,21 +195,21 @@ Screen:
 |READY.
 |LOAD
 |ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-|Words loaded: 1, 00008100 to 00008100
+|Words loaded: 1, 00040100 to 00040100
 |READY.
 |LIST
 |READY.
 |10 LOAD: PRINT "ON"
-|HIMEM = 0x9000
+|HIMEM = 0x41000
 |READY.
 |RUN
 |ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-|Words loaded: 1, 00009001 to 00009001
+|Words loaded: 1, 00041001 to 00041001
 |ON
 |READY.
 |RUN
 |ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-|Words loaded: 1, 00008101 to 00008101
+|Words loaded: 1, 00040101 to 00040101
 |READY.
 |LIST
 |READY.

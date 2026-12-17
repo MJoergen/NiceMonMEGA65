@@ -76,7 +76,7 @@ is left, the R3. V2.4 moves BASIC's part from `0x4000` to `0x3000`
 - At that first cold start, the monitor looks for the files
   `BASIC*.ROM` in the folder `NICE` of the cards, and takes the one
   whose header has the highest version. It reads the file once, into
-  the program's RAM from `0x8000`, checks it there, and copies it into
+  the program's RAM from `0x40000`, checks it there, and copies it into
   the ROM.
 - An invalid file never touches the ROM, and the bitstream's BASIC
   runs.
@@ -283,8 +283,9 @@ the monitor's write of a word back to itself changes nothing in
 2. **Is the BASIC in the ROM to be kept?** If its header has the magic
    word and "keep", the monitor goes to step 9.
 3. **Is a program loaded?** The loader stages a file in the program's
-   RAM, the staging area, 22528 words from `0x8000`, which is all
-   zeros after a configuration. If a word of it is not 0, a host has
+   RAM, the staging area, 32768 words from `0x40000`, which is all
+   zeros after a configuration: a file's 22528 words, and the RAM
+   under the ROM that the copy writes. If a word of it is not 0, a host has
    loaded a program while the ROM was open. The monitor then goes to
    step 9, when the BASIC in the ROM is whole: its header and its
    checksum fit. So the program stays, and the BASIC in the ROM runs
@@ -335,11 +336,10 @@ the monitor's write of a word back to itself changes nothing in
   start finds the word, zeroes the staging area, and loads again. A
   host's clear zeroes the word with the RAM.
 - **A monitor that runs from RAM** finds the ROM open at every cold
-  start: in `niceemu`, and where a tool loads a ROM image at 0 with
-  the ROM hidden, as `nicemon.py load --monitor --rom` and
-  `make hwtest` do.
+  start: in `niceemu`, where `nicemon.py load --monitor --rom` and
+  `nicemon.py run --rom` load a ROM image at 0.
   There the loader would replace the BASIC that was just loaded with
-  the card's, when no program is at `0x8000`. "keep" is for them: the
+  the card's, when no program is at `0x40000`. "keep" is for them: the
   tests' image has it, and the tools set it in
   an image that they load ([The tools](#the-tools)). A release's image
   has it clear, so `niceemu` with a card loads as the board does.
@@ -465,11 +465,11 @@ finds the ROM locked, and runs that image.
 - `make rom` builds `basic/build/basic.rom` beside `build/rom.bin`.
 - `nicemon.py load --basic FILE` loads an image over the link into the
   ROM, with "keep" set, and starts the core. `make load` passes it on.
-- `nicemon.py load --monitor --rom FILE`, `nicemon.py run`, and
-  `make hwtest` set "keep" in a ROM image that they load into the
-  RAM. So the card's
-  BASIC does not replace it, the program at `0x8000` stays, and
-  `make hwtest` tests the build's BASIC, with the waits that it has.
+- `nicemon.py load --monitor --rom FILE` and `nicemon.py run --rom
+  FILE` set "keep" in a ROM image that they load into `niceemu`'s RAM.
+  So the card's BASIC does not replace it, and the program at
+  `0x40000` stays. They refuse a board, whose RAM at 0 is the
+  program's too; `make hwtest` tests the board's own ROM.
 - `nicemon.py load --monitor` has the end of a program's RAM from the
   words of the monitor's RAM, `MON_VARS`, and of BASIC's, which it takes
   from the header, of the file of `--rom`, or over the link.

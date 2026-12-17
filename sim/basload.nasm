@@ -1,19 +1,19 @@
 ; A BASIC image for a card, as tb_basload loads it with the ROM's
 ; monitor (issue #153): its header, with the version, the flags, the
 ; length, and the checksum filled in by tools/basic_rom.py, and a cold
-; start that counts its runs at T_COUNT, above the staging area, which
-; the cold start leaves alone, and prints T and the count. The first run
+; start that counts its runs at T_COUNT, in the RAM above the staging
+; area, 0x40000-0x47FFF, which the cold start leaves alone, and prints T and the count. The first run
 ; jumps to 0, the monitor's cold start again, which must find BASIC's
 ; part of the ROM locked and so load nothing; the second halts.
 
                 .ORG    0x2800
-T_COUNT         .EQU    0xE000
+T_COUNT         .EQU    0x50000
 MON_PUTC        .EQU    0x06            ; entry 3
 
                 MOVE    R15, t_cold     ; 0x2800, the cold start, two words
                 MOVE    R15, t_cold     ; 0x2802, the warm start
                 .DAT    0x5341424E      ; 0x2804, NBAS
-                .DAT    0x00040025      ; 0x2805, layout 4, 37 entries
+                .DAT    0x00050025      ; 0x2805, layout 5, 37 entries
                 .DAT    0               ; 0x2806, the length
                 .DAT    0               ; 0x2807, the checksum
                 .DAT    T_TEXT          ; 0x2808, the version's text

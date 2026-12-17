@@ -330,6 +330,7 @@ begin
       generic map (
          G_CLOCK_HZ      => C_CLOCK_HZ,
          G_ROM_FILE      => G_ROM_FILE,
+         G_ROM_ADDR_BITS => 16,
          G_RAM_ADDR_BITS => 17,
          G_SCR_ADDR_BITS => 15,
          G_VIDEO         => C_VIDEO,

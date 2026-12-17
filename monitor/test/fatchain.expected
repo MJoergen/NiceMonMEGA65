@@ -2,11 +2,11 @@
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8000
+sys 0x40000
 Returned 00001DE4
 READY.
-bsave "free.txt", 0x8000, 1
-Words saved: 1, 00008000 to 00008000
+bsave "free.txt", 0x40000, 1
+Words saved: 1, 00040000 to 00040000
 READY.
 dir
 Directory of NICE in slot 0
@@ -79,7 +79,7 @@ NICE C3 entry 7:
 NICE C3 entry 8:
   was "BADC    TXT" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 40 size 1500
   now "\xe5ADC    TXT" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 40 size 1500
-NICE/FREE.TXT: 18 bytes, "00008000 0d6ebff0\x0a"
+NICE/FREE.TXT: 18 bytes, "00040000 0001f800\x0a"
 NICE/FREE.TXT: its sector 0 past the size: 494 bytes, zeros
 fsck.fat -n:
 /NICE/LONG.TXT

@@ -5,7 +5,7 @@
 # sieve.bas shows how BASIC and machine code work together: it loads a
 # routine of machine code, SIEVE.BIN, above its HIMEM, and calls it with
 # USR. niceasm assembles the routine from sieve.nasm, beside it, for
-# 0x1B000, the program's HIMEM. The test runs sieve.bas in
+# 0x4B000, the program's HIMEM. The test runs sieve.bas in
 # niceemu with the monitor of the tests, ../build/rom_test.bin, and a
 # card in slot 0 with both in the folder EXAMPLES of its folder NICE,
 # with RUN "EXAMPLES/SIEVE", which enters the folder, so that the
@@ -76,7 +76,7 @@
 # mandelc.bas draws the same picture with its inner loop in C, a routine
 # that it loads above its HIMEM, as sieve.bas does, and calls with USR.
 # nice_cpu's nicebuild.py builds MANDELC.BIN from mandelc.c: --entries
-# puts a jump to each exported function from 0x1B000 on, the address that
+# puts a jump to each exported function from 0x4B000 on, the address that
 # USR calls, --limit fails a routine that reaches the stack's room,
 # and --inline-fpu writes the FPU's accesses inline. The test runs it from a
 # card, as sieve.bas, and compares what it prints, its time, with
@@ -116,7 +116,7 @@ BUILD    = build
 SIEVE    = $(BUILD)/sieve.bin
 MANDELC  = $(BUILD)/mandelc.bin
 # The ROM of the tests with the words of the Nexys4DDR's RAM at 0xFFFFFF9E,
-# so that BASIC's program is from 0x10000 to HIMEM, 0x1DC00 (issue #212)
+# so that BASIC's program is from 0x40000 to HIMEM, 0x4DC00 (issue #238)
 RAM_64K  = test/build/rom_64k.bin
 # The statements that sum the pixels of the chunky mode's picture in S
 PICTURE  = S = 0: FOR Y = 0 TO 127: FOR X = 0 TO 159: S = (S * 31 + RDOT(X, Y)) MOD 65521: NEXT: NEXT
@@ -139,8 +139,8 @@ $(SIEVE): sieve.nasm $(NICEASM) | $(BUILD)
 # does not ask for.
 $(MANDELC): mandelc.c $(NICEWASM) $(NICEASM) $(RUNTIME) | $(BUILD)
 	$(CLANG) --target=wasm32 -ffreestanding -fsyntax-only -Wall -Wextra mandelc.c
-	CLANG=$(CLANG) $(PYTHON) $(NICE_CPU)/translator/nicebuild.py --entries 0x1B000 --export mandel \
-	  --limit 0x1DC00 --inline-fpu -o $@ mandelc.c
+	CLANG=$(CLANG) $(PYTHON) $(NICE_CPU)/translator/nicebuild.py --entries 0x4B000 --export mandel \
+	  --limit 0x4DC00 --inline-fpu -o $@ mandelc.c
 
 test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST) $(RAM_64K)
 	printf 'RUN "EXAMPLES/SIEVE"\rHALT\r' > test/build/sieve.in

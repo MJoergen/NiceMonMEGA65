@@ -38,7 +38,7 @@ Three documents say what a program sees:
 
 There are two kinds of program:
 
-- A program **under the monitor** is built at `0x8000`, and may call
+- A program **under the monitor** is built at `0x40000`, and may call
   the monitor's routines in the ROM, for the screen, the files, and the
   network. The monitor loads it, from the SD card, the network, or a
   paste, and it returns to the monitor (see
@@ -72,14 +72,14 @@ routines, `scr_color` of the
 [dispatch table](../monitor/README.md#the-dispatch-table). Every
 function of `mon.h` starts with `mon_`, so that it clashes with none of
 the program's. Its color is a foreground and a background of `mon.h`,
-or-ed. Build it at `0x8000` with `nicebuild.py`, which needs clang
+or-ed. Build it at `0x40000` with `nicebuild.py`, which needs clang
 (see [C](#c)):
 
     nice_cpu/translator/nicebuild.py --monitor --asm monitor/mon.nasm \
         -I monitor -o hello.bin hello.c
 
 On the board, copy `hello.bin` to the folder `NICE` of the SD card,
-and type `LOAD "HELLO.BIN"` and then `SYS 0x8000` at BASIC's `READY.`. Or load
+and type `LOAD "HELLO.BIN"` and then `SYS 0x40000` at BASIC's `READY.`. Or load
 and run it from a PC on the board's network (the
 [README](../README.md#over-ethernet) says how the board gets its
 address):
@@ -94,13 +94,13 @@ Run it in the emulator, which is built with
 `make -C nice_cpu/emulator build`. The emulator has no ROM, so the
 ROM, the monitor and BASIC, built with `make rom`, is joined in front of
 the program.
-The input, which `-i -` reads from stdin, types `SYS 0x8000`, which
+The input, which `-i -` reads from stdin, types `SYS 0x40000`, which
 runs the program, and `HALT`, which halts the emulator when the program has
 returned. The emulator prints the console's output, why it stopped,
 and the registers, and with `--screen` the screen:
 
     cat build/rom.bin hello.bin > joined.bin
-    printf 'SYS 0x8000\rHALT\r' | \
+    printf 'SYS 0x40000\rHALT\r' | \
         nice_cpu/emulator/zig-out/bin/niceemu --screen -i - joined.bin
 
 ## A first stand-alone program in NICE assembly
@@ -130,7 +130,7 @@ return to. Assemble it:
 
     python3 nice_cpu/assembler/niceasm.py -o hello.bin hello.nasm
 
-The monitor loads programs at `0x8000`, not at 0, so it cannot load
+The monitor loads programs at `0x40000`, not at 0, so it cannot load
 this one. It gets onto the board in one of two ways:
 
 - **From a PC on the board's network.** `tools/nicemon.py load` holds the
@@ -162,7 +162,7 @@ there in different cases:
 | Level | What it is | Where it is | In `niceemu` |
 |---|---|---|---|
 | 1. The hardware | The CPU and the I/O registers | Always | The same, but for the differences of [EMULATOR.md](EMULATOR.md) |
-| 2. The ROM | The monitor's routines, called through the dispatch table at `0x0000`: a terminal on the screen, the files of the SD card, UDP, DNS, and TCP | While the ROM is visible: for a program at `0x8000` under the monitor | Only with the monitor joined at 0 |
+| 2. The ROM | The monitor's routines, called through the dispatch table at `0x0000`: a terminal on the screen, the files of the SD card, UDP, DNS, and TCP | While the ROM is visible: for a program at `0x40000` under the monitor | Only with the monitor joined at 0 |
 | 3. The libraries | `monlib.nasm`, nice_cpu's runtime, and its C library | In the program's own image, joined when it is built | The same |
 
 **The hardware.** Every program has the console at `0xFFFFFF00`, the
@@ -177,7 +177,7 @@ The emulator, `niceemu`, has all of them, with the differences that
 `--sd0 FILE` and `--sd1 FILE`, and its frames come from a file,
 `--eth-in`, or from UDP, `--eth-udp`.
 
-**The ROM.** The monitor gives a program at `0x8000` forty-six routines.
+**The ROM.** The monitor gives a program at `0x40000` forty-six routines.
 The program calls them through the dispatch table, a row of jumps at
 fixed addresses at the start of the ROM
 ([monitor/README.md](../monitor/README.md#the-dispatch-table)). BASIC,
@@ -226,11 +226,11 @@ the same on the board and in `niceemu`.
 
 ## Programs under the monitor
 
-The monitor in the ROM runs a program at `0x8000` as a subroutine, and
-the program returns to it. The program has 88K words of RAM on the
-MEGA65 and 24K on the Nexys4DDR (see [The memory](#the-memory)).
+The monitor in the ROM runs a program at `0x40000` as a subroutine, and
+the program returns to it. The program has 120K words of RAM on the
+MEGA65 and 56K on the Nexys4DDR (see [The memory](#the-memory)).
 
-**Building.** Assemble the program at `0x8000`, with nice_cpu's
+**Building.** Assemble the program at `0x40000`, with nice_cpu's
 `start_mon.nasm` in front, in place of its usual start-up file, and the
 files it uses joined after it, as `monitor/Makefile` builds
 `test/hello.nasm`:
@@ -251,7 +251,7 @@ declares the entries with `monitor/mon.h`, and is built with:
 
 **Loading.** On the board, BASIC's `LOAD "NAME.BIN"` reads the `.bin`
 file from the SD card, `LOAD "NAME.BIN", "IP"` from the network, and
-`LOAD` from a paste, and `SYS 0x8000` runs it. `RUN "NAME.BIN"` does
+`LOAD` from a paste, and `SYS 0x40000` runs it. `RUN "NAME.BIN"` does
 both. From a PC, `tools/nicemon.py load --monitor` loads and runs it
 ([tools/README.md](../tools/README.md#running-a-program-under-the-monitor)).
 
@@ -268,9 +268,9 @@ as a `.bin` file is address and word pairs:
 
     make rom
     cat build/rom.bin prog.bin > joined.bin
-    printf 'SYS 0x8000\rHALT\r' | niceemu -i - --sd0 card.img joined.bin
+    printf 'SYS 0x40000\rHALT\r' | niceemu -i - --sd0 card.img joined.bin
 
-The input types `SYS 0x8000`, which runs the program at `0x8000`, and
+The input types `SYS 0x40000`, which runs the program at `0x40000`, and
 `HALT`, which halts the core when the program returns, and `--sd0` gives it a
 card. A program built for the monitor that runs alone in `niceemu`
 jumps into an empty dispatch table.
@@ -373,59 +373,24 @@ cap when the word is 0.
 
 Under the monitor, the variables are the top 8K words of the RAM: the
 monitor's 4K at `0xFFFFF000`, and BASIC's 4K below them at
-`0xFFFFE000`. The stack grows down from them, so a program at `0x8000`
-has 88K words on the MEGA65 and 24K on the Nexys4DDR
-([monitor/README.md](../monitor/README.md#programs)). One that is built
-at `0x10000` for the Nexys4DDR has 56K, as the RAM under the ROM is
-there first, and then the 24K again.
+`0xFFFFE000`. The stack grows down from them, so a program at `0x40000`
+has 120K words on the MEGA65 and 56K on the Nexys4DDR
+([monitor/README.md](../monitor/README.md#programs)).
 [SYSTEM.md](SYSTEM.md#stack-heap-and-variables) has the layout, and
 how deep the stack may grow.
 
-### Hiding the ROM
+### The RAM under the ROM
 
-The ROM fills the first 32K words of the address space: the monitor at
-`0x0000`–`0x27FF`, and BASIC at `0x2800`–`0x7FFF`. There is RAM under
-it. A program that needs more RAM can hide the ROM, or BASIC's part of
-it, so that the RAM under it is at those addresses instead, for its
-data or its code. A program that needs that RAM for its data alone need
-not hide anything: the same words are also at the RAM's size plus the
-address, at `0x20000`–`0x27FFF` on the MEGA65 and `0x10000`–`0x17FFF` on
-the Nexys4DDR, while the ROM is shown
-([SYSTEM.md](SYSTEM.md#the-ram-under-the-rom)). `LOAD` puts no word
-there on the MEGA65, so the program fills them itself. The word
-`0xFFFFFF9D` says what is hidden, and `mon.nasm` and `mon.h` name it
-`MON_ROM_HIDE`:
-
-| Value | `0x0000`–`0x27FF` | `0x2800`–`0x7FFF` | RAM it adds |
-|---|---|---|---|
-| 0 | The monitor | BASIC | None |
-| 1, `MON_HIDE_BASIC` | The monitor | RAM | 22K words |
-| 2, `MON_HIDE_ALL` | RAM | RAM | 32K words |
-
-A C program writes the word with `nice_poke`. The rules:
-
-- **A write to the ROM's addresses always writes the RAM under it**, also
-  while the ROM is shown. So a program can fill that RAM before it hides
-  the ROM, and it cannot harm the ROM.
-- **The change takes effect at once**, for data and for instructions.
-  The core fetches its next instructions again after a write to
-  `0xFFFFFF9D`, so the next instruction may already jump or call into
-  the words whose memory changed, or run on into them
-  ([#188](https://github.com/MJoergen/NiceMonMEGA65/issues/188)).
-- **With BASIC's part hidden**, the program still calls the monitor's
-  entries. It writes 0 before it returns to BASIC with `RET`, from
-  `SYS` or `USR`, as BASIC's code is not there until then. `mon_exit`
-  shows it by itself.
-- **With the whole ROM hidden**, the program calls no entry of the
-  monitor, as the dispatch table is not at 0. It writes 1 or 0 first.
-- **The monitor shows the ROM again** when a program returns, at
-  `mon_exit`, and at `mon_reset`. A reset, a start by the tools, and a
-  clear of the memory show it too.
-
-In the emulator the word is plain memory, and the ROM is RAM, so such a
-program runs the same. But there its writes change the monitor and
-BASIC, so BASIC is whole after it on the board, and overwritten in the
-emulator ([EMULATOR.md](EMULATOR.md#what-does-not-match)).
+The ROM is at the first words of the address space: the monitor at
+`0x0000`–`0x27FF`, and BASIC from `0x2800`. A program's RAM starts at
+`0x40000`, which is the RAM's first word, so the same words are under
+the ROM at 0 too ([SYSTEM.md](SYSTEM.md#the-ram-under-the-rom)). A write
+to the ROM's addresses always writes the RAM under it, while the ROM is
+shown, and the ROM keeps its words. So a stray write to a low address,
+such as through a pointer of 0, writes the program's own first words,
+and in the emulator, which has no ROM, it writes the monitor's
+([EMULATOR.md](EMULATOR.md#what-does-not-match)). A program cannot hide
+the ROM, as its own code is under it.
 
 ## The keyboard
 
@@ -702,7 +667,7 @@ them all:
 | -49 | `MON_E_DNSFAIL` | The DNS server reported an error, or a truncated answer |
 | -50 | `MON_E_THANDLE` | Not a handle, or a free one |
 | -51 | `MON_E_TFULL` | Every handle is in use: 4 are |
-| -52 | `MON_E_TSIZE` | A ring of fewer than 64 bytes, or a control block that is not aligned or lies below `0x8000` |
+| -52 | `MON_E_TSIZE` | A ring of fewer than 64 bytes, or a control block that is not aligned or lies below `0x40000` |
 | -53 | `MON_E_TREFUSED` | The peer refused the connection |
 | -54 | `MON_E_TRESET` | The peer reset the connection, or the IP address changed |
 | -55 | `MON_E_TTIMEOUT` | No answer from the peer |
@@ -718,8 +683,9 @@ A program can also be the ROM of a core file (see "Building your own ROM"
 in the [README](../README.md#building-your-own-rom)). It must do three
 things:
 
-- **Fit in the ROM**, which is 32K words, at `0x0000`–`0x7FFF`.
-- **Keep its stack and its variables in the RAM**, at `0x8000` or above
+- **Fit in the ROM**, which is 64K words on the MEGA65, at
+  `0x0000`–`0xFFFF`, and 32K on the Nexys4DDR, at `0x0000`–`0x7FFF`.
+- **Keep its stack and its variables in the RAM**, at `0x40000` or above
   ([SYSTEM.md](SYSTEM.md#stack-heap-and-variables)), as a write to the
   ROM is dropped. With a stack in the ROM, as `hello.nasm` of nice_cpu
   has at `0x1000`, a pushed return address is lost and reads back as 0,
@@ -729,8 +695,9 @@ things:
   puts the words it writes in the RAM from `ADDR` (nice_cpu's
   `translator/README.md`). The monitor itself has no C.
 
-The layout is that of QNICE-FPGA, whose monitor is in the ROM at
-`0x0000`–`0x7FFF` and whose programs load at `0x8000`.
+The layout follows QNICE-FPGA, whose monitor is in the ROM at
+`0x0000`–`0x7FFF`, but its programs load at `0x40000`, the RAM's first
+word, as nice_cpu's `runtime/ABI.md` has them.
 [`sim/rom.nasm`](../sim/rom.nasm) is a small example, a greeting, and
 the boards' ROM, `build/rom.bin`, is a larger one: two images,
 assembled apart, the monitor's at `0x0000`

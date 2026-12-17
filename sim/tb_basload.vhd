@@ -7,8 +7,9 @@
 -- nonzero exit status. The test ends with stop(0).
 --
 -- THEORY OF OPERATION
--- The system has the MEGA65's RAM and ROM, the ROM with the monitor's
--- image of the tests, G_ROM_FILE, and nothing in BASIC's part, and the
+-- The system has the MEGA65's RAM and ROM, 128K words and 64K words
+-- (issue #238), the ROM with the monitor's image of the tests,
+-- G_ROM_FILE, and nothing in BASIC's part, and the
 -- core runs from reset. Slot 0 holds an SDHC card, G_SECTORS sectors of
 -- FAT32, whose first sectors are G_IMAGE_FILE, with NICE/BASIC-T.ROM,
 -- sim/basload.nasm; slot 1 is empty. The loader finds the ROM open, takes
@@ -91,9 +92,10 @@ begin
       generic map (
          G_CLOCK_HZ         => C_CLOCK_HZ,
          G_UART_BAUDRATE    => C_BAUDRATE,
-         G_RAM_ADDR_BITS    => 16,
+         G_RAM_ADDR_BITS    => 17,
          G_SCR_ADDR_BITS    => 12,
          G_ROM_FILE         => G_ROM_FILE,
+         G_ROM_ADDR_BITS    => 16,
          G_CPU_RUN_AT_RESET => true,
          G_SD_SLOTS         => 2,
          G_SD_SLOW_HZ       => 4_000_000

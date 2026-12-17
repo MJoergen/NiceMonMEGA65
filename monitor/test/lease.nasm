@@ -24,9 +24,9 @@
 ;
 ; It returns the number of results, 16.
 
-                .ORG    0x8000
-LT_CASE         .EQU    0x9000          ; the case, which lease.py writes
-LT_RES          .EQU    0x9100          ; the results, a word each
+                .ORG    0x40000
+LT_CASE         .EQU    0x41000         ; the case, which lease.py writes
+LT_RES          .EQU    0x41100         ; the results, a word each
 LT_TICK         .EQU    100000          ; the period of the polls, 100 ms
 TIME_SKIP       .EQU    0xFFFFFF5F      ; skips the microseconds written
 LT_SENDS        .EQU    8               ; the times of frames sent noted

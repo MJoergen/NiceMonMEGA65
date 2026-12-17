@@ -4,23 +4,22 @@ board.
 
 It starts "make -C sim cosim", the RTL in GHDL with its debug UART on a
 free port of 127.0.0.1, with build/rom_test.bin, the monitor of the
-tests, in its ROM, which the tools hide as on the board. On it, it runs
+tests, in its ROM. On it, it runs
 hwtest.py's checks of bad packets, except the one of a gap between two
 bytes, as a gap in real time is far shorter in simulated time, and its
 checks of the pause, the step, the breakpoints, and the writes of the
 registers, against niceemu --link, and its checks of the FPU and of
-the core's hiding of the ROM (#177). Then it
+the RAM under the shown ROM (#238). Then it
 runs the programs of hwtest.py's comparison, two of the FPU among them,
 with nicemon.py run --cosim on that port and with niceemu alone, and
-under the monitor in the ROM, with nicemon.py run --monitor and no
---rom, the monitor's test program, BASIC's LOAD, and the demo. A load of
-the monitor's 26K words over the link would take the simulation more
-than half an hour each time. Each must print the same and exit with the
+under the monitor in the ROM, with nicemon.py run --monitor, the
+monitor's test program, BASIC's LOAD, and the demo, against niceemu on
+build/rom_test.bin and the program. Each must print the same and exit with the
 same status. The monitor's cold start must set the clock of the time of
 day from the model of the real-time clock on the I2C bus of the
 simulated system (#105). BASIC in the ROM must start its program at
-0x10000, as the simulated system has the Nexys4DDR's 64K words of RAM
-(#212). Last, nicemon.py load must refuse a word beyond them. So it checks the RTL,
+0x40000, with the HIMEM of the Nexys4DDR's 64K words of RAM, which the
+simulated system has (#238). Last, nicemon.py load must refuse a word beyond them. So it checks the RTL,
 boardlink.py, run.py, and load.py as hwtest.py does on the board. The
 simulation runs far slower than real time, so the waits are longer, and
 nice_cpu's benchmark and the demo's self-test are left out. NICE=multi
@@ -43,10 +42,13 @@ import time
 import hwtest
 from hwtest import (NICEEMU, REPO, assemble, assemble_labels, comparisons,
                     results, test_fit, test_framing, test_monitor, test_pause,
-                    test_rom_hide, test_run, test_step, test_break,
+                    test_rom_under, test_run, test_step, test_break,
                     test_watch, test_write_regs, test_fpu, test_basic_start)
 from lib.boardlink import HOLD, RAM, open_link
 
+# The ROM of the simulated system, the monitor of the tests, which
+# niceemu runs too
+ROM_TEST = f"{REPO}/build/rom_test.bin"
 # The time of the model of the RV-3032-C7 in sim/cosim/tb_cosim.vhd, as
 # the clock counts local time: seconds since 1970 as if it were UTC
 RTC_TIME = calendar.timegm((2026, 11, 11, 12, 34, 56)) + 0.5
@@ -73,7 +75,7 @@ def test_rtc(port: str, tmp: str) -> None:
                      hwtest.rd(link, hwtest.CLOCK_STATUS) == 0)
     finally:
         link.close()
-    test_monitor(["--cosim", port], tmp, tests_rom=True, demo=True)
+    test_monitor(["--cosim", port], tmp, ROM_TEST, demo=True)
     link = open_link(args)
     try:
         link.control(HOLD | RAM)
@@ -126,7 +128,7 @@ def main() -> None:
             # stop together.
             sim = subprocess.Popen(["make", "-s", "-C", f"{REPO}/sim",
                                     "cosim", "COSIM_PORT=0",
-                                    f"ROM={REPO}/build/rom_test.bin"], stdout=subprocess.PIPE,
+                                    f"ROM={ROM_TEST}"], stdout=subprocess.PIPE,
                                    stderr=log, start_new_session=True)
         try:
             assert sim.stdout is not None
@@ -150,7 +152,7 @@ def main() -> None:
                 test_framing(link, gap=False)
                 pause = assemble(f"{REPO}/sim/pause.nasm", tmp)
                 test_pause(link, pause)
-                test_rom_hide(link, pause)
+                test_rom_under(link, pause)
                 test_step(link, assemble(f"{REPO}/sim/step.nasm", tmp))
                 brk = assemble_labels(f"{REPO}/sim/break.nasm", tmp)
                 test_break(link, *brk)
@@ -161,11 +163,7 @@ def main() -> None:
                     f"{REPO}/sim/fpusum.nasm", tmp))
             finally:
                 link.close()
-            # The demo runs under the ROM's monitor in test_rtc, not
-            # loaded at 0 with the monitor
-            demo = hwtest.monitor_demo()
-            test_run(["--cosim", port],
-                     [c for c in comparisons(tmp) if c[0] != demo])
+            test_run(["--cosim", port], comparisons(tmp))
             test_rtc(port, tmp)
             link = open_link(argparse.Namespace(cosim=int(port), tcp=None))
             try:
@@ -173,7 +171,7 @@ def main() -> None:
             finally:
                 link.close()
             # The simulated system has nicemon's default RAM, 64K words
-            test_fit(["--cosim", port], tmp, 0x10000)
+            test_fit(["--cosim", port], tmp, 0x10000, ROM_TEST)
         finally:
             os.killpg(sim.pid, signal.SIGTERM)
             sim.wait()

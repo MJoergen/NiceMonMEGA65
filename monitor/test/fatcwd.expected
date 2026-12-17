@@ -2,19 +2,19 @@
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8000
+sys 0x40000
 Returned 00001361
 READY.
-sys 0x8400
+sys 0x40400
 Returned 00001477
 READY.
-sys 0x8800
+sys 0x40800
 Returned 000019B7
 READY.
-sys 0x8C00
+sys 0x40C00
 Returned 00001DCB
 READY.
-sys 0x9000
+sys 0x41000
 Returned 000020E5
 READY.
 halt
@@ -25,7 +25,7 @@ segment 0
   chdir "GAMES" -> 0
   cwd  -> 5 "GAMES"
   open 0 "CHESS.BIN" 0 -> 0
-  read 0 20 -> 18 "00009000 0000C0DE\x0a"
+  read 0 20 -> 18 "00041000 0000C0DE\x0a"
   close 0 -> 0
   open 0 "HELLO.BIN" 0 -> -21
   open 0 "/HELLO.BIN" 0 -> 0
@@ -222,7 +222,7 @@ IMAGE: 10 files, 33/129022 clusters
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x9400
+sys 0x41400
 Returned 00000107
 READY.
 halt

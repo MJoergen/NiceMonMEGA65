@@ -92,7 +92,7 @@ MON_SHARED = $(addprefix $(MON)/build/,hello.bin fat/super.img fat/full.img \
 $(MON_SHARED) &: FORCE | $(ROM_TEST)
 	@$(MAKE) -s --no-print-directory -C $(MON) $(MON_SHARED:$(MON)/%=%)
 
-# The words that u disassembles in test/dis.py, at 0x8000, which never run
+# The words that u disassembles in test/dis.py, at 0x40000, which never run
 $(BUILD)/dis.bin: test/dis.nasm $(TOOLS) | $(BUILD)
 	@$(ASM) -o $@ test/dis.nasm
 
@@ -106,8 +106,8 @@ $(BUILD)/usr.bin: test/usr.nasm $(TOOLS) | $(BUILD)
 # cursor to READY. and back, so the line is sent again at its RETURN,
 # and the function key ESC O P, which is dropped. An empty line and one of blanks run nothing and print no
 # READY. DUMP is dump, in either case, q is no statement, and loadx no
-# LOAD. sys finds no program at 0x8000, nor at 0x9000, dump 0x8000, 0
-# only moves the next dump to 0x8000, and dump 0, 256 shows 256 words,
+# LOAD. sys finds no program at 0x40000, nor at 0x41000, dump 0x40000, 0
+# only moves the next dump to 0x40000, and dump 0, 256 shows 256 words,
 # which scrolls the screen. ip shows the IP address, 0.0.0.0, and writes
 # 192.168.1.65; four addresses are rejected, with too few numbers, one
 # past 255, an empty one, and a letter after them; and the last, with
@@ -130,7 +130,7 @@ $(BUILD)/usr.bin: test/usr.nasm $(TOOLS) | $(BUILD)
 # needs no card nor network; a keyword in mixed case, the closing quote
 # left out, and dump , 2, which goes on from the last. halt ends each
 # input. dash's printf, the shell of make on Ubuntu, has no \x.
-CMDS = help\rver\rdump 0, 6\rdump\rDUMP 0x10, 1\rq\rloadx\r\r  cls\rabc\177\177\177ver\rjunk\003ver\r\033[A\033[B\033OPver\rsys 0x8000\rsys 0x9000\rdump 0x8000, 0\rdump 0x8000\rdump 0, 256\rip\rip "192.168.1.65"\rip "1.2.3"\rip "256.0.0.1"\rip "1..2.3"\rip "1.2.3.4x"\rip "  010.0.0.1 "\rmac\rmac "02:4E:49:43:45:01"\rmac "2:4e:49:43:45"\rmac "2:4e:49:43:45:123"\rmac "3:0:0:0:0:0"\rmac "2:4e: 49:43:45:1"\rmac "2:4e:49:43:45:1x"\rmac "  a:b:c:d:e:f "\rbaud\rbaud 921600\rbaud 9600\rBAUD  115200 \rip 1.2.3.4\rsys\rsys 0x\rdump 12ab\rdump 1,\rbaud 1 2\rver x\rload "a.bin" "1.2.3.4"\rdump 4294967296\rdump 0x100000000\rload "x.txt"\rload "x"\rsave "x", "1.2.3"\rbsave "x", 0, 1, "1.2.3:"\rHeLp x\rload "x.bin\rdump , 2\rhalt\r
+CMDS = help\rver\rdump 0, 6\rdump\rDUMP 0x10, 1\rq\rloadx\r\r  cls\rabc\177\177\177ver\rjunk\003ver\r\033[A\033[B\033OPver\rsys 0x40000\rsys 0x41000\rdump 0x40000, 0\rdump 0x40000\rdump 0, 256\rip\rip "192.168.1.65"\rip "1.2.3"\rip "256.0.0.1"\rip "1..2.3"\rip "1.2.3.4x"\rip "  010.0.0.1 "\rmac\rmac "02:4E:49:43:45:01"\rmac "2:4e:49:43:45"\rmac "2:4e:49:43:45:123"\rmac "3:0:0:0:0:0"\rmac "2:4e: 49:43:45:1"\rmac "2:4e:49:43:45:1x"\rmac "  a:b:c:d:e:f "\rbaud\rbaud 921600\rbaud 9600\rBAUD  115200 \rip 1.2.3.4\rsys\rsys 0x\rdump 12ab\rdump 1,\rbaud 1 2\rver x\rload "a.bin" "1.2.3.4"\rdump 4294967296\rdump 0x100000000\rload "x.txt"\rload "x"\rsave "x", "1.2.3"\rbsave "x", 0, 1, "1.2.3:"\rHeLp x\rload "x.bin\rdump , 2\rhalt\r
 # basic: the scanner of a statement, with no card and no IP address, so
 # that the statements that need them stop at once. A keyword in mixed
 # case and with blanks around it runs; a comma, a character of 0xE9, or
@@ -156,8 +156,8 @@ CMDS = help\rver\rdump 0, 6\rdump\rDUMP 0x10, 1\rq\rloadx\r\r  cls\rabc\177\177\
 # ip "1.2.3.4, with no closing quote, writes the IP address, which the
 # dump of 0xFFFFFFB0 shows. Last, 9 ver is no statement but line 9 of a
 # program, which list shows.
-ZEROS72  = $(shell printf '%072d' 32768)
-BASIC = vEr\r   ver   \rver,\rver\351\r\351ver\rsys0x8000\rdumpx\rdum\rdis1\ri\rsys_\r"ver"\rsave x\rdelete x\rdhcp x\rmac x\rtime x\rntp x\rdis x\rcls x\rhalt x\rdir x\rsys 32768\rsys $(ZEROS72)\rSYS 0X8000\rsys 0x08000\rsys 4294967295\rsys 2147483647\rsys 2147483648\rsys 0xFFFFFFFF\rsys 0x0000000ffffffff\rsys 4294967296\rsys 0x100000000\rsys 99999999999x\rsys 0x8000x\rsys 0x0x8000\rsys 1e3x\rsys 32768.\rsys -1\rsys "x"\rsys 0xg\rsys 0x8000,\rdump 0x8000, 0\rdump 0x, 1\rdump 0x , 2\rdump 0x 1\rdump 1, 4294967296\rdump 1, 0x\rdis 0x8000, 1\rdis 0x, 1\rdis ,1\rdis 0x8000,\rbaud 0x\rbaud 0x 1\rbaud 4294967296\rbaud 1,\rbaud 0x1C200\rload ""\rload ".bin"\rload"a.BiN"\rload "a.bin",\rload "a.bin" ,"1.2.3.4"\rload "a.bin", "1.2.3.4" x\rload "a.bin", "bad"\rload x\rload "a.bin", "1.2.3.4\rLOAD  \r\rsave "x", "y" z\rsave "x" "y"\rsave "x",\rsave "x", 1\rbsave "x", 0x, 1\rbsave "x", 1, 99999999999\rsave "x", "y", 99999999999\rbsave "x", 1, 2, "1.2.3.4"\rbsave "x", 1, 2, "y" z\rbsave "x", 1, 2, "y",\rsave "abc\rbsave "a.b", 0x8000, 1\rdelete "x"\rdelete "x", "y"\rdelete ""\rdir\rdir 0x\rdir 0x"1.2.3.4"\rdir 99999999999"1.2.3.4"\rdir 99999999999\rdir "1.2.3.4", "*.bin"\rdir "bad"\rdir "1.2.3.4",\rdir 1,\rdir 1 "x"\rdir 5\rip ""\rip "1.2.3.4" x\rmac ""\rmac "02:4E:49:43:45:00" x\rtime "bad"\rtime "1" x\rntp "1.2.3.4" x\rntp "1.2.3.4",\rntp "", "bad"\rntp ""\rntp "1.2.3.4", "+01:00"\rbsave "abc",1,2\rsave "x", "1.2.3.4"\rbsave "a.b", 1, 2\rdir "1.2.3.4", "*"\rip "1.2.3.4\r9 ver\rlist\rhalt\r
+ZEROS72  = $(shell printf '%072d' 262144)
+BASIC = vEr\r   ver   \rver,\rver\351\r\351ver\rsys0x40000\rdumpx\rdum\rdis1\ri\rsys_\r"ver"\rsave x\rdelete x\rdhcp x\rmac x\rtime x\rntp x\rdis x\rcls x\rhalt x\rdir x\rsys 262144\rsys $(ZEROS72)\rSYS 0X40000\rsys 0x040000\rsys 4294967295\rsys 2147483647\rsys 2147483648\rsys 0xFFFFFFFF\rsys 0x0000000ffffffff\rsys 4294967296\rsys 0x100000000\rsys 99999999999x\rsys 0x40000x\rsys 0x0x40000\rsys 1e3x\rsys 262144.\rsys -1\rsys "x"\rsys 0xg\rsys 0x40000,\rdump 0x40000, 0\rdump 0x, 1\rdump 0x , 2\rdump 0x 1\rdump 1, 4294967296\rdump 1, 0x\rdis 0x40000, 1\rdis 0x, 1\rdis ,1\rdis 0x40000,\rbaud 0x\rbaud 0x 1\rbaud 4294967296\rbaud 1,\rbaud 0x1C200\rload ""\rload ".bin"\rload"a.BiN"\rload "a.bin",\rload "a.bin" ,"1.2.3.4"\rload "a.bin", "1.2.3.4" x\rload "a.bin", "bad"\rload x\rload "a.bin", "1.2.3.4\rLOAD  \r\rsave "x", "y" z\rsave "x" "y"\rsave "x",\rsave "x", 1\rbsave "x", 0x, 1\rbsave "x", 1, 99999999999\rsave "x", "y", 99999999999\rbsave "x", 1, 2, "1.2.3.4"\rbsave "x", 1, 2, "y" z\rbsave "x", 1, 2, "y",\rsave "abc\rbsave "a.b", 0x40000, 1\rdelete "x"\rdelete "x", "y"\rdelete ""\rdir\rdir 0x\rdir 0x"1.2.3.4"\rdir 99999999999"1.2.3.4"\rdir 99999999999\rdir "1.2.3.4", "*.bin"\rdir "bad"\rdir "1.2.3.4",\rdir 1,\rdir 1 "x"\rdir 5\rip ""\rip "1.2.3.4" x\rmac ""\rmac "02:4E:49:43:45:00" x\rtime "bad"\rtime "1" x\rntp "1.2.3.4" x\rntp "1.2.3.4",\rntp "", "bad"\rntp ""\rntp "1.2.3.4", "+01:00"\rbsave "abc",1,2\rsave "x", "1.2.3.4"\rbsave "a.b", 1, 2\rdir "1.2.3.4", "*"\rip "1.2.3.4\r9 ver\rlist\rhalt\r
 # expr: the numbers of stage 2 (issue #113): the operators and their
 # order, the word operators, the comparisons, the functions, the
 # constants in hex, with a point, and with an exponent, and PRINT's
@@ -178,8 +178,9 @@ BASIC = vEr\r   ver   \rver,\rver\351\r\351ver\rsys0x8000\rdumpx\rdum\rdis1\ri\r
 # 256, which is no word. DUMP takes expressions. A LOAD that writes no
 # word, here with no card, ends the line, and keeps the variables. After
 # a NEW, a table with a length of 99 at its start is cut there. Last, RAM_WORDS is set so that there
-# is room for four variables, B, E, F, and G, and H is Out of memory.
-EXPR = ? 1+2*3, (1+2)*3, 2*3+1, 10-2-3, 100/10/5\r? -2*3, - 3 + 4, +5, --5, 2*-3\r? 7 DIV 2, -7 DIV 2, 7 MOD -2, -7 MOD 2, 1 << 4, -1 >> 28, 1 << 32\r? 5 AND 3, 5 OR 3, 5 XOR 3, NOT 0, NOT 5 AND 3\r? 1 = 1, 1 <> 1, 1 < 2, 2 <= 1, 3 > 2, 2 >= 3\r? NOT 1 = 2, 1 + 1 = 2 AND 3 < 4, 1 OR 2 XOR 3, 1 << 2 + 1, 2 + 3 < 6\r? ABS(-2.5), SGN(0), SGN(-0.1), INT(2.9), INT(-2.1), SQR(16)\r? 0x1F, 0xFFFFFFFF, 0X7fffffff, 1E3, 1.5E-3, .5, 5., 1e+2\r? 1/3; 2/3; 1E15; 1E14; 123456789012345678; 0.0001; 0.00001; -1E-100\r? -0, 0.1 + 0.2, 4.9E-324, 4.9E-324 / 2, 1.79769313486231E308\r? "A";1;"B", "C"; ""\r? "X";\r? 1,\r? "AB";TAB(5);"C";SPC(3);"D"\r? TAB(0);"E";TAB(1);"F";SPC(0);"G"\r? SPC(256)\r? TAB(-1)\rTotalSum = 5: totalsum = totalsum + 1: ? TOTALSUM\ra1b2c3d4e5f6g7h8 = 16: ? A1B2C3D4E5F6G7H8\ra1b2c3d4e5f6g7h8i = 1\rFNA%% = 1\rA$$ = "X"\rLET B = 2: ? B\rLET 5 = 2\rLET\rC\rPRINTX\rprint = 1\rand = 1\r? D\rD =\r? D\rX=1:Y=X+1:?Y\r: : ? 1 : : ? 2 :\r? 1/0\r? 0/0\r? 5 MOD 0\r? 5 DIV 0\r? 1E308*10\r? SQR(-1)\r? 1E400\r? 2147483648 AND 1\r? 1 << -1\r? (1\r? 1)\r? 1 +\r? 1..2\r? 1.2.3\r? 1E\r? 0x\r? 0x123456789\r? 12ab\r? 1 + "A"\r? 1;2;3;4;5;6 / 0\r?--------------------------------------------------------------------------1\r?1+(2+(3+(4+(5+(6+(7+(8+(9+(1+(2+(3+(4+(5+(6+(7+(8+(9)))))))))))))))))\r?1+(2+(3+(4+(5+(6+(7+(8+(9+(1+(2+(3+(4+(5+(6+(7)))))))))))))))\rPOKE 0x9000, -1: ? PEEK(0x9000), PEEK(0x9000) AND 0xFF\rPOKE 0x9001, 3.9: ? PEEK(0x9001), PEEK(0x9000 + 1)\rPOKE 4294967040, 0\r? PEEK(0xFFFFFF9E)\rDUMP 0x9000 + 0, 1 + 1\rQ = 0x9000: DUMP Q, 2\rA = 1: LOAD "X.BIN": ? A\r? A\rNEW\rPOKE 0x8002, 99: ? B\rB = 7: ? B\rPOKE 0xFFFFFF9E, 0xA610\rE = 1: F = 2: G = 3\rH = 4\r? B; E; F; G\rhalt\r
+# is room for four variables, B, E, F, and G, from 0x40000 up, and H is
+# Out of memory.
+EXPR = ? 1+2*3, (1+2)*3, 2*3+1, 10-2-3, 100/10/5\r? -2*3, - 3 + 4, +5, --5, 2*-3\r? 7 DIV 2, -7 DIV 2, 7 MOD -2, -7 MOD 2, 1 << 4, -1 >> 28, 1 << 32\r? 5 AND 3, 5 OR 3, 5 XOR 3, NOT 0, NOT 5 AND 3\r? 1 = 1, 1 <> 1, 1 < 2, 2 <= 1, 3 > 2, 2 >= 3\r? NOT 1 = 2, 1 + 1 = 2 AND 3 < 4, 1 OR 2 XOR 3, 1 << 2 + 1, 2 + 3 < 6\r? ABS(-2.5), SGN(0), SGN(-0.1), INT(2.9), INT(-2.1), SQR(16)\r? 0x1F, 0xFFFFFFFF, 0X7fffffff, 1E3, 1.5E-3, .5, 5., 1e+2\r? 1/3; 2/3; 1E15; 1E14; 123456789012345678; 0.0001; 0.00001; -1E-100\r? -0, 0.1 + 0.2, 4.9E-324, 4.9E-324 / 2, 1.79769313486231E308\r? "A";1;"B", "C"; ""\r? "X";\r? 1,\r? "AB";TAB(5);"C";SPC(3);"D"\r? TAB(0);"E";TAB(1);"F";SPC(0);"G"\r? SPC(256)\r? TAB(-1)\rTotalSum = 5: totalsum = totalsum + 1: ? TOTALSUM\ra1b2c3d4e5f6g7h8 = 16: ? A1B2C3D4E5F6G7H8\ra1b2c3d4e5f6g7h8i = 1\rFNA%% = 1\rA$$ = "X"\rLET B = 2: ? B\rLET 5 = 2\rLET\rC\rPRINTX\rprint = 1\rand = 1\r? D\rD =\r? D\rX=1:Y=X+1:?Y\r: : ? 1 : : ? 2 :\r? 1/0\r? 0/0\r? 5 MOD 0\r? 5 DIV 0\r? 1E308*10\r? SQR(-1)\r? 1E400\r? 2147483648 AND 1\r? 1 << -1\r? (1\r? 1)\r? 1 +\r? 1..2\r? 1.2.3\r? 1E\r? 0x\r? 0x123456789\r? 12ab\r? 1 + "A"\r? 1;2;3;4;5;6 / 0\r?--------------------------------------------------------------------------1\r?1+(2+(3+(4+(5+(6+(7+(8+(9+(1+(2+(3+(4+(5+(6+(7+(8+(9)))))))))))))))))\r?1+(2+(3+(4+(5+(6+(7+(8+(9+(1+(2+(3+(4+(5+(6+(7)))))))))))))))\rPOKE 0x41000, -1: ? PEEK(0x41000), PEEK(0x41000) AND 0xFF\rPOKE 0x41001, 3.9: ? PEEK(0x41001), PEEK(0x41000 + 1)\rPOKE 4294967040, 0\r? PEEK(0xFFFFFF9E)\rDUMP 0x41000 + 0, 1 + 1\rQ = 0x41000: DUMP Q, 2\rA = 1: LOAD "X.BIN": ? A\r? A\rNEW\rPOKE 0x40002, 99: ? B\rB = 7: ? B\rPOKE 0xFFFFFF9E, 0x2610\rE = 1: F = 2: G = 3\rH = 4\r? B; E; F; G\rhalt\r
 # funcs: the functions of stage 6 (issue #117), whose values
 # test/functions.py checks bit for bit. Each function, in upper and in
 # lower case, and PI. ^ binds more than the signs and groups to the
@@ -230,7 +231,7 @@ FUNCS = ? SIN(0), COS(0), TAN(0), ATAN(1) * 4, PI\r? ASIN(1), ACOS(-1), LOG(EXP(
 # and of an empty program, and of IND.BAS, whose lines LIST indents and
 # right-aligns, one of them to 257 characters, which LOAD takes, as the
 # blanks around a line's number do not count (issue #174), RUN
-# "HELLO.BIN", which calls it at 0x8000,
+# "HELLO.BIN", which calls it at 0x40000,
 # RUN with a number or a word after its name, a program that runs the
 # next, SAVE to TFTP, and a CTRL-C that breaks a SAVE, whose file is
 # closed, and empty, which LOAD then passes over. The failures of
@@ -433,29 +434,29 @@ DUMP_redo = -d 0xFFFFFF81:2
 # load: LOAD with lines typed and pasted. The LOAD line ends with CR LF,
 # as a terminal may end it, which is no empty line. The first line is typed
 # with edits: a DEL that takes back 2, the cursor key ESC [ A, which is
-# dropped, so it writes 134 at 9000. The RAM has 0x20000 words, as on the
-# MEGA65, which build/ram128k.bin writes to 0xFFFFFF9E, so 1DBFF takes a
-# word and 1DC00, the stack's room below BASIC's variables, does not. A line
-# with TABs for blanks writes 7 at 9002, a line of blanks only is passed
-# over, and a second line for 9002 writes 8 over the 7. Six lines are
+# dropped, so it writes 134 at 41000. The RAM has 0x20000 words, as on the
+# MEGA65, which build/ram128k.bin writes to 0xFFFFFF9E, so 5DBFF takes a
+# word and 5DC00, the stack's room below BASIC's variables, does not. A line
+# with TABs for blanks writes 7 at 41002, a line of blanks only is passed
+# over, and a second line for 41002 writes 8 over the 7. Six lines are
 # skipped: zz, an address in the ROM, one of the monitor's variables, a
-# third number, 1DC00, and a line of 78 characters, 9003, 66 blanks, and
+# third number, 5DC00, and a line of 78 characters, 41003, 65 blanks, and
 # 12345678, which is longer than the 76 of a line, so it writes nothing,
 # not 123456. Pasted lines after it: one of 100 blanks, which is passed
-# over; 1DBFF A and 90 blanks, which writes A over the 9, as the blanks
-# after the 76 characters are dropped; and 9001, 71 blanks, 3, and z,
-# whose z past the 76 is taken back by a DEL, so it writes 3 at 9001.
+# over; 5DBFF A and 90 blanks, which writes A over the 9, as the blanks
+# after the 76 characters are dropped; and 41001, 70 blanks, 3, and z,
+# whose z past the 76 is taken back by a DEL, so it writes 3 at 41001.
 # Then build/hello.bin,
 # its first 3 lines ended by CR LF and the rest by LF, and CR, an empty
 # line, ends the load. A second LOAD is ended by CTRL-C in the middle of
-# a line, which writes nothing. sys 0x8000 runs hello, and dump shows
-# 9000 to 9003.
-BLANKS66  = $(shell printf '%66s' '')
-BLANKS71  = $(shell printf '%71s' '')
+# a line, which writes nothing. sys 0x40000 runs hello, and dump shows
+# 41000 to 41003.
+BLANKS65  = $(shell printf '%65s' '')
+BLANKS70  = $(shell printf '%70s' '')
 BLANKS90  = $(shell printf '%90s' '')
 BLANKS100 = $(shell printf '%100s' '')
-LOAD_HEAD = load\r\n9000 12\177\033[A34\rzz\r100 5\rFFFFF000 1\r9001 5 6\r1DBFF 9\r1DC00 1\r\t9002\t7 \r   \r9002 8\r9003$(BLANKS66)12345678\r$(BLANKS100)\r1DBFF A$(BLANKS90)\r9001$(BLANKS71)3z\177\r
-LOAD_TAIL = \rload\r9001 7\003sys 0x8000\rdump 0x9000, 4\rdump 0x1DBFF, 1\rhalt\r
+LOAD_HEAD = load\r\n41000 12\177\033[A34\rzz\r100 5\rFFFFF000 1\r41001 5 6\r5DBFF 9\r5DC00 1\r\t41002\t7 \r   \r41002 8\r41003$(BLANKS65)12345678\r$(BLANKS100)\r5DBFF A$(BLANKS90)\r41001$(BLANKS70)3z\177\r
+LOAD_TAIL = \rload\r41001 7\003sys 0x40000\rdump 0x41000, 4\rdump 0x5DBFF, 1\rhalt\r
 # arr: the arrays and HIMEM of stage 3 (issue #114), test/arr.bas typed
 # line by line. An array that no DIM made, DIM of one and of two
 # dimensions, each element 0, assignments, and the Bad subscripts of an
@@ -598,7 +599,7 @@ LOAD_TAIL = \rload\r9001 7\003sys 0x8000\rdump 0x9000, 4\rdump 0x1DBFF, 1\rhalt\
 # names, which are then in the color of FOREGROUND, and with LISTO 1,
 # and of LEN, HEX$, and SIN, which are keywords, not names.
 # usr: USR (issue #179), test/usr.bas typed line by line, with the
-# routines of test/usr.nasm at 0x18000, above its HIMEM. Two words and
+# routines of test/usr.nasm at 0x50000, above its HIMEM. Two words and
 # their sum, with the words not given 0, and rounded toward zero; a
 # routine on all 16 values of the FPU's stack in an expression whose
 # numbers pend, also with a USR in its argument; -1 and the least word;
@@ -915,26 +916,25 @@ SND_NONE = OPM 1, 2\rSOUND\rVOL 1\rENVELOPE 10, 1, 2, 3, 4\rPLAY\rTEMPO 9\rSAMPL
 # it.
 TRAP_TAIL = \003? ER, EL\rCONT\r\003HALT\r
 # load_emu: LOAD where 0xFFFFFF9E reads 0, as in niceemu, so a program's RAM
-# goes up to the screen: 10000 and FFFEFFFF take words, and FFFF0000 does
+# goes up to the screen: 50000 and FFFEFFFF take words, and FFFF0000 does
 # not.
-LOAD_EMU = load\r10000 7\rFFFEFFFF 8\rFFFF0000 1\r\rdump 0x10000, 1\rhalt\r
+LOAD_EMU = load\r50000 7\rFFFEFFFF 8\rFFFF0000 1\r\rdump 0x50000, 1\rhalt\r
 # load_64k: LOAD with 0x10000 words of RAM, as on the Nexys4DDR, which
 # build/ram64k.bin writes to 0xFFFFFF9E, where the program is from
-# 0x10000 (issue #212): DBFF, 10000, and 1DBFF take a word, and 7FFF, in
-# the ROM, DC00 and FFFF, from the stack's room to the variables, 1DC00,
-# the same words again, and 20000, past the RAM, do not. The load wrote
-# below HIMEM, so it ends with NEW. Then a load above a lower HIMEM keeps
-# the program, and one at 8000, a .bin program's place, does not. HIMEM
-# reads its default and what was set, and one below the program is Out of
-# memory.
-LOAD_64K = ? HIMEM\r10 PRINT 1\rdump 0x10000, 4\rload\r7FFF 9\rDBFF 1\rDC00 2\rFFFF 3\r10000 4\r1DBFF 5\r1DC00 6\r20000 7\r\rlist\rdump 0xDBFF, 2\rdump 0xFFFF, 2\rdump 0x1DBFF, 2\rhimem = 0x1B000\r10 PRINT 1\rload\r1B000 8\r\rlist\rload\r8000 9\r\rlist\r? himem\rhimem = 0xC000\rhalt\r
+# 0x40000, as on every board (issue #238): 4DBFF and 40000 take a word,
+# and 3FFFF, below the RAM's first word, 4DC00 and 4FFFF, from the
+# stack's room to the variables, and 50000, the RAM's first word again,
+# do not. The load wrote below HIMEM, so it ends with NEW. Then a load
+# above a lower HIMEM keeps the program, and one at 40000, a .bin
+# program's place, does not. HIMEM reads its default and what was set,
+# and one below the program is Out of memory.
+LOAD_64K = ? HIMEM\r10 PRINT 1\rdump 0x40000, 4\rload\r3FFFF 9\r4DBFF 1\r4DC00 2\r4FFFF 3\r40000 4\r50000 5\r\rlist\rdump 0x4DBFF, 2\rdump 0x4FFFF, 2\rhimem = 0x4B000\r10 PRINT 1\rload\r4B000 8\r\rlist\rload\r40000 9\r\rlist\r? himem\rhimem = 0x3C000\rhalt\r
 # The tests of BASIC's memory run a second time on a board with 64K words
-# of RAM, as NAME_64k, with their addresses moved up by 0x8000
-# (test/shift64.py), as the program starts at 0x10000 there. NAME_64k
-# compares only the lines of the output that differ from NAME.expected,
-# an address, or an offset from one, with test/NAME_64k.expected.
-# niceemu's memory does not repeat, so it is make hwtest that loads a
-# .bin file at 0x8000 over a program there.
+# of RAM, as NAME_64k, whose program is at 0x40000 too, and whose HIMEM
+# is lower. NAME_64k compares only the lines of the output that differ
+# from NAME.expected, with test/NAME_64k.expected. niceemu's memory does
+# not repeat, so it is make hwtest that loads a .bin file at 0x40000
+# over a program there.
 TESTS_64K = arr prog str int trap proc pack swap sfn compile
 # time: with --step-time, so the clock starts at 0, not set, and counts a
 # microsecond a step, and a copy of super.img in slot 0, each date and
@@ -955,12 +955,12 @@ TESTS_64K = arr prog str int trap proc pack swap sfn compile
 # 2099, and an empty string, which shows the clock. Last the first of
 # 1970, in upper case with blanks, whose year FAT cannot hold, so save
 # writes y1970.bin with the fixed date.
-TIME = time\rload\r8000 1\r\rbsave "old.bin", 0x8000, 1\rtime "2026-11-11 14:30:01"\rtime\rbsave "new.bin", 0x8000, 1\rtime "2023-02-29 00:00:00"\rtime "2100-02-29 00:00:00"\rtime "1969-12-31 23:59:59"\rtime "2106-01-01 00:00:00"\rtime "2026-13-01 00:00:00"\rtime "2026-11-31 00:00:00"\rtime "2026-11-11 24:00:00"\rtime "2026-11-11 23:60:00"\rtime "2026-11-11 23:59:60"\rtime "26-11-11 00:00:00"\rtime "2026-1-1 00:00:00"\rtime "2026-11-11"\rtime "2026-11-11 01:02:03 x"\rtime "2026-11-11 001:02:03"\rtime "2026-11-11 1:2:3"\rtimex\rti\rtime "2000-02-29 00:00:00"\rtime "2100-03-01 00:00:00"\rtime "2104-02-29 12:00:00"\rtime "2038-01-19 03:14:08"\rtime "2105-12-31 23:59:59"\rtime "  2026-11-11 14:30:01  "\rtime "2026-00-10 00:00:00"\rtime "2026-11-00 00:00:00"\rtime "2O26-11-11 00:00:00"\rtime "2026/11/11 00:00:00"\rtime "2026-11-11T00:00:00"\rtime "2026-11-11 00.00.00"\rtime\rtime "2024-02-29 00:00:00"\rtime "2024-12-31 23:59:59"\rtime "2100-02-28 23:59:59"\rtime "2099-12-31 23:59:59"\rtime ""\rTIME  "1970-01-01 00:00:00" \rbsave "y1970.bin", 0x8000, 1\rhalt\r
+TIME = time\rload\r40000 1\r\rbsave "old.bin", 0x40000, 1\rtime "2026-11-11 14:30:01"\rtime\rbsave "new.bin", 0x40000, 1\rtime "2023-02-29 00:00:00"\rtime "2100-02-29 00:00:00"\rtime "1969-12-31 23:59:59"\rtime "2106-01-01 00:00:00"\rtime "2026-13-01 00:00:00"\rtime "2026-11-31 00:00:00"\rtime "2026-11-11 24:00:00"\rtime "2026-11-11 23:60:00"\rtime "2026-11-11 23:59:60"\rtime "26-11-11 00:00:00"\rtime "2026-1-1 00:00:00"\rtime "2026-11-11"\rtime "2026-11-11 01:02:03 x"\rtime "2026-11-11 001:02:03"\rtime "2026-11-11 1:2:3"\rtimex\rti\rtime "2000-02-29 00:00:00"\rtime "2100-03-01 00:00:00"\rtime "2104-02-29 12:00:00"\rtime "2038-01-19 03:14:08"\rtime "2105-12-31 23:59:59"\rtime "  2026-11-11 14:30:01  "\rtime "2026-00-10 00:00:00"\rtime "2026-11-00 00:00:00"\rtime "2O26-11-11 00:00:00"\rtime "2026/11/11 00:00:00"\rtime "2026-11-11T00:00:00"\rtime "2026-11-11 00.00.00"\rtime\rtime "2024-02-29 00:00:00"\rtime "2024-12-31 23:59:59"\rtime "2100-02-28 23:59:59"\rtime "2099-12-31 23:59:59"\rtime ""\rTIME  "1970-01-01 00:00:00" \rbsave "y1970.bin", 0x40000, 1\rhalt\r
 # The words of each test that are dumped with the screen: for cmds the
 # variables, the cursor's registers, and the IP and MAC addresses
 DUMP_cmds    = -d 0xFFFFF000:4 -d 0xFFFFE800:2 -d 0xFFFFFF80:6 -d 0xFFFFFF9F:1 -d 0xFFFFFFB0:3
 DUMP_basic   = -d 0xFFFFF000:4 -d 0xFFFFE800:2 -d 0xFFFFFFB0:1
-DUMP_expr    = -d 0x8000:16 -d 0xFFFFED51:1
+DUMP_expr    = -d 0x40000:16 -d 0xFFFFED51:1
 DUMP_load    = -d 0xFFFFF000:4 -d 0xFFFFF005:6 -d 0xFFFFE800:5
 DUMP_load_emu = -d 0xFFFFE816:1 -d 0xFFFEFFFF:1
 DUMP_load_64k = -d 0xFFFFE816:1
@@ -970,7 +970,7 @@ MAX_STEPS = 10000000
 MAX_STEPS_LONG = 20000000
 # The header of the tests' image, as basic_rom.py check shows it, but for
 # its length, which changes with the code
-HEADER_TEST = version 9.9.0+0, layout 4, 46 entries, [0-9]* words, RAM 4096 words, flags 1
+HEADER_TEST = version 9.9.0+0, layout 5, 46 entries, [0-9]* words, RAM 4096 words, flags 1
 
 # The benchmarks (doc/BASIC.md, "Tests"): Rugg/Feldman 1 to 7 and the
 # sieve, as they are written, and since stage 6 Rugg/Feldman 8. make bench prints their steps in niceemu
@@ -1186,7 +1186,7 @@ $(BASIC_TESTS:%=test-%): test-%:
 
 # The second runs, with 64K words of RAM
 $(TESTS_64K:%=test-%_64k): test-%_64k: $(BUILD)/ram64k.bin
-	@{ $(or $(INPUT_$*),$(TYPED)); } | $(PYTHON) test/shift64.py > $(BUILD)/$*_64k.txt
+	@{ $(or $(INPUT_$*),$(TYPED)); } > $(BUILD)/$*_64k.txt
 	@t=$*_64k; sd=; \
 	if [ -n "$(BASE0_$*)" ]; then \
 	  cp --sparse=always $(BASE0_$*) $(BUILD)/$${t}0.img; sd="--sd0 $(BUILD)/$${t}0.img"; fi; \

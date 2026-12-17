@@ -67,13 +67,13 @@ KEEP.TXT                         512
 Files: 25, directories: 1
 READY.
 load "frag.bin"
-Words loaded: 108, 00009000 to 0000906B
+Words loaded: 108, 00041000 to 0004106B
 READY.
-dump 0x9000, 4
-00009000 00000000 00000001 00000002 00000003
+dump 0x41000, 4
+00041000 00000000 00000001 00000002 00000003
 READY.
-dump 0x9068, 4
-00009068 00000068 00000069 0000006A 0000006B
+dump 0x41068, 4
+00041068 00000068 00000069 0000006A 0000006B
 READY.
 load "nofile.bin"
 File error 21, no such file
@@ -116,17 +116,17 @@ dir 0x123456789
 Illegal quantity
 READY.
 LOAD "HELLO.BIN"
-Words loaded: 642, 00008000 to 00008281
+Words loaded: 642, 00040000 to 00040281
 READY.
-sys 0x8000
-Hello from 00008000, table 0001000B
+sys 0x40000
+Hello from 00040000, table 0001000B
 at column 40
 on the line only
 Returned 0000002A
 READY.
 halt
 Halted
-ffffe810: 00000282 00008000 00008281 00000000 00000000
+ffffe810: 00000282 00040000 00040281 00000000 00000000
 Screen:
 |load "a.bin" "b.bin"
 |Syntax error
@@ -150,10 +150,10 @@ Screen:
 |Illegal quantity
 |READY.
 |LOAD "HELLO.BIN"
-|Words loaded: 642, 00008000 to 00008281
+|Words loaded: 642, 00040000 to 00040281
 |READY.
-|sys 0x8000
-|Hello from 00008000, table 0001000B
+|sys 0x40000
+|Hello from 00040000, table 0001000B
 |                                        at column 40
 |Returned 0000002A
 |READY.

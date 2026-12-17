@@ -586,7 +586,7 @@ are two kinds:
 
 | | A program on its own | A program under the monitor |
 |---|---|---|
-| Built at address | 0 | `0x8000` |
+| Built at address | 0 | `0x40000` |
 | Loaded by | `tools/nicemon.py load`, which hides the ROM | BASIC's `LOAD` or `RUN`, from the card, a paste, or TFTP, or `tools/nicemon.py load --monitor` |
 | It may use | The hardware's registers | Those, and the monitor's routines for the screen, the files, and the network |
 | `printf` prints | To the PC | To the screen and the PC |

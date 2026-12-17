@@ -1298,7 +1298,7 @@ S_LTO           .ASCII_B ' to '
 S_SKIPPED
                 .ASCII_B 'Lines skipped: '
 S_FIRST         .ASCII_B ', first line '
-S_LFORM         .ASCII_B '; ADDR WORD in hex, ADDR 00008000 to '
+S_LFORM         .ASCII_B '; ADDR WORD in hex, ADDR 00040000 to '
 S_BADIP         .ASCII_B 'Not an IP address: four numbers from 0 to 255, with dots between them'
 S_BADMAC
                 .ASCII_B 'Not a MAC address: six bytes in hex with colons, the first one even'

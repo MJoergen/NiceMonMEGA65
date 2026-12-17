@@ -341,6 +341,7 @@ begin
          G_CLOCK_HZ      => C_CLOCK_HZ,
          G_ROM_FILE      => G_ROM_FILE,
          G_ROM_WRITE     => false,
+         G_ROM_ADDR_BITS => 15,
          G_RAM_ADDR_BITS => 16,
          G_SCR_ADDR_BITS => 13,
          G_VIDEO         => C_VIDEO,

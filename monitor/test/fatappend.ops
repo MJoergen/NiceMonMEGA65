@@ -6,7 +6,7 @@
 ; twice. The format is
 ; test/fat_tool.py's, OPS.
 
-seg                             ; 0x8000, lfn.img, clusters of 2 sectors
+seg                             ; 0x40000, lfn.img, clusters of 2 sectors
 open 0, "APP.TXT", 3            ; 0: not there, made
 size 0                          ; 0, position 0, size 0
 write 0, 0, 100                 ; 100
@@ -38,7 +38,7 @@ seek 0, 1616
 read 0, 16                      ; 8, "EFGHIJKL"
 close 0
 
-seg                             ; 0x8400, lfn.img: the errors
+seg                             ; 0x40400, lfn.img: the errors
 open 0, "APP.TXT", 3            ; 0
 open 1, "APP.TXT", 3            ; -31: open to write
 open 1, "APP.TXT", 0            ; -31
@@ -58,7 +58,7 @@ close 0
 close 1
 delete "NEW2.TXT"               ; 0
 
-seg                             ; 0x8800, seek.img: files of clusters of one sector
+seg                             ; 0x40800, seek.img: files of clusters of one sector
 open 0, "POS.BIN", 3            ; 0: 150000 bytes, 293 clusters, 496 in the last sector
 write 0, 0, 16
 size 0                          ; position 150016

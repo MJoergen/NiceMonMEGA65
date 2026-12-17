@@ -2,7 +2,7 @@
 # sieve.nasm, the routine of machine code of a BASIC program, is in
 # ../examples_basic beside it.
 #
-# sound.bin is a test of the sound by ear, a program at 0x8000 for the
+# sound.bin is a test of the sound by ear, a program at 0x40000 for the
 # monitor: a scale on the synthesizer, and a tone of the sample player.
 # The test runs it under the monitor in niceemu, with --step-time, and
 # checks that it returns, and that the player's WAV file has its second
@@ -40,14 +40,14 @@ $(BUILD)/%.bin: %.nasm $(NICEASM) | $(BUILD)
 test: $(BUILD)/sound.bin $(BUILD)/hightone.bin $(ROM_TEST)
 	mkdir -p test/build
 	cat $(ROM_TEST) $(BUILD)/sound.bin > test/build/sound.full.bin
-	printf 'SYS 0x8000\rHALT\r' > test/build/sound.in
+	printf 'SYS 0x40000\rHALT\r' > test/build/sound.in
 	$(EMU) -s -n 100000000 --step-time --pcm-wav test/build/sound.wav -i test/build/sound.in \
 	  test/build/sound.full.bin > test/build/sound.out
 	@if grep -q '^|Returned 00000000' test/build/sound.out && \
 	  [ "$$(wc -c < test/build/sound.wav)" = 32044 ]; then echo "PASS sound"; \
 	else echo "FAIL sound"; cat test/build/sound.out; ls -l test/build/sound.wav; exit 1; fi
 	cat $(ROM_TEST) $(BUILD)/hightone.bin > test/build/hightone.full.bin
-	printf 'SYS 0x8000\rHALT\r' > test/build/hightone.in
+	printf 'SYS 0x40000\rHALT\r' > test/build/hightone.in
 	$(EMU) -s -n 100000000 --step-time --pcm-wav test/build/hightone.wav -i test/build/hightone.in \
 	  test/build/hightone.full.bin > test/build/hightone.out
 	@if grep -q '^|Returned 00000000' test/build/hightone.out && \

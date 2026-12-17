@@ -42,6 +42,6 @@ RUN
 CLR
 ? A%
 NEW
-DIM E(9), E%(9): E%(9) = 9: ? E%(9); PEEK(0xFFFFED65) - 0x8000
-DUMP 0x8000, 42
+DIM E(9), E%(9): E%(9) = 9: ? E%(9); PEEK(0xFFFFED65) - 0x40000
+DUMP 0x40000, 42
 HALT

@@ -21,8 +21,8 @@
 ;
 ; It returns the number of results, 14.
 
-                .ORG    0x8000
-NDT_RESULTS     .EQU    0x9100
+                .ORG    0x40000
+NDT_RESULTS     .EQU    0x41100
 
 ndt_main
                 MOVE    R7, NDT_RESULTS

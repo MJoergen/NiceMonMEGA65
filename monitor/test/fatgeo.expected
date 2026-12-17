@@ -2,23 +2,23 @@
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-bsave "big", 0x8000, 2000
-Words saved: 2000, 00008000 to 000087CF
+bsave "big", 0x40000, 2000
+Words saved: 2000, 00040000 to 000407CF
 READY.
-bsave "a long name of a file.bin", 0x8000, 3
-Words saved: 3, 00008000 to 00008002
+bsave "a long name of a file.bin", 0x40000, 3
+Words saved: 3, 00040000 to 00040002
 READY.
-bsave "two", 0x8000, 2
-Words saved: 2, 00008000 to 00008001
+bsave "two", 0x40000, 2
+Words saved: 2, 00040000 to 00040001
 READY.
 delete "two.bin"
 Deleted two.bin
 READY.
 load "big.bin"
-Words loaded: 2000, 00008000 to 000087CF
+Words loaded: 2000, 00040000 to 000407CF
 READY.
 load "A LONG NAME OF A FILE.BIN"
-Words loaded: 3, 00008000 to 00008002
+Words loaded: 3, 00040000 to 00040002
 READY.
 dir
 Directory of NICE in slot 0
@@ -53,11 +53,11 @@ NICE C3+0 entry 5:
 NICE C3+0 entry 6:
   was zeros
   now "\xe5WO     BIN" attr 20 case 08 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 14 size 36
-NICE/BIG.BIN: 36000 bytes, SHA-256 9370bf40eac298d6
+NICE/BIG.BIN: 36000 bytes, SHA-256 ad60e90af3087d07
 NICE/BIG.BIN: its sector 70 past the size: 352 bytes, zeros
-NICE/ALONGN~1.BIN: 54 bytes, "00008000 00000000\x0a00008001 00000000\x0a00008002 00000000\x0a"
+NICE/ALONGN~1.BIN: 54 bytes, "00040000 00000000\x0a00040001 00000000\x0a00040002 00000000\x0a"
 NICE/ALONGN~1.BIN: its sector 0 past the size: 458 bytes, zeros
-C14+0, of no file: 36 bytes not 0, SHA-256 6bd35b93ba8ae935
+C14+0, of no file: 36 bytes not 0, SHA-256 3d3d05be358af6be
 fsck.fat -n:
 Free cluster summary uninitialized (should be 76631)
 IMAGE: 3 files, 12/76643 clusters
@@ -78,23 +78,23 @@ C3+0, FAT1+0, FAT2+0, C14+0, C3+0, FSInfo, C3+0, FAT1+0, FAT2+0, FSInfo
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-bsave "big", 0x8000, 2000
-Words saved: 2000, 00008000 to 000087CF
+bsave "big", 0x40000, 2000
+Words saved: 2000, 00040000 to 000407CF
 READY.
-bsave "a long name of a file.bin", 0x8000, 3
-Words saved: 3, 00008000 to 00008002
+bsave "a long name of a file.bin", 0x40000, 3
+Words saved: 3, 00040000 to 00040002
 READY.
-bsave "two", 0x8000, 2
-Words saved: 2, 00008000 to 00008001
+bsave "two", 0x40000, 2
+Words saved: 2, 00040000 to 00040001
 READY.
 delete "two.bin"
 Deleted two.bin
 READY.
 load "big.bin"
-Words loaded: 2000, 00008000 to 000087CF
+Words loaded: 2000, 00040000 to 000407CF
 READY.
 load "A LONG NAME OF A FILE.BIN"
-Words loaded: 3, 00008000 to 00008002
+Words loaded: 3, 00040000 to 00040002
 READY.
 dir
 Directory of NICE in slot 0
@@ -129,11 +129,11 @@ NICE C3+0 entry 5:
 NICE C3+0 entry 6:
   was zeros
   now "\xe5WO     BIN" attr 20 case 08 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 7 size 36
-NICE/BIG.BIN: 36000 bytes, SHA-256 9370bf40eac298d6
+NICE/BIG.BIN: 36000 bytes, SHA-256 ad60e90af3087d07
 NICE/BIG.BIN: its sector 70 past the size: 352 bytes, zeros
-NICE/ALONGN~1.BIN: 54 bytes, "00008000 00000000\x0a00008001 00000000\x0a00008002 00000000\x0a"
+NICE/ALONGN~1.BIN: 54 bytes, "00040000 00000000\x0a00040001 00000000\x0a00040002 00000000\x0a"
 NICE/ALONGN~1.BIN: its sector 0 past the size: 458 bytes, zeros
-C7+0, of no file: 36 bytes not 0, SHA-256 6bd35b93ba8ae935
+C7+0, of no file: 36 bytes not 0, SHA-256 3d3d05be358af6be
 fsck.fat -n:
 Free cluster summary uninitialized (should be 67175)
 IMAGE: 3 files, 5/67180 clusters
@@ -152,23 +152,23 @@ C3+0, FSInfo, C3+0, FAT1+0, FAT2+0, FSInfo
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-bsave "big", 0x8000, 2000
-Words saved: 2000, 00008000 to 000087CF
+bsave "big", 0x40000, 2000
+Words saved: 2000, 00040000 to 000407CF
 READY.
-bsave "a long name of a file.bin", 0x8000, 3
-Words saved: 3, 00008000 to 00008002
+bsave "a long name of a file.bin", 0x40000, 3
+Words saved: 3, 00040000 to 00040002
 READY.
-bsave "two", 0x8000, 2
-Words saved: 2, 00008000 to 00008001
+bsave "two", 0x40000, 2
+Words saved: 2, 00040000 to 00040001
 READY.
 delete "two.bin"
 Deleted two.bin
 READY.
 load "big.bin"
-Words loaded: 2000, 00008000 to 000087CF
+Words loaded: 2000, 00040000 to 000407CF
 READY.
 load "A LONG NAME OF A FILE.BIN"
-Words loaded: 3, 00008000 to 00008002
+Words loaded: 3, 00040000 to 00040002
 READY.
 dir
 Directory of NICE in slot 0
@@ -202,11 +202,11 @@ NICE C3 entry 5:
 NICE C3 entry 6:
   was zeros
   now "\xe5WO     BIN" attr 20 case 08 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 76 size 36
-NICE/BIG.BIN: 36000 bytes, SHA-256 9370bf40eac298d6
+NICE/BIG.BIN: 36000 bytes, SHA-256 ad60e90af3087d07
 NICE/BIG.BIN: its sector 70 past the size: 352 bytes, zeros
-NICE/ALONGN~1.BIN: 54 bytes, "00008000 00000000\x0a00008001 00000000\x0a00008002 00000000\x0a"
+NICE/ALONGN~1.BIN: 54 bytes, "00040000 00000000\x0a00040001 00000000\x0a00040002 00000000\x0a"
 NICE/ALONGN~1.BIN: its sector 0 past the size: 458 bytes, zeros
-C76, of no file: 36 bytes not 0, SHA-256 6bd35b93ba8ae935
+C76, of no file: 36 bytes not 0, SHA-256 3d3d05be358af6be
 fsck.fat -n:
 Free cluster summary uninitialized (should be 129950)
 IMAGE: 3 files, 74/130024 clusters

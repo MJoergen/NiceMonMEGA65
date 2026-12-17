@@ -29,10 +29,9 @@ reasons for it. The authoritative list of the tokens is the header of
 ## The memory
 
 Everything is in words of 32 bits. A program's workspace is the RAM
-from `V_PBEG` up to `HIMEM`. `V_PBEG` is `0x8000` on the MEGA65 and in
-`niceemu`, and `0x10000` on the Nexys4DDR, whose 64K words of RAM are
-at `0x10000` again, with the words under the ROM first
-([doc/SYSTEM.md](../doc/SYSTEM.md#the-ram-under-the-rom), issue #212):
+from `V_PBEG` up to `HIMEM`. `V_PBEG` is `0x40000`, `PROGRAM`, the RAM's
+first word, on both boards and in `niceemu`
+([doc/SYSTEM.md](../doc/SYSTEM.md#the-ram-under-the-rom), issue #238):
 
 | From | What | Grows |
 |---|---|---|
@@ -50,16 +49,11 @@ Above the default `HIMEM` is the processor's stack, from SP =
 own RAM, which is 4K words at `0xFFFFE000`–`EFFF`, below the monitor's,
 and which the next section lists.
 
-The cold start sets `V_PBEG`. It asks the monitor's `bin_line` for the
-end of a program's RAM, which is past `0x10000` on a board of 64K words
-only when the words under the ROM are free. They are not when the ROM is
-hidden and the monitor runs from the RAM at 0, as `nicemon.py load --rom`
-puts it there: then the program is at `0x8000`, and `HIMEM` is `0xDC00`.
+The cold start sets `V_PBEG` to `PROGRAM`, and asks the monitor's
+`bin_line` for the end of a program's RAM, below the stack's room.
 
 An empty program writes no word at `V_PBEG`, so a `.bin` program
-loaded at `0x8000` stays as it is after `NEW`. On the Nexys4DDR it is
-also at `0x18000`, in the middle of the workspace, so a long program or
-its variables write over it.
+loaded at `0x40000` stays as it is after `NEW`.
 
 ### BASIC's RAM
 
@@ -76,7 +70,7 @@ used.
 | `0xFFFFE000`–`E007` | `V_SVOICE` | `basic_snd` | The voice of each of the 8 sound channels |
 | `0xFFFFE008`–`E0A3` | `V_INST` | `basic_snd` | The voices of the instruments 10 to 15, 26 words (`VOICE`) each |
 | `0xFFFFE0A4`–`E0BD` | `V_VOICE` | `basic_snd` | The voice that `INSTRUMENT` makes |
-| `0xFFFFE0BE` | `V_PBEG` | `basic_prog` | Where the program starts: `0x8000`, or `0x10000` on a board with 64K words of RAM (#212) |
+| `0xFFFFE0BE` | `V_PBEG` | `basic_prog` | Where the program starts: `0x40000`, `PROGRAM` (#238) |
 | `0xFFFFE0BF` | `V_LTOP` | `basic_prog` | While `LOAD` reads a program's text: the highest number of a line that it stored, or 0 (#234) |
 | `0xFFFFE0C0` | `V_PON` | `basic_snd` | `PLAY`: the voices with music, a bit each |
 | `0xFFFFE0C1` | `V_PWAIT` | `basic_snd` | `PLAY`: the voices that wait at an `M` for the others |
@@ -478,7 +472,7 @@ kind of the token tells what the name is: `K_VAR` for a number,
 A stored line makes an entry for each of its names, never assigned. A
 direct line makes one only by an assignment, `INPUT`, `GET`, `READ`,
 `RCURSOR`, or `DIM`, so that a typo does not write over a `.bin` program
-at `0x8000`, where BASIC's own starts on the MEGA65. Any other name with
+at `0x40000`, where BASIC's own starts. Any other name with
 no entry is a `K_VAR` of `0xFFFFFF`, an `Undefined variable` when it
 runs.
 
@@ -629,55 +623,54 @@ program, which times an empty loop of a million:
     40 PRINT (TI - START) / 1000000; " SECONDS"
 
 Typed at `READY.`, before `RUN`, it is these words. The words are what
-`DUMP 0x8000, 51` shows in `niceemu` and on the MEGA65. On the Nexys4DDR
-they are at `0x10000`.
+`DUMP 0x40000, 51` shows in `niceemu` and on both boards.
 
 | Address | Word | What it is |
 |---|---|---|
-| `8000` | `00000006` | Line 10: its length, 6 words |
-| `8001` | `0000000A` | Its number, 10 |
-| `8002` | `06000000` | `K_VAR`, offset 0: `START` |
-| `8003` | `0704021C` | `K_OP` `=`: precedence 4, `CMP 2` |
-| `8004` | `09400000` | `K_FN` `0x400000`: `TI` |
-| `8005` | `00000000` | The end of the line |
-| `8006` | `00000009` | Line 20: 9 words |
-| `8007` | `00000014` | 20 |
-| `8008` | `0B002022` | `K_KW`, index `0x20`: `FOR`, with the ops `0x22` |
-| `8009` | `06000005` | `K_VAR`, offset 5: `I` |
-| `800A` | `0704021C` | `=` |
-| `800B` | `01000001` | `K_SMALL` 1 |
-| `800C` | `0D000002` | `K_SEP` 2: `TO` |
-| `800D` | `010F4240` | `K_SMALL` 1000000, `0xF4240`, which fits 24 bits |
-| `800E` | `00000000` | The end |
-| `800F` | `00000005` | Line 30: 5 words |
-| `8010` | `0000001E` | 30 |
-| `8011` | `0B002122` | `K_KW`, index `0x21`: `NEXT` |
-| `8012` | `06000005` | `I` |
-| `8013` | `00000000` | The end |
-| `8014` | `00000016` | Line 40: 22 words |
-| `8015` | `00000028` | 40 |
-| `8016` | `0B001922` | `K_KW`, index `0x19`: `PRINT` |
-| `8017` | `08000028` | `K_PUNCT` `(` |
-| `8018` | `09400000` | `TI` |
-| `8019` | `07060011` | `K_OP` `-`: precedence 6, `SUB` |
-| `801A` | `06000000` | `START` |
-| `801B` | `08000029` | `)` |
-| `801C` | `07870013` | `K_OP` `/`: divides, precedence 7, `DIV` |
-| `801D` | `010F4240` | 1000000 |
-| `801E` | `0800003B` | `;` |
-| `801F` | `05000008` | `K_STR` of 8 characters |
-| `8020`–`8027` | `00000020` … `00000053` | `" SECONDS"`, a character a word |
-| `8028` | `00000000` | The string's 0 |
-| `8029` | `00000000` | The end of the line, and of the program |
-| `802A` | `00000000 FFFFFFFF` | `V_PEND`, offset 0: `START`'s double, never assigned |
-| `802C` | `00000005` | Its name's length, 5 |
-| `802D` | `52415453` | `STAR`, packed, `S` in bits 7..0 |
-| `802E` | `00000054` | `T` |
-| `802F` | `00000000 FFFFFFFF` | Offset 5: `I`'s double, never assigned |
-| `8031` | `00000001` | Its name's length, 1 |
-| `8032` | `00000049` | `I` |
+| `40000` | `00000006` | Line 10: its length, 6 words |
+| `40001` | `0000000A` | Its number, 10 |
+| `40002` | `06000000` | `K_VAR`, offset 0: `START` |
+| `40003` | `0704021C` | `K_OP` `=`: precedence 4, `CMP 2` |
+| `40004` | `09400000` | `K_FN` `0x400000`: `TI` |
+| `40005` | `00000000` | The end of the line |
+| `40006` | `00000009` | Line 20: 9 words |
+| `40007` | `00000014` | 20 |
+| `40008` | `0B002022` | `K_KW`, index `0x20`: `FOR`, with the ops `0x22` |
+| `40009` | `06000005` | `K_VAR`, offset 5: `I` |
+| `4000A` | `0704021C` | `=` |
+| `4000B` | `01000001` | `K_SMALL` 1 |
+| `4000C` | `0D000002` | `K_SEP` 2: `TO` |
+| `4000D` | `010F4240` | `K_SMALL` 1000000, `0xF4240`, which fits 24 bits |
+| `4000E` | `00000000` | The end |
+| `4000F` | `00000005` | Line 30: 5 words |
+| `40010` | `0000001E` | 30 |
+| `40011` | `0B002122` | `K_KW`, index `0x21`: `NEXT` |
+| `40012` | `06000005` | `I` |
+| `40013` | `00000000` | The end |
+| `40014` | `00000016` | Line 40: 22 words |
+| `40015` | `00000028` | 40 |
+| `40016` | `0B001922` | `K_KW`, index `0x19`: `PRINT` |
+| `40017` | `08000028` | `K_PUNCT` `(` |
+| `40018` | `09400000` | `TI` |
+| `40019` | `07060011` | `K_OP` `-`: precedence 6, `SUB` |
+| `4001A` | `06000000` | `START` |
+| `4001B` | `08000029` | `)` |
+| `4001C` | `07870013` | `K_OP` `/`: divides, precedence 7, `DIV` |
+| `4001D` | `010F4240` | 1000000 |
+| `4001E` | `0800003B` | `;` |
+| `4001F` | `05000008` | `K_STR` of 8 characters |
+| `40020`–`8027` | `00000020` … `00000053` | `" SECONDS"`, a character a word |
+| `40028` | `00000000` | The string's 0 |
+| `40029` | `00000000` | The end of the line, and of the program |
+| `4002A` | `00000000 FFFFFFFF` | `V_PEND`, offset 0: `START`'s double, never assigned |
+| `4002C` | `00000005` | Its name's length, 5 |
+| `4002D` | `52415453` | `STAR`, packed, `S` in bits 7..0 |
+| `4002E` | `00000054` | `T` |
+| `4002F` | `00000000 FFFFFFFF` | Offset 5: `I`'s double, never assigned |
+| `40031` | `00000001` | Its name's length, 1 |
+| `40032` | `00000049` | `I` |
 
-`V_VEND` is `0x8033`. The program is 42 words, and its variables 9.
+`V_VEND` is `0x40033`. The program is 42 words, and its variables 9.
 Both variables have entries before `RUN`, as the lines name them. The
 line 40 keeps its parentheses and its operators in the order typed,
 and the evaluator groups them. After `RUN`, `START` holds the time,
@@ -696,61 +689,61 @@ After `RUN` it is:
 
 | Address | Word | What it is |
 |---|---|---|
-| `8000` | `00000014` | Line 10: 20 words |
-| `8001` | `0000000A` | 10 |
-| `8002` | `06000000` | `A` |
-| `8003` | `0704021C` | `=` |
-| `8004` | `04000000` | `K_NUM`, exponent 0 |
-| `8005` | `00000000 40040000` | The double, 2.5 |
-| `8007` | `00000000 25000000` | The digits, `2500000000000000`, times 10^(0 − 15) |
-| `8009` | `0800003A` | `:` |
-| `800A` | `06000004` | `B%`, offset 4 |
-| `800B` | `0704021C` | `=` |
-| `800C` | `02000000` | `K_WORD`, as 20000000 is more than `0xFFFFFF` |
-| `800D` | `01312D00` | 20000000 |
-| `800E` | `0800003A` | `:` |
-| `800F` | `06000008` | `C`, offset 8 |
-| `8010` | `0704021C` | `=` |
-| `8011` | `03000000` | `K_HEX` |
-| `8012` | `0000001F` | `0x1F` |
-| `8013` | `00000000` | The end |
-| `8014` | `00000008` | Line 20: 8 words |
-| `8015` | `00000014` | 20 |
-| `8016` | `0B001F22` | `K_KW`, index `0x1F`: `IF` |
-| `8017` | `06000000` | `A` |
-| `8018` | `0D000000` | `K_SEP` 0: `THEN` |
-| `8019` | `0E000028` | `K_LINE` 40 |
-| `801A` | `00008020` | The address of line 40, found by the run; 0 before it |
-| `801B` | `00000000` | The end |
-| `801C` | `00000004` | Line 30: 4 words |
-| `801D` | `0000001E` | 30 |
-| `801E` | `0B001622` | `K_KW`, index `0x16`: `STOP` |
-| `801F` | `00000000` | The end |
-| `8020` | `00000009` | Line 40: 9 words |
-| `8021` | `00000028` | 40 |
-| `8022` | `1100000C` | `K_SVAR`, offset 12: `A$` |
-| `8023` | `0704021C` | `=` |
-| `8024` | `05000002` | `K_STR` of 2 characters |
-| `8025` | `00000048 00000049` | `HI` |
-| `8027` | `00000000` | The string's 0 |
-| `8028` | `00000000` | The end |
-| `8029` | `00000000 40040000` | `V_PEND`, offset 0: `A`, 2.5 |
-| `802B` | `00000001 00000041` | The length 1, and `A` |
-| `802D` | `00000000 417312D0` | Offset 4: `B%`, 20000000 as a double |
-| `802F` | `00000801 00000042` | The length 1 with `0x800` for `%`, and `B` |
-| `8031` | `00000000 403F0000` | Offset 8: `C`, 31 |
-| `8033` | `00000001 00000043` | The length 1, and `C` |
-| `8035` | `0001D9FC 00000002` | Offset 12: `A$`, the address of its string and its length, 2 |
-| `8037` | `00000201 00000041` | The length 1 with `0x200` for a string, and `A` |
+| `40000` | `00000014` | Line 10: 20 words |
+| `40001` | `0000000A` | 10 |
+| `40002` | `06000000` | `A` |
+| `40003` | `0704021C` | `=` |
+| `40004` | `04000000` | `K_NUM`, exponent 0 |
+| `40005` | `00000000 40040000` | The double, 2.5 |
+| `40007` | `00000000 25000000` | The digits, `2500000000000000`, times 10^(0 − 15) |
+| `40009` | `0800003A` | `:` |
+| `4000A` | `06000004` | `B%`, offset 4 |
+| `4000B` | `0704021C` | `=` |
+| `4000C` | `02000000` | `K_WORD`, as 20000000 is more than `0xFFFFFF` |
+| `4000D` | `01312D00` | 20000000 |
+| `4000E` | `0800003A` | `:` |
+| `4000F` | `06000008` | `C`, offset 8 |
+| `40010` | `0704021C` | `=` |
+| `40011` | `03000000` | `K_HEX` |
+| `40012` | `0000001F` | `0x1F` |
+| `40013` | `00000000` | The end |
+| `40014` | `00000008` | Line 20: 8 words |
+| `40015` | `00000014` | 20 |
+| `40016` | `0B001F22` | `K_KW`, index `0x1F`: `IF` |
+| `40017` | `06000000` | `A` |
+| `40018` | `0D000000` | `K_SEP` 0: `THEN` |
+| `40019` | `0E000028` | `K_LINE` 40 |
+| `4001A` | `00040020` | The address of line 40, found by the run; 0 before it |
+| `4001B` | `00000000` | The end |
+| `4001C` | `00000004` | Line 30: 4 words |
+| `4001D` | `0000001E` | 30 |
+| `4001E` | `0B001622` | `K_KW`, index `0x16`: `STOP` |
+| `4001F` | `00000000` | The end |
+| `40020` | `00000009` | Line 40: 9 words |
+| `40021` | `00000028` | 40 |
+| `40022` | `1100000C` | `K_SVAR`, offset 12: `A$` |
+| `40023` | `0704021C` | `=` |
+| `40024` | `05000002` | `K_STR` of 2 characters |
+| `40025` | `00000048 00000049` | `HI` |
+| `40027` | `00000000` | The string's 0 |
+| `40028` | `00000000` | The end |
+| `40029` | `00000000 40040000` | `V_PEND`, offset 0: `A`, 2.5 |
+| `4002B` | `00000001 00000041` | The length 1, and `A` |
+| `4002D` | `00000000 417312D0` | Offset 4: `B%`, 20000000 as a double |
+| `4002F` | `00000801 00000042` | The length 1 with `0x800` for `%`, and `B` |
+| `40031` | `00000000 403F0000` | Offset 8: `C`, 31 |
+| `40033` | `00000001 00000043` | The length 1, and `C` |
+| `40035` | `0005D9FC 00000002` | Offset 12: `A$`, the address of its string and its length, 2 |
+| `40037` | `00000201 00000041` | The length 1 with `0x200` for a string, and `A` |
 
 `V_VEND` is `0x8039`. The assignment copied the constant `"HI"` into a
 block of the heap, below the frames, at the top of the RAM:
 
 | Address | Word | What it is |
 |---|---|---|
-| `1D9FC` | `00000048 00000049` | `HI` |
-| `1D9FE` | `00000002` | The length |
-| `1D9FF` | `0000000C` | The back word: the owner is the variable at offset 12, `A$` |
+| `5D9FC` | `00000048 00000049` | `HI` |
+| `5D9FE` | `00000002` | The length |
+| `5D9FF` | `0000000C` | The back word: the owner is the variable at offset 12, `A$` |
 
 A constant too large for a word, as `1E300`, is a `K_NUM` too, with
 the exponent `0x12C`, 300, and the digits `1000000000000000`.
@@ -765,9 +758,10 @@ pointers:
 prints `V_PEND` and `V_VEND`. In `niceemu`, the program and the `DUMP`
 typed as the input show the same words, with the ROM of the tests:
 
-    printf '%s\r' '10 START = TI' 'DUMP 0x8000, 16' HALT > in.txt
+    printf '%s\r' '10 START = TI' 'DUMP 0x40000, 16' HALT > in.txt
     nice_cpu/emulator/zig-out/bin/niceemu -s -i in.txt build/rom_test.bin
 
-On the Nexys4DDR the program, its variables, and its arrays are `0x8000`
-words higher, and the heap is where it is here. The addresses of the
-heap differ with a `HIMEM` that is not the default.
+On the Nexys4DDR the program, its variables, and its arrays are where
+they are here, and the heap is `0x10000` words lower, below its
+default `HIMEM`, `0x4DC00`. The addresses of the heap differ with a
+`HIMEM` that is not the default too.

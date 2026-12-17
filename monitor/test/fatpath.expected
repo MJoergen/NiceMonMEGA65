@@ -2,13 +2,13 @@
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8000
+sys 0x40000
 Returned 00000554
 READY.
-sys 0x8400
+sys 0x40400
 Returned 0000056A
 READY.
-sys 0x8800
+sys 0x40800
 Returned 00000798
 READY.
 halt
@@ -16,10 +16,10 @@ Halted
 The calls:
 segment 0
   open 0 "GAMES/CHESS.BIN" 0 -> 0
-  read 0 20 -> 18 "00009000 0000C0DE\x0a"
+  read 0 20 -> 18 "00041000 0000C0DE\x0a"
   close 0 -> 0
   open 0 "games/old/pong.bin" 0 -> 0
-  read 0 20 -> 18 "00009001 0000BEEF\x0a"
+  read 0 20 -> 18 "00041001 0000BEEF\x0a"
   close 0 -> 0
   open 0 "/GAMES/OLD/PONG.BIN" 0 -> 0
   close 0 -> 0
@@ -149,13 +149,13 @@ dir "1.2.3.4"
 No IP address; IP or DHCP sets one
 READY.
 load "games/chess.bin"
-Words loaded: 1, 00009000 to 00009000
+Words loaded: 1, 00041000 to 00041000
 READY.
-dump 0x9000, 1
-00009000 0000C0DE
+dump 0x41000, 1
+00041000 0000C0DE
 READY.
-bsave "games/old/w", 0x9000, 1
-Words saved: 1, 00009000 to 00009000
+bsave "games/old/w", 0x41000, 1
+Words saved: 1, 00041000 to 00041000
 READY.
 10 print "v2"
 save "v2.0/prog"
@@ -192,7 +192,7 @@ READY.
 run "/games/"
 File error 20, not a valid name
 READY.
-bsave "/games/", 0x9000, 1
+bsave "/games/", 0x41000, 1
 File error 20, not a valid name
 READY.
 save ""
@@ -220,7 +220,7 @@ NICE/GAMES/OLD C28 entry 3:
 NICE/V2      0 C30 entry 2:
   was zeros
   now "PROG    BAS" attr 20 case 08 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 36 size 14
-C35, of no file: 18 bytes not 0, SHA-256 da3c009d33bc86e9
+C35, of no file: 18 bytes not 0, SHA-256 b0b32aa31a9b432b
 NICE/V2      0/PROG.BAS: 14 bytes, "10 PRINT "v2"\x0a"
 NICE/V2      0/PROG.BAS: its sector 0 past the size: 498 bytes, zeros
 fsck.fat -n:

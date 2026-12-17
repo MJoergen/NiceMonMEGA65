@@ -37,7 +37,7 @@ effect and does not write ([DEBUG.md §3](https://github.com/MJoergen/nice_cpu/b
 | Address | What it is |
 |---|---|
 | `0x00000000`–`0xFFFFFFFF` | RAM, wherever nothing below is: 128K words on the MEGA65 and 64K on the Nexys4DDR, repeated through the address space (see [Stack, heap, and variables](#stack-heap-and-variables)). `0xFFFFFF9E` reads the number of words. |
-| `0x00000000`–`0x00007FFF` | The ROM, 32K words, in a bitstream built with one, in front of the RAM here alone: it does not repeat with the RAM. The core boots from it at reset, instead of waiting held for a host. A write to it also writes the RAM under it, which a read sees once the ROM is hidden, or, at any time, at another address of the word, such as `0x00020000`–`0x00027FFF` on the MEGA65 and `0x00010000`–`0x00017FFF` on the Nexys4DDR (see [The RAM under the ROM](#the-ram-under-the-rom)). Its lower part, `0x0000`–`0x27FF`, the monitor's, takes no write itself. Its upper part, `0x2800`–`0x7FFF`, BASIC's, takes the link's writes, and the core's until the core first writes to the lower part, which locks it until the FPGA is configured again; then the core's are dropped ([BASIC_ROM.md](BASIC_ROM.md#the-rom)). On the Nexys4DDR, whose block RAMs are too few for a ROM that takes writes, the upper part drops them too. A reset, a start, or a clear does not open the lock, and a clear does not touch the ROM. Bit 3 of the control register hides it, and the RAM under it keeps its words meanwhile ([DEBUG_LINK.md](DEBUG_LINK.md#the-control-register)). A program hides BASIC's part, or the whole ROM, with `0xFFFFFF9D` ([PROGRAMMING.md](PROGRAMMING.md#hiding-the-rom)). [PROGRAMMING.md](PROGRAMMING.md#programs-in-the-rom) has what a program in the ROM must do. |
+| `0x00000000`–`0x0000FFFF` | The ROM, 64K words on the MEGA65 and 32K, to `0x7FFF`, on the Nexys4DDR, in a bitstream built with one, in front of the RAM here alone: it does not repeat with the RAM. The core boots from it at reset, instead of waiting held for a host. Its image ends at `0x7FFF`. A write to it also writes the RAM under it, which a read sees once the ROM is hidden, or, at any time, at another address of the word, such as `0x00040000`, where a program is (see [The RAM under the ROM](#the-ram-under-the-rom)). Its lower part, `0x0000`–`0x27FF`, the monitor's, takes no write itself. Its upper part, from `0x2800`, BASIC's, takes the link's writes, and the core's until the core first writes to the lower part, which locks it until the FPGA is configured again; then the core's are dropped ([BASIC_ROM.md](BASIC_ROM.md#the-rom)). On the Nexys4DDR, whose block RAMs are too few for a ROM that takes writes, the upper part drops them too. A reset, a start, or a clear does not open the lock, and a clear does not touch the ROM. Bit 3 of the control register hides it, and the RAM under it keeps its words meanwhile ([DEBUG_LINK.md](DEBUG_LINK.md#the-control-register)). [PROGRAMMING.md](PROGRAMMING.md#programs-in-the-rom) has what a program in the ROM must do. |
 | `0x10000000`–`0x5FFFFFFF` | The byte windows of [nice_cpu's DEVICES.md §9](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#9-byte-windows): a word, a byte, or a halfword of the RAM, or of the ROM while it is shown, at a byte address, for the core's data accesses and the link (see [The byte windows](#the-byte-windows)). |
 | `0xFFFB0000`–`0xFFFB00FF` | The block for storage of [nice_cpu's DEVICES.md §5](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#5-sd-card), on every board: the 128 words of the SD card's buffer at `0xFFFB0000`–`7F`, which `SD_BUF0`–`SD_BUF7` show 8 at a time. The other words read 0 and take no write. |
 | `0xFFFC0000`–`0xFFFC00FF` | The block for input of [nice_cpu's DEVICES.md §14](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#14-keys-held-down), on every board: the keys held down at `0xFFFC0000`–`07`, and their signature, `0x4B455953`, at `0xFFFC0008`. The other words read 0. A program's write is dropped. A host on the debug link holds keys of its own with a write to `0xFFFC0000`–`07` (see [The keys held down](#the-keys-held-down)). |
@@ -69,8 +69,8 @@ the word, and halfword 0 bits 15..0, as in WebAssembly.
 | Signed halfword | `0x50000000`–`0x5FFFFFFF` | The halfword, sign-extended. | As the halfword window. |
 
 So the byte address of word W is 4 × W, and a window adds its base to
-it. For example, the word at `0x8000`, where a program under the monitor
-starts, has the byte address `0x20000`. If it holds `0x12A4C6E8`:
+it. For example, the word at `0x8000` has the byte address `0x20000`.
+If it holds `0x12A4C6E8`:
 
 | Address | Window | A read returns |
 |---|---|---|
@@ -135,18 +135,17 @@ and its data from 0 up, and the runtime's start-up code sets SP to
 | below `0x1FF00` | below `0xFF00` | The stack, from SP = `0xFFFFFF00` down. |
 | `0x1FF00`–`0x1FFFF` | `0xFF00`–`0xFFFF` | The words behind the I/O page. A program reaches those at `0xFFFFFF02`–`07`, `11`–`1F`, and `D0`–`FF`, where it has no registers. |
 
-A program under the monitor starts at `0x8000`, as the ROM is at
-`0x0000`–`0x7FFF`, with the monitor's image at `0x0000` and BASIC's at
-`0x2800`, and shares the monitor's stack. The monitor keeps the top 4K
+A program under the monitor starts at `0x40000`, the RAM's first word,
+above the ROM, whose images are the monitor's at `0x0000` and BASIC's
+at `0x2800`, and shares the monitor's stack. The monitor keeps the top 4K
 words for itself, and BASIC the words below them, as many as its image
 says, 4K for the core's own BASIC. So the stack grows down from
 `0xFFFFE000` ([monitor/README.md](../monitor/README.md)):
 
 | RAM words, MEGA65 | Nexys4DDR | Address | What |
 |---|---|---|---|
-| `0x08000` and up | `0x8000` and up | `0x00008000` and up | The program and the stack: 88K words on the MEGA65, and 24K on the Nexys4DDR. BASIC's program, its variables, and its arrays are here on the MEGA65, up to `HIMEM`, `0x1DC00`. |
-| – | `0x0000` and up | `0x00010000` and up | [The RAM under the ROM](#the-ram-under-the-rom), and then the same words as the row above: 56K words up to the stack. BASIC's program, its variables, and its arrays are here on the Nexys4DDR, up to the same `HIMEM`. |
-| below `0x1E000` | below `0xE000` | below `0xFFFFE000` | The stack of BASIC, the monitor, and the program, from SP = `0xFFFFE000` down. A load (`LOAD`, `bin_line`) writes no word in its first 1K words, `0x1DC00`–`0x1DFFF` and `0xDC00`–`0xDFFF`, which BASIC's `HIMEM` leaves free too. |
+| `0x00000` and up | `0x0000` and up | `0x00040000` and up | The program and the stack: 120K words on the MEGA65, and 56K on the Nexys4DDR. Its first words are [the RAM under the ROM](#the-ram-under-the-rom). BASIC's program, its variables, and its arrays are here, up to `HIMEM`, `0x5DC00` on the MEGA65 and `0x4DC00` on the Nexys4DDR. |
+| below `0x1E000` | below `0xE000` | below `0xFFFFE000` | The stack of BASIC, the monitor, and the program, from SP = `0xFFFFE000` down. A load (`LOAD`, `bin_line`) writes no word in its first 1K words, `0x5DC00`–`0x5DFFF` and `0x4DC00`–`0x4DFFF`, which BASIC's `HIMEM` leaves free too. |
 | `0x1E000`–`0x1EFFF` | `0xE000`–`0xEFFF` | `0xFFFFE000`–`EFFF` | BASIC's variables ([basic/INTERNALS.md](../basic/INTERNALS.md#basics-ram)). |
 | `0x1F000`–`0x1F3FF` | `0xF000`–`0xF3FF` | `0xFFFFF000`–`F3FF` | The monitor's variables ([monitor/INTERNALS.md](../monitor/INTERNALS.md#the-monitors-ram)). |
 | `0x1F400`–`0x1F70D` | `0xF400`–`0xF70D` | `0xFFFFF400`–`F70D` | The state of the loader of BASIC's image from a card, at the cold start ([monitor/INTERNALS.md](../monitor/INTERNALS.md#the-loader-of-basic)). |
@@ -169,31 +168,30 @@ below `0xFFFF8000` are the screen's, not the RAM's, so a stack from
 from `0xFFFFE000`, has 24K. A deeper stack writes into the screen's
 memory. On the Nexys4DDR the screen ends at `0xFFFF2000`, so a stack
 from `0xFFFFFF00` has `0xDF00` words, nearly 56K, and one under the
-monitor, from `0xFFFFE000`, has `0xC000`, 48K, of which the upper 24K
-are those of a program at `0x8000`, and the lower 24K the RAM under the
-ROM.
+monitor, from `0xFFFFE000`, has `0xC000`, 48K.
 
 In the emulator the memory has 2^32 words and does not repeat, so the
 same addresses work there, but each is a word of its own.
 
 ### The RAM under the ROM
 
-The ROM is at `0x00000000`–`0x00007FFF` alone, and does not repeat with
-the RAM. So the first 32K words of the RAM, which are under it, are at
-their other addresses while the ROM is shown:
+The ROM is at the first words of the address space alone, and does not
+repeat with the RAM. So the first words of the RAM, which are under it,
+are at their other addresses while the ROM is shown:
 
-| Board | The RAM words `0x0000`–`0x7FFF` |
-|---|---|
-| MEGA65 | `0x00020000`–`0x00027FFF` |
-| Nexys4DDR | `0x00010000`–`0x00017FFF`, and all but the first 8K words at `0xFFFF2000`–`0xFFFF7FFF` |
+| Board | The ROM | The RAM under it |
+|---|---|---|
+| MEGA65 | `0x0000`–`0xFFFF` | `0x00040000`–`0x0004FFFF`, and `0x00020000`–`0x0002FFFF` |
+| Nexys4DDR | `0x0000`–`0x7FFF` | `0x00040000`–`0x00047FFF`, `0x00010000`–`0x00017FFF`, and all but the first 8K words at `0xFFFF2000`–`0xFFFF7FFF` |
 
-The core's data accesses, its fetches, the byte windows, and the link
-reach them there, as plain RAM: a write there never goes to the ROM, and
-does not lock it. A write to `0x0000`–`0x7FFF` while the ROM is shown
-still writes them too, so a stray write there changes the data that a
-program keeps in them. On the Nexys4DDR, BASIC keeps its program in them
-([#212](https://github.com/MJoergen/NiceMonMEGA65/issues/212)), so
-`POKE 0x100, 1` there changes the program.
+`0x00040000` is where a program under the monitor starts, and where
+BASIC keeps its program
+([#238](https://github.com/MJoergen/NiceMonMEGA65/issues/238)). The
+core's data accesses, its fetches, the byte windows, and the link
+reach those words there, as plain RAM: a write there never goes to the
+ROM, and does not lock it. A write to the ROM's addresses while the ROM
+is shown still writes them too, so a stray write there changes the
+program: `POKE 0x100, 1` changes BASIC's program on both boards.
 
 ### I/O registers
 
@@ -218,7 +216,7 @@ words `0xFFFFFF02`–`07` and `11`–`1F` are RAM, and so are
 | `0xFFFFFF60`–`0xFFFFFF7F` | The fetch statistics of [MICROARCH.md §8.1](https://github.com/MJoergen/nice_cpu/blob/main/doc/MICROARCH.md#81-fetch-statistics), which the emulator does not have. With the multi-cycle core (`NICE=multi`), only two of them count. |
 | `0xFFFFFF80`–`0xFFFFFF87` | The screen's registers: the cursor, the display offset, the font base, and the mode word (see [The screen](#the-screen)). |
 | `0xFFFFFF88`–`0xFFFFFF8F` | The floating-point unit of [nice_cpu's DEVICES.md §11](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#11-floating-point-unit), as in the emulator: a stack of up to 16 binary64 values, on every board. A command takes cycles, and a request that comes while one runs stalls until it ends. A start of the core resets it. |
-| `0xFFFFFF90`–`0xFFFFFF9F` | The Nexys4DDR's LEDs, seven-segment display, buttons, and switches at `0xFFFFFF90`–`96` (see [The Nexys4DDR's devices](#the-nexys4ddrs-devices)). On the MEGA65 they read 0 and take no write. On every board, the I2C master is at `0xFFFFFF97`–`9C` (see [The I2C bus](#the-i2c-bus)), `0xFFFFFF9D` hides the ROM: bit 0 BASIC's part, `0x2800`–`0x7FFF`, and bit 1 the whole ROM, so that the RAM under it is there instead, and it is 0 after a reset, a start, or a clear ([PROGRAMMING.md](PROGRAMMING.md#hiding-the-rom)), `0xFFFFFF9E` reads the words of the RAM, `0x20000` on the MEGA65 and `0x10000` on the Nexys4DDR, and takes no write, and `0xFFFFFF9F` is the UART's baud rate (see [The baud rate](DEBUG_LINK.md#the-baud-rate)). The emulator has memory there, which reads 0 after a clear, so a program takes 0 to mean no limit. |
+| `0xFFFFFF90`–`0xFFFFFF9F` | The Nexys4DDR's LEDs, seven-segment display, buttons, and switches at `0xFFFFFF90`–`96` (see [The Nexys4DDR's devices](#the-nexys4ddrs-devices)). On the MEGA65 they read 0 and take no write. On every board, the I2C master is at `0xFFFFFF97`–`9C` (see [The I2C bus](#the-i2c-bus)), `0xFFFFFF9D` is reserved and reads 0, `0xFFFFFF9E` reads the words of the RAM, `0x20000` on the MEGA65 and `0x10000` on the Nexys4DDR, and takes no write, and `0xFFFFFF9F` is the UART's baud rate (see [The baud rate](DEBUG_LINK.md#the-baud-rate)). The emulator has memory there, which reads 0 after a clear, so a program takes 0 to mean no limit. |
 | `0xFFFFFFA0`–`0xFFFFFFAF` | The SD card controller of [nice_cpu's DEVICES.md §5](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#5-sd-card), with 2 slots on the MEGA65 and 1 on the Nexys4DDR (see [The SD card slots](#the-sd-card-slots)). |
 | `0xFFFFFFB0`–`0xFFFFFFBF` | The network station of [nice_cpu's DEVICES.md §6](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#6-network-station), on every board: the Ethernet station's addresses, its counts of frames, and the state of the debug link over TCP (see [The Ethernet station](#the-ethernet-station)). |
 | `0xFFFFFFC0`–`0xFFFFFFCF` | The port for Ethernet frames of [nice_cpu's DEVICES.md §7](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#7-ethernet-frames), on every board: a queue of the frames received, 256 chunks of 32 bytes, and a send buffer, through which a program sends and receives frames of its own (see [Ethernet frames](#ethernet-frames)). |
@@ -1034,9 +1032,9 @@ user or a program:
 |---|---|---|
 | System clock | 100 MHz | 90 MHz |
 | [RAM](#stack-heap-and-variables) | 128K words | 64K words |
-| The program and the stack, under the monitor | 88K words | 24K words |
-| Where BASIC's [program](../basic/README.md#programs) starts | `0x8000` | `0x10000` |
-| The words from there to the default `HIMEM`, `0x1DC00` | 87K | 55K |
+| The program and the stack, under the monitor | 120K words | 56K words |
+| [The ROM](#the-ram-under-the-rom) | 64K words | 32K words |
+| The default `HIMEM` of BASIC's [program](../basic/README.md#programs), from `0x40000` | `0x5DC00`, 119K words | `0x4DC00`, 55K words |
 | BASIC's part of the ROM | Takes writes, so a card's `BASIC*.ROM` ([BASIC_ROM.md](BASIC_ROM.md)) or the host can replace it | Takes no writes, so it is always the bitstream's |
 | Video output | VGA and HDMI | VGA, with 4 bits per color |
 | [The screen's memory](#the-screen) | 32K words | 8K words |

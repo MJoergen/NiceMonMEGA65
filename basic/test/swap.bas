@@ -22,7 +22,7 @@ DIM E$(2): E$(1) = "X" + "Y": SWAP E$(1), S$: PRINT E$(1); " "; S$
 E$(2) = "": SWAP E$(1), E$(2): PRINT "["; E$(1); "]["; E$(2); "]"
 SWAP D%(2), C(1): PRINT D%(2); C(1)
 F = FRE(0): PRINT S$; " "; T$; " "; E$(2); " "; A$
-10 HIMEM = 0x8400
+10 HIMEM = 0x40400
 20 DIM L$(3): FOR I = 0 TO 3: L$(I) = STR$(I): NEXT
 30 FOR I = 1 TO 150: SWAP L$(I MOD 4), L$((I + 1) MOD 4): L$(I MOD 4) += "X": M$ = L$(0) + L$(1)
 40 IF LEN(L$(I MOD 4)) > 20 THEN L$(I MOD 4) = LEFT$(L$(I MOD 4), 2)

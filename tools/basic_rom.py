@@ -61,7 +61,7 @@ def _equ(name: str) -> int:
 
 
 BASE = _equ("BASIC_BASE")
-END = _equ("PROGRAM")
+END = _equ("ROM_END")
 MAGIC = 0x5341424E      # NBAS, the first character in the low byte
 H_MAGIC, H_IFACE, H_LENGTH, H_SUM, H_TEXT, H_VERSION, H_FLAGS, H_RAM = range(BASE + 4, BASE + 12)
 FLAG_KEEP = 1

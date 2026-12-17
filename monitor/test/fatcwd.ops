@@ -4,7 +4,7 @@
 ; GAMES is a file, and which has no My Games. The format is
 ; test/fat_tool.py's, OPS.
 
-seg                             ; 0x8000: down and up
+seg                             ; 0x40000: down and up
 cwd                             ; 0, "": NICE after the cold start
 chdir "GAMES"                   ; 0
 cwd                             ; 5, "GAMES"
@@ -58,7 +58,7 @@ chdir "/V2.0"                   ; 0: a folder with a dot
 cwd                             ; 4, "V2.0"
 chdir "/"                       ; 0
 
-seg                             ; 0x8400: the errors, which keep the folder
+seg                             ; 0x40400: the errors, which keep the folder
 chdir "GAMES"                   ; 0
 chdir "NOPE"                    ; -21: a folder that is not there
 chdir "OLD/NOPE"                ; -21
@@ -81,7 +81,7 @@ open 0, "CHESS.BIN", 0          ; 0
 close 0
 chdir "/"                       ; 0
 
-seg                             ; 0x8800: writes and deletes by plain names
+seg                             ; 0x40800: writes and deletes by plain names
 chdir "GAMES/OLD"               ; 0
 open 0, "NEW.TXT", 1            ; 0: a new file of the folder
 writew 0, 0x4E, 0x45, 0x57, 0x0A  ; 4
@@ -116,7 +116,7 @@ readname 0                      ; 0
 close 0
 chdir "/"                       ; 0
 
-seg                             ; 0x8C00: the mounts
+seg                             ; 0x40C00: the mounts
 chdir "GAMES/OLD"               ; 0
 select 1                        ; the mounted slot is not selected, which drops the mount:
 open 0, "NEW.TXT", 0            ; 0: the ROM mounts slot 0 again on its own, and keeps the folder
@@ -137,7 +137,7 @@ open 0, "GAMES", 0              ; 0: its GAMES, a file
 close 0
 mount 0                         ; 0
 
-seg                             ; 0x9000: a card without the folder
+seg                             ; 0x41000: a card without the folder
 chdir "/GAMES/OLD"              ; 0
 poke 0xFFFFF982, 1              ; V_SLOT: as if the card were another, the ROM drops its mount, and mounts slot 1 on its own, where GAMES is a file
 open 0, "PONG.BIN", 0           ; -33: the current folder is not on the card
@@ -164,7 +164,7 @@ chdir "/"                       ; 0
 open 0, "HELLO.BIN", 0          ; 0
 close 0
 
-seg                             ; 0x9400: fs_mount of a slot with no card
+seg                             ; 0x41400: fs_mount of a slot with no card
 chdir "GAMES"                   ; 0
 mount 1                         ; -1: no card, and the folder is NICE all the same
 cwd                             ; 0, ""

@@ -12,9 +12,8 @@
 -- the word last written there, or 0 after a clear, through port B and port
 -- A alike, also a write to the ROM's range while the ROM was shown, as it
 -- writes the RAM under it, which a read at another address of the word
--- returns while the ROM is shown (issue #210); the link's rom_hidden_i and the core's
--- rom_hide_i, both free, hide the ROM, or BASIC's part of it, word 3
--- (issue #177). A read of the ROM while it is shown returns the ROM's word, of
+-- returns while the ROM is shown (issue #210); the link's rom_hidden_i,
+-- free, hides the ROM. A read of the ROM while it is shown returns the ROM's word, of
 -- rom.bin in the monitor's part, words 0 to 2, and in BASIC's part, word
 -- 3, the word last written there by the link, or by the core before its
 -- write to the monitor's part, the lock; a fetch in
@@ -40,7 +39,6 @@ entity formal_mem is
       clk_i        : in  std_logic;
       rst_i        : in  std_logic;
       rom_hidden_i : in  std_logic;
-      rom_hide_i   : in  std_logic_vector(1 downto 0);
       link_i       : in  std_logic;
       core_rst_i   : in  std_logic;
       ibus_cyc_i   : in  std_logic;
@@ -94,7 +92,6 @@ begin
          clk_i        => clk_i,
          rst_i        => rst_i,
          rom_hidden_i => rom_hidden_i,
-         rom_hide_i   => rom_hide_i,
          link_i       => link_i,
          rom_wr_o     => rom_wr,
          core_rst_i   => core_rst_i,
@@ -215,13 +212,12 @@ begin
          return x_v(3) & x_v(2) & x_v(1) & x_v(0);
       end function read;
 
-      function where(addr   : std_logic_vector(31 downto 0); hidden : std_logic;
-                     hide   : std_logic_vector(1 downto 0)) return t_where is
+      function where(addr   : std_logic_vector(31 downto 0);
+                     hidden : std_logic) return t_where is
       begin
          if addr(31 downto 16) = X"FFFF" and addr(15 downto C_SCR_BITS) = 0 then
             return W_SCR;
-         elsif hidden = '0' and hide(1) = '0' and addr(31 downto C_ROM_BITS) = 0 and
-               not (hide(0) = '1' and to_integer(addr(C_ROM_BITS - 1 downto 0)) >= C_ROM_BASIC) then
+         elsif hidden = '0' and addr(31 downto C_ROM_BITS) = 0 then
             return W_ROM;
          end if;
          return W_RAM;
@@ -315,7 +311,7 @@ begin
             -- Port B, at the word that the address or its window reaches. A
             -- write to the RAM, or to the shown ROM, writes the RAM.
             if stb_i = '1' and we_i = '1' and
-               where(word(addr_i), rom_hidden_i, rom_hide_i) /= W_SCR and
+               where(word(addr_i), rom_hidden_i) /= W_SCR and
                word(addr_i)(C_RAM_BITS - 1 downto 0) = f_ram_addr then
                f_ram_word <= written(window(addr_i), addr_i, ram_word_v, wdata_i);
                if window(addr_i) = 2 then
@@ -331,7 +327,7 @@ begin
 
             if stb_i = '1' then
 
-               case where(word(addr_i), rom_hidden_i, rom_hide_i) is
+               case where(word(addr_i), rom_hidden_i) is
                   when W_RAM =>
                      if word(addr_i)(C_RAM_BITS - 1 downto 0) = f_ram_addr then
                         if we_i = '0' then
@@ -378,7 +374,7 @@ begin
                f_a_io <= '1';
             else
 
-               case where(f_ibus_word, rom_hidden_i, rom_hide_i) is
+               case where(f_ibus_word, rom_hidden_i) is
                   when W_RAM =>
                      if f_ibus_word(C_RAM_BITS - 1 downto 1) = f_ram_addr(C_RAM_BITS - 1 downto 1) then
                         f_a_chk  <= and(f_ram_ok);
@@ -421,11 +417,11 @@ begin
       -- A word of BASIC's part written by the core, the lock, and a read
       -- of a word that the link wrote there after it
       -- A word written under the shown ROM, and read back from the RAM
-      -- once bit 0 hides BASIC's part
+      -- once the link hides the ROM
       -- psl c_model_under : cover
-      --    {stb_i = '1' and we_i = '1' and rst_i = '0' and rom_hide_i = "00" and rom_hidden_i = '0' and
+      --    {stb_i = '1' and we_i = '1' and rst_i = '0' and rom_hidden_i = '0' and
       --     word(addr_i)(C_RAM_BITS - 1 downto 0) = f_ram_addr and f_ram_addr = 3 and window(addr_i) = 0;
-      --     true[*]; f_b_chk = '1' and f_b_full = '1' and rom_hide_i = "01"};
+      --     true[*]; f_b_chk = '1' and f_b_full = '1' and rom_hidden_i = '1'};
       -- psl c_model_rom : cover
       --    {f_lock = '0' and rom_wr = '1' and link_i = '0' and rst_i = '0'; true[*]; f_lock = '1';
       --     true[*]; rom_wr = '1' and link_i = '1'; true[*]; f_b_chk = '1' and f_lock = '1'};

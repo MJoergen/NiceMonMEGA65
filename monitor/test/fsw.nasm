@@ -1,6 +1,6 @@
 ; The test of the file entries that write, fs_write and fs_delete, and of
 ; fs_open with mode 1, of table 1.2 (README.md, "Files"), a program at
-; 0x8000 that calls them through the stubs of mon.nasm, which the
+; 0x40000 that calls them through the stubs of mon.nasm, which the
 ; Makefile joins after it, as test/fs.nasm does. Slot 0 has a copy of
 ; test/fat_image.py's fat32.img, in which KEEP.TXT is read-only, and
 ; slot 1 a copy of its super.img that cannot be written, so that niceemu
@@ -56,11 +56,11 @@
 ;
 ; It returns the number of results, 42.
 
-                .ORG    0x8000
-FSW_RESULTS     .EQU    0x9100
-FSW_NAME        .EQU    0x9180          ; E00.TXT to E23.TXT, a character per word
-FSW_TEXT        .EQU    0x9200          ; the 1000 bytes written
-FSW_READ        .EQU    0x9600          ; the bytes read back
+                .ORG    0x40000
+FSW_RESULTS     .EQU    0x41100
+FSW_NAME        .EQU    0x41180         ; E00.TXT to E23.TXT, a character per word
+FSW_TEXT        .EQU    0x41200         ; the 1000 bytes written
+FSW_READ        .EQU    0x41600         ; the bytes read back
 
 fsw_main
                 MOVE    R7, FSW_RESULTS

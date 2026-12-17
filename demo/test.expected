@@ -2,7 +2,7 @@ Screen:
 | NiceMonMEGA65 V9.9                            the 32-bit NICE CPU of B. Ulmann
 | F1 typewriter   F3 key codes   F5 charset   F7 counters   F9 comet   F11 board
 |
-|  This is the demo, a program that BASIC runs with SYS 0x8000. What you type
+|  This is the demo, a program that BASIC runs with SYS 0x40000. What you type
 |  on the keyboard, or send to the console, appears below the blue bar.
 |
 |  To run your programs, give the board an IP address with IP in BASIC,

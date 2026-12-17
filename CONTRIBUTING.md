@@ -34,9 +34,9 @@ or, in an existing clone:
   `examples_basic/mandelc.bas`, `mandelc.c`, and gathers them with the
   BASIC programs of `examples_basic/` in `build/examples/`.
 - `make demo` builds nice_cpu's demo with the board's text,
-  `demo/build/demo.bin`, a program at `0x8000` under the monitor, which
+  `demo/build/demo.bin`, a program at `0x40000` under the monitor, which
   the release ships as a file of its own. BASIC's `LOAD "DEMO.BIN"`
-  and `SYS 0x8000` run it.
+  and `SYS 0x40000` run it.
 - `make rom` builds the ROM, `build/rom.bin`, which joins the images
   of the monitor and BASIC (`rom.mk`, #152), and which the boards'
   targets and the release put in the ROM of the bitstreams and core
@@ -148,7 +148,7 @@ The rules that every change follows are in [CLAUDE.md](CLAUDE.md), under
 | [sim/](sim/) | The GHDL testbenches. `text_synth.vhd` is the wrapper with which GHDL checks that the display synthesizes. |
 | [formal/](formal/) | The formal checks, for SymbiYosys. |
 | [synth/](synth/README.md) | The Vivado builds for the MEGA65 R3 and R6 boards, and the Nexys4DDR. |
-| [monitor/](monitor/README.md) | The monitor, the ROM's image at `0x0000`, in NICE assembly: a hardware abstraction layer for programs at `0x8000`, called through a dispatch table, the file of routines that programs join, the stubs and the header for programs, and its tests in `niceemu`. Its README has the decisions, [INTERNALS.md](monitor/INTERNALS.md) the routines with no entries, FAT32, the ROM's words, and the build and the tests. |
+| [monitor/](monitor/README.md) | The monitor, the ROM's image at `0x0000`, in NICE assembly: a hardware abstraction layer for programs at `0x40000`, called through a dispatch table, the file of routines that programs join, the stubs and the header for programs, and its tests in `niceemu`. Its README has the decisions, [INTERNALS.md](monitor/INTERNALS.md) the routines with no entries, FAT32, the ROM's words, and the build and the tests. |
 | [basic/](basic/README.md) | BASIC, the ROM's image at `0x2800`, in NICE assembly, on the monitor's entries alone: its statements, its tests in `niceemu`, and its README, with the statements, the build, the tests, and its words, and [INTERNALS.md](basic/INTERNALS.md), with the lines, the tokens, and the variables in memory. `rom.mk`, at the top, joins the two images into the ROM, `build/rom.bin`. |
 | [demo/](demo/README.md) | The demo, `demo.bin`, a program under the monitor that the release ships as a file of its own: nice_cpu's demo (`nice_cpu/demo`), whose function keys switch between a welcome screen that turns into a typewriter, the key codes, the characters and colors, the counters, a game, and the board, a self-test and the network station's addresses. Here are the board's text, `text.nasm`, and the test under the monitor. |
 | [examples_c/](examples_c/README.md) | Example C programs, with the weather display, `weather.c`, its test on the host, and the Makefile that builds them, nice_cpu's benchmark among them. |
@@ -192,8 +192,7 @@ The rules that every change follows are in [CLAUDE.md](CLAUDE.md), under
 - `scr_regs.vhd` has the screen's registers at `0xFFFFFF80`–`87`.
 - `board_io.vhd` has the board's registers at `0xFFFFFF90`–`9F`, and
   `uart_pkg.vhd` the UART's baud rates, which it shares with the
-  debugger's settings page, and the core's hiding of the ROM at
-  `0xFFFFFF9D`, which `mem.vhd` takes. `i2c.vhd` is the I2C master at
+  debugger's settings page. `i2c.vhd` is the I2C master at
   `0xFFFFFF97`–`9C` in it, which does a whole transaction of up to 16
   bytes with a chip on the board's I2C bus.
 - `sd/sd.vhd` is the SD card controller at `0xFFFFFFA0`–`AF`: nice_cpu's
@@ -642,8 +641,8 @@ monitor in the ROM, with `--monitor` and no `--rom`, the monitor's test
 program, a short program pasted into `LOAD`, and the demo, with
 `nicemon.py run --cosim` and with `niceemu`, whose output and exit status must
 be the same, and checks that BASIC in the ROM starts its program at
-`0x10000` there (#212), as the simulated system has 64K words of RAM,
-and that `nicemon.py load` refuses a word beyond them. The simulated system's I2C bus has
+`0x40000` there, with the `HIMEM` of 64K words of RAM, as the simulated
+system has, and that `nicemon.py load` refuses a word beyond them. The simulated system's I2C bus has
 a model of the R6's real-time clock, and the monitor's cold start must
 set the clock of the time of day to its time. Then the monitor starts
 again, gets `TIME` with a date and a time, and must write them to the
@@ -671,9 +670,7 @@ every time, not only the ones a testbench sends.
   register of its word, nothing else changes one but reset, each word
   reads its register, its input, or 0, and the buttons reach their
   register two cycles after their pins. `0xFFFFFF97`–`9C` read 0
-  without the I2C master, and its words with it. `0xFFFFFF9D` holds
-  the hiding of the ROM in its two bits, on every board, which a write
-  sets and the core's reset clears.
+  without the I2C master, and its words with it. `0xFFFFFF9D` reads 0.
   `0xFFFFFF9E` reads the
   words of the RAM on every board. `0xFFFFFF9F` holds the UART's baud
   rate: a write of a rate it takes sets it, any other leaves it, reset
@@ -713,8 +710,9 @@ every time, not only the ones a testbench sends.
 - `mem.sby` proves the memory, `src/mem.vhd`, with 16 words of RAM, a ROM
   of 4 words, `formal/rom.bin`, and a screen of 8: a write reaches the
   memory of its address, or of the word its byte window reaches, in the
-  bytes of its window, and no other, and none to the RAM while it is to
-  the shown ROM, a write reaches the ROM a cycle late when it is to the
+  bytes of its window, and no other, a write to the shown ROM reaches
+  the RAM under it too, the ROM is at the first words alone and never
+  while the link hides it, a write reaches the ROM a cycle late when it is to the
   part of BASIC, word 3, and is the link's or comes before the lock, and no
   write reaches the monitor's part, words 0 to 2, the lock closes with the core's write to
   the monitor's part only, and never opens, a clear writes 0 to every word of
@@ -974,10 +972,13 @@ they were plugged in, so name the port by the cable's serial number, as in
 
 A board that is already programmed can be tested with `tools/hwtest.py
 --no-program`, which skips the programming and the whole boot test, the
-`b` notice and the checks of the ROM. A bitstream with a ROM can be
-tested, such as the one of `make r6`, with the monitor: the
-test holds the core and hides the ROM, as `nicemon.py load` does, and runs the programs from the
-RAM.
+`b` notice and the checks of the ROM. A bitstream with a ROM, such as
+the one of `make r6`, is tested with the monitor in it: the test holds
+the core and hides the ROM, as `nicemon.py load` does, for the
+programs at 0, and starts the board's own ROM for the programs under
+the monitor and for BASIC. It reads that ROM over the link, and runs
+`niceemu` on the copy, so that the two run the same monitor and BASIC.
+A bitstream without a ROM leaves those tests NOT COVERED.
 
 On Linux, the tools set the serial port's low latency mode when they
 open it, which makes the latency timer of the cable's FTDI chip 1 ms,
@@ -1040,7 +1041,11 @@ bitstream has one. Then it hides the ROM and uses the link:
 - It pauses `sim/pause.nasm`: the `p` notice, the registers and the memory
   while paused, the stopped cycle counter, a console byte kept, going on,
   a write of R1 while paused that the count goes on from, one while
-  running that gets `e04`, a hold, and a start paused.
+  running that gets `e04`, a hold, and a start paused. While it is
+  paused, a write to the shown ROM writes the RAM under it, and the ROM
+  keeps its word. That RAM is at `0x40000` plus the address, a
+  program's, and at the RAM's size plus the address, also through a
+  byte window, and on the Nexys4DDR at `0xFFFF2800` too.
 - It writes R0–R15 of `sim/step.nasm`, paused after four steps, with
   one `W` and one at a time: R0 takes none, R14 keeps bit 24, and R15
   is where the core goes on, at a breakpoint, which runs its
@@ -1115,18 +1120,18 @@ bitstream has one. Then it hides the ROM and uses the link:
   input and with 1536 bytes of input, which checks the larger FIFO and the
   end of the input, the intro's `hello.nasm` with 100 lines of input that
   it halts without reading, the emulator's `reserved.nasm`, which halts
-  on a reserved control word, its `trapsym.nasm` with `--symbols`, its `fpustack.nasm`, the FPU's stack and flags, with the FPU's registers read over the link after the halt, and its `fpudec.nasm`, which prints numbers through the FPU's decimal commands, the monitor with the demo after it, `demo/build/test/monitor_demo.bin`, with `SYS 0x8000` and a few keys and its screen, and
+  on a reserved control word, its `trapsym.nasm` with `--symbols`, its `fpustack.nasm`, the FPU's stack and flags, with the FPU's registers read over the link after the halt, and its `fpudec.nasm`, which prints numbers through the FPU's decimal commands, and
   `examples_c/build/bench.bin` and `bench_win.bin`, but for their cycles,
   whose tables it prints.
-  It runs the monitor's `test/hello.nasm` with `nicemon.py run --monitor --rom
-  build/rom_test.bin` against `niceemu` on the two joined,
-  pastes the 600 lines of `hello.bin` into BASIC's `LOAD` at the
-  UART's full rate and runs them with `SYS 0x8000`, and runs `hello.nasm` with
-  `nicemon.py run --monitor` under the monitor in the board's ROM, which must
-  return its status, 42. It runs a BASIC program's text with
-  `nicemon.py run --bas --rom build/rom_test.bin` against `niceemu` with
-  the lines and `RUN` in its input, and with `nicemon.py run --bas` and
-  `load --bas` under the board's ROM. `load --bas` must refuse a line
+  Under the monitor in the board's ROM, it runs the monitor's
+  `test/hello.nasm` with `nicemon.py run --monitor` against `niceemu` on
+  the copy of the ROM with the program joined, pastes the 600 lines of
+  `hello.bin` into BASIC's `LOAD` at the UART's full rate and runs them
+  with `SYS 0x40000`, which must return its status, 42, and runs the demo,
+  `demo/build/test/demo_test.bin`, with a few keys and its screen. It
+  runs a BASIC program's text with `nicemon.py run --bas` against
+  `niceemu` on the copy, with the lines and `RUN` in its input, and with
+  `load --bas`. `load --bas` must refuse a line
   without its number, and drop the blanks before a line's number, and
   all but one after it, as BASIC's `LOAD` does, so that they do not
   count toward its 254 characters. `nicemon.py load` must refuse a
@@ -1384,7 +1389,7 @@ takes about 40 seconds, and CI runs it.
 `make linktest` runs `nicemon.py run --tcp` on `niceemu --link` against plain
 `niceemu`, without a board, for the programs that `make hwtest` compares,
 the monitor's with `--monitor --rom`, a BASIC program's text with
-`--bas --rom`, the demo's self-test, and nice_cpu's benchmark when `make examples` has
+`--bas --rom`, the demo with `--monitor --rom`, its self-test, and nice_cpu's benchmark when `make examples` has
 built `examples_c/build/bench.bin` and `bench_win.bin`, with `tools/linktest.py`. It runs hwtest's
 checks of bad packets, of the pause, of the step, of the breakpoints,
 of the writes of the registers, and of the FPU on `niceemu --link` first, and then
@@ -1475,7 +1480,7 @@ testbench, and its cycles compare with those below.
 
 `make examples` also builds `examples_c/build/weather.bin`, the weather
 display of [examples_c/README.md](examples_c/README.md), with `nicebuild.py
---monitor`, as a program for the monitor at `0x8000` that calls the
+--monitor`, as a program for the monitor at `0x40000` that calls the
 network's entries from C. `make weathertest` checks it, and the other
 examples that run in `niceemu`:
 

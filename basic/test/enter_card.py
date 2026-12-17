@@ -8,7 +8,7 @@ folder NICE and GAMES in it, and IMG1 one of super.img, which has NICE
 alone. The script writes with mtools:
 - on IMG0, the program X.BAS in NICE and another X.BAS in GAMES, and
   beside that BAD.BAS, whose second line has no number, R.BIN, a word at
-  0x9000, and P.BIN, a copy of HELLO.bin, a program at 0x8000; and X.BAS
+  0x41000, and P.BIN, a copy of HELLO.bin, a program at 0x40000; and X.BAS
   and P.BIN in a folder of 130 Bs in one of 130 As, whose path is longer
   than the current folder's may be.
 - on IMG1, X.BAS in GAMES, and the empty folder ONLY1, which IMG0 does
@@ -49,7 +49,7 @@ def main() -> None:
             "X.BAS": program("NICE"),
             "GAMES/X.BAS": program("GAMES"),
             "GAMES/BAD.BAS": b'10 PRINT "BEFORE"\nPRINT "NO NUMBER"\n',
-            "GAMES/R.BIN": b"00009000 0000C0DE\n",
+            "GAMES/R.BIN": b"00041000 0000C0DE\n",
             "GAMES/P.BIN": hello,
             DEEP + "/X.BAS": program("THE LONG PATH"),
             DEEP + "/P.BIN": hello,

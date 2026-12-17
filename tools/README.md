@@ -261,7 +261,7 @@ a free port, and runs on it:
   --cosim` and with `niceemu`, whose output and exit status must be the
   same, and under the monitor of the tests, `build/rom_test.bin`, which
   the simulation has in its ROM, the monitor's test program with
-  `--monitor` and no `--rom`, BASIC's `LOAD`, and the demo;
+  `--monitor`, BASIC's `LOAD`, and the demo;
 - the clock from the model of the R6's real-time clock at the
   monitor's cold start, and BASIC's `TIME`, which writes it;
 - and `nicemon.py load`'s refusal of a word beyond the simulated
@@ -286,8 +286,9 @@ first, so it also works while a program runs.
 - `FILE` is a `.bin` file, one line per word, the address and the word
   in hex.
 - `--hold` loads the program and leaves the core held in reset.
-- `--monitor` runs a program at `0x8000` under the monitor in the ROM,
-  and `--rom FILE` loads FILE at 0 in place of the ROM (see
+- `--monitor` runs a program at `0x40000` under the monitor in the ROM,
+  and `--rom FILE` loads FILE at 0 in place of the ROM, in `niceemu`
+  alone (see
   [Running a program under the monitor](#running-a-program-under-the-monitor)).
 - `--bas` takes FILE as the text of a BASIC program, types it into the
   ROM's BASIC, and runs it, with `--rom FILE` as for `--monitor` (see
@@ -356,7 +357,8 @@ it for the tests of the hardware, for programs that compare the board
 with `niceemu`, and for programs that want no ROM in their way.
 
 **A program under the monitor** runs as a guest of the ROM. It starts at
-`0x8000`, above the ROM, and the monitor and BASIC stay where they are.
+`0x40000`, the first word of the RAM, which is under the ROM at 0 too,
+and the monitor and BASIC stay where they are.
 The monitor calls the program as a subroutine, and the program calls the
 monitor's routines through its dispatch table: `mon_putc` prints on the
 screen and the line at once, and others read the keyboard, move the
@@ -365,9 +367,9 @@ network ([monitor/](../monitor/README.md#programs)). When the program
 returns, the monitor prints the status that it returned, and BASIC waits
 for the next statement, as after any other statement. This is the kind of
 program that you put on an SD card and start with BASIC's `LOAD` and
-`SYS 0x8000`, such as the releases' `demo.bin` and `weather.bin`, and
+`SYS 0x40000`, such as the releases' `demo.bin` and `weather.bin`, and
 the kind that `nicebuild.py --monitor` builds from C. A program for the
-monitor is assembled at `0x8000` with nice_cpu's `start_mon.nasm` in
+monitor is assembled at `0x40000` with nice_cpu's `start_mon.nasm` in
 place of the start-up file at 0.
 
 `--monitor` runs the second kind. It does over the link what the card
@@ -380,26 +382,26 @@ board while you work on such a program:
 Step by step, `nicemon.py load`:
 
 1. holds the core, and keeps the ROM visible.
-2. clears the memory, and writes the program from `0x8000`.
+2. clears the memory, and writes the program from `0x40000`.
 3. starts the core. The monitor boots cold, and leaves the RAM from
-   `0x8000` alone.
-4. types `SYS 0x8000` and CR on the line, as you would on the keyboard,
+   `0x40000` alone.
+4. types `SYS 0x40000` and CR on the line, as you would on the keyboard,
    and BASIC calls the program.
 
 Without `--monitor`, the same program would start at address 0, which
 holds no code of it. A bare program loaded with `--monitor` is refused,
-as it has words below `0x8000`.
+as it has words below `0x40000`.
 
 #### What `--monitor` refuses
 
 The checks catch a program that would not survive the monitor's boot:
 
-- A word below `0x8000`, where the ROM is.
+- A word below `0x40000`, where the program's RAM starts.
 - A word in the screen, as the monitor clears the screen when it boots.
   A program under the monitor writes the screen itself when it runs.
 - A word at the variables or above, the top of the RAM that the monitor
-  and BASIC keep for themselves: from `0x1E000` on the MEGA65 and from
-  `0xE000` on the Nexys4DDR. The variables are the monitor's 4K words, and
+  and BASIC keep for themselves: from `0x5E000` on the MEGA65 and from
+  `0x4E000` on the Nexys4DDR. The variables are the monitor's 4K words, and
   BASIC's RAM below them, as many words as the header of BASIC's image
   says.
 - A bitstream without a ROM, which has no monitor to run the program.
@@ -411,11 +413,13 @@ anyway.
 
 #### With another ROM
 
-`--rom FILE` loads FILE at 0 in place of the ROM, hidden from the core
-as for a bare program, and runs the program under that monitor. FILE is
-usually `build/rom.bin`, the monitor and BASIC joined. Use it where there
-is no ROM, as in `niceemu --link`, `make cosim`, or a bitstream without
-one, or to try a new build of the ROM without a new bitstream. The
+`--rom FILE` loads FILE at 0 in place of the ROM, and runs the program
+under that monitor. FILE is usually `build/rom.bin`, the monitor and
+BASIC joined. It is for `niceemu --link`, which has no ROM. A board
+refuses it: its RAM at 0, where FILE would be with the ROM hidden, is
+also the RAM at `0x40000`, where the program is. To try a new build of
+the ROM on a board, patch it into the bitstream with `make r6
+ROMPATCH=build/rom.bin`, or load its BASIC with `--basic`. The
 program's RAM then ends below the variables of the BASIC in FILE.
 
 `nicemon.py load` and `nicemon.py run` set BASIC's flag "keep" in a ROM
@@ -432,23 +436,24 @@ then not loaded until the board is switched off and on again.
 
 `nicemon.py run --monitor` runs the program so as well, and prints what
 `niceemu` prints, so that the board's output can be compared with the
-emulator's. It sends `SYS 0x8000` and CR before the input, and takes
+emulator's. It sends `SYS 0x40000` and CR before the input, and takes
 `--rom FILE` too. Unlike a bare program, a program under the monitor
 does not halt the core when it ends: it returns to BASIC, which reads on.
 So the input ends with BASIC's `HALT`, which halts the core, as in the
 monitor's tests. `niceemu` has no ROM of its own, so it gets the ROM and
-the program joined in one file, and `SYS 0x8000` in its input:
+the program joined in one file, and `SYS 0x40000` in its input:
 
     printf 'HALT\r' > h.txt
     tools/nicemon.py run --tcp PORT --monitor --rom build/rom_test.bin \
         --input h.txt monitor/build/hello.bin
-    printf 'SYS 0x8000\rHALT\r' > rh.txt
+    printf 'SYS 0x40000\rHALT\r' > rh.txt
     cat build/rom_test.bin monitor/build/hello.bin > joined.bin
     niceemu -i rh.txt joined.bin
 
 `make hwtest`, `make linktest`, and `make cosimtest` compare the two so
-with `monitor/test/hello.nasm`, and `make hwtest` also runs it under the
-monitor in the board's ROM, over the UART and Ethernet.
+with `monitor/test/hello.nasm`. On a board, `make hwtest` runs it under
+the monitor in the board's ROM, over the UART and Ethernet, and gives
+`niceemu` a copy of that ROM, which it reads over the link.
 
 ### Running a BASIC program
 
@@ -462,7 +467,7 @@ words, but its text, such as
 On the board, BASIC's `LOAD "NAME"` reads such a file from the SD card,
 or from a TFTP server, as if its lines were typed, and `RUN` runs it.
 `--bas` does the same from the PC, with no card, and so is to a BASIC
-program what `--monitor` is to a program at `0x8000`:
+program what `--monitor` is to a program at `0x40000`:
 
     tools/nicemon.py load --eth 192.168.1.65 --bas prog.bas
     make load FILE=prog.bas ETH=192.168.1.65 ARGS=--bas
@@ -498,7 +503,7 @@ from the free space of the core's input buffer, so no byte is lost, even
 over the serial port.
 
 `--rom FILE` loads FILE at 0 in place of the ROM, as for `--monitor`,
-and types the program into its BASIC. `--hold` does not go with `--bas`,
+in `niceemu --link` alone, and types the program into its BASIC. `--hold` does not go with `--bas`,
 as a held core cannot take the lines.
 
 `nicemon.py run --bas` runs the program so too, and prints what
@@ -911,7 +916,7 @@ cleared first and the new one written last.
 
 The core can be in any state. A running core is paused while the tool
 works, and goes on afterwards, so a BASIC program being typed, or a
-program at `0x8000`, stays in memory. The tool puts back `SD_LBA`,
+program at `0x40000`, stays in memory. The tool puts back `SD_LBA`,
 `SD_CHUNK`, `SD_SELECT`, and the buffer at the end.
 
 - `ls` and `get` use the paused program's card: its slot, which

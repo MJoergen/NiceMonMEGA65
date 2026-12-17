@@ -1,7 +1,7 @@
 ; The test of the file entries that read, fs_mount, fs_open, fs_read,
 ; fs_readdir, and fs_close, of table 1.1, and fs_readname of table 1.4
 ; (README.md, "Files"), a program
-; at 0x8000 that calls them through the stubs of mon.nasm, which the
+; at 0x40000 that calls them through the stubs of mon.nasm, which the
 ; Makefile joins after it; test/fsw.nasm tests those that write. Slot 0
 ; has test/fat_image.py's fat32.img, and slot 1 its super.img. The
 ; program stores the result of each call at FST_RESULTS, which the test
@@ -51,13 +51,13 @@
 ;
 ; It returns the number of results, 36.
 
-                .ORG    0x8000
-FST_RESULTS     .EQU    0x9100
-FST_ENTRY       .EQU    0x9180
-FST_BUF         .EQU    0x9200
-FST_ENTRY2      .EQU    0x9184
-FST_NAME        .EQU    0x9280
-FST_NAME2       .EQU    0x92A0
+                .ORG    0x40000
+FST_RESULTS     .EQU    0x41100
+FST_ENTRY       .EQU    0x41180
+FST_BUF         .EQU    0x41200
+FST_ENTRY2      .EQU    0x41184
+FST_NAME        .EQU    0x41280
+FST_NAME2       .EQU    0x412A0
 
 fst_main
                 MOVE    R7, FST_RESULTS

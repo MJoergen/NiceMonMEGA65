@@ -1,5 +1,5 @@
 ; The routines that test/usr.bas calls with USR (issue #179), joined to
-; the ROM at 0x18000, above the HIMEM that the test sets. Each is a C
+; the ROM at 0x50000, above the HIMEM that the test sets. Each is a C
 ; function of nice_cpu's ABI.md, with its words in R1 to R4 and its
 ; result in R1, but u_dirty, which breaks the rules on purpose.
 
@@ -10,14 +10,14 @@ FPU_ADD         .EQU    0x10            ; ADD,
 FPU_DIV         .EQU    0x13            ; and DIV
 FPU_DEPTH       .EQU    16              ; the values of the FPU's stack
 
-                .ORG    0x18000
-; 0x18000: R1 + R2
+                .ORG    0x50000
+; 0x50000: R1 + R2
 u_add
                 ADD     R1, R1, R2
                 RET
 
-                .ORG    0x18010
-; 0x18010: R1 times 16, on all 16 values of the FPU's stack
+                .ORG    0x50010
+; 0x50010: R1 times 16, on all 16 values of the FPU's stack
 u_fpu
                 MOVE    R2, FPU_DEPTH
 :
@@ -33,20 +33,20 @@ u_fpu
                 MOVE    @FPU_CMD, FPU_DROP
                 RET
 
-                .ORG    0x18030
-; 0x18030: -1
+                .ORG    0x50030
+; 0x50030: -1
 u_neg
                 MOVE    R1, -1
                 RET
 
-                .ORG    0x18038
-; 0x18038: 0x80000000, the least word
+                .ORG    0x50038
+; 0x50038: 0x80000000, the least word
 u_min
                 MOVE    R1, 0x80000000
                 RET
 
-                .ORG    0x18040
-; 0x18040: R4, after it wrote over R5 to R12, set F1, F0, and U of the
+                .ORG    0x50040
+; 0x50040: R4, after it wrote over R5 to R12, set F1, F0, and U of the
 ; SR, and left two values on the FPU's stack, one a division by 0, as no
 ; routine of ABI.md may
 u_dirty
@@ -66,4 +66,4 @@ u_dirty
                 MOVE    R1, R4
                 RET
 
-; 0x18080: a word of 0, no routine
+; 0x50080: a word of 0, no routine

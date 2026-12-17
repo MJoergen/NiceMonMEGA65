@@ -24,11 +24,11 @@ RUN 20
 110 PRINT X; Y; Z; W; V; U; T, "S"; "open
 120 IF NOT X = 1 AND 2 < 3 OR 4 >= 5 XOR 6 <> 7 THEN 140 ELSE 130
 125 PRINT 1 << 2 >> 1 * 3 / 4 - 5 + 6 DIV 7 MOD 8, -X - -1 * (-2)
-130 ? ABS(-1); SGN(-2); INT(2.5); SQR(4); PEEK(0x9000); TAB(3); SPC(2)
+130 ? ABS(-1); SGN(-2); INT(2.5); SQR(4); PEEK(0x41000); TAB(3); SPC(2)
 135 ? (1 + 2) <= -3; 1E-10; 1.25E+16; 2147483647; 0x0; 0xFFFFFFFF
 140 rem lower case: for i = 1 to 2 step 3: next i: gosub 10: goto 20
 LIST 100-
-DUMP 0x8000, 12
+DUMP 0x40000, 12
 NEW
 10 FOR I = 3 TO 1 STEP -1: PRINT I;: NEXT I: PRINT
 20 FOR I = 1 TO 2 STEP 0.5: PRINT I;: NEXT: PRINT
@@ -93,5 +93,5 @@ RUN
 10 RUN 0x10
 10 PRINT 1: REM X
 LIST
-DUMP 0x8000, 14
+DUMP 0x40000, 14
 HALT

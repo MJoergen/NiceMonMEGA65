@@ -243,18 +243,15 @@ bits are kept: the history has 153 rows there, which `DUMP` and
 
 ## The RAM under the ROM
 
-On a board of 64K words of RAM, `ram_again`, which `mon_reset` calls,
-finds whether the words under the ROM are free at `0x10000`, and keeps
-`0x10000` in `V_RAM2` if so, and 0 otherwise (issue #212). It writes the
-word under BASIC's magic word at its address from `0x10000` up, sees that
-it keeps it and that the magic word stays, and puts it back. The magic
-word does not stay when the ROM is hidden and the monitor runs from the
-RAM at 0, as `nicemon.py load --rom` starts it, and the write is not
-there in a core before V3.4, whose ROM repeats with the RAM. `bin_line`
-adds `V_RAM2` to the end of a program's RAM, and to an address below
-`0x10000` before it compares the two, so that a line may write
-`0x8000`–`0xDBFF` and `0x10000`–`0x1DBFF`, and its 7th word is
-`0x1DC00`, from which BASIC knows where its program starts.
+A program is at `0x40000`, `PROGRAM`, which is the RAM's first word on
+both boards, as the RAM repeats through the address space and the ROM
+is in front of it at 0 alone (issue #238). So the words under the ROM
+are the program's. A write to the ROM's addresses lands in them, and
+the monitor writes there only what it puts back: the lock's write at
+the end of `mon_reset` saves and restores the word at `0x40000`, and the
+probe of `bas_load` the one under BASIC's last word. `bin_line` writes
+from `0x40000` up to the stack's room, `0x5DC00` on the MEGA65 and
+`0x4DC00` on the Nexys4DDR, and its 7th word is that end.
 
 ## The loader of BASIC
 
@@ -268,8 +265,9 @@ from `0xFFFFF400` to `0xFFFFF70D`, which nothing else uses: a line of
 the file, the bytes of a read, an entry, the header, two names, the
 keys, and `BL_BUSY`. It reads a line as `LOAD` does, and parses it with
 `bin_parse`, which `bin_line` shares. The staging area is the
-program's RAM from `0x8000`, 22528 words, as many as BASIC's part, zeroed before each file and
-after the last.
+program's RAM from `0x40000`, `PROGRAM`, 32768 words, `ROM_END`: a file's
+22528 words, as many as BASIC's part, and the RAM under the ROM that
+the copy writes. It is zeroed before each file and after the last.
 
 The loader does not load over a program. When the staging area is not
 all zeros at its start, a host has loaded a program there while the
@@ -365,8 +363,7 @@ first word and the last. A word that shares the words of another, as
 | `0xFFFFF009` | `V_BACK` | `monitor` | The rows shown back, 0 for the screen |
 | `0xFFFFF00A` | `V_CTL` | `monitor` | `SCR_CTL` while the scrollback is shown |
 | `0xFFFFF00B` | `V_WRAP` | `monitor` | The row that a wrap left the cursor in, until a character goes to a column 0, `scr_moveto` moves the cursor, or a program ends, or 0 |
-| `0xFFFFF00C` | `V_RAM2` | `monitor` | `0x10000` (`RAM_64K`) on a board with 64K words of RAM, where the words under the ROM are at `0x10000` and free, else 0 |
-| `0xFFFFF00D`–`F067` | — | | |
+| `0xFFFFF00C`–`F067` | — | | |
 | `0xFFFFF068`–`F074` | `V_I` | `monitor` | The clock: the monitor's block of `common.nasm`'s conversions, 13 words (`CLK_WORDS`): the fields of a date and a time to set, and a 7th word |
 | `0xFFFFF06E`–`F073` | `V_F` | `monitor` | In `V_I`, from its 7th word: the fields of the clock's time |
 | `0xFFFFF074` | `V_DAYS` | `monitor` | In `V_I`: the time's days since 1970 |
@@ -511,10 +508,10 @@ assembled apart (#152): the monitor's from 0, and BASIC's from
 <!-- romsize layout -->
 | Part | Address | Words |
 |---|---|---:|
-| The monitor | `0x0000`–`0x1B7A` | 7035 |
-| Free | `0x1B7B`–`0x27FF` | 3205 |
-| BASIC | `0x2800`–`0x770D` | 20238 |
-| Free | `0x770E`–`0x7FFF` | 2290 |
+| The monitor | `0x0000`–`0x1B71` | 7026 |
+| Free | `0x1B72`–`0x27FF` | 3214 |
+| BASIC | `0x2800`–`0x7705` | 20230 |
+| Free | `0x7706`–`0x7FFF` | 2298 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order
@@ -527,19 +524,19 @@ ROM is built:
 <!-- romsize monitor -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 772 | 0 |
+| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 749 | 0 |
 | `monitor_sd.nasm` | The sector routines | 48 | 0 |
 | `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2062 | 0 |
 | `monitor_eth.nasm` | The network, and its entries | 1533 | 10 |
-| `monitor_tcp.nasm` | TCP | 1574 | 0 |
+| `monitor_tcp.nasm` | TCP | 1576 | 0 |
 | `monitor_clock.nasm` | The clock: `clock_set`, the dates of files, and the real-time clock | 220 | 0 |
-| `monitor_basic.nasm` | The loader of BASIC's image from a card | 497 | 51 |
+| `monitor_basic.nasm` | The loader of BASIC's image from a card | 509 | 51 |
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 171 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `build/folder.nasm` | The folder's name | 3 | 3 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 7035 | 69 |
+| In all | | 7026 | 69 |
 <!-- /romsize monitor -->
 
 
@@ -624,8 +621,8 @@ is all but `_io_gets`, which BASIC does not call. The monitor joins
 
 The generated files are written only when they change, so that the
 ROM, and a bitstream with it, is not built again for nothing. The build
-fails if the monitor reaches `0x2800`, or BASIC `PROGRAM`, `0x8000`,
-the end of the ROM. Neither image has a label of the other, so a use of
+fails if the monitor reaches `0x2800`, or BASIC `ROM_END`, `0x8000`,
+the end of the ROM's image. Neither image has a label of the other, so a use of
 one in the other fails the assembly: BASIC calls the monitor through the
 entries of `mon.nasm` alone, and the monitor jumps to BASIC through its
 vectors, `BAS_COLD` and `BAS_WARM` of `common.nasm`, alone. Each side has a RAM
@@ -738,7 +735,7 @@ steps in order:
    The suites are in the table below the next one.
 8. **The runs.** The monitor runs once for each test below, with its
    keystrokes from an input file that ends with `HALT`, so that the run
-   halts. Some runs add a program at `0x8000`, SD card images, or
+   halts. Some runs add a program at `0x40000`, SD card images, or
    Ethernet frames.
 
 Each run's console output, a few memory words, and the screen are
@@ -769,13 +766,13 @@ compared with `test/NAME.expected`:
 | `fatnone` | The monitor, with a card without the folder `NICE`, and one whose `NICE` is a file | `DIR` and `LOAD` fail with error 29. |
 | `clock` | The monitor, with `--no-cycle-counter`, so that the clock's words are memory, set to a time with 999999 microseconds, and a copy of the card without partitions | The dates and the times of `SAVE` to the hundredths, which `test/fat_check.py --stamps` shows: the most hundredths, 0, the first second of 1980, and the fixed date before it; and the clock's words that `TIME` writes. |
 | `clockpast` | The same, with 2^32 seconds | `TIME` shows that the clock is past 2106, and `SAVE` writes the fixed date. |
-| `hello` | `test/hello.nasm`, under nice_cpu's `start_mon.nasm` | A program in assembly, run with `SYS 0x8000`, that returns to the monitor. |
-| `reset` | The same | `SYS 0`, the cold start, and `SYS 0x8000` again. |
+| `hello` | `test/hello.nasm`, under nice_cpu's `start_mon.nasm` | A program in assembly, run with `SYS 0x40000`, that returns to the monitor. |
+| `reset` | The same | `SYS 0`, the cold start, and `SYS 0x40000` again. |
 | `hello_c` | `test/hello.c`, built with `nicebuild.py --monitor --asm mon.nasm` | A program in C. |
 
 `sd_write`, `arp`, `udp`, and `net` call the monitor's routines or
 reach its variables by their labels, so they are assembled after the
-monitor's sources, and only their words from `0x8000` are kept. `fs`,
+monitor's sources, and only their words from `0x40000` are kept. `fs`,
 `fsw`, `hello`, and `hello_c` call the entries through `mon.nasm`'s
 stubs, as any program does, and so do `udp` and `net`. `arp`, `udp`, and
 `net` run with `--step-time`, as their timeouts count steps, and
@@ -834,7 +831,7 @@ versions, the newest broken,
 all broken, the same version on both slots, a newer one on slot 1,
 slot 1 only, `SYS 0` with and without "keep" in the file, and BASIC's
 RAM at 8K words and 2K words, with `mon_exit`'s stack and `LOAD`'s end
-after each. Then it runs a program at `0x8000`, and a word at `0xD7FF`
+after each. Then it runs a program at `0x48000`, and a word at `0x47FFF`
 alone, which keep the ROM's BASIC, the program with a BASIC in the ROM
 that is not whole, with a card and without one, and `BL_BUSY` set with
 words in the staging area, with a card and without one. Its output is
@@ -916,9 +913,10 @@ stands: check it, then copy it to `test/NAME.expected`.
 ### On a board
 
 `make r6` builds a bitstream that boots the ROM, the monitor and BASIC.
-`make hwtest` loads the monitor of the tests into the RAM at 0, with
-the ROM hidden, and with it the demo at `0x8000`, which it runs with
-`SYS 0x8000` ([demo/](../demo/README.md), and README.md, "The demo").
+`make hwtest` runs the demo at `0x40000` under the monitor in the
+board's ROM, with `nicemon.py run --monitor`, and compares it with
+`niceemu` on a copy of that ROM, which it reads over the link
+([demo/](../demo/README.md), and README.md, "The demo").
 
 What `niceemu` cannot show about the SD cards is checked by hand, with
 the monitor in the ROM, after a change to `monitor_fat.nasm`. Each
@@ -929,17 +927,17 @@ step needs a card prepared on a PC with a folder `NICE` that holds
    card in, with another `NICE`: `DIR` lists the new card, with no
    error. Pull it out: `DIR` gives `SD error 1 in slot 0, no card`, on
    the MEGA65 with slot 1 empty. Push it in: `LOAD "HELLO.BIN"` and
-   `SYS 0x8000` run it.
+   `SYS 0x40000` run it.
 2. **A card changed under an open file.** A program opens `HELLO.BIN`,
    reads 100 bytes, waits for a key, and reads again. Swap the card
    while it waits: the second read gives -28, a third -24.
 3. **A write-protected card**, by the switch of a full-size card, or of
    an adapter, in slot 1 of an R6, the only slot with write protect (the
    R3's slot 1 has none): `DIR 1` and `LOAD` work, and `BSAVE "X",
-   0x8000, 1` and `DELETE "HELLO.BIN"` give `SD error 6 in slot 1, the
+   0x40000, 1` and `DELETE "HELLO.BIN"` give `SD error 6 in slot 1, the
    card is write-protected`. The PC finds the card unchanged.
 4. **SDSC and SDHC.** On a card of 2 GB or less and one of 4 to 32 GB:
-   `BSAVE "BIG", 0x8000, 4000`, `LOAD "BIG.BIN"`, `DIR`, and `DELETE
+   `BSAVE "BIG", 0x40000, 4000`, `LOAD "BIG.BIN"`, `DIR`, and `DELETE
    "BIG.BIN"`. Then `fsck.fat -n` on the PC reports only the free count,
    as not known. On a card of 32 GB, half full, time a `SAVE`, as the
    search for a free cluster starts at the hint.
@@ -951,7 +949,7 @@ step needs a card prepared on a PC with a folder `NICE` that holds
 7. **Cards formatted by Windows and macOS**: `DIR`, `SAVE`, `LOAD`, and
    `DELETE`, then the PC's check. An exFAT card, as SDXC cards are sold,
    gives `File error 19, exFAT, which is not supported`.
-8. **A reset during a write.** Reset during `BSAVE "BIG", 0x8000, 20000`:
+8. **A reset during a write.** Reset during `BSAVE "BIG", 0x40000, 20000`:
    `fsck.fat -n` reports at most lost clusters, orphan long-name
    entries, and the free count.
 9. **A card from a camera or a phone**, with names outside ASCII: `DIR`

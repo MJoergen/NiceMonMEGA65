@@ -1,5 +1,5 @@
 ; The monitor, the program of the ROM at 0x0000 (README.md). The core boots
-; from it at reset. It gives the programs at 0x8000 a hardware abstraction
+; from it at reset. It gives the programs at 0x40000 a hardware abstraction
 ; layer, the HAL: forty-six routines, called through the dispatch table at
 ; the start of the ROM, and its main loop is BASIC's (issue #54), whose
 ; statements are typed on the keyboard or sent over the line, and shown
@@ -105,10 +105,14 @@
 ;
 ; The monitor's variables are in the RAM at 0xFFFFF000 and up, BASIC's
 ; at STACK, 4K words below them (../basic/basic.nasm), and the stack grows down
-; from STACK (common.nasm): a write to the ROM is dropped, so
-; nothing of the monitor's is written below 0x8000. In niceemu, which has
-; no ROM, the monitor is a program at 0 like any other, and cat
-; rom_test.bin prog.bin runs it with a program at 0x8000 (Makefile, test).
+; from STACK (common.nasm), at the top of the RAM. A program is at
+; PROGRAM, 0x40000, the RAM's first word, as the RAM repeats through the
+; address space and the ROM is in front of it at 0 alone, so it has all
+; of the RAM below the stack. A write to the ROM lands in the RAM under
+; it, which is the program's, so the monitor writes there only what it
+; puts back (mon_reset, bas_load). In niceemu, which has no ROM, the
+; monitor is a program at 0 like any other, and cat rom_test.bin
+; prog.bin runs it with a program at 0x40000 (Makefile, test).
 ;
 ; The ROM is assembly only. A program in C brings nice_cpu's runtime
 ; library with it, and calls the entries of the dispatch table through
@@ -134,7 +138,6 @@ SCR_MODE        .EQU    0xFFFFFF87      ; the mode word: 0 shows the text, 1 the
 FPU_CMD         .EQU    0xFFFFFF8C      ; the FPU's command: 0x101, CLEAR 1, empties its stack and clears its flags
 OPM_STATUS      .EQU    0xFFFFFF09      ; the sound's status: a write with bit 31 resets the synthesizer
 PCM_STATUS      .EQU    0xFFFFFF0C      ; the sample player's: a write with bit 31 resets it
-ROM_HIDE        .EQU    0xFFFFFF9D      ; bit 0 hides BASIC's part of the ROM, bit 1 all of it (issue #177)
 
 V_COL           .EQU    0xFFFFF000      ; the cursor's column, 0 to 79
 V_ROW           .EQU    0xFFFFF001      ; and its row, 0 to ROWS-1
@@ -148,7 +151,6 @@ V_HCOUNT        .EQU    0xFFFFF008      ; the rows kept, up to V_HCAP
 V_BACK          .EQU    0xFFFFF009      ; the rows shown back, 0 for the screen
 V_CTL           .EQU    0xFFFFF00A      ; SCR_CTL while the history is shown
 V_WRAP          .EQU    0xFFFFF00B      ; the row that a wrap left the cursor in, until a character goes to a column 0, scr_moveto moves the cursor, or a program ends, or 0
-V_RAM2          .EQU    0xFFFFF00C      ; RAM_64K when the RAM is at 0x10000 again, with the words under the ROM free, else 0 (ram_again)
 V_I             .EQU    0xFFFFF068      ; for the clock, the monitor's block of common.nasm's conversions: the fields of a date and a time to set, and a 7th word,
 V_F             .EQU    0xFFFFF06E      ; the fields of the clock's time, which is the 7th of V_I,
 V_DAYS          .EQU    0xFFFFF074      ; and its days since 1970
@@ -309,7 +311,7 @@ SCR_MAX         .EQU    0x7FFF          ; the largest display offset
                 MOVE    PC, fs_cwd      ; 45 at 0x5A, monitor_fat.nasm
 
 ; mon_reset: the cold start, entry 0, which reset runs and a program may
-; call. The ROM is shown whole (issue #177), F1, F0, and U of the SR are cleared, the FPU's stack emptied and
+; call. F1, F0, and U of the SR are cleared, the FPU's stack emptied and
 ; its flags cleared (issue #141), the sound silenced and its FIFOs
 ; emptied, its synthesizer's and its sample player's (issue #176), the
 ; font base and the mode
@@ -325,10 +327,9 @@ SCR_MAX         .EQU    0x7FFF          ; the largest display offset
 ; that no card is mounted and no file open, and the current folder is
 ; FOLDER (issue #217). The clock of the time of
 ; day, while it is not set, is set from the MEGA65's real-time clock,
-; with clock_rtc (issue #105). The RAM from 0x8000 is left alone, so
+; with clock_rtc (issue #105). The RAM from PROGRAM is left alone, so
 ; that a program a host has loaded is still there.
 mon_reset
-                CLR     @ROM_HIDE       ; BASIC's part shown, which bas_ram reads
                 CLR     R14             ; F1, F0, and U 0, as at reset; bit 24 stays 1
                 MOVE    @FPU_CMD, 0x0101  ; CLEAR 1, as a reset of the core does
                 MOVE    @OPM_STATUS, 0x80000000  ; the sound reset, as a start does
@@ -382,46 +383,25 @@ mon_reset
                 CLR     @V_HCOUNT
                 CLR     @V_BACK
                 CALL    scr_cls
-                CALL    ram_again
                 CALL    clock_rtc
                 CALL    bas_load        ; BASIC from a card, monitor_basic.nasm
 ; The lock of BASIC's part of the ROM, a write of the monitor's own part,
 ; which drops it, and BASIC's cold start: the monitor's one jump to it, so
-; that BASIC never runs with its part open (issue #153)
+; that BASIC never runs with its part open (issue #153). The write also
+; lands in the RAM under the ROM, whose word 0 is a program's first word,
+; at PROGRAM, so that word is put back (issue #238).
+                MOVE    R1, @PROGRAM
                 MOVE    @0, @0
+                MOVE    @PROGRAM, R1
                 JMP     BAS_COLD        ; BASIC's cold start
 
-; ram_again: V_RAM2 RAM_64K on a board of 64K words whose RAM is at 0x10000
-; again with the words under the ROM free (issue #210), so that bin_line
-; writes them and BASIC's program starts there (issue #212), or 0. A word
-; tells: the one under BASIC's magic word takes its complement at 0x10000
-; and up, and the magic word stays. It does not stay when the ROM is
-; hidden and this image runs from the RAM at 0, as the tools load one with
-; --rom, and the complement does not stay in a core before #210, whose ROM
-; is at 0x10000 again. The word is put back. Uses R1-R3.
-ram_again
-                CLR     @V_RAM2
-                CMP     @RAM_WORDS, RAM_64K
-        ?!Z     RET
-                MOVE    R1, @RAM_64K+BAS_H_MAGIC
-                NOT     R2, @BAS_H_MAGIC
-                MOVE    @RAM_64K+BAS_H_MAGIC, R2
-                NOT     R3, @BAS_H_MAGIC
-                CMP     R3, R2
-        ?Z      CMP     @RAM_64K+BAS_H_MAGIC, R2
-        ?Z      MOVE    @V_RAM2, RAM_64K
-                MOVE    @RAM_64K+BAS_H_MAGIC, R1
-                RET
-
 ; mon_exit: entry 1, and where a program returns to. Back to BASIC's
-; warm start, bas_warm, with R1 the status, which it prints: the ROM
-; shown whole, F1, F0, and U clear, the FPU's stack empty and its flags clear, the font base and the mode
+; warm start, bas_warm, with R1 the status, which it prints: F1, F0, and U clear, the FPU's stack empty and its flags clear, the font base and the mode
 ; word 0, the network
 ; closed, net_close, the cursor shown and blinking with the display
 ; offset off, a fresh stack, and the status printed where the program left
 ; the cursor's registers, after a new line if that is not column 0.
 mon_exit
-                CLR     @ROM_HIDE       ; BASIC's part shown, which bas_ram reads
                 MOVE    R6, :+
                 JMP     bas_ram         ; R2 the words of BASIC's RAM
 :
@@ -433,7 +413,7 @@ mon_exit
                 JMP     BAS_WARM        ; BASIC's warm start
 
 ; mon_restore: entry 36, the state after a program, for a caller that
-; ran one, as SYS does: the ROM shown whole (issue #177), F1, F0, and U
+; ran one, as SYS does: F1, F0, and U
 ; clear, the FPU's stack empty and
 ; its flags clear, the sound silent, the font base and the mode word 0,
 ; the network closed, net_close, and the cursor shown and blinking with
@@ -449,7 +429,6 @@ mon_exit
 ; or READY., starts a line of its own, and is not more of the program's
 ; last line. R1 = 0. Uses R1-R6.
 mon_restore
-                CLR     @ROM_HIDE       ; the whole ROM shown, if the program hid BASIC's part
                 CLR     R14             ; F1, F0, and U 0, as at reset; bit 24 stays 1
                 MOVE    @FPU_CMD, 0x0101  ; CLEAR 1: no values or flags for the next program
                 MOVE    @OPM_STATUS, 0x80000000  ; no note goes on sounding at the prompt
@@ -1039,17 +1018,14 @@ hist_rev
 ; for C. ADDR WORD, two hex numbers of 1 to 8 digits with blanks
 ; between them and around them, writes WORD at ADDR, when ADDR is in a
 ; program's RAM, from PROGRAM up to the stack's room. The RAM of
-; a board repeats every RAM_WORDS words, so an address past it could
-; reach the ROM or the variables and the stacks, which are at
+; a board repeats every RAM_WORDS words, and PROGRAM, 0x40000, is its
+; first word, so an address below PROGRAM, or past RAM_WORDS words from
+; it, could reach the ROM or the variables and the stacks, which are at
 ; RAM_WORDS - MON_VARS - BASIC's RAM and up of the RAM, the words of
-; BASIC's header, 0x1E000 on the MEGA65 and 0xE000 on the Nexys4DDR with
-; 4K words of it (bas_ram). The stack grows down from there, and its
+; BASIC's header, 0x5E000 on the MEGA65 and 0x4E000 on the Nexys4DDR
+; with 4K words of it (bas_ram). The stack grows down from there, and its
 ; first STACK_ROOM words, which BASIC's HIMEM leaves free, are the
-; caller's, so a load ends below them, at 0x1DC00 and 0xDC00. A RAM of
-; 64K words is at 0x10000 again, with the words under the ROM first
-; (issue #210), where BASIC's program is, so a line may write 0x10000 to
-; 0x1DBFF there too, and 0xDC00 to 0xFFFF are skipped (issue #212), unless
-; those words are not free (ram_again). Where
+; caller's, so a load ends below them, at 0x5DC00 and 0x4DC00. Where
 ; RAM_WORDS reads 0, as in niceemu, the RAM goes up to the screen, and
 ; the stack is above it. A line with anything else is skipped, and a
 ; line of blanks only is passed over. A second line for an address writes
@@ -1075,8 +1051,8 @@ bin_line
 :
                 ADD     R2, R2, MON_VARS+STACK_ROOM  ; the monitor's, and the stack's room
                 MOVE[M] R3, @RAM_WORDS
-        ?Z      ADD     R3, R2, SCREEN  ; no limit
-                ADD     R3, R3, @V_RAM2  ; the RAM again, at 0x10000
+        ?Z      ADD     R3, R2, SCREEN-PROGRAM  ; no limit
+                ADD     R3, R3, PROGRAM  ; the RAM from its first word
                 SUB     @6[R7], R3, R2
                 ADD     @5[R7], @5[R7], 1
                 MOVE    R1, R8
@@ -1085,9 +1061,8 @@ bin_line
         ?Z      JMP     bin_blank       ; blanks only
         ?N      JMP     bin_bad
                 CMP     R6, PROGRAM
-        ?C      JMP     bin_bad         ; in the ROM
-                OR      R5, R6, @V_RAM2  ; its address from 0x10000 up, there
-                CMP     R5, @6[R7]
+        ?C      JMP     bin_bad         ; in the ROM, or below the RAM's first word
+                CMP     R6, @6[R7]
         ?!C     JMP     bin_bad         ; the variables, or past the RAM
                 MOVE    R8, R6
                 MOVE    R1, R2

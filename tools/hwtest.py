@@ -154,7 +154,7 @@ Checks, in this order:
       sector 0, and a card with another file system, exFAT or NTFS, or a
       GPT, are named after NOT COVERED.
     - for each card with a FAT32 file system, as the monitor finds it: the
-      monitor of the tests, with dir SLOT, lists the folder NICE as the
+      monitor in the board's ROM, with DIR SLOT, lists the folder NICE as the
       host lists it from the sectors read over the link (issue #58), and
       TAB after LOAD, a quote, and the start of a name that no other name
       has, of a file or of a directory, completes a file's with the
@@ -180,7 +180,7 @@ Checks, in this order:
       with "keep", and the banner shows HWT, and then the BASIC found goes
       back as it was, which the banner shows too. Nothing is written to
       a card
-    - BASIC's programs (#114), on the monitor of the tests: each
+    - BASIC's programs (#114), on the monitor in the board's ROM: each
       benchmark of basic/bench/ is typed after a NEW, with the cycle
       counter read in a line before and one after it, and LIST and RUN
       print what niceemu prints, but for the cycles. The seconds of each,
@@ -213,9 +213,9 @@ Checks, in this order:
       is called once for each frame of the board's display, about 30 in
       half a second, while the program waits on FRAME, and while it
       sleeps
-    - BASIC's program starts at 0x10000 on the Nexys4DDR, and at 0x8000
-      on the MEGA65, with HIMEM 121856 on both, under the board's own
-      ROM (#212): a typed line is there, and a LOAD of a word at 0x8000
+    - BASIC's program starts at 0x40000, the RAM's first word, under the
+      board's own ROM (#238), with HIMEM 0x5DC00 on the MEGA65 and 0x4DC00
+      on the Nexys4DDR: a typed line is there, and a LOAD of a word at 0x40000
       ends with a NEW
     - BASIC's APPEND# (#186) adds 30 bytes with BPUT# to a file of 500
       on the card in slot 0, which LOF and GET# read back; a card that
@@ -232,39 +232,35 @@ Checks, in this order:
     - the emulator's fpustack.nasm, the FPU's stack and flags, with the
       FPU's registers as the link reads them after the halt, and its
       fpudec.nasm, which prints numbers through the decimal commands
-    - the monitor of the tests with the demo after it,
-      demo/build/test/monitor_demo.bin, with SYS 0x8000 for the demo,
-      and its screen
     - nice_cpu's benchmark, examples_c/build/bench.bin, and bench_win.bin,
       built for the byte windows, all but their cycles
+    Then, under the monitor in the board's own ROM, against niceemu on
+    a copy of that ROM, which the link reads (issue #238), as a program's
+    RAM at 0x40000 is also the RAM at 0, where a ROM loaded in its place
+    would be:
     - the monitor's test program, monitor/test/hello.nasm, with run.py
-      --monitor and the monitor of the tests from --rom, against niceemu
-      on the two joined, also with 448 rows of d that are still coming
-      when the input ends, and under the monitor in the board's ROM, if it
-      has one, which must return its status; and BASIC's LOAD, with the
-      600 lines of hello.bin pasted at the UART's full rate, then
-      SYS 0x8000
+      --monitor, also with 448 rows of DUMP that are still coming when
+      the input ends; BASIC's LOAD, with the 600 lines of hello.bin
+      pasted at the UART's full rate, then SYS 0x40000; and the demo,
+      demo/build/test/demo_test.bin, with a few keys, and its screen
     - a BASIC program's text, with CR LF, a TAB, and blank lines, with
-      nicemon.py run --bas and the monitor of the tests from --rom, against
-      niceemu on that monitor with the lines and RUN typed, and under the
-      ROM's BASIC in the board's ROM, if it has one; nicemon.py load
-      --bas types one that BASIC reads to its end, and refuses a line
-      without its number
+      nicemon.py run --bas, against niceemu with the lines and RUN typed;
+      nicemon.py load --bas types one that BASIC reads to its end, and
+      refuses a line without its number
     - nicemon.py load refuses a word beyond the RAM that 0xFFFFFF9E
       gives, under the monitor and without it
-    And the demo's self-test, F11, runs with nicemon.py run, and its three
-    tests must pass, as its instruction counts depend on the core.
-    The programs run with the ROM hidden, so the RAM is at 0, but for
-    the one under the monitor in the board's ROM.
+    And the demo's self-test, F11, runs with nicemon.py run --monitor,
+    and its three tests must pass, as its instruction counts depend on
+    the core. A bitstream without a ROM leaves these after NOT COVERED.
     With --eth, last of all, the Ethernet station, which no failure above
     or here keeps the other checks from:
-    - the ROM, loaded at 0 with the station's address cleared, gets an
+    - the board's ROM, started with the station's address cleared, gets an
       address from the network's DHCP server on its own, in the
       background, and shows it on the empty line after READY., and ping
       answers there
       (issue #126); when no server answers, the summary names it after
       NOT COVERED instead of failing
-    - the ROM, loaded at 0, gets BASIC's IP "A.B.C.D" and CR as console
+    - the board's ROM, started, gets BASIC's IP "A.B.C.D" and CR as console
       bytes over the UART, as from a terminal, and gives the
       station that address, which a pause reads back
     - ping gets its answers, and the station counts the requests and its
@@ -295,10 +291,10 @@ Checks, in this order:
     - programs run with nicemon.py run --eth and with niceemu, and their
       output and exit status are compared, as above, and so is the
       monitor's test program, with --monitor
-    - monitor/test/tcphw.nasm, under the monitor of the tests, connects
+    - monitor/test/tcphw.nasm, under the monitor in the board's ROM, connects
       over TCP to a port of this computer, sends 16 KB, which it echoes,
       compares them, and closes (issue #111)
-    - the ROM, loaded at 0, gets BASIC's DHCP over the UART, and gets an
+    - the board's ROM, started, gets BASIC's DHCP over the UART, and gets an
       address from the network's DHCP server, which the station then has,
       with the port for Ethernet frames enabled at READY. for the lease's
       renewal, and which ping answers; when no server answers, the summary names DHCP
@@ -370,6 +366,9 @@ DEBUG_LINK = f"{REPO}/nice_cpu/hdl/src/debug_link.vhd"
 CLOCK_HZ = {"mega65": 100_000_000, "nexys4ddr": 90_000_000}
 # The words of the RAM, which 0xFFFFFF9E reads
 RAM_WORDS = {"mega65": 0x20000, "nexys4ddr": 0x10000}
+# The words at the RAM's top above BASIC's HIMEM at the start: the
+# monitor's variables, BASIC's RAM, and the stack's room (basic/README.md)
+BASIC_TOP = 0x2400
 # The SD card controller's registers (nice_cpu's DEVICES.md §5); A7 is
 # reserved
 SD_BLOCK = 0xFFFB0000
@@ -386,7 +385,7 @@ TCP_LISTEN_PORT = 4600                  # where the board listens in the test of
 # has two blocks, the words of BSAVE at TFTP_ADDR, and the longest that a
 # statement of them takes: ARP and 5 sends of a second for each block
 TFTP_LINES = 10
-TFTP_ADDR = 0x9000
+TFTP_ADDR = 0x41000
 TFTP_WORDS = 300
 TFTP_TIME = 30.0
 BAS_UDP_PORT = 6510                     # the port of BASIC's UDP OPEN (#194)
@@ -538,6 +537,36 @@ def wait_halt(link: Link, timeout: float = 2.0) -> int | None:
     while not link.halts and time.monotonic() < end:
         link.poll(end - time.monotonic())
     return link.halts.pop(0) if link.halts else None
+
+
+def boot(link: Link) -> None:
+    """Clears the memory and starts the core from the board's own ROM, so
+    that its monitor boots cold. A ROM loaded at 0 in its place would
+    share the RAM with a program at PROGRAM (issue #238). A bitstream
+    without a ROM fails."""
+    link.halts.clear()
+    load_words(link, [], rom=True)
+    start(link, rom=True)
+
+
+def board_rom(link: Link, tmp: str) -> str | None:
+    """A copy of the board's ROM, its image's words to ROM_END, which the
+    link reads with the core held and the ROM shown, as a .bin file in
+    tmp, for niceemu to run as the board does; or None when the
+    bitstream has no ROM. A word of 0 is left out, as niceemu's memory
+    starts at 0."""
+    link.control(HOLD)
+    if link.read_word(CONTROL) & RAM:
+        uncovered.append("the tests under the monitor in the board's ROM, "
+                         "as the bitstream has none")
+        return None
+    words: list[int] = []
+    for a in range(0, basic_rom.END, 1024):
+        words += link.read(a, 1024)
+    path = os.path.join(tmp, "board_rom.bin")
+    with open(path, "w") as f:
+        f.writelines(f"{a:08X} {w:08X}\n" for a, w in enumerate(words) if w)
+    return path
 
 
 def load(link: Link, path: str) -> int:
@@ -1073,71 +1102,49 @@ def test_pause(link: Link, prog: str) -> None:
 
 
 # The core's hiding of the ROM: bit 0 BASIC's part, bit 1 the whole ROM
-ROM_HIDE = 0xFFFFFF9D
-
-
-def test_rom_hide(link: Link, prog: str, board: str = "") -> None:
-    """The core's hiding of the ROM at FFFFFF9D (issue #177), through the
-    link while sim/pause.nasm is paused in the RAM, as the link sees what
-    the core sees then: with the ROM shown, bit 0 puts the RAM at BASIC's
-    part, 0x2800, also through byte window 1, and keeps the monitor's
-    part, and bit 1 puts the RAM at 0, where the program is. A write to
-    the shown ROM's monitor part writes the RAM under it, and the ROM
-    keeps its word. While the ROM is shown, the RAM under it is at the
-    RAM's size plus its address, also through the byte windows, and in
-    the top of the address space on the Nexys4DDR, whose screen leaves
-    it there (issue #210). A hold clears the register, and drops a write to it.
-    A bitstream without a ROM is not covered."""
+def test_rom_under(link: Link, prog: str, board: str = "") -> None:
+    """The RAM under the shown ROM (issue #238), through the link while
+    sim/pause.nasm is paused in the RAM, as the link sees what the core
+    sees then. A write to the shown ROM writes the RAM under it, and the
+    ROM keeps its word. That RAM is at PROGRAM, 0x40000, plus its
+    address, a program's, and at the RAM's size plus its address, also
+    through the byte windows, and in the top of the address space on the
+    Nexys4DDR, whose screen leaves it there (issue #210). A bitstream
+    without a ROM is not covered."""
     under, low = basic_rom.BASE, basic_rom.BASE - 1
     load(link, prog)
     n = link.pauses
     link.control(PAUSE | RAM)
-    require("hide: pause sends p", wait_pause(link, n))
+    require("rom: pause sends p", wait_pause(link, n))
     prog0 = rd(link, 0)
     keep = rd(link, low)
-    check("hide: W the RAM under the ROM, which the link hides",
+    check("rom: W the RAM at 2800, with the ROM hidden",
           wr(link, under, 0x5AA51770) and rd(link, under) == 0x5AA51770)
     link.control(PAUSE)
     rom0, rom_basic = rd(link, 0), rd(link, under)
     if rom_basic == 0x5AA51770 and rom0 == prog0:
-        uncovered.append("the hiding of the ROM, as the bitstream has none")
+        uncovered.append("the RAM under the ROM, as the bitstream has none")
         link.control(HOLD | RAM)
         return
-    check("hide: FFFFFF9D reads 0 after the start", rd(link, ROM_HIDE) == 0)
-    check("hide: bit 0 hides BASIC's part",
-          wr(link, ROM_HIDE, 1) and rd(link, ROM_HIDE) == 1 and
-          rd(link, under) == 0x5AA51770 and
-          rd(link, 0x10000000 | under << 2) == 0x5AA51770)
-    check("hide: bit 0 keeps the monitor's part", rd(link, 0) == rom0)
-    check("hide: bit 1 hides the whole ROM",
-          wr(link, ROM_HIDE, 0xFFFFFFFE) and rd(link, ROM_HIDE) == 2 and
-          rd(link, 0) == prog0 and rd(link, under) == 0x5AA51770)
-    check("hide: 0 shows the ROM again",
-          wr(link, ROM_HIDE, 0) and rd(link, 0) == rom0 and
-          rd(link, under) == rom_basic)
-    rom_low = rd(link, low)
-    check("hide: a write to the shown ROM writes the RAM under it",
-          wr(link, low, 0x0BAD0BAD) and rd(link, low) == rom_low and
-          wr(link, ROM_HIDE, 2) and rd(link, low) == 0x0BAD0BAD and
-          wr(link, low, keep) and wr(link, ROM_HIDE, 0))
+    check("rom: a write to the shown ROM writes the RAM under it",
+          wr(link, low, 0x0BAD0BAD) and rd(link, low) != 0x0BAD0BAD and
+          rd(link, PROGRAM + low) == 0x0BAD0BAD and
+          wr(link, PROGRAM + low, keep))
     ram = rd(link, RAM_SIZE)
-    check(f"hide: the RAM under the shown ROM is at {ram:08X}",
-          rd(link, ram) == prog0 and rd(link, ram + low) == keep and
-          rd(link, ram + under) == 0x5AA51770 and
-          rd(link, 0x10000000 | (ram + under) << 2) == 0x5AA51770)
-    check("hide: a write there leaves the ROM",
-          wr(link, ram + under, 0x5AA51771) and
-          wr(link, 0x20000000 | (ram + under) << 2, 0x72) and
+    for at in (PROGRAM, ram):
+        check(f"rom: the RAM under the shown ROM is at {at:08X}",
+              rd(link, at) == prog0 and rd(link, at + low) == keep and
+              rd(link, at + under) == 0x5AA51770 and
+              rd(link, 0x10000000 | (at + under) << 2) == 0x5AA51770)
+    check("rom: a write there leaves the ROM",
+          wr(link, PROGRAM + under, 0x5AA51771) and
+          wr(link, 0x20000000 | (PROGRAM + under) << 2, 0x72) and
           rd(link, ram + under) == 0x5AA51772 and
           rd(link, under) == rom_basic)
     if board == "nexys4ddr":           # whose screen ends at FFFF1FFF
-        check("hide: FFFF2800 is the RAM under the ROM",
+        check("rom: FFFF2800 is the RAM under the ROM",
               rd(link, 0xFFFF0000 | under) == 0x5AA51772)
-    require("hide: the whole ROM hidden again", wr(link, ROM_HIDE, 2))
     link.control(HOLD | RAM)
-    check("hide: a hold clears FFFFFF9D, and drops a write",
-          rd(link, ROM_HIDE) == 0 and wr(link, ROM_HIDE, 3) and
-          rd(link, ROM_HIDE) == 0)
 
 
 def trace_regs(path: str) -> list[list[int]]:
@@ -2630,14 +2637,13 @@ def basic_rows(link: Link, line: str) -> list[str]:
 
 
 def test_fat_dir(link: Link, fat: dict[int, Folder]) -> None:
-    """The monitor of the tests, loaded and started, lists the folder
+    """The monitor in the board's ROM, started, lists the folder
     FOLDER of each card in fat with DIR SLOT as the host listed it, or
     says that the card has none, and TAB then completes a name of it,
     then halts with HALT."""
     if not fat:
         return
-    subprocess.run(["make", "-s", "-C", REPO, "build/rom_test.bin"], check=True)
-    load(link, f"{REPO}/build/rom_test.bin")
+    boot(link)
     console(link)                      # the banner
     for slot, folder in fat.items():
         # DIR's header names the slot, which the host's rows do not
@@ -2837,23 +2843,21 @@ def test_primes(link: Link, primes: str, board: str) -> None:
           micros == cycles // mhz, f"{micros} of {cycles} cycles")
 
 
-# BASIC's statement that runs the demo at 0x8000 (demo/)
-DEMO_KEY = b"SYS 0x8000\r"
-# The keys that comparisons() and test_monitor() type for the demo
+# The keys that test_monitor() types for the demo
 DEMO_KEYS = b"Hello\tNICE\r\nabc\x7fd\x1b[Ae\n"
 
 
-def monitor_demo() -> str:
-    """The monitor of the tests with the demo at 0x8000 after it, both
-    with the version of their tests, built if need be; its path."""
+def demo_test() -> str:
+    """The demo with the version of its tests, a program at PROGRAM, built
+    if need be; its path."""
     subprocess.run(["make", "-s", "-C", f"{REPO}/demo",
-                    "build/test/monitor_demo.bin"], check=True)
-    return f"{REPO}/demo/build/test/monitor_demo.bin"
+                    "build/test/demo_test.bin"], check=True)
+    return f"{REPO}/demo/build/test/demo_test.bin"
 
 
 def rom_test() -> str:
     """The ROM of the tests, the monitor and BASIC, built if need be; its
-    path."""
+    path, for niceemu, which has no ROM of its own."""
     subprocess.run(["make", "-s", "-C", REPO, "build/rom_test.bin"], check=True)
     return f"{REPO}/build/rom_test.bin"
 
@@ -2877,17 +2881,19 @@ def rows_after(rows: list[str], cmd: str) -> list[str]:
     return rows[at + 1:rows.index("READY.", at)]
 
 
-def test_programs(link: Link, board: str) -> list[tuple[str, float]]:
-    """BASIC's programs (#114) on the monitor of the tests, loaded and
-    started: each benchmark of basic/bench/, with the cycle counter read
+def test_programs(link: Link, board: str,
+                  rom: str | None) -> list[tuple[str, float]]:
+    """BASIC's programs (#114) on the monitor in the board's ROM, rom
+    its copy, started: each benchmark of basic/bench/, with the cycle counter read
     in it (timed()), is typed after a NEW, as its lines are, and LIST
     and RUN must print what niceemu prints, but for the cycles. Returns
     each one's name and seconds, less those of an empty program."""
     if not os.path.exists(NICEEMU):
         skipped.append("BASIC's programs against niceemu")
         return []
-    rom = rom_test()
-    load(link, rom)
+    if rom is None:
+        return []
+    boot(link)
     console_until(link, lambda t: READY in t, 10.0)
     paths = sorted(glob.glob(f"{REPO}/basic/bench/*.bas"))
     results = []
@@ -2943,13 +2949,13 @@ SOUND_LINE = ('SOUND 0, 440, 0.2, 7: ENVELOPE 10, 31, 5, 3, 7: '
               f'PRINT "SOUND"; PEEK({BASIC_V_SON:#X})')
 
 
-# 3000 words of four silent 8-bit samples at 0xB000, free below HIMEM on
+# 3000 words of four silent 8-bit samples at 0x4B000, free below HIMEM on
 # both boards, 12000 samples at 24000 Hz, more than the player's FIFO of
 # 4096, and RSAMPLE and the underrun flag in the middle and at the end.
 # The flag comes when the next sample is due, up to 42 us after RSAMPLE
 # is 0, so the line waits for it.
-SAMPLE_LINE = ('FOR I = 0 TO 2999: POKE 0xB000 + I, 0x80808080: NEXT: '
-               'SAMPLE 0xB000, 3000, 24000, 2: SLEEP 0.25: '
+SAMPLE_LINE = ('FOR I = 0 TO 2999: POKE 0x4B000 + I, 0x80808080: NEXT: '
+               'SAMPLE 0x4B000, 3000, 24000, 2: SLEEP 0.25: '
                'PRINT "SAMPLE"; RSAMPLE > 0; " "; PEEK(0xFFFFFF0C) AND 0x8000: '
                'DO WHILE RSAMPLE: LOOP: SLEEP 0.001: '
                'PRINT "END "; PEEK(0xFFFFFF0C) AND 0x8000')
@@ -3108,25 +3114,27 @@ def test_basic_move(link: Link) -> None:
 
 def test_basic_start(link: Link, board: str, wait: float = 10.0) -> None:
     """Where BASIC's program starts, with the board's own ROM shown and
-    started (#212): at 0x10000 on the Nexys4DDR, the RAM under its ROM,
-    and at 0x8000 on the MEGA65, with the same HIMEM on both. A line typed
-    after a NEW has its number in the second word from there, which PEEK
-    and the link read, and the link reads the same word through the RAM's
-    next repeat. LOAD of a word at 0x8000, a .bin program's place, keeps
-    that word and ends with a NEW, so LIST shows nothing then. wait is
-    the time for one answer of BASIC."""
+    started: at PROGRAM, 0x40000, the RAM's first word, on both boards
+    (#238), with HIMEM the RAM's top below the variables and the stack's
+    room, BASIC_TOP words. A line typed after a NEW has its number in the
+    second word from there, which PEEK and the link read, and the link
+    reads the same word through the RAM's next repeat. LOAD of a word at
+    0x40000, a .bin program's place, keeps that word and ends with a NEW,
+    so LIST shows nothing then. wait is the time for one answer of
+    BASIC."""
     link.control(HOLD)
     if link.read_word(CONTROL) & RAM:
         uncovered.append("where BASIC's program starts, as the bitstream "
                          "has no ROM")
         return
     ram = RAM_WORDS[board]
-    base = ram if ram == 0x10000 else PROGRAM
+    base = PROGRAM
+    himem = PROGRAM + ram - BASIC_TOP
     start(link, rom=True)
     console_until(link, lambda t: READY in t, 20.0 + wait)
     said = basic_says(link, "PRINT HIMEM", wait)
-    check("BASIC's HIMEM at the start is 121856",
-          said.split()[:1] == ["121856"], repr(said))
+    check(f"BASIC's HIMEM at the start is {himem:#X}",
+          said.split()[:1] == [str(himem)], repr(said))
     link.send_console(b"4660 REM\r")
     console_until(link, lambda t: b"4660 REM\r\n" in t, wait)
     said = basic_says(link, f"PRINT PEEK({base + 1})", wait)
@@ -3141,12 +3149,12 @@ def test_basic_start(link: Link, board: str, wait: float = 10.0) -> None:
     check("the link reads it there, and at the RAM's next repeat",
           words == [4660, 4660], repr(words))
     link.take_console()
-    link.send_console(b"LOAD\r8000 9\r\r")
+    link.send_console(b"LOAD\r40000 9\r\r")
     text = console_until(link, lambda t: READY in t, 2 * wait)
-    check("LOAD of a word at 0x8000 in BASIC",
-          b"Words loaded: 1, 00008000 to 00008000" in text, repr(text))
-    said = basic_says(link, "PRINT PEEK(0x8000)", wait)
-    check("the word is at 0x8000", said.split()[:1] == ["9"], repr(said))
+    check("LOAD of a word at 0x40000 in BASIC",
+          b"Words loaded: 1, 00040000 to 00040000" in text, repr(text))
+    said = basic_says(link, "PRINT PEEK(0x40000)", wait)
+    check("the word is at 0x40000", said.split()[:1] == ["9"], repr(said))
     said = basic_says(link, "LIST", wait)
     check("the LOAD ended with a NEW", "4660" not in said and
           "READY." in said, repr(said))
@@ -3340,12 +3348,6 @@ def comparisons(tmp: str) -> list[tuple[str, list[str], bool]]:
     trapsym = assemble(f"{REPO}/nice_cpu/emulator/test/trapsym.nasm", tmp)
     fpustack = assemble(f"{REPO}/nice_cpu/emulator/test/fpustack.nasm", tmp)
     fpudec = assemble(f"{REPO}/nice_cpu/emulator/test/fpudec.nasm", tmp)
-    # The monitor and the demo, with the version of their tests, loaded at
-    # 0 as any program, and BASIC's SYS 0x8000 and a few keys for the demo
-    demo = monitor_demo()
-    keys = os.path.join(tmp, "keys.txt")
-    with open(keys, "wb") as f:
-        f.write(DEMO_KEY + DEMO_KEYS)
     # Every byte value, six times over: 1536 bytes, far more than the
     # 16-byte FIFO of the testbench holds
     text = os.path.join(tmp, "input.bin")
@@ -3371,7 +3373,6 @@ def comparisons(tmp: str) -> list[tuple[str, list[str], bool]]:
         (fpustack, ["--dump", "0x200:18", "--dump", "0xFFFFFF88:8"],
          False),
         (fpudec, [], False),
-        (demo, ["--input", keys, "--screen"], True),
     ]
 
 
@@ -3412,78 +3413,72 @@ def test_run(link_args: list[str],
               f"{board.stdout!r} {board.stderr!r}")
 
 
-def test_monitor(link_args: list[str], tmp: str, in_rom: bool = False,
-                 via: str = "", long: bool = False,
-                 tests_rom: bool = False, demo: bool = False) -> None:
-    """Runs the monitor's test program, monitor/test/hello.nasm at 0x8000,
-    with nicemon.py run --monitor --rom and the monitor of the tests, and with
-    niceemu, on the two joined, with r and h, the commands that run it and
-    halt the core, in the input. The two must print the same and exit with
+def test_monitor(link_args: list[str], tmp: str, rom: str | None,
+                 via: str = "", long: bool = False, demo: bool = False,
+                 emu_rom: bool = False) -> None:
+    """Runs the monitor's test program, monitor/test/hello.nasm at 0x40000,
+    with nicemon.py run --monitor under the monitor in the system's ROM,
+    and with niceemu on rom, a copy of that ROM, and the program joined,
+    with HALT in the input. The two must print the same and exit with
     the same status, but for the steps, as the monitor waits for input in
-    a loop. Then BASIC's LOAD gets the lines of a .bin file pasted,
-    with a word of 0 at 0x8000 loaded before, so that the r run.py types
-    finds no program, and r runs what l wrote: a program that returns
-    0x2A, assembled here, or with long hello.bin itself, 600 lines at the
-    full rate of the line. With in_rom, it also runs under the monitor in
-    the board's ROM, whose version differs, and checks the program's
-    status, unless the bitstream has no ROM. With long, it also runs d
-    8000 700 before the h, 448 rows, about 20 KB, which the board sends
-    while run.py ends the input with a break: the host has to read on
-    meanwhile (issue #67). The simulation of make cosim is too slow for
-    it. With tests_rom, the system's ROM is the monitor of the tests,
-    build/rom_test.bin, as in make cosim with ROM=, so run.py runs without
-    --rom, under that ROM, and skips the load of its 26K words, which takes
-    the simulation more than half an hour. With demo, the demo at 0x8000
-    runs too, with BASIC's SYS 0x8000 and a few keys, as in comparisons().
-    link_args are run.py's options for the link, and via names it in the
-    checks, as for test_run. The port must be closed meanwhile."""
-    subprocess.run(["make", "-s", "-C", REPO, "build/rom_test.bin"], check=True)
+    a loop. Then BASIC's LOAD gets the lines of a .bin file pasted, with
+    a word of 0 at 0x40000 loaded before, so that the SYS 0x40000 that
+    run.py types finds no program, and SYS 0x40000 runs what LOAD wrote:
+    a program that returns 0x2A, assembled here, or with long hello.bin
+    itself, 600 lines at the full rate of the line. With long, it also
+    runs DUMP 0x40000, 0x700 before the HALT, 448 rows, about 20 KB, which
+    the board sends while run.py ends the input with a break: the host
+    has to read on meanwhile (issue #67). The simulation of make cosim is
+    too slow for it. With demo, the demo at 0x40000 runs too, with a few
+    keys. rom is None for a bitstream without a ROM, which board_rom()
+    has named after NOT COVERED. With emu_rom, run.py loads rom with
+    --rom, for niceemu --link, which has no ROM. link_args are run.py's
+    options for the link, and via names it in the checks, as for
+    test_run. The port must be closed meanwhile."""
+    if rom is None:
+        return
     subprocess.run(["make", "-s", "-C", f"{REPO}/monitor", "build/hello.bin"], check=True)
-    monitor = f"{REPO}/build/rom_test.bin"
     hello = f"{REPO}/monitor/build/hello.bin"
-    joined = os.path.join(tmp, "monitor_hello.bin")
-    with open(joined, "w") as f:
-        for path in (monitor, hello):
-            with open(path) as g:
-                f.write(g.read())
-    halt = os.path.join(tmp, "h.txt")
-    with open(halt, "wb") as f:
-        f.write(b"HALT\r")
+
+    def joined(prog: str) -> str:
+        """The ROM and prog in one file, for niceemu."""
+        path = os.path.join(tmp, "rom_" + os.path.basename(prog))
+        with open(path, "w") as out:
+            for part in (rom, prog):
+                with open(part) as src:
+                    out.write(src.read())
+        return path
+
     run_py = [*NICEMON, "run"] + link_args + [
-        "--timeout", f"{RUN_TIMEOUT:g}", "--monitor"]
+        "--timeout", f"{RUN_TIMEOUT:g}", "--monitor"] + (
+            ["--rom", rom] if emu_rom else [])
     # The keys, the program run.py loads, and what niceemu runs
-    inputs = [("", b"HALT\r", hello, joined)]
+    inputs = [("", b"HALT\r", hello, joined(hello))]
     if long:
-        inputs.append((" with DUMP 0x8000, 0x700", b"DUMP 0x8000, 0x700\rHALT\r",
-                       hello, joined))
+        inputs.append((" with DUMP 0x40000, 0x700", b"DUMP 0x40000, 0x700\rHALT\r",
+                       hello, joined(hello)))
     # LOAD: the lines of a .bin file, each ended by LF, and an empty line, CR,
-    # which ends the load. run.py loads a word of 0 at 0x8000, no program,
+    # which ends the load. run.py loads a word of 0 at 0x40000, no program,
     # as niceemu has there with the monitor alone.
     none = os.path.join(tmp, "none.bin")
-    with open(none, "w") as f:
-        f.write(f"{PROGRAM:08x} 00000000\n")
+    with open(none, "w") as nf:
+        nf.write(f"{PROGRAM:08x} 00000000\n")
     if long:
         paste = hello
     else:
         ret = os.path.join(tmp, "ret.nasm")
-        with open(ret, "w") as f:
-            f.write("; Returns the status 0x2A to the monitor\n"
-                    "                .ORG    0x8000\n"
+        with open(ret, "w") as rf:
+            rf.write("; Returns the status 0x2A to the monitor\n"
+                    "                .ORG    0x40000\n"
                     "                MOVE    R1, 0x2A\n"
                     "                RET\n")
         paste = assemble(ret, tmp)
-    with open(paste, "rb") as f:
-        lines = f.read()
-    inputs.append((f" with LOAD, {os.path.basename(paste)} pasted, and SYS 0x8000",
-                   b"LOAD\r" + lines + b"\rSYS 0x8000\rHALT\r", none, monitor))
+    with open(paste, "rb") as pf:
+        lines = pf.read()
+    inputs.append((f" with LOAD, {os.path.basename(paste)} pasted, and SYS 0x40000",
+                   b"LOAD\r" + lines + b"\rSYS 0x40000\rHALT\r", none, rom))
     if demo:
-        # monitor_demo.bin is the monitor of the tests and the demo joined
-        subprocess.run(["make", "-s", "-C", f"{REPO}/demo",
-                        "build/test/demo_test.bin"], check=True)
-        inputs.append((" with keys", DEMO_KEYS,
-                       f"{REPO}/demo/build/test/demo_test.bin", monitor_demo()))
-    rom_args = [] if tests_rom else ["--rom", monitor]
-    rom_name = "" if tests_rom else "--rom rom_test.bin "
+        inputs.append((" with keys", DEMO_KEYS, demo_test(), joined(demo_test())))
     if os.path.exists(NICEEMU):
         for name, keys, prog, emu_prog in inputs:
             board_in = os.path.join(tmp, "monitor_in.txt")
@@ -3491,11 +3486,10 @@ def test_monitor(link_args: list[str], tmp: str, in_rom: bool = False,
                 f.write(keys)
             emu_in = os.path.join(tmp, "monitor_rin.txt")
             with open(emu_in, "wb") as f:
-                f.write(b"SYS 0x8000\r" + keys)
+                f.write(b"SYS 0x40000\r" + keys)
             emu = subprocess.run([NICEEMU, "-i", emu_in, "-s", emu_prog],
                                  stdin=subprocess.DEVNULL, capture_output=True)
-            board = subprocess.run(run_py + rom_args + ["--input",
-                                                        board_in, "--screen", prog],
+            board = subprocess.run(run_py + ["--input", board_in, "--screen", prog],
                                    stdin=subprocess.DEVNULL,
                                    capture_output=True)
             for r in (emu, board):
@@ -3504,7 +3498,7 @@ def test_monitor(link_args: list[str], tmp: str, in_rom: bool = False,
             board.stdout = BG_DHCP.sub(b"", board.stdout)
             same = (emu.stdout == board.stdout and
                     emu.returncode == board.returncode)
-            check(f"nicemon.py run --monitor {rom_name}"
+            check(f"nicemon.py run --monitor "
                   f"{os.path.basename(prog)}{name} as niceemu{via}", same,
                   "" if same else
                   f"\n  niceemu (exit {emu.returncode}): "
@@ -3513,18 +3507,6 @@ def test_monitor(link_args: list[str], tmp: str, in_rom: bool = False,
                   f"{board.stdout[-400:]!r} {board.stderr!r}")
     else:
         skipped.append("nicemon.py run --monitor as niceemu")
-    if not in_rom:
-        return
-    board = subprocess.run(run_py + ["--input", halt, hello],
-                           stdin=subprocess.DEVNULL, capture_output=True)
-    if b"no ROM" in board.stderr:
-        uncovered.append("nicemon.py run --monitor under the ROM's monitor, "
-                         "as the bitstream has no ROM")
-        return
-    ok = board.returncode == 0 and b"Returned 0000002A" in board.stdout
-    check(f"nicemon.py run --monitor hello.bin under the ROM's "
-          f"monitor{via}", ok, "" if ok else
-          f"exit {board.returncode}: {board.stdout!r} {board.stderr!r}")
 
 
 # A BASIC program for test_bas(), with CR LF and LF, a TAB, and lines of
@@ -3535,21 +3517,24 @@ BAS_PROGRAM = (b'10 A$ = "NICE"\r\n20\tFOR I = 1 TO 3\r\n\r\n   \r\n'
 BAS_PRINTS = b"NICE21"
 
 
-def test_bas(link_args: list[str], tmp: str, in_rom: bool = False,
-             via: str = "") -> None:
-    """Runs a BASIC program's text with nicemon.py run --bas and the monitor of
-    the tests from --rom, and with niceemu on that monitor, with the
-    program's lines and RUN as read_bas() types them in its input. The two
+def test_bas(link_args: list[str], tmp: str, rom: str | None,
+             via: str = "", emu_rom: bool = False) -> None:
+    """Runs a BASIC program's text with nicemon.py run --bas under the
+    BASIC in the system's ROM, and with niceemu on rom, a copy of that
+    ROM, with the program's lines and RUN as read_bas() types them in
+    its input. The two
     must print the same and exit with the same status, but for the steps,
     as BASIC waits for input in a loop. nicemon.py load --bas must type it, and
     wait until BASIC has read it all, and refuse a line without its
     number, and read_bas() must drop the blanks around a line's number,
-    as BASIC's LOAD does. With in_rom, both run under the board's ROM,
-    unless the bitstream has none. link_args are run.py's options for
-    the link, and via names it in the checks, as for test_run. The port
-    must be closed meanwhile."""
-    subprocess.run(["make", "-s", "-C", REPO, "build/rom_test.bin"], check=True)
-    monitor = f"{REPO}/build/rom_test.bin"
+    as BASIC's LOAD does. rom is None for a bitstream without a ROM,
+    which board_rom() has named after NOT COVERED. With emu_rom, run.py
+    and load.py load rom with --rom, for niceemu --link, which has no
+    ROM. link_args are run.py's options for the link, and via names it
+    in the checks, as for test_run. The port must be closed meanwhile."""
+    if rom is None:
+        return
+    rom_args = ["--rom", rom] if emu_rom else []
     prog = os.path.join(tmp, "prog.bas")
     with open(prog, "wb") as f:
         f.write(BAS_PROGRAM)
@@ -3578,14 +3563,14 @@ def test_bas(link_args: list[str], tmp: str, in_rom: bool = False,
           "and all but one after it, as LOAD does, so that they do not "
           f"count toward its {BAS_LINE} characters", ok, "" if ok else repr(typed[:60]))
     run_py = [*NICEMON, "run"] + link_args + [
-        "--timeout", f"{RUN_TIMEOUT:g}", "--bas"]
+        "--timeout", f"{RUN_TIMEOUT:g}", "--bas"] + rom_args
     if os.path.exists(NICEEMU):
         emu_in = os.path.join(tmp, "bas_in.txt")
         with open(emu_in, "wb") as f:
             f.write(read_bas(prog) + BAS_RUN)
-        emu = subprocess.run([NICEEMU, "-i", emu_in, "-s", monitor],
+        emu = subprocess.run([NICEEMU, "-i", emu_in, "-s", rom],
                              stdin=subprocess.DEVNULL, capture_output=True)
-        board = subprocess.run(run_py + ["--rom", monitor, "--screen", prog],
+        board = subprocess.run(run_py + ["--screen", prog],
                                stdin=subprocess.DEVNULL, capture_output=True)
         # The registers at BASIC's halt hold the top of its memory, which
         # the RAM's size sets: 128K words in niceemu, 64K on the Nexys4DDR
@@ -3596,51 +3581,37 @@ def test_bas(link_args: list[str], tmp: str, in_rom: bool = False,
         same = (emu.stdout == board.stdout and
                 emu.returncode == board.returncode == 0 and
                 BAS_PRINTS in board.stdout)
-        check(f"nicemon.py run --bas --rom rom_test.bin prog.bas as "
-              f"niceemu{via}", same, "" if same else
+        check(f"nicemon.py run --bas prog.bas as niceemu{via}", same, "" if same else
               f"\n  niceemu (exit {emu.returncode}): "
               f"{emu.stdout[-400:]!r}\n  nicemon.py run "
               f"(exit {board.returncode}): "
               f"{board.stdout[-400:]!r} {board.stderr!r}")
     else:
         skipped.append("nicemon.py run --bas as niceemu")
-    rom = [] if in_rom else ["--rom", monitor]
-    loaded = subprocess.run([*NICEMON, "load"] + link_args + rom +
+    loaded = subprocess.run([*NICEMON, "load"] + link_args + rom_args +
                             ["--bas", prog], stdin=subprocess.DEVNULL,
                             capture_output=True, text=True)
-    if in_rom and "no ROM" in loaded.stderr:
-        uncovered.append("nicemon.py run and load --bas under the ROM's "
-                         "BASIC, as the bitstream has no ROM")
-        return
     ok = loaded.returncode == 0 and "typed the 5 lines" in loaded.stderr
-    where = " under the ROM's BASIC" if in_rom else " --rom rom_test.bin"
-    check(f"nicemon.py load --bas{where} types prog.bas{via}", ok,
+    check(f"nicemon.py load --bas types prog.bas{via}", ok,
           "" if ok else f"exit {loaded.returncode}: {loaded.stderr!r}")
-    if not in_rom:
-        return
-    board = subprocess.run(run_py + [prog], stdin=subprocess.DEVNULL,
-                           capture_output=True)
-    ok = board.returncode == 0 and BAS_PRINTS in board.stdout
-    check(f"nicemon.py run --bas prog.bas under the ROM's BASIC{via}", ok,
-          "" if ok else f"exit {board.returncode}: {board.stdout!r} "
-          f"{board.stderr!r}")
 
 
-def test_fit(link_args: list[str], tmp: str, ram: int) -> None:
+def test_fit(link_args: list[str], tmp: str, ram: int,
+             rom: str | None) -> None:
     """load.py refuses a word beyond the RAM of ram words, which it reads
     at 0xFFFFFF9E with the core held (load.py, check_fit): under the
-    monitor, with --rom and the monitor of the tests, a word at the
+    monitor in the system's ROM, of which rom is a copy, a word at the
     monitor's variables, the first past a program's RAM, and without the
     monitor a word at the RAM's size, on a board whose RAM is smaller
     than the MEGA65's, as read_bin() refuses one beyond that for every
     board. A refused load leaves the core held and the memory cleared,
-    as the next load does."""
-    subprocess.run(["make", "-s", "-C", REPO, "build/rom_test.bin"], check=True)
-    monitor = f"{REPO}/build/rom_test.bin"
-    words = read_bin(monitor)
-    vars_words = MON_VARS + basic_rom.ram_words(basic_image(words))
-    cases = [(ram - vars_words, ["--monitor", "--rom", monitor],
-              " under the monitor")]
+    as the next load does. Without a ROM, rom is None, and only the case
+    without the monitor runs."""
+    cases = []
+    if rom is not None:
+        vars_words = MON_VARS + basic_rom.ram_words(basic_image(read_bin(rom)))
+        cases.append((PROGRAM + ram - vars_words, ["--monitor"],
+                      " under the monitor"))
     if ram < MAX_RAM_WORDS:
         cases.append((ram, [], ""))
     for addr, options, where in cases:
@@ -3656,21 +3627,27 @@ def test_fit(link_args: list[str], tmp: str, ram: int) -> None:
               "" if ok else f"exit {r.returncode}: {r.stdout!r} {r.stderr!r}")
 
 
-def test_selftest(link_args: list[str], tmp: str) -> None:
-    """Runs the self-test of the demo's F11 with run.py, and checks that
+def test_selftest(link_args: list[str], tmp: str, rom: str | None,
+                  emu_rom: bool = False) -> None:
+    """Runs the self-test of the demo's F11 with run.py --monitor, under the
+    monitor in the board's ROM, unless rom is None, or with emu_rom under
+    rom, which run.py loads with --rom for niceemu --link, and checks that
     its three tests pass. One of them depends on the core's pipeline, not
     on the ISA: the instruction counter must count a known sequence. So a
     core that counts otherwise fails here. Below the tests, the screen
     shows the Ethernet station's addresses and counts, which differ from
     board to board, so it is not compared with niceemu. link_args are
     run.py's options for the link. The port must be closed meanwhile."""
-    rom = monitor_demo()
+    if rom is None:
+        return
     keys = os.path.join(tmp, "f11.txt")
     with open(keys, "wb") as f:
-        f.write(DEMO_KEY + b"\x1b[23~")
+        f.write(b"\x1b[23~")
     board = subprocess.run([*NICEMON, "run"] +
                            link_args + ["--timeout", f"{RUN_TIMEOUT:g}",
-                                        "--screen", "--input", keys, rom],
+                                        "--monitor", "--screen", "--input",
+                                        keys, demo_test()] +
+                           (["--rom", rom] if emu_rom else []),
                            stdin=subprocess.DEVNULL, capture_output=True)
     rows = [line[1:] for line in
             board.stdout.decode(errors="replace").splitlines()
@@ -3719,23 +3696,24 @@ def test_bench(link_args: list[str], bench: str) -> None:
 
 
 def paused(link: Link, addrs: list[int]) -> list[int] | None:
-    """The words at addrs, read in a pause of the running core, which then
-    goes on; None if the pause did not come."""
+    """The words at addrs, read in a pause of the core running the
+    board's ROM, which then goes on with the ROM still shown; None if
+    the pause did not come."""
     n = link.pauses
-    link.control(PAUSE | RAM)
+    link.control(PAUSE)
     if not wait_pause(link, n):
         return None
     words = [rd(link, a) for a in addrs]
-    link.control(RAM)
+    link.control(0)
     return words
 
 
-def test_eth_ip(link: Link, rom: str, ip: str) -> list[int] | None:
-    """Loads the monitor, and types BASIC's IP "A.B.C.D" and CR, as
+def test_eth_ip(link: Link, ip: str) -> list[int] | None:
+    """Starts the monitor in the board's ROM, and types BASIC's IP "A.B.C.D" and CR, as
     console bytes, which IP writes to the station. Returns the station's
     counts of the good frames received and the frames sent, or None if the address did not come."""
     want = struct.unpack(">I", socket.inet_aton(ip))[0]
-    load(link, rom)
+    boot(link)
     time.sleep(QUIET)                  # the monitor's banner
     room = link.free()
     link.send_console(b'IP "' + ip.encode() + b'"\r')
@@ -3757,26 +3735,28 @@ def test_eth_ip(link: Link, rom: str, ip: str) -> list[int] | None:
 
 
 def paused_write(link: Link, addr: int, words: list[int]) -> bool:
-    """words written at addr in a pause of the running core, which then
-    goes on; False if the pause did not come or the link refused."""
+    """words written at addr in a pause of the core running the board's
+    ROM, which then goes on with the ROM still shown; False if the pause
+    did not come or the link refused."""
     n = link.pauses
-    link.control(PAUSE | RAM)
+    link.control(PAUSE)
     if not wait_pause(link, n):
         return False
     ok = wr_words(link, addr, words)
-    link.control(RAM)
+    link.control(0)
     return ok
 
 
 def paused_read(link: Link, addr: int, n: int) -> list[int] | None:
-    """n words from addr, read in a pause of the running core, which then
-    goes on; None if the pause did not come."""
+    """n words from addr, read in a pause of the core running the
+    board's ROM, which then goes on with the ROM still shown; None if the
+    pause did not come."""
     count = link.pauses
-    link.control(PAUSE | RAM)
+    link.control(PAUSE)
     if not wait_pause(link, count):
         return None
     words = link.read(addr, n)
-    link.control(RAM)
+    link.control(0)
     return words
 
 
@@ -3997,12 +3977,11 @@ def test_eth_frames(link: Link, udp: str, ip: str) -> None:
 
 def test_eth_tcp(eth: str, ip: str, tmp: str, listen: bool = False) -> None:
     """Runs monitor/test/tcphw.nasm with nicemon.py run --eth --monitor
-    --rom and the monitor of the tests: the program connects to a socket
+    under the monitor in the board's ROM: the program connects to a socket
     of this computer, or with listen, listens on TCP_LISTEN_PORT, where
     this computer connects; then it sends TCP_BYTES, which the computer
     echoes, compares them, closes, and returns 0 once its handle is free
     (issue #111)."""
-    subprocess.run(["make", "-s", "-C", REPO, "build/rom_test.bin"], check=True)
     subprocess.run(["make", "-s", "-C", f"{REPO}/monitor", "build/tcphw.bin"], check=True)
     # This computer's address on the board's network
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
@@ -4061,15 +4040,14 @@ def test_eth_tcp(eth: str, ip: str, tmp: str, listen: bool = False) -> None:
         addr = struct.unpack(">I", socket.inet_aton(mine))[0]
         if listen:
             addr = 0
-        f.write(f"00009000 {addr:08X}\n00009001 {port:08X}\n"
-                f"00009002 {TCP_BYTES:08X}\n")
+        f.write(f"00041000 {addr:08X}\n00041001 {port:08X}\n"
+                f"00041002 {TCP_BYTES:08X}\n")
     halt = os.path.join(tmp, "h.txt")
     with open(halt, "wb") as hf:
         hf.write(b"HALT\r")
     board = subprocess.run(
         [*NICEMON, "run", "--eth", eth, "--timeout",
-         f"{RUN_TIMEOUT + 20:g}", "--monitor", "--rom",
-         f"{REPO}/build/rom_test.bin", "--input", halt, prog],
+         f"{RUN_TIMEOUT + 20:g}", "--monitor", "--input", halt, prog],
         stdin=subprocess.DEVNULL, capture_output=True)
     thread.join(RUN_TIMEOUT + 20)
     server.close()
@@ -4086,16 +4064,17 @@ def test_eth_tcp(eth: str, ip: str, tmp: str, listen: bool = False) -> None:
           f"{len(got)} bytes, end {eof[0]} {error[0]}")
 
 
-def test_eth_bg_dhcp(link: Link, rom: str) -> None:
-    """Clears the station's address, loads the monitor, and waits for the
-    line of the address that its DHCP in the background gets (issue
-    #126). The station must have that address, and ping must reach the
-    board there. No line is a gap in the coverage."""
+def test_eth_bg_dhcp(link: Link) -> None:
+    """Clears the station's address, starts the monitor in the board's
+    ROM, and waits for the line of the address that its DHCP in the
+    background gets (issue #126). The station must have that address,
+    and ping must reach the board there. No line is a gap in the
+    coverage."""
     link.control(HOLD)
     if not check("eth: the station's address cleared for the DHCP in the "
                  "background", wr(link, NET_IP, 0)):
         return
-    load(link, rom)
+    boot(link)
     text = b""
     end = time.monotonic() + BG_DHCP_TIME
     while time.monotonic() < end:
@@ -4123,14 +4102,14 @@ def test_eth_bg_dhcp(link: Link, rom: str) -> None:
           "" if ping.returncode == 0 else repr(ping.stdout + ping.stderr))
 
 
-def test_eth_dhcp(port: str, baud: int, rom: str) -> None:
-    """Loads the monitor, and types its DHCP over the UART. When a
+def test_eth_dhcp(port: str, baud: int) -> None:
+    """Starts the monitor in the board's ROM, and types its DHCP over the UART. When a
     server answers, the address shown must be the station's, the port
     for Ethernet frames enabled for the lease's renewal at READY.,
     and ping must reach the board there. No answer is a gap in the coverage."""
     link = Link(Serial(port, baud))
     try:
-        load(link, rom)
+        boot(link)
         console(link)                  # the banner
         link.send_console(b"DHCP\r")
         text = b""
@@ -4221,22 +4200,27 @@ def test_eth_ntp(link: Link) -> None:
 
 
 def test_eth(port: str, baud: int, eth: str,
-             programs: list[tuple[str, list[str], bool]], rom: str,
+             programs: list[tuple[str, list[str], bool]], rom: str | None,
              udp: str, tmp: str) -> None:
     """The Ethernet station, last of all: BASIC's IP gives it the IP
     address of eth's HOST from keys over the UART, ping gets the answers,
     the link over TCP reaches the monitor, and the programs run over it as
     over the UART. A board that receives no frame at all is not connected,
-    which is not a failure but a gap in the coverage. A failure here is
-    counted, and ends this test alone."""
+    which is not a failure but a gap in the coverage, and so is a
+    bitstream without a ROM, whose monitor would give the address; rom
+    is a copy of the ROM. A failure here is counted, and ends this test
+    alone."""
+    if rom is None:
+        uncovered.append("the Ethernet station, as the bitstream has no ROM")
+        return
     host, _, tcp = eth.partition(":")
     try:
         ip = socket.gethostbyname(host)
         want = struct.unpack(">I", socket.inet_aton(ip))[0]
         link = Link(Serial(port, baud))
         try:
-            test_eth_bg_dhcp(link, rom)
-            counts = test_eth_ip(link, rom, ip)
+            test_eth_bg_dhcp(link)
+            counts = test_eth_ip(link, ip)
             if counts is None:
                 return
             ping = subprocess.run(["ping", "-c", "3", "-W", "2", ip],
@@ -4281,11 +4265,11 @@ def test_eth(port: str, baud: int, eth: str,
         finally:
             tcp_link.close()
         test_run(["--eth", eth], programs, " over Ethernet")
-        test_monitor(["--eth", eth], tmp, True, " over Ethernet", long=True)
-        test_bas(["--eth", eth], tmp, True, " over Ethernet")
+        test_monitor(["--eth", eth], tmp, rom, " over Ethernet", long=True)
+        test_bas(["--eth", eth], tmp, rom, " over Ethernet")
         test_eth_tcp(eth, ip, tmp)
         test_eth_tcp(eth, ip, tmp, listen=True)
-        test_eth_dhcp(port, baud, rom)
+        test_eth_dhcp(port, baud)
     except (LinkError, OSError) as e:
         check(f"eth: {e}", False)
     except SystemExit as e:
@@ -4383,7 +4367,7 @@ def main() -> None:
                 test_echo(link, echo)
                 test_reset(link, echo)
                 test_pause(link, pause)
-                test_rom_hide(link, pause, board)
+                test_rom_under(link, pause, board)
                 test_step(link, step)
                 test_break(link, brk, brk_at)
                 test_watch(link, brk, brk_at)
@@ -4409,7 +4393,8 @@ def main() -> None:
                 test_primes(link, primes, board)
                 test_fat_dir(link, fat)
                 test_basic(link, fat, not args.no_program, tmp, board)
-                for name, secs in test_programs(link, board):
+                rom = board_rom(link, tmp)
+                for name, secs in test_programs(link, board, rom):
                     print(f"  | {name} | {secs:.4f} |")
                 test_basic_sound(link, board)
                 test_basic_sprites(link, board)
@@ -4426,17 +4411,17 @@ def main() -> None:
                 link.close()
             serial = ["--port", args.port, "--baud", str(baud)]
             test_run(serial, comparisons(tmp))
-            test_monitor(serial, tmp, in_rom=True, long=True)
-            test_bas(serial, tmp, in_rom=True)
-            test_fit(serial, tmp, RAM_WORDS[board])
+            test_monitor(serial, tmp, rom, long=True, demo=True)
+            test_bas(serial, tmp, rom)
+            test_fit(serial, tmp, RAM_WORDS[board], rom)
             for bench in benches:
                 test_bench(serial, bench)
-            test_selftest(serial, tmp)
+            test_selftest(serial, tmp, rom)
             if not args.eth:
                 uncovered.append("the Ethernet station, without --eth")
             else:
                 test_eth(args.port, baud, args.eth, comparisons(tmp),
-                         rom_test(), assemble(f"{REPO}/sim/udp.nasm", tmp),
+                         rom, assemble(f"{REPO}/sim/udp.nasm", tmp),
                          tmp)
         except LinkError as e:
             print(f"hwtest.py: {e}", file=sys.stderr, flush=True)

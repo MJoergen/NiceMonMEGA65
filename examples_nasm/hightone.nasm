@@ -1,6 +1,6 @@
 ; HIGHTONE.BIN: a test by ear of the rate of the sample player near the
-; outputs' own (issue #181), a program at 0x8000 for the monitor: LOAD
-; "HIGHTONE.BIN" and SYS 0x8000, or nicemon.py load --monitor. It plays
+; outputs' own (issue #181), a program at 0x40000 for the monitor: LOAD
+; "HIGHTONE.BIN" and SYS 0x40000, or nicemon.py load --monitor. It plays
 ; three sines on the sample player at 48000 samples a second, two
 ; seconds each, the same on both channels: 4 kHz, 8 kHz, and 12 kHz.
 ; Each should sound as a clean tone. An output that took a held sample
@@ -21,7 +21,7 @@ PCM_STATUS      .EQU    0xFFFFFF0C
 RATE            .EQU    48000
 TONE_SAMPLES    .EQU    96000           ; two seconds at 48000 Hz
 
-                .ORG    0x8000
+                .ORG    0x40000
 hightone
                 MOVE    R1, @OPM_STATUS
                 SHR     R1, R1, 16

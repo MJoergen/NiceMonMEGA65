@@ -1,4 +1,4 @@
-; A program for the monitor (README.md, "Programs"), at 0x8000: the
+; A program for the monitor (README.md, "Programs"), at 0x40000: the
 ; Makefile joins nice_cpu's start_mon.nasm before it, and monlib.nasm,
 ; mon.nasm, and nice_cpu's lib.nasm after it. main prints through
 ; nice_print, so through the putc vector, which start_mon.nasm set to the
@@ -47,7 +47,7 @@ _main           MOVE    R1, hello.text
                 MOVE    R1, 42
                 RET
 hello.text
-                .ASCII_L 'Hello from 00008000, table '
+                .ASCII_L 'Hello from 00040000, table '
 hello.right
                 .ASCII_L 'at column 40'
 hello.line

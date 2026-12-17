@@ -83,12 +83,12 @@ WRITE_NEW = $(1) | cmp -s - $(2) || $(1) > $(2)
 # Each packed text of the ROM must end with a 0 byte (monitor/test/texts.py)
 CHECK_TEXTS = $(PYTHON) $(ROOT)/monitor/test/texts.py
 # An image must end below $(2): the monitor below BASIC_BASE, and BASIC
-# below PROGRAM, 0x8000, the end of the ROM (common.nasm). niceasm writes
+# below ROM_END, 0x8000, the end of the ROM's image (common.nasm). niceasm writes
 # the words in the order of their addresses, so the last line has the
 # last.
 EQU_OF   = $(shell sed -n 's/^$(1) *\.EQU *\(0x[0-9A-Fa-f]*\).*/\1/p' $(ROOT)/monitor/common.nasm)
 BAS_BASE = $(call EQU_OF,BASIC_BASE)
-ROM_END  = $(call EQU_OF,PROGRAM)
+ROM_END  = $(call EQU_OF,ROM_END)
 CHECK_END = $(PYTHON) -c 'import sys; top = int(open(sys.argv[1]).read().split()[-2], 16); \
   end = int(sys.argv[2], 16); top < end or sys.exit(f"{sys.argv[1]} reaches {top:08X}, past its end, {end:08X}")'
 

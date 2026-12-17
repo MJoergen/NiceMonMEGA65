@@ -1456,7 +1456,7 @@ def test_paths(imgs: dict[str, str], tmp: str) -> None:
     put(img, b"inner\n", "NICE/SUB/INNER.TXT", tmp)
     src = os.path.join(tmp, "x.bin")
     with open(src, "w") as f:
-        f.write("8000 12345678\n8001 9ABCDEF0\n")
+        f.write("40000 12345678\n40001 9ABCDEF0\n")
     emu = Emu(img)
     try:
         r = emu.tool("ls", "SUB")
@@ -1498,7 +1498,7 @@ def test_paths(imgs: dict[str, str], tmp: str) -> None:
         check("mkdir of a long name", r.returncode == 0, text(r))
         r = emu.tool("put", src, "SUB/DEEP/")
         check("put SRC SUB/DEEP/ takes SRC's name", r.returncode == 0 and
-              "SUB/DEEP/x.bin: 28 bytes written" in r.stderr.decode(), text(r))
+              "SUB/DEEP/x.bin: 30 bytes written" in r.stderr.decode(), text(r))
         r = emu.tool("put", src, "sub/a long folder/a long new name.bin")
         check("put of a long name into a folder of a long name",
               r.returncode == 0, text(r))
@@ -1523,7 +1523,7 @@ def test_paths(imgs: dict[str, str], tmp: str) -> None:
                         "::NICE/SUB/A long folder/a long new name.bin"],
                        capture_output=True)
     check("mtype reads the long name in the long folder",
-          r.returncode == 0 and r.stdout.startswith(b"8000 12345678"))
+          r.returncode == 0 and r.stdout.startswith(b"40000 12345678"))
     if not os.path.exists(MONITOR):
         check(f"{MONITOR} is built", False, "make build/rom_test.bin")
         return
@@ -1537,11 +1537,11 @@ def test_paths(imgs: dict[str, str], tmp: str) -> None:
             out = console(link, 'DIR "SUB/DEEP"')
             check("BASIC's DIR of the folder that the tool made",
                   "Directory of NICE/SUB/DEEP" in out and
-                  row("x.bin", 28) in out, repr(out))
+                  row("x.bin", 30) in out, repr(out))
             out = console(link, 'LOAD "sub/deep/x.bin"')
             check("LOAD of the file that the tool put",
-                  "Words loaded: 2, 00008000 to 00008001" in out, repr(out))
-            out = console(link, 'BSAVE "SUB/A LONG FOLDER/R", 0x8000, 2')
+                  "Words loaded: 2, 00040000 to 00040001" in out, repr(out))
+            out = console(link, 'BSAVE "SUB/A LONG FOLDER/R", 0x40000, 2')
             check("BSAVE into the folder of a long name",
                   "Words saved: 2" in out, repr(out))
             out = console(link, 'CD "SUB/DEEP"') + console(link, "CD")
@@ -1553,13 +1553,13 @@ def test_paths(imgs: dict[str, str], tmp: str) -> None:
         r = emu.tool("get", "SUB/A long folder/R.BIN", "-")
         check("the tool reads the file that the ROM wrote",
               r.returncode == 0 and
-              r.stdout.upper().startswith(b"00008000 12345678"), text(r))
+              r.stdout.upper().startswith(b"00040000 12345678"), text(r))
         # The tool's paths start in NICE, whatever the current folder is,
         # and its put leaves the card not ready, so the monitor mounts
         # again: the current folder, which is text, stands (#217)
         cur = os.path.join(tmp, "cur.bin")
         with open(cur, "w") as f:
-            f.write("8000 0BADCAFE\n")
+            f.write("40000 0BADCAFE\n")
         r = emu.tool("put", cur, "SUB/DEEP/CUR.BIN")
         check("put into the monitor's current folder, by its path from NICE",
               r.returncode == 0 and "started again" not in
@@ -1568,11 +1568,11 @@ def test_paths(imgs: dict[str, str], tmp: str) -> None:
         try:
             out = console(link, 'LOAD "CUR.BIN"')
             check("LOAD by the plain name after the put: the current folder "
-                  "stands", "Words loaded: 1, 00008000 to 00008000" in out,
+                  "stands", "Words loaded: 1, 00040000 to 00040000" in out,
                   repr(out))
             out = console(link, "DIR")
             check("and DIR lists it", "Directory of NICE/SUB/DEEP in" in out
-                  and row("CUR.BIN", 14) in out and row("x.bin", 28) in out,
+                  and row("CUR.BIN", 15) in out and row("x.bin", 30) in out,
                   repr(out))
         finally:
             link.close()
@@ -1582,22 +1582,22 @@ def test_paths(imgs: dict[str, str], tmp: str) -> None:
 
 
 # A program for the monitor that opens HELLO.TXT, and reads from it when
-# the test sets the word at 0x9002: the result goes to 0x9003, and 1 to
-# 0x9004 (#185)
+# the test sets the word at 0x41002: the result goes to 0x41003, and 1 to
+# 0x41004 (#185)
 OPEN_PROG = """
-                .ORG    0x8000
+                .ORG    0x40000
                 MOVE    R1, NAME
                 CLR     R2
                 CALL    _mon_fs_open
-                MOVE    @0x9000, R1
-POLL            TST     @0x9002
+                MOVE    @0x41000, R1
+POLL            TST     @0x41002
         ?Z      JMP     POLL
-                MOVE    R1, @0x9000
-                MOVE    R2, 0x9100
+                MOVE    R1, @0x41000
+                MOVE    R2, 0x41100
                 MOVE    R3, 4
                 CALL    _mon_fs_read
-                MOVE    @0x9003, R1
-                MOVE    @0x9004, 1
+                MOVE    @0x41003, R1
+                MOVE    @0x41004, 1
 DONE            JMP     DONE
 NAME            .DAT    0x48, 0x45, 0x4C, 0x4C, 0x4F, 0x2E, 0x54, 0x58, 0x54, 0
 """
@@ -1636,7 +1636,7 @@ def test_monitor(imgs: dict[str, str], tmp: str) -> None:
     emu = Emu(img, prog=MONITOR)
     prog = os.path.join(tmp, "my prog.bin")
     with open(prog, "w") as f:
-        f.write("8000 12345678\n8001 9ABCDEF0\n")
+        f.write("40000 12345678\n40001 9ABCDEF0\n")
     try:
         link = emu.link()
         try:
@@ -1662,13 +1662,13 @@ def test_monitor(imgs: dict[str, str], tmp: str) -> None:
                   '10 PRINT "KEPT"' in out, repr(out))
             out = console(link, "DIR")
             check("the monitor mounts the card again, and lists both",
-                  row("my prog.bin", 28) in out and row("two.bin", 28) in out
+                  row("my prog.bin", 30) in out and row("two.bin", 30) in out
                   and "Files: 7, directories: 1" in out, repr(out))
             out = console(link, 'LOAD "my prog.bin"')
-            check("and loads my prog.bin", "Words loaded: 2, 00008000 to "
-                  "00008001" in out, repr(out))
+            check("and loads my prog.bin", "Words loaded: 2, 00040000 to "
+                  "00040001" in out, repr(out))
             paused(link)
-            words = link.read(0x8000, 2)
+            words = link.read(0x40000, 2)
             check("the words loaded", words == [0x12345678, 0x9ABCDEF0],
                   str(words))
             link.control(RAM)
@@ -1695,12 +1695,12 @@ def test_monitor(imgs: dict[str, str], tmp: str) -> None:
             paused(link)
             for addr, word in read_bin(binary):
                 link.write(addr, [word])
-            link.write(0x9000, [0xFFFF, 0, 0, 0, 0])
+            link.write(0x41000, [0xFFFF, 0, 0, 0, 0])
             link.control(RAM)
-            link.send_console(b"SYS 0x8000\r")
+            link.send_console(b"SYS 0x40000\r")
             time.sleep(0.5)
             paused(link)
-            handle = link.read_word(0x9000)
+            handle = link.read_word(0x41000)
             link.control(RAM)
             check("the program opened HELLO.TXT", handle == 0,
                   f"{handle:08X}")
@@ -1712,11 +1712,11 @@ def test_monitor(imgs: dict[str, str], tmp: str) -> None:
         link = emu.link()
         try:
             paused(link)
-            link.write(0x9002, [1])
+            link.write(0x41002, [1])
             link.control(RAM)
             time.sleep(0.5)
             paused(link)
-            done, got = link.read_word(0x9004), link.read_word(0x9003)
+            done, got = link.read_word(0x41004), link.read_word(0x41003)
             link.control(RAM)
             check("its next read of the file is error 28",
                   done == 1 and got == (-28) & 0xFFFFFFFF,

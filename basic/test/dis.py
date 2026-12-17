@@ -3,10 +3,10 @@
 
 Usage: test/dis.py NICEEMU ROM.bin PROGRAM.bin
 
-PROGRAM.bin is test/dis.nasm, assembled at 0x8000. The monitor runs in
-niceemu with the program behind it and the statements DIS 0x8000, 1,
+PROGRAM.bin is test/dis.nasm, assembled at 0x40000. The monitor runs in
+niceemu with the program behind it and the statements DIS 0x40000, 1,
 DIS and DIS again, which go on after it with DIS_ROWS rows each, DIS
-ADDR, N for the rest, DIS 0x8000, 0, which only sets the next address,
+ADDR, N for the rest, DIS 0x40000, 0, which only sets the next address,
 and DIS. Each row must be the address, the
 words of the instruction, blanks for the words it does not have, two
 blanks, and its text. The text is nicedis.py's, but for the pairs of
@@ -34,7 +34,7 @@ sys.path.insert(0, ASSEMBLER)
 import nicedis  # noqa: E402
 
 DIS_ROWS = 20               # basic/basic_dis.nasm, DIS_ROWS
-START = 0x8000
+START = 0x40000
 STEPS = 20_000_000
 ALWAYS = 0x0FFFFFFF         # the bits below the condition
 RET = 0x0003F680            # MOVE R15, @R13++
@@ -154,10 +154,10 @@ def main() -> None:
     expected = rows(words)
     k = 1 + 2 * DIS_ROWS    # the rows of the first three commands
     assert len(expected) > k, "test/dis.nasm is too short"
-    cmds = [("dis 0x8000, 1", expected[:1]), ("dis", expected[1:1 + DIS_ROWS]),
+    cmds = [("dis 0x40000, 1", expected[:1]), ("dis", expected[1:1 + DIS_ROWS]),
             ("dis", expected[1 + DIS_ROWS:k]),
             (f"dis 0x{expected[k][0]:x}, {len(expected) - k}", expected[k:]),
-            ("dis 0x8000, 0", []), ("dis", expected[:DIS_ROWS])]
+            ("dis 0x40000, 0", []), ("dis", expected[:DIS_ROWS])]
     fail = 0
     with tempfile.TemporaryDirectory() as tmp:
         full = os.path.join(tmp, "dis.full.bin")

@@ -2,30 +2,30 @@
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8000
+sys 0x40000
 Returned 00000005
 READY.
 sys 0
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x8400
+sys 0x40400
 Returned 0000000B
 READY.
-sys 0x8800
+sys 0x40800
 Returned 0000000E
 READY.
 load "hello.bin"
 File error 23, too many open files
 READY.
-bsave "x", 0x8000, 1
+bsave "x", 0x40000, 1
 File error 23, too many open files
 READY.
 dir
 File error 23, too many open files
 READY.
 load h^H"HELLO.BIN" ^C
-sys 0x8C00
+sys 0x40C00
 Returned 0000001A
 READY.
 halt
@@ -109,7 +109,7 @@ Slot 1: The card as super.img was
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
-sys 0x9000
+sys 0x41000
 Returned 00000002
 READY.
 dir 0
@@ -117,7 +117,7 @@ Directory of NICE in slot 0
 HELLO.BIN                      11556
 Files: 1, directories: 0
 READY.
-sys 0x9400
+sys 0x41400
 Returned 00000006
 READY.
 halt

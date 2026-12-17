@@ -36,15 +36,15 @@ Input:
     link are checked before the core is started.
 
 Under the monitor:
-    --monitor runs a program at 0x8000 under the monitor in the ROM, as
+    --monitor runs a program at 0x40000 under the monitor in the ROM, as
     nicemon.py load --monitor loads it: the ROM stays visible, the monitor
-    boots cold, and SYS 0x8000 and CR go to the console before the input. --rom
-    FILE loads FILE at 0 in place of the ROM, with the ROM hidden, for
-    niceemu --link, the simulated system, or a bitstream without a ROM.
-    niceemu runs the same with the monitor and the program joined, and
-    the SYS 0x8000 in the input file:
+    boots cold, and SYS 0x40000 and CR go to the console before the input.
+    --rom FILE loads FILE at 0 in place of the ROM, for niceemu --link
+    alone, as a board's RAM at 0 is also the program's at 0x40000. niceemu
+    runs the same with the monitor and the program joined, and the
+    SYS 0x40000 in the input file:
 
-        diff <(niceemu -i <(printf 'SYS 0x8000\\r'; cat in.txt) \\
+        diff <(niceemu -i <(printf 'SYS 0x40000\\r'; cat in.txt) \\
                    <(cat rom.bin prog.bin)) \\
              <(tools/nicemon.py run --monitor --rom rom.bin --input in.txt \\
                    prog.bin)
@@ -125,7 +125,7 @@ import time
 from typing import Any, NoReturn, Sequence
 
 from lib.load import (MAX_RAM_WORDS, RAM_SIZE, add_monitor_arguments,
-                      load_words, program_words, start)
+                      load_words, program_words, refuse_rom_on_board, start)
 from lib.boardlink import (DEBUG_FIRST, FULL_WAIT, HALT_REASON, HOLD, RAM, REGS,
                            Link, LinkError, add_arguments, fail, open_link,
                            read_words)
@@ -436,6 +436,7 @@ def run_program(parser: argparse.ArgumentParser,
     infd = 0 if args.input == "-" else open_input(args.input)
     screen_base = SCREEN_2004 if args.ide2004 else SCREEN
     link = open_link(args)
+    refuse_rom_on_board(link, args.rom)
     try:
         load_words(link, words, rom=in_rom, monitor=under)
         start(link, rom=in_rom)

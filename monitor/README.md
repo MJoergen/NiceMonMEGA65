@@ -29,7 +29,7 @@ matches `BASIC*.ROM`, in the folder `NICE` of a card. It takes the one
 with the highest version that passes its checks, and prints its name.
 Then BASIC's part is locked until the next configuration
 ([doc/BASIC_ROM.md](../doc/BASIC_ROM.md)). It reads no card when a
-host has already loaded a program at `0x8000`: the program stays, and
+host has already loaded a program at `0x40000`: the program stays, and
 the ROM's own BASIC runs it.
 
 The monitor's variables are in the RAM at `0xFFFFF000` and up, BASIC's
@@ -61,7 +61,7 @@ those who write programs:
    loads a program at 0 hides the ROM, and the entries go with it.
    `niceemu` has no ROM: there the monitor is a program at 0 like any
    other, and `cat rom.bin prog.bin` runs it with a program at
-   `0x8000`, for a `.bin` file is address and word pairs.
+   `0x40000`, for a `.bin` file is address and word pairs.
 3. **The library**: the routines of `monlib.nasm` (The shared routines
    below), and the stubs of `mon.nasm`, which are joined to a program
    when it is built, so they are in its image only when it joins them.
@@ -154,7 +154,7 @@ makes a call to the `env` import `mon_putc` a call to `_mon_putc`, and
 one to `mon_scr_cls`, the entry `scr_cls`, a call to `_mon_scr_cls`. For
 C, `mon.nasm` also has `_mon_scr_getx` and `_mon_scr_gety`, as
 `scr_getxy` returns two values. Such a program runs only with the ROM visible, as
-every program built at `0x8000` for the monitor does.
+every program built at `0x40000` for the monitor does.
 
 NICE has no interrupts, so a program polls, and the monitor does too.
 At every return the monitor clears F1, F0, and U of the status register,
@@ -170,7 +170,7 @@ in the next program.
 
 | # | Addr | Name | Arguments → result |
 |---|---|---|---|
-| 0 | `00` | `mon_reset` | Cold start: F1, F0, and U of the SR, the FPU, the sound, the font base, and the mode word cleared, the stack, the variables, the screen, the clock of the time of day from the MEGA65's real-time clock while it is not set, the banner, BASIC's main loop. The RAM from `0x8000` is left alone. |
+| 0 | `00` | `mon_reset` | Cold start: F1, F0, and U of the SR, the FPU, the sound, the font base, and the mode word cleared, the stack, the variables, the screen, the clock of the time of day from the MEGA65's real-time clock while it is not set, the banner, BASIC's main loop. The RAM from `0x40000` is left alone. |
 | 1 | `02` | `mon_exit` | R1 a status. Back to BASIC's main loop with a fresh stack, with F1, F0, and U of the SR, the FPU, the sound, the font base, and the mode word cleared, the cursor shown and blinking, the display offset off, and the status printed where the program left the cursor, on a new line if that is not column 0; for a program that has not kept the SP of its entry. A program with the runtime's start-up code returns or calls `exit` instead, which lands here too. |
 | 2 | `04` | `mon_version` | → R1 the version of the table, major in bits 31..16, minor in 15..0: `0x0001000B`, 1.11. |
 | 3 | `06` | `mon_putc` | R1 a character, to the outputs `mon_out` selects. On the screen it goes at the cursor, which moves on, to the next row after the last column; CR moves the cursor to column 0, LF to column 0 of the next row, BS one back, and TAB to the next multiple of 8; the other control codes and `0x7F` do nothing, and `0x80` to `0x9F` go on the screen as any character, the blocks and arrows of the character ROM at `0x80` to `0x99`, blank at `0x9A` to `0x9F`, and drawn from the font RAM when a program selected it; past the last row the rows move up by one, by copying, so the rows shown are always the 2560 words at `0xFFFF0000`, as in `niceemu`. It keeps the word of `scr_links`: a wrap past the last column links the next row to its row, and a LF does not. A character that goes to column 0 of a row makes that row a line of its own, unless the cursor came there by that wrap: so a row written again from its start, after `scr_moveto` or a CR, is not part of the line above it. On the line every byte goes as it is. |
@@ -637,7 +637,7 @@ end in a dot. There is no cache, so a program keeps the address it got.
 words, then the ring of the bytes received and the ring of the bytes to
 send, packed, so `MON_TCP_CB_WORDS(rx, tx)` of `mon.h` words in all. Its
 address in the word window has bits 1..0 clear, and the block lies in
-the program's RAM, at `0x8000` or above, or `tcp_open` and `tcp_listen`
+the program's RAM, at `0x40000` or above, or `tcp_open` and `tcp_listen`
 give `MON_E_TSIZE`. The block is the
 ROM's from `tcp_open` or `tcp_listen` until `tcp_state` gives
 `MON_TCP_FREE`, and the program does not write it meanwhile. It may
@@ -704,14 +704,14 @@ of Programs below.
 
 ## Programs
 
-- A program for the monitor is assembled at `0x8000`, with nice_cpu's
+- A program for the monitor is assembled at `0x40000`, with nice_cpu's
   `start_mon.nasm`, `start_wasm_mon.nasm`, or `start_wasm_trap_mon.nasm`
   in place of its start-up files at 0 (`nice_cpu/runtime/ABI.md`,
   "Programs under a monitor"), and `nicebuild.py --monitor` builds a C,
   Zig, or Rust program so. `test/hello.nasm` and `test/hello.c` are two
   such programs, and the Makefile shows how they are built.
 - The monitor runs a program as a subroutine on its own stack: it pushes
-  a return address and jumps to `0x8000` with R1 = the address of
+  a return address and jumps to `0x40000` with R1 = the address of
   `mon_putc`'s entry, and R2 = 0 and R3 = 0, `argc` and `argv` for a
   command line later. The start-up code stores R1 in `___putc_vector`, so
   `nice_putc`, `nice_print`, the C library's `printf`, and the trap report
@@ -721,16 +721,15 @@ of Programs below.
   rest as at `mon_exit` (The dispatch table above).
   `nice_cpu/runtime/test/monitor.nasm`, the stand-in for the monitor in
   nice_cpu's own tests, does the same.
-- A program may use the RAM from `0x8000` up to, but not including, the
-  SP it was called with, and must leave room below that for the stack it
-  shares with the monitor. That is `0x8000`–`0x1DFFF`, 88K words, on the
-  MEGA65. On the Nexys4DDR it is `0x8000`–`0xDFFF`, 24K words, which are
-  `0x18000`–`0x1DFFF` too, and `0x10000`–`0x17FFF`, 32K words more, the
-  RAM under the ROM ([SYSTEM.md](../doc/SYSTEM.md#the-ram-under-the-rom)),
-  so a program that is built there at `0x10000` has 56K words. The
-  variables are the top 8K words of the RAM: the monitor's 4K, and
-  BASIC's 4K below them. BASIC's own program is from `0x8000` on the
-  MEGA65 and from `0x10000` on the Nexys4DDR. A program learns
+- A program may use the RAM from `0x40000` up to, but not including,
+  the SP it was called with, and must leave room below that for the
+  stack it shares with the monitor. `0x40000` is the RAM's first word,
+  which is under the ROM at 0 too
+  ([SYSTEM.md](../doc/SYSTEM.md#the-ram-under-the-rom)). That is
+  `0x40000`–`0x5DFFF`, 120K words, on the MEGA65, and
+  `0x40000`–`0x4DFFF`, 56K words, on the Nexys4DDR. The variables are
+  the top 8K words of the RAM: the monitor's 4K, and BASIC's 4K below
+  them. BASIC's own program is from `0x40000` too. A program learns
   the size of the RAM from `0xFFFFFF9E`
   ([SYSTEM.md](../doc/SYSTEM.md#io-registers)), which reads 0 in
   `niceemu`, where the memory has no limit. The monitor's routines use
@@ -739,20 +738,13 @@ of Programs below.
   many for a name down a path, and so does `con_getline` when a TAB
   completes one. The stack is
   in use before the program runs: `SYS` takes the top 2 words, from
-  `0x1DFFF` or `0xDFFF` down, `LOAD` of typed lines reaches 7 words
+  `0x5DFFF` or `0x4DFFF` down, `LOAD` of typed lines reaches 7 words
   below the top, and `LOAD` from a card 30. So a load, `LOAD` and
   `bin_line`, writes no word in the stack's first 1K words, from
-  `0x1DC00` up, which is BASIC's default `HIMEM` too, and
-  skips such a line, as it skips one outside the RAM. On the Nexys4DDR
-  it takes `0x8000`–`0xDBFF` and `0x10000`–`0x1DBFF`, and skips
-  `0xDC00`–`0xFFFF`.
+  `0x5DC00` or `0x4DC00` up, which is BASIC's default `HIMEM` too, and
+  skips such a line, as it skips one below `0x40000`.
   `nicemon.py load --monitor` writes there, and its word is then
   overwritten, as any word in the room the stack needs is.
-- A program in assembly that needs more RAM can hide BASIC's part of the
-  ROM, 22K words more, or all of it, 32K, with `MON_ROM_HIDE`
-  ([PROGRAMMING.md](../doc/PROGRAMMING.md#hiding-the-rom)). The monitor
-  shows the ROM again when the program returns, at `mon_exit`, and at
-  `mon_reset`.
 - A program runs once per load: the load initializes its static data and
   its wasm linear memory. A wasm trap halts the core, as in nice_cpu,
   after the trap report's line on the monitor's output; the on-board
@@ -768,7 +760,7 @@ monitor runs, the link reaches only its debug registers, so the tools
 hold the core first. They also hide the ROM, so that a program at 0 runs
 as in the emulator, and the reset button boots the monitor again. With
 `--monitor`, `nicemon.py load` and `nicemon.py run` keep the ROM, load a program at
-`0x8000`, and run it under the monitor:
+`0x40000`, and run it under the monitor:
 
     tools/nicemon.py load --eth 192.168.1.65 --monitor prog.bin
 
@@ -778,9 +770,9 @@ monitor](../tools/README.md#running-a-program-under-the-monitor).
 ## The demo
 
 The demo is nice_cpu's, built with the boards' text
-([demo/](../demo/README.md)). It is a program at `0x8000`, `demo.bin`,
+([demo/](../demo/README.md)). It is a program at `0x40000`, `demo.bin`,
 which each release has as a file of its own. Copied into the card's
-folder `NICE`, `LOAD "DEMO.BIN"` and `SYS 0x8000` run it, and its F12
+folder `NICE`, `LOAD "DEMO.BIN"` and `SYS 0x40000` run it, and its F12
 returns to BASIC with `Returned 00000000`. `LOAD` from a TFTP server
 loads it too, and so does
 `tools/nicemon.py load --monitor`.

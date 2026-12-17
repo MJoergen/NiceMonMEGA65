@@ -18,7 +18,7 @@ READY.
 éver
 Syntax error; HELP lists the statements
 READY.
-sys0x8000
+sys0x40000
 Syntax error; HELP lists the statements
 READY.
 dumpx
@@ -35,7 +35,7 @@ Syntax error; HELP lists the statements
 READY.
 sys_
 Syntax error
-SYS A               call the program at A, such as SYS 0x8000; SYS 0 restarts
+SYS A               call the program at A, such as SYS 0x40000; SYS 0 restarts
 READY.
 "ver"
 Syntax error; HELP lists the statements
@@ -80,17 +80,17 @@ READY.
 dir x
 Undefined variable
 READY.
-sys 32768
-No program at 00008000
+sys 262144
+No program at 00040000
 READY.
-sys 000000000000000000000000000000000000000000000000000000000000000000032768
-No program at 00008000
+sys 000000000000000000000000000000000000000000000000000000000000000000262144
+No program at 00040000
 READY.
-SYS 0X8000
-No program at 00008000
+SYS 0X40000
+No program at 00040000
 READY.
-sys 0x08000
-No program at 00008000
+sys 0x040000
+No program at 00040000
 READY.
 sys 4294967295
 Illegal quantity
@@ -115,39 +115,39 @@ Illegal quantity
 READY.
 sys 99999999999x
 Syntax error
-SYS A               call the program at A, such as SYS 0x8000; SYS 0 restarts
+SYS A               call the program at A, such as SYS 0x40000; SYS 0 restarts
 READY.
-sys 0x8000x
+sys 0x40000x
 Syntax error
-SYS A               call the program at A, such as SYS 0x8000; SYS 0 restarts
+SYS A               call the program at A, such as SYS 0x40000; SYS 0 restarts
 READY.
-sys 0x0x8000
+sys 0x0x40000
 Syntax error
-SYS A               call the program at A, such as SYS 0x8000; SYS 0 restarts
+SYS A               call the program at A, such as SYS 0x40000; SYS 0 restarts
 READY.
 sys 1e3x
 Syntax error
-SYS A               call the program at A, such as SYS 0x8000; SYS 0 restarts
+SYS A               call the program at A, such as SYS 0x40000; SYS 0 restarts
 READY.
-sys 32768.
-No program at 00008000
+sys 262144.
+No program at 00040000
 READY.
 sys -1
 No program at FFFFFFFF
 READY.
 sys "x"
 Syntax error
-SYS A               call the program at A, such as SYS 0x8000; SYS 0 restarts
+SYS A               call the program at A, such as SYS 0x40000; SYS 0 restarts
 READY.
 sys 0xg
 Syntax error
-SYS A               call the program at A, such as SYS 0x8000; SYS 0 restarts
+SYS A               call the program at A, such as SYS 0x40000; SYS 0 restarts
 READY.
-sys 0x8000,
+sys 0x40000,
 Syntax error
-SYS A               call the program at A, such as SYS 0x8000; SYS 0 restarts
+SYS A               call the program at A, such as SYS 0x40000; SYS 0 restarts
 READY.
-dump 0x8000, 0
+dump 0x40000, 0
 READY.
 dump 0x, 1
 Syntax error
@@ -168,17 +168,17 @@ dump 1, 0x
 Syntax error
 DUMP [A] [, N]      show N words from A, in hex, or the next ones
 READY.
-dis 0x8000, 1
-00008000 00000000                             NOP
+dis 0x40000, 1
+00040000 00000000                             NOP
 READY.
 dis 0x, 1
 Syntax error
 DIS [A] [, N]       disassemble N instructions from A, or the next ones
 READY.
 dis ,1
-00008001 00000000                             NOP
+00040001 00000000                             NOP
 READY.
-dis 0x8000,
+dis 0x40000,
 Syntax error
 DIS [A] [, N]       disassemble N instructions from A, or the next ones
 READY.
@@ -287,7 +287,7 @@ READY.
 save "abc
 SD error 1 in slot 1, no card
 READY.
-bsave "a.b", 0x8000, 1
+bsave "a.b", 0x40000, 1
 SD error 1 in slot 1, no card
 READY.
 delete "x"
@@ -409,7 +409,7 @@ READY.
 halt
 Halted
 fffff000: 00000000 0000001f 000fff00 00000003
-ffffe800: 00008000 00008002
+ffffe800: 00040000 00040002
 ffffffb0: 01020304
 Screen:
 |READY.

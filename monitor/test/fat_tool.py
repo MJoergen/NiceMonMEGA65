@@ -42,7 +42,7 @@ log OPS RAW
 
 OPS is a text file of lines, each an operation, its word, then its
 arguments, separated by commas; ; starts a comment. seg starts a
-segment, which is at 0x8000 + 0x400 * i for the i-th, so that SYS runs
+segment, which is at 0x40000 + 0x400 * i for the i-th, so that SYS runs
 each: it logs the segment's number, then each call's result, and
 returns the words logged. An argument is a Python expression: a NAME is
 a string literal, a character per word, with + and * for long ones
@@ -86,11 +86,11 @@ from typing import Dict, Iterator, List, Optional, Tuple, Union
 
 SECTOR = 512
 END = 0x0FFFFFF8
-LOG = 0x40000
-LOGP = 0xBFF0
-VARS = 0xBFF8
-DATA = 0xC000
-NAMES = 0xE000
+LOG = 0x50000
+LOGP = 0x43FF0
+VARS = 0x43FF8
+DATA = 0x44000
+NAMES = 0x46000
 SEG = 0x400
 
 
@@ -499,7 +499,7 @@ def program(segs: List[List[Op]]) -> str:
         out.extend("                " + x for x in lines)
 
     for i, seg in enumerate(segs):
-        out.append(f"                .ORG    0x{0x8000 + i * SEG:X}")
+        out.append(f"                .ORG    0x{0x40000 + i * SEG:X}")
         first = len(out)
         asm(f"MOVE    R7, @0x{LOGP:X}", "TST     R7")
         out.append(f"        ?Z      MOVE    R7, 0x{LOG:X}")

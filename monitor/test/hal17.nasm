@@ -1,8 +1,8 @@
 ; The test of the entries of table 1.7 (README.md, "The dispatch table",
 ; issue #153), mon_build, con_key, scr_back, and fs_complete, a program at
-; 0x8000 that calls them through the stubs of mon.nasm, which the
+; 0x40000 that calls them through the stubs of mon.nasm, which the
 ; Makefile joins after it, as test/hal16.nasm does. It runs with the
-; keys ab typed after sys 0x8000, and nothing after them, so that the
+; keys ab typed after sys 0x40000, and nothing after them, so that the
 ; program halts the core itself, and with super.img in slot 0, whose
 ; folder NICE has HELLO.BIN alone. The program stores the result of each
 ; call at H17_RESULTS, which the test dumps, with the lines that
@@ -28,10 +28,10 @@
 ;
 ; It halts with R1 the number of results, 13.
 
-                .ORG    0x8000
-H17_RESULTS     .EQU    0x9100
-H17_LINE        .EQU    0x9180
-H17_LINE2       .EQU    0x91A0
+                .ORG    0x40000
+H17_RESULTS     .EQU    0x41100
+H17_LINE        .EQU    0x41180
+H17_LINE2       .EQU    0x411A0
 H17_END         .EQU    24              ; the words that a line may take
 H17_WIN         .EQU    0x10000000      ; the word window, 4 bytes a word
 H17_ROWS        .EQU    40
@@ -103,4 +103,4 @@ h17_main
                 .ASCII_L 'load "hel'
                 .ORG    H17_LINE2
                 .ASCII_L 'load he'
-                .ORG    0x9200          ; mon.nasm's stubs, after the lines
+                .ORG    0x41200         ; mon.nasm's stubs, after the lines

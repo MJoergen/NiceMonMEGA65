@@ -8,12 +8,12 @@ doc/SDCARD.md says, so that the monitor's FAT32 is tested against them:
   and a FAT32 partition second, of 64 MB, with clusters of one sector, so
   that the directories and the files take several clusters. Its root has
   the volume label NICETEST, the folder C64 of another core, a HELLO.BIN
-  that is not NiceMon's, which writes DEADBEEF to 8000, and the folder
+  that is not NiceMon's, which writes DEADBEEF to 40000, and the folder
   NICE, NiceMon's (monitor_fat.nasm, #91). NICE has HELLO.BIN, the .bin file
   given, a subdirectory SUB with a file in it, a file with a long name, a
   file whose 8.3 name is in lower case, 20 files FILE01.TXT to
   FILE20.TXT, which take NICE past its first cluster, two deleted files,
-  and FRAG.BIN, 108 lines that write 9000 to 906B with 0 to 6B, in 4
+  and FRAG.BIN, 108 lines that write 41000 to 4106B with 0 to 6B, in 4
   clusters, which is fragmented: its first two clusters are those of the
   deleted files, and the script checks that its chain is not contiguous.
 - super.img: FAT32 on the whole card, with no partition table, with
@@ -235,7 +235,7 @@ def mbr(img: str, parts: str) -> None:
 FULL_FREE = 3
 
 # The root's HELLO.BIN, which is not NiceMon's, so no test may load it
-DECOY = b"00008000 DEADBEEF\n"
+DECOY = b"00040000 DEADBEEF\n"
 
 
 def others(img: str, off: int, tmp: str) -> None:
@@ -280,7 +280,7 @@ def fat32(img: str, hello: bytes, tmp: str) -> None:
     mcopy(img, off, b"G" * SECTOR, "NICE/GAP2.TXT", tmp)
     run("mdel", "-i", f"{img}@@{off}", "::NICE/GAP1.TXT", "::NICE/GAP2.TXT")
     unknown_hint(img, off)
-    frag = "".join(f"{0x9000 + i:08X} {i:08X}\n" for i in range(108))
+    frag = "".join(f"{0x41000 + i:08X} {i:08X}\n" for i in range(108))
     mcopy(img, off, frag.encode(), "NICE/FRAG.BIN", tmp)
     c = chain(img, off, "NICE/FRAG.BIN")
     if len(c) != 4 or all(b == a + 1 for a, b in zip(c, c[1:])):
@@ -371,16 +371,16 @@ def extra(d: str, tmp: str) -> None:
     # fatload: LOAD's lines
     img = copy(super_img, at("lines.img"))
     mcopy(img, 0, b"".join([
-        b"00008000 00000001\n", b"\n", b"   \n", b"8001 2\n", b"\t8002\t3\t\n", b"8003 4 x\n",
-        b"7FFF 5\n", b"123456789 6\n", b"8004 123456789\n", b"8005\n",
-        b"8006 7" + b" " * 70 + b"\n", b"8007 8" + b" " * 71 + b"\n",
-        b"8008 9\x01\x80\xff\n", b"8009 A\x7f\n", b"800A B\r", b"800B C\r\n", b"800C D\n", b"\r",
-        b"FFFF0000 E\n", b"0x8010 1\n", b"800D  0000000F  \n", b"  800e Bc\n", b"8020 1\x00\x00\n",
-        b" " * 100 + b"\n", b" " * 80 + b"8011 5\n", b"8012 6" + b" " * 100 + b"\n",
-        b" " * 72 + b"8013 7\n", b"800F 11"]), "NICE/LINES.BIN", tmp)
-    mcopy(img, 0, b"8100 1\r\n8101 2\r\n\r\n8102 3\rbad\n8103 4\n", "NICE/CRLF.BIN", tmp)
+        b"00040000 00000001\n", b"\n", b"   \n", b"40001 2\n", b"\t40002\t3\t\n", b"40003 4 x\n",
+        b"7FFF 5\n", b"123456789 6\n", b"40004 123456789\n", b"40005\n",
+        b"40006 7" + b" " * 69 + b"\n", b"40007 8" + b" " * 70 + b"\n",
+        b"40008 9\x01\x80\xff\n", b"40009 A\x7f\n", b"4000A B\r", b"4000B C\r\n", b"4000C D\n", b"\r",
+        b"FFFF0000 E\n", b"0x40010 1\n", b"4000D  0000000F  \n", b"  4000e Bc\n", b"40020 1\x00\x00\n",
+        b" " * 100 + b"\n", b" " * 79 + b"40011 5\n", b"40012 6" + b" " * 99 + b"\n",
+        b" " * 71 + b"40013 7\n", b"4000F 11"]), "NICE/LINES.BIN", tmp)
+    mcopy(img, 0, b"40100 1\r\n40101 2\r\n\r\n40102 3\rbad\n40103 4\n", "NICE/CRLF.BIN", tmp)
     mcopy(img, 0, b"\r\n\n   \n", "NICE/BLANK.BIN", tmp)
-    mcopy(img, 0, "".join(f"{0x9000 + i:08X} {i:08X}\n" for i in range(100)).encode(),
+    mcopy(img, 0, "".join(f"{0x41000 + i:08X} {i:08X}\n" for i in range(100)).encode(),
           "NICE/CUT.BIN", tmp)
     v = Vol(img, write=True)
     _, e = v.entry(b"CUT     BIN")
@@ -589,8 +589,8 @@ def extra(d: str, tmp: str) -> None:
     path = copy(super_img, at("path.img"))
     for sub in ("GAMES", "GAMES/OLD", "My Games", "V2.0"):
         run("mmd", "-i", f"{path}@@0", f"::NICE/{sub}")
-    mcopy(path, 0, b"00009000 0000C0DE\n", "NICE/GAMES/CHESS.BIN", tmp)
-    mcopy(path, 0, b"00009001 0000BEEF\n", "NICE/GAMES/OLD/PONG.BIN", tmp)
+    mcopy(path, 0, b"00041000 0000C0DE\n", "NICE/GAMES/CHESS.BIN", tmp)
+    mcopy(path, 0, b"00041001 0000BEEF\n", "NICE/GAMES/OLD/PONG.BIN", tmp)
     mcopy(path, 0, text("LONG", 2), "NICE/My Games/a long name.txt", tmp)
     mcopy(path, 0, text("FILE", 1), "NICE/FILE.TXT", tmp)
     # fatcwd: a card whose GAMES is a file, and which has no My Games, for

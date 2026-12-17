@@ -207,7 +207,7 @@ def answer(name: str) -> bytes:
 
 
 CFG = "# the peer of the test\nplace Copenhagen\nserver 10.0.0.2\nunits m\n"
-KEYS = 'IP "10.0.0.9"\rSYS 0x8000\r'
+KEYS = 'IP "10.0.0.9"\rSYS 0x40000\r'
 ROW_CLOCK, ROW_DATE, ROW_PLACE, ROW_COND, ROW_VALUES = 3, 8, 11, 13, 15
 ROW_STATUS, ROW_ERROR, ROW_CFG, ROW_KEYS = 18, 19, 21, ROWS - 1
 C_ERR = 0x000F66
@@ -221,12 +221,12 @@ def again(r: Run, text: str) -> bool:
 
 def size() -> None:
     """The program and its wasm memory must end below the variables of
-    the Nexys4DDR, the top 8K words of its 64K, the monitor's and BASIC's,
-    with room for the stack under them (doc/PROGRAMMING.md, "The
-    memory")."""
+    the Nexys4DDR, the top 8K words of its 64K from 0x40000, the
+    monitor's and BASIC's, with room for the stack under them
+    (doc/PROGRAMMING.md, "The memory")."""
     end = max(int(line.split()[0], 16) for line in open(PROGRAM) if line.strip())
-    check(f"the program ends at {end:#06x}, 1K words below 0xE000 for the Nexys4DDR",
-          end < 0xE000 - 1024)
+    check(f"the program ends at {end:#07x}, 1K words below 0x4E000 for the Nexys4DDR",
+          end < 0x4E000 - 1024)
 
 
 def cases(tmp: str) -> None:
@@ -297,12 +297,12 @@ def cases(tmp: str) -> None:
           r.row(ROW_CFG) == "" and script.request == REQUEST,
           f"{r.row(ROW_CFG)!r} {script.request!r}")
 
-    r = Run(tmp, "SYS 0x8000\rOsx\x7flo", None, None, steps=20_000_000)
+    r = Run(tmp, "SYS 0x40000\rOsx\x7flo", None, None, steps=20_000_000)
     check("no WEATHER.CFG: the place is asked for, and typed with a DEL",
           "Type the place" in r.row(ROW_PLACE - 1) and r.row(ROW_PLACE + 1) == "Oslo_",
           f"{r.row(ROW_PLACE - 1)!r} {r.row(ROW_PLACE + 1)!r}")
 
-    r = Run(tmp, "SYS 0x8000\r\x1bHALT\r", None, None)
+    r = Run(tmp, "SYS 0x40000\r\x1bHALT\r", None, None)
     check("no WEATHER.CFG: ESC returns to the monitor", "Returned 00000000" in r.out,
           r.out[-400:])
     r = Run(tmp, KEYS + "qHALT\r", CFG, answer("ok.http"))
@@ -310,7 +310,7 @@ def cases(tmp: str) -> None:
 
     # niceemu --no-font has plain memory for the character ROM, so no
     # blocks and arrows, as the core before V2.6
-    r = Run(tmp, "SYS 0x8000\rHALT\r", None, None, opts=["--no-font"])
+    r = Run(tmp, "SYS 0x40000\rHALT\r", None, None, opts=["--no-font"])
     check("no blocks in the character ROM: the core of V2.6 is asked for",
           "The weather needs the core of V2.6 or later\nReturned 00000001" in r.out,
           r.out[-400:])

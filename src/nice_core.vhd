@@ -9,7 +9,7 @@
 -- name the words whose write changes the memory map (ISA.md §8.2): a
 -- store to an address A with A and G_MAP_MASK = G_MAP_BASE. The pipelined
 -- core fetches again after one, and the multi-cycle core ignores them.
--- Their defaults, 0, name no word; nicemon.vhd names 0xFFFFFF9D (#188).
+-- Their defaults, 0, name no word, as nicemon.vhd leaves them (#238).
 
 library ieee;
    use ieee.std_logic_1164.all;

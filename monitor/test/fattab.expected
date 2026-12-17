@@ -185,12 +185,12 @@ NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
 load z^C
-bsave "zebra", 0x8000, 1
-Words saved: 1, 00008000 to 00008000
+bsave "zebra", 0x40000, 1
+Words saved: 1, 00040000 to 00040000
 READY.
 load z^H"zebra.BIN" ^C
-bsave "Hz", 0x8000, 1
-Words saved: 1, 00008000 to 00008000
+bsave "Hz", 0x40000, 1
+Words saved: 1, 00040000 to 00040000
 READY.
 load h
 HELLO.BIN
@@ -219,8 +219,8 @@ NICE C3 entry 4:
 NICE C3 entry 5:
   was zeros
   now "HZ      BIN" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 28 size 18
-C27, of no file: 18 bytes not 0, SHA-256 c440f3b4c55e0e5c
-NICE/HZ.BIN: 18 bytes, "00008000 00000000\x0a"
+C27, of no file: 18 bytes not 0, SHA-256 1fcdfe50a9039f5b
+NICE/HZ.BIN: 18 bytes, "00040000 00000000\x0a"
 NICE/HZ.BIN: its sector 0 past the size: 494 bytes, zeros
 Sector writes, 17:
 mount 0, C3, FSInfo, FAT1+0, FAT2+0, C27, C3, FSInfo, C3, FAT1+0, FAT2+0,

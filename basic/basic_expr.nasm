@@ -136,7 +136,7 @@ FPU_NEGATIVE    .EQU    0x10000         ; negative,
 FPU_FITS        .EQU    0x200000        ; and fits a word
 
 EXPR_ROOM       .EQU    0x100           ; the words of the stack that an expression may take
-RAM_MEGA65      .EQU    0x20000         ; the end of the RAM where RAM_WORDS reads 0, or RAM_64K with the program there
+RAM_NONE        .EQU    0x20000         ; the words of the RAM where RAM_WORDS reads 0, as on the MEGA65
 
 V_TOK           .EQU    0xFFFFECB0      ; the tokens of the line, TOK_MAX words
 TOK_MAX         .EQU    160             ; which V_TLIM holds a line to: the editor's EDIT_MAX characters, or a file's line, may make more, a Line too long

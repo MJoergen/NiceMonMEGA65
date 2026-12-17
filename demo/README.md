@@ -3,12 +3,12 @@
 The demo shows that the core, the keyboard, and the screen work, on a
 MEGA65 with no computer on its debug UART. It is nice_cpu's demo,
 [nice_cpu/demo](https://github.com/MJoergen/nice_cpu/blob/main/demo/README.md),
-with the text of the boards in `text.nasm`. It is a program at `0x8000`,
+with the text of the boards in `text.nasm`. It is a program at `0x40000`,
 `demo.bin`, which each release has as a file of its own. To run it:
 
 1. Copy `demo.bin` into the folder `NICE` of an SD card.
 2. Put the card in the board, and type `LOAD "DEMO.BIN"` and then
-   `SYS 0x8000` in the ROM's BASIC ([monitor/](../monitor/README.md)).
+   `SYS 0x40000` in the ROM's BASIC ([monitor/](../monitor/README.md)).
 3. F12 returns to BASIC.
 
 `LOAD "DEMO.BIN", "IP"` loads it from a TFTP server instead, and
@@ -65,14 +65,14 @@ The Makefile builds the demo with nice_cpu's `demo/Makefile`, with
 `TEXT=` this directory's `text.nasm`, and its output in `build/`. The
 version in the title bar is `git describe --tags --always --dirty` of
 this repository, or `VERSION=` on the command line, which
-`tools/release.py` sets to the tag. The demo is assembled from `0x8000`
+`tools/release.py` sets to the tag. The demo is assembled from `0x40000`
 into `build/demo.bin`.
 
 The test builds the demo with the version `V9.9` into
 `build/test/demo_test.bin`, puts it after the ROM of the tests, the
 monitor and BASIC, `../build/rom_test.bin`, into `build/test/monitor_demo.bin`, and
 runs that in `niceemu` twice. The first input runs the demo with
-`SYS 0x8000` and types a line, so the screen has the board's text, and
+`SYS 0x40000` and types a line, so the screen has the board's text, and
 the second goes back to BASIC with F12, and shows its version with `VER`
 and halts it with `HALT`. The screens are in `test.expected`. nice_cpu's own test
 checks the demos themselves, behind a stand-in for a monitor.
@@ -82,7 +82,7 @@ The two run in `niceemu` like any program, from address 0:
     niceemu --screen -i demo/build/test1.txt demo/build/test/monitor_demo.bin
 
 `tools/hwtest.py`, and so `make linktest`, run
-`build/test/monitor_demo.bin` with `SYS 0x8000` and a few keys through
+`build/test/monitor_demo.bin` with `SYS 0x40000` and a few keys through
 `nicemon.py run`, and `make cosimtest` runs `build/test/demo_test.bin`
 with `nicemon.py run --monitor` under the monitor in the simulation's ROM,
 and compare its registers and screen with `niceemu`'s. `make hwtest`
@@ -101,14 +101,14 @@ romsize` writes it (`tools/romsize.py`).
 <!-- romsize demo -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `demo.nasm`, from `0x8000` | The entry, which jumps to the typewriter | 2 | 0 |
-| `demo.nasm`, `TYPEW` | F1, the typewriter, with `CELL`, `FILL`, and `PRINT`, which the other demos call too | 117 | 0 |
-| `demo.nasm`, `KCODES` | F3, the key codes | 74 | 0 |
-| `demo.nasm`, `CHARS` | F5, the characters and the colors | 84 | 0 |
-| `demo.nasm`, `COUNTS` | F7, the counters and the prime sieve, with `DEC64`, which F9 and F11 call too | 264 | 0 |
-| `demo.nasm`, `GAME` | F9, the comet | 229 | 0 |
-| `demo.nasm`, `BOARD` | F11, the self-tests and the network's addresses | 449 | 0 |
-| `demo.nasm`, `MONITOR` | F12, the return to the monitor | 20 | 0 |
+| `demo.nasm`, from `0x40000` | The entry, which jumps to the typewriter | 3 | 0 |
+| `demo.nasm`, `TYPEW` | F1, the typewriter, with `CELL`, `FILL`, and `PRINT`, which the other demos call too | 118 | 0 |
+| `demo.nasm`, `KCODES` | F3, the key codes | 75 | 0 |
+| `demo.nasm`, `CHARS` | F5, the characters and the colors | 85 | 0 |
+| `demo.nasm`, `COUNTS` | F7, the counters and the prime sieve, with `DEC64`, which F9 and F11 call too | 276 | 0 |
+| `demo.nasm`, `GAME` | F9, the comet | 243 | 0 |
+| `demo.nasm`, `BOARD` | F11, the self-tests and the network's addresses | 454 | 0 |
+| `demo.nasm`, `MONITOR` | F12, the return to the monitor | 21 | 0 |
 | `demo.nasm`, `POLL` | The keys and their escape sequences, the frame of the screen, and the scroll | 133 | 0 |
 | `demo.nasm`, `FKEYS` | The function keys, the menu, the title bar, and the welcome | 186 | 114 |
 | `demo.nasm`, `K_TEXTS` | The texts of F3 | 273 | 257 |
@@ -118,11 +118,11 @@ romsize` writes it (`tools/romsize.py`).
 | `demo.nasm`, `S_TEXTS` | The texts of F11 | 834 | 797 |
 | `demo.nasm`, `MATH` | The script of F11's test of the math unit | 97 | 0 |
 | `colors.nasm` | The names of the colors, which take no words | 0 | 0 |
-| `demo/text.nasm` | The board's texts: the name, the welcome, the keys, and the note on the clock | 564 | 564 |
+| `demo/text.nasm` | The board's texts: the name, the welcome, the keys, and the note on the clock | 565 | 565 |
 | `build/version.nasm` | The version in the title bar, the tests' `V9.9` | 5 | 5 |
-| In all | | 4055 | 2340 |
+| In all | | 4092 | 2341 |
 
-The code is 1372 words, and the texts and tables 2683. They are at `0x8000`–`0x8FD6`, in 4055 lines of `demo.bin`, one for each word but the unused ones, which the assembler skips.
+The code is 1408 words, and the texts and tables 2684. They are at `0x40000`–`0x40FFB`, in 4092 lines of `demo.bin`, one for each word but the unused ones, which the assembler skips.
 <!-- /romsize demo -->
 
 The demo changes only with a tag of nice_cpu, but its version and

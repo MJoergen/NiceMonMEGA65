@@ -75,14 +75,14 @@ READY.
 F = FRE(0): PRINT S$; " "; T$; " "; E$(2); " "; A$
 XY ONE TWO ABCDE
 READY.
-10 HIMEM = 0x8400
+10 HIMEM = 0x40400
 20 DIM L$(3): FOR I = 0 TO 3: L$(I) = STR$(I): NEXT
 30 FOR I = 1 TO 150: SWAP L$(I MOD 4), L$((I + 1) MOD 4): L$(I MOD 4) += "X": M$ = L$(0) + L$(1)
 40 IF LEN(L$(I MOD 4)) > 20 THEN L$(I MOD 4) = LEFT$(L$(I MOD 4), 2)
 50 NEXT: FOR I = 0 TO 3: PRINT L$(I); " ";: NEXT: PRINT
 60 N = 0: N += 1: N -= 3: PRINT N
 LIST
-10 HIMEM = 0x8400
+10 HIMEM = 0x40400
 20 DIM L$(3): FOR I = 0 TO 3: L$(I) = STR$(I): NEXT
 30 FOR I = 1 TO 150: SWAP L$(I MOD 4), L$((I + 1) MOD 4): L$(I MOD 4) += "X": M$ = L$(0) + L$(1)
 40  IF LEN(L$(I MOD 4)) > 20 THEN L$(I MOD 4) = LEFT$(L$(I MOD 4), 2)

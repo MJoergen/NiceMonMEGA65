@@ -1,14 +1,14 @@
 # Builds nice_cpu's demo (nice_cpu/demo), with the board's text,
-# text.nasm, into build/demo.bin, a program under the monitor at 0x8000,
+# text.nasm, into build/demo.bin, a program under the monitor at 0x40000,
 # which a user copies to the card's folder NICE and starts with
-# BASIC's LOAD "DEMO.BIN" and SYS 0x8000 (issue #129). The release
+# BASIC's LOAD "DEMO.BIN" and SYS 0x40000 (issue #129). The release
 # ships it as an asset of its own (tools/release.py).
 #
 # make          builds build/demo.bin, with VERSION in the demo's title
 #               bar, git describe of the tree by default; the release
 #               gives its tag
 # make test     runs the monitor of the tests and the demo in niceemu,
-#               with SYS 0x8000 and a few keys, and with F12 and
+#               with SYS 0x40000 and a few keys, and with F12 and
 #               BASIC's VER and HALT after them, and compares the
 #               screens with test.expected
 # make clean    removes build/
@@ -49,7 +49,7 @@ $(BUILD)/test/demo_test.bin: FORCE | $(BUILD)
 ../build/rom_test.bin: FORCE
 	@$(MAKE) -s --no-print-directory -C .. build/rom_test.bin
 
-# The ROM of the tests with the demo at 0x8000 after it, which niceemu
+# The ROM of the tests with the demo at 0x40000 after it, which niceemu
 # runs from 0, and make hwtest loads at 0 too (.bin files are text, so
 # cat joins them)
 $(BUILD)/test/monitor_demo.bin: ../build/rom_test.bin $(BUILD)/test/demo_test.bin
@@ -57,12 +57,12 @@ $(BUILD)/test/monitor_demo.bin: ../build/rom_test.bin $(BUILD)/test/demo_test.bi
 
 # nice_cpu's own test runs the demo, behind its stand-in for a monitor.
 # This one runs it under the ROM's BASIC, with two inputs. In the first,
-# SYS 0x8000 runs the demo, which shows the board's text and the version
+# SYS 0x40000 runs the demo, which shows the board's text and the version
 # V9.9, and takes what is typed, and halts at the end of the input. In
 # the second, F12 clears the screen and returns to BASIC, which says that
 # the demo returned 0, and VER shows the ROM's version, and HALT halts.
-TEST1 = SYS 0x8000\rHello, NiceMonMEGA65!
-TEST2 = SYS 0x8000\rabc\033[24~VER\rHALT\r
+TEST1 = SYS 0x40000\rHello, NiceMonMEGA65!
+TEST2 = SYS 0x40000\rabc\033[24~VER\rHALT\r
 
 test: $(BUILD)/test/monitor_demo.bin
 	@printf '$(TEST1)' > $(BUILD)/test1.txt
