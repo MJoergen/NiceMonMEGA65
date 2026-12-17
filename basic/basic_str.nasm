@@ -35,8 +35,13 @@
 ; and each entry of the strings' stack with an address in the block
 ; moves with it. A block of a channel of TCP is pinned: the ROM has its
 ; control block, so it stays in its place, the room above it becomes one
-; dead block, and the sweep goes on below it (issue #207). So is the
-; code of a compiled function (issue #219). A block that
+; dead block, a hole, and the sweep goes on below it (issue #207). So is
+; the code of a compiled function (issue #219). A live block below a
+; pinned block goes into the top of the last hole above one, when it
+; fits exactly or leaves 2 words or more, which stay a hole, and else
+; up to the blocks that went before it. So the room that strings left
+; above a pinned block is lost only until the next sweep (issue #239).
+; A block that
 ; does not fit the heap, which a program that SYS ran may leave, ends
 ; the sweep, and the blocks below it stay where they are.
 ;
@@ -180,7 +185,9 @@ room
 ; gc: the sweep, with every register kept. R1 is the end of the next
 ; block down, and R2 where the live blocks go; R5 the block's first word,
 ; R4 its length, R6 its back word, R7 its owner's descriptor, and R8 how
-; far it moves.
+; far it moves. R12 is the end of the hole above the last pinned block
+; that had one, or 0: a dead block, the top of which a live block below
+; takes when it fits (issue #239).
 gc
                 PUSH    R1
                 PUSH    R2
@@ -193,8 +200,10 @@ gc
                 PUSH    R9
                 PUSH    R10
                 PUSH    R11
+                PUSH    R12
                 MOVE    R1, @V_STOP
                 MOVE    R2, R1
+                CLR     R12
 gc_next
                 SUB     R3, R1, @V_SBOT  ; the words below
                 CMP     R3, 2
@@ -214,10 +223,28 @@ gc_next
         ?C      JMP     gc_code         ; a compiled function's
                 CALL    gc_live
         ?!Z     JMP     gc_dead
-                SUB[M]  R8, R2, R1
+                MOVE    R10, R2         ; where it goes: down to R2,
+                TST     R12
+        ?Z      JMP     gc_move
+                MOVE    R3, @-2[R12]    ; or into the hole, when it fits
+                SUB[M]  R3, R3, R4      ; the words left over
+        ?Z      JMP     gc_up           ; none
+        ?C      JMP     gc_move         ; too short
+                CMP     R3, 2
+        ?C      JMP     gc_move         ; one, which can be no block
+gc_up
+                MOVE    R10, R12        ; the hole's top
+                SUB     R12, R12, R4
+                SUB     R12, R12, 2
+                TST     R3
+        ?Z      CLR     R12             ; filled
+        ?!Z     SUB     R3, R3, 2       ; or what is left, a dead block still
+        ?!Z     MOVE    @-2[R12], R3
+        ?!Z     MOVE    @-1[R12], 0xFFFFFFFF
+gc_move
+                SUB[M]  R8, R10, R1
         ?Z      JMP     gc_keep         ; in its place
                 MOVE    R9, R1
-                MOVE    R10, R2
                 ADD     R11, R4, 2
 :
                 MOVE    @--R10, @--R9
@@ -237,6 +264,9 @@ gc_next
                 ADD     R10, R10, 2
                 JMP     :-
 gc_keep
+                ADD     R3, R1, R8
+                CMP     R3, R2
+        ?!Z     JMP     gc_dead         ; it went into the hole
                 SUB     R2, R2, R4
                 SUB     R2, R2, 2
 gc_dead
@@ -260,6 +290,7 @@ gc_bad
 gc_end
                 MOVE    @V_SBOT, R2
 gc_done
+                POP     R12
                 POP     R11
                 POP     R10
                 POP     R9
@@ -274,10 +305,11 @@ gc_done
                 RET
 
 ; gc_hole: the room from the block that ends at R1 up to R2, where the
-; live blocks went, one dead block. Uses R3.
+; live blocks went, one dead block, and R12 its end. Uses R3.
 gc_hole
                 SUB[M]  R3, R2, R1
         ?Z      RET
+                MOVE    R12, R2
                 SUB     R3, R3, 2
                 MOVE    @-2[R2], R3
                 MOVE    @-1[R2], 0xFFFFFFFF

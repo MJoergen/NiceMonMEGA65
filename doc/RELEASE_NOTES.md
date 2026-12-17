@@ -59,6 +59,15 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   image of a core file may grow to `0xFFFF`. The ROM of this
   repository still ends at `0x7FFF`. The Nexys4DDR's stays at 32K.
 
+**Fixed.**
+
+- A TCP channel that opens below a program's strings no longer traps
+  the room of those strings for as long as it stays open. The heap lost
+  their size, thousands of words for a program with many strings,
+  until the channel closed. So did the code of `COMPILE`. The sweep now
+  moves the strings up past the channel's block, into that room
+  ([#239](https://github.com/MJoergen/NiceMonMEGA65/issues/239)).
+
 ## V3.5 (2026-12-16)
 
 **Upgrade notes.**

@@ -566,6 +566,12 @@ LOAD_TAIL = \rload\r41001 7\003sys 0x40000\rdump 0x41000, 4\rdump 0x5DBFF, 1\rha
 # procedure in fewer than a third of the steps; and CTRL-C in a loop
 # without end, after which CONT is refused, and the parameter and the
 # LOCAL are set back.
+# heap: the room above a pinned block (issue #239), test/heap.bas typed
+# line by line. 41 strings of 200 characters, then a channel of TCP
+# below them, and the strings assigned again four times; then the
+# channel closed, a function compiled below them, and the strings again.
+# FRE stays the same after each round, as the sweep moves the new
+# strings up past the block, into the room that the old ones left.
 # wadd: WADD and ROR (issue #224), test/wadd.bas typed line by line, with
 # --step-time. Sums past a word, counts of 0, 32, 64, and below 0,
 # numbers rounded toward zero, and their errors; PACK and UNPACK$
@@ -1016,7 +1022,7 @@ BASIC_TESTS  = cmds basic expr funcs prog keys edit long move view redo \
                lines arr str struct proc mach frame snd inst play loop \
                sample wav snd_none trap int kw sfn swap spr char window graphic dbg \
                find pack listo sect usr load load_emu load_64k time files \
-               dir data cd enter compile compile2 compile3 compile4 compile5 wadd
+               dir data cd enter compile compile2 compile3 compile4 compile5 wadd heap
 TESTS        = $(SCRIPT_TESTS) $(BASIC_TESTS) $(TESTS_64K:%=%_64k)
 
 test:
@@ -1059,7 +1065,7 @@ test-web test-udp test-tcp: test-%:
 TYPED      = tr '\n' '\r' < test/$*.bas
 TYPED_HALT = $(TYPED); printf 'HALT\r'
 TYPED_IN   = tr '\n' '\r' < test/$*.in
-$(foreach t,char window wadd graphic listo sect dir usr frame inst play loop sample wav,\
+$(foreach t,char window wadd graphic heap listo sect dir usr frame inst play loop sample wav,\
   $(eval INPUT_$(t) = $$(TYPED_HALT)))
 $(foreach t,files data cd enter,$(eval INPUT_$(t) = $$(TYPED_IN)))
 INPUT_cmds = printf '$(CMDS)'

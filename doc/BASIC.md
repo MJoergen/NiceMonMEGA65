@@ -1596,11 +1596,21 @@ monitor had the entries, 26 to 31, since #111.
   writes the rings while the program runs. A close need only clear the
   word: the next sweep takes the block. Before it makes a block, `TCP
   LISTEN` and `TCP OPEN` sweep. The sweep leaves the room above a
-  pinned block a hole, which no string takes while that block stays,
-  as new blocks go at the heap's bottom. So the new block goes into
-  the first hole from the top that it fits, and only else at the
-  bottom (decided on 2026-12-16, #237). Two channels that take turns
-  then use the same room, where each connection took a block for good.
+  pinned block a hole, as new blocks go at the heap's bottom. So the
+  new block goes into the first hole from the top that it fits, and
+  only else at the bottom (decided on 2026-12-16, #237). Two channels
+  that take turns then use the same room, where each connection took
+  a block for good.
+- **The sweep moves live blocks past a pinned block** (#239), into
+  the top of the hole above it, when they fit exactly or leave 2
+  words or more. Else a block below a channel's, or below a compiled
+  function's code, would trap the room of the strings that were live
+  above it when it was placed, as long as it stays: a channel that
+  only listens may stay for good. Now that room is lost only until the
+  next sweep. A pinned block low in the heap still caps the arrays, as
+  the heap's bottom cannot move past it, so a `DIM`, a new variable,
+  or a longer program can be `Out of memory` while a channel is open.
+  So a program should `DIM` its arrays before it listens.
 - **`TCP SEND`** waits, without `K`, with `poll_tick`, as `PLAY`
   does, so the tick of the sound and the break key go on. It counts 10
   seconds from the last byte that the ring took, and then resets the

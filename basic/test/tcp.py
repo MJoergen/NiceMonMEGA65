@@ -27,14 +27,15 @@ for another channel, so TCPSTATE of the closed one is 0, and TCP$ is
 "". It opens a connection to the echo, and to the refused port, and
 makes the errors of a mistake and of the network, which its TRAP
 prints with ER, DS, and DS$. It listens with rings of 64 bytes, which
-FRE measures, for a peer whose window stays 0: TCP SEND with K takes
-64 bytes, and without K waits 10 seconds and resets. It sweeps the heap
-while a channel is open, with a hole above the block and strings below
-it, which the bytes after it show unmoved, and again after the channel
-closed, with the code of a function of COMPILE (issue #219) above the
-block and of another below it, whose values are right after it. The
-second is pinned too, so the words of the closed channel's block and of
-the dead strings above it stay taken, 364 with its own. Two channels
+FRE measures before any channel is open, for a peer whose window stays
+0: TCP SEND with K takes 64 bytes, and without K waits 10 seconds and
+resets. It sweeps the heap while a channel is open, with a hole above
+the block and strings below it, which the bytes after it show unmoved,
+and which the sweep moves up into the hole (issue #239), so that FRE
+stays the same, and again after the channel closed, with the code of a
+function of COMPILE (issue #219) above the block and of another below
+it, whose values are right after it. The second is pinned too, but the
+strings below it move up past it, so only 16 words stay taken. Two channels
 that close and listen again by turns take the room that the other left
 (issue #237), and so do a block with a smaller ring, and one of the old
 size after it, so that FRE stays the same. With all four channels open HTTP$ fails, and TCP CLOSE alone
@@ -68,6 +69,7 @@ BOARD_UDP = 6600                        # the program's port of UDP
 # datagram D$, and 900 prints each error, and goes on after it.
 PROGRAM = [
     '10 TRAP 900: UDP OPEN 6600',
+    '15 F = FRE(0): TCP LISTEN#4, 6514, 64, 64: PRINT F - FRE(0): TCP CLOSE#4, 1',
     '20 TCP LISTEN#1, 6510: PRINT TCPSTATE(1); " "; TCPIP$(1)',
     '30 TCP SEND#1, "BANNER", K: PRINT K',
     '40 C$ = "CA 6510": GOSUB 820: N = 1: W = 2: GOSUB 800',
@@ -103,7 +105,7 @@ PROGRAM = [
     '370 TCP CLOSE#NC: TCP CLOSE#NC, 1: TCP SEND#NC, "X", K: PRINT K; " "; TCPSTATE(NC)',
     '380 TCP CLOSE#NC, 2',
     '390 TCP CLOSE#0',
-    '400 F = FRE(0): TCP LISTEN#NC, 6514, 64, 64: PRINT F - FRE(0)',
+    '400 TCP LISTEN#NC, 6514, 64, 64',
     '410 C$ = "CZ 6514 0": GOSUB 820: N = NC: W = 2: GOSUB 800: L = 2: GOSUB 810',
     '420 TCP SEND#NC, STRING$(100, "Z"), K: PRINT K',
     '430 T = TI: TCP SEND#NC, "Y": PRINT TCPSTATE(NC); " "; INT((TI - T) / 1000000)',
@@ -152,6 +154,7 @@ AFTER = ['PRINT TCPSTATE(1)']
 INPUT = "\r".join(['IP "10.0.0.9"'] + BEFORE + PROGRAM + ["RUN"] + AFTER + ["HALT", ""])
 # What RUN prints, a line each
 WANT = [
+    "67",
     "5 0.0.0.0",
     "6",
     "2 10.0.0.2",
@@ -179,12 +182,11 @@ WANT = [
     "0 0",
     "E 14 46 No DNS server; DHCP gets one",
     "E 14 46 No DNS server; DHCP gets one",
-    "67",
     "64",
     "0 10",
-    "333 -1 -1",
+    "0 -1 -1",
     "PQ 10.0.0.2",
-    "0 364",
+    "0 16",
     "10 15",
     "0 0",
     "E 113 51 Network error 51",

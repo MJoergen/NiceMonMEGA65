@@ -368,10 +368,11 @@ tch_ring
 ; the sizes. Uses R1-R7.
 ;
 ; The sweep leaves the room above a pinned block one dead block, a hole,
-; which no string can take while the pinned block stays, as the strings
-; go at V_SBOT (issue #237). So the new block goes into the first hole
-; from the top that it fits, exactly or with 2 words or more left over,
-; which stay a hole below it, and only else at V_SBOT. A channel that
+; and moves the live blocks below into it where they fit (issue #239),
+; but a new block goes at V_SBOT. So the new block goes into the first
+; hole from the top that it fits, exactly or with 2 words or more left
+; over, which stay a hole below it, and only else at V_SBOT (issue
+; #237). A channel that
 ; closes leaves its room in the hole above the next pinned block below
 ; it, so channels with rings of the same sizes that take turns take the
 ; same room again, and the heap's bottom stays where it is. R3 is the
