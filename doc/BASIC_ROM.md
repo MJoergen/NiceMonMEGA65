@@ -232,7 +232,8 @@ the monitor's write of a word back to itself changes nothing in
   the older images: version 2 has the 28 rows of #157, where version
   1 had 25, version 3 the jumps and calls of one word of nice_cpu
   V3.0 (#172), which a core before V3.0 halts at, and version 4 the 32
-  rows of #183. Neither number shows what an entry does: `fs_open` and
+  rows of #183, and version 5 the programs at `0x40000` of nice_cpu
+  V4.0 (#238). Neither number shows what an entry does: `fs_open` and
   `fs_delete` take paths from `V2.5.1` on (#168), so a BASIC from then
   on reaches the folders inside `NICE` only on a core from then on,
   and gets error 20 for a path on the core of `V2.5`.
