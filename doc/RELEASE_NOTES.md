@@ -85,6 +85,12 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   until the channel closed. So did the code of `COMPILE`. The sweep now
   moves the strings up past the channel's block, into that room
   ([#239](https://github.com/MJoergen/NiceMonMEGA65/issues/239)).
+- `basic/README.md` says that an error in a function on one line, as
+  in one over lines, cannot go back into the function: `RESUME` runs
+  the calling statement again, and `RESUME NEXT` goes on after it, so
+  the rest of that statement, such as the rest of a `PRINT`, is
+  dropped. Before, it said so only of a function over lines
+  ([#242](https://github.com/MJoergen/NiceMonMEGA65/issues/242)).
 
 ## V3.5 (2026-12-16)
 

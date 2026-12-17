@@ -152,6 +152,10 @@ every source, are in
 | A program's RAM on the MEGA65, `0x8000`–`0x1EFFF` | 92K |
 | A program's RAM on the Nexys4DDR, `0x8000`–`0xEFFF` | 28K |
 
+Since V4.0 (#238), a program's RAM is `0x40000`–`0x5DFFF`, 120K words,
+on the MEGA65, and `0x40000`–`0x4DFFF`, 56K, on the Nexys4DDR, and the
+MEGA65's ROM has 64K words, of which the image takes the first 32768.
+
 These facts bound the design:
 
 - **C had no floats in the ROM.** nice_cpu's float library keeps words
@@ -2020,9 +2024,9 @@ entries alone (#152). Its workspace is the program's RAM:
   its line buffers, and the keys typed ahead go there. The sound's
   stage 2 (#178) grew BASIC's RAM to 4K words, down to `0xFFFFE000`,
   on 2026-12-01, for the instruments and the queues of `PLAY`, so a
-  program at `0x8000` has 2K words less. 4K words would have left no
-  room for the stack above the RAM that nice_cpu's demo tested on the
-  Nexys4DDR, up to `0xDFFF`. From nice_cpu's `V2.4` on, the demo tests
+  program at `0x8000`, `0x40000` since V4.0, has 2K words less. 4K
+  words would have left no room for the stack above the RAM that
+  nice_cpu's demo tested on the Nexys4DDR, up to `0xDFFF`. From nice_cpu's `V2.4` on, the demo tests
   up to `0xCFFF` (nice_cpu#195).
   The pointer to the end of the names and the variables is one of
   BASIC's own words there.
@@ -2606,10 +2610,10 @@ Each has an issue, under #54.
    monitor's command has today. No expressions, no variables, and no
    program yet. The main loop, the table of commands, and their
    parsing leave `monitor_cmd.nasm`. What follows it: `nicemon.py
-   load --monitor` types `SYS 0x8000`, and `hwtest.py`,
-   `cosimtest.py`, `sdtest.py`, `tftptest.py`, the monitor's tests,
-   the READMEs, `doc/PROGRAMMING.md`, and nice_chess's README take the
-   new names. Done when nice_chess loads from a card and over TFTP and
+   load --monitor` types `SYS 0x8000`, `SYS 0x40000` since V4.0, and
+   `hwtest.py`, `cosimtest.py`, `sdtest.py`, `tftptest.py`, the
+   monitor's tests, the READMEs, `doc/PROGRAMMING.md`, and nice_chess's
+   README take the new names. Done when nice_chess loads from a card and over TFTP and
    plays, and every test passes.
 2. **Numbers**, #113. Expressions on the FPU with the operators of
    [Numbers](#numbers), numbers with a fraction or an exponent,
@@ -2983,8 +2987,9 @@ with the code, and 2 that take a word off the FPU's stack. It leaves
 The faster code of #223 leaves 657 free
 ([The compiler](#the-compiler)), and `WADD`, `ROR`, `SCROLL`, and
 `RINSTR`, #224 and #226, take 260 words, and `FRAMELINE`, #228, 47.
-With the program at `0x10000` on 64K words, #212, and the linear
-`LOAD`, #234, BASIC's image is 22258 words, and leaves 270 free.
+With the program at `0x10000` on 64K words, #212, which V4.0 moved
+to `0x40000`, #238, and the linear `LOAD`, #234, BASIC's image is
+22258 words, and leaves 270 free.
 Two lines of `HELP` for the functions of numbers take 30 words more,
 and leave 240 free (measured 2026-12-15), as the table of
 [basic/README.md](../basic/README.md#its-words) has it.
