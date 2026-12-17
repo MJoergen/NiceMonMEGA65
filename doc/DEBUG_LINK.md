@@ -103,7 +103,7 @@ program. `tools/nicemon.py load` does all of this (see
 [The control register](#the-control-register)).
 
 With the ROM shown, the link's writes to BASIC's part of the ROM,
-`0x2800`–`0x7FFF`, go to the ROM on the MEGA65, also after the core has
+from `0x2800` to its end, `0xFFFF` on the MEGA65, go to the ROM on the MEGA65, also after the core has
 locked it ([SYSTEM.md](SYSTEM.md#address-map)), and those to the
 monitor's part, `0x0000`–`0x27FF`, are dropped. So a host can put a
 BASIC of its own into the MEGA65's ROM, and start the core with the ROM

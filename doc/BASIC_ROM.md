@@ -46,7 +46,8 @@ is left, the R3. V2.4 moves BASIC's part from `0x4000` to `0x3000`
 
 ## What there is now
 
-- The ROM has 32768 words at `0x0000`–`0x7FFF`, in front of the RAM,
+- The ROM's image has 32768 words at `0x0000`–`0x7FFF`, in front of
+  the RAM, in a ROM of 64K words on the MEGA65 and 32K on the Nexys4DDR,
   from `build/rom.bin` at synthesis (`src/rom.vhd`, `src/mem.vhd`). A
   write to it is dropped.
 - Since #152 it holds two images, assembled apart: the monitor's at 0,
@@ -529,7 +530,7 @@ would not fit in the 6890 words that were free
   constant, where it was address bit 14. So the move needs a
   bitstream.
 - The staging area grows with BASIC's part, to 20480 words, from
-  `0x8000` to `0xCFFF`.
+  `0x8000` to `0xCFFF`, and from `0x40000` to `0x4CFFF` since V4.0.
 
 ## BASIC's part from 0x2800
 
@@ -547,7 +548,8 @@ statements of the bitmap mode after them
   a bitstream, which V3.2 has anyway, for the screen of 80×32 and the
   devices of nice_cpu's `V3.2`.
 - The staging area grows with BASIC's part, to 22528 words, from
-  `0x8000` to `0xD7FF`. On the Nexys4DDR, whose ROM takes no writes,
+  `0x8000` to `0xD7FF`, and from `0x40000` to `0x4D7FF` since V4.0.
+  On the Nexys4DDR, whose ROM takes no writes,
   the loader stages nothing.
 - A file of V2.4 to V3.1 has its header at `0x3000`. A monitor from
   V3.2 on passes over it, as its lines are out of place, and so does

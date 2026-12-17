@@ -10,7 +10,7 @@
 - [Remote control](#remote-control)
 - [The demo](#the-demo)
 
-The ROM at `0x0000`–`0x7FFF`, which the core boots from, holds:
+The ROM's image, at `0x0000`–`0x7FFF`, which the core boots from, holds:
 
 - a hardware abstraction layer, the HAL, of forty-six routines that reach
   the hardware or the state the monitor keeps, called through a dispatch

@@ -499,7 +499,7 @@ A file structure is the fields `F_POS` to `F_LFN` of
 
 ## The ROM's words
 
-The ROM has 32768 words, at `0x0000`–`0x7FFF`, in two images,
+The ROM's image has 32768 words, at `0x0000`–`0x7FFF`, in two images,
 assembled apart (#152): the monitor's from 0, and BASIC's from
 `0x2800`, `BASIC_BASE` of `common.nasm`. The demo is not in it: it is a program,
 `demo.bin`, whose words

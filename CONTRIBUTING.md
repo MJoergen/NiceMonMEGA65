@@ -1187,7 +1187,7 @@ that only counts shows. A card without `NICE` is NOT COVERED there, as
 On the R3, slot 1 has no card detect, so it is always tried, and fails
 without a card.
 
-Then it tests BASIC's part of the ROM, `0x2800`–`0x7FFF`
+Then it tests BASIC's part of the ROM's image, `0x2800`–`0x7FFF`
 ([doc/BASIC_ROM.md](doc/BASIC_ROM.md)): a link's write must stick at
 its first word and its last, and not at the monitor's last, `0x27FF`. When the monitor loaded a card's
 `BASIC*.ROM` after the configuration, which its line before the banner

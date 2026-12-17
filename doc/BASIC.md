@@ -1523,7 +1523,7 @@ Its questions, which the review of 2026-11-23 settled:
    on the heap, as a string's block, while `HTTP$` runs. The proposal
    had BASIC's own RAM as the other place, which the monitor refuses:
    `tcp_cbok` of `monitor_tcp.nasm` gives `MON_E_TSIZE` for a block
-   below `0x8000` or past the first 64M words, as the ROM reaches the
+   below `0x40000` or past the first 64M words, as the ROM reaches the
    rings through the byte window, which ends there, and BASIC's own
    RAM is at `0xFFFFE000`. The rings are 64 bytes or more each, where
    the proposal had words. A heap too full for the block is an `Out of

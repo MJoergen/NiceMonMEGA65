@@ -102,7 +102,8 @@ On the board:
   `0x03FFFFFF`, and the RAM repeats through them as through the whole
   address space, so W reaches the word that its plain address does: RAM
   word W mod 128K on the MEGA65, or W mod 64K on the Nexys4DDR. While
-  the ROM is shown, W from 0 to `0x7FFF` is the ROM's word. A window
+  the ROM is shown, W from 0 to `0xFFFF` on the MEGA65, or to `0x7FFF`
+  on the Nexys4DDR, is the ROM's word. A window
   never reaches the screen, the font, or the I/O registers.
 - **No code.** An instruction fetch from a window reads the RAM that
   the address aliases, where the emulator reads 0, so no code runs

@@ -2086,8 +2086,8 @@ fall silent then, once the player's 4096 samples have run out. This
 plays a square wave of 1000 Hz for a second, 8000 samples of 8 bits:
 
 ```
-10 FOR I = 0 TO 1999 STEP 2: POKE 0xB000 + I, 0xFFFFFFFF: POKE 0xB001 + I, 0: NEXT
-20 SAMPLE 0xB000, 2000, 8000, 2
+10 FOR I = 0 TO 1999 STEP 2: POKE 0x4B000 + I, 0xFFFFFFFF: POKE 0x4B001 + I, 0: NEXT
+20 SAMPLE 0x4B000, 2000, 8000, 2
 30 DO WHILE RSAMPLE: LOOP
 ```
 
