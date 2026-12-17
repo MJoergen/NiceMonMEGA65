@@ -121,6 +121,7 @@ CP_WFOR         .EQU    64              ; and: its limit and its step are words,
 CP_DOWN         .EQU    128             ; and the step is below 0
 CP_SUB          .EQU    256             ; R6 again: in a subscript,
 CP_PEND         .EQU    512             ; and of an element in an expression
+CP_VSTEP        .EQU    1024            ; the R6 of a FOR again: the step is a variable's (CT_WMASK)
 V_CPLW          .EQU    0xFFFFE0F6      ; while the walk lasts: the words of the L frames of the LOCALs so far,
 V_CPLL          .EQU    0xFFFFE0F7      ; and the line of the last one, or 0
 FOR_KEPT        .EQU    6               ; the words of a FOR in the code
@@ -1244,6 +1245,8 @@ cp_wnext
                 MOVE    R2, CT_WUP
                 AND[M]  R0, @2[R7], CP_DOWN
         ?!Z     MOVE    R2, CT_WDOWN
+                AND[M]  R0, @2[R7], CP_VSTEP
+        ?!Z     MOVE    R2, CT_WVUP
                 CALL    cp_code
                 MOVE    R2, CT_WNEXT
                 CALL    cp_code
@@ -1267,8 +1270,12 @@ cp_wnext
 
 ; cp_wfor: the limit at R8 and the STEP of a FOR whose variable has a
 ; word, its token on the stack, when the limit is a word and the step a
-; whole constant: Z, with the address of the two pushed under the return
-; address and the loop in R7, as cp_for has them; or not Z, and no code.
+; whole constant or a variable with a word: Z, with the address of the
+; two pushed under the return address and the loop in R7, as cp_for has
+; them; or not Z, and no code. A variable's step is read once, as the
+; FOR reads it, and its sign is not known here, so the FOR keeps it in
+; every bit of a word, and the limit XORed with that: NOT turns the
+; order, and NEXT compares as for a step above 0 (CT_WMASK, CT_WVUP).
 ; Uses R1-R5 and R9.
 cp_wfor
                 MOVE    R1, @1[SP]
@@ -1287,28 +1294,43 @@ cp_wfor
                 CALL    cp_atom
         ?!Z     JMP     cw_undo
 :
-                TST     R2
-        ?!Z     JMP     cw_undo         ; no constant
+                CMP     R2, CW_CELL
+        ?Z      JMP     cw_undo         ; an element
                 CALL    at_end
         ?!Z     JMP     cw_undo
                 ADD     SP, SP, 2
-                MOVE    R5, R4          ; the step
+                MOVE    R5, R4          ; the step, or the address of its word
                 POP     R9
                 MOVE    R7, SP
+                MOVE    R1, CP_WFOR+CP_VSTEP
+                TST     R2
+        ?!Z     JMP     :+              ; a variable's
                 MOVE    R1, CP_WFOR
                 TST     R5
         ?N      OR      R1, R1, CP_DOWN
+:
                 OR      @2[R7], @2[R7], R1
                 OR      R6, R6, CP_IN
+                AND[M]  R0, R1, CP_VSTEP
+        ?Z      JMP     :+
+                MOVE    R4, R5
+                MOVE    R2, CT_WVGET    ; the step in the code's R2
+                CALL    cp_code
+                ADD     R4, R10, CT_WMEND-CT_WMASK  ; after the template's words
+                MOVE    R2, CT_WMASK
+                CLR     R5              ; which the code writes
+                JMP     :++
+:
                 ADD     R4, R10, 3      ; after the template's words
+                MOVE    R2, CT_WFOR
+:
                 PUSH    R4
                 PUSH    R9
-                MOVE    R2, CT_WFOR
                 CALL    cp_code
                 CLR     R1
                 CALL    cp_put          ; the limit
                 MOVE    R1, R5
-                CALL    cp_put
+                CALL    cp_put          ; the step
                 ADD     R10, R10, FOR_KEPT-2
                 CMP     R0, R0
                 RET
@@ -1927,6 +1949,19 @@ CT_WFOR
                 MOVE    @CT_A, R1
                 .DAT    CT_ON+FOR_KEPT
                 .DAT    0
+CT_WVGET
+                MOVE    R2, @CT_A
+                .DAT    0
+CT_WMASK
+                MOVE    @CT_A1, R2      ; the step,
+                CLR     R3
+                TST     R2
+        ?N      NOT     R3, R0          ; its sign in every bit,
+                MOVE    @CT_A+2, R3
+                XOR     @CT_A, R1, R3   ; and the limit XORed with it
+                .DAT    CT_ON+FOR_KEPT
+CT_WMEND
+                .DAT    0
 CT_WSTEP
                 ADD[M]  R1, R1, @CT_A1
 CT_OVER
@@ -1940,6 +1975,10 @@ CT_WUP
                 .DAT    0
 CT_WDOWN
                 CMP     R1, @CT_A
+                .DAT    0
+CT_WVUP
+                XOR     R2, R1, @CT_A+2  ; as CT_WUP, in the order of CT_WMASK
+                CMP     @CT_A, R2
                 .DAT    0
 CT_WNEXT
         ?V      XOR     R14, R14, 0x10000000

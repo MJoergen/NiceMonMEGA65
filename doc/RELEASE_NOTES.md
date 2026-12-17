@@ -62,9 +62,14 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   the drawn board in a `WINDOW`, so it also goes out on the debug link.
   The Mandelbrot programs wait for a key with `GETKEY`. `sieve.bas`
   strikes out the multiples with a `FOR` loop, and its variables are
-  whole numbers, with `%`, which make its compiled sieve almost twice
-  as fast
+  whole numbers, with `%`, which make its compiled sieve 2.5 times as
+  fast, 26 ms on the R6 where it took 67
   ([#240](https://github.com/MJoergen/NiceMonMEGA65/issues/240)).
+- `COMPILE` makes a `FOR` of a variable with `%` a loop of words when
+  its `STEP` is a variable with `%` too, as `STEP P%`, and not only
+  when it is a whole constant. Before, such a loop counted in doubles,
+  and was slower than the same loop of `GOTO`s
+  ([#241](https://github.com/MJoergen/NiceMonMEGA65/issues/241)).
 
 **Fixed.**
 

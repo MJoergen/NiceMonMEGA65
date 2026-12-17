@@ -551,7 +551,9 @@ LOAD_TAIL = \rload\r41001 7\003sys 0x40000\rdump 0x41000, 4\rdump 0x5DBFF, 1\rha
 # compile4: COMPILE of functions whose variables with % are words (issue
 # #223), test/compile4.bas typed line by line, with --step-time. Limits,
 # steps, sums, and comparisons at the ends of a word, as lines and
-# compiled; each error, trapped, with the variables that it leaves, RESUME
+# compiled; a FOR whose STEP is a variable with %, above 0, below, and
+# 0, read once, and past a word up and down, and one whose STEP has no %
+# (issue #241); each error, trapped, with the variables that it leaves, RESUME
 # and RESUME NEXT; a LOCAL around the call, and PEEK and POKE, with which
 # a function keeps the doubles; the sieve, which must take less than an
 # eighth of the steps; and CTRL-C in a loop without end, after which the
@@ -1105,7 +1107,7 @@ $(foreach t,str mach frame swap dbg time files sect cd enter compile compile3 co
 $(foreach t,sample wav,$(eval OPTS_$(t) = --step-time --pcm-wav $(BUILD)/$(t).wav))
 $(foreach t,snd inst play loop compile2,$(eval OPTS_$(t) = --step-time --wav $(BUILD)/$(t).wav))
 OPTS_snd_none = --no-sound
-$(foreach t,listo dbg loop data compile compile2 wadd cmds basic,$(eval STEPS_$(t) = $(MAX_STEPS_LONG)))
+$(foreach t,listo dbg loop data compile compile2 compile4 wadd cmds basic,$(eval STEPS_$(t) = $(MAX_STEPS_LONG)))
 STEPS_compile3 = 60000000
 PROG_usr      = $(BUILD)/usr.bin
 PROG_load     = $(BUILD)/ram128k.bin

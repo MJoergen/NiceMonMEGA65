@@ -177,10 +177,10 @@ machine code, and with the routine. It prints how long each took:
     BASIC:
     1899 PRIMES IN 9904 MS
     COMPILED:
-    1899 PRIMES IN 1209 MS
+    1899 PRIMES IN 1036 MS
     MACHINE CODE:
     1899 PRIMES IN 154 MS
-    COMPILED IS 8 TIMES AS FAST AS BASIC
+    COMPILED IS 9 TIMES AS FAST AS BASIC
     MACHINE CODE IS 64 TIMES AS FAST AS BASIC
 
 Those times are from `niceemu`'s test, which counts a microsecond for
@@ -189,10 +189,10 @@ runs all three faster, the MEGA65 at 100 MHz:
 
 | | BASIC | Compiled | Machine code |
 |---|---:|---:|---:|
-| MEGA65 R6 | 316 ms | 38 ms | 3.9 ms |
-| `niceemu`, a microsecond an instruction | 9904 ms | 1209 ms | 154 ms |
+| MEGA65 R6 | 316 ms | 26 ms | 3.9 ms |
+| `niceemu`, a microsecond an instruction | 9904 ms | 1036 ms | 154 ms |
 
-On the R6 the program prints that the compiled sieve is 8 times as
+On the R6 the program prints that the compiled sieve is 12 times as
 fast as BASIC, and the machine code 80 times. The routine's time is
 whole milliseconds, so its ratio on a board is rough.
 
@@ -236,10 +236,10 @@ at least.
 
 Every variable of the sieve has `%`, so it holds a whole number. The
 compiled code keeps such a variable as a word, and counts without the
-FPU, which makes it almost twice as fast as with doubles on the R6.
+FPU, which makes it 2.5 times as fast as with doubles on the R6.
 BASIC's lines, which compute in doubles anyway, get a little slower, as
 each `%` variable is turned into a double and back. The compiled sieve
-is still about 10 times as slow as the routine on the R6, as each
+is still about 7 times as slow as the routine on the R6, as each
 element of `F%` is checked against its `DIM`.
 
 Line 430, `C% = USR(0x4B000, SIZE%)`, calls the routine at `0x4B000` with

@@ -794,7 +794,7 @@ It does so for:
   `WHILE`, or an `UNTIL`
 - a subscript of one of these forms
 - a `FOR` of a variable with `%`, when its limit is one of these, and its
-  `STEP`, if any, a whole constant
+  `STEP`, if any, a whole constant or a variable with `%`
 
 `A` and `B` are variables with `%`, whole constants, and, but in a
 subscript, elements of arrays with `%`. Anything else, as `I% + I% + 3`
@@ -868,14 +868,14 @@ The picture is
 
 | On the MEGA65 R6 | As lines | Compiled | Machine code |
 |---|---:|---:|---:|
-| The sieve, 1899 primes, with `%` on its variables | 316 ms | 38 ms | 3.9 ms, in assembly |
+| The sieve, 1899 primes, with `%` on its variables | 316 ms | 26 ms | 3.9 ms, in assembly |
 | The same, without `%` | 298 ms | 65 ms | |
 | The Mandelbrot set | 8101 ms | 1611 ms | 1280 ms, from C |
 
-The sieve gains 8 times, and without `%` 5 times, as the compiled code
+The sieve gains 12 times, and without `%` 5 times, as the compiled code
 keeps a variable with `%` as a word, and counts without the FPU. As
 lines it is a little slower with `%`, as each value of such a variable
-becomes a double. Assembly is about 10 times as fast again, as it
+becomes a double. Assembly is about 7 times as fast again, as it
 counts in registers and checks nothing. The picture is
 mostly sums and products of doubles, which every version gives to the
 same FPU, so the C gains little more than `COMPILE`.
@@ -891,11 +891,11 @@ the same moves either way:
 | Connect Four, 6 moves ahead, 39 moves | 56.2 s | 20.2 s |
 | Gomoku, 3 moves ahead, 31 moves | 34.9 s | 7.6 s |
 
-**In `niceemu`** the gains look larger, 8 times for the sieve, when you
-count instructions or use `--step-time`. There an instruction is one
-step, whatever it does. On the board, BASIC's own instructions take 2.9
-cycles on average, and those of the compiled sieve 3.7, as more of them
-wait for the FPU.
+**In `niceemu`** the gains look different, 9 times for the sieve, when
+you count instructions or use `--step-time`. There an instruction is one
+step, whatever it does. On the board, BASIC's own instructions take 3.2
+cycles on average, as many of them wait for the FPU, and those of the
+compiled sieve 2.5.
 
 **To gain the most:**
 
@@ -2469,7 +2469,7 @@ make names the target that failed. These are the steps:
 | `compile` | The ROM, with `--step-time` and `test/compile.bas` typed | `COMPILE` (#219): each kind of number, operator, and function, with up to four parameters, before and after it; the code's words and its steps; each error both ways under a `TRAP`; what does not compile; its own errors; `VARS`, after a new variable, an edit, `RENUMBER`, `CLR`, `HIMEM`, `RUN`, and `NEW`; the words that an edit gives back; `Out of memory`; and a loop of strings whose sweeps leave the code in its place. |
 | `compile2` | The ROM, with `--step-time`, `--wav`, and `test/compile2.bas` typed | `COMPILE` of functions over lines: each statement, every form of `IF` and `DO`, as lines and compiled, with the variables that they set; each error in the middle of a function, with its line, the variables, and the parameter set back; `RESUME` and `RESUME NEXT`; what does not compile, with its line; calls from a function, a `FOR`, a `PROC`, an argument, and with 12 numbers pending; `COMPILE` in a `PROC` with a `LOCAL`; `ON FRAME`'s handler, which waits; a note that ends while the code runs; and CTRL-C in a loop without end. |
 | `compile3` | The ROM, with `--step-time` and `test/compile3.bas` typed | `COMPILE` of `FOR`, arrays, `GOTO`, `PEEK`, `POKE`, `TI`, `KEY`, and `RND`, as lines and compiled: each sign of the step, a fraction, a limit passed before the loop, nested loops, and the variable after the loop; elements of one and two dimensions, with and without `%`, also after a new variable moved them; a `GOTO` back, on, out of loops, and into an `IF`, and a variable that one passes over; each error, with its line; what does not compile, with its line; the sieve, in less than a third of the steps; no room for the code, and for the table of the lines; and CTRL-C in a loop without end. |
-| `compile4` | The ROM, with `--step-time` and `test/compile4.bas` typed | `COMPILE` of functions whose variables with `%` are words (#223): limits, steps, sums, and comparisons at the ends of a word, as lines and compiled; each error, trapped, with the variables that it leaves, and `RESUME`; a `LOCAL` around the call, `PEEK` and `POKE`, the sieve in fewer steps, and CTRL-C in a loop without end. |
+| `compile4` | The ROM, with `--step-time` and `test/compile4.bas` typed | `COMPILE` of functions whose variables with `%` are words (#223): limits, steps, sums, and comparisons at the ends of a word, as lines and compiled; a `FOR` whose `STEP` is a variable with `%`, above 0, below, and 0, read once, and past a word up and down, and one whose `STEP` has no `%` (#241); each error, trapped, with the variables that it leaves, and `RESUME`; a `LOCAL` around the call, `PEEK` and `POKE`, the sieve in fewer steps, and CTRL-C in a loop without end. |
 | `compile5` | The ROM, with `--step-time` and `test/compile5.bas` typed | `COMPILE` of procedures (#231): `ENDPROC` in an `IF`, a `DO`, and a `FOR`, and `LOCAL` with and without `%`, also after an assignment, as lines and compiled; an error, trapped, with `RESUME` and `RESUME NEXT`, and the parameter and the `LOCAL` set back; calls from a function, a `FOR`, and an expression; what does not compile, with its line; a procedure in fewer steps; and CTRL-C in a loop without end, with the `LOCAL` set back. |
 | `wadd` | The ROM, with `--step-time` and `test/wadd.bas` typed | `WADD` and `ROR` (#224): sums past a word, counts of 0, 32, 64, and below 0, rounding, their errors, and `LIST`; `PACK` and `UNPACK$` (#225): strings of 0 to 5 characters, a position at and past the end, the characters 0, 128, and 255, the largest and the smallest word, the round trip both ways, and their errors; SHA-256 of `abc`, as lines and compiled, which must take less than a tenth of the steps; and expressions whose operands wait on the stack or go through the FPU, and errors, as lines and compiled. |
 | `arr` | The ROM alone, with `test/arr.bas` typed | `DIM`, the elements, their errors, `LET`, `INPUT`, and `GET` of an element, `INPUT` of an element outside, `CLR` and an edit with arrays, `HIMEM` read and set, too low and too high, and below the arrays, which its `CLR` frees, the layout of an array in memory, and `LOAD` below and above `HIMEM`, in a line and in a program. |
@@ -2543,12 +2543,12 @@ table, and `make romsize` writes it again.
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 1950 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 714 | 22 |
 | `basic_dbg.nasm` | The debugger: `TRACE`, `STEP`, the line shown at a stop, `BREAK`, `VARS`, and `WHERE` | 434 | 17 |
-| `basic_comp.nasm` | The compiler: `COMPILE` | 1880 | 4 |
+| `basic_comp.nasm` | The compiler: `COMPILE` | 1919 | 4 |
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1464 | 1464 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 20255 | 2688 |
+| In all | | 20294 | 2688 |
 <!-- /romsize basic -->
