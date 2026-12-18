@@ -34,37 +34,37 @@ RUN
 44250238.936677804013
 READY.
 PROFILE
- 65.8%      79 ms           10 DEF FNC(X) = X + 1
+ 65.9%      80 ms           10 DEF FNC(X) = X + 1
  23.1%      28 ms           200 DEF PROCADD(X)
  11.0%      13 ms           100 DEF FNSQ(X)
 
- 34.3%      41 ms       50  40 S = S + FNSQ(I) + FNC(I)
- 17.5%      21 ms       50  210 T = T + SQR(X): T = T + SIN(X)
- 10.9%      13 ms       50  50 PROCADD(I)
+ 34.3%      42 ms       50  40 S = S + FNSQ(I) + FNC(I)
+ 17.4%      21 ms       50  210 T = T + SQR(X): T = T + SIN(X)
+ 11.0%      13 ms       50  50 PROCADD(I)
   7.9%      10 ms       50  60 IF I < 50 THEN GOTO 80
   7.7%       9 ms        1  70 PRINT S; T
   6.6%       8 ms       50  110 Y = X * X
-  5.6%       7 ms       50  220 ENDPROC
-  4.5%       5 ms       50  80 NEXT
-  4.4%       5 ms       50  120 = Y
+  5.7%       7 ms       50  220 ENDPROC
+  4.6%       6 ms       50  80 NEXT
+  4.5%       5 ms       50  120 = Y
   0.2%       0 ms        1  20 S = 0: T = 0
 READY.
 PROFILE OFF
 READY.
 PROFILE
- 65.8%      79 ms           10 DEF FNC(X) = X + 1
+ 65.9%      80 ms           10 DEF FNC(X) = X + 1
  23.1%      28 ms           200 DEF PROCADD(X)
  11.0%      13 ms           100 DEF FNSQ(X)
 
- 34.3%      41 ms       50  40 S = S + FNSQ(I) + FNC(I)
- 17.5%      21 ms       50  210 T = T + SQR(X): T = T + SIN(X)
- 10.9%      13 ms       50  50 PROCADD(I)
+ 34.3%      42 ms       50  40 S = S + FNSQ(I) + FNC(I)
+ 17.4%      21 ms       50  210 T = T + SQR(X): T = T + SIN(X)
+ 11.0%      13 ms       50  50 PROCADD(I)
   7.9%      10 ms       50  60 IF I < 50 THEN GOTO 80
   7.7%       9 ms        1  70 PRINT S; T
   6.6%       8 ms       50  110 Y = X * X
-  5.6%       7 ms       50  220 ENDPROC
-  4.5%       5 ms       50  80 NEXT
-  4.4%       5 ms       50  120 = Y
+  5.7%       7 ms       50  220 ENDPROC
+  4.6%       6 ms       50  80 NEXT
+  4.5%       5 ms       50  120 = Y
   0.2%       0 ms        1  20 S = 0: T = 0
 READY.
 PRINT PEEK(0xFFFFE89C), PEEK(0xFFFFE89A)
@@ -95,12 +95,12 @@ READY.
 110 FOR I = 1 TO 300: NEXT: ON FRAME OFF: PROFILE OFF: PRINT N > 0: PROFILE: END
 200 N = N + 1: RETURN
 RUN
- 96.1%       5 ms        1  20 FOR I = 1 TO 20: A = A + I: NEXT
-  3.9%       0 ms        0  10 PROFILE ON: A = 0: B = 0
+ 96.2%       5 ms        1  20 FOR I = 1 TO 20: A = A + I: NEXT
+  3.8%       0 ms        0  10 PROFILE ON: A = 0: B = 0
  50.0%       0 ms        0  60 PROFILE ON: C = 1: CLR: D = 2
  50.0%       0 ms        1  70 E = 3
 -1
- 98.0%      32 ms        1  110 FOR I = 1 TO 300: NEXT: ON FRAME OFF: PROFILE O
+ 98.0%      33 ms        1  110 FOR I = 1 TO 300: NEXT: ON FRAME OFF: PROFILE O
   2.0%       1 ms        2  200 N = N + 1: RETURN
 READY.
 NEW

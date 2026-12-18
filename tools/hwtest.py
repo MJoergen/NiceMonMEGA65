@@ -214,8 +214,9 @@ Checks, in this order:
       half a second, while the program waits on FRAME, and while it
       sleeps
     - BASIC's program starts at 0x40000, the RAM's first word, under the
-      board's own ROM (#238), with HIMEM 0x5DC00 on the MEGA65 and 0x4DC00
-      on the Nexys4DDR: a typed line is there, and a LOAD of a word at 0x40000
+      board's own ROM (#238), with HIMEM 0x5C800 on the MEGA65, below the
+      TLS area of its ROM's TLS image (doc/TLS.md), and 0x4DC00 on the
+      Nexys4DDR: a typed line is there, and a LOAD of a word at 0x40000
       ends with a NEW
     - BASIC's APPEND# (#186) adds 30 bytes with BPUT# to a file of 500
       on the card in slot 0, which LOF and GET# read back; a card that
@@ -368,8 +369,10 @@ CLOCK_HZ = {"mega65": 100_000_000, "nexys4ddr": 90_000_000}
 # The words of the RAM, which 0xFFFFFF9E reads
 RAM_WORDS = {"mega65": 0x20000, "nexys4ddr": 0x10000}
 # The words at the RAM's top above BASIC's HIMEM at the start: the
-# monitor's variables, BASIC's RAM, and the stack's room (basic/README.md)
-BASIC_TOP = 0x2400
+# monitor's variables, BASIC's RAM, and the stack's room (basic/README.md),
+# and on the MEGA65 the TLS area too, whose ROM has the TLS image
+# (doc/TLS.md)
+BASIC_TOP = {"mega65": 0x3800, "nexys4ddr": 0x2400}
 # The SD card controller's registers (nice_cpu's DEVICES.md §5); A7 is
 # reserved
 SD_BLOCK = 0xFFFB0000
@@ -550,10 +553,15 @@ def boot(link: Link) -> None:
     start(link, rom=True)
 
 
+# The magic word of the TLS image at 0x8000, NTLS (monitor/common.nasm)
+TLS_MAGIC = 0x534C544E
+
+
 def board_rom(link: Link, tmp: str) -> str | None:
-    """A copy of the board's ROM, its image's words to ROM_END, which the
-    link reads with the core held and the ROM shown, as a .bin file in
-    tmp, for niceemu to run as the board does; or None when the
+    """A copy of the board's ROM, its image's words to ROM_END, and the
+    TLS image's after them where its magic word is (doc/TLS.md), which
+    the link reads with the core held and the ROM shown, as a .bin file
+    in tmp, for niceemu to run as the board does; or None when the
     bitstream has no ROM. A word of 0 is left out, as niceemu's memory
     starts at 0."""
     link.control(HOLD)
@@ -564,6 +572,11 @@ def board_rom(link: Link, tmp: str) -> str | None:
     words: list[int] = []
     for a in range(0, basic_rom.END, 1024):
         words += link.read(a, 1024)
+    if link.read_word(basic_rom.END) == TLS_MAGIC:
+        # Its length, the header's third word, up to the end of the ROM
+        length = min(link.read_word(basic_rom.END + 2), basic_rom.END)
+        for a in range(basic_rom.END, basic_rom.END + length, 1024):
+            words += link.read(a, min(1024, basic_rom.END + length - a))
     path = os.path.join(tmp, "board_rom.bin")
     with open(path, "w") as f:
         f.writelines(f"{a:08X} {w:08X}\n" for a, w in enumerate(words) if w)
@@ -3176,9 +3189,9 @@ def test_basic_start(link: Link, board: str, wait: float = 10.0) -> None:
     """Where BASIC's program starts, with the board's own ROM shown and
     started: at PROGRAM, 0x40000, the RAM's first word, on both boards
     (#238), with HIMEM the RAM's top below the variables and the stack's
-    room, BASIC_TOP words. A line typed after a NEW has its number in the
-    second word from there, which PEEK and the link read, and the link
-    reads the same word through the RAM's next repeat. LOAD of a word at
+    room, and the TLS area on the MEGA65, BASIC_TOP words. A line typed
+    after a NEW has its number in the second word from there, which PEEK
+    and the link read, and the link reads the same word through the RAM's next repeat. LOAD of a word at
     0x40000, a .bin program's place, keeps that word and ends with a NEW,
     so LIST shows nothing then. wait is the time for one answer of
     BASIC."""
@@ -3189,7 +3202,7 @@ def test_basic_start(link: Link, board: str, wait: float = 10.0) -> None:
         return
     ram = RAM_WORDS[board]
     base = PROGRAM
-    himem = PROGRAM + ram - BASIC_TOP
+    himem = PROGRAM + ram - BASIC_TOP[board]
     start(link, rom=True)
     console_until(link, lambda t: READY in t, 20.0 + wait)
     said = basic_says(link, "PRINT HIMEM", wait)

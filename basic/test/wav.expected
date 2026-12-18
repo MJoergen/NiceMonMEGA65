@@ -56,7 +56,7 @@ RUN
 2000
 2000
 Directory of NICE in slot 0
-HELLO.BIN                      11556
+HELLO.BIN                      11772
 M8.WAV                          8044
 S8.WAV                          4044
 M16.WAV                         4044
@@ -88,7 +88,7 @@ Screen:
 |2000
 |2000
 |Directory of NICE in slot 0
-|HELLO.BIN                      11556
+|HELLO.BIN                      11772
 |M8.WAV                          8044
 |S8.WAV                          4044
 |M16.WAV                         4044
@@ -131,4 +131,5 @@ wav: 8000 Hz, 18180 samples, the first sound at sample 0
   2000 ms peak 32768,   880 Hz
   2050 ms peak 32768,  1000 Hz
   2100 ms peak 32768,   960 Hz
-  2150 ms peak 32768,  1000 Hz x2
+  2150 ms peak 32768,   980 Hz
+  2200 ms peak 32768,  1000 Hz

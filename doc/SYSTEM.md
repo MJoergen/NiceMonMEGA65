@@ -145,7 +145,8 @@ says, 4K for the core's own BASIC. So the stack grows down from
 
 | RAM words, MEGA65 | Nexys4DDR | Address | What |
 |---|---|---|---|
-| `0x00000` and up | `0x0000` and up | `0x00040000` and up | The program and the stack: 120K words on the MEGA65, and 56K on the Nexys4DDR. Its first words are [the RAM under the ROM](#the-ram-under-the-rom). BASIC's program, its variables, and its arrays are here, up to `HIMEM`, `0x5DC00` on the MEGA65 and `0x4DC00` on the Nexys4DDR. |
+| `0x00000` and up | `0x0000` and up | `0x00040000` and up | The program and the stack: 120K words on the MEGA65, and 56K on the Nexys4DDR. Its first words are [the RAM under the ROM](#the-ram-under-the-rom). BASIC's program, its variables, and its arrays are here, up to `HIMEM`, `0x5C800` on the MEGA65 and `0x4DC00` on the Nexys4DDR. |
+| `0x1C800`–`0x1DBFF` | | `0xFFFFC800`–`DBFF` | On the MEGA65, whose ROM has the TLS image, the TLS area of its client ([monitor/README.md](../monitor/README.md#tls)). A load writes no word in it, and BASIC's `HIMEM` leaves it free. |
 | below `0x1E000` | below `0xE000` | below `0xFFFFE000` | The stack of BASIC, the monitor, and the program, from SP = `0xFFFFE000` down. A load (`LOAD`, `bin_line`) writes no word in its first 1K words, `0x5DC00`–`0x5DFFF` and `0x4DC00`–`0x4DFFF`, which BASIC's `HIMEM` leaves free too. |
 | `0x1E000`–`0x1EFFF` | `0xE000`–`0xEFFF` | `0xFFFFE000`–`EFFF` | BASIC's variables ([basic/INTERNALS.md](../basic/INTERNALS.md#basics-ram)). |
 | `0x1F000`–`0x1F3FF` | `0xF000`–`0xF3FF` | `0xFFFFF000`–`F3FF` | The monitor's variables ([monitor/INTERNALS.md](../monitor/INTERNALS.md#the-monitors-ram)). |
@@ -1035,7 +1036,8 @@ user or a program:
 | [RAM](#stack-heap-and-variables) | 128K words | 64K words |
 | The program and the stack, under the monitor | 120K words | 56K words |
 | [The ROM](#the-ram-under-the-rom) | 64K words | 32K words |
-| The default `HIMEM` of BASIC's [program](../basic/README.md#programs), from `0x40000` | `0x5DC00`, 119K words | `0x4DC00`, 55K words |
+| The default `HIMEM` of BASIC's [program](../basic/README.md#programs), from `0x40000` | `0x5C800`, 114K words | `0x4DC00`, 55K words |
+| [HTTPS](../monitor/README.md#tls) | The TLS image of the ROM, at `0x8000` | None |
 | BASIC's part of the ROM | Takes writes, so a card's `BASIC*.ROM` ([BASIC_ROM.md](BASIC_ROM.md)) or the host can replace it | Takes no writes, so it is always the bitstream's |
 | Video output | VGA and HDMI | VGA, with 4 bits per color |
 | [The screen's memory](#the-screen) | 32K words | 8K words |

@@ -37,6 +37,8 @@ EMU      = $(NICE_CPU)/emulator/zig-out/bin/niceemu
 TOOLS    = $(ROM_TOOLS)
 BUILD    = build
 ROM_TEST = $(ROOT)/build/rom_test.bin
+# The Nexys4DDR's ROM of the tests, of 32K words, without the TLS image
+ROM_TEST_32K = $(ROOT)/build/rom_test_32k.bin
 MON      = $(ROOT)/monitor
 MON_TEST = $(MON)/test
 FOLDER_TEXTS = ($(call PACKED,E_FS29,no folder $(FOLDER_UC) on the card); \
@@ -180,7 +182,7 @@ BASIC = vEr\r   ver   \rver,\rver\351\r\351ver\rsys0x40000\rdumpx\rdum\rdis1\ri\
 # a NEW, a table with a length of 99 at its start is cut there. Last, RAM_WORDS is set so that there
 # is room for four variables, B, E, F, and G, from 0x40000 up, and H is
 # Out of memory.
-EXPR = ? 1+2*3, (1+2)*3, 2*3+1, 10-2-3, 100/10/5\r? -2*3, - 3 + 4, +5, --5, 2*-3\r? 7 DIV 2, -7 DIV 2, 7 MOD -2, -7 MOD 2, 1 << 4, -1 >> 28, 1 << 32\r? 5 AND 3, 5 OR 3, 5 XOR 3, NOT 0, NOT 5 AND 3\r? 1 = 1, 1 <> 1, 1 < 2, 2 <= 1, 3 > 2, 2 >= 3\r? NOT 1 = 2, 1 + 1 = 2 AND 3 < 4, 1 OR 2 XOR 3, 1 << 2 + 1, 2 + 3 < 6\r? ABS(-2.5), SGN(0), SGN(-0.1), INT(2.9), INT(-2.1), SQR(16)\r? 0x1F, 0xFFFFFFFF, 0X7fffffff, 1E3, 1.5E-3, .5, 5., 1e+2\r? 1/3; 2/3; 1E15; 1E14; 123456789012345678; 0.0001; 0.00001; -1E-100\r? -0, 0.1 + 0.2, 4.9E-324, 4.9E-324 / 2, 1.79769313486231E308\r? "A";1;"B", "C"; ""\r? "X";\r? 1,\r? "AB";TAB(5);"C";SPC(3);"D"\r? TAB(0);"E";TAB(1);"F";SPC(0);"G"\r? SPC(256)\r? TAB(-1)\rTotalSum = 5: totalsum = totalsum + 1: ? TOTALSUM\ra1b2c3d4e5f6g7h8 = 16: ? A1B2C3D4E5F6G7H8\ra1b2c3d4e5f6g7h8i = 1\rFNA%% = 1\rA$$ = "X"\rLET B = 2: ? B\rLET 5 = 2\rLET\rC\rPRINTX\rprint = 1\rand = 1\r? D\rD =\r? D\rX=1:Y=X+1:?Y\r: : ? 1 : : ? 2 :\r? 1/0\r? 0/0\r? 5 MOD 0\r? 5 DIV 0\r? 1E308*10\r? SQR(-1)\r? 1E400\r? 2147483648 AND 1\r? 1 << -1\r? (1\r? 1)\r? 1 +\r? 1..2\r? 1.2.3\r? 1E\r? 0x\r? 0x123456789\r? 12ab\r? 1 + "A"\r? 1;2;3;4;5;6 / 0\r?--------------------------------------------------------------------------1\r?1+(2+(3+(4+(5+(6+(7+(8+(9+(1+(2+(3+(4+(5+(6+(7+(8+(9)))))))))))))))))\r?1+(2+(3+(4+(5+(6+(7+(8+(9+(1+(2+(3+(4+(5+(6+(7)))))))))))))))\rPOKE 0x41000, -1: ? PEEK(0x41000), PEEK(0x41000) AND 0xFF\rPOKE 0x41001, 3.9: ? PEEK(0x41001), PEEK(0x41000 + 1)\rPOKE 4294967040, 0\r? PEEK(0xFFFFFF9E)\rDUMP 0x41000 + 0, 1 + 1\rQ = 0x41000: DUMP Q, 2\rA = 1: LOAD "X.BIN": ? A\r? A\rNEW\rPOKE 0x40002, 99: ? B\rB = 7: ? B\rPOKE 0xFFFFFF9E, 0x2610\rE = 1: F = 2: G = 3\rH = 4\r? B; E; F; G\rhalt\r
+EXPR = ? 1+2*3, (1+2)*3, 2*3+1, 10-2-3, 100/10/5\r? -2*3, - 3 + 4, +5, --5, 2*-3\r? 7 DIV 2, -7 DIV 2, 7 MOD -2, -7 MOD 2, 1 << 4, -1 >> 28, 1 << 32\r? 5 AND 3, 5 OR 3, 5 XOR 3, NOT 0, NOT 5 AND 3\r? 1 = 1, 1 <> 1, 1 < 2, 2 <= 1, 3 > 2, 2 >= 3\r? NOT 1 = 2, 1 + 1 = 2 AND 3 < 4, 1 OR 2 XOR 3, 1 << 2 + 1, 2 + 3 < 6\r? ABS(-2.5), SGN(0), SGN(-0.1), INT(2.9), INT(-2.1), SQR(16)\r? 0x1F, 0xFFFFFFFF, 0X7fffffff, 1E3, 1.5E-3, .5, 5., 1e+2\r? 1/3; 2/3; 1E15; 1E14; 123456789012345678; 0.0001; 0.00001; -1E-100\r? -0, 0.1 + 0.2, 4.9E-324, 4.9E-324 / 2, 1.79769313486231E308\r? "A";1;"B", "C"; ""\r? "X";\r? 1,\r? "AB";TAB(5);"C";SPC(3);"D"\r? TAB(0);"E";TAB(1);"F";SPC(0);"G"\r? SPC(256)\r? TAB(-1)\rTotalSum = 5: totalsum = totalsum + 1: ? TOTALSUM\ra1b2c3d4e5f6g7h8 = 16: ? A1B2C3D4E5F6G7H8\ra1b2c3d4e5f6g7h8i = 1\rFNA%% = 1\rA$$ = "X"\rLET B = 2: ? B\rLET 5 = 2\rLET\rC\rPRINTX\rprint = 1\rand = 1\r? D\rD =\r? D\rX=1:Y=X+1:?Y\r: : ? 1 : : ? 2 :\r? 1/0\r? 0/0\r? 5 MOD 0\r? 5 DIV 0\r? 1E308*10\r? SQR(-1)\r? 1E400\r? 2147483648 AND 1\r? 1 << -1\r? (1\r? 1)\r? 1 +\r? 1..2\r? 1.2.3\r? 1E\r? 0x\r? 0x123456789\r? 12ab\r? 1 + "A"\r? 1;2;3;4;5;6 / 0\r?--------------------------------------------------------------------------1\r?1+(2+(3+(4+(5+(6+(7+(8+(9+(1+(2+(3+(4+(5+(6+(7+(8+(9)))))))))))))))))\r?1+(2+(3+(4+(5+(6+(7+(8+(9+(1+(2+(3+(4+(5+(6+(7)))))))))))))))\rPOKE 0x41000, -1: ? PEEK(0x41000), PEEK(0x41000) AND 0xFF\rPOKE 0x41001, 3.9: ? PEEK(0x41001), PEEK(0x41000 + 1)\rPOKE 4294967040, 0\r? PEEK(0xFFFFFF9E)\rDUMP 0x41000 + 0, 1 + 1\rQ = 0x41000: DUMP Q, 2\rA = 1: LOAD "X.BIN": ? A\r? A\rNEW\rPOKE 0x40002, 99: ? B\rB = 7: ? B\rPOKE 0xFFFFFF9E, 0x3A10\rE = 1: F = 2: G = 3\rH = 4\r? B; E; F; G\rhalt\r
 # funcs: the functions of stage 6 (issue #117), whose values
 # test/functions.py checks bit for bit. Each function, in upper and in
 # lower case, and PI. ^ binds more than the signs and groups to the
@@ -435,15 +437,16 @@ DUMP_redo = -d 0xFFFFFF81:2
 # as a terminal may end it, which is no empty line. The first line is typed
 # with edits: a DEL that takes back 2, the cursor key ESC [ A, which is
 # dropped, so it writes 134 at 41000. The RAM has 0x20000 words, as on the
-# MEGA65, which build/ram128k.bin writes to 0xFFFFFF9E, so 5DBFF takes a
-# word and 5DC00, the stack's room below BASIC's variables, does not. A line
+# MEGA65, which build/ram128k.bin writes to 0xFFFFFF9E, and the ROM has
+# the TLS image, so 5C7FF takes a word and 5C800, the TLS area below the
+# stack's room, does not. A line
 # with TABs for blanks writes 7 at 41002, a line of blanks only is passed
 # over, and a second line for 41002 writes 8 over the 7. Six lines are
 # skipped: zz, an address in the ROM, one of the monitor's variables, a
-# third number, 5DC00, and a line of 78 characters, 41003, 65 blanks, and
+# third number, 5C800, and a line of 78 characters, 41003, 65 blanks, and
 # 12345678, which is longer than the 76 of a line, so it writes nothing,
 # not 123456. Pasted lines after it: one of 100 blanks, which is passed
-# over; 5DBFF A and 90 blanks, which writes A over the 9, as the blanks
+# over; 5C7FF A and 90 blanks, which writes A over the 9, as the blanks
 # after the 76 characters are dropped; and 41001, 70 blanks, 3, and z,
 # whose z past the 76 is taken back by a DEL, so it writes 3 at 41001.
 # Then build/hello.bin,
@@ -455,8 +458,8 @@ BLANKS65  = $(shell printf '%65s' '')
 BLANKS70  = $(shell printf '%70s' '')
 BLANKS90  = $(shell printf '%90s' '')
 BLANKS100 = $(shell printf '%100s' '')
-LOAD_HEAD = load\r\n41000 12\177\033[A34\rzz\r100 5\rFFFFF000 1\r41001 5 6\r5DBFF 9\r5DC00 1\r\t41002\t7 \r   \r41002 8\r41003$(BLANKS65)12345678\r$(BLANKS100)\r5DBFF A$(BLANKS90)\r41001$(BLANKS70)3z\177\r
-LOAD_TAIL = \rload\r41001 7\003sys 0x40000\rdump 0x41000, 4\rdump 0x5DBFF, 1\rhalt\r
+LOAD_HEAD = load\r\n41000 12\177\033[A34\rzz\r100 5\rFFFFF000 1\r41001 5 6\r5C7FF 9\r5C800 1\r\t41002\t7 \r   \r41002 8\r41003$(BLANKS65)12345678\r$(BLANKS100)\r5C7FF A$(BLANKS90)\r41001$(BLANKS70)3z\177\r
+LOAD_TAIL = \rload\r41001 7\003sys 0x40000\rdump 0x41000, 4\rdump 0x5C7FF, 1\rhalt\r
 # arr: the arrays and HIMEM of stage 3 (issue #114), test/arr.bas typed
 # line by line. An array that no DIM made, DIM of one and of two
 # dimensions, each element 0, assignments, and the Bad subscripts of an
@@ -988,7 +991,7 @@ MAX_STEPS = 10000000
 MAX_STEPS_LONG = 20000000
 # The header of the tests' image, as basic_rom.py check shows it, but for
 # its length, which changes with the code
-HEADER_TEST = version 9.9.0+0, layout 5, 46 entries, [0-9]* words, RAM 4096 words, flags 1
+HEADER_TEST = version 9.9.0+0, layout 5, 59 entries, [0-9]* words, RAM 4096 words, flags 1
 
 # The benchmarks (doc/BASIC.md, "Tests"): Rugg/Feldman 1 to 7 and the
 # sieve, as they are written, and since stage 6 Rugg/Feldman 8. make bench prints their steps in niceemu
@@ -1133,6 +1136,8 @@ STEPS_compile3 = 60000000
 PROG_usr      = $(BUILD)/usr.bin
 PROG_load     = $(BUILD)/ram128k.bin
 PROG_load_64k = $(BUILD)/ram64k.bin
+# The ROM, the tests' unless given here: the Nexys4DDR's, of 32K words
+ROM_load_64k  = $(ROM_TEST_32K)
 $(foreach t,wav time files sect dir data pack,$(eval BASE0_$(t) = $(MON)/build/fat/super.img))
 $(foreach t,cd enter,$(eval BASE0_$(t) = $(MON)/build/fat/path.img))
 
@@ -1143,7 +1148,7 @@ $(BUILD)/ram64k.bin: | $(BUILD)
 	@echo 'FFFFFF9E 00010000' > $@
 
 # What a test needs but the ROM
-$(foreach t,$(BASIC_TESTS),$(eval test-$(t): $(PROG_$(t)) $(BASE0_$(t))))
+$(foreach t,$(BASIC_TESTS),$(eval test-$(t): $(PROG_$(t)) $(BASE0_$(t)) $(or $(ROM_$(t)),$(ROM_TEST))))
 test-load: $(MON)/build/hello.bin
 test-data: $(MON)/build/fat/full.img
 test-cd: $(MON)/build/fat/cwd.img
@@ -1175,7 +1180,7 @@ $(BASIC_TESTS:%=test-%): test-%:
 	    $(PYTHON) test/enter_card.py $(MON)/build/hello.bin $(BUILD)/enter0.img $(BUILD)/enter1.img; \
 	    sd="$$sd --sd1 $(BUILD)/enter1.img"; fi; }; \
 	card; \
-	cat $(ROM_TEST) $(PROG_$*) > $(BUILD)/$$t.full.bin; \
+	cat $(or $(ROM_$*),$(ROM_TEST)) $(PROG_$*) > $(BUILD)/$$t.full.bin; \
 	$(EMU) -s -n $(or $(STEPS_$*),$(MAX_STEPS)) -i $(BUILD)/$$t.txt $(DUMP_$*) $$opts $$sd $(BUILD)/$$t.full.bin \
 	  > $(BUILD)/$$t.raw; status=$$?; \
 	{ $(call TRIM,$(BUILD)/$$t.raw); echo "exit $$status"; \
@@ -1214,12 +1219,12 @@ $(BASIC_TESTS:%=test-%): test-%:
 	else echo "FAIL basic $$t"; diff test/$$t.expected $(BUILD)/$$t.out; exit 1; fi
 
 # The second runs, with 64K words of RAM
-$(TESTS_64K:%=test-%_64k): test-%_64k: $(BUILD)/ram64k.bin
+$(TESTS_64K:%=test-%_64k): test-%_64k: $(BUILD)/ram64k.bin $(ROM_TEST_32K)
 	@{ $(or $(INPUT_$*),$(TYPED)); } > $(BUILD)/$*_64k.txt
 	@t=$*_64k; sd=; \
 	if [ -n "$(BASE0_$*)" ]; then \
 	  cp --sparse=always $(BASE0_$*) $(BUILD)/$${t}0.img; sd="--sd0 $(BUILD)/$${t}0.img"; fi; \
-	cat $(ROM_TEST) $(BUILD)/ram64k.bin > $(BUILD)/$$t.full.bin; \
+	cat $(ROM_TEST_32K) $(BUILD)/ram64k.bin > $(BUILD)/$$t.full.bin; \
 	$(EMU) -s -n $(or $(STEPS_$*),$(MAX_STEPS)) -i $(BUILD)/$$t.txt $(DUMP_$*) $(OPTS_$*) $$sd $(BUILD)/$$t.full.bin \
 	  > $(BUILD)/$$t.raw; status=$$?; \
 	{ $(call TRIM,$(BUILD)/$$t.raw); echo "exit $$status"; } > $(BUILD)/$$t.all; \

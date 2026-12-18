@@ -43,14 +43,18 @@ RAM_MAP  = $(PYTHON) $(ROOT)/tools/ram_map.py
 ROM_PART_END = ^; The ROM.s part ends here
 MON_PARTS = $(ROOT)/monitor/build/rom/mon.nasm
 BAS_PARTS = $(addprefix $(ROOT)/basic/build/rom/,monlib.nasm mon.nasm)
-SHARED   = $(addprefix $(ROOT)/monitor/,common.nasm monlib.nasm mon.nasm) $(MON_PARTS) $(BAS_PARTS)
+TLS_PARTS = $(addprefix $(ROOT)/tls/build/rom/,monlib.nasm mon.nasm)
+SHARED   = $(addprefix $(ROOT)/monitor/,common.nasm monlib.nasm mon.nasm) $(MON_PARTS) $(BAS_PARTS) $(TLS_PARTS)
 MON_SOURCES = $(addprefix $(ROOT)/monitor/,monitor.nasm monitor_sd.nasm monitor_fat.nasm \
                 monitor_eth.nasm monitor_tcp.nasm monitor_clock.nasm monitor_basic.nasm \
-                common.nasm monlib.nasm) $(MON_PARTS)
+                monitor_tls.nasm common.nasm monlib.nasm) $(MON_PARTS)
 BAS_SOURCES = $(addprefix $(ROOT)/basic/,basic.nasm basic_expr.nasm basic_prog.nasm basic_cmd.nasm basic_net.nasm \
                 basic_time.nasm basic_dis.nasm basic_edit.nasm basic_str.nasm basic_struct.nasm basic_mach.nasm \
                 basic_trap.nasm basic_snd.nasm basic_file.nasm basic_dbg.nasm basic_comp.nasm) \
                 $(ROOT)/monitor/common.nasm $(BAS_PARTS)
+# The TLS image (doc/TLS.md, issue #235), at TLS_BASE, 0x8000, in the
+# MEGA65's ROM alone
+TLS_SOURCES = $(ROOT)/tls/tls.nasm $(ROOT)/monitor/common.nasm $(TLS_PARTS) $(ROOT)/tls/tls_end.nasm
 
 VERSION ?= $(shell git -C $(ROOT) describe --tags --always --dirty 2>/dev/null || echo unknown)
 # The folder of the card's root directory that holds NiceMon's files
@@ -89,11 +93,13 @@ CHECK_TEXTS = $(PYTHON) $(ROOT)/monitor/test/texts.py
 EQU_OF   = $(shell sed -n 's/^$(1) *\.EQU *\(0x[0-9A-Fa-f]*\).*/\1/p' $(ROOT)/monitor/common.nasm)
 BAS_BASE = $(call EQU_OF,BASIC_BASE)
 ROM_END  = $(call EQU_OF,ROM_END)
+TLS_END  = $(call EQU_OF,TLS_END)
+TLS_BASE_N = $(shell printf '%08x' $(call EQU_OF,TLS_BASE))
 CHECK_END = $(PYTHON) -c 'import sys; top = int(open(sys.argv[1]).read().split()[-2], 16); \
   end = int(sys.argv[2], 16); top < end or sys.exit(f"{sys.argv[1]} reaches {top:08X}, past its end, {end:08X}")'
 
 # The ROM, and that of the tests: each image from its Makefile, then the
-# two joined, written only when they change. Each make writes a file of
+# three joined, written only when they change. Each make writes a file of
 # its own first, named by its shell's PID, so two that run at once do not
 # race. The default goal stays the includer's: an empty .DEFAULT_GOAL
 # makes it the next target.
@@ -101,8 +107,21 @@ ROM_GOAL := $(.DEFAULT_GOAL)
 $(ROOT)/build/rom.bin $(ROOT)/build/rom_test.bin: $(ROOT)/build/rom%.bin: FORCE
 	@$(MAKE) -s --no-print-directory -C $(ROOT)/monitor build/monitor_image$*.bin
 	@$(MAKE) -s --no-print-directory -C $(ROOT)/basic build/basic_image$*.bin $(if $*,,build/basic.rom)
+	@$(MAKE) -s --no-print-directory -C $(ROOT)/tls build/tls_image.bin
 	@mkdir -p $(ROOT)/build
-	@cat $(ROOT)/monitor/build/monitor_image$*.bin $(ROOT)/basic/build/basic_image$*.bin > $@.$$$$.new; \
+	@cat $(ROOT)/monitor/build/monitor_image$*.bin $(ROOT)/basic/build/basic_image$*.bin \
+	  $(ROOT)/tls/build/tls_image.bin > $@.$$$$.new; \
+	  if cmp -s $@.$$$$.new $@; then rm $@.$$$$.new; else mv $@.$$$$.new $@; fi
+
+# The ROM of a board whose ROM has 32K words, the Nexys4DDR, and that of
+# its tests: the words below TLS_BASE, without the TLS image. The tests
+# in niceemu of 64K words of RAM, and make cosim, which has the
+# Nexys4DDR's sizes, take it. A board's build cuts its ROM itself
+# (ROM_CUT of synth/Makefile.inc).
+# The addresses have 8 hex digits, so their order is that of the text.
+CUT_ROM = awk '$$1 "" < "$(1)"' $(2)
+$(ROOT)/build/rom_32k.bin $(ROOT)/build/rom_test_32k.bin: $(ROOT)/build/rom%_32k.bin: $(ROOT)/build/rom%.bin
+	@$(call CUT_ROM,$(TLS_BASE_N),$<) > $@.$$$$.new; \
 	  if cmp -s $@.$$$$.new $@; then rm $@.$$$$.new; else mv $@.$$$$.new $@; fi
 
 # An image's part of monlib.nasm or mon.nasm: its lines up to ROM_PART_END,
@@ -115,6 +134,8 @@ ROM_REST = sed -n '/$(ROM_PART_END)/,$$p'
 $(ROOT)/monitor/build/rom/%.nasm: $(ROOT)/monitor/%.nasm
 	@$(ROM_PART)
 $(ROOT)/basic/build/rom/%.nasm: $(ROOT)/monitor/%.nasm
+	@$(ROM_PART)
+$(ROOT)/tls/build/rom/%.nasm: $(ROOT)/monitor/%.nasm
 	@$(ROM_PART)
 
 .PHONY: FORCE

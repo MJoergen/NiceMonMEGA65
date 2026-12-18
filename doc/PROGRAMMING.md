@@ -177,7 +177,7 @@ The emulator, `niceemu`, has all of them, with the differences that
 `--sd0 FILE` and `--sd1 FILE`, and its frames come from a file,
 `--eth-in`, or from UDP, `--eth-udp`.
 
-**The ROM.** The monitor gives a program at `0x40000` forty-six routines.
+**The ROM.** The monitor gives a program at `0x40000` fifty-nine routines.
 The program calls them through the dispatch table, a row of jumps at
 fixed addresses at the start of the ROM
 ([monitor/README.md](../monitor/README.md#the-dispatch-table)). BASIC,
@@ -673,6 +673,23 @@ them all:
 | -55 | `MON_E_TTIMEOUT` | No answer from the peer |
 | -56 | `MON_E_TCLOSED` | The connection is closing, after `tcp_close` |
 | -57 | `MON_E_TEOF` | The peer has closed, and every byte is read |
+
+The entries of TLS, 46 to 58 ([TLS](../monitor/README.md#tls)), have
+their own:
+
+| Error | Name | Meaning |
+|---|---|---|
+| -58 | `MON_E_NOTLS` | The ROM has no TLS image, as on the Nexys4DDR |
+| -59 | `MON_E_TLSBUSY` | A TLS connection is open already |
+| -60 | `MON_E_TLSCLOCK` | The clock of the time of day is not set |
+| -61 | `MON_E_TLSPROTO` | The server broke the protocol, or offers nothing that the client takes |
+| -62 | `MON_E_TLSALERT` | The server sent an alert |
+| -63 | `MON_E_TLSTAG` | A record's tag does not fit: it was changed on the way |
+| -64 | `MON_E_TLSROOT` | The certificates lead to no trusted root |
+| -65 | `MON_E_TLSSIG` | A signature does not fit its key |
+| -66 | `MON_E_TLSNAME` | The certificate is not for the host name |
+| -67 | `MON_E_TLSDATE` | A certificate is not valid at the time of the clock |
+| -68 | `MON_E_TLSCERT` | A certificate cannot be parsed |
 
 `MON_E_PORT`, -41, is also a port of `tcp_listen` that is 0, past 65535, or
 4510, the port of remote control.

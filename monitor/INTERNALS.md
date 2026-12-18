@@ -250,8 +250,9 @@ are the program's. A write to the ROM's addresses lands in them, and
 the monitor writes there only what it puts back: the lock's write at
 the end of `mon_reset` saves and restores the word at `0x40000`, and the
 probe of `bas_load` the one under BASIC's last word. `bin_line` writes
-from `0x40000` up to the stack's room, `0x5DC00` on the MEGA65 and
-`0x4DC00` on the Nexys4DDR, and its 7th word is that end.
+from `0x40000` up to the TLS area below the stack's room, `0x5C800`, on
+the MEGA65, whose ROM has the TLS image, and up to the stack's room,
+`0x4DC00`, on the Nexys4DDR, and its 7th word is that end.
 
 ## The loader of BASIC
 
@@ -499,19 +500,23 @@ A file structure is the fields `F_POS` to `F_LFN` of
 
 ## The ROM's words
 
-The ROM's image has 32768 words, at `0x0000`–`0x7FFF`, in two images,
-assembled apart (#152): the monitor's from 0, and BASIC's from
-`0x2800`, `BASIC_BASE` of `common.nasm`. The demo is not in it: it is a program,
+The ROM's image is three images, assembled apart (#152): the monitor's
+from 0, BASIC's from `0x2800`, `BASIC_BASE` of `common.nasm`, both to
+`0x7FFF`, and the TLS image's from `0x8000`, `TLS_BASE`, which only the
+MEGA65's ROM of 64K words has ([tls/README.md](../tls/README.md#its-words)
+counts its words). The demo is not in it: it is a program,
 `demo.bin`, whose words
 [demo/README.md](../demo/README.md#its-words) counts.
 
 <!-- romsize layout -->
 | Part | Address | Words |
 |---|---|---:|
-| The monitor | `0x0000`–`0x1B71` | 7026 |
-| Free | `0x1B72`–`0x27FF` | 3214 |
-| BASIC | `0x2800`–`0x795C` | 20829 |
-| Free | `0x795D`–`0x7FFF` | 1699 |
+| The monitor | `0x0000`–`0x1BAF` | 7088 |
+| Free | `0x1BB0`–`0x27FF` | 3152 |
+| BASIC | `0x2800`–`0x7961` | 20834 |
+| Free | `0x7962`–`0x7FFF` | 1694 |
+| TLS, the MEGA65's alone | `0x8000`–`0x811A` | 283 |
+| Free | `0x811B`–`0xFFFF` | 32485 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order
@@ -524,19 +529,20 @@ ROM is built:
 <!-- romsize monitor -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 749 | 0 |
+| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 780 | 0 |
 | `monitor_sd.nasm` | The sector routines | 48 | 0 |
 | `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2062 | 0 |
 | `monitor_eth.nasm` | The network, and its entries | 1533 | 10 |
 | `monitor_tcp.nasm` | TCP | 1576 | 0 |
 | `monitor_clock.nasm` | The clock: `clock_set`, the dates of files, and the real-time clock | 220 | 0 |
 | `monitor_basic.nasm` | The loader of BASIC's image from a card | 509 | 51 |
-| `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 152 | 3 |
+| `monitor_tls.nasm` | The entries of TLS, which go to the TLS image | 31 | 0 |
+| `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 171 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `build/folder.nasm` | The folder's name | 3 | 3 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 7026 | 69 |
+| In all | | 7088 | 69 |
 <!-- /romsize monitor -->
 
 

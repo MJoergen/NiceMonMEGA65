@@ -48,6 +48,13 @@ endif
 TOP = top
 
 ROM ?=
+# A board whose ROM ends below 0x10000 sets ROM_CUT, the first address
+# past its ROM, 8 hex digits: the words of the ROM's file from there on
+# are left out, as the TLS image at 0x8000 is on the Nexys4DDR
+# (doc/TLS.md). The addresses of a .bin file have 8 hex digits, so their
+# order is that of the text.
+ROM_CUT ?= ffffffff
+CUT_ROM  = awk '$$1 "" < "$(ROM_CUT)"' $(1) > $(2)
 ifneq ($(ROM),)
 ROM_ABS  = $(abspath $(ROM))
 GENERICS = -generic G_ROM_FILE=$(abspath build/rom_ref.bin)
@@ -124,7 +131,7 @@ XDC = $(BOARD_XDC) $(SYNTH_XDC)
 # checkpoint for rompatch.
 build/$(TOP).bit: build/$(TOP).tcl $(SRC) $(XDC) $(ROM_ABS)
 	rm -f $@ build/$(TOP).dcp build/rom_ref.bin
-	$(if $(ROM_ABS),cp $(ROM_ABS) build/rom_ref.bin)
+	$(if $(ROM_ABS),$(call CUT_ROM,$(ROM_ABS),build/rom_ref.bin))
 	bash -c "source $(VIVADO_DIR)/settings64.sh ; vivado -mode batch -source $< -log build/vivado.log -journal build/vivado.jou"
 
 # The worst path into the core and the worst out of it, from the register
@@ -208,7 +215,8 @@ rompatch:
 	@test -f build/$(TOP).dcp -a -f build/rom_ref.bin || (echo "rompatch: no checkpoint with a ROM: build the bitstream with ROM= first"; exit 1)
 	@newer="$$(find $(SRC) $(XDC) $(MAKEFILE_LIST) -maxdepth 0 -newer build/$(TOP).dcp)"; \
 	   test -z "$$newer" || (echo "rompatch: newer than build/$(TOP).dcp, build from nothing:" $$newer; exit 1)
-	bash -c "source $(VIVADO_DIR)/settings64.sh ; vivado -mode batch -nojournal -log build/rompatch.log -source ../rompatch.tcl -tclargs build/$(TOP).dcp build/rom_ref.bin $(ROM_ABS) build/$(TOP).bit"
+	$(call CUT_ROM,$(ROM_ABS),build/rom_patch.bin)
+	bash -c "source $(VIVADO_DIR)/settings64.sh ; vivado -mode batch -nojournal -log build/rompatch.log -source ../rompatch.tcl -tclargs build/$(TOP).dcp build/rom_ref.bin build/rom_patch.bin build/$(TOP).bit"
 	sed "s|^[^ ]* |$(ROM_ABS) |" build/rom.conf > build/rom.conf.new
 	mv build/rom.conf.new build/rom.conf
 	touch build/$(TOP).tcl

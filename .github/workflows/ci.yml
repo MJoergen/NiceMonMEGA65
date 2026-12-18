@@ -71,6 +71,7 @@ jobs:
       - run: make -C demo test
       - run: make -C monitor test
       - run: make -C basic -j4 test
+      - run: make -C tls test
       - run: make linktest
       - run: make screenshottest
       - run: make tftptest

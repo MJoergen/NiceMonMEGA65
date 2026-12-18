@@ -2,9 +2,10 @@
 """Measure the ROM's words, and keep their tables in monitor/INTERNALS.md.
 
 The tables of "The ROM's words" in monitor/INTERNALS.md, and of "Its
-words" in basic/README.md, are this script's output, between the comments <!-- romsize NAME --> and
-<!-- /romsize NAME -->. The ROM is two images, assembled apart, the
-monitor's and BASIC's (issue #152), and each has a table. The script
+words" in basic/README.md and tls/README.md, are this script's output, between the comments <!-- romsize NAME --> and
+<!-- /romsize NAME -->. The ROM is three images, assembled apart, the
+monitor's, BASIC's (issue #152), and the TLS image (doc/TLS.md), and each
+has a table. The script
 joins the sources of each as the Makefile does, with a label in front of each part and of each run of .ASCII
 strings, with the .DAT 0 that ends a packed one, assembles them with
 niceasm.py --symbols, and takes each part's words from the labels'
@@ -13,10 +14,11 @@ though they are .DAT words. The words it assembles must
 be those of the build's .bin, or it fails, so a label never moves a
 word.
 
-  romsize.py rom --doc D --basic-doc E [--write] --monitor B SOURCES...
-          --basic B SOURCES...
+  romsize.py rom --doc D --basic-doc E --tls-doc F [--write]
+          --monitor B SOURCES... --basic B SOURCES... --tls B SOURCES...
       the table of the ROM and the monitor's, in D, monitor/INTERNALS.md,
-      and BASIC's, in E, basic/README.md; after --monitor and --basic,
+      BASIC's, in E, basic/README.md, and the TLS image's, in F,
+      tls/README.md; after --monitor, --basic, and --tls,
       the image's .bin, then the files that its Makefile joins into it,
       in that order
   romsize.py demo --bin B --doc D [--write] SOURCES...
@@ -76,7 +78,10 @@ ROM_PARTS = {
     "monitor_tcp.nasm": "TCP",
     "monitor_clock.nasm": "The clock: `clock_set`, the dates of files, and the real-time clock",
     "monitor_basic.nasm": "The loader of BASIC's image from a card",
-    "common.nasm": "What the monitor and BASIC share: texts, IP addresses, and dates",
+    "monitor_tls.nasm": "The entries of TLS, which go to the TLS image",
+    "tls.nasm": "The header, the vectors, and the TLS area",
+    "tls_end.nasm": "The label of the image's end",
+    "common.nasm": "What the images share: texts, IP addresses, and dates",
     "monlib.nasm": "The routines that programs join, in BASIC's image without `_io_gets`",
     "mon.nasm": "Of the stubs of the entries, that of `mon_putc` alone",
     "folder.nasm": "The folder's name",
@@ -246,8 +251,10 @@ def image_table(bin_path: str, sources: list[str]) -> tuple[list[str], int, int]
 def rom_tables(args: argparse.Namespace) -> dict[str, list[str]]:
     monitor, mon_first, mon_end = image_table(args.monitor[0], args.monitor[1:])
     basic, bas_first, bas_end = image_table(args.basic[0], args.basic[1:])
+    tls, tls_first, tls_end = image_table(args.tls[0], args.tls[1:])
     rom = 0x8000
-    if mon_first != 0 or mon_end > bas_first or bas_end > rom:
+    if mon_first != 0 or mon_end > bas_first or bas_end > rom or tls_first != rom \
+            or tls_end > 0x10000:
         sys.exit("romsize.py: the images overlap, or pass the ROM")
     layout = [
         "| Part | Address | Words |",
@@ -256,8 +263,11 @@ def rom_tables(args: argparse.Namespace) -> dict[str, list[str]]:
         f"| Free | `0x{mon_end:04X}`–`0x{bas_first - 1:04X}` | {bas_first - mon_end} |",
         f"| BASIC | `0x{bas_first:04X}`–`0x{bas_end - 1:04X}` | {bas_end - bas_first} |",
         f"| Free | `0x{bas_end:04X}`–`0x{rom - 1:04X}` | {rom - bas_end} |",
+        f"| TLS, the MEGA65's alone | `0x{tls_first:04X}`–`0x{tls_end - 1:04X}` | "
+        f"{tls_end - tls_first} |",
+        f"| Free | `0x{tls_end:04X}`–`0xFFFF` | {0x10000 - tls_end} |",
     ]
-    return {"layout": layout, "monitor": monitor, "basic": basic}
+    return {"layout": layout, "monitor": monitor, "basic": basic, "tls": tls}
 
 
 def demo_tables(args: argparse.Namespace) -> dict[str, list[str]]:
@@ -341,20 +351,25 @@ def main() -> None:
                         help="BASIC's .bin, which must match, and its sources")
     parser.add_argument("--doc", required=True, help="the Markdown file with the tables")
     parser.add_argument("--basic-doc", help="for rom, the Markdown file with BASIC's table")
+    parser.add_argument("--tls", nargs="+", metavar="FILE",
+                        help="the TLS image's .bin, which must match, and its sources")
+    parser.add_argument("--tls-doc", help="for rom, the Markdown file with the TLS image's table")
     parser.add_argument("--write", action="store_true", help="write the tables into it")
     parser.add_argument("sources", nargs="*")
     # The demo's sources follow its options
     args = parser.parse_intermixed_args()
     if args.image == "rom":
         if not args.monitor or len(args.monitor) < 2 or not args.basic or len(args.basic) < 2 \
-                or not args.basic_doc:
-            parser.error("rom needs --basic-doc, and --monitor and --basic, each with a .bin "
-                         "and its sources")
+                or not args.tls or len(args.tls) < 2 or not args.basic_doc or not args.tls_doc:
+            parser.error("rom needs --basic-doc and --tls-doc, and --monitor, --basic, and "
+                         "--tls, each with a .bin and its sources")
         tables = rom_tables(args)
         basic = {"basic": tables.pop("basic")}
-        # Both are compared, so that a failure shows every table that differs
+        tls = {"tls": tables.pop("tls")}
+        # All are compared, so that a failure shows every table that differs
         ok_rom = update(args.doc, tables, args.write)
-        ok = update(args.basic_doc, basic, args.write) and ok_rom
+        ok_bas = update(args.basic_doc, basic, args.write)
+        ok = update(args.tls_doc, tls, args.write) and ok_rom and ok_bas
     else:
         if not args.bin or not args.sources:
             parser.error("demo needs --bin and its sources")

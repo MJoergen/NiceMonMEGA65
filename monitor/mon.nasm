@@ -59,7 +59,20 @@ FS_SEEK         .EQU    0x54
 FS_SIZE         .EQU    0x56
 FS_CHDIR        .EQU    0x58
 FS_CWD          .EQU    0x5A
-MON_ENTRIES     .EQU    46              ; the number of the entries above, in BASIC's header
+TLS_OPEN        .EQU    0x5C
+TLS_SEND        .EQU    0x5E
+TLS_RECV        .EQU    0x60
+TLS_STATE       .EQU    0x62
+TLS_CLOSE       .EQU    0x64
+SHA256_INIT     .EQU    0x66
+SHA256_ADD      .EQU    0x68
+SHA256_END      .EQU    0x6A
+AEAD_SEAL       .EQU    0x6C
+AEAD_OPEN       .EQU    0x6E
+X25519          .EQU    0x70
+RSA_VERIFY      .EQU    0x72
+RANDOM_FILL     .EQU    0x74
+MON_ENTRIES     .EQU    59              ; the number of the entries above, in BASIC's header
 
 ; The outputs of mon_out, as in mon.h
 MON_OUT_LINE    .EQU    1
@@ -84,6 +97,19 @@ MON_E_TRESET    .EQU    -54
 MON_E_TTIMEOUT  .EQU    -55
 MON_E_TCLOSED   .EQU    -56
 MON_E_TEOF      .EQU    -57
+
+; The errors of TLS's entries (doc/TLS.md), as in mon.h
+MON_E_NOTLS     .EQU    -58
+MON_E_TLSBUSY   .EQU    -59
+MON_E_TLSCLOCK  .EQU    -60
+MON_E_TLSPROTO  .EQU    -61
+MON_E_TLSALERT  .EQU    -62
+MON_E_TLSTAG    .EQU    -63
+MON_E_TLSROOT   .EQU    -64
+MON_E_TLSSIG    .EQU    -65
+MON_E_TLSNAME   .EQU    -66
+MON_E_TLSDATE   .EQU    -67
+MON_E_TLSCERT   .EQU    -68
 
 ; Colors for scr_color, as in mon.h: a foreground and a background,
 ; added, with no blanks, such as MON_FG_YELLOW+MON_BG_BLUE. A color left
@@ -237,6 +263,32 @@ _mon_fs_chdir
                 JMP     FS_CHDIR
 _mon_fs_cwd
                 JMP     FS_CWD
+_mon_tls_open
+                JMP     TLS_OPEN
+_mon_tls_send
+                JMP     TLS_SEND
+_mon_tls_recv
+                JMP     TLS_RECV
+_mon_tls_state
+                JMP     TLS_STATE
+_mon_tls_close
+                JMP     TLS_CLOSE
+_mon_sha256_init
+                JMP     SHA256_INIT
+_mon_sha256_add
+                JMP     SHA256_ADD
+_mon_sha256_end
+                JMP     SHA256_END
+_mon_aead_seal
+                JMP     AEAD_SEAL
+_mon_aead_open
+                JMP     AEAD_OPEN
+_mon_x25519
+                JMP     X25519
+_mon_rsa_verify
+                JMP     RSA_VERIFY
+_mon_random_fill
+                JMP     RANDOM_FILL
 _mon_scr_getx
 _scr_getx
                 JMP     SCR_GETXY

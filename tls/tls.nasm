@@ -1,0 +1,76 @@
+; The TLS image of the ROM (doc/TLS.md, issue #235): a TLS 1.3 client on
+; the monitor's TCP connections, and the pieces it is built of, SHA-256,
+; ChaCha20-Poly1305, X25519, RSA's check, and the random words. It is the
+; third image of the ROM, at TLS_BASE, 0x8000 (../monitor/common.nasm),
+; assembled apart from the monitor's and BASIC's (../rom.mk), in the
+; MEGA65's ROM alone: the Nexys4DDR's ends at 0x7FFF.
+;
+; The image starts with its header, and the vectors of the monitor's
+; entries 46 to 58 (../monitor/monitor_tls.nasm), which go to them when
+; the magic word is there. Each vector is the long form of a jump, two
+; words, as the dispatch table's entries are. The image calls the monitor
+; through the entries of the dispatch table alone, their .EQUs in
+; mon.nasm, as a program does, and knows nothing of BASIC.
+;
+; The image is this file and the files that the Makefile joins after it,
+; in this order: its copies of the monitor's common.nasm, and of its
+; parts of monlib.nasm and mon.nasm, and tls_end.nasm, whose label ends
+; the image.
+;
+; The TLS area, TLS_WORDS words, holds the state of the one connection,
+; and its record (doc/TLS.md, "The RAM"). It is below the stack's room,
+; whose place depends on the words of BASIC's RAM, so tls_area finds it
+; as the monitor's bas_ram finds them.
+
+PC              .EQU    R15
+
+                .ORG    TLS_BASE
+                .DAT    TLS_MAGIC       ; +0: the magic word, NTLS in packed ASCII
+                .DAT    65536*MON_LAYOUT+MON_ENTRIES  ; +1: the interface
+                .DAT    tls_end-TLS_BASE  ; +2: the length in words, from TLS_BASE
+                .DAT    13              ; +3: the vectors that follow
+                MOVE    PC, t_open      ; +4: tls_open, entry 46
+                MOVE    PC, t_send      ; +6: tls_send, entry 47
+                MOVE    PC, t_recv      ; +8: tls_recv, entry 48
+                MOVE    PC, t_state     ; +10: tls_state, entry 49
+                MOVE    PC, t_close     ; +12: tls_close, entry 50
+                MOVE    PC, t_sha_init  ; +14: sha256_init, entry 51
+                MOVE    PC, t_sha_add   ; +16: sha256_add, entry 52
+                MOVE    PC, t_sha_end   ; +18: sha256_end, entry 53
+                MOVE    PC, t_seal      ; +20: aead_seal, entry 54
+                MOVE    PC, t_aopen     ; +22: aead_open, entry 55
+                MOVE    PC, t_x25519    ; +24: x25519, entry 56
+                MOVE    PC, t_rsa       ; +26: rsa_verify, entry 57
+                MOVE    PC, t_random    ; +28: random_fill, entry 58
+
+; The routines that are not written yet fail with MON_E_TLSPROTO
+t_open
+t_send
+t_recv
+t_state
+t_close
+t_sha_init
+t_sha_add
+t_sha_end
+t_seal
+t_aopen
+t_x25519
+t_rsa
+t_random
+                MOVE    R1, MON_E_TLSPROTO
+                RET
+
+; tls_area: R1 = the address of the TLS area, TLS_WORDS words below the
+; stack's room, which is below BASIC's RAM: the words that its header
+; has at BAS_H_RAM, when it has the magic word and they are from
+; BAS_RAM_MIN to BAS_RAM_MAX, and else BASIC_WORDS, as the monitor's
+; bas_ram takes them. Uses R1 and R2.
+tls_area
+                MOVE    R2, @BAS_H_RAM
+                SUB     R1, R2, BAS_RAM_MIN
+                CMP     R1, BAS_RAM_MAX-BAS_RAM_MIN+1
+        ?!C     MOVE    R2, BASIC_WORDS
+                CMP     @BAS_H_MAGIC, BAS_MAGIC
+        ?!Z     MOVE    R2, BASIC_WORDS
+                SUB     R1, MON_RAM-STACK_ROOM-TLS_WORDS, R2
+                RET

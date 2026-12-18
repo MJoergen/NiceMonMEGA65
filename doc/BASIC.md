@@ -2057,8 +2057,9 @@ entries alone (#152). Its workspace is the program's RAM:
 - The top is the size of the RAM, from `0xFFFFFF9E`, less the
   variables and room for the stack. The program is from `0x40000`, the
   RAM's first word, with the RAM under the ROM first (#238). To the
-  default `HIMEM`, `0x5DC00` on the MEGA65 and `0x4DC00` on the
-  Nexys4DDR, that is 119K words and 55K. In `niceemu`, where the word
+  default `HIMEM`, `0x5C800` on the MEGA65, below the TLS area of its
+  ROM's TLS image (doc/TLS.md), and `0x4DC00` on the Nexys4DDR, that is
+  114K words and 55K. In `niceemu`, where the word
   reads 0, BASIC takes the MEGA65's size.
 - The variables are 8K words, `MON_VARS` and `BASIC_WORDS`: the
   monitor's 4K and BASIC's 4K. BASIC's were 2K, at

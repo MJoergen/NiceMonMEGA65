@@ -150,9 +150,10 @@ test:
 	$(MAKE) -C demo test
 	$(MAKE) -C monitor test
 	$(MAKE) -C basic test
+	$(MAKE) -C tls test
 
-# The tables of the ROM's words in monitor/INTERNALS.md and
-# basic/README.md, and of the demo's in demo/README.md
+# The tables of the ROM's words in monitor/INTERNALS.md,
+# basic/README.md, and tls/README.md, and of the demo's in demo/README.md
 romsize:
 	$(MAKE) -C monitor romsize
 	$(MAKE) -C demo romsize
@@ -374,7 +375,9 @@ cosimtest: $(EMU)
 	$(PYTHON) tools/cosimtest.py
 
 clean:
-	rm -rf formal/build build/release build/examples build/rom.bin build/rom_test.bin
+	rm -rf formal/build build/release build/examples build/rom.bin build/rom_test.bin \
+	  build/rom_32k.bin build/rom_test_32k.bin
+	$(MAKE) -C tls clean
 	$(MAKE) -C sim clean
 	$(MAKE) -C examples_c clean
 	$(MAKE) -C examples_nasm clean

@@ -87,6 +87,15 @@ inside `NICE`, `LOAD "GAMES/CHESS.BIN"`, in the ROM and the tools
 as text, with its entries `fs_chdir` and `fs_cwd`, table 1.11, and
 BASIC's `CD` (#217), and which `LOAD` and `RUN` of a program by a path
 set to its folder (#218).
+`doc/TLS.md` is the design and the plan of HTTPS (#235), a TLS 1.3
+client in a third image of the ROM, `tls/`, at `0x8000`, `TLS_BASE`,
+on the MEGA65 alone, with the monitor's entries 46 to 58, table 1.12,
+which fail with `MON_E_NOTLS` without it, and its TLS area of 5K words
+below the stack's room, which lowers `HIMEM` to `0x5C800`; of its
+stages, stage 0, the frame, is written. `build/rom_32k.bin` and
+`build/rom_test_32k.bin` are the ROMs without it, for the Nexys4DDR's
+tests in niceemu and `make cosim`, and `ROM_CUT` of
+`synth/nexys4ddr/Makefile` cuts a bitstream's ROM to its 32K words.
 `doc/` also has `CODING_STYLE.md`,
 `RELEASE.md`, and `RELEASE_NOTES.md`; the root keeps only `README.md`,
 `CONTRIBUTING.md`, and this file.
@@ -145,7 +154,7 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
 `nice_cpu/emulator/zig-out/bin/niceemu x.bin`. CI
 (`.github/workflows/ci.yml`, on Ubuntu 24.04) builds niceemu and runs
 `make -C sim -j4 test` and `make cosimtest` on both cores, `make examples`,
-`make -C demo test`, `make -C monitor test`, `make -C basic -j4 test`, `make linktest`, `make tftptest`, `make tcptest`, `make tcpsoak`, `make weathertest`, `make sdtest`, `make screenshottest`, `make -j4 formal`, `make lint`, and `make typecheck`.
+`make -C demo test`, `make -C monitor test`, `make -C basic -j4 test`, `make -C tls test`, `make linktest`, `make tftptest`, `make tcptest`, `make tcpsoak`, `make weathertest`, `make sdtest`, `make screenshottest`, `make -j4 formal`, `make lint`, and `make typecheck`.
 
 ## Layout
 
@@ -305,11 +314,12 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   program at 0x40000, `demo.bin`, which the release ships as an asset of
   its own and BASIC's `LOAD "DEMO.BIN"` and `SYS 0x40000` run; it left the ROM
   in V2.1 (#129).
-  The ROM is two images, assembled apart (#152), which `rom.mk` joins
+  The ROM is three images, assembled apart (#152), which `rom.mk` joins
   into `build/rom.bin`, and the tests' into `build/rom_test.bin`: the
-  monitor's at 0, and BASIC's at `0x2800`, `BASIC_BASE`, whose two
+  monitor's at 0, BASIC's at `0x2800`, `BASIC_BASE`, whose two
   vectors, the cold start and the warm start, are all the monitor knows
-  of it. `basic/`: BASIC
+  of it, and the TLS image's at `0x8000` (`tls/`, doc/TLS.md), whose
+  header and vectors are all the monitor knows of it. `basic/`: BASIC
   (`basic.nasm`, the vectors, the main loop (#54, stage 1 #112), its
   scanner of a line (#115), its keywords and messages, the decoder of
   `HELP`'s lines, which are `help.txt`, a line each, and the

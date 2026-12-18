@@ -282,7 +282,7 @@ TOK_SKIPS
                 .DAT    ts_0, ts_0, ts_0, ts_pack, ts_0, ts_0, ts_1, ts_text
 
 ; himem: R2 the top of BASIC's memory, HIMEM, or that of the RAM from
-; PROGRAM, less the variables and the stack's room. mem_top: R2 the top
+; PROGRAM, less the variables, the stack's room, and the TLS area. mem_top: R2 the top
 ; of the arrays, below the frames.
 himem
                 MOVE[M] R2, @V_HIMEM
@@ -290,6 +290,8 @@ himem
                 MOVE[M] R2, @RAM_WORDS
         ?Z      MOVE    R2, RAM_NONE
                 ADD     R2, R2, PROGRAM-MON_VARS-BASIC_WORDS-STACK_ROOM
+                CMP     @TLS_H_MAGIC, TLS_MAGIC
+        ?Z      SUB     R2, R2, TLS_WORDS  ; and the TLS area, where the TLS image is (doc/TLS.md)
                 RET
 mem_top
                 CALL    himem

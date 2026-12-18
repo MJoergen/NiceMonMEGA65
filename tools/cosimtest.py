@@ -3,7 +3,7 @@
 board.
 
 It starts "make -C sim cosim", the RTL in GHDL with its debug UART on a
-free port of 127.0.0.1, with build/rom_test.bin, the monitor of the
+free port of 127.0.0.1, with build/rom_test_32k.bin, the monitor of the
 tests, in its ROM. On it, it runs
 hwtest.py's checks of bad packets, except the one of a gap between two
 bytes, as a gap in real time is far shorter in simulated time, and its
@@ -14,7 +14,7 @@ runs the programs of hwtest.py's comparison, two of the FPU among them,
 with nicemon.py run --cosim on that port and with niceemu alone, and
 under the monitor in the ROM, with nicemon.py run --monitor, the
 monitor's test program, BASIC's LOAD, and the demo, against niceemu on
-build/rom_test.bin and the program. Each must print the same and exit with the
+build/rom_test_32k.bin and the program. Each must print the same and exit with the
 same status. The monitor's cold start must set the clock of the time of
 day from the model of the real-time clock on the I2C bus of the
 simulated system (#105). BASIC in the ROM must start its program at
@@ -47,8 +47,9 @@ from hwtest import (NICEEMU, REPO, assemble, assemble_labels, comparisons,
 from lib.boardlink import HOLD, RAM, open_link
 
 # The ROM of the simulated system, the monitor of the tests, which
-# niceemu runs too
-ROM_TEST = f"{REPO}/build/rom_test.bin"
+# niceemu runs too: that of 32K words, without the TLS image, as the
+# system has the Nexys4DDR's sizes (doc/TLS.md)
+ROM_TEST = f"{REPO}/build/rom_test_32k.bin"
 # The time of the model of the RV-3032-C7 in sim/cosim/tb_cosim.vhd, as
 # the clock counts local time: seconds since 1970 as if it were UTC
 RTC_TIME = calendar.timegm((2026, 11, 11, 12, 34, 56)) + 0.5
@@ -120,7 +121,7 @@ def main() -> None:
     hwtest.QUIET = 5.0
     hwtest.RUN_TIMEOUT = 600.0
     hwtest.I2C_WAIT = 600.0
-    subprocess.run(["make", "-s", "-C", REPO, "build/rom_test.bin"], check=True)
+    subprocess.run(["make", "-s", "-C", REPO, "build/rom_test_32k.bin"], check=True)
     with tempfile.TemporaryDirectory() as tmp:
         log_path = os.path.join(tmp, "cosim.log")
         with open(log_path, "wb") as log:

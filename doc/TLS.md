@@ -2,7 +2,7 @@
 
 This is the design note and the plan of issue #235: a TLS 1.3 client
 in the ROM, for BASIC's `HTTP$` and its TCP channels, and the news in
-`weather.bas`. Nothing of it is written yet. The issue has the
+`weather.bas`. Stage 0, the frame, is written. The issue has the
 background: what the servers need, and the ways out of the ROM's room
 that were weighed.
 
@@ -36,7 +36,7 @@ Taken on 2026-12-18.
 | `HTTP$` | `HTTP$("https://HOST", P$)`, or a host with `:443`, uses TLS. No new keyword. | |
 | Long pages | `TCP OPEN#N, H$, P, TLS`, then `TCP SEND`, `TCP$`, `TCPSTATE`, and `TCP CLOSE`, as on a plain channel. A program asks for HTTP/1.0, which the BBC answers with `Content-Length` and no chunks. | |
 | Connections | One TLS connection at a time. A second `tls_open` fails with `MON_E_TLSBUSY`. | A client fetches one page at a time. |
-| The RAM | 5K words below the monitor's variables, on a board with the image alone. The stack starts there, and BASIC's default `HIMEM` drops by 5K words, from `0x5DC00` to `0x5C800`. The Nexys4DDR keeps all of its RAM. | A record of 16 KB must be held whole before its tag is checked. |
+| The RAM | 5K words below the stack's room, on a board with the image alone. Loads end there, and BASIC's default `HIMEM` drops by 5K words, from `0x5DC00` to `0x5C800`. The stack stays where it is. The Nexys4DDR keeps all of its RAM. | A record of 16 KB must be held whole before its tag is checked. |
 | The roots | A fixed set in the image, and more as DER files in `NICE/ROOTS` on the card, read at `tls_open`. | |
 | No clock | `tls_open` fails with `MON_E_TLSCLOCK` while the clock is not set. BASIC's `DHCP` sets it with NTP. | A certificate's dates cannot be checked without it. |
 | ECDSA P-256 and SHA-384 | A new issue, #246. | example.com and the sites behind Cloudflare need them, and none of the three hosts here does. |
@@ -79,14 +79,17 @@ that the client cannot reach.
 
 ## The RAM
 
-On a board with the image, the monitor's cold start puts the TLS area,
-5K words, right below the monitor's variables: `0xFFFFCC00`–`DFFF`.
-`STACK` becomes `0xFFFFCC00` there, and the loads and BASIC's `HIMEM`
-end 5K words lower. The area holds the record buffer, 4 bytes a word,
-4.2K words, and the state: the keys, the transcript's hash, and the
-numbers of RSA-4096 and X25519, about 600 words. Where there is no
-image, nothing moves. SYSTEM.md's tables of the RAM get a column for
-it.
+On a board with the image, the TLS area, `TLS_WORDS`, 5K words, is
+right below the stack's room of 1K words: `0xFFFFC800`–`DBFF`, the RAM
+words `0x5C800`–`0x5DBFF` of a program's addresses. The stack starts at
+`0xFFFFE000` as before. A load, `bin_line` and BASIC's `LOAD`, writes no
+word in the area, and BASIC's default `HIMEM` ends below it, at
+`0x5C800`. Both test for the image's magic word at `0x8000`. The image
+finds the area as the monitor finds the stack: below BASIC's RAM, by
+the words that BASIC's header has. The area holds the record buffer,
+4 bytes a word, 4.2K words, and the state: the keys, the transcript's
+hash, and the numbers of RSA-4096 and X25519, about 600 words. Where
+there is no image, nothing moves.
 
 ## The entries
 
@@ -105,7 +108,7 @@ routine says that they are packed.
 | `aead_seal`, `aead_open` | ChaCha20-Poly1305 of RFC 8439: a key, a nonce, the extra data, and a packed buffer. `aead_open` fails when the tag does not fit. |
 | `x25519` | A scalar and a point, 8 words each, to a point. |
 | `rsa_verify` | A key, a hash, a signature, and a kind, PKCS#1 v1.5 or PSS with SHA-256. → R1 0, or an error. |
-| `random` | R1 a buffer, R2 a number of words. Fills it with words of the XADC's noise and the random word, conditioned by SHA-256. |
+| `random_fill` | R1 a buffer, R2 a number of words. Fills it with words of the XADC's noise and the random word, conditioned by SHA-256. |
 
 The errors are new `MON_E_` values, after `MON_E_TEOF`: no image, busy,
 no clock, a handshake that failed, an alert from the server, a bad
@@ -188,13 +191,14 @@ Each stage has its tests, and the dev branch passes `make -j test`,
 
 1. [x] The new issues: SSH (#245), ECDSA P-256 with SHA-384 (#246),
        and the HTTP client (#247). #235's text points to this note.
-2. [ ] The empty TLS image at `0x8000`, its header, `rom.mk`, and
+2. [x] The empty TLS image at `0x8000`, its header, `rom.mk`, and
        `make romsize`. Test: `build/rom.bin` has the magic word, the
        Nexys4DDR's build cuts it off, and `make -C monitor test` passes.
-3. [ ] Table 1.12 with every entry failing with `MON_E_NOTLS`, `mon.nasm`,
-       `mon.h`, and the stubs of `mon_c.nasm`. Test: a program in
-       `niceemu` calls each with and without the image.
-4. [ ] The TLS area and the lower `STACK` and `HIMEM` with the image.
+3. [x] Table 1.12 with every entry failing with `MON_E_NOTLS`, `mon.nasm`,
+       and the errors in `mon.h`. Test: `tls/test/gate.nasm` in
+       `niceemu` calls each with and without the image. The declarations
+       of `mon.h` and the stubs of `mon_c.nasm` come with each routine.
+4. [x] The TLS area, and the lower end of a load and `HIMEM`, with the image.
        Test: BASIC's `HIMEM` and `FRE` in both ROMs, and the expected
        files of the tests that show them.
 
@@ -213,7 +217,7 @@ steps and words in `tls/README.md`.
 4. [ ] X25519: RFC 7748's vectors, and its 1000 iterations.
 5. [ ] RSA: PKCS#1 v1.5 and PSS with MGF1, Wycheproof's vectors for
        RSA-2048 and RSA-4096 with SHA-256, the good and the bad.
-6. [ ] `random`: its output in `niceemu` is SHA-256 of the noise, as
+6. [ ] `random_fill`: its output in `niceemu` is SHA-256 of the noise, as
        given. On the R6, 1 MB of it through `ent` or NIST's tests, as in
        #230.
 

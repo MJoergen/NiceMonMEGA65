@@ -50,6 +50,15 @@ BAS_KEEP        .EQU    1               ; the flag "keep": the monitor does not 
 BAS_RAM_MIN     .EQU    0x400           ; the words of BASIC's RAM that the monitor takes, from 1K
 BAS_RAM_MAX     .EQU    0x2000          ; to 8K
 ROM_END         .EQU    0x8000          ; the end of the ROM's image, one past BASIC's part
+TLS_BASE        .EQU    0x8000          ; the TLS image (doc/TLS.md, issue #235), in the MEGA65's ROM alone, to TLS_END:
+TLS_END         .EQU    0x10000         ; one past the MEGA65's ROM, which the Nexys4DDR's ends before TLS_BASE
+TLS_H_MAGIC     .EQU    TLS_BASE        ; its header: the magic word, which a board without the image lacks,
+TLS_H_IFACE     .EQU    TLS_BASE+1      ; the interface, MON_LAYOUT in bits 31..16 and the entries it calls in 15..0,
+TLS_H_LENGTH    .EQU    TLS_BASE+2      ; the words of the image,
+TLS_H_VECTORS   .EQU    TLS_BASE+3      ; and the number of its vectors,
+TLS_VECTORS     .EQU    TLS_BASE+4      ; which follow, 2 words each, in the order of the entries 46 to 58
+TLS_MAGIC       .EQU    0x534C544E      ; NTLS in packed ASCII
+TLS_WORDS       .EQU    0x1400          ; the TLS area, below the stack's room, which no load writes and HIMEM leaves too, where the image is
 PROGRAM         .EQU    0x40000         ; where a program is: the RAM's first word, under the ROM (nice_cpu's runtime/ABI.md, issue #238)
 RAM_WORDS       .EQU    0xFFFFFF9E      ; the words of the RAM, 0 in niceemu, where there is no limit
 RANDOM          .EQU    0xFFFFFF52      ; a word that cannot be predicted, never 0, or 0 where there is none (nice_cpu's DEVICES.md §15)

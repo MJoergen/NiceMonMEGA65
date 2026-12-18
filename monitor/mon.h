@@ -215,6 +215,13 @@ enum {
     MON_E_TSIZE = -52, MON_E_TREFUSED = -53, MON_E_TRESET = -54,
     MON_E_TTIMEOUT = -55, MON_E_TCLOSED = -56, MON_E_TEOF = -57,
 };
+// The errors of TLS's entries, table 1.12 (doc/TLS.md)
+enum {
+    MON_E_NOTLS = -58, MON_E_TLSBUSY = -59, MON_E_TLSCLOCK = -60,
+    MON_E_TLSPROTO = -61, MON_E_TLSALERT = -62, MON_E_TLSTAG = -63,
+    MON_E_TLSROOT = -64, MON_E_TLSSIG = -65, MON_E_TLSNAME = -66,
+    MON_E_TLSDATE = -67, MON_E_TLSCERT = -68,
+};
 
 // A connection opened to a port of an IP address, with the rings of
 // MON_TCP_SIZES(rx, tx) bytes, each 64 or more, in the control block cb. Waits

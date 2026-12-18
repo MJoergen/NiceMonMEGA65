@@ -168,7 +168,7 @@ fails, TAB does nothing.
 | `DUMP [A] [, N]` | Shows `N` words from `A`, 4 to a row with the row's address first, all in hex. Without `A`, the words after the last shown; without `N`, 32 words. The address and the words have colors of their own (How listings look below). |
 | `DIS [A] [, N]` | Disassembles `N` instructions from `A`, a row each: the address, the instruction's 1 to 4 words, and its text, all in hex (The disassembler below). Without `A`, the instructions after the last shown; without `N`, 20. The address, the numbers, and the registers have colors of their own (How listings look below). |
 | `CLS` | Clears the screen. |
-| `VER` | The versions of the monitor and of BASIC, and of the dispatch table: `NiceMon V4.0, BASIC V4.0, dispatch table 1.11`. |
+| `VER` | The versions of the monitor and of BASIC, and of the dispatch table: `NiceMon V4.0, BASIC V4.0, dispatch table 1.12`. |
 | `IP ["A.B.C.D"]` | Shows the Ethernet station's IP address, `IP address 192.168.1.65`, or writes it first: four decimal numbers of 0 to 255 with dots between them, such as `IP "192.168.1.65"`. Anything else is no address, and `IP` says so and writes nothing. It sets the address with `net_set`, with no mask, no gateway, and no DNS server, and writes `0xFFFFFFB0`, `NET_IP` ([SYSTEM.md](../doc/SYSTEM.md#the-ethernet-station)), when the address is another, so a host connected over TCP loses its connection; the same address again changes nothing there. In `niceemu` it is a register that keeps what is written. |
 | `DHCP` | Gets the IP address from the network's DHCP server and writes it, as `IP` does, then shows it, with the mask, the gateway, the DNS server, the DHCP server, and the NTP server, if it gives one, a line each ([The network](../monitor/README.md#the-network)). Without an answer, it prints `No answer from a DHCP server` after about 8 seconds, and leaves the address as it was. |
 | `MAC ["MAC"]` | Shows the station's MAC address, `MAC address 02:4E:49:43:45:06`, or writes it first: six bytes of one or two hex digits, in either case, with colons between them, such as `MAC "02:4E:49:43:45:01"`. The first byte must be even, as an odd one makes a group address. Anything else, an empty string too, is no address, and `MAC` says so and writes nothing. It writes `0xFFFFFFB1` and `B2`, so a host connected over TCP loses its connection. Each kind of board has its own after reset: `02:4E:49:43:45:03` on the R3, `02:4E:49:43:45:06` on the R6, and `02:4E:49:43:45:0A` on the Nexys4DDR. Two boards of the same kind on one network need different MAC addresses. In `niceemu` they are registers too, `02:4E:49:43:45:00` after reset. |
@@ -427,10 +427,11 @@ in a program below).
 The program's lines start at `0x40000`, a word for each token and
 constant, and the variables follow them, then the arrays, each element
 a double, and the frames. `HIMEM` is the top of them, by default the
-top of the RAM less the room of BASIC's RAM and its stack, so that a
+top of the RAM less the room of BASIC's RAM and its stack, and on the
+MEGA65 the TLS area of HTTPS too, so that a
 routine that `SYS` calls may live above a lower `HIMEM`, as in BBC
 BASIC. `HIMEM = A` takes an `A` from the end of the variables plus the
-frames' 512 words up to that default, 384000 (`0x5DC00`) on the
+frames' 512 words up to that default, 378880 (`0x5C800`) on the
 MEGA65 and 318464 (`0x4DC00`) on the Nexys4DDR. An `A` outside them, a negative one too, is `Out of memory`, and
 `HIMEM` stays. The arrays do not count, as its `CLR` frees them, so a
 `HIMEM` may go below them. A lower `HIMEM` may be raised again, but not
@@ -1024,7 +1025,7 @@ routine lives above a lower `HIMEM`, where BASIC never writes:
 
 `HIMEM = 0x4C000` comes first, as it clears the variables. It leaves
 the 7K words from `0x4C000` up to `0x4DBFF` to the routine on the
-Nexys4DDR, and more on the MEGA65, up to `0x5DBFF`, so the program runs
+Nexys4DDR, and more on the MEGA65, up to `0x5C7FF`, so the program runs
 on both. The routine is assembled for its place, with `.ORG 0x4C000`,
 and not for the start of BASIC's program:
 
@@ -2288,12 +2289,14 @@ passes it. DEL and backspace delete, and the cursor and function keys do
 nothing. A line keeps 76 characters: blanks after them are dropped, as
 `niceemu` ignores them, and anything else after them skips the line. A
 line with anything else, or one with an address outside a program's RAM,
-`0x40000` to `0x5DBFF` on the MEGA65 and `0x40000` to `0x4DBFF` on the
+`0x40000` to `0x5C7FF` on the MEGA65 and `0x40000` to `0x4DBFF` on the
 Nexys4DDR ([Programs](../monitor/README.md#programs)), is skipped: the
 RAM repeats through the address space, so another address could reach
-the variables or the stack. The 1K words above that range, up to
-`0x5DFFF`, and to `0x4DFFF` on the Nexys4DDR, are the stack's, which `LOAD` and `SYS` run on, so a load
-leaves them, as `HIMEM` does. A second line for an address writes its
+the variables or the stack. The words above that range, up to
+`0x5DFFF`, and to `0x4DFFF` on the Nexys4DDR, are the stack's, which `LOAD` and `SYS` run on,
+and on the MEGA65 the TLS area below them
+([TLS](../monitor/README.md#tls)), so a load leaves them, as `HIMEM`
+does. A second line for an address writes its
 word over the first's, where `niceemu` rejects the file. In `niceemu`,
 where `0xFFFFFF9E` reads 0, the program's RAM goes up to the screen,
 `0xFFFEFFFF`. Its font RAM at `0xFFFE0000`–`0xFFFE1FFF` keeps only bits
@@ -2304,7 +2307,7 @@ highest address, and the number of lines skipped, with the first of them
 and the last address that a line may have:
 
     Words loaded: 601, 00040000 to 00041000
-    Lines skipped: 4, first line 2; ADDR WORD in hex, ADDR 00040000 to 0005DBFF
+    Lines skipped: 4, first line 2; ADDR WORD in hex, ADDR 00040000 to 0005C7FF
 
 The lines are shown in one row of the screen, which each line clears,
 and not on the debug link, so the screen does not scroll, and a paste
@@ -2400,7 +2403,7 @@ make names the target that failed. These are the steps:
    file, and the rows cover the 4K words with no gap and no overlap.
 2. **The header.** `tools/basic_rom.py check` reads the header of
    the tests' image of BASIC, `build/basic_image_test.bin`, and must
-   show its version, 9.9.0, the layout, the 46 entries of the
+   show its version, 9.9.0, the layout, the 59 entries of the
    dispatch table that it needs, its RAM of 4096 words, and the flag
    "keep" ([doc/BASIC_ROM.md](../doc/BASIC_ROM.md)).
 3. **The disassembler.** `test/dis.py` runs `DIS` over `test/dis.nasm`,
@@ -2661,7 +2664,7 @@ table, and `make romsize` writes it again.
 |---|---|---:|---:|
 | `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 981 | 297 |
 | `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1711 | 39 |
-| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1886 | 52 |
+| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1891 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1293 | 308 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 1822 | 237 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 192 | 44 |
@@ -2675,11 +2678,11 @@ table, and `make romsize` writes it again.
 | `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 714 | 22 |
 | `basic_dbg.nasm` | The debugger: `TRACE`, `STEP`, the line shown at a stop, `BREAK`, `VARS`, `WHERE`, and `PROFILE` | 927 | 19 |
 | `basic_comp.nasm` | The compiler: `COMPILE` | 1919 | 4 |
-| `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 152 | 3 |
+| `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1482 | 1482 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 20829 | 2710 |
+| In all | | 20834 | 2710 |
 <!-- /romsize basic -->

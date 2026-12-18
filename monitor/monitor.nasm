@@ -1,6 +1,6 @@
 ; The monitor, the program of the ROM at 0x0000 (README.md). The core boots
 ; from it at reset. It gives the programs at 0x40000 a hardware abstraction
-; layer, the HAL: forty-six routines, called through the dispatch table at
+; layer, the HAL: fifty-nine routines, called through the dispatch table at
 ; the start of the ROM, and its main loop is BASIC's (issue #54), whose
 ; statements are typed on the keyboard or sent over the line, and shown
 ; on the screen and the line.
@@ -250,7 +250,7 @@ V_T             .EQU    0xFFFFFEE0      ; 24 words for TAB, to 0xFFFFFEF7
 COLOR           .EQU    MON_FG_WHITE+MON_BG_BLACK  ; the color at the cold start
 OUT_LINE        .EQU    1
 OUT_SCREEN      .EQU    2
-TABLE_VERSION   .EQU    0x0001000B      ; what mon_version returns: 1.11
+TABLE_VERSION   .EQU    0x0001000C      ; what mon_version returns: 1.12
 PAGE            .EQU    ROWS-1          ; the rows of a Page Up or Page Down
 LINKS           .EQU    0xFFFFFFFE      ; scr_links's bits, 1 to ROWS-1
 SCR_MAX         .EQU    0x7FFF          ; the largest display offset
@@ -309,6 +309,19 @@ SCR_MAX         .EQU    0x7FFF          ; the largest display offset
                 MOVE    PC, fs_size     ; 43 at 0x56, monitor_fat.nasm
                 MOVE    PC, fs_chdir    ; 44 at 0x58, monitor_fat.nasm
                 MOVE    PC, fs_cwd      ; 45 at 0x5A, monitor_fat.nasm
+                MOVE    PC, tls_open    ; 46 at 0x5C, monitor_tls.nasm
+                MOVE    PC, tls_send    ; 47 at 0x5E, monitor_tls.nasm
+                MOVE    PC, tls_recv    ; 48 at 0x60, monitor_tls.nasm
+                MOVE    PC, tls_state   ; 49 at 0x62, monitor_tls.nasm
+                MOVE    PC, tls_close   ; 50 at 0x64, monitor_tls.nasm
+                MOVE    PC, sha256_init  ; 51 at 0x66, monitor_tls.nasm
+                MOVE    PC, sha256_add  ; 52 at 0x68, monitor_tls.nasm
+                MOVE    PC, sha256_end  ; 53 at 0x6A, monitor_tls.nasm
+                MOVE    PC, aead_seal   ; 54 at 0x6C, monitor_tls.nasm
+                MOVE    PC, aead_open   ; 55 at 0x6E, monitor_tls.nasm
+                MOVE    PC, x25519      ; 56 at 0x70, monitor_tls.nasm
+                MOVE    PC, rsa_verify  ; 57 at 0x72, monitor_tls.nasm
+                MOVE    PC, random_fill  ; 58 at 0x74, monitor_tls.nasm
 
 ; mon_reset: the cold start, entry 0, which reset runs and a program may
 ; call. F1, F0, and U of the SR are cleared, the FPU's stack emptied and
@@ -1025,7 +1038,9 @@ hist_rev
 ; BASIC's header, 0x5E000 on the MEGA65 and 0x4E000 on the Nexys4DDR
 ; with 4K words of it (bas_ram). The stack grows down from there, and its
 ; first STACK_ROOM words, which BASIC's HIMEM leaves free, are the
-; caller's, so a load ends below them, at 0x5DC00 and 0x4DC00. Where
+; caller's, so a load ends below them, at 0x5DC00 and 0x4DC00. Where the
+; TLS image is, at TLS_BASE of the MEGA65's ROM, the TLS area takes
+; TLS_WORDS more below them (doc/TLS.md), so a load ends at 0x5C800. Where
 ; RAM_WORDS reads 0, as in niceemu, the RAM goes up to the screen, and
 ; the stack is above it. A line with anything else is skipped, and a
 ; line of blanks only is passed over. A second line for an address writes
@@ -1049,7 +1064,9 @@ bin_line
                 MOVE    R6, :+
                 JMP     bas_ram         ; R2 the words of BASIC's RAM
 :
-                ADD     R2, R2, MON_VARS+STACK_ROOM  ; the monitor's, and the stack's room
+                ADD     R2, R2, MON_VARS+STACK_ROOM  ; the monitor's, and the stack's room,
+                CMP     @TLS_H_MAGIC, TLS_MAGIC
+        ?Z      ADD     R2, R2, TLS_WORDS  ; and the TLS area, where the TLS image is
                 MOVE[M] R3, @RAM_WORDS
         ?Z      ADD     R3, R2, SCREEN-PROGRAM  ; no limit
                 ADD     R3, R3, PROGRAM  ; the RAM from its first word

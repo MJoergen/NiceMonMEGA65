@@ -6,13 +6,14 @@
 - [Files](#files)
 - [The network](#the-network)
 - [TCP and DNS](#tcp-and-dns)
+- [TLS](#tls)
 - [Programs](#programs)
 - [Remote control](#remote-control)
 - [The demo](#the-demo)
 
 The ROM's image, at `0x0000`–`0x7FFF`, which the core boots from, holds:
 
-- a hardware abstraction layer, the HAL, of forty-six routines that reach
+- a hardware abstraction layer, the HAL, of fifty-nine routines that reach
   the hardware or the state the monitor keeps, called through a dispatch
   table at the start of the ROM. It is not a library: what a program can
   do for itself stays in the program.
@@ -172,7 +173,7 @@ in the next program.
 |---|---|---|---|
 | 0 | `00` | `mon_reset` | Cold start: F1, F0, and U of the SR, the FPU, the sound, the font base, and the mode word cleared, the stack, the variables, the screen, the clock of the time of day from the MEGA65's real-time clock while it is not set, the banner, BASIC's main loop. The RAM from `0x40000` is left alone. |
 | 1 | `02` | `mon_exit` | R1 a status. Back to BASIC's main loop with a fresh stack, with F1, F0, and U of the SR, the FPU, the sound, the font base, and the mode word cleared, the cursor shown and blinking, the display offset off, and the status printed where the program left the cursor, on a new line if that is not column 0; for a program that has not kept the SP of its entry. A program with the runtime's start-up code returns or calls `exit` instead, which lands here too. |
-| 2 | `04` | `mon_version` | → R1 the version of the table, major in bits 31..16, minor in 15..0: `0x0001000B`, 1.11. |
+| 2 | `04` | `mon_version` | → R1 the version of the table, major in bits 31..16, minor in 15..0: `0x0001000C`, 1.12. |
 | 3 | `06` | `mon_putc` | R1 a character, to the outputs `mon_out` selects. On the screen it goes at the cursor, which moves on, to the next row after the last column; CR moves the cursor to column 0, LF to column 0 of the next row, BS one back, and TAB to the next multiple of 8; the other control codes and `0x7F` do nothing, and `0x80` to `0x9F` go on the screen as any character, the blocks and arrows of the character ROM at `0x80` to `0x99`, blank at `0x9A` to `0x9F`, and drawn from the font RAM when a program selected it; past the last row the rows move up by one, by copying, so the rows shown are always the 2560 words at `0xFFFF0000`, as in `niceemu`. It keeps the word of `scr_links`: a wrap past the last column links the next row to its row, and a LF does not. A character that goes to column 0 of a row makes that row a line of its own, unless the cursor came there by that wrap: so a row written again from its start, after `scr_moveto` or a CR, is not part of the line above it. On the line every byte goes as it is. |
 | 4 | `08` | `mon_out` | R1 the outputs: bit 0 the line, bit 1 the screen; both at reset. → R1 the old ones. |
 | 5 | `0A` | `scr_cls` | Clears the screen in the current color, cursor home, shown and blinking, display offset 0, and the word of `scr_links`. |
@@ -216,6 +217,19 @@ in the next program.
 | 43 | `56` | `fs_size` | R1 a handle of a file opened to read, R2 the word address of 2 words. Writes the file's position, where the next `fs_read` reads, and its size to them, so the file is at its end when the two are the same. From table 1.10 on also a handle of a file opened to write, whose position and size are both the bytes it has. → R1 0, or an error: -24 for a handle of a folder or of no file, and -28 when the mount was dropped. Table 1.9. |
 | 44 | `58` | `fs_chdir` | R1 the path of a folder, as mode 2 of `fs_open` takes it: `GAMES`, `GAMES/`, or `/GAMES`. It becomes the current folder, where a name with no leading `/` starts. A path with no leading `/` goes on from the current folder, `/` is `NICE`, an empty path changes nothing, and `..` alone is the folder above. The path is walked first, so an error leaves the current folder as it was. → R1 0, or an error: -20 for `..` in `NICE`, and for a current folder of more than 255 characters, -21 and -22 as `fs_open` gives them, and -33 when the current folder itself is not on the card. Table 1.11. |
 | 45 | `5A` | `fs_cwd` | R1 the word address of 256 words. Writes the current folder's path inside `NICE` to them, one character per word up to a 0 word, such as `GAMES/OLD`, and nothing but the 0 word in `NICE`. It reads no card. → R1 its length, 0 in `NICE`. Table 1.11. |
+| 46 | `5C` | `tls_open` | R1 a TCP handle that `tcp_open` connected, R2 a host name, one character per word up to a 0 word. Does the TLS handshake on the connection, for that name, and waits for it. → R1 0, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 47 | `5E` | `tls_send` | As `tcp_send`, on a handle that `tls_open` took. → R1 the bytes taken, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 48 | `60` | `tls_recv` | As `tcp_recv`, on a handle that `tls_open` took. Does not wait. → R1 the bytes copied, 0 when none wait, `MON_E_TEOF` at the end, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 49 | `62` | `tls_state` | As `tcp_state`, on a handle that `tls_open` took. → R1 the state, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 50 | `64` | `tls_close` | R1 a handle that `tls_open` took. Ends TLS on it, then closes the TCP connection. → R1 0, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 51 | `66` | `sha256_init` | R1 the word address of a context of 26 words. Starts a hash of SHA-256 in it. → R1 0, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 52 | `68` | `sha256_add` | R1 a context, R2 the byte address of bytes, R3 their number. Adds them to the hash. → R1 0, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 53 | `6A` | `sha256_end` | R1 a context, R2 the word address of 8 words. Writes the hash to them. → R1 0, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 54 | `6C` | `aead_seal` | ChaCha20-Poly1305 of RFC 8439: encrypts bytes in place, and writes the tag after them. → R1 0, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 55 | `6E` | `aead_open` | ChaCha20-Poly1305: checks the tag of bytes, and decrypts them in place. → R1 0, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 56 | `70` | `x25519` | R1 the word address of 8 words, R2 a scalar, R3 a point, 8 words each. Writes the point of X25519, RFC 7748. → R1 0, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 57 | `72` | `rsa_verify` | Checks a signature of RSA, PKCS#1 v1.5 or PSS, with SHA-256. → R1 0, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 58 | `74` | `random_fill` | R1 the word address of a buffer, R2 a number of words. Fills them with random words. → R1 0, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
 
 By the table's own rule, it has no `mon_getc` or `mon_getc_nb`, as the
 console at `0xFFFFFF00` is the same on every board and in the emulator,
@@ -702,6 +716,26 @@ The entries run on the program's stack. The deepest of the network's,
 15, and `net_dhcp` 11, as measured in `niceemu`, within the 36 words
 of Programs below.
 
+## TLS
+
+TLS encrypts a TCP connection and checks the server's certificate, as
+HTTPS needs. The entries 46 to 58, table 1.12, are a TLS 1.3 client, and
+the pieces that it is built of, which a program may call on their own:
+SHA-256, ChaCha20-Poly1305, X25519, RSA's check, and random words. Their
+code is the TLS image of the ROM, at `0x8000`, which only the MEGA65's
+ROM has. On the Nexys4DDR each entry gives `MON_E_NOTLS`.
+[tls/README.md](../tls/README.md) has the image, and
+[doc/TLS.md](../doc/TLS.md) its design. The routines of the image are
+not written yet: each gives `MON_E_TLSPROTO`.
+
+The client keeps its state and the record it reads in the TLS area, 5K
+words of the RAM below the stack's room, `0x5C800`–`0x5DBFF`. So a load
+writes no word there, and BASIC's `HIMEM` is `0x5C800` on the MEGA65.
+One connection at a time is open.
+
+The errors are -58 to -68
+([doc/PROGRAMMING.md](../doc/PROGRAMMING.md#the-monitors-error-codes)).
+
 ## Programs
 
 - A program for the monitor is assembled at `0x40000`, with nice_cpu's
@@ -741,8 +775,10 @@ of Programs below.
   `0x5DFFF` or `0x4DFFF` down, `LOAD` of typed lines reaches 7 words
   below the top, and `LOAD` from a card 30. So a load, `LOAD` and
   `bin_line`, writes no word in the stack's first 1K words, from
-  `0x5DC00` or `0x4DC00` up, which is BASIC's default `HIMEM` too, and
-  skips such a line, as it skips one below `0x40000`.
+  `0x5DC00` or `0x4DC00` up, nor on the MEGA65 in the TLS area below
+  them (TLS above), from `0x5C800` up. That is BASIC's default `HIMEM`
+  too, `0x5C800` or `0x4DC00`. A load skips such a line, as it skips one
+  below `0x40000`.
   `nicemon.py load --monitor` writes there, and its word is then
   overwritten, as any word in the room the stack needs is.
 - A program runs once per load: the load initializes its static data and
