@@ -90,6 +90,10 @@ or, in an existing clone:
   niceemu](#the-tools-and-niceemu)).
 - `make tcptest` checks the monitor's TCP, and its timers, without a
   board (see [The tools and niceemu](#the-tools-and-niceemu)).
+- `make tcpsoak` runs 2000 connections against BASIC's TCP channels in
+  `niceemu`, with up to four at once, and checks the channels' rules
+  and the heap's, without a board (see
+  [basic/README.md](basic/README.md#testing)).
 - `make weathertest` checks the weather display, `examples_c/weather.c`,
   on the host and in `niceemu`, and its BASIC version,
   `examples_basic/weather.bas`, and runs the tests of `examples_basic/`
@@ -172,7 +176,7 @@ The rules that every change follows are in [CLAUDE.md](CLAUDE.md), under
 | [vsg.yml](vsg.yml) | The configuration of `make lint`, which checks the VHDL against [CODING_STYLE.md](doc/CODING_STYLE.md). |
 | [mypy.ini](mypy.ini) | The configuration of `make typecheck`, `mypy --strict` on the Python files that it lists: `tools/`, `font/`, `sim/gen_decode.py`, and scripts of `monitor/test/` and `basic/test/`. |
 | [CLAUDE.md](CLAUDE.md) | Instructions for Claude Code: the commands, the layout, and the pitfalls. |
-| [.github/workflows/ci.yml](.github/workflows/ci.yml) | The CI: `make -C sim test` and `make cosimtest` on both cores, with niceemu built for its step counts, `make examples`, the tests of the demo, the monitor, and BASIC, `make linktest`, `make tftptest`, `make tcptest`, `make weathertest`, `make sdtest`, `make screenshottest`, `make formal`, `make lint`, and `make typecheck`. It cannot run `make hwtest` or build a bitstream. |
+| [.github/workflows/ci.yml](.github/workflows/ci.yml) | The CI: `make -C sim test` and `make cosimtest` on both cores, with niceemu built for its step counts, `make examples`, the tests of the demo, the monitor, and BASIC, `make linktest`, `make tftptest`, `make tcptest`, `make tcpsoak`, `make weathertest`, `make sdtest`, `make screenshottest`, `make formal`, `make lint`, and `make typecheck`. It cannot run `make hwtest` or build a bitstream. |
 
 ### What is in src/
 

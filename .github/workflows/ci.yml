@@ -75,6 +75,7 @@ jobs:
       - run: make screenshottest
       - run: make tftptest
       - run: make tcptest
+      - run: make tcpsoak
       - run: make weathertest
       - run: make sdtest
 

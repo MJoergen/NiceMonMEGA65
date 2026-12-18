@@ -17,8 +17,12 @@ not taken here, that a point release's Vmajor.minor is, that doc/RELEASE_NOTES.m
 dated section for the tag, that verified.json
 is for the nice_cpu tag and the submodule's commit and says met, that the
 submodule is at that tag, and that CI passed for the commit. It then
-builds the examples, the monitor and the demo of demo/ with the tag in
-the monitor's banner and the demo's title bar, and the bitstreams of the
+builds the examples, and the monitor and the demo of demo/ with the tag
+in the monitor's banner and the demo's title bar. It runs make tcpsoak,
+the soak test of BASIC's TCP channels, and the tests of nice_bbs, a BBS
+in BASIC, from its checkout --bbs DIR, ../nice_bbs by default, unless
+--no-bbs, both on the ROM of the tests (issue #244). Then it builds
+the bitstreams of the
 R6, the R3, and the Nexys4DDR, with the monitor in the ROM and from nothing,
 each with FLOW=timing alone, as their Makefiles have it. The three build
 at once, each with its output in build/logs/BOARD.log, and a Vivado
@@ -40,7 +44,7 @@ that HEAD is still the commit of release.json, makes the annotated tag,
 pushes it, and creates the GitHub Release with gh, from the files of
 build/release/V1.0.
 
-Usage: tools/release.py Vmajor.minor[.patch] --port DEVICE [--eth IP]
+Usage: tools/release.py Vmajor.minor[.patch] --port DEVICE [--eth IP] [--bbs DIR | --no-bbs]
        tools/release.py Vmajor.minor[.patch] --publish
 
 Needs Vivado, coretool (mega65-tools), openFPGALoader, gh (logged in), and what make test needs.
@@ -54,6 +58,7 @@ import re
 import shutil
 import subprocess
 import sys
+from typing import Optional
 
 import basic_rom
 from bump import (TAG, VERIFIED, Failed, Record, badge, parallel, read_reports, retried,
@@ -294,7 +299,21 @@ def check_basic(tag: str) -> None:
         raise Failed("%s has the flags %d, not 0" % (BASIC, image[basic_rom.H_FLAGS]))
 
 
-def stage(tag: str) -> tuple[Record, str, dict[str, Record], str]:
+def check_downstream(bbs: Optional[str]) -> None:
+    """The soak test of BASIC's TCP channels, and the tests of nice_bbs,
+    a program that uses them hard, on the ROM of the tests (issue #244).
+    They run before the bitstreams, which take the longest."""
+    run(["make", "tcpsoak"])
+    if bbs is None:
+        print("release: nice_bbs's tests skipped (--no-bbs)")
+        return
+    if not os.path.isfile(os.path.join(bbs, "Makefile")):
+        raise Failed("no nice_bbs checkout at %s: give --bbs DIR, or --no-bbs to skip its tests"
+                     % bbs)
+    run(["make", "-C", bbs, "test", "NICEMON=" + REPO])
+
+
+def stage(tag: str, bbs: Optional[str]) -> tuple[Record, str, dict[str, Record], str]:
     nice = nice_tag(tag)
     check_tree()
     head = check_pushed()
@@ -309,6 +328,7 @@ def stage(tag: str) -> tuple[Record, str, dict[str, Record], str]:
     run(["make", "rom", "VERSION=" + tag])
     check_basic(tag)
     run(["make", "-C", "demo", "VERSION=" + tag])
+    check_downstream(bbs)
     # The three at once, as they share nothing (#175)
     results = parallel([board for board, _ in BOARDS], build)
     # The same options as the build, or make would build the bitstream again
@@ -383,6 +403,10 @@ def main() -> None:
                     "passed to make hwtest; needed unless --publish")
     ap.add_argument("--eth", metavar="IP", help="also test the MEGA65's Ethernet station, "
                     "with the IP address IP on this computer's network")
+    ap.add_argument("--bbs", metavar="DIR", default=os.path.join(os.path.dirname(REPO), "nice_bbs"),
+                    help="the checkout of nice_bbs, whose make test runs on the ROM of the tests, "
+                    "../nice_bbs by default")
+    ap.add_argument("--no-bbs", action="store_true", help="skip nice_bbs's tests")
     ap.add_argument("--publish", action="store_true",
                     help="tag, push, and create the GitHub Release from what is staged")
     args = ap.parse_args()
@@ -395,7 +419,7 @@ def main() -> None:
             publish(tag)
             print("release: %s is published" % tag)
             return
-        v, head, results, body = stage(tag)
+        v, head, results, body = stage(tag, None if args.no_bbs else os.path.abspath(args.bbs))
         # ARGS= keeps release's own ARGS, such as --board r3, from make hwtest
         run(["make", "hwtest", "BIT=synth/%s/build/top.bit" % args.board, "PORT=" + args.port,
              "ARGS="]

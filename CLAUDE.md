@@ -118,6 +118,7 @@ header is the authoritative address map.
     make tftpd [TFTP_DIR=d] [TFTP_PORT=69] # tools/nicemon.py tftpd for BASIC's LOAD and DIR, with listings for DIR "IP", "*.BIN"; ARGS=--write for SAVE and BSAVE (#155)
     make tftptest         # nicemon.py tftpd, and BASIC's TFTP in niceemu --eth-udp against it, no board
     make tcptest          # the monitor's TCP in niceemu against tools/lib/tcppeer.py, and its timers with --step-time, no board
+    make tcpsoak [CONNS=2000] [SEED=1] # BASIC's TCP channels, overlapping, with the channels' and the heap's rules checked (#244), no board
     make weathertest      # examples_c/weather.c (#128): its parse on the host, and the program in niceemu against tools/lib/tcppeer.py, and so examples_basic/weather.bas, and make -C examples_nasm test and make -C examples_basic test (sieve.bas, chess.bas, connect4.bas, gomoku.bas, twinkle.bas, tunes.bas, mandelbrot.bas, mandelfn.bas, mandelc.bas, tennis.bas, maze.bas) in niceemu, no board
     make sdcard CMD=ls    # the board's SD card over the link: ls [PATH], get NAME [DEST], put SRC [NAME], del NAME, mkdir [PATH], --slot N format (ETH= or PORT=); a NAME may be a path, GAMES/CHESS.BIN (#168)
     make sdnbd            # the board's SD card as a disk over NBD, for nbd-client and a mount on Linux; holds the core until Ctrl-C (ETH= or PORT=)
@@ -142,7 +143,7 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
 `nice_cpu/emulator/zig-out/bin/niceemu x.bin`. CI
 (`.github/workflows/ci.yml`, on Ubuntu 24.04) builds niceemu and runs
 `make -C sim -j4 test` and `make cosimtest` on both cores, `make examples`,
-`make -C demo test`, `make -C monitor test`, `make -C basic -j4 test`, `make linktest`, `make tftptest`, `make tcptest`, `make weathertest`, `make sdtest`, `make screenshottest`, `make -j4 formal`, `make lint`, and `make typecheck`.
+`make -C demo test`, `make -C monitor test`, `make -C basic -j4 test`, `make linktest`, `make tftptest`, `make tcptest`, `make tcpsoak`, `make weathertest`, `make sdtest`, `make screenshottest`, `make -j4 formal`, `make lint`, and `make typecheck`.
 
 ## Layout
 

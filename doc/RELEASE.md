@@ -77,6 +77,9 @@ and keep their names.
   [CONTRIBUTING.md](../CONTRIBUTING.md)).
 - For the test of the Ethernet station, the MEGA65's Ethernet port on this
   computer's network, and a free IP address there.
+- A checkout of [nice_bbs](https://github.com/MJoergen/nice_bbs) beside
+  this one, `../nice_bbs`, whose tests run on the release's ROM, with
+  what they need (its README says what).
 
 ## What must pass
 
@@ -92,6 +95,9 @@ and keep their names.
   exist first.
 - `RELEASE_NOTES.md` has a section for the tag, whose heading has the
   date: `## V1.0 (2026-10-28)`.
+- `make tcpsoak` passes, and nice_bbs's `make test`, on the ROM of the
+  tests. nice_bbs uses BASIC's TCP channels and its heap harder than
+  this repository's tests do, and found #237, #239, and #243.
 - All three bitstreams meet timing.
 - `make hwtest` passes on a MEGA65 R6, or an R3, with its Ethernet station when
   `--eth` is given.
@@ -134,7 +140,11 @@ and keep their names.
    the R3's bitstream is the one tested.
 
    This changes nothing in git. It checks the conditions above, builds
-   the examples and the three bitstreams from nothing, each with the
+   the examples, and runs `make tcpsoak` and nice_bbs's `make test`,
+   which take about 5 minutes. `--bbs DIR` in `ARGS` names another
+   checkout of nice_bbs, and `--no-bbs` skips its tests, for a release
+   whose ROM it cannot run yet, which its notes should then say. Then
+   it builds the three bitstreams from nothing, each with the
    directives for timing, `FLOW=timing`, as the boards' Makefiles have
    it. The three build at once, each with its output in a log of its
    own, `build/logs/r6.log`, `r3.log`, and `nexys4ddr.log`. A Vivado

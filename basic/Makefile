@@ -42,7 +42,7 @@ MON_TEST = $(MON)/test
 FOLDER_TEXTS = ($(call PACKED,E_FS29,no folder $(FOLDER_UC) on the card); \
   $(call PACKED,S_DIROF,Directory of $(FOLDER_UC)))
 
-.PHONY: all test check-folder bench ecma55 fmt clean
+.PHONY: all test check-folder bench ecma55 tcpsoak fmt clean
 
 all: $(BUILD)/basic.rom
 
@@ -988,6 +988,15 @@ BENCH = bench/bm1.bas bench/bm2.bas bench/bm3.bas bench/bm4.bas bench/bm5.bas \
 
 bench: $(ROM_TEST)
 	@$(PYTHON) test/bench.py --table $(EMU) $(ROM_TEST) $(BENCH)
+
+# The soak test of TCP's channels whose lifetimes overlap, test/tcpsoak.py
+# (issue #244): CONNS connections against tools/lib/tcppeer.py, with the
+# seed SEED. It takes about half a minute, with the host's times, so make
+# test does not run it; make tcpsoak and tools/release.py do.
+CONNS ?= 2000
+SEED  ?= 1
+tcpsoak: $(ROM_TEST)
+	@$(PYTHON) test/tcpsoak.py $(EMU) $(ROM_TEST) $(CONNS) $(SEED)
 
 # The ECMA-55 conformance suite, NBS SP 500-70 (doc/BASIC.md, "Tests"):
 # bas55 2.0's 208 programs, fetched into $(BUILD)/ecma55 the first time,

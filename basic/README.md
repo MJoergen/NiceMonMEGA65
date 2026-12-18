@@ -2512,6 +2512,22 @@ line that BASIC did not take, or `noend`, when it waits for `INPUT`,
 with `; bas55 stops` after it when bas55 reports an error. It compares
 the lines with `test/ecma55.expected`, and prints those that changed.
 
+`make -C basic tcpsoak`, or `make tcpsoak` at the top, runs the soak
+test of TCP's channels, `test/tcpsoak.py`, apart from `make test`, as
+it takes about half a minute. Its program is an echo server on three
+channels of one port. The peer of `tools/lib/tcppeer.py` makes `CONNS`
+connections, 2000 by default, in phases of one caller at a time and of
+up to four at once. Each sends lines of its own, and ends with its FIN,
+a reset, or a line that asks BASIC to close first. The program keeps
+40 strings that change between the connections. After each `TCP
+LISTEN`, it checks with `PEEK` that no two channels have one handle,
+and that each handle that the monitor has in use is in the block of
+one open channel. The test checks that each connection got back its
+own bytes, that `FRE(0)` does not fall, and that the holes of the
+heap after a sweep stay small. `SEED` chooses the connections, 1 by
+default. It caught the bugs of #237, #239, and #243 on the ROMs from
+before their fixes, and `tools/release.py` runs it.
+
 ## Its words
 
 BASIC's image is at `0x2800`–`0x7FFF`, 22528 words, of which the

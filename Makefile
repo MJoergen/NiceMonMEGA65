@@ -17,7 +17,7 @@ EMU     = nice_cpu/emulator/zig-out/bin/niceemu
 ROOT    = .
 include rom.mk
 
-.PHONY: help test formal lint typecheck diagrams romsize examples demo rom r3 r6 nexys4ddr cor bump release load run mon sdcard sdnbd flash hwtest linktest sdtest ecma55 tftpd tftptest tcptest weathertest screenshottest cosim cosimtest clean
+.PHONY: help test formal lint typecheck diagrams romsize examples demo rom r3 r6 nexys4ddr cor bump release load run mon sdcard sdnbd flash hwtest linktest sdtest ecma55 tcpsoak tftpd tftptest tcptest weathertest screenshottest cosim cosimtest clean
 
 # Every target but these needs the nice_cpu submodule
 ifeq ($(wildcard nice_cpu/hdl/src/nice_pkg.vhd),)
@@ -124,6 +124,11 @@ help:
 	@echo "                  against it, without a board"
 	@echo "  make tcptest    check the monitor's TCP in niceemu against tools/lib/tcppeer.py,"
 	@echo "                  and its timers with --step-time, without a board"
+	@echo "  make tcpsoak [CONNS=2000] [SEED=1]"
+	@echo "                  a soak test of BASIC's TCP channels in niceemu: CONNS"
+	@echo "                  connections against tools/lib/tcppeer.py, up to 4 at once,"
+	@echo "                  with the rules of the channels and the heap checked,"
+	@echo "                  without a board; tools/release.py runs it"
 	@echo "  make weathertest  check examples_c/weather.c, its parse on the host and the"
 	@echo "                  program in niceemu against tools/lib/tcppeer.py, and so"
 	@echo "                  examples_basic/weather.bas, and run the tests of"
@@ -348,6 +353,10 @@ tcptest: $(EMU) build/rom_test.bin
 # The ECMA-55 conformance suite on BASIC in niceemu (basic/Makefile)
 ecma55: $(EMU) build/rom_test.bin
 	$(MAKE) -C basic ecma55
+
+# The soak test of BASIC's TCP channels (basic/Makefile, issue #244)
+tcpsoak: $(EMU) build/rom_test.bin
+	$(MAKE) -C basic tcpsoak
 
 weathertest: $(EMU) build/rom_test.bin
 	$(MAKE) -C examples_c build/weather.bin test
