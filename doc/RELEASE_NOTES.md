@@ -21,6 +21,18 @@ The release candidates pinned these:
 
 nice_cpu's `RC01` and `RC03` have no tag here.
 
+## V4.0.1
+
+**Fixed.**
+
+- Two TCP channels in BASIC no longer get the same connection. When a
+  channel's close ended just as `TCP LISTEN` or `TCP OPEN` ran, the
+  new channel could get the closed channel's connection number. The
+  closed channel then reported the new connection's state in
+  `TCPSTATE`, and `TCP$` took its bytes. Now the closed channel is
+  closed in BASIC too, and `TCPSTATE` gives 0 for it
+  ([#243](https://github.com/MJoergen/NiceMonMEGA65/issues/243)).
+
 ## V4.0 (2026-12-17)
 
 **Upgrade notes.**

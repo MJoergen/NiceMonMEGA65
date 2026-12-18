@@ -1584,7 +1584,10 @@ monitor had the entries, 26 to 31, since #111.
   handle the monitor gave it. `TCP LISTEN` and `TCP OPEN` look at all
   four with `tcp_state` first, and close those whose handle is free,
   as the monitor gives out the first free handle, and two channels
-  must not hold one.
+  must not hold one. The entry polls the network before it takes a
+  handle, and that poll may free the handle of a channel that was
+  closing, so after the entry they also close any other channel whose
+  block has the handle that it gave (#243).
 - **`LISTEN`** is a keyword of the kind `K_SEP`, as `OPEN`, `SEND`,
   and `CLOSE` are. `TCP$` and `TCPIP$` are functions of strings,
   `K_SFN`, and `TCPSTATE` one of numbers, `K_SNUM`. `TCP`, `LISTEN`,

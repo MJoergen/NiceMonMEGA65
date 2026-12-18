@@ -201,8 +201,10 @@ prog_drop
 ; two rings, packed. A channel whose handle the monitor has freed, by a
 ; close that ended, or by a reset, is closed when tch finds it so. As
 ; the monitor gives out the first free handle, TCP LISTEN and TCP OPEN
-; do that for every channel first, so that no two channels have one
-; handle. While a channel is open, poll_key and key_con call net_poll.
+; do that for every channel first, and after the entry close any other
+; channel with the handle it gave, as the entry's poll may have freed
+; it, so that no two channels have one handle (issue #243). While a
+; channel is open, poll_key and key_con call net_poll.
 V_TCH           .EQU    0xFFFFE914      ; the block of each channel, or 0, TCH_N words
 TCH_N           .EQU    4               ; the channels, as many as the monitor's connections
 TCP_CB          .EQU    32              ; the words of the monitor's control block before its rings
@@ -283,12 +285,24 @@ tcp_listen
                 CALL    TCP_LISTEN
 ; tch_done: the end of TCP LISTEN and TCP OPEN, with R1 the handle or the
 ; failure, raised with io_fail, R7 the channel's word, and its block on
-; the stack: the handle to the block, and the block to the channel
+; the stack: the handle to the block, and the block to the channel. Any
+; other channel whose block has that handle is closed first: its handle
+; was freed in the entry's poll, after tch_all (issue #243). Uses R1-R6.
 tch_done
                 POP     R6
                 TST     R1
         ?N      JMP     io_fail
                 MOVE    @R6, R1
+                MOVE    R2, V_TCH       ; R7's word is 0 still
+:
+                MOVE[M] R3, @R2
+        ?Z      JMP     :+              ; closed
+                CMP     @R3, R1
+        ?Z      CLR     @R2             ; the same handle: freed
+:
+                MOVE    R2++, R2
+                CMP     R2, V_TCH+TCH_N
+        ?!Z     JMP     :--
                 MOVE    @R7, R6
                 RET
 
