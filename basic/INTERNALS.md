@@ -96,7 +96,9 @@ used.
 | `0xFFFFE0F8`–`E0FF` | `V_PLOOP` | `basic_snd` | The index in each voice's queue where an `L` goes back to |
 | `0xFFFFE100`–`E4FF` | `V_PQ` | `basic_snd` | `PLAY`'s queues of events, 128 words (`PQ_SIZE`) for each voice |
 | `0xFFFFE500`–`E6FF` | `V_WBUF` | `basic_snd` | The bytes read from a WAV file, one a word, 512 words |
-| `0xFFFFE700`–`E7DD` | `V_CBUF` | `basic_file` | The buffers of the channels 1 and 2, 111 bytes (`CBUF`) each, one a word |
+| `0xFFFFE700`–`E7DB` | `V_CBUF` | `basic_file` | The buffers of the channels 1 and 2, 110 bytes (`CBUF`) each, one a word |
+| `0xFFFFE7DC` | `V_PTAB` | `basic_dbg` | `PROFILE`'s table in the heap, or 0 (#229) |
+| `0xFFFFE7DD` | — | | |
 | `0xFFFFE7DE` | `V_WIN` | `basic_mach` | The `WINDOW`: its left column plus 0x80, its right column times 0x100, its top row times 0x10000, and its bottom row times 0x1000000, or 0 for none (#227) |
 | `0xFFFFE7DF` | `V_WCUR` | `basic_mach` | The window's cursor: its column plus its row times 0x10000, on the screen |
 | `0xFFFFE7E0`–`E7EF` | `V_CH` | `basic_file` | The channels' states, 8 words (`CH_WORDS`) each: the handle plus 1, the mode, the next byte, the end of the bytes, the buffer, a word not used, and `PRINT#`'s column |
@@ -525,21 +527,25 @@ names its owner. The owner is a variable, by its offset, an element of
 an array, by its offset with `0x40000000`, or an entry of the stack of
 strings while an expression runs, with `0x80000000`. A block of a
 channel of TCP has `0xFFFFFFF0` and the channel less 1, and that of a
-compiled function `0xE0000000` and the function's offset. An assignment
+compiled function `0xE0000000` and the function's offset. The table of
+`PROFILE`'s counts has `0xFFFFFFFE`, and `V_PTAB` its address: its
+first 14 words are its own, and then each line's counts are at the
+line's offset from `V_PBEG`, the cycles in two words and how often the
+line was come to in a third. An assignment
 keeps a new block as the variable's, and copies any other string, a
 constant too, into a block.
 
 The heap grows down from the frames to the end of the arrays. A block
 is never freed. When the room runs out, one sweep goes down the heap
 and moves each live block up, a block whose owner still points to it,
-and sets its owner's address again. The blocks of TCP and of compiled
-functions stay in their place. The room above one is a dead block, a
+and sets its owner's address again. The blocks of TCP, of compiled
+functions, and of `PROFILE` stay in their place. The room above one is a dead block, a
 hole, and the sweep moves the live blocks below into its top, where
 they fit exactly or leave 2 words or more, and the rest of them up as
 far as the pinned block. So the room above a pinned block is lost only
 until the next sweep, and its own room until a sweep after it is gone.
 `CLR`, `RUN`, `NEW`, and `HIMEM`
-empty the heap. An edit keeps it.
+empty the heap. An edit keeps it, but drops `PROFILE`'s table.
 
 ### Compiled functions
 

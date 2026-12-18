@@ -264,6 +264,8 @@ st_fnret
 fn_leave
                 CALL    unwind
                 MOVE    @V_CUR, @2[R1]
+                AND[M]  R0, @V_DBG, DBG_PROF
+        ?!Z     CALL    prof_ret        ; PROFILE's hook (basic_dbg.nasm)
                 MOVE    @V_SSB, @3[R1]
                 MOVE    @V_STMT, @6[R1]
                 MOVE    @V_SFP, @7[R1]

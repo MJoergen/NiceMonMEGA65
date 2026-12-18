@@ -559,6 +559,103 @@ A program that has `TRACE` on or a breakpoint, or that runs after
 keyboard at each statement. So the keys typed while it runs go into the
 keys typed ahead at once, and CTRL-C stops it at the next statement.
 
+### Measuring performance
+
+A program that is too slow usually spends most of its time in a few
+lines. Find them first: they are the ones worth making faster.
+
+**`TI` around a part.** `TI` is the time in microseconds, so its value
+before and after a part gives the part's time:
+
+```
+10 T = TI
+20 FOR I = 1 TO 1000: A = SQR(I): NEXT
+30 PRINT (TI - T) / 1000; " MS"
+```
+
+This needs a guess of where to look. Around the body of a `PROC` that
+calls itself, the time of the inner calls is in the outer one's too,
+so a sum of such times counts them twice.
+
+**`PROFILE`** measures every line at once, on the board alone, with no
+change to the program. It counts the cycles of the clock that each line
+takes, so the time of the floating-point unit counts as it is.
+
+| Statement | What it does |
+|---|---|
+| `PROFILE ON` | Clears the counts, and counts from the next statement on. It may be typed before `RUN`, or be in the program, around the part to measure. `RUN` keeps it on, as it keeps `TRACE`. |
+| `PROFILE OFF` | Stops counting, and keeps the counts. |
+| `PROFILE` | Lists the routines and the lines that took the most time, the most first. CTRL-C stops it. |
+
+Here `chess.bas` played itself for four half-moves on the MEGA65 R6,
+with `THINKSECONDS = 2`, a line `55 PROFILE ON`, and `PROFILE` after
+the fourth:
+
+```
+ 58.3%    1622 ms           3740 DEF PROCGENERATE
+ 13.8%     385 ms           4110 DEF PROCPAWNMOVES
+  8.5%     237 ms           2930 DEF PROCSEARCH
+  6.5%     181 ms           5220 DEF PROCMAKEMOVE(CODE)
+  4.3%     119 ms           5610 DEF PROCUNMAKEMOVE
+
+ 14.3%     398 ms    23864  3890 IF TARGET THEN EXIT
+ 11.2%     311 ms    20016  3920 IF TARGET * SIDE < 0 AND TARGET <> 7 THEN PROC
+  8.5%     238 ms    23864  3880 TOSQUARE += RAYSTEP: TARGET = BOARD%(TOSQUARE)
+  6.3%     175 ms    20016  3860 RAYSTEP = DIRECTION%(RAY): TOSQUARE = FROMSQUA
+  4.8%     133 ms     6680  4250 IF TARGET * SIDE < 0 AND TARGET <> 7 THEN IF T
+  2.6%      71 ms    20016  3870 DO
+  2.4%      67 ms     6806  3900 IF CAPTURESONLY = 0 THEN PROCADDMOVE(FROMSQUAR
+  2.4%      66 ms    20016  3930 NEXT RAY
+  1.6%      45 ms     3340  4270 IF ENPASSANT THEN IF ABS(ENPASSANT - FROMSQUAR
+  1.6%      45 ms     6682  3800 PIECE = BOARD%(FROMSQUARE) * SIDE
+```
+
+Each row has the share of the time of all the lines counted, the time
+in milliseconds, how often the line was come to, and the line as `LIST`
+shows it, cut to the row. A line is come to when its first statement
+runs, so a loop within one line counts once. A routine is the lines
+from a `DEF PROC`, or the `DEF FN` of a function over lines, up to the
+next such `DEF`, and its row shows the `DEF`. The lines before the first
+one are a routine too, shown by the program's first line. Up to 5
+routines come first, when the program has such a `DEF`, and then up to
+10 lines. A line that took no time is left out.
+
+Here `PROCGENERATE` takes more than half of the time, and its loop over
+the rays, lines 3860 to 3930, most of that. These lines are the ones to
+make faster: with variables with `%`, which are whole numbers
+([Numbers](#numbers)), or as a function for `COMPILE` ([Compiled
+functions and procedures](#compiled-functions-and-procedures), and [The
+speed of compiled code](#the-speed-of-compiled-code)).
+
+What the numbers do not say:
+
+- The time of a function of `DEF FN` on one line, and of a compiled
+  function or procedure, counts for the line that calls it. The lines
+  of a function over lines count on their own, and so do those of the
+  handler of `ON FRAME GOSUB`.
+- A wait counts for the line that waits, such as that of `INPUT`,
+  `GETKEY`, or `SLEEP`. A stop does not count: the time from `STOP`,
+  CTRL-C, a breakpoint, or an error up to `CONT` counts for no line.
+- `PROFILE` leaves its own time out, but it makes the program slower on
+  the clock, by some 15 percent in `chess.bas`. So a program that keeps
+  to the clock does less: `chess.bas` searches fewer moves in its
+  seconds, and the handler of `ON FRAME GOSUB`, which runs once a
+  frame, has a larger share than without `PROFILE`.
+
+The counts take as many words as the program, from the room of the
+strings, so `FRE` shows that much less. They are made when the first
+line runs after `PROFILE ON`, or after `RUN`, which starts them from 0
+again, as `CLR` does. An edit of the program, `NEW`, `LOAD`, and
+`HIMEM` drop them, and `PROFILE` then lists nothing. Where there is no
+room for them, the line is `Out of memory`.
+
+The handler of [Once a frame](#once-a-frame) shows another way, with
+`FRAMELINE`: it samples the line that runs, 60 times a second, and
+needs no room for the counts, but gives shares, not times, and only
+after some seconds of a run.
+
+`PROFILE` is a keyword, so it is no name of a variable.
+
 ### Compiled functions and procedures
 
 `COMPILE` turns a function of `DEF FN` into machine code, in the memory
@@ -2463,6 +2560,7 @@ make names the target that failed. These are the steps:
 | `str` | The ROM, with `--step-time` and `test/str.bas` typed | The strings: variables, `+`, each function and the edges of its arguments, the comparisons, alone and in `IF`, the errors, arrays of strings, `IP` with a string expression, `TIME$`, `GET`, `READ`, `DATA`, and `RESTORE`, with a quoted comma and empty items, `LIST` of their tokens, `INPUT` of strings, and a program that fills a small heap until it is swept, again and again. |
 | `mach` | The ROM, with `--step-time` and `test/mach.bas` typed | `TI`; `FOREGROUND` and `BACKGROUND` by number and by red, green, and blue, read back from the screen's words; `CURSOR` to a place, its limits, `ON`, `OFF`, and the styles; `RCURSOR`; their errors and `LIST`; `KEY`, its errors, and the signature of the keys; and `SLEEP`, timed with `TI`, broken by CTRL-C and gone on with `CONT`. |
 | `dbg` | The ROM, with `--step-time` and `test/dbg.bas` typed | `TRACE ON` over `FOR`, `GOSUB`, and `STOP`, and `CONT`; `STEP` after a `STOP`, into a `GOSUB`, up to an error and `Can't continue`, and after a line typed before it; `TRACE` and `STEP`'s errors; `TRACE` with `STEP`; the reversed statement on the screen, read with `PEEK`, in `LIST`'s colors and with `LISTO 1`, and in the screen's last row, up to the line's end and over a wrap, with the cells after it not reversed; `STEP` into a `PROC` and a `TRAP`'s handler, and over a function over lines; `STOP` in a function over lines, with no line shown; the break key and `STEP`; and `ON FRAME`'s handler between the steps; `VARS` with no variables, in a program, and after a stop, with each kind, a never-assigned name and a function's parameter left out, and a long string cut, its colors with `LISTO 3` and `LISTO 1`, `VARS 1`'s `Syntax error`, and `VARS` after `CLR`; `WHERE` with no frames, in a program, in a function over lines, after an error there, with the variables of the `PROC` it shows, `RETURN` and `CONT` after it, after a typed error, with a typed `FOR`, `WHERE 1`'s `Syntax error`, after `CLR` and an edit, in a `TRAP`'s handler, and in `ON FRAME`'s handler; the frames of an error in a `PROC` that a typed line called, 40 times with no `Out of memory`, kept for `WHERE` and `VARS`, dropped by the next line with the `LOCAL`s set back, and gone on with by `ENDPROC` (#236); the frames of a typed line, with `RETURN` and `NEXT` after a typed line that took its place, or that the tokenizer did not end, and after a short one, and a typed `PROC` and a typed `LOOP` of the program's `DO`; `BREAK` set, set again, listed, and removed, at a line that is not there, a 9th, with `CONT` and `STEP` from its stop, in a `PROC` and a function over lines, with `TRACE`, after `RENUMBER` and an edit, with no number, in a program, after `NEW`, and of a deleted line, which `RENUMBER` removes. |
+| `prof` | The ROM, with `--step-time` and `test/prof.bas` typed | `PROFILE` with no counts, and its `Syntax error`s; `PROFILE ON` before `RUN`, with a function on one line, a function over lines, a `PROC`, and a `GOTO`, listed as routines and lines; the counts kept by `PROFILE OFF`, and cleared by `PROFILE ON`; the debugger's words of `PROFILE ON` and `OFF`; no counts after an edit; `PROFILE ON` and `OFF` in a program, and its counts after `CLR`, with no routines; the handler of `ON FRAME GOSUB`; a line cut to the row, and one after a `GOTO`; `PROFILE` with `TRACE`; and no time counted from a `STOP` to `CONT`. |
 | `find` | The ROM alone, with `test/find.bas` typed | `FIND` with no program; by a keyword in either case, in a `REM`, a `DATA`, and a string, with the delimiter `"` too, which matches exactly; with another delimiter, of a quote; a constant in hex; each form of the range, and no match; the `Syntax error`s of `FIND` and `CHANGE`; the reversed matches on the screen, read with `PEEK`, in `LIST`'s colors, over a colon, and with `LISTO 1` in the user's, and `LIST` plain after them, and a match at a line's end in the screen's last row, with the row after it not reversed; `CHANGE` answered `Y`, `N`, another key, and `*`; a change of a name, of a string's text, of a constant in hex, one that fails at its entry, and one that empties a line; `FIND` in a program, which goes on, and `CHANGE` there, which ends at `READY.` with no `CONT`; a change to fewer than 255 characters and one past them; a line longer than `FIND`'s buffer; and the break key after `CHANGE`. |
 | `pack` | The card's image, with `test/pack.bas` typed | The text of `REM` and `DATA`, packed four characters a word: texts of 0 to 5 characters, their `LIST`, and their words, read with `PEEK`; `READ` of items in quotes with commas and colons, of a last item that ends at a word's boundary, of an empty `DATA`, and after `RESTORE`; `FIND` and `CHANGE` in that text, and `FIND` in a program; `SAVE` and `LOAD` of the program; a `REM` and a `DATA` of 254 characters; and a `DATA` with characters above `0x7F`. |
 | `frame` | The ROM, with `--step-time` and `test/frame.bas` typed | `FRAME`; `ON FRAME GOSUB`'s handler, counted per frame, `ON FRAME OFF`, in `SLEEP`, past a program's `GOSUB`, slower than a frame, and after `STOP` and `CONT`; an error in it, with `TRAP` and without; its errors; `FRAMELINE`, which counts a slow line and not the one after it, in `SLEEP`, in a `PROC` of the handler, outside the handler, and after `STOP` and `CONT`. |
@@ -2561,27 +2659,27 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 976 | 295 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 981 | 297 |
 | `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1711 | 39 |
-| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1885 | 52 |
+| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1886 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1293 | 308 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 1822 | 237 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 192 | 44 |
 | `basic_dis.nasm` | The disassembler of `DIS` | 744 | 81 |
 | `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1162 | 5 |
-| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1352 | 11 |
-| `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 873 | 45 |
+| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1358 | 11 |
+| `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 877 | 45 |
 | `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 1059 | 11 |
 | `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 496 | 20 |
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 1950 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 714 | 22 |
-| `basic_dbg.nasm` | The debugger: `TRACE`, `STEP`, the line shown at a stop, `BREAK`, `VARS`, and `WHERE` | 434 | 17 |
+| `basic_dbg.nasm` | The debugger: `TRACE`, `STEP`, the line shown at a stop, `BREAK`, `VARS`, `WHERE`, and `PROFILE` | 927 | 19 |
 | `basic_comp.nasm` | The compiler: `COMPILE` | 1919 | 4 |
 | `common.nasm` | What the monitor and BASIC share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
-| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1464 | 1464 |
+| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1482 | 1482 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 20302 | 2688 |
+| In all | | 20829 | 2710 |
 <!-- /romsize basic -->

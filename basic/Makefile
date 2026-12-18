@@ -750,6 +750,16 @@ MACH_TAIL = \003CONT\rNEW\r10 A = TI: SLEEP 0.25: B = TI: PRINT B - A >= 250000,
 # runs between its steps unseen, short, as the keys typed after a
 # program that runs go into the ring of the keys typed ahead.
 DBG_TAIL = NEW\r5 I = 0: J = 0\r10 I = I + 1: J = J + 1: GOTO 10\rRUN\r\003STEP\rSTEP\rSTEP\rPRINT I - J < 2\rNEW\r10 N = 0: ON FRAME GOSUB 100: STOP\r20 A = 1: B = 2: C = 3: D = 4: E = 5\r30 STOP: END\r100 N = N + 1: RETURN\rRUN\rSTEP\rSTEP\rSTEP\rSTEP\rSTEP\rSTEP\rCONT\rPRINT N > 1\rHALT\r
+# prof: PROFILE (issue #229), test/prof.bas typed line by line, with
+# --step-time, so that the times are the same in each run. PROFILE with
+# no counts and its Syntax errors; PROFILE ON before RUN, with a FN on
+# one line, a FN over lines, a PROC, and a GOTO, as routines and lines;
+# the counts kept by PROFILE OFF and cleared by PROFILE ON; the bits of
+# V_DBG and V_DON; no counts after an edit; PROFILE ON and OFF in a
+# program, the counts after CLR, and ON FRAME's handler; a line cut to
+# the row; TRACE with PROFILE; and no time counted from STOP to CONT.
+# Its runs are short, as the keys typed after a program that runs go
+# into the ring of the keys typed ahead.
 # find: FIND and CHANGE (issue #162), test/find.bas typed line by line,
 # with the answers to CHANGE's questions as keys on a line, after which
 # its CR is an empty line. FIND with no program; by keyword in either
@@ -1034,7 +1044,7 @@ SCRIPT_TESTS = header dis numbers functions compiled bench ntp tftp web udp tcp 
 BASIC_TESTS  = cmds basic expr funcs prog keys edit long move view redo \
                lines arr str struct proc mach frame snd inst play loop \
                sample wav snd_none trap int kw sfn swap spr char window graphic dbg \
-               find pack listo sect usr load load_emu load_64k time files \
+               find pack listo sect usr load load_emu load_64k time files prof \
                dir data cd enter compile compile2 compile3 compile4 compile5 wadd heap
 TESTS        = $(SCRIPT_TESTS) $(BASIC_TESTS) $(TESTS_64K:%=%_64k)
 
@@ -1114,11 +1124,11 @@ INPUT_load = printf '$(LOAD_HEAD)'; \
 # The options of niceemu, OPTS_NAME, the step limit where it is not
 # MAX_STEPS, STEPS_NAME, the program after the ROM, PROG_NAME, and the
 # card that slot 0 gets a copy of, BASE0_NAME
-$(foreach t,str mach frame swap dbg time files sect cd enter compile compile3 compile4 compile5 wadd,$(eval OPTS_$(t) = --step-time))
+$(foreach t,str mach frame swap dbg prof time files sect cd enter compile compile3 compile4 compile5 wadd,$(eval OPTS_$(t) = --step-time))
 $(foreach t,sample wav,$(eval OPTS_$(t) = --step-time --pcm-wav $(BUILD)/$(t).wav))
 $(foreach t,snd inst play loop compile2,$(eval OPTS_$(t) = --step-time --wav $(BUILD)/$(t).wav))
 OPTS_snd_none = --no-sound
-$(foreach t,listo dbg loop data compile compile2 compile4 wadd cmds basic,$(eval STEPS_$(t) = $(MAX_STEPS_LONG)))
+$(foreach t,listo dbg prof loop data compile compile2 compile4 wadd cmds basic,$(eval STEPS_$(t) = $(MAX_STEPS_LONG)))
 STEPS_compile3 = 60000000
 PROG_usr      = $(BUILD)/usr.bin
 PROG_load     = $(BUILD)/ram128k.bin

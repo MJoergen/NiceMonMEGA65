@@ -23,6 +23,21 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 ## V4.0.1
 
+**Upgrade notes.**
+
+- `PROFILE` is a new keyword of BASIC
+  ([#229](https://github.com/MJoergen/NiceMonMEGA65/issues/229)), so a
+  saved program with a variable of that name gets a `Syntax error`.
+
+**New.**
+
+- BASIC's `PROFILE ON` counts the time of each line of a program, on
+  the board alone, and `PROFILE` lists the routines and the lines that
+  took the most, with their share, their milliseconds, and how often a
+  line was come to. `basic/README.md` has a new section, "Measuring
+  performance", on finding the slow lines with it and with `TI`
+  ([#229](https://github.com/MJoergen/NiceMonMEGA65/issues/229)).
+
 **Fixed.**
 
 - Two TCP channels in BASIC no longer get the same connection. When a

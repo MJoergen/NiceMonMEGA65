@@ -71,7 +71,9 @@ programs (#207), `TCP LISTEN`, `TCP OPEN`, `TCP SEND`, `TCP CLOSE`,
 `TCP$`, `TCPSTATE`, and `TCPIP$`, and the sections of `LIST` and
 `RENUMBER` (#221), `LISTO`'s bit 2 and lines marked `REM ##`, as those
 of `examples_basic/`, and `WADD` and `ROR` (#224), and `SCROLL` and
-`RINSTR` (#226), and `PACK` and `UNPACK$` (#225), and `WINDOW` (#227).
+`RINSTR` (#226), and `PACK` and `UNPACK$` (#225), and `WINDOW` (#227),
+and `PROFILE` (#229), the time of each line, with the README's section
+"Measuring performance".
 `doc/BASIC_ROM.md` is the design of BASIC's image from a card's
 `BASIC*.ROM`, which replaces BASIC's part of the ROM at the first
 cold start (#153), of which all five stages are written.
@@ -344,7 +346,8 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`,
   `EOF`, `LOF`, and `DIR$`, in
   `basic_file.nasm`, and the debugger of #200, `TRACE`, `STEP`,
-  the line shown at a stop, `VARS`, `WHERE`, and `BREAK`, in `basic_dbg.nasm`, and
+  the line shown at a stop, `VARS`, `WHERE`, and `BREAK`, and `PROFILE`
+  (#229), in `basic_dbg.nasm`, and
   `COMPILE` (#219), whose three stages are written, the functions on one
   line, those over lines, and `FOR`, `GOTO`, `POKE`, and the elements of
   arrays (#222), and the procedures of `DEF PROC`, with `LOCAL` (#231),

@@ -1,6 +1,6 @@
 ; BASIC's debugger (issue #200, doc/BASIC.md, "The debugger"): TRACE,
 ; STEP, and the line shown at a stop (stage 1), VARS (stage 2), WHERE
-; (stage 3), and BREAK (stage 4).
+; (stage 3), and BREAK (stage 4), and PROFILE (issue #229).
 ;
 ; run polls the console every POLL_EVERY statements with poll, which
 ; goes to dbg_poll while V_DON is set. TRACE ON and STEP set it, and
@@ -31,6 +31,26 @@
 ; the break key's, shows the line as LIST shows it, with the statement that runs
 ; next, from V_CONT up to its colon or ELSE, in reversed colors on the
 ; screen (list_mark, hue). The console shows the plain line.
+;
+; PROFILE ON turns the hook on too, and counts the cycles of each line
+; and how often it is come to, in a table of the heap as long as the
+; program, V_PTAB, with a line's counts at the line's own offset from
+; V_PBEG, after PROF_HEAD words of its own. The first hook in a line of
+; the program makes it, so it comes after RUN's and CLR's empty heap,
+; and an edit drops it (clear_cache), as NEW, LOAD, and HIMEM do
+; (heap_reset). Each hook adds the cycles since the last hook left to
+; the line that ran then, which is not V_CUR after a GOTO, and reads
+; the counter again as it leaves, so its own time does not count, nor
+; does the time of the keys' poll, which it calls at every POLL_EVERY-th
+; statement while PROFILE alone is on. The hook runs before the tests
+; that pass over ON FRAME's handler and a FN over lines, whose lines
+; count, and fn_leave is a hook too, so the rest of the statement that
+; called a FN over lines counts for the caller's line. main forgets the
+; line that ran, so that a stop's time counts for none. PROFILE lists
+; the routines, each the lines from a DEF of a PROC or of a FN over
+; lines up to the next, and the lines, that took the most cycles, with
+; the milliseconds from the ratio of the cycles to the microseconds
+; since the table was made.
 
 V_DON           .EQU    0xFFFFE89A      ; not 0 while the debugger is on: poll goes to dbg_poll
 V_PEVERY        .EQU    0xFFFFE89B      ; the statements from one poll to the next: POLL_EVERY, or 1
@@ -43,9 +63,26 @@ V_NBRK          .EQU    0xFFFFE837      ; the breakpoints: their count,
 V_BRK           .EQU    0xFFFFE838      ; and their lines' numbers, BRK_MAX words, to 0xFFFFE83F
 BRK_MAX         .EQU    8
 DBG_TRACE       .EQU    1               ; TRACE ON
+DBG_PROF        .EQU    2               ; and PROFILE ON
+V_PTAB          .EQU    0xFFFFE7DC      ; PROFILE's table in the heap, or 0
+; The words of PROFILE's table before the lines' counts, from its start:
+; the cycles and the microseconds when it was made or cleared, 2 words
+; each, the cycles when the hook left last, 2 words, the line that ran
+; then, or 0, the statements until the hook polls the keys, the cycles
+; of all the lines, and the milliseconds of a cycle, a double each, and
+; the sum of a routine's cycles while PROFILE lists, 2 words. A line's
+; counts are its cycles, 2 words, and how often it was come to.
+PROF_HEAD       .EQU    14
+PROF_ROUTS      .EQU    5               ; the routines that PROFILE lists, at most,
+PROF_LINES      .EQU    10              ; and the lines
+PROF_CUT        .EQU    51              ; the characters of a line that its row shows
+PROF_MARK       .EQU    0x80000000      ; in a line's cycles' high word: listed,
+PROF_RMARK      .EQU    0x40000000      ; or listed as a routine's first line
+PROF_HIGH       .EQU    0x3FFFFFFF      ; and the bits of the cycles
 
 ; dbg_init: the debugger off, for the cold start. Uses R1.
 dbg_init
+                CLR     @V_PTAB
                 CLR     @V_NBRK
                 CLR     @V_DBG
                 CLR     @V_DSTEP
@@ -66,13 +103,37 @@ dbg_set
                 MOVE    @V_PEVERY, POLL_EVERY
                 RET
 
-; dbg_poll: poll_key, and then, before the statement at R8 of a
+; dbg_poll: the profile's hook while PROFILE is on, and dbg_hook.
+; dbg_hook: poll_key, and then, before the statement at R8 of a
 ; program's line, but in ON FRAME's handler and in a FN over lines:
 ; STEP's stop when its count ends, and else, when it is the line's
 ; first statement, a breakpoint's stop, or TRACE's [N], so that [N]
 ; comes when the statement runs, after STEP or CONT at a stop too.
 ; Uses R1-R6.
 dbg_poll
+                AND[M]  R0, @V_DBG, DBG_PROF
+        ?Z      JMP     dbg_hook
+                CALL    prof_in
+                ONE     @V_POLL         ; the hook again at the next statement
+                CMP     @V_DBG, DBG_PROF
+        ?!Z     JMP     :+              ; TRACE too
+                OR[M]   R0, @V_DSTEP, @V_NBRK
+        ?!Z     JMP     :+              ; STEP, or a breakpoint
+                MOVE[M] R1, @V_PTAB
+        ?Z      JMP     :+
+                DEC[M]  @7[R1], @7[R1]
+        ?!Z     JMP     prof_out        ; the keys at every POLL_EVERY-th statement alone
+                MOVE    @7[R1], POLL_EVERY
+:
+                CALL    dbg_hook
+; prof_out: the cycles as the hook leaves
+prof_out
+                MOVE[M] R1, @V_PTAB
+        ?Z      RET
+                MOVE    @4[R1], @CYCLE_LO
+                MOVE    @5[R1], @CYCLE_HI
+                RET
+dbg_hook
                 CALL    poll_key        ; the break key, and V_POLL 1
                 OR      R1, @V_DBG, @V_DSTEP
                 OR[M]   R0, R1, @V_NBRK
@@ -523,3 +584,411 @@ brk_renum
 :
                 SUB     @V_NBRK, R2, V_BRK
                 JMP     dbg_set         ; which returns to the caller
+
+; prof_in: for the profile's hook, the cycles since it left last to the
+; line that ran then, and the line at V_CUR the one that runs, or none in
+; direct mode, come to when R8 is its first statement. The first hook in
+; a line of the program makes the table, or ends in Out of memory. Uses
+; R1-R6.
+prof_in
+                MOVE    R1, @CYCLE_LO
+                MOVE    R2, @CYCLE_HI
+                MOVE[M] R3, @V_PTAB
+        ?Z      JMP     pi_new
+                CALL    prof_add
+                MOVE[M] R4, @V_CUR
+                MOVE    @6[R3], R4      ; the line that runs, or 0
+        ?Z      RET
+                ADD     R5, R4, 2
+                CMP     R5, R8
+        ?!Z     RET                     ; not its first statement
+                SUB     R4, R4, @V_PBEG
+                ADD     R4, R4, R3
+                ADD     @PROF_HEAD+2[R4], @PROF_HEAD+2[R4], 1
+                RET
+pi_new
+                TST     @V_CUR
+        ?Z      RET                     ; direct mode
+                SUB     R1, @V_PEND, @V_PBEG
+                ADD     R1, R1, PROF_HEAD
+                MOVE    R2, TAG_PROF
+                CALL    salloc          ; basic_str.nasm
+                MOVE    @V_PTAB, R1
+                CALL    prof_clr
+                JMP     prof_in         ; which counts from now
+
+; prof_add: the cycles from the hook's last leave up to R2:R1 to the
+; counts of the line that ran then, in the table at R3, when one ran.
+; Uses R4-R6.
+prof_add
+                MOVE[M] R4, @6[R3]
+        ?Z      RET
+                SUB     R4, R4, @V_PBEG
+                ADD     R4, R4, R3
+                SUB[M]  R5, R1, @4[R3]
+                SUB[MC] R6, R2, @5[R3]
+                ADD[M]  @PROF_HEAD[R4], @PROF_HEAD[R4], R5
+                ADD[C]  @PROF_HEAD+1[R4], @PROF_HEAD+1[R4], R6
+                RET
+
+; prof_ret: for fn_leave (basic_struct.nasm), the cycles of a FN over
+; lines up to its return to the line that ran last, and the rest of the
+; statement that called it to the caller's line, V_CUR again. Keeps R1.
+; Uses R2-R6.
+prof_ret
+                PUSH    R1
+                MOVE    R1, @CYCLE_LO
+                MOVE    R2, @CYCLE_HI
+                MOVE[M] R3, @V_PTAB
+        ?Z      JMP     :+
+                CALL    prof_add
+                MOVE    @6[R3], @V_CUR
+                MOVE    @4[R3], @CYCLE_LO
+                MOVE    @5[R3], @CYCLE_HI
+:
+                POP     R1
+                RET
+
+; prof_clr: the table's counts 0, with the cycles and the microseconds
+; of now, and the keys polled at the next statement. Uses R1-R3.
+prof_clr
+                MOVE[M] R1, @V_PTAB
+        ?Z      RET
+                SUB     R2, @V_PEND, @V_PBEG
+                ADD     R2, R2, PROF_HEAD
+                MOVE    R3, R1
+:
+                MOVE    @R3++, R0
+                DEC[M]  R2, R2
+        ?!Z     JMP     :-
+                MOVE    @R1, @CYCLE_LO
+                MOVE    @1[R1], @CYCLE_HI
+                MOVE    @2[R1], @TIME_LO
+                MOVE    @3[R1], @TIME_HI
+                ONE     @7[R1]
+                RET
+
+; PROFILE ON: the counts 0, and counted from the next statement on, in
+; a program, or from RUN; PROFILE OFF: no longer counted, and kept;
+; PROFILE: the PROF_ROUTS routines and then the PROF_LINES lines that
+; took the most cycles, the most first, each with its share of the
+; cycles of all the lines, its milliseconds, how often a line was come
+; to, and the line, the DEF of a routine, as LIST shows it, cut to the
+; row. The routines are listed only when a DEF of a PROC or of a FN over
+; lines starts one, and the lines before the first are one too. The
+; break key stops it, as it stops LIST. Uses R1-R12.
+st_profile
+                MOVE    R1, @R8
+                AND     R2, R1, 0xFFFFFF00
+                CMP     R2, K_KW*K+I_ON*0x100
+        ?Z      JMP     :+
+                CMP     R1, T_OFF
+        ?Z      JMP     :+
+                CALL    stmt_end
+                JMP     prof_list
+:
+                MOVE    R8++, R8
+                PUSH    R2
+                CALL    stmt_end
+                POP     R2
+                MOVE[M] R1, @V_PTAB
+        ?!Z     CLR     @6[R1]          ; no line ran
+                AND     @V_DBG, @V_DBG, 0xFFFFFFFF-DBG_PROF  ; DBG_PROF off,
+                CMP     R2, K_KW*K+I_ON*0x100
+        ?!Z     JMP     dbg_set         ; which returns to run_next
+                OR      @V_DBG, @V_DBG, DBG_PROF  ; or on, from 0
+                CALL    prof_clr
+                JMP     dbg_set
+prof_list
+                MOVE[M] R12, @V_PTAB
+        ?Z      RET                     ; nothing counted
+                MOVE    @FPU_X_W, R0    ; the cycles of all the lines, from 0
+                CLR     R9              ; and not 0 when a DEF starts a routine
+                MOVE    R7, @V_PBEG
+:
+                CMP     R7, @V_PEND
+        ?!C     JMP     :+
+                CALL    prof_def
+        ?Z      ONE     R9
+                CALL    prof_ent
+                AND     @1[R11], @1[R11], PROF_HIGH  ; none listed yet
+                MOVE    @FPU_X_LO, @R11
+                MOVE    @FPU_X_HI, @1[R11]
+                MOVE    @FPU_CMD, FPU_UTOF
+                MOVE    @FPU_CMD, FPU_ADD
+                ADD     R7, R7, @R7
+                JMP     :-
+:
+                MOVE    @8[R12], @FPU_X_LO
+                MOVE    @9[R12], @FPU_X_HI
+                MOVE    R1, @FPU_STATUS
+                MOVE    @FPU_CMD, FPU_DROP
+                AND[M]  R0, R1, FPU_ZERO
+        ?!Z     RET                     ; no cycles
+                SUB[M]  R1, @CYCLE_LO, @R12  ; the cycles since the table was made,
+                SUB[MC] R2, @CYCLE_HI, @1[R12]
+                SUB[M]  R3, @TIME_LO, @2[R12]  ; and the microseconds
+                SUB[MC] R4, @TIME_HI, @3[R12]
+                MOVE    @FPU_X_LO, R3
+                MOVE    @FPU_X_HI, R4
+                MOVE    @FPU_CMD, FPU_UTOF
+                MOVE    @FPU_X_LO, R1
+                MOVE    @FPU_X_HI, R2
+                MOVE    @FPU_CMD, FPU_UTOF
+                MOVE    @FPU_CMD, FPU_DIV
+                MOVE    @FPU_X_W, 1000
+                MOVE    @FPU_CMD, FPU_DIV
+                MOVE    @10[R12], @FPU_X_LO  ; the milliseconds of a cycle
+                MOVE    @11[R12], @FPU_X_HI
+                MOVE    @FPU_CMD, FPU_DROP
+                TST     R9
+        ?Z      JMP     pl_lines        ; no routines
+                MOVE    R10, PROF_ROUTS
+:
+                CALL    prof_rout
+        ?Z      JMP     :+
+                MOVE    R7, R9
+                CALL    prof_ent
+                OR      @1[R11], @1[R11], PROF_RMARK
+                MOVE    R6, 0xFFFFFFFF  ; no count
+                CALL    prof_row
+                DEC[M]  R10, R10
+        ?!Z     JMP     :-
+:
+                CALL    _io_crlf
+pl_lines
+                MOVE    R10, PROF_LINES
+:
+                CALL    prof_line
+        ?Z      RET
+                MOVE    R7, R9
+                CALL    prof_ent
+                OR      @1[R11], @1[R11], PROF_MARK
+                CALL    prof_row
+                DEC[M]  R10, R10
+        ?!Z     JMP     :-
+                RET
+
+; prof_ent: R11 the counts of the line at R7 in the table at R12
+prof_ent
+                SUB     R11, R7, @V_PBEG
+                ADD     R11, R11, R12
+                ADD     R11, R11, PROF_HEAD
+                RET
+
+; prof_more: R9 the line at R7, R5:R4 the cycles R2:R1, and R6 the line's
+; count at R11, when they are more than R5:R4
+prof_more
+                CMP     R5, R2
+        ?C      JMP     :+
+        ?!Z     RET
+                CMP     R4, R1
+        ?!C     RET
+:
+                MOVE    R4, R1
+                MOVE    R5, R2
+                MOVE    R9, R7
+                MOVE    R6, @2[R11]
+                RET
+
+; prof_line: R9 the line not listed yet with the most cycles, R5:R4 its
+; cycles, and R6 its count, and not Z; Z when each line with cycles is
+; listed. Uses R1, R2, R7, and R11.
+prof_line
+                CLR     R4
+                CLR     R5
+                CLR     R9
+                MOVE    R7, @V_PBEG
+:
+                CMP     R7, @V_PEND
+        ?!C     JMP     :+
+                CALL    prof_ent
+                MOVE    R2, @1[R11]
+                AND[M]  R0, R2, PROF_MARK
+                AND     R2, R2, PROF_HIGH
+                MOVE    R1, @R11
+        ?Z      CALL    prof_more
+                ADD     R7, R7, @R7
+                JMP     :-
+:
+                TST     R9
+                RET
+
+; prof_rout: R9 the first line of the routine not listed yet with the
+; most cycles, and R5:R4 its cycles, and not Z; Z when each routine
+; with cycles is listed. R3 is the routine's first line, and words 12
+; and 13 of the table at R12 its cycles so far. Uses R1-R3, R6-R8, and
+; R11.
+prof_rout
+                CLR     R4
+                CLR     R5
+                CLR     R9
+                MOVE    R7, @V_PBEG
+                MOVE    R3, R7
+                CLR     @12[R12]
+                CLR     @13[R12]
+prr_line
+                CMP     R7, @V_PEND
+        ?!C     JMP     prr_end
+                CMP     R7, R3
+        ?Z      JMP     :+              ; its first line
+                PUSH    R3
+                CALL    prof_def
+                POP     R3
+        ?!Z     JMP     :+
+                CALL    prr_cmp         ; the routine before this one
+                MOVE    R3, R7
+                CLR     @12[R12]
+                CLR     @13[R12]
+:
+                CALL    prof_ent
+                AND     R2, @1[R11], PROF_HIGH
+                ADD[M]  @12[R12], @12[R12], @R11
+                ADD[C]  @13[R12], @13[R12], R2
+                ADD     R7, R7, @R7
+                JMP     prr_line
+prr_end
+                CALL    prr_cmp
+                TST     R9
+                RET
+prr_cmp
+                PUSH    R7
+                MOVE    R7, R3
+                CALL    prof_ent
+                AND[M]  R0, @1[R11], PROF_RMARK
+        ?!Z     JMP     :+              ; listed
+                MOVE    R1, @12[R12]
+                MOVE    R2, @13[R12]
+                CALL    prof_more
+:
+                POP     R7
+                RET
+
+; prof_def: Z when the line at R7 starts with a DEF that has no =, of a
+; PROC or of a FN over lines. Uses R2, R3, R8, and R11.
+prof_def
+                AND     R11, @2[R7], 0xFFFFFF00
+                CMP     R11, K_KW*K+I_DEF*0x100
+        ?!Z     RET
+                ADD     R8, R7, 3
+:
+                MOVE[M] R11, @R8
+        ?Z      RET                     ; the line's end
+                CMP     R11, T_COLON
+        ?Z      RET
+                CMP     R11, T_EQ
+        ?Z      JMP     :+
+                CALL    tok_skip
+                JMP     :-
+:
+                CMP     R0, 1           ; not Z
+                RET
+
+; prof_row: a row of PROFILE: the share of the cycles R5:R4 in those of
+; all the lines, in the table at R12, their milliseconds, the count R6,
+; or blanks for 0xFFFFFFFF, and the line at R9 as LIST shows it, cut to
+; the row. Keeps R9-R12. Uses R1-R8.
+prof_row
+                PUSH    R9
+                PUSH    R10
+                PUSH    R11
+                PUSH    R12
+                PUSH    R6
+                MOVE    @FPU_X_LO, R4
+                MOVE    @FPU_X_HI, R5
+                MOVE    @FPU_CMD, FPU_UTOF
+                MOVE    @FPU_CMD, FPU_DUP
+                MOVE    @FPU_X_LO, @10[R12]
+                MOVE    @FPU_X_HI, @11[R12]
+                MOVE    @FPU_CMD, FPU_MUL
+                MOVE    @FPU_CMD, FPU_ROUND
+                MOVE    R10, @FPU_X_W   ; the milliseconds
+                MOVE    @FPU_CMD, FPU_DROP
+                MOVE    @FPU_X_W, 1000
+                MOVE    @FPU_CMD, FPU_MUL
+                MOVE    @FPU_X_LO, @8[R12]
+                MOVE    @FPU_X_HI, @9[R12]
+                MOVE    @FPU_CMD, FPU_DIV
+                MOVE    @FPU_CMD, FPU_ROUND
+                MOVE    R11, @FPU_X_W   ; and the share, in tenths of a percent
+                MOVE    @FPU_CMD, FPU_DROP
+                MOVE    R8, @V_TP       ; the break key goes on after PROFILE
+                CALL    poll_tick
+                MOVE    @io.mpu_b, 10
+                MOVE    @io.mpu_a, R11
+                MOVE    R1, @io.mpu_udivq
+                MOVE    R11, @io.mpu_udivr
+                MOVE    R5, 3
+                CALL    put_rdec
+                MOVE    R1, 0x2E        ; .
+                CALL    putc
+                ADD     R1, R11, 0x30
+                CALL    putc
+                MOVE    R1, 0x25        ; %
+                CALL    putc
+                MOVE    R1, R10
+                MOVE    R5, 8
+                CALL    put_rdec
+                MOVE    R1, S_PMS
+                CALL    puts_b
+                POP     R1              ; the count
+                MOVE    R5, 7
+                CMP     R1, 0xFFFFFFFF
+        ?Z      JMP     :+
+                CALL    put_rdec
+                JMP     :++
+:
+                CALL    put_blanks
+:
+                CALL    put_blank
+                CALL    put_blank
+                PUSH    @V_LISTO        ; the line, plain, into FIND_TXT (basic_edit.nasm)
+                CLR     @V_LISTO
+                CLR     @V_LDEP
+                CLR     @V_LNW
+                MOVE    @V_FLIT, FIND_LIT
+                MOVE    @V_SPOS, FIND_TXT
+                MOVE    R9, @4[SP]
+                CALL    list_one
+                CLR     @V_SPOS
+                CLR     @V_FLIT
+                POP     R1
+                MOVE    @V_LISTO, R1
+                MOVE    R7, FIND_TXT
+                MOVE    R6, PROF_CUT
+:
+                AND     R1, @R7++, 0xFF
+                CMP     R1, 0x0A        ; its end
+        ?Z      JMP     :+
+                CALL    putc
+                DEC[M]  R6, R6
+        ?!Z     JMP     :-
+:
+                CALL    _io_crlf
+                POP     R12
+                POP     R11
+                POP     R10
+                POP     R9
+                RET
+
+; put_rdec: R1 in decimal, unsigned, after the blanks that make it R5
+; characters wide. put_blanks: R5 blanks. Uses R1-R6.
+put_rdec
+                MOVE    R6, R1
+                MOVE    @io.mpu_b, 10
+:
+                DEC     R5, R5
+                MOVE    @io.mpu_a, R6
+                MOVE[M] R6, @io.mpu_udivq
+        ?!Z     JMP     :-
+                PUSH    R1
+                CALL    put_blanks
+                POP     R1
+                JMP     putdec          ; which returns to the caller
+put_blanks
+                DEC[M]  R5, R5
+        ?N      RET
+                CALL    put_blank
+                JMP     put_blanks
+
+S_PMS           .ASCII_B ' ms  '

@@ -188,8 +188,10 @@ enter_clear
         ?!Z     RET
 ; clear_cache: the addresses of the lines of the K_LINE and K_BLK tokens cleared,
 ; and those of the functions' DEFs (basic_struct.nasm),
-; after an edit. Uses R1-R3 and R8.
+; after an edit, which drops PROFILE's table (basic_dbg.nasm) too. Uses
+; R1-R3 and R8.
 clear_cache
+                CLR     @V_PTAB
                 MOVE    R1, @V_PBEG
 cc_line
                 CMP     R1, @V_PEND

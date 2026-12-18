@@ -36,8 +36,8 @@
 ; basic_snd.nasm, and the data files (issue #180), DOPEN#, DCLOSE,
 ; PRINT#, LINE INPUT#, BGET, EOF, LOF, and DIR$, in basic_file.nasm.
 ; The debugger (issue #200), TRACE, STEP, the line at a stop, VARS,
-; WHERE, and BREAK, is in basic_dbg.nasm. FIND and CHANGE (issue #162)
-; are in basic_edit.nasm. COMPILE (issue #219) is in basic_comp.nasm.
+; WHERE, BREAK, and PROFILE (issue #229), is in basic_dbg.nasm. FIND
+; and CHANGE (issue #162) are in basic_edit.nasm. COMPILE (issue #219) is in basic_comp.nasm.
 ;
 ; The image starts with two vectors, which the monitor jumps to: at
 ; BAS_COLD, the end of its cold start, which goes to bas_start, and at
@@ -226,6 +226,8 @@ bas_start
 main            CLR     @V_AUTO         ; READY. ends AUTO
 main_auto
                 MOVE    SP, STACK
+                MOVE[M] R1, @V_PTAB
+        ?!Z     CLR     @6[R1]          ; PROFILE: no line runs, so a stop counts for none (basic_dbg.nasm)
                 CMP     @V_SBASE, STACK
         ?Z      JMP     :+
                 CALL    tr_level        ; in a FN over lines: its parameters set back,
@@ -935,6 +937,7 @@ ACTS
                 .DAT    st_find+65536*st_change, st_getkey+65536*st_swap
                 .DAT    st_tcp+65536*st_graphic, st_dot+65536*st_palette
                 .DAT    st_cd+65536*st_compile, st_scroll+65536*st_window
+                .DAT    st_profile
 I_DELETE        .EQU    4               ; the index of DELETE,
 I_POKE          .EQU    18              ; of POKE,
 I_CLR           .EQU    20              ; of CLR, also after GRAPHIC,
@@ -974,7 +977,7 @@ I_FIND          .EQU    84              ; of FIND,
 I_CHANGE        .EQU    85              ; of CHANGE,
 I_GETKEY        .EQU    86              ; of GETKEY,
 I_TCP           .EQU    88              ; of TCP,
-N_STMT          .EQU    96              ; and of AND, the first keyword that is no statement
+N_STMT          .EQU    97              ; and of AND, the first keyword that is no statement
 H_ACTS          .EQU    0x40000000+4*ACTS
 ; The routines of the items, by the kind of an op, which bas_op calls
 KINDS
@@ -1021,7 +1024,7 @@ OP_SKIP         .EQU    1
 OP_F            .EQU    8
 KEYWORDS        .EQU    40              ; the first keyword's byte in OPS
 OPS
-                .ASCII_B 'FJN@N@EHNHLHNFANFJEJNFJFLCNHNJLHLHFLCNHNSYS+LOAD5SAVE6BSAVE=DELETE6DIR-IP DHCP"MAC TIME NTP0BAUD#DUMP%DIS%CLS"VER"HELP"HALT"POKE)NEW"CLR"END"STOP"CONT"RETURN"PRINT"LET"RUN"LIST"GOTO"GOSUB"IF"FOR"NEXT"REM"INPUT"GET"DIM"HIMEM"AUTO"RENUMBER"DATA"READ"RESTORE"DEF"ON"DO"LOOP"EXIT"ENDIF"ENDPROC"LOCAL"SLEEP"FOREGROUND"BACKGROUND"CURSOR"RCURSOR"TRAP"RESUME"LISTO"OPM"SOUND"VOL"ENVELOPE"INSTRUMENT"PLAY"TEMPO"SAMPLE"DOPEN"DCLOSE"LINE"SEEK"SPRITE"MOVSPR"SPRCOLOR"SPRDEF"CHAR"UDP"BPUT"APPEND"TRACE"VARS"WHERE"BREAK"FIND"CHANGE"GETKEY"SWAP"TCP"GRAPHIC"DOT"PALETTE"CD"COMPILE"SCROLL"WINDOW"AND"OR"XOR"NOT"DIV"MOD"ABS"SGN"INT"SQR"PEEK"SIN"COS"TAN"ASIN"ACOS"ATAN"LOG"LOG2"LOG10"EXP"RND"PI"TAB"SPC"THEN"ELSE"TO"STEP"WHILE"UNTIL"LEN"ASC"VAL"INSTR"CHR$"STR$"HEX$"LEFT$"MID$"RIGHT$"TIME$"TI"OFF"ER"EL"ERR$"DS"DS$"HTTP$"URL$"USR"RPLAY"RSAMPLE"BGET"EOF"LOF"DIR$"HYPOT"ATAN2"KEY"FRAME"SCRCHR"SCRCOL"OPEN"SEND"CLOSE"UDP$"UDPIP$"UDPPORT"MIN"MAX"FRAC"FRE"STRING$"UPPER$"LOWER$"TRIM$"BIN$"POINTER"LISTEN"TCP$"TCPSTATE"TCPIP$"RDOT"RINSTR"WADD"ROR"FRAMELINE"PACK"UNPACK$"'
+                .ASCII_B 'FJN@N@EHNHLHNFANFJEJNFJFLCNHNJLHLHFLCNHNSYS+LOAD5SAVE6BSAVE=DELETE6DIR-IP DHCP"MAC TIME NTP0BAUD#DUMP%DIS%CLS"VER"HELP"HALT"POKE)NEW"CLR"END"STOP"CONT"RETURN"PRINT"LET"RUN"LIST"GOTO"GOSUB"IF"FOR"NEXT"REM"INPUT"GET"DIM"HIMEM"AUTO"RENUMBER"DATA"READ"RESTORE"DEF"ON"DO"LOOP"EXIT"ENDIF"ENDPROC"LOCAL"SLEEP"FOREGROUND"BACKGROUND"CURSOR"RCURSOR"TRAP"RESUME"LISTO"OPM"SOUND"VOL"ENVELOPE"INSTRUMENT"PLAY"TEMPO"SAMPLE"DOPEN"DCLOSE"LINE"SEEK"SPRITE"MOVSPR"SPRCOLOR"SPRDEF"CHAR"UDP"BPUT"APPEND"TRACE"VARS"WHERE"BREAK"FIND"CHANGE"GETKEY"SWAP"TCP"GRAPHIC"DOT"PALETTE"CD"COMPILE"SCROLL"WINDOW"PROFILE"AND"OR"XOR"NOT"DIV"MOD"ABS"SGN"INT"SQR"PEEK"SIN"COS"TAN"ASIN"ACOS"ATAN"LOG"LOG2"LOG10"EXP"RND"PI"TAB"SPC"THEN"ELSE"TO"STEP"WHILE"UNTIL"LEN"ASC"VAL"INSTR"CHR$"STR$"HEX$"LEFT$"MID$"RIGHT$"TIME$"TI"OFF"ER"EL"ERR$"DS"DS$"HTTP$"URL$"USR"RPLAY"RSAMPLE"BGET"EOF"LOF"DIR$"HYPOT"ATAN2"KEY"FRAME"SCRCHR"SCRCOL"OPEN"SEND"CLOSE"UDP$"UDPIP$"UDPPORT"MIN"MAX"FRAC"FRE"STRING$"UPPER$"LOWER$"TRIM$"BIN$"POINTER"LISTEN"TCP$"TCPSTATE"TCPIP$"RDOT"RINSTR"WADD"ROR"FRAMELINE"PACK"UNPACK$"'
                 .DAT    0
 
 S_HINT          .ASCII_B 'HELP lists the statements'

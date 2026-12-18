@@ -19,10 +19,11 @@
 ; from V_STOP of a variable's two words that an L frame keeps, for LOCAL
 ; and the parameters (basic_struct.nasm), or TAG_PIN and a channel of
 ; TCP less 1 (basic_net.nasm), or TAG_CODE and the offset of a compiled
-; function's entry from V_PEND (basic_comp.nasm). A block is live when its
+; function's entry from V_PEND (basic_comp.nasm), or TAG_PROF, PROFILE's
+; table (basic_dbg.nasm). A block is live when its
 ; owner holds its address and its length, or when its slot is on the
-; strings' stack and holds an address in it, or when its channel's word
-; or its function's entry holds its address. Nothing frees a block: an
+; strings' stack and holds an address in it, or when its channel's word,
+; its function's entry, or V_PTAB holds its address. Nothing frees a block: an
 ; assignment that replaces a string leaves its old block dead, and so
 ; does the end of a statement for the blocks of its temporaries. The
 ; offsets stay right when an edit moves the variables and the arrays,
@@ -36,7 +37,8 @@
 ; moves with it. A block of a channel of TCP is pinned: the ROM has its
 ; control block, so it stays in its place, the room above it becomes one
 ; dead block, a hole, and the sweep goes on below it (issue #207). So is
-; the code of a compiled function (issue #219). A live block below a
+; the code of a compiled function (issue #219), and PROFILE's table
+; (issue #229). A live block below a
 ; pinned block goes into the top of the last hole above one, when it
 ; fits exactly or leaves 2 words or more, which stay a hole, and else
 ; up to the blocks that went before it. So the room that strings left
@@ -76,7 +78,8 @@ TAG_ARR         .EQU    0x40000000      ; in a back word: an array's element,
 TAG_SLOT        .EQU    0x80000000      ; or a slot of the strings' stack,
 TAG_FRAME       .EQU    0xC0000000      ; or an L frame's variable, from V_STOP,
 TAG_CODE        .EQU    0xE0000000      ; or, plus its entry's offset from V_PEND, a compiled function's,
-TAG_PIN         .EQU    0xFFFFFFF0      ; or, plus the channel less 1, a channel of TCP's block
+TAG_PIN         .EQU    0xFFFFFFF0      ; or, plus the channel less 1, a channel of TCP's block,
+TAG_PROF        .EQU    0xFFFFFFFE      ; or PROFILE's table
 STR_KINDS       .EQU    0x8E0020        ; the kinds of the tokens that start a string, a bit each
 T_TIMES         .EQU    K_SFN*K+6       ; TIME$
 
@@ -160,8 +163,10 @@ s_text
                 JMP     s_copy
 
 ; heap_reset: an empty heap, below the frames, for RUN, CLR, NEW, and
-; HIMEM, which make every string variable unassigned. Uses R2.
+; HIMEM, which make every string variable unassigned, and no table of
+; PROFILE (basic_dbg.nasm). Uses R2.
 heap_reset
+                CLR     @V_PTAB
                 CALL    mem_top
                 MOVE    @V_STOP, R2
                 MOVE    @V_SBOT, R2
@@ -221,6 +226,8 @@ gc_next
                 SUB     R3, R6, TAG_CODE
                 CMP     R3, 0x1000000
         ?C      JMP     gc_code         ; a compiled function's
+                CMP     R6, TAG_PROF
+        ?Z      JMP     gc_prof         ; PROFILE's table
                 CALL    gc_live
         ?!Z     JMP     gc_dead
                 MOVE    R10, R2         ; where it goes: down to R2,
@@ -277,10 +284,13 @@ gc_code
                 OR      R9, R5, CODE_FN
                 CMP     @1[R3], R9
                 JMP     :+
+gc_prof
+                CMP     @V_PTAB, R5
+                JMP     :+
 gc_pin
                 CMP     @V_TCH[R3], R5
 :
-        ?!Z     JMP     gc_dead         ; its channel is closed, or its function forgotten
+        ?!Z     JMP     gc_dead         ; its channel is closed, its function forgotten, or its table dropped
                 CALL    gc_hole
                 MOVE    R2, R5          ; it stays
                 JMP     gc_dead

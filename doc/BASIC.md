@@ -1162,7 +1162,9 @@ BASIC uses the FPU's.
   in its window. It is the first stage of the virtual screens of #163,
   with one window and no text kept behind it. The 2 words of `V_WIN`
   and `V_WCUR` come from the buffers of the data files, 111 bytes each
-  where they were 112, as BASIC's RAM had no word free.
+  where they were 112, as BASIC's RAM had no word free. `PROFILE`'s
+  `V_PTAB` took a word more from them, which are 110 bytes since
+  #229.
 - **`GRAPHIC N [, CLR]`, `DOT X, Y, C`, `RDOT(X, Y)`, and `PALETTE I,
   R, G, B`** (#204, decided on 2026-12-11) show the chunky mode and the
   bitmap mode, and set and read their pixels, so that a program needs
@@ -1874,6 +1876,47 @@ an `END` or an error in the stepped statement leaves no step behind.
 `make bench` takes the steps of V3.2, but for bm5's 7, which come
 from the tokenizer: its first `PEEK` prints a number of other digits,
 as `TRACE` comes before the keywords after `APPEND` in the search.
+
+### The profile
+
+`PROFILE` (#229, decided on 2026-12-18) counts the cycles of each
+line, on the board, in `basic/basic_dbg.nasm`, and `basic/README.md`,
+"Measuring performance", has the language. It took 527 words, where
+the issue guessed 150 to 250: 493 in the file, of which the listing is
+most, and the rest the keyword's, the help's, and the hooks in the
+other files (measured 2026-12-18). It decided:
+
+- **A table as long as the program**, with a line's counts at the
+  line's own offset, so the hook finds them with one addition. The
+  issue feared that it would not fit the Nexys4DDR, but `chess.bas`
+  leaves some 39000 words free there, and its table is 8973.
+- **The table is a block of the heap**, pinned as a compiled
+  function's code is, with the back word `TAG_PROF` and its address in
+  `V_PTAB`. The issue first had it kept by `RUN` and `CLR`, but they
+  empty the heap, so the first hook in a line of the program makes it,
+  after them: `RUN` and `CLR` start the counts again, and an edit,
+  `NEW`, `LOAD`, and `HIMEM` drop them.
+- **A statement counts for the line where it started**, the one that
+  the hook saw last, not `V_CUR`, which a `GOTO` has already changed.
+  `fn_leave` is a hook too, so the rest of the statement that called a
+  function over lines counts for the caller's line, and compiled code,
+  which meets no hook, counts for the line that calls it.
+- **A stop counts for no line**: `main` clears the line that the hook
+  saw last, so the first hook after `CONT` only starts the count again.
+- **The milliseconds come from the counters' ratio**, the cycles and
+  the microseconds since the table was made, as the clock is 100 MHz
+  on the MEGA65, 90 MHz on the Nexys4DDR, and a cycle a step in
+  `niceemu --step-time`, and no register gives it. The counts are 64
+  bits.
+- **The hook polls the keys every `POLL_EVERY` statements** while
+  `PROFILE` alone is on, as without it, so the program slows less. It
+  leaves out its own time, and on the R6 `chess.bas` searched some 15
+  percent fewer moves a second with it.
+- **Each routine's own time, and not with the routines that it
+  calls**: `PROFILE` adds up the lines from a `DEF` of a `PROC` or of a
+  function over lines to the next, as it lists, at no cost while the
+  program runs. The time with the routines called needs a hook at each
+  call and return, and waits for an issue of its own.
 
 ### Find and change
 
