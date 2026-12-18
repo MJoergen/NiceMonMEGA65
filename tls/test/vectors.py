@@ -203,6 +203,46 @@ def sha_unit() -> Unit:
     return u
 
 
+def sha384_unit() -> Unit:
+    u = Unit("sha384", "SHA-384 of FIPS 180-4: its examples, 1000000 'a', a message\n"
+             "of every length from 0 to 200 bytes, and one added in parts,\n"
+             "against hashlib.")
+    out = u.buf(b"", 12)
+    ctx = u.buf(b"", 50)
+
+    def run(parts: List[Tuple[str, int, int]], expect: bytes) -> None:
+        u.check(hexw(expect))
+        u.ins("MOVE R1, %s" % ctx)
+        u.ins("CALL t_sha384_init")
+        for lab, n, times in parts:
+            u.ins("MOVE R9, %d" % times)
+            u.code.append(":")
+            u.ins("MOVE R1, %s" % ctx)
+            u.ins("MOVE R2, %s" % lab)
+            u.ins("MOVE R3, %d" % n)
+            u.ins("CALL t_sha384_add")
+            u.ins("SUB[M] R9, R9, 1")
+            u.ins("?!Z JMPR :-")
+        u.ins("MOVE R1, %s" % ctx)
+        u.ins("MOVE R2, %s" % out)
+        u.ins("CALL t_sha384_end")
+        u.dump(out, 12)
+
+    for data, times in [(b"abc", 1), (b"", 1),
+                        (b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmn"
+                         b"hijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu", 1),
+                        (b"a" * 1000, 1000)]:
+        run([(baddr(u.buf(data)), len(data), times)], hashlib.sha384(data * times).digest())
+    rnd = random.Random(384)
+    data = bytes(rnd.randrange(256) for _ in range(200))
+    lab = baddr(u.buf(data))
+    for n in range(201):
+        run([(lab, n, 1)], hashlib.sha384(data[:n]).digest())
+    run([(lab, 100, 1), (lab + "+100", 13, 1), (lab + "+113", 87, 1)],
+        hashlib.sha384(data).digest())
+    return u
+
+
 def hmac_unit() -> Unit:
     u = Unit("hmac", "HMAC-SHA256 of RFC 4231's cases 1 to 4, 6, and 7, and a\n"
              "key of 64 bytes, and HKDF of RFC 5869's cases 1 to 3.")
@@ -753,7 +793,7 @@ t_rel
 """
 
 
-UNITS: List[Callable[[], Unit]] = [sha_unit, hmac_unit, aead_unit, bn_unit, x25519_unit, random_unit,
+UNITS: List[Callable[[], Unit]] = [sha_unit, sha384_unit, hmac_unit, aead_unit, bn_unit, x25519_unit, random_unit,
          x509_unit, chain_unit,
          lambda: rsa_unit("2048", [("rsa_pkcs1_2048.json", 0), ("rsa_pss_2048.json", 1)]),
          lambda: rsa_unit("4096", [("rsa_pkcs1_4096.json", 0), ("rsa_pss_4096.json", 1)])]

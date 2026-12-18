@@ -2,8 +2,9 @@
 // declarations and mon_c.nasm's stubs, which turn C's pointers into the
 // addresses of the windows, also those in the control blocks. It prints
 // SHA-256 of "abc" (FIPS 180-4), the tag of RFC 8439 §2.8.2 and its open,
-// X25519 of RFC 7748 §5.2, and random_fill's result, each in hex, a
-// byte at a time, as the standards print them.
+// X25519 of RFC 7748 §5.2, random_fill's result, and SHA-384 of "abc"
+// (FIPS 180-4), each in hex, a byte at a time, as the standards print
+// them.
 #include <stdio.h>
 #include <string.h>
 #include "mon.h"
@@ -60,5 +61,11 @@ int main(void)
     mon_x25519(out, scalar, point);
     hex("x25519", out, 32);
     printf("random %d\n", mon_random_fill(words, 4));
+    static mon_sha384_ctx ctx5;
+    static unsigned char out5[48] __attribute__((aligned(4)));
+    mon_sha384_init(&ctx5);
+    mon_sha384_add(&ctx5, &"xabc"[1], 3);
+    mon_sha384_end(&ctx5, out5);
+    hex("sha384", out5, 48);
     return 0;
 }

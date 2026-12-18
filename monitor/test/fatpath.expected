@@ -88,33 +88,33 @@ segment 2
 exit 0
 Slot 0: What the card holds that path.img did not:
 Sectors changed outside the volume: none
-FSInfo free count: 0001F7DD -> FFFFFFFF
-FSInfo next free: 00000022 -> 00000020
+FSInfo free count: 0001F7DC -> FFFFFFFF
+FSInfo next free: 00000023 -> 00000021
 FAT entries changed: 4
-  32: 0FFFFFFF -> 00000000
-  35-37: 00000000 -> 0FFFFFFF
+  33: 0FFFFFFF -> 00000000
+  36-38: 00000000 -> 0FFFFFFF
 FAT 2: the same changes
-NICE/GAMES C27 entry 4:
+NICE/GAMES C28 entry 4:
   was zeros
-  now "HELLO   BIN" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 36 size 1
-NICE/GAMES/OLD C28 entry 2:
-  was "PONG    BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 32 size 18
-  now "\xe5ONG    BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 32 size 18
-NICE/GAMES/OLD C28 entry 3:
+  now "HELLO   BIN" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 37 size 1
+NICE/GAMES/OLD C29 entry 2:
+  was "PONG    BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 33 size 18
+  now "\xe5ONG    BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 33 size 18
+NICE/GAMES/OLD C29 entry 3:
   was zeros
-  now "NEW     TXT" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 35 size 4
-NICE/MYGAME~1 C29 entry 5:
+  now "NEW     TXT" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 36 size 4
+NICE/MYGAME~1 C30 entry 5:
   was zeros
   now long 43 "le.txt\u0000\uffff\uffff\uffff\uffff\uffff\uffff" attr 0F type 00 sum 58 cluster 0000
-NICE/MYGAME~1 C29 entry 6:
+NICE/MYGAME~1 C30 entry 6:
   was zeros
   now long 02 " name of a fi" attr 0F type 00 sum 58 cluster 0000
-NICE/MYGAME~1 C29 entry 7:
+NICE/MYGAME~1 C30 entry 7:
   was zeros
   now long 01 "a much longer" attr 0F type 00 sum 58 cluster 0000
-NICE/MYGAME~1 C29 entry 8:
+NICE/MYGAME~1 C30 entry 8:
   was zeros
-  now "AMUCHL~1TXT" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 37 size 40
+  now "AMUCHL~1TXT" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 38 size 40
 NICE/GAMES/OLD/NEW.TXT: 4 bytes, "NEW\x0a"
 NICE/GAMES/OLD/NEW.TXT: its sector 0 past the size: 508 bytes, zeros
 NICE/GAMES/HELLO.BIN: 1 bytes, "X"
@@ -122,8 +122,8 @@ NICE/GAMES/HELLO.BIN: its sector 0 past the size: 511 bytes, zeros
 NICE/MYGAME~1/AMUCHL~1.TXT: 40 bytes, "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDE\x0aGHIJKLMN"
 NICE/MYGAME~1/AMUCHL~1.TXT: its sector 0 past the size: 472 bytes, zeros
 fsck.fat -n:
-Free cluster summary uninitialized (should be 128987)
-IMAGE: 12 files, 35/129022 clusters
+Free cluster summary uninitialized (should be 128986)
+IMAGE: 12 files, 36/129022 clusters
 == BASIC's DIR, LOAD, SAVE, BSAVE, RUN, and DELETE through paths, SAVE into V2.0, a folder with a dot, which gets .BAS, and names with an empty last part, which get none, and are no names; a / starts each path after the LOAD that enters V2.0 (issue #218)
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements
@@ -209,23 +209,23 @@ Halted
 exit 0
 Slot 0: What the card holds that path.img did not:
 Sectors changed outside the volume: none
-FSInfo free count: 0001F7DD -> FFFFFFFF
-FSInfo next free: 00000022 -> 00000023
+FSInfo free count: 0001F7DC -> FFFFFFFF
+FSInfo next free: 00000023 -> 00000024
 FAT entries changed: 1
-  36: 00000000 -> 0FFFFFFF
+  37: 00000000 -> 0FFFFFFF
 FAT 2: the same changes
-NICE/GAMES/OLD C28 entry 3:
+NICE/GAMES/OLD C29 entry 3:
   was zeros
-  now "\xe5       BIN" attr 20 case 08 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 35 size 18
-NICE/V2      0 C30 entry 2:
+  now "\xe5       BIN" attr 20 case 08 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 36 size 18
+NICE/V2      0 C31 entry 2:
   was zeros
-  now "PROG    BAS" attr 20 case 08 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 36 size 14
-C35, of no file: 18 bytes not 0, SHA-256 b0b32aa31a9b432b
+  now "PROG    BAS" attr 20 case 08 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 37 size 14
+C36, of no file: 18 bytes not 0, SHA-256 b0b32aa31a9b432b
 NICE/V2      0/PROG.BAS: 14 bytes, "10 PRINT "v2"\x0a"
 NICE/V2      0/PROG.BAS: its sector 0 past the size: 498 bytes, zeros
 fsck.fat -n:
-Free cluster summary uninitialized (should be 128988)
-IMAGE: 11 files, 34/129022 clusters
+Free cluster summary uninitialized (should be 128987)
+IMAGE: 11 files, 35/129022 clusters
 == TAB down a path: a folder gets a /, then its names; a long name in a path, and none in a folder that is not there, nor after //, which is no path
 NiceMon V9.9, BASIC V9.9
 HELP lists the statements

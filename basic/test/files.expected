@@ -124,8 +124,8 @@ READY.
 NEW
 READY.
 RUN "HELLO.BIN"
-Words loaded: 654, 00040000 to 0004028D
-Hello from 00040000, table 0001000C
+Words loaded: 658, 00040000 to 00040291
+Hello from 00040000, table 0001000D
 at column 40
 on the line only
 Returned 0000002A
@@ -246,7 +246,7 @@ NEW
 READY.
 DIR
 Directory of NICE in slot 0
-HELLO.BIN                      11772
+HELLO.BIN                      11844
 PC.BAS                            94
 BAD.BAS                           53
 NONUM.BAS                         38
@@ -278,7 +278,7 @@ Screen:
 |READY.
 |DIR
 |Directory of NICE in slot 0
-|HELLO.BIN                      11772
+|HELLO.BIN                      11844
 |PC.BAS                            94
 |BAD.BAS                           53
 |NONUM.BAS                         38
@@ -297,8 +297,8 @@ Screen:
 U at the halt 000000
 exit 0
 fsck.fat -n:
-Free cluster summary uninitialized (should be 128988)
-IMAGE: 13 files, 34/129022 clusters
+Free cluster summary uninitialized (should be 128987)
+IMAGE: 13 files, 35/129022 clusters
 Files in NICE: HELLO.BIN PC.BAS BAD.BAS NONUM.BAS LONG.BAS WIDE.BAS HIGH.BAS PROG.BAS T.TXT EMPTY.BAS IND.BAS BRK.BAS
 PROG.BAS:
    1   0       R   E   M       S   T   A   G   E       4   :    

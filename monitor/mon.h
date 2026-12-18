@@ -452,4 +452,13 @@ MON_ENTRY(rsa_verify) int mon_rsa_verify(const struct mon_rsa *r);
 // Entry 58.
 MON_ENTRY(random_fill) int mon_random_fill(unsigned *buf, unsigned n);
 
+// SHA-384, table 1.13: a context of 50 words, as SHA-256's, whose end
+// writes the 48 bytes of the hash to out. 0. Entries 59 to 61.
+typedef struct { unsigned w[50]; } mon_sha384_ctx;
+MON_ENTRY(sha384_init) int mon_sha384_init(mon_sha384_ctx *c);
+MON_ENTRY(sha384_add) int mon_sha384_add(mon_sha384_ctx *c, const void *p,
+                                         unsigned n);
+MON_ENTRY(sha384_end) int mon_sha384_end(mon_sha384_ctx *c,
+                                         unsigned char out[48]);
+
 #endif

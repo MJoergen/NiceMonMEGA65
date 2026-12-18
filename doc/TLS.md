@@ -387,11 +387,12 @@ Each stage has its tests, and the dev branch passes `make -j test`,
 `make -C monitor test`, `make -C basic test`, and `make -C tls test`
 after each step.
 
-1. [ ] SHA-384, its entries, table 1.13 with its four entries failing
-       with `MON_E_NOTLS` with no image, and `mon.h` and `mon_c.nasm`.
+1. [x] SHA-384, its entries 59 to 61 of table 1.13, which fail with
+       `MON_E_NOTLS` with no image, and `mon.h` and `mon_c.nasm`.
        Test: the vectors of FIPS 180-4, and hashes of every length to
        200 bytes against Python's `hashlib`, the unit `sha384`, and
-       `gate.nasm` and `entries.nasm` with the new entries.
+       `gate.nasm`, `entries.nasm`, and `tls_c.c` with the new
+       entries. It takes some 175 steps a byte.
 2. [ ] The field and the curves, and `ecdsa_verify`. Test: points and
        products against Python's, and Wycheproof's vectors of ECDSA
        with P-256 and SHA-256 and with P-384 and SHA-384, the good and

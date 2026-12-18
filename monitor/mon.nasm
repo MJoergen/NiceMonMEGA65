@@ -72,7 +72,10 @@ AEAD_OPEN       .EQU    0x6E
 X25519          .EQU    0x70
 RSA_VERIFY      .EQU    0x72
 RANDOM_FILL     .EQU    0x74
-MON_ENTRIES     .EQU    59              ; the number of the entries above, in BASIC's header
+SHA384_INIT     .EQU    0x76
+SHA384_ADD      .EQU    0x78
+SHA384_END      .EQU    0x7A
+MON_ENTRIES     .EQU    62              ; the number of the entries above, in BASIC's header
 
 ; The outputs of mon_out, as in mon.h
 MON_OUT_LINE    .EQU    1
@@ -289,6 +292,12 @@ _mon_rsa_verify
                 JMP     RSA_VERIFY
 _mon_random_fill
                 JMP     RANDOM_FILL
+_mon_sha384_init
+                JMP     SHA384_INIT
+_mon_sha384_add
+                JMP     SHA384_ADD
+_mon_sha384_end
+                JMP     SHA384_END
 _mon_scr_getx
 _scr_getx
                 JMP     SCR_GETXY

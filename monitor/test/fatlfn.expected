@@ -18,7 +18,7 @@ segment 0
   open 0 "Twentysix_Characters.CH_26" 0 -> 0
   close 0 -> 0
   open 1 "" 2 -> 0
-  readname 1 -> 1 "HELLO   BIN" attr 20 size 11772 name "HELLO.BIN"
+  readname 1 -> 1 "HELLO   BIN" attr 20 size 11844 name "HELLO.BIN"
   readname 1 -> 1 "THIRTE~1CH1" attr 20 size 0 name "thirteen.ch13"
   readname 1 -> 1 "TWENTY~1CH_" attr 20 size 0 name "twentysix_characters.ch_26"
   readname 1 -> 0
@@ -44,7 +44,7 @@ NICE C3 entry 7:
   was zeros
   now "TWENTY~1CH_" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 0 size 0
 fsck.fat -n:
-IMAGE: 4 files, 25/129022 clusters
+IMAGE: 4 files, 26/129022 clusters
 Sector writes, 4:
 mount 0, C3 x4
 == Damaged entries: 0x05 for 0xE5, orphan long-name entries, a label, a broken set, a name of 256 characters, and a byte from 0x80 in an 8.3 name, reached as DIR shows them (issue #151, B5)

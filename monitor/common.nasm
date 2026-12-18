@@ -56,7 +56,7 @@ TLS_H_MAGIC     .EQU    TLS_BASE        ; its header: the magic word, which a bo
 TLS_H_IFACE     .EQU    TLS_BASE+1      ; the interface, MON_LAYOUT in bits 31..16 and the entries it calls in 15..0,
 TLS_H_LENGTH    .EQU    TLS_BASE+2      ; the words of the image,
 TLS_H_VECTORS   .EQU    TLS_BASE+3      ; and the number of its vectors,
-TLS_VECTORS     .EQU    TLS_BASE+4      ; which follow, 2 words each, in the order of the entries 46 to 58, then the reset
+TLS_VECTORS     .EQU    TLS_BASE+4      ; which follow, 2 words each, in the order of the entries 46 to 58, then the reset, then 59 to 61
 TLS_MAGIC       .EQU    0x534C544E      ; NTLS in packed ASCII
 TLS_WORDS       .EQU    0x1400          ; the TLS area, below the stack's room, which no load writes and HIMEM leaves too, where the image is
 PROGRAM         .EQU    0x40000         ; where a program is: the RAM's first word, under the ROM (nice_cpu's runtime/ABI.md, issue #238)

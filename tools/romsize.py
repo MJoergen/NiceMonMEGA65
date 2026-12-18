@@ -82,6 +82,7 @@ ROM_PARTS = {
     "tls.nasm": "The header, the vectors, and the TLS area",
     "tls_lib.nasm": "The MPU's names and the word addresses of the entries",
     "tls_sha.nasm": "SHA-256",
+    "tls_sha512.nasm": "SHA-384, of SHA-512",
     "tls_hmac.nasm": "HMAC-SHA256 and HKDF",
     "tls_aead.nasm": "ChaCha20, Poly1305, and their AEAD",
     "tls_bn.nasm": "The products of numbers of many words",

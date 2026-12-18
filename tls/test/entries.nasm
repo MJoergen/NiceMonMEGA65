@@ -1,5 +1,5 @@
 ; The test of TLS's entries in the ROM (doc/TLS.md, stage 1): a program
-; at 0x40000 that calls each of the entries 46 to 58 through the dispatch
+; at 0x40000 that calls each of the entries 46 to 61 through the dispatch
 ; table, as a program does. tls_open to tls_close, with the handle 0,
 ; which is free, give MON_E_THANDLE, -50, as no connection holds the TLS
 ; area: tools/tlstest.py tests the client. The others get a vector each:
@@ -7,7 +7,7 @@
 ; (FIPS 180-4), the AEAD of RFC 8439 §2.8.2, sealed, opened, and opened
 ; with a wrong tag, MON_E_TLSTAG, -63, X25519 of RFC 7748 §5.2, a valid
 ; signature of Wycheproof's rsa_signature_2048_sha256_test.json, test
-; 1, and random_fill of 4 words. Each line is the entry and the
+; 1, random_fill of 4 words, and SHA-384 of "abc". Each line is the entry and the
 ; words that it gives. test/vectors.py's units test the pieces in full.
 ; The Makefile joins nice_cpu's start_mon.nasm before it, and the
 ; monitor's monlib.nasm, mon.nasm, and nice_cpu's lib.nasm after it.
@@ -97,6 +97,23 @@ _main           MOVE    R7, ent.stub
                 CALL    RANDOM_FILL
                 CALL    ent.word
                 CALL    _io_crlf
+                MOVE    R1, SHA384_INIT  ; SHA-384 of "abc"
+                CALL    ent.head
+                MOVE    R1, ent.ctx
+                CALL    SHA384_INIT
+                CALL    ent.word
+                MOVE    R1, ent.ctx
+                MOVE    R2, 0x20000000+4*ent.abc
+                MOVE    R3, 3
+                CALL    SHA384_ADD
+                CALL    ent.word
+                MOVE    R1, ent.ctx
+                MOVE    R2, ent.out
+                CALL    SHA384_END
+                CALL    ent.word
+                MOVE    R1, ent.out
+                MOVE    R2, 12
+                CALL    ent.dump
                 CLR     R1
                 RET
 
@@ -132,8 +149,8 @@ ent.dump
 
 ent.stub
                 .DAT    TLS_OPEN, TLS_SEND, TLS_RECV, TLS_STATE, TLS_CLOSE, 0
-ent.ctx         .BLK    26
-ent.out         .BLK    8
+ent.ctx         .BLK    50
+ent.out         .BLK    12
 ent.aead
                 .DAT    ent.key, ent.nonce, ent.ad, 12, ent.text, 114, ent.tag
 ent.tag         .BLK    4

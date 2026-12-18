@@ -1,5 +1,5 @@
 ; The test of the gates of TLS's entries (doc/TLS.md, stage 0): a
-; program at 0x40000 that calls each of the entries 46 to 58, with R1
+; program at 0x40000 that calls each of the entries 46 to 61, with R1
 ; to R4 0, and prints what each gives in R1, one entry a line, under the
 ; ROM without the TLS image, as on the Nexys4DDR, where each gives
 ; MON_E_NOTLS, -58, and reads no argument. entries.nasm calls them with
@@ -30,4 +30,5 @@ _main           MOVE    R7, gate.list
 gate.list
                 .DAT    TLS_OPEN, TLS_SEND, TLS_RECV, TLS_STATE, TLS_CLOSE
                 .DAT    SHA256_INIT, SHA256_ADD, SHA256_END, AEAD_SEAL
-                .DAT    AEAD_OPEN, X25519, RSA_VERIFY, RANDOM_FILL, 0
+                .DAT    AEAD_OPEN, X25519, RSA_VERIFY, RANDOM_FILL, SHA384_INIT
+                .DAT    SHA384_ADD, SHA384_END, 0

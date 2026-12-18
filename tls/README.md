@@ -6,7 +6,7 @@ pieces that the client is built of. Only the MEGA65's ROM has it: the
 Nexys4DDR's ROM ends at `0x7FFF`. [doc/TLS.md](../doc/TLS.md) has its
 design and its stages.
 
-A program reaches it through the monitor's entries 46 to 58
+A program reaches it through the monitor's entries 46 to 61
 ([monitor/README.md](../monitor/README.md#the-dispatch-table)). Each
 entry fails with `MON_E_NOTLS` on a board without the image.
 
@@ -38,7 +38,7 @@ are the anchors of the image and the card's:
 
 ## The pieces
 
-The image's entries 51 to 58 are the pieces that the client is built
+The image's entries 51 to 61 are the pieces that the client is built
 of, which a program may call on its own
 ([monitor/README.md](../monitor/README.md#tls) has their buffers and
 blocks). Each piece is a file, and its routines keep R7 to R12, as the
@@ -47,6 +47,7 @@ entries do:
 | File | What it has | Steps |
 |---|---|---|
 | `tls_sha.nasm` | SHA-256 of FIPS 180-4 | Some 53 a byte, and 3.7K to end |
+| `tls_sha512.nasm` | SHA-384 of FIPS 180-4, which is SHA-512 with its own start | Some 175 a byte, and 22K to end |
 | `tls_hmac.nasm` | HMAC-SHA256 of RFC 2104, HKDF of RFC 5869 | Those of SHA-256 |
 | `tls_aead.nasm` | ChaCha20, Poly1305, and their AEAD, of RFC 8439 | Some 26 a byte |
 | `tls_bn.nasm` | The product of two numbers of many words, on the MPU | |
@@ -85,7 +86,7 @@ The tests are:
 - `test/gate.nasm` under the ROM without the image, where each entry
   gives `MON_E_NOTLS`.
 - The units of the pieces, which `test/vectors.py` writes into `build/`:
-  a program for each, `sha`, `hmac`, `aead`, `bn`, `x25519`, `random`,
+  a program for each, `sha`, `sha384`, `hmac`, `aead`, `bn`, `x25519`, `random`,
   `rsa2048`, `rsa4096`, and `x509`, joined with the pieces and run in
   niceemu with no ROM, and the lines that it must print. `x509` parses
   the certificates of `test/certs/`, the chains of the BBC's feeds,
@@ -131,9 +132,10 @@ at the top writes:
 <!-- romsize tls -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `tls.nasm` | The header, the vectors, and the TLS area | 47 | 0 |
+| `tls.nasm` | The header, the vectors, and the TLS area | 53 | 0 |
 | `tls_lib.nasm` | The MPU's names and the word addresses of the entries | 9 | 0 |
 | `tls_sha.nasm` | SHA-256 | 450 | 0 |
+| `tls_sha512.nasm` | SHA-384, of SHA-512 | 527 | 0 |
 | `tls_hmac.nasm` | HMAC-SHA256 and HKDF | 170 | 0 |
 | `tls_aead.nasm` | ChaCha20, Poly1305, and their AEAD | 783 | 0 |
 | `tls_bn.nasm` | The products of numbers of many words | 57 | 0 |
@@ -147,5 +149,5 @@ at the top writes:
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `tls_end.nasm` | The label of the image's end | 0 | 0 |
-| In all | | 6024 | 79 |
+| In all | | 6557 | 79 |
 <!-- /romsize tls -->

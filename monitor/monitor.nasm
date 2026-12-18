@@ -250,7 +250,7 @@ V_T             .EQU    0xFFFFFEE0      ; 24 words for TAB, to 0xFFFFFEF7
 COLOR           .EQU    MON_FG_WHITE+MON_BG_BLACK  ; the color at the cold start
 OUT_LINE        .EQU    1
 OUT_SCREEN      .EQU    2
-TABLE_VERSION   .EQU    0x0001000C      ; what mon_version returns: 1.12
+TABLE_VERSION   .EQU    0x0001000D      ; what mon_version returns: 1.13
 PAGE            .EQU    ROWS-1          ; the rows of a Page Up or Page Down
 LINKS           .EQU    0xFFFFFFFE      ; scr_links's bits, 1 to ROWS-1
 SCR_MAX         .EQU    0x7FFF          ; the largest display offset
@@ -322,6 +322,9 @@ SCR_MAX         .EQU    0x7FFF          ; the largest display offset
                 MOVE    PC, x25519      ; 56 at 0x70, monitor_tls.nasm
                 MOVE    PC, rsa_verify  ; 57 at 0x72, monitor_tls.nasm
                 MOVE    PC, random_fill  ; 58 at 0x74, monitor_tls.nasm
+                MOVE    PC, sha384_init  ; 59 at 0x76, monitor_tls.nasm
+                MOVE    PC, sha384_add  ; 60 at 0x78, monitor_tls.nasm
+                MOVE    PC, sha384_end  ; 61 at 0x7A, monitor_tls.nasm
 
 ; mon_reset: the cold start, entry 0, which reset runs and a program may
 ; call. F1, F0, and U of the SR are cleared, the FPU's stack emptied and

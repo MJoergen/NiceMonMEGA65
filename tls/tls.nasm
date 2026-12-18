@@ -7,15 +7,15 @@
 ;
 ; The image starts with its header, and the vectors of the monitor's
 ; entries 46 to 58 (../monitor/monitor_tls.nasm), which go to them when
-; the magic word is there, and of the image's reset, which the monitor's
-; net_close calls. Each vector is the long form of a jump, two
+; the magic word is there, of the image's reset, which the monitor's
+; net_close calls, and of the entries 59 to 61, table 1.13. Each vector is the long form of a jump, two
 ; words, as the dispatch table's entries are. The image calls the monitor
 ; through the entries of the dispatch table alone, their .EQUs in
 ; mon.nasm, as a program does, and knows nothing of BASIC.
 ;
 ; The image is this file and the files that ../rom.mk joins after it,
 ; in this order: the pieces, tls_lib.nasm, tls_sha.nasm (SHA-256),
-; tls_hmac.nasm (HMAC and HKDF), tls_aead.nasm (ChaCha20-Poly1305),
+; tls_sha512.nasm (SHA-384), tls_hmac.nasm (HMAC and HKDF), tls_aead.nasm (ChaCha20-Poly1305),
 ; tls_bn.nasm (the numbers of many words), tls_x25519.nasm,
 ; tls_rsa.nasm, and tls_rand.nasm (random_fill), and the client,
 ; tls_client.nasm (tls_open to tls_close), then its copies of the
@@ -33,7 +33,7 @@ PC              .EQU    R15
                 .DAT    TLS_MAGIC       ; +0: the magic word, NTLS in packed ASCII
                 .DAT    65536*MON_LAYOUT+MON_ENTRIES  ; +1: the interface
                 .DAT    tls_end-TLS_BASE  ; +2: the length in words, from TLS_BASE
-                .DAT    14              ; +3: the vectors that follow
+                .DAT    17              ; +3: the vectors that follow
                 MOVE    PC, t_open      ; +4: tls_open, entry 46
                 MOVE    PC, t_send      ; +6: tls_send, entry 47
                 MOVE    PC, t_recv      ; +8: tls_recv, entry 48
@@ -48,6 +48,9 @@ PC              .EQU    R15
                 MOVE    PC, t_rsa       ; +26: rsa_verify, entry 57
                 MOVE    PC, t_random    ; +28: random_fill, entry 58
                 MOVE    PC, t_reset     ; +30: the reset, of net_close
+                MOVE    PC, t_sha384_init  ; +32: sha384_init, entry 59
+                MOVE    PC, t_sha384_add  ; +34: sha384_add, entry 60
+                MOVE    PC, t_sha384_end  ; +36: sha384_end, entry 61
 
 ; tls_area: R1 = the address of the TLS area in the program's RAM, below
 ; 0x04000000, where the byte windows reach it: TLS_WORDS words below the

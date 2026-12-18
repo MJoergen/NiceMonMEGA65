@@ -3,7 +3,7 @@ HELP lists the statements
 READY.
 dir
 Directory of NICE in slot 0
-HELLO.BIN                      11772
+HELLO.BIN                      11844
 SUB                            <DIR>
 A long name.txt                   26
 readme.txt                        30
@@ -33,12 +33,12 @@ Files: 25, directories: 1
 READY.
 DIR 1
 Directory of NICE in slot 1
-HELLO.BIN                      11772
+HELLO.BIN                      11844
 Files: 1, directories: 0
 READY.
 dir 0
 Directory of NICE in slot 0
-HELLO.BIN                      11772
+HELLO.BIN                      11844
 SUB                            <DIR>
 A long name.txt                   26
 readme.txt                        30
@@ -116,17 +116,17 @@ dir 0x123456789
 Illegal quantity
 READY.
 LOAD "HELLO.BIN"
-Words loaded: 654, 00040000 to 0004028D
+Words loaded: 658, 00040000 to 00040291
 READY.
 sys 0x40000
-Hello from 00040000, table 0001000C
+Hello from 00040000, table 0001000D
 at column 40
 on the line only
 Returned 0000002A
 READY.
 halt
 Halted
-ffffe810: 0000028e 00040000 0004028d 00000000 00000000
+ffffe810: 00000292 00040000 00040291 00000000 00000000
 Screen:
 |load "a.bin" "b.bin"
 |Syntax error
@@ -150,10 +150,10 @@ Screen:
 |Illegal quantity
 |READY.
 |LOAD "HELLO.BIN"
-|Words loaded: 654, 00040000 to 0004028D
+|Words loaded: 658, 00040000 to 00040291
 |READY.
 |sys 0x40000
-|Hello from 00040000, table 0001000C
+|Hello from 00040000, table 0001000D
 |                                        at column 40
 |Returned 0000002A
 |READY.

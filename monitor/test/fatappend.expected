@@ -135,24 +135,24 @@ segment 2
 exit 0
 Slot 0: What the card holds that seek.img did not:
 Sectors changed outside the volume: none
-FSInfo free count: 0001F595 -> FFFFFFFF
-FSInfo next free: 0000026A -> 0000026D
+FSInfo free count: 0001F594 -> FFFFFFFF
+FSInfo next free: 0000026B -> 0000026E
 FAT entries changed: 3
-  615: 0FFFFFFF -> 0000026B
-  619-620: 00000000 -> 0FFFFFFF
+  616: 0FFFFFFF -> 0000026C
+  620-621: 00000000 -> 0FFFFFFF
 FAT 2: the same changes
 NICE C3 entry 3:
-  was "POS     BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 27 size 150000
-  now "POS     BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 27 size 150016
+  was "POS     BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 28 size 150000
+  now "POS     BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 28 size 150016
 NICE C3 entry 4:
-  was "MIX     BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 320 size 150000
-  now "MIX     BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 320 size 150003
+  was "MIX     BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 321 size 150000
+  now "MIX     BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 321 size 150003
 NICE C3 entry 5:
-  was "WHOLE   BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 613 size 1536
-  now "WHOLE   BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 613 size 1546
+  was "WHOLE   BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 614 size 1536
+  now "WHOLE   BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 614 size 1546
 NICE C3 entry 6:
   was "EMPTY   BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2025-06-15 written 2025-06-15 12:34:56 cluster 0 size 0
-  now "EMPTY   BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 620 size 5
+  now "EMPTY   BIN" attr 20 case 00 created 2025-06-15 12:34:56 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 621 size 5
 NICE/POS.BIN: 150016 bytes, SHA-256 0210260f881db9ed
 NICE/MIX.BIN: 150003 bytes, SHA-256 1ca56068028d4671
 NICE/MIX.BIN: its sector 292 past the size: 13 bytes, zeros
@@ -164,8 +164,8 @@ fsck.fat -n:
 /NICE/BREAK.BIN
   File size is 3500 bytes, cluster chain length is 1536 bytes.
   Truncating file to 1536 bytes.
-Free cluster summary uninitialized (should be 128403)
+Free cluster summary uninitialized (should be 128402)
 
 Leaving filesystem unchanged.
-IMAGE: 7 files, 619/129022 clusters
+IMAGE: 7 files, 620/129022 clusters
 (exit 1)

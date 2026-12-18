@@ -67,7 +67,7 @@ fmt:
 # with the image, tls_c test/tls_c.c, and gate_32k test/gate.nasm without
 # the image, as on the Nexys4DDR.
 TESTS   = entries gate_32k tls_c
-UNITS   = sha hmac aead bn x25519 random rsa2048 rsa4096 x509
+UNITS   = sha sha384 hmac aead bn x25519 random rsa2048 rsa4096 x509
 ROM_entries  = $(ROM_TEST)
 PROG_entries = $(BUILD)/entries.bin
 ROM_tls_c    = $(ROM_TEST)

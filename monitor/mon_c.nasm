@@ -74,6 +74,17 @@ _c_x25519
 _c_random_fill
                 ADD     R1, R1, 0x10000000+4*___wasm_memory
                 JMP     RANDOM_FILL
+_c_sha384_init
+                ADD     R1, R1, 0x10000000+4*___wasm_memory
+                JMP     SHA384_INIT
+_c_sha384_add
+                ADD     R1, R1, 0x10000000+4*___wasm_memory
+                ADD     R2, R2, 0x20000000+4*___wasm_memory
+                JMP     SHA384_ADD
+_c_sha384_end
+                ADD     R1, R1, 0x10000000+4*___wasm_memory
+                ADD     R2, R2, 0x10000000+4*___wasm_memory
+                JMP     SHA384_END
 
 ; The control blocks of aead_seal, aead_open, and rsa_verify hold C
 ; pointers: the stub copies the block to the stack, each pointer turned

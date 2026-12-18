@@ -79,8 +79,8 @@ CD
 NICE
 READY.
 RUN "GAMES/P.BIN"
-Words loaded: 654, 00040000 to 0004028D
-Hello from 00040000, table 0001000C
+Words loaded: 658, 00040000 to 00040291
+Hello from 00040000, table 0001000D
 at column 40
 on the line only
 Returned 0000002A
@@ -114,7 +114,7 @@ CHESS.BIN                         18
 X.BAS                             41
 BAD.BAS                           36
 R.BIN                             18
-P.BIN                          11772
+P.BIN                          11844
 Y.BAS                             18
 W.BIN                             18
 Files: 7, directories: 1
@@ -262,8 +262,8 @@ Screen:
 U at the halt 000000
 exit 0
 fsck.fat -n:
-Free cluster summary uninitialized (should be 128935)
-IMAGE: 19 files, 87/129022 clusters
+Free cluster summary uninitialized (should be 128932)
+IMAGE: 19 files, 90/129022 clusters
 Files in NICE: HELLO.BIN GAMES/ My Games/ V2.0/ FILE.TXT AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/ X.BAS
 X.BAS:
 10 PRINT "X OF NICE"

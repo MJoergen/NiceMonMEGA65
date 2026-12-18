@@ -6,7 +6,7 @@ NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
 sys 0x40000
-Hello from 00040000, table 0001000C
+Hello from 00040000, table 0001000D
 at column 40
 on the line only
 Returned 0000002A
@@ -23,7 +23,7 @@ Screen:
 |HELP lists the statements
 |READY.
 |sys 0x40000
-|Hello from 00040000, table 0001000C
+|Hello from 00040000, table 0001000D
 |                                        at column 40
 |Returned 0000002A
 |READY.
