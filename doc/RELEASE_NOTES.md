@@ -30,8 +30,31 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   saved program with a variable of that name gets a `Syntax error`.
   So is `TLS`, of `TCP OPEN`
   ([#235](https://github.com/MJoergen/NiceMonMEGA65/issues/235)).
+- On the MEGA65, BASIC's default `HIMEM` is `0x5C800`, 5K words lower,
+  as the TLS area of the client is below the stack's room, at
+  `0x5C800`–`0x5DBFF`. A program that set `HIMEM` above it may break a
+  connection of HTTPS. A card's `BASIC-V4.0.ROM`, which replaces the
+  ROM's BASIC at the cold start, knows no TLS and keeps the old `HIMEM`:
+  replace it with this release's `BASIC-V4.0.1.ROM`, or delete it
+  ([#235](https://github.com/MJoergen/NiceMonMEGA65/issues/235)).
 
 **New.**
+
+- HTTPS on the MEGA65: a TLS 1.3 client in the ROM, in an image of its
+  own at `0x8000`, with ChaCha20-Poly1305, X25519, and RSA's
+  certificates. It checks the server's certificates against the roots
+  of the ROM, ISRG Root X1, GlobalSign Root R46, Amazon Root CA 1,
+  DigiCert Global Root G2, and USERTrust RSA, and against DER files in
+  the card's folder `NICE/ROOTS`, with the host's name and the dates,
+  so the clock must be set. BASIC's `HTTP$` fetches `https://` pages,
+  and `TCP OPEN#N, H$, P, TLS` opens a channel with TLS for the TCP
+  statements. Its failures are `DS` 70 to 80, such as `No trusted
+  root` and `Clock not set`. `weather.bas` shows three headlines of the
+  BBC's news under the weather. A program reaches the client and its
+  pieces, SHA-256, the AEAD, X25519, RSA's check, and random words of
+  the board's noise, through the monitor's new entries 46 to 58, table
+  1.12. The Nexys4DDR has no HTTPS
+  ([#235](https://github.com/MJoergen/NiceMonMEGA65/issues/235)).
 
 - BASIC's `PROFILE ON` counts the time of each line of a program, on
   the board alone, and `PROFILE` lists the routines and the lines that

@@ -99,7 +99,14 @@ and so is stage 2, the client, encrypted but with no check of the
 certificates, tested by `make tlstest` against `tools/lib/tlspeer.py`,
 and stage 3, BASIC's `TCP OPEN`'s `TLS` and `HTTP$`'s `https://`, with
 the `DS` values 70 to 80, tested by `basic/test/tls.py` in `make
-tlstest`, and the BBC's news in `weather.bas`. `build/rom_32k.bin` and
+tlstest`, and the BBC's news in `weather.bas`, and stage 4, the check
+of the certificates, the chain to the anchors of the image, which
+`tls/roots.py` writes from `tls/roots/*.der`, or to the DER files of
+the card's `NICE/ROOTS`, the host's name, the dates, which need the
+clock, and CertificateVerify, tested by the units `x509` and `chain`
+with the hosts' chains of `tls/test/certs/`, and by the bad chains of
+`tlspeer.py` in `make tlstest`, and in `make hwtest` by a fetch of
+wttr.in. `build/rom_32k.bin` and
 `build/rom_test_32k.bin` are the ROMs without it, for the Nexys4DDR's
 tests in niceemu and `make cosim`, and `ROM_CUT` of
 `synth/nexys4ddr/Makefile` cuts a bitstream's ROM to its 32K words.
@@ -332,9 +339,11 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   of it, and the TLS image's at `0x8000` (`tls/`, doc/TLS.md), whose
   header and vectors are all the monitor knows of it, with its pieces,
   `tls_sha.nasm`, `tls_hmac.nasm`, `tls_aead.nasm`, `tls_bn.nasm`,
-  `tls_x25519.nasm`, `tls_rsa.nasm`, and `tls_rand.nasm`, its client,
-  `tls_client.nasm`, and its tests
-  in `tls/test/`, whose units `vectors.py` writes. `basic/`: BASIC
+  `tls_x25519.nasm`, `tls_rsa.nasm`, `tls_rand.nasm`, and
+  `tls_x509.nasm`, the certificates' fields, its client,
+  `tls_client.nasm`, its anchors, `build/tls_roots.nasm`, which
+  `roots.py` writes with `x509.py`, the same parse in Python, and its
+  tests in `tls/test/`, whose units `vectors.py` writes. `basic/`: BASIC
   (`basic.nasm`, the vectors, the main loop (#54, stage 1 #112), its
   scanner of a line (#115), its keywords and messages, the decoder of
   `HELP`'s lines, which are `help.txt`, a line each, and the

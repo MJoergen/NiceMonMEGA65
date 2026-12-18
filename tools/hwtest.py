@@ -305,6 +305,11 @@ Checks, in this order:
       the host's local time within 2 seconds (issue #127); when no time
       server answers, the summary names it after NOT COVERED instead of
       failing
+    - then BASIC's HTTP$ fetches https://wttr.in over TLS, which checks
+      its certificates with the anchors of the ROM (issue #235); a host
+      that cannot be reached, and a BASIC of a card's BASIC*.ROM that
+      knows no HTTPS, are named after NOT COVERED, and the Nexys4DDR
+      must say that it has no TLS
     Without --eth, the summary names the Ethernet station after NOT
     COVERED.
 
@@ -412,6 +417,16 @@ ETH_CSR = 0xFFFFFFC0
 # may be from the host's, which has NTP too
 NTP_TIME = 20.0
 NTP_SLACK = 2.0
+# The fetch over HTTPS from a host of the internet, after NTP (issue #235):
+# its URL, its wait, the texts of BASIC's failures of TLS, which fail the
+# test, and those of the network, which are a gap in the coverage
+HTTPS_HOST, HTTPS_PATH = "https://wttr.in", "/Copenhagen?format=3"
+HTTPS_TIME = 30.0
+TLS_FAILURES = ("TLS is in use", "TLS protocol error", "TLS alert", "Bad TLS record",
+                "No trusted root", "Bad certificate signature", "Wrong host name",
+                "Certificate out of date", "Bad certificate")
+NET_FAILURES = ("No DNS server", "No such name", "No answer", "Timeout", "No route",
+                "Connection", "Clock not set")
 
 # The longest that BASIC's DHCP takes: DHCP_TRIES DISCOVERs, and a
 # REQUEST after each, with DHCP_WAIT seconds for each reply (monitor_eth.nasm)
@@ -4187,7 +4202,7 @@ def test_eth_bg_dhcp(link: Link) -> None:
           "" if ping.returncode == 0 else repr(ping.stdout + ping.stderr))
 
 
-def test_eth_dhcp(port: str, baud: int) -> None:
+def test_eth_dhcp(port: str, baud: int, board: str) -> None:
     """Starts the monitor in the board's ROM, and types its DHCP over the UART. When a
     server answers, the address shown must be the station's, the port
     for Ethernet frames enabled for the lease's renewal at READY.,
@@ -4242,6 +4257,7 @@ def test_eth_dhcp(port: str, baud: int) -> None:
               "" if ping.returncode == 0 else
               repr(ping.stdout + ping.stderr))
         test_eth_ntp(link)
+        test_eth_https(link, board)
     finally:
         link.close()
 
@@ -4284,9 +4300,54 @@ def test_eth_ntp(link: Link) -> None:
           and abs(off) < NTP_SLACK, "no pause" if words is None else f"{off:+.2f} s")
 
 
+def test_eth_https(link: Link, board: str) -> None:
+    """Types BASIC's HTTP$ of HTTPS_HOST over the UART, after DHCP and
+    NTP, as a TLS connection of the TLS image checks the host's
+    certificates with the anchors of the ROM, and the clock (issue
+    #235). An answer, or an HTTP status that is not 200, is the TLS
+    connection made; a failure of TLS is a failure, and one of the
+    network, or no clock, a gap in the coverage, and so is a BASIC of a
+    card's BASIC*.ROM that knows no HTTPS. The Nexys4DDR has no TLS
+    image, and says so."""
+    cmd = f'PRINT "["; HTTP$("{HTTPS_HOST}", "{HTTPS_PATH}"); "]"'.encode()
+    link.send_console(cmd + b"\r")
+    text = b""
+    end = time.monotonic() + HTTPS_TIME
+    start = time.monotonic()
+    while time.monotonic() < end:
+        link.poll(0.1)
+        text += link.take_console()
+        if READY in text.partition(cmd)[2]:
+            break
+    took = time.monotonic() - start
+    said = text.partition(cmd)[2].decode("utf-8", "replace")
+    if board == "nexys4ddr":
+        check("eth: BASIC's HTTP$ of https:// says that the board has no TLS",
+              "No TLS on this board" in said, repr(said))
+        return
+    rows = [r for r in said.split("\r\n") if r and r != "["]
+    first = rows[0] if rows else ""
+    loaded = boot_load()
+    if loaded is not None and re.search(r"Illegal quantity|Syntax error", said):
+        print(f"  BASIC is {loaded[0]} of card {loaded[1]}, which knows no "
+              "HTTPS", flush=True)
+        uncovered.append(f"HTTP$ over HTTPS, as BASIC is {loaded[0]} of card {loaded[1]}")
+        return
+    tls = [t for t in TLS_FAILURES if t in said]
+    if not tls and any(t in said for t in NET_FAILURES):
+        print(f"  BASIC's HTTP$ reached no host: {first!r}", flush=True)
+        uncovered.append(f"HTTP$ over HTTPS, as {HTTPS_HOST} gave {first!r}")
+        return
+    answer = re.search(r"\[([^\r\n]+)\]", said)
+    check(f"eth: BASIC's HTTP$ fetches {HTTPS_HOST}{HTTPS_PATH} over TLS, its "
+          f"certificates checked, in {took:.1f} s",
+          not tls and (answer is not None or "HTTP status" in said),
+          repr(said) if answer is None else repr(answer[1]))
+
+
 def test_eth(port: str, baud: int, eth: str,
              programs: list[tuple[str, list[str], bool]], rom: str | None,
-             udp: str, tmp: str) -> None:
+             udp: str, tmp: str, board: str) -> None:
     """The Ethernet station, last of all: BASIC's IP gives it the IP
     address of eth's HOST from keys over the UART, ping gets the answers,
     the link over TCP reaches the monitor, and the programs run over it as
@@ -4354,7 +4415,7 @@ def test_eth(port: str, baud: int, eth: str,
         test_bas(["--eth", eth], tmp, rom, " over Ethernet")
         test_eth_tcp(eth, ip, tmp)
         test_eth_tcp(eth, ip, tmp, listen=True)
-        test_eth_dhcp(port, baud)
+        test_eth_dhcp(port, baud, board)
     except (LinkError, OSError) as e:
         check(f"eth: {e}", False)
     except SystemExit as e:
@@ -4508,7 +4569,7 @@ def main() -> None:
             else:
                 test_eth(args.port, baud, args.eth, comparisons(tmp),
                          rom, assemble(f"{REPO}/sim/udp.nasm", tmp),
-                         tmp)
+                         tmp, board)
         except LinkError as e:
             print(f"hwtest.py: {e}", file=sys.stderr, flush=True)
             results.append(False)

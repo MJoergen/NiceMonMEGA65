@@ -12,8 +12,8 @@
 TN_RES          .EQU    0x41100         ; the results, a word each
 TN_CB           .EQU    0x42000         ; the control blocks, 4096 words apart, one a case, as a
 TN_SIZES        .EQU    0x20001000      ; handle closes after the case: rings of 8192 and 4096 bytes
-TN_RX           .EQU    0x4A000         ; the bytes received, packed
-TN_TX           .EQU    0x4E000         ; and to send
+TN_RX           .EQU    0x4B000         ; the bytes received, packed, after 9 blocks
+TN_TX           .EQU    0x4F000         ; and to send
 TN_RXB          .EQU    0x20000000+4*TN_RX
 TN_TXB          .EQU    0x20000000+4*TN_TX
 TN_N            .EQU    65536           ; the bytes of the echo
@@ -23,6 +23,10 @@ TN_RSEC         .EQU    49              ; and its words of the secrets, as tls_c
 TN_WSEC         .EQU    57              ; TS_RSEC and TS_WSEC
 TN_US           .EQU    0xFFFFFF44      ; the microseconds
 TN_LIMIT        .EQU    60000000        ; a case's limit, 60 s
+TN_USEC         .EQU    0xFFFFFF46      ; the clock: its microseconds,
+TN_SEC_LO       .EQU    0xFFFFFF47      ; its seconds,
+TN_SEC_HI       .EQU    0xFFFFFF48
+TN_CSTATUS      .EQU    0xFFFFFF49      ; and its status, bit 0 "set"
 
 _main
                 MOVE    R7, TN_RES
@@ -90,9 +94,9 @@ _main
                 MOVE    R2, 1
                 CALL    _mon_tcp_close
 ; Case D, the ports of tn.bad: tlspeer.py's Raw servers that break the
-; protocol, each with the control block TN_CB+0x3000, as an abort frees
-; the handle at once: tls_open's R1 and R2, the alert that it sent, or
-; that the server sent.
+; protocol, or send certificates that do not pass, each with the control
+; block TN_CB+0x3000, as an abort frees the handle at once: tls_open's
+; R1 and R2, the alert that it sent, or that the server sent.
                 MOVE    R10, tn.bad
 :
                 MOVE[M] R2, @R10++
@@ -105,12 +109,14 @@ _main
                 CALL    _mon_tcp_close
                 JMPR    :-
 :
-; Case E, the ports 4460 to 4462: the Raw servers that are good, with
-; their flight in records of 50 bytes, with padding, and with a KeyUpdate
-; after it: tls_open, then 10 bytes echoed twice, the bytes and those that
-; differ each time, and tls_close.
+; Case E, the ports 4480 to 4484: the Raw servers that are good, with
+; their flight in records of 50 bytes, with padding, with a KeyUpdate
+; after it, with a leaf under two CAs, sent with it, and with a leaf under
+; a CA, sent with it and with the root, cross-signed: tls_open, then
+; 10 bytes echoed twice, the bytes and those that differ each time, and
+; tls_close.
                 MOVE    R9, TN_CB+0x4000
-                MOVE    R10, 4460
+                MOVE    R10, 4480
 :
                 MOVE    R2, R10
                 CALL    tn.open
@@ -122,8 +128,25 @@ _main
                 CALL    _mon_tls_close
                 MOVE    @R7++, R1
                 ADD     R10, R10, 1
-                CMP     R10, 4463
+                CMP     R10, 4485
         ?!Z     JMPR    :-
+; Case F, port 4490: tls_open while the clock is not set, MON_E_TLSCLOCK,
+; and R2 0, before a byte is sent; then the clock is set again, to the
+; seconds that it had.
+                MOVE    R1, @TN_USEC    ; the snapshot of the seconds
+                MOVE    R10, @TN_SEC_LO
+                MOVE    R11, @TN_SEC_HI
+                MOVE    @TN_CSTATUS, 0  ; "set" cleared
+                MOVE    R9, TN_CB+0x3000
+                MOVE    R2, 4490
+                CALL    tn.open
+                MOVE    @R7++, R2
+                MOVE    R1, R8
+                MOVE    R2, 1
+                CALL    _mon_tcp_close
+                MOVE    @TN_SEC_LO, R10
+                MOVE    @TN_SEC_HI, R11
+                MOVE    @TN_USEC, 0     ; which sets it
 tn.end
                 SUB     R1, R7, TN_RES
                 RET
@@ -307,7 +330,8 @@ tn.short
                 RET
 
 ; The ports of the servers that break the protocol, up to a 0
-tn.bad          .DAT    4440, 4441, 4442, 4443, 4444, 4445, 4446, 4447, 4448, 4449, 4450, 4451, 4452, 0
+tn.bad          .DAT    4440, 4441, 4442, 4443, 4444, 4445, 4446, 4447, 4448, 4449, 4450, 4451, 4452
+                .DAT    4453, 4454, 4455, 4456, 4457, 4458, 4459, 4460, 4461, 0
 
 tn.set          .DAT    0x0A000009, 0xFFFFFF00, 0, 0
 tn.hostb        .EQU    0x20000000+4*tn.host

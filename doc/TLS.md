@@ -92,8 +92,10 @@ niceemu's memory does not repeat at `0xFFFFC800`. The area holds the
 state, 493 words: the keys, the transcript's hash, HKDF's context, and
 the record to send, and then the record received, 4 bytes a word, 4627
 words, which holds the largest, 16640 bytes. RSA's workspace of 684
-words, in stage 4, takes the end of the record buffer, after the
-bytes that the record buffer still has are moved down. Where
+words takes the end of the record buffer while the certificates are
+checked, after the bytes that the record buffer still has are moved
+down, and the record to send holds the certificates' fields and the
+leaf's key, as it is free then. Where
 there is no image, nothing moves. A BASIC built for a table before
 1.12, such as a card's `BASIC-V4.0.ROM`, knows no TLS area, and its
 `HIMEM` stays at `0x5DC00`, over it.
@@ -109,7 +111,7 @@ routine says that they are packed.
 | `tls_open` | R1 a TCP handle that `tcp_open` gave, R2 the byte address of a host name for SNI and the check, as `dns_lookup` takes it. Does the handshake, and waits for it, up to 10 s. → R1 0, or an error, with R2 the alert's number. |
 | `tls_send` | As `tcp_send`, on the handle. Splits the bytes into records. |
 | `tls_recv` | As `tcp_recv`. Does not wait. Gives the bytes of the records whose tags fit. |
-| `tls_state` | As `tcp_state`, with `MON_TCP_PEER_CLOSED` after the server's `close_notify`, and the connection's error after a failure, with the alert's number in R2. |
+| `tls_state` | As `tcp_state`, with `MON_TCP_PEER_CLOSED` only after the server's `close_notify`, or once `tls_recv` has met the end of TCP, and the connection's error after a failure, with the alert's number in R2. |
 | `tls_close` | Sends `close_notify`, then closes the TCP handle. |
 | `sha256_init`, `sha256_add`, `sha256_end` | A context of 26 words that the caller gives. `sha256_end` writes the 8 words of the hash. |
 | `aead_seal`, `aead_open` | ChaCha20-Poly1305 of RFC 8439, of a block of 7 words: the key, the nonce, the extra data and its bytes, the packed buffer and its bytes, and the tag. `aead_open` fails with `MON_E_TLSTAG` when the tag does not fit. |
@@ -144,19 +146,37 @@ date, and a certificate that cannot be parsed.
 - **DER and X.509**: the parse of what is needed, the names, the dates,
   the key, the extensions `subjectAltName`, `basicConstraints`, and
   `keyUsage`, and the signature. A critical extension that is not known
-  fails.
-- **The chain**: from the leaf, each certificate's issuer is looked for
-  among the anchors first, then among the next certificates sent. Up to
-  4 certificates.
-- **The name**: the host against `subjectAltName`'s DNS names, with a
-  wildcard in the first label alone. No match on the common name.
-- **The dates** against the clock, in UTC.
+  fails. `tls/x509.py` reads the same fields in Python, for the
+  anchors and the tests.
+- **The chain**: the client reads the first 4 certificates sent. From
+  the leaf, each certificate's issuer is looked for among the anchors
+  of the image first, then among the certificates sent, which must be
+  a CA's, with `keyCertSign` when they have a `keyUsage`. Up to 4 steps
+  past the leaf. When that finds no anchor, a second pass looks among
+  the roots of the card too, before the certificates sent, as a
+  cross-signed root that a server sends can lead past the card's own.
+  The signatures are SHA-256 with RSA, PKCS#1 v1.5.
+- **The name**: the host against `subjectAltName`'s DNS names, in
+  either case, with a wildcard as the whole first label alone, and its
+  IP addresses for a host of four numbers. No match on the common name.
+- **The dates** of each certificate on the way against the clock,
+  which keeps local time, so with a margin of 14 hours each way. The
+  anchors' end of validity counts, not their start.
 - **The anchors** in the image: ISRG Root X1, GlobalSign Root R46,
   Amazon Root CA 1, DigiCert Global Root G2, and USERTrust RSA, each as
-  its subject's name, its key, and its end of validity, about 600 words
-  in all. More come from the DER files of `NICE/ROOTS`, when the card
-  has the folder.
-- **CertificateVerify** with the leaf's key, RSA-PSS and SHA-256.
+  its subject's name, its key, and its end of validity, which
+  `tls/roots.py` writes from `tls/roots/*.der`, 652 words in all. More
+  come from the files `*.DER` of the card's folder `NICE/ROOTS`, read
+  one at a time with one file handle.
+- **CertificateVerify** with the leaf's key, RSA-PSS and SHA-256, the
+  one scheme of TLS 1.3 that the client offers for it.
+- **The errors**: no anchor is `MON_E_TLSROOT` with the alert
+  `unknown_ca`, a signature that does not fit `MON_E_TLSSIG` with
+  `bad_certificate`, or `decrypt_error` for CertificateVerify, a wrong
+  name `MON_E_TLSNAME`, a date `MON_E_TLSDATE` with
+  `certificate_expired`, and a certificate that cannot be parsed, or
+  with no RSA key, `MON_E_TLSCERT`. A root that did not sign gives its
+  error when no other does.
 
 ## BASIC
 
@@ -187,8 +207,12 @@ date, and a certificate that cannot be parsed.
   Python's `ssl` cannot send.
 - **The R6** by hand, with the times, against the three hosts, and
   example.com's failure.
-- **`make hwtest`** gets one fetch over HTTPS from a host on the LAN,
-  `tlspeer.py`, with ETH.
+- **`make hwtest`** gets one fetch over HTTPS with ETH, from wttr.in,
+  after its DHCP and NTP, as the anchors of the image know its root:
+  hwtest writes no card, and BASIC makes no folder, so a root of
+  `tlspeer.py` could not reach the client. No answer from the internet
+  is a gap in the coverage, and a failure of TLS a failure. The
+  Nexys4DDR says that it has no TLS.
 
 ## Stages
 
@@ -262,16 +286,27 @@ steps and words in `tls/README.md`.
 
 ### Stage 4: checked
 
-1. [ ] DER and X.509. Test: the parse of the certificates of the three
-       hosts, kept in `tls/test/`, and broken ones.
-2. [ ] The anchors in the image, and `NICE/ROOTS`. Test: a chain to a
-       root of the image, to one of the card, and to none.
-3. [ ] The chain, the name, the dates, and CertificateVerify. Test:
+1. [x] DER and X.509. Test: the parse of the certificates of the three
+       hosts, kept in `tls/test/certs/`, of the anchors, and of broken
+       and made ones, against `tls/x509.py`, the unit `x509`, with the
+       names and IP addresses of the hosts.
+2. [x] The anchors in the image, and `NICE/ROOTS`. Test: the chains of
+       the three hosts to the anchors at fixed times, `make -C tls
+       test`'s `chain`, and a chain to the root of the card of
+       `make tlstest`, with a cross-signed root sent too, and to none.
+3. [x] The chain, the name, the dates, and CertificateVerify. Test:
        each bad peer of the certificates fails with its error, and
-       without a clock.
-4. [ ] `make hwtest` with a fetch over HTTPS, and the R6 against the
-       three hosts and example.com.
-5. [ ] The docs: `tls/README.md`, `monitor/README.md`'s table 1.12,
+       without a clock, 94 checks of `make tlstest`.
+4. [x] `make hwtest` with a fetch over HTTPS, and the R6 against the
+       three hosts and example.com. On 2026-12-18, the connection and
+       the handshake with the checks took 507 ms for the BBC, 745 ms
+       for wttr.in, whose chain has two keys of 4096 bits, and 339 ms
+       for Ars Technica. example.com sends an RSA chain to SSL.com's
+       root of 2022, which is no anchor, and so fails with no trusted
+       root, and passes in 1272 ms with that root in `NICE/ROOTS`, as
+       the second pass checks the chain again. By its IP address,
+       wttr.in gives a wrong host name.
+5. [x] The docs: `tls/README.md`, `monitor/README.md`'s table 1.12,
        SYSTEM.md's RAM, PROGRAMMING.md, EMULATOR.md if anything differs,
        the release notes, and CLAUDE.md.
 

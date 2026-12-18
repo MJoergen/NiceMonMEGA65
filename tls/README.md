@@ -15,10 +15,26 @@ entry fails with `MON_E_NOTLS` on a board without the image.
 `tls_client.nasm` is the client of the entries 46 to 50: TLS 1.3 with
 TLS_CHACHA20_POLY1305_SHA256 and X25519 alone, of RFC 8446. It keeps its
 state and the record it reads in the TLS area, so one connection is open
-at a time. It does not check the server's certificate yet (doc/TLS.md,
-stage 4). The monitor calls the image's last vector, the reset, when it
+at a time. The monitor calls the image's last vector, the reset, when it
 closes the network, at the cold start and after a program, which frees
 the area.
+
+The client checks the server's certificates, as
+[doc/TLS.md](../doc/TLS.md#the-certificates) has it: the way from the
+leaf to a root that it trusts, each signature, the host's name, and the
+dates against the clock, so `tls_open` fails while the clock is not set.
+`tls_x509.nasm` reads a certificate's fields. The roots that it trusts
+are the anchors of the image and the card's:
+
+- **The anchors** are the files of `roots/`, a root each in DER, which
+  `roots.py` turns into the table `tc_roots` of `build/tls_roots.nasm`
+  when the image is built. A root added there needs a new ROM.
+- **The card's roots** are the files `*.DER` of the folder `NICE/ROOTS`,
+  a root each in DER, of up to some 10 KB. The client reads them only
+  when the anchors are not enough. A root of a PEM file becomes DER with
+  `openssl x509 -in ROOT.pem -outform DER -out ROOT.DER`, and
+  `tools/nicemon.py sd mkdir ROOTS` and `sd put ROOT.DER ROOTS/ROOT.DER`
+  put it on the card over the link.
 
 ## The pieces
 
@@ -37,6 +53,7 @@ entries do:
 | `tls_x25519.nasm` | X25519 of RFC 7748, and its field mod 2^255 - 19 | Some 2.9M a call |
 | `tls_rsa.nasm` | RSA's check with SHA-256, PKCS#1 v1.5 and PSS, by Montgomery's products | Some 1.8M at 2048 bits, 7.5M at 4096 |
 | `tls_rand.nasm` | `random_fill` | Some 32K for 8 words |
+| `tls_x509.nasm` | The fields of an X.509 certificate in DER, its dates in seconds, and the check of a host's name | Some 2K a certificate |
 
 A step is an instruction of niceemu, and a cycle or more on the board.
 X25519 takes no jump that depends on a secret, and neither do
@@ -50,9 +67,11 @@ no secret.
     make slow       # X25519's 1000 iterations of RFC 7748 §5.2 (some 100 s)
 
 The image is `tls.nasm`, then the pieces, `tls_lib.nasm` to
-`tls_rand.nasm`, then the client, `tls_client.nasm`, then its copies of the monitor's `common.nasm` and of
-its parts of `monlib.nasm` and `mon.nasm`, and `tls_end.nasm`, whose
-label ends it. `../rom.mk` joins it into `build/rom.bin` and
+`tls_x509.nasm`, then the client, `tls_client.nasm`, and its anchors,
+`build/tls_roots.nasm`, then its copies of the monitor's `common.nasm`
+and of its parts of `monlib.nasm` and `mon.nasm`, and `tls_end.nasm`,
+whose label ends it. `roots.py` needs `x509.py` beside it, and Python's
+standard library alone. `../rom.mk` joins it into `build/rom.bin` and
 `build/rom_test.bin`, and leaves it out of `build/rom_32k.bin` and
 `build/rom_test_32k.bin`, the ROMs of 32K words for the Nexys4DDR's
 tests.
@@ -67,8 +86,16 @@ The tests are:
   gives `MON_E_NOTLS`.
 - The units of the pieces, which `test/vectors.py` writes into `build/`:
   a program for each, `sha`, `hmac`, `aead`, `bn`, `x25519`, `random`,
-  `rsa2048`, and `rsa4096`, joined with the pieces and run in niceemu
-  with no ROM, and the lines that it must print. The answers come from
+  `rsa2048`, `rsa4096`, and `x509`, joined with the pieces and run in
+  niceemu with no ROM, and the lines that it must print. `x509` parses
+  the certificates of `test/certs/`, the chains of the BBC's feeds,
+  wttr.in, and Ars Technica, of 2026-12-18, the anchors, and broken and
+  made ones, with the answers of `x509.py`, and checks the hosts' names.
+- `chain`, which `test/vectors.py` writes too, a program under the ROM
+  with a copy of the client, the hosts' chains through `tc_cert`, with
+  the clock set to times in their validity and out of it, against the
+  anchors, and with their faults: a wrong name, the dates, a missing
+  certificate, a changed signature, and a message that cannot be read. The answers come from
   the standards, from Python's `hashlib`, `hmac`, and integers, and from
   `test/vectors/*.json`, a subset of Wycheproof's vectors
   (github.com/C2SP/wycheproof, under the Apache License 2.0), with the
@@ -77,13 +104,18 @@ The tests are:
   against the TLS servers of `tools/lib/tlspeer.py` (it needs Python's
   `cryptography`): the traffic secrets against the server's key log, 64
   KB echoed in records of every size to 16 KB, a page up to the
-  server's `close_notify`, a server with no group in common, 13 servers
-  that break the protocol, each with the alert it gives, and good ones
-  with their messages over records, padding, and a KeyUpdate.
+  server's `close_notify`, a server with no group in common, 15 servers
+  that break the protocol, each with the alert it gives, 7 whose
+  certificates do not pass, good ones with their messages over records,
+  padding, a KeyUpdate, two CAs, and a cross-signed root, and
+  `tls_open` with no clock. The test's root is on the card of the test,
+  in `NICE/ROOTS`.
 - `test/fetch.nasm`, on a MEGA65 with
   `tools/nicemon.py run --eth IP --monitor build/fetch.bin`, fetches
-  three feeds over HTTPS and prints the times. On the R6 on
-  2026-12-18, the connection and the handshake took 174 to 411 ms.
+  three feeds over HTTPS and prints the times, and fails on
+  example.com, whose root is no anchor. On the R6 on 2026-12-18, the
+  connection and the handshake took 339 to 745 ms with the checks of
+  the certificates, and 174 to 411 ms without them.
 - `test/random_board.py`, on a MEGA65 over the link, writes the ROM,
   runs `random_fill` for 1 MB, and prints `ent`'s statistics of its
   bytes. On the R6 on 2026-12-18, 65536 words took 4.7 s, and 1 MB
@@ -108,10 +140,12 @@ at the top writes:
 | `tls_x25519.nasm` | X25519 and its field | 421 | 0 |
 | `tls_rsa.nasm` | RSA's check of a signature, PKCS#1 v1.5 and PSS | 531 | 0 |
 | `tls_rand.nasm` | `random_fill` | 61 | 0 |
-| `tls_client.nasm` | The client of TLS 1.3, `tls_open` to `tls_close` | 1427 | 39 |
+| `tls_x509.nasm` | The certificates of X.509: their fields, their dates, and the host's name | 591 | 0 |
+| `tls_client.nasm` | The client of TLS 1.3, `tls_open` to `tls_close`, and the check of the certificates | 2012 | 76 |
+| `build/tls_roots.nasm` | The anchors, which `roots.py` writes from `roots/*.der` | 652 | 0 |
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `tls_end.nasm` | The label of the image's end | 0 | 0 |
-| In all | | 4196 | 42 |
+| In all | | 6024 | 79 |
 <!-- /romsize tls -->

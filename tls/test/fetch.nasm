@@ -1,9 +1,10 @@
-; A fetch over HTTPS from real hosts, doc/TLS.md's stage 2 step 6, for a
-; MEGA65 with the network: for each host of fc.hosts, dns_lookup,
-; tcp_open on port 443, tls_open, a request of HTTP/1.0, and tls_recv up
-; to the end. It prints a line for each: the host, tls_open's result, the
-; milliseconds of the connection and the handshake, the bytes of the
-; answer, the milliseconds of the answer, and the answer's first line.
+; A fetch over HTTPS from real hosts, doc/TLS.md's stage 2 step 6 and
+; stage 4 step 4, for a MEGA65 with the network: for each host of
+; fc.hosts, dns_lookup, tcp_open on port 443, tls_open, a request of
+; HTTP/1.0, and tls_recv up to the end. It prints a line for each: the
+; host, tls_open's result, the milliseconds of the connection and the
+; handshake, the bytes of the answer, the milliseconds of the answer, and
+; the answer's first line.
 ; Run it with nicemon.py run --eth IP --monitor tls/build/fetch.bin. The
 ; Makefile joins nice_cpu's start_mon.nasm before it, and the monitor's
 ; monlib.nasm, mon.nasm, and nice_cpu's lib.nasm after it.
@@ -207,13 +208,15 @@ fc.ms
 
 ; The hosts, each its name and its path, up to a 0
 fc.hosts
-                .DAT    fc.h1, fc.p1, fc.h2, fc.p2, fc.h3, fc.p3, 0
+                .DAT    fc.h1, fc.p1, fc.h2, fc.p2, fc.h3, fc.p3, fc.h4, fc.p4, 0
 fc.h1           .ASCII_L 'feeds.bbci.co.uk'
 fc.p1           .ASCII_L '/news/rss.xml'
 fc.h2           .ASCII_L 'wttr.in'
 fc.p2           .ASCII_L '/Copenhagen?format=3'
 fc.h3           .ASCII_L 'feeds.arstechnica.com'
 fc.p3           .ASCII_L '/arstechnica/index'
+fc.h4           .ASCII_L 'example.com'  ; whose chain is ECDSA's, which fails
+fc.p4           .ASCII_L '/'
 fc.get          .ASCII_L 'GET '
 fc.host         .ASCII_L ' HTTP/1.0|Host: '
 fc.tail         .ASCII_L '|User-Agent: curl/8.5.0|Connection: close||'

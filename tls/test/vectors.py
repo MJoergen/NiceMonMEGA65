@@ -23,9 +23,11 @@ import json
 import os
 import random
 import sys
-from typing import Any, Callable, Dict, List, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import x509  # noqa: E402
 P25519 = 2**255 - 19
 
 
@@ -498,7 +500,261 @@ def random_unit() -> Unit:
     return u
 
 
+def der(tag: int, content: bytes) -> bytes:
+    """A TLV of DER."""
+    n = len(content)
+    if n < 0x80:
+        head = bytes([n])
+    else:
+        nb = n.to_bytes((n.bit_length() + 7) // 8, "big")
+        head = bytes([0x80 | len(nb)]) + nb
+    return bytes([tag]) + head + content
+
+
+def made_cert(times: Tuple[bytes, bytes], exts: List[bytes], e: bytes = b"\x01\x00\x01",
+              key_oid: bytes = x509.OID_RSA) -> bytes:
+    """A certificate made up for the parse, with a modulus of 2048 bits
+    that is no real key, the times as TLVs, and the extensions given."""
+    name = der(0x30, der(0x31, der(0x30, der(0x06, bytes.fromhex("550403")) + der(0x0C, b"Made Up"))))
+    alg = der(0x30, der(0x06, x509.OID_SHA256_RSA) + der(0x05, b""))
+    n = b"\x00\xC3" + bytes(range(255))
+    key = der(0x30, der(0x30, der(0x06, key_oid) + der(0x05, b"")) +
+              der(0x03, b"\x00" + der(0x30, der(0x02, n) + der(0x02, e))))
+    tbs = der(0x30, der(0xA0, der(0x02, b"\x02")) + der(0x02, b"\x01\x23") + alg + name +
+              der(0x30, times[0] + times[1]) + name + key +
+              (der(0xA3, der(0x30, b"".join(exts))) if exts else b""))
+    return der(0x30, tbs + alg + der(0x03, b"\x00" + bytes(256)))
+
+
+def ext(oid: str, value: bytes, critical: bool = False) -> bytes:
+    return der(0x30, der(0x06, bytes.fromhex(oid)) + (der(0x01, b"\xFF") if critical else b"") +
+               der(0x04, value))
+
+
+FIELDS = ["tbs", "tbs_len", "iss", "iss_len", "sub", "sub_len", "nb", "na", "n", "n_len", "e",
+          "e_len", "sig", "sig_len", "salg", "san", "san_len", "ca", "ku"]
+OFFSETS = {"tbs", "iss", "sub", "n", "e", "sig", "san"}
+
+
+def x509_unit() -> Unit:
+    u = Unit("x509", "x5_parse of the certificates of the three hosts' chains, as\n"
+             "test/certs/ has them, of the anchors of ../roots/, of broken ones, and\n"
+             "of ones made up: R1, then the record's fields, the byte addresses as\n"
+             "offsets from the certificate's first byte, as ../x509.py reads them,\n"
+             "or only R1, MON_E_TLSCERT, -68, for one that cannot be parsed. Then\n"
+             "x5_name of hosts: 0, or MON_E_TLSNAME, -66.")
+    rec = u.buf(b"", 20)
+    certs: List[Tuple[str, bytes]] = []
+    for folder in ("certs", "../roots"):
+        for fn in sorted(os.listdir(os.path.join(HERE, folder))):
+            if fn.endswith(".der"):
+                certs.append((fn, open(os.path.join(HERE, folder, fn), "rb").read()))
+    bbc = dict(certs)["bbc0.der"]
+    ku = bbc.find(bytes.fromhex("0603551D0F"))
+    certs += [("cut", bbc[:-1]), ("tag", b"\x31" + bbc[1:]),
+              ("critical", bbc[:ku + 4] + b"\x7F" + bbc[ku + 5:]),
+              ("time", bbc.replace(b"Z\x17\x0d", b"Y\x17\x0d", 1))]
+    utc = der(0x17, b"250101000000Z")
+    gen = [der(0x18, b"20991231235959Z"), der(0x18, b"21100101000000Z"), der(0x18, b"19691231235959Z"),
+           der(0x17, b"491231235959Z"), der(0x17, b"500101000000Z")]
+    certs += [("made%d" % k, made_cert((utc, g), [])) for k, g in enumerate(gen)]
+    san = der(0x30, der(0x82, b"Made.Example") + der(0x87, bytes([10, 0, 0, 2])))
+    certs += [("made-ext", made_cert((utc, utc), [
+        ext("551D13", der(0x30, der(0x01, b"\xFF") + der(0x02, b"\x00")), True),
+        ext("551D0F", der(0x03, b"\x05\xA0"), True), ext("551D11", san),
+        ext("551D20", der(0x30, b""))])),
+        ("made-nonca", made_cert((utc, utc), [ext("551D13", der(0x30, b""), True)])),
+        ("made-unknown", made_cert((utc, utc), [ext("551D1E", der(0x30, b""), True)])),
+        ("made-ec", made_cert((utc, utc), [], key_oid=bytes.fromhex("2A8648CE3D0201"))),
+        ("made-e5", made_cert((utc, utc), [], e=b"\x01\x00\x00\x00\x01")),
+        ("made-month", made_cert((der(0x17, b"251301000000Z"), utc), []))]
+    names: List[Tuple[str, bytes, Dict[str, int]]] = []
+    for name, d in certs:
+        lab = u.buf(d)
+        try:
+            f: Optional[Dict[str, int]] = x509.parse(d)
+        except (x509.Bad, ValueError, IndexError):
+            f = None
+        u.ins("; " + name)
+        u.ins("MOVE R8, %s" % baddr(lab))
+        u.ins("MOVE R9, %d" % len(d))
+        u.ins("MOVE R11, %s" % rec)
+        if f is None:
+            u.check("FFFFFFBC")
+            u.ins("CALL x5_parse")
+            u.dump_r1()
+            continue
+        u.check("00000000" + "".join("%08X" % (f[k] & 0xFFFFFFFF) for k in FIELDS))
+        u.ins("CALL x5_parse")
+        u.dump_r1()
+        for k, field in enumerate(FIELDS):
+            u.ins("MOVE R1, @%s+%d" % (rec, k))
+            if field in OFFSETS:
+                u.ins("MOVE R2, %s" % baddr(lab))
+                u.ins("CALL t_rel")
+            u.dump_r1()
+        if name in ("bbc0.der", "wttr0.der", "ars0.der", "made-ext"):
+            names.append((lab, d, f))
+    hosts = {"bbc0.der": ["feeds.bbci.co.uk", "FEEDS.BBCI.co.UK", "www.bbc.co.uk", "bbc.co.uk",
+                          "a.b.bbci.co.uk", "bbci.co.uk", ".bbci.co.uk", "feeds.bbci.co.uk.",
+                          "10.0.0.2"],
+             "wttr0.der": ["wttr.in", "x.wttr.in", "wttr.inn", "wttr", ""],
+             "ars0.der": ["arstechnica.com", "feeds.arstechnica.com", "arstechnica.co"],
+             "made-ext": ["made.example", "10.0.0.2", "10.0.0.3", "10.0.0.2.", "10.0.0",
+                          "010.0.0.2", "0010.0.0.2", "10.0.0.256", "10..0.2"]}
+    for (lab, d, f), cert in zip(names, ["bbc0.der", "wttr0.der", "ars0.der", "made-ext"]):
+        u.ins("MOVE R8, %s" % baddr(lab))
+        u.ins("MOVE R9, %d" % len(d))
+        u.ins("MOVE R11, %s" % rec)
+        u.ins("CALL x5_parse")
+        for h in hosts[cert]:
+            hl = u.buf(h.encode() + b"\0")
+            u.check("00000000" if x509.matches(d, f, h) else "FFFFFFBE")
+            u.ins("MOVE R2, %s" % baddr(hl))
+            u.ins("MOVE R11, %s" % rec)
+            u.ins("CALL x5_name")
+            u.dump_r1()
+    u.data.append(T_REL)
+    return u
+
+
+def chain_unit() -> Unit:
+    """Not a unit of the pieces, but a program under the ROM of the tests
+    (../Makefile's test-chain), with its own copy of the client: tc_cert
+    of the Certificate of the three hosts' chains of test/certs/, at
+    times in their validity, against the anchors of ../roots/, and of
+    their faults. No card holds a root."""
+    u = Unit("chain", "tc_cert of the Certificate messages of the hosts' chains, as\n"
+             "test/certs/ has them, with the clock set to a time each: tc_cert's\n"
+             "R1, and the alert of TS_ALERT. The program runs under the ROM of the\n"
+             "tests, with a copy of the client, and its area at TC_AREA.")
+    certs = {f[:-4]: open(os.path.join(HERE, "certs", f), "rb").read()
+             for f in os.listdir(os.path.join(HERE, "certs")) if f.endswith(".der")}
+
+    def chain(*names: str, change: Optional[Tuple[int, int]] = None) -> bytes:
+        ds = [bytearray(certs[n]) for n in names]
+        if change is not None:          # (the certificate, its byte) with a bit flipped
+            ds[change[0]][change[1]] ^= 1
+        body = b"".join(len(d).to_bytes(3, "big") + bytes(d) + b"\x00\x00" for d in ds)
+        body = b"\x00" + len(body).to_bytes(3, "big") + body
+        return bytes([11]) + len(body).to_bytes(3, "big") + body
+
+    def mid(*names: str) -> int:
+        fs = [x509.parse(certs[n]) for n in names]
+        nb, na = max(f["nb"] for f in fs), min(f["na"] for f in fs)
+        return (nb + na) // 2
+    leaf = {h: x509.parse(certs[h + "0"]) for h in ("bbc", "wttr", "ars")}
+    bbc, wttr, ars = ("bbc0", "bbc1", "bbc2"), ("wttr0", "wttr1", "wttr2"), ("ars0", "ars1", "ars2")
+    tbs = leaf["bbc"]["tbs"] + 8         # a byte of the leaf's serial number
+    sig = len(certs["bbc1"]) - 1          # the last of the intermediate's signature
+    cut = bytearray(chain(*bbc))
+    cut[7] ^= 0x10                         # the list's length
+    E_PROTO, E_ROOT, E_SIG, E_NAME, E_DATE, E_CERT = -61, -64, -65, -66, -67, -68
+    cases = [
+        ("bbc", chain(*bbc), "feeds.bbci.co.uk", mid(*bbc), 0, 0),
+        ("wttr", chain(*wttr), "wttr.in", mid(*wttr), 0, 0),
+        ("ars", chain(*ars), "feeds.arstechnica.com", mid(*ars), 0, 0),
+        ("bbc, the name", chain(*bbc), "www.example.com", mid(*bbc), E_NAME, 42),
+        ("bbc, a day after", chain(*bbc), "www.bbc.co.uk", leaf["bbc"]["na"] + 86400, E_DATE, 45),
+        ("bbc, a day before", chain(*bbc), "www.bbc.co.uk", leaf["bbc"]["nb"] - 86400, E_DATE, 45),
+        ("bbc, 10 hours after", chain(*bbc), "www.bbc.co.uk", leaf["bbc"]["na"] + 36000, 0, 0),
+        ("bbc, the leaf alone", chain("bbc0"), "www.bbc.co.uk", mid(*bbc), E_ROOT, 48),
+        ("bbc, the leaf changed", chain(*bbc, change=(0, tbs)), "www.bbc.co.uk", mid(*bbc),
+         E_SIG, 42),
+        ("bbc, the CA's signature", chain(*bbc, change=(1, sig)), "www.bbc.co.uk", mid(*bbc),
+         E_SIG, 42),
+        ("bbc, the leaf's tag", chain(*bbc, change=(0, 0)), "www.bbc.co.uk", mid(*bbc),
+         E_CERT, 42),
+        ("bbc, the list's length", bytes(cut), "www.bbc.co.uk", mid(*bbc), E_PROTO, 50),
+        ("wttr, without the cross-signed root", chain("wttr0", "wttr1"), "wttr.in", mid(*wttr),
+         E_ROOT, 48),
+        ("ars, the leaf alone", chain("ars0"), "arstechnica.com", mid(*ars), E_ROOT, 48),
+    ]
+    for name, msg, host, t, want, alert in cases:
+        lab = u.buf(msg)
+        hl = u.buf(host.encode() + b"\0")
+        u.ins("; " + name)
+        u.ins("MOVE @0xFFFFFF47, %d" % t)
+        u.ins("MOVE @0xFFFFFF48, 0")
+        u.ins("MOVE @0xFFFFFF46, 0")
+        u.check("%08X%08X" % (want & 0xFFFFFFFF, alert))
+        u.ins("MOVE R1, %s" % baddr(lab))
+        u.ins("MOVE R2, %d" % len(msg))
+        u.ins("MOVE R3, %s" % baddr(hl))
+        u.ins("CALL t_cert_case")
+    u.data.append(T_CHAIN)
+    return u
+
+
+# t_cert_case: tc_cert of the R2 bytes of a Certificate message, its
+# header first, at the byte address R1, for the host at the byte address
+# R3, in the area TC_AREA, the TLS area of niceemu's RAM, cleared, and
+# its R1 and TS_ALERT printed. tls_area is the client's, of t_open, which
+# the test does not call.
+T_CHAIN = """
+TC_AREA         .EQU    0x5C800
+tls_area
+                MOVE    R1, TC_AREA
+                RET
+t_cert_case
+                PUSH    R7
+                PUSH    R8
+                PUSH    R9
+                PUSH    R10
+                PUSH    R11
+                PUSH    R12
+                MOVE    R12, TC_AREA
+                MOVE    R4, R12
+                MOVE    R5, TLS_WORDS
+:
+                CLR     @R4++
+                SUB[M]  R5, R5, 1
+        ?!Z     JMPR    :-
+                MOVE    @TS_HOST[R12], R3
+                MOVE    R10, R2
+                MOVE    R4, R1
+                MOVE    R1, TS_RBUF
+                CALL    tc_sb
+                MOVE    @TS_RB[R12], R1
+                MOVE    R5, R10
+:
+                MOVE    @R1++, @R4++
+                SUB[M]  R5, R5, 1
+        ?!Z     JMPR    :-
+                ADD     R1, R12, TS_HASH
+                CALL    sha_init
+                MOVE    R7, 11
+                ADD     R8, @TS_RB[R12], 4
+                SUB     R9, R10, 4
+                MOVE    @TS_MLEN[R12], R9
+                MOVE    R11, R10
+                CALL    tc_cert
+                CALL    t_word
+                MOVE    R1, @TS_ALERT[R12]
+                CALL    t_word
+                POP     R12
+                POP     R11
+                POP     R10
+                POP     R9
+                POP     R8
+                POP     R7
+                RET
+"""
+
+
+# t_rel: R1 = the byte address R1 as an offset from the byte address R2,
+# or 0 for 0
+T_REL = """
+t_rel
+                TST     R1
+        ?Z      RET
+                SUB     R1, R1, R2
+                RET
+"""
+
+
 UNITS: List[Callable[[], Unit]] = [sha_unit, hmac_unit, aead_unit, bn_unit, x25519_unit, random_unit,
+         x509_unit, chain_unit,
          lambda: rsa_unit("2048", [("rsa_pkcs1_2048.json", 0), ("rsa_pss_2048.json", 1)]),
          lambda: rsa_unit("4096", [("rsa_pkcs1_4096.json", 0), ("rsa_pss_4096.json", 1)])]
 

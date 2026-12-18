@@ -6,7 +6,9 @@ niceemu, against the TLS servers of tools/lib/tlspeer.py.
 Usage: test/tls.py NICEEMU ROM.bin [ROM_32K.bin]
 
 niceemu runs the ROM of the tests with --eth-udp and --eth-peer, whose
-frames go to tcppeer's peer, the host 10.0.0.2, where each port has a
+frames go to tcppeer's peer, the host 10.0.0.2, and with the card of
+make_certs, whose NICE/ROOTS has the root of the test's certificates,
+which the client then trusts. Each port of the peer has a
 server of tlspeer.py: an HTTP server on 443 and 4437, an echo on 4433,
 one with no group in common on 4432, a page that ends with close_notify
 on 4435, and Raw servers of their own records, which change a byte of a
@@ -156,7 +158,7 @@ def run(emu: str, rom: str, program: List[str], scripts: Dict[int, Callable[[], 
     with open(inp, "w") as f:
         f.write("\r".join(['IP "10.0.0.9"'] + program + ["RUN", "HALT", ""]))
     cmd = [emu, "-i", inp, "-n", str(STEPS), "--eth-udp", f"127.0.0.1:{peer.emu_port}",
-           "--eth-peer", f"127.0.0.1:{peer.port}", rom]
+           "--eth-peer", f"127.0.0.1:{peer.port}", "--sd0", os.path.join(tmp, "card.img"), rom]
     res = subprocess.run(cmd, capture_output=True, timeout=600)
     peer.stop = True
     thread.join()
@@ -198,9 +200,9 @@ def main() -> None:
             443: keep(443, lambda: Tls(ctx, Http(ANSWERS, requests))),
             4433: keep(4433, lambda: Tls(ctx, Echo([16384], 0))),
             4432: keep(4432, lambda: Tls(p256, Echo([1], 1))),
-            4434: keep(4434, lambda: Raw(leaf_der, key, "flip")),
+            4434: keep(4434, lambda: Raw([leaf_der], key, "flip")),
             4435: keep(4435, lambda: Tls(ctx, Page(PAGE, 1000))),
-            4436: keep(4436, lambda: Raw(leaf_der, key, "appalert")),
+            4436: keep(4436, lambda: Raw([leaf_der], key, "appalert")),
             4437: keep(4437, lambda: Tls(ctx, Http(ANSWERS, requests))),
         }
         lines(os.path.basename(rom), run(emu, rom, PROGRAM, scripts, tmp), WANT)

@@ -10,8 +10,9 @@ records of the sizes given, Page answers a request with a page and then
 close_notify, and Http answers requests of HTTP by their paths. Raw is
 a server of its own records, for the faults that ssl cannot be made to
 send. make_certs makes the test's certificates with the
-cryptography package: a root, and a leaf for a name, signed by it. The
-server sends the leaf, and writes the secrets of its connections to a
+cryptography package: a root, a leaf for a name, signed by it, the bad
+chains of chains(), and a card image with the root, which the client
+then knows (root_card). The server sends the leaf, and writes the secrets of its connections to a
 key log, as SSLKEYLOGFILE has them, which a test compares with those of
 the client.
 """
@@ -184,10 +185,15 @@ def server_context(cert: str, key: str, keylog: Optional[str] = None,
 
 
 def make_certs(folder: str, name: str) -> Dict[str, str]:
-    """A root, and a leaf for name that it signs, both RSA-2048 with
-    SHA-256, valid from a day ago for 30 days, in folder: the paths of
-    root.pem, root.der, leaf.pem, the leaf with the root after it, and
-    key.pem, the leaf's key."""
+    """A root, and a leaf that it signs, for name and for the peer's
+    address, 10.0.0.2, both RSA-2048 with SHA-256, valid from a day ago
+    for 30 days, in folder: the paths of root.pem, root.der, leaf.pem, the
+    leaf with the root after it, and key.pem, the leaf's key, and a card
+    image, card.img, of FAT32 with the root as NICE/ROOTS/TEST.DER, the
+    one root that the client knows of the test's (root_card). Beside
+    them, chains.json has the chains of chains(), in hex."""
+    import ipaddress
+    import json
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import rsa
@@ -195,33 +201,110 @@ def make_certs(folder: str, name: str) -> Dict[str, str]:
 
     now = datetime.datetime.now(datetime.timezone.utc)
     start, end = now - datetime.timedelta(days=1), now + datetime.timedelta(days=30)
+    der = serialization.Encoding.DER
+
+    def cert(subject: str, issuer: str, key: Any, signer: Any, ca: bool,
+             names: Optional[List[str]] = None, dates: Any = (start, end),
+             critical: bool = False) -> Any:
+        b = (x509.CertificateBuilder()
+             .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, subject)]))
+             .issuer_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, issuer)]))
+             .public_key(key.public_key()).serial_number(x509.random_serial_number())
+             .not_valid_before(dates[0]).not_valid_after(dates[1])
+             .add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True))
+        if names is not None:
+            b = b.add_extension(x509.SubjectAlternativeName(
+                [x509.DNSName(n) for n in names] +
+                [x509.IPAddress(ipaddress.IPv4Address("10.0.0.2"))]), critical=False)
+        if critical:
+            b = b.add_extension(x509.UnrecognizedExtension(
+                x509.ObjectIdentifier("1.3.6.1.4.1.55555.1"), b"\x05\x00"), critical=True)
+        return b.sign(signer, hashes.SHA256())
+
     root_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    root_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "NiceMon test root")])
-    root = (x509.CertificateBuilder().subject_name(root_name).issuer_name(root_name)
-            .public_key(root_key.public_key()).serial_number(x509.random_serial_number())
-            .not_valid_before(start).not_valid_after(end)
-            .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
-            .sign(root_key, hashes.SHA256()))
+    root = cert("NiceMon test root", "NiceMon test root", root_key, root_key, True)
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    leaf = (x509.CertificateBuilder()
-            .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)]))
-            .issuer_name(root_name).public_key(key.public_key())
-            .serial_number(x509.random_serial_number()).not_valid_before(start)
-            .not_valid_after(end)
-            .add_extension(x509.SubjectAlternativeName([x509.DNSName(name)]), critical=False)
-            .sign(root_key, hashes.SHA256()))
-    paths = {k: os.path.join(folder, k) for k in ("root.pem", "root.der", "leaf.pem", "key.pem")}
+    leaf = cert(name, "NiceMon test root", key, root_key, False, [name])
+    # The chains of chains(): the leaf's key in each, the CAs' of one more
+    other_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    ca_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    old = (now - datetime.timedelta(days=60), now - datetime.timedelta(days=30))
+    bad = bytearray(leaf.public_bytes(der))
+    bad[-1] ^= 1
+    inter = ["NiceMon test CA %d" % k for k in range(5)]
+
+    def ladder(n: int) -> List[bytes]:
+        up = ["NiceMon test root"] + inter[:n]
+        cas = [cert(up[k + 1], up[k], ca_key, root_key if k == 0 else ca_key, True)
+               for k in range(n)]
+        return [cert(name, up[n], key, ca_key, False, [name]).public_bytes(der)] + \
+            [c.public_bytes(der) for c in reversed(cas)]
+    chains = {
+        "other": [cert(name, "NiceMon test root", key, root_key, False, ["other.test"])],
+        "noname": [cert(name, "NiceMon test root", key, root_key, False)],
+        "expired": [cert(name, "NiceMon test root", key, root_key, False, [name], old)],
+        "unknown": [cert(name, "NiceMon other root", key, other_key, False, [name])],
+        "critical": [cert(name, "NiceMon test root", key, root_key, False, [name],
+                          critical=True)],
+    }
+    out = {k: [c.public_bytes(der).hex() for c in v] for k, v in chains.items()}
+    out["badsig"] = [bytes(bad).hex()]
+    out["chain"] = [d.hex() for d in ladder(2)]
+    out["deep"] = [d.hex() for d in ladder(5)]
+    # The test root cross-signed by the other root, its key the root's, sent
+    # after a leaf under one CA: the way through the certificates sent goes
+    # past the card's root
+    cross = cert("NiceMon test root", "NiceMon other root", root_key, other_key, True)
+    out["cross"] = [d.hex() for d in ladder(1)] + [cross.public_bytes(der).hex()]
+    out["leaf"] = [leaf.public_bytes(der).hex()]
+    paths = {k: os.path.join(folder, k) for k in ("root.pem", "root.der", "leaf.pem", "key.pem",
+                                                   "card.img", "chains.json")}
     pem = serialization.Encoding.PEM
     with open(paths["root.pem"], "wb") as f:
         f.write(root.public_bytes(pem))
     with open(paths["root.der"], "wb") as f:
-        f.write(root.public_bytes(serialization.Encoding.DER))
+        f.write(root.public_bytes(der))
     with open(paths["leaf.pem"], "wb") as f:
         f.write(leaf.public_bytes(pem) + root.public_bytes(pem))
     with open(paths["key.pem"], "wb") as f:
         f.write(key.private_bytes(pem, serialization.PrivateFormat.TraditionalOpenSSL,
                                   serialization.NoEncryption()))
+    with open(paths["chains.json"], "w") as js:
+        json.dump(out, js)
+    root_card(paths["card.img"], paths["root.der"], new=True)
     return paths
+
+
+def chains(paths: Dict[str, str]) -> Dict[str, List[bytes]]:
+    """The chains of make_certs, each a leaf of its name, its key that of
+    key.pem, and the CAs that a server sends after it: "leaf", the good
+    leaf alone; "chain", one under two CAs of the root, sent with them;
+    "deep", one under five; "cross", one under a CA, sent with it and
+    with the root cross-signed by another root; "other", a leaf for other.test alone;
+    "noname", one without subjectAltName; "expired", one whose validity
+    ended 30 days ago; "unknown", one of another root; "badsig", the good
+    leaf with a byte of its signature changed; and "critical", one with
+    a critical extension that the client does not know."""
+    import json
+    with open(paths["chains.json"]) as f:
+        return {k: [bytes.fromhex(h) for h in v] for k, v in json.load(f).items()}
+
+
+def root_card(img: str, root_der: str, new: bool = False) -> None:
+    """The root root_der as NICE/ROOTS/TEST.DER of the card image img, a
+    new one of FAT32, 64 MiB, when new is set (mkfs.fat and mtools)."""
+    import subprocess
+    quiet: Dict[str, Any] = {"check": True, "stdout": subprocess.DEVNULL,
+                             "stderr": subprocess.PIPE}
+    if new:
+        if os.path.exists(img):
+            os.remove(img)
+        with open(img, "wb") as f:
+            f.truncate(64 * 1024 * 1024)
+        subprocess.run(["mkfs.fat", "-F", "32", "-s", "1", img], **quiet)
+        subprocess.run(["mmd", "-i", img, "::NICE"], **quiet)
+    subprocess.run(["mmd", "-i", img, "::NICE/ROOTS"], **quiet)
+    subprocess.run(["mcopy", "-i", img, root_der, "::NICE/ROOTS/TEST.DER"], **quiet)
 
 
 def keylog_secrets(path: str) -> Dict[str, Dict[str, bytes]]:
@@ -278,8 +361,9 @@ class Keys:
 class Raw(Script):
     """A TLS 1.3 server of its own, of raw records, for what ssl cannot be
     made to send: its handshake is X25519, TLS_CHACHA20_POLY1305_SHA256,
-    and the certificate of cert_der with an RSA-PSS CertificateVerify of
-    key, and it echoes the client's data. mode picks a change:
+    and the certificates of certs, the leaf first, with an RSA-PSS
+    CertificateVerify of key, and it echoes the client's data. mode picks
+    a change:
 
     - "split": the server's flight in records of 50 bytes, so that its
       messages go over records, and the next record follows the bytes of
@@ -301,11 +385,14 @@ class Raw(Script):
     - "notify": close_notify in the handshake
     - "appalert": the alert internal_error, 80, for the client's first
       data, after the handshake
+    - "badcv": a byte of CertificateVerify's signature changed
+    - "scheme": CertificateVerify with rsa_pkcs1_sha256, which TLS 1.3
+      does not allow there
 
     alerts has the alerts that the client sent, decrypted where it could."""
 
-    def __init__(self, cert_der: bytes, key: Any, mode: str = "") -> None:
-        self.cert_der = cert_der
+    def __init__(self, certs: List[bytes], key: Any, mode: str = "") -> None:
+        self.certs = certs
         self.key = key
         self.mode = mode
         self.buf = bytearray()
@@ -415,7 +502,7 @@ class Raw(Script):
         msgs = [_hs(8, b"\x00\x00")]
         if self.mode == "cr":
             msgs.append(_hs(13, bytes.fromhex("0000050006000d0002") + b"\x08\x04"))
-        cert = len(self.cert_der).to_bytes(3, "big") + self.cert_der + b"\x00\x00"
+        cert = b"".join(len(d).to_bytes(3, "big") + d + b"\x00\x00" for d in self.certs)
         msgs.append(_hs(11, b"\x00" + len(cert).to_bytes(3, "big") + cert))
         for m in msgs:
             self.transcript += m
@@ -423,7 +510,10 @@ class Raw(Script):
                    + hashlib.sha256(self.transcript).digest())
         sig = self.key.sign(content, padding.PSS(mgf=padding.MGF1(hashes.SHA256()),
                                                  salt_length=32), hashes.SHA256())
-        cv = _hs(15, b"\x08\x04" + len(sig).to_bytes(2, "big") + sig)
+        if self.mode == "badcv":
+            sig = sig[:-1] + bytes([sig[-1] ^ 1])
+        cv = _hs(15, (b"\x04\x01" if self.mode == "scheme" else b"\x08\x04")
+                 + len(sig).to_bytes(2, "big") + sig)
         self.transcript += cv
         msgs.append(cv)
         fkey = _expand_label(s_hs, b"finished", b"", 32)

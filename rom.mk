@@ -44,7 +44,8 @@ ROM_PART_END = ^; The ROM.s part ends here
 MON_PARTS = $(ROOT)/monitor/build/rom/mon.nasm
 BAS_PARTS = $(addprefix $(ROOT)/basic/build/rom/,monlib.nasm mon.nasm)
 TLS_PARTS = $(addprefix $(ROOT)/tls/build/rom/,monlib.nasm mon.nasm)
-SHARED   = $(addprefix $(ROOT)/monitor/,common.nasm monlib.nasm mon.nasm) $(MON_PARTS) $(BAS_PARTS) $(TLS_PARTS)
+SHARED   = $(addprefix $(ROOT)/monitor/,common.nasm monlib.nasm mon.nasm) $(MON_PARTS) $(BAS_PARTS) $(TLS_PARTS) \
+           $(ROOT)/tls/build/tls_roots.nasm
 MON_SOURCES = $(addprefix $(ROOT)/monitor/,monitor.nasm monitor_sd.nasm monitor_fat.nasm \
                 monitor_eth.nasm monitor_tcp.nasm monitor_clock.nasm monitor_basic.nasm \
                 monitor_tls.nasm common.nasm monlib.nasm) $(MON_PARTS)
@@ -55,9 +56,11 @@ BAS_SOURCES = $(addprefix $(ROOT)/basic/,basic.nasm basic_expr.nasm basic_prog.n
 # The TLS image (doc/TLS.md, issue #235), at TLS_BASE, 0x8000, in the
 # MEGA65's ROM alone
 TLS_LIB  = $(addprefix $(ROOT)/tls/,tls_lib.nasm tls_sha.nasm tls_hmac.nasm tls_aead.nasm tls_bn.nasm \
-                tls_x25519.nasm tls_rsa.nasm tls_rand.nasm)
-TLS_SOURCES = $(ROOT)/tls/tls.nasm $(TLS_LIB) $(ROOT)/tls/tls_client.nasm $(ROOT)/monitor/common.nasm \
-              $(TLS_PARTS) $(ROOT)/tls/tls_end.nasm
+                tls_x25519.nasm tls_rsa.nasm tls_rand.nasm tls_x509.nasm)
+# The anchors, which tls/roots.py writes from tls/roots/*.der
+TLS_ROOTS = $(ROOT)/tls/build/tls_roots.nasm
+TLS_SOURCES = $(ROOT)/tls/tls.nasm $(TLS_LIB) $(ROOT)/tls/tls_client.nasm $(TLS_ROOTS) \
+              $(ROOT)/monitor/common.nasm $(TLS_PARTS) $(ROOT)/tls/tls_end.nasm
 
 VERSION ?= $(shell git -C $(ROOT) describe --tags --always --dirty 2>/dev/null || echo unknown)
 # The folder of the card's root directory that holds NiceMon's files
@@ -140,6 +143,9 @@ $(ROOT)/basic/build/rom/%.nasm: $(ROOT)/monitor/%.nasm
 	@$(ROM_PART)
 $(ROOT)/tls/build/rom/%.nasm: $(ROOT)/monitor/%.nasm
 	@$(ROM_PART)
+$(TLS_ROOTS): $(ROOT)/tls/roots.py $(ROOT)/tls/x509.py $(sort $(wildcard $(ROOT)/tls/roots/*.der))
+	@mkdir -p $(dir $@)
+	@$(PYTHON) $(ROOT)/tls/roots.py $@ $(sort $(wildcard $(ROOT)/tls/roots/*.der))
 
 .PHONY: FORCE
 .DEFAULT_GOAL := $(ROM_GOAL)

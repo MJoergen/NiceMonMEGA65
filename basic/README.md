@@ -1418,8 +1418,8 @@ the body of the answer:
   is encrypted with TLS, and the port is 443 when none follows. Port
   443 has TLS without `https://` too. TLS is on the MEGA65 alone, for
   one connection at a time, `HTTP$`'s or a channel's ([TCP](#tcp)).
-  The server's certificate is not checked yet, so the connection is
-  private, but the server may not be the one named.
+  TLS checks that the server is the one named, by its certificates
+  ([TCP](#tcp) has how), so the clock must be set.
 - `P$` is the path, with its query, and goes as it is. It starts with
   a `/`, or it is an `Illegal quantity`. `URL$` encodes a part of it,
   such as a name with blanks.
@@ -1566,9 +1566,8 @@ On a PC, `nc 192.168.1.66 6510` is such a peer.
   channel's or `HTTP$`'s, and for a client, so not after `TCP LISTEN`.
   Its channel's `TCP SEND`, `TCP$`, and `TCPSTATE` are as those of
   another, but the bytes are encrypted on the way, and `TCPSTATE` is 3
-  once the server ended TLS. The server's certificate is not checked yet, so the bytes
-  are private, but the server may not be the one named. The program
-  sends its own request, as this one does:
+  once the server ended TLS. The program sends its own request, as
+  this one does:
 
 ```
 10 TCP OPEN#1, "feeds.bbci.co.uk", 443, TLS
@@ -1594,17 +1593,35 @@ later, in `TCP SEND`, `TCP$`, or `TCPSTATE`, is an error, `DS` 72 to
 | 54 | Reset by the peer, or by `TCP SEND` after its wait (`TCPSTATE` only). |
 | 55 | No answer from the peer: 15 seconds for `TCP OPEN`, 2 minutes for bytes sent (`TCPSTATE` only). |
 
+TLS checks the server's certificates before the first byte goes: they
+must lead to a root that the board trusts, each signed by the next, be
+for the name of `H$`, and be valid at the time of the clock. So the
+clock must be set, by the real-time clock, `TIME`, or `NTP`. The ROM
+trusts five roots, which most servers of the Internet lead to: ISRG
+Root X1, GlobalSign Root R46, Amazon Root CA 1, DigiCert Global Root
+G2, and USERTrust RSA. A server with another root fails with `No
+trusted root`. Its root, a file of DER for each, in the card's folder
+`ROOTS`, inside `NICE`, is trusted too: `openssl x509 -in ROOT.pem
+-outform DER -out ROOT.DER` makes one of a root in PEM, and
+`nicemon.py sd mkdir ROOTS` and `nicemon.py sd put ROOT.DER
+ROOTS/ROOT.DER` put it there. The certificates must be RSA's, so a
+server whose key is ECDSA's fails with `Bad certificate`.
+
 The failures of TLS, of `TCP OPEN` with `TLS` and of `HTTP$`:
 
 | `DS` | `DS$` | When |
 |---:|---|---|
 | 70 | `No TLS on this board` | The Nexys4DDR, whose ROM has no TLS. |
 | 71 | `TLS is in use` | Another channel, or `HTTP$`, has the connection of TLS. |
-| 72 | `Clock not set` | Reserved, for the check of the certificates' dates. |
+| 72 | `Clock not set` | The clock has no time, which the certificates' dates need. |
 | 73 | `TLS protocol error` | The server broke TLS's rules, or has no cipher or group in common. |
 | 74 | `TLS alert N` | The server sent alert `N`, such as 40 when it refused the handshake. |
 | 75 | `Bad TLS record` | A record did not decrypt, as when it changed on the way. |
-| 76 to 80 | `No trusted root`, `Bad certificate signature`, `Wrong host name`, `Certificate out of date`, `Bad certificate` | Reserved, for the check of the certificates. |
+| 76 | `No trusted root` | The certificates lead to no root that the board trusts. |
+| 77 | `Bad certificate signature` | A certificate's signature, or the server's of the handshake, does not fit. |
+| 78 | `Wrong host name` | The certificate is for another name. |
+| 79 | `Certificate out of date` | A certificate is not valid at the time of the clock, with 14 hours either way, as the clock keeps local time. |
+| 80 | `Bad certificate` | A certificate that cannot be read, or whose key is not RSA's. |
 
 ## Data files
 

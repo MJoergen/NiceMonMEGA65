@@ -1266,12 +1266,17 @@ of this computer, which echoes 16 KB; then it listens on port 4600,
 where this computer connects, and the same echo runs. Last, it types
 BASIC's `DHCP`, which must give the station an address that a
 ping answers, and `NTP` with the offset of the host's local time,
-which must set the clock to the host's time within 2 seconds. The address must be
+which must set the clock to the host's time within 2 seconds, and
+then `HTTP$` of `https://wttr.in`, whose certificates the TLS client
+must pass with the anchors of the ROM, where the Nexys4DDR must say
+that it has no TLS. The address must be
 free on the network. If no frame at all reaches the station during the
 ping, the board has no Ethernet connection, or the address is not on
 this computer's network: the rest is not run, and the summary names it
 after NOT COVERED, which does not fail the run. A network with no DHCP
-server, or with no time server that answers, is named there too.
+server, or with no time server that answers, is named there too, and
+so are a host of HTTPS that cannot be reached, and a BASIC of a card's
+`BASIC*.ROM` that knows no HTTPS.
 Without `ETH`, the summary names the Ethernet station there.
 
 The reset button is not tested: press it with a terminal open, and the
@@ -1350,13 +1355,20 @@ the client's traffic secrets against the server's key log, 64 KB
 echoed in records of every size up to 16 KB, a page up to the server's
 `close_notify`, a second `tls_open` while one is open, and a server
 with no group in common, whose alert ends `tls_open`. `Raw`, a server
-of its own records, breaks the protocol in 13 ways, each of which must
-end `tls_open` with its error and its alert, and sends good flights in
-records of 50 bytes, with padding, and with a KeyUpdate after them. It
-needs Python's `cryptography` for the certificates, and takes about a
-second. Then it runs `basic/test/tls.py`, BASIC's statements with TLS,
+of its own records, breaks the protocol in 15 ways, among them a
+CertificateVerify that does not fit, and sends 7 chains whose
+certificates do not pass, a wrong name, none, an expired leaf, an
+unknown root, a changed signature, a critical extension, and a chain
+too deep, each of which must end `tls_open` with its error and its
+alert. It sends good flights in records of 50 bytes, with padding,
+with a KeyUpdate after them, under two CAs, and with a cross-signed
+root, and `tls_open` with no clock fails before a byte is sent. The
+test's root is `NICE/ROOTS/TEST.DER` of a card image that `tlspeer.py`
+makes with `mkfs.fat` and mtools, in slot 0. It needs Python's
+`cryptography` for the certificates, and takes about a minute. Then it runs `basic/test/tls.py`, BASIC's statements with TLS,
 `TCP OPEN`'s `TLS` and `HTTP$` with `https://` and port 443, against
-servers of `tlspeer.py` on both ROMs of the tests: pages, an echo on
+servers of `tlspeer.py` on both ROMs of the tests, with the card of
+the test's root: pages, an echo on
 a channel, with rings of its own too, a page read up to the state 3
 of `TCPSTATE`, a second connection while one is open, the errors of
 a server with no group in common, a changed record, and an alert

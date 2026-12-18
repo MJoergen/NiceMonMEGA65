@@ -107,9 +107,10 @@ class Http(Script):
             c.close()
 
 
-def card(tmp: str, cfg: Optional[str], basic: bool = False) -> str:
+def card(tmp: str, cfg: Optional[str], basic: bool = False, root: Optional[str] = None) -> str:
     """A card of FAT32 with the folder NICE, and WEATHER.CFG in it when cfg
-    is not None, and WEATHER.BAS when basic is set."""
+    is not None, WEATHER.BAS when basic is set, and the root of TLS, a
+    DER file, as ROOTS/TEST.DER when root is not None."""
     img = os.path.join(tmp, "card.img")
     if os.path.exists(img):
         os.remove(img)
@@ -127,6 +128,9 @@ def card(tmp: str, cfg: Optional[str], basic: bool = False) -> str:
     if basic:
         subprocess.run(["mcopy", "-i", img, BASIC, "::NICE/WEATHER.BAS"],
                        **quiet)  # type: ignore[call-overload]
+    if root is not None:
+        from lib.tlspeer import root_card
+        root_card(img, root)
     return img
 
 
@@ -139,7 +143,8 @@ class Run:
     def __init__(self, tmp: str, keys: str, cfg: Optional[str], answer: Optional[bytes],
                  steps: int = STEPS, basic: bool = False,
                  opts: Optional[List[str]] = None,
-                 news: Optional[Callable[[], Script]] = None, rom: str = MONITOR) -> None:
+                 news: Optional[Callable[[], Script]] = None, rom: str = MONITOR,
+                 root: Optional[str] = None) -> None:
         self.peer = Peer()
         self.script: Optional[Http] = None
         if answer is not None:
@@ -159,7 +164,7 @@ class Run:
             f.write(keys)
         cmd = [NICEEMU, "-i", inp, "-n", str(steps), "-d", f"{SCREEN:#x}:{80 * ROWS}",
                "-d", f"{FONT_BASE:#x}:1",
-               "--sd0", card(tmp, cfg, basic), "--eth-udp", f"127.0.0.1:{self.peer.emu_port}",
+               "--sd0", card(tmp, cfg, basic, root), "--eth-udp", f"127.0.0.1:{self.peer.emu_port}",
                "--eth-peer", f"127.0.0.1:{self.peer.port}"] + (opts or []) + [image]
         try:
             res = subprocess.run(cmd, capture_output=True, timeout=120)
@@ -449,7 +454,8 @@ def news_cases(tmp: str) -> None:
     ctx = server_context(certs["leaf.pem"], certs["key.pem"])
     requests: List[bytes] = []
     r = Run(tmp, NEWS_KEYS, None, answer("ok.http"), basic=True,
-            news=lambda: Tls(ctx, TlsHttp({"/news/rss.xml": FEED}, requests)))
+            news=lambda: Tls(ctx, TlsHttp({"/news/rss.xml": FEED}, requests)),
+            root=certs["root.der"])
     check("weather.bas, the news: the weather too", r.row(ROW_PLACE) == "Copenhagen",
           r.row(ROW_PLACE))
     check("weather.bas, the news: the request over TLS",
@@ -466,6 +472,11 @@ def news_cases(tmp: str) -> None:
               r.row(ROW_NEWS + 1 + k))
     check("weather.bas, the news: the box's color",
           r.color(ROW_NEWS + 1, "Ferry") == 0x112FFF, f"{r.color(ROW_NEWS + 1, 'Ferry'):#x}")
+    r = Run(tmp, NEWS_KEYS, None, answer("ok.http"), basic=True,
+            news=lambda: Tls(ctx, TlsHttp({"/news/rss.xml": FEED}, [])))
+    check("weather.bas, the news with no root of the server's on the card: why no news",
+          r.row(ROW_PLACE) == "Copenhagen" and r.row(ROW_NEWS + 2) == "No news: No trusted root",
+          f"{r.row(ROW_PLACE)!r} {r.row(ROW_NEWS + 2)!r}")
     r = Run(tmp, NEWS_KEYS, None, answer("ok.http"), basic=True, rom=MONITOR_32K)
     check("weather.bas, the news without the TLS image: the weather, and why no news",
           r.row(ROW_PLACE) == "Copenhagen"

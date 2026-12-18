@@ -127,8 +127,11 @@ A_UNSUPEXT      .EQU    110
 ; name, up to a 0 byte, as dns_lookup takes it. Does the handshake, and
 ; waits for it, up to TC_WAIT. R1 = 0, or an error, with the TLS area
 ; free again and the handle the caller's to close: MON_E_TLSBUSY while
-; another connection holds the area, and MON_E_THANDLE for a handle that
-; tcp_state does not give as connecting, open, or closed by the peer.
+; another connection holds the area, MON_E_TLSCLOCK while the clock is
+; not set, as the dates of the certificates need it, and MON_E_THANDLE
+; for a handle that tcp_state does not give as connecting, open, or
+; closed by the peer. The errors of the certificates are MON_E_TLSROOT to
+; MON_E_TLSCERT (tc_cert).
 ; R2 = the number of the alert that the server sent, for MON_E_TLSALERT,
 ; or of the one sent to it, or 0.
 t_open
@@ -144,15 +147,18 @@ t_open
                 MOVE    R12, R1
                 MOVE    R1, MON_E_TLSBUSY
                 CMP     @TS_MAGIC[R12], TLS_MAGIC
-        ?Z      JMP     tc_exit
+        ?Z      JMP     tc_open_early
+                MOVE    R1, MON_E_TLSCLOCK  ; a clock that is set, for the dates
+                AND[M]  R0, @CLOCK_STATUS, 1
+        ?Z      JMP     tc_open_early
                 MOVE    R1, R9          ; a handle that connects, or is open
                 CALL    TCP_STATE
                 TST     R1
-        ?N      JMP     tc_exit
+        ?N      JMP     tc_open_early
                 SUB     R1, R1, TC_CONNECTING
                 CMP     R1, TC_PEER_CLOSED-TC_CONNECTING+1
                 MOVE    R1, MON_E_THANDLE
-        ?!C     JMP     tc_exit
+        ?!C     JMP     tc_open_early
                 MOVE    R1, R12         ; the state cleared
                 MOVE    R2, TS_WBUF
 :
@@ -200,7 +206,7 @@ tc_open_loop
                 CALL    tc_drain        ; the client's Finished taken by tcp_send
                 TST     R1
         ?!Z     JMP     tc_open_fail
-                JMP     tc_exit
+                JMP     tc_open_early
 tc_open_wait
                 CALL    tc_wait
                 TST     R1
@@ -217,6 +223,9 @@ tc_exit
                 POP     R8
                 POP     R7
                 RET
+tc_open_early
+                CLR     R2              ; no alert
+                JMP     tc_exit
 
 ; t_send: entry 47. R1 the handle, R2 the byte address of the bytes, R3
 ; their number. Seals as many as the record to send takes, TC_CHUNK bytes
@@ -323,7 +332,9 @@ tc_recv_copy
 ; t_state: entry 49. R1 the handle. Sends what waits to be sent, as tcp_send
 ; takes it. R1 = the error that ended the connection, with the alert's
 ; number in R2 for MON_E_TLSALERT, MON_TCP_PEER_CLOSED after the server's
-; close_notify, or the state that tcp_state gives the handle.
+; close_notify, or once tls_recv has met the end of TCP, or else the state
+; that tcp_state gives the handle, with MON_TCP_OPEN for its
+; MON_TCP_PEER_CLOSED, as records may wait unread.
 t_state
                 PUSH    R7
                 PUSH    R8
@@ -341,8 +352,10 @@ t_state
                 MOVE    R1, TC_PEER_CLOSED
                 TST     @TS_EOF[R12]
         ?!Z     JMP     tc_exit
-                MOVE    R1, R9
-                CALL    TCP_STATE
+                MOVE    R1, R9          ; TCP's state, but open while records
+                CALL    TCP_STATE       ; may wait unread after TCP's end
+                CMP     R1, TC_PEER_CLOSED
+        ?Z      MOVE    R1, TC_PEER_CLOSED-1
                 JMP     tc_exit
 
 ; t_close: entry 50. R1 the handle. Sends close_notify after the bytes that
@@ -442,7 +455,9 @@ tc_die
 
 ; tc_fail: the error R1 ends the connection, unless it had one: for
 ; MON_E_TLSPROTO and MON_E_TLSTAG, the alert TS_ALERT, or else
-; handshake_failure or bad_record_mac, sent to the server first. R1 = the
+; handshake_failure or bad_record_mac, and for another error but
+; MON_E_TLSALERT, that of a certificate, TS_ALERT when it is not 0, sent
+; to the server first. R1 = the
 ; connection's error. Uses R1-R6.
 tc_fail
                 TST     @TS_ERR[R12]
@@ -452,7 +467,13 @@ tc_fail
         ?Z      MOVE    @TS_ALERT[R12], A_BADMAC
         ?Z      JMP     :+
                 CMP     R1, MON_E_TLSPROTO
-        ?!Z     JMP     tc_fail_end
+        ?Z      JMPR    :+
+                CMP     R1, MON_E_TLSALERT  ; the server's alert,
+        ?Z      JMP     tc_fail_end
+                TST     @TS_ALERT[R12]  ; or one of the certificates
+        ?Z      JMP     tc_fail_end
+                JMPR    :++
+:
                 TST     @TS_ALERT[R12]
         ?Z      MOVE    @TS_ALERT[R12], A_FAILURE
 :
@@ -936,24 +957,636 @@ tc_msg
                 CMP     R1, P_EE
         ?Z      JMPR    tc_ee
                 CMP     R1, P_CERT
-        ?Z      JMPR    tc_cert
-                CMP     R7, HS_CV       ; P_CV: CertificateVerify, not checked yet
-        ?!Z     JMP     tc_unexp
-                MOVE    @TS_PHASE[R12], P_FIN
-                CLR     R1
-                RET
+        ?Z      JMP     tc_cert
+                JMP     tc_cv           ; P_CV
 tc_ee
                 CMP     R7, HS_EE       ; EncryptedExtensions, passed over
         ?!Z     JMP     tc_unexp
                 MOVE    @TS_PHASE[R12], P_CERT
                 CLR     R1
                 RET
+
+; The certificates (doc/TLS.md, "The certificates"). From the Certificate
+; to the CertificateVerify, the client keeps its scratch in TS_WBUF, free
+; then, as the server answered every byte of the ClientHello: the records
+; of up to X_MAX certificates sent, that of a root from the card, a
+; control block of rsa_verify, and a copy of the leaf's key. rsa_verify's
+; workspace is the last RW_WORDS of the TLS area, which tc_room leaves
+; free of the record's bytes, and the free words of TS_RBUF between them
+; hold the path of a root on the card, a folder's entry, and the root.
+X_MAX           .EQU    4               ; the certificates sent that the client reads,
+X_STEPS         .EQU    4               ; and the most of them on the way to a root
+X_NCERT         .EQU    TS_WBUF+0       ; the certificates read,
+X_CUR           .EQU    TS_WBUF+1       ; the record of the one checked,
+X_STEP          .EQU    TS_WBUF+2       ; the steps on the way,
+X_IDX           .EQU    TS_WBUF+3       ; the entry of NICE/ROOTS to read next,
+X_FREE          .EQU    TS_WBUF+4       ; the free words of TS_RBUF,
+X_LIM           .EQU    TS_WBUF+5       ; and the bytes of a root that they hold,
+X_ERR           .EQU    TS_WBUF+6       ; 0, or the first error of a root that did not sign
+X_PASS          .EQU    TS_WBUF+7       ; 1 in the pass with the card's roots
+X_REC           .EQU    TS_WBUF+8       ; X_MAX records of C_WORDS,
+X_AREC          .EQU    X_REC+X_MAX*C_WORDS  ; one for a root of the card,
+X_RV            .EQU    X_AREC+C_WORDS  ; the control block,
+X_KNLEN         .EQU    X_RV+RV_WORDS   ; and the leaf's key: the bytes of its modulus,
+X_KELEN         .EQU    X_KNLEN+1       ; and of its exponent,
+X_KE            .EQU    X_KNLEN+2       ; its exponent,
+X_KN            .EQU    X_KNLEN+3       ; and its modulus, up to RSA_MAXK words
+X_END           .EQU    X_KN+RSA_MAXK   ; 248, of the 264 words of TS_WBUF
+X_PATH          .EQU    0               ; the words at X_FREE: a path,
+X_DIR           .EQU    20              ; an entry of a folder,
+X_FILE          .EQU    24              ; and the root
+X_WORK          .EQU    TLS_WORDS-RW_WORDS
+A_BADCERT       .EQU    42              ; the alerts of the certificates
+A_UNSUPCERT     .EQU    43
+A_EXPIRED       .EQU    45
+A_UNKNOWNCA     .EQU    48
+
+; tc_cert: the Certificate, as tc_msg takes it: up to X_MAX certificates
+; read, the leaf's key, name, and dates checked, and the way from it to a
+; root, one of the image, tc_roots, or of the card's folder NICE/ROOTS,
+; each signature checked. The card is read only when the way through the
+; certificates sent finds no root of the image, as when a cross-signed
+; root sent leads past the card's own. Then TS_T = the hash of the transcript, of the
+; CertificateVerify. R1 = 0, or an error, with the alert in TS_ALERT.
+; Uses R1-R9, and moves the bytes of TS_RBUF, with R8, R10, and R11.
 tc_cert
-                CMP     R7, HS_CERT     ; Certificate, not checked yet, and no CertificateRequest
+                CMP     R7, HS_CERT     ; and no CertificateRequest
         ?!Z     JMP     tc_unexp
+                CMP     @TS_WPOS[R12], @TS_WEND[R12]
+        ?!Z     JMP     tc_unexp
+                CALL    tc_room
+                TST     R1
+        ?!Z     RET
+                PUSH    R10
+                PUSH    R11
+                CMP     R9, 4
+        ?C      JMP     tc_cert_decode
+                ADD     R7, R8, R9      ; the message's end
+                MOVE[M] R1, @R8++       ; an empty context
+        ?!Z     JMP     tc_cert_decode
+                CALL    tc_get24        ; the list, all of the message, not empty
+                TST     R1
+        ?Z      JMP     tc_cert_decode
+                ADD     R1, R1, R8
+                CMP     R1, R7
+        ?!Z     JMP     tc_cert_decode
+                CLR     @X_NCERT[R12]
+                ADD     R10, R12, X_REC
+tc_cert_next
+                CMP     R8, R7
+        ?Z      JMP     tc_cert_leaf
+                ADD     R1, R8, 5       ; an entry: its data,
+                CMP     R7, R1
+        ?C      JMP     tc_cert_decode
+                CALL    tc_get24
+                MOVE[M] R9, R1
+        ?Z      JMP     tc_cert_decode
+                ADD     R1, R8, R9
+                ADD     R1, R1, 2
+                CMP     R7, R1
+        ?C      JMP     tc_cert_decode
+                CMP     @X_NCERT[R12], X_MAX
+        ?!C     JMPR    :+
+                MOVE    R11, R10        ; read into the next record
+                CALL    x5_parse
+                MOVE    R2, A_BADCERT
+                TST     R1
+        ?!Z     JMP     tc_cert_fail
+                ADD     R10, R10, C_WORDS
+                ADD     @X_NCERT[R12], @X_NCERT[R12], 1
+:
+                ADD     R8, R8, R9      ; and its extensions, passed over
+                CALL    tc_get16
+                ADD     R8, R8, R1
+                CMP     R7, R8
+        ?C      JMP     tc_cert_decode
+                JMP     tc_cert_next
+tc_cert_leaf
+                ADD     R11, R12, X_REC  ; the leaf: an RSA key of up to RSA_MAXK words,
+                MOVE    R1, MON_E_TLSCERT
+                MOVE    R2, A_UNSUPCERT
+                MOVE    R8, @C_N[R11]
+                MOVE[M] R9, @C_NLEN[R11]
+        ?Z      JMP     tc_cert_fail
+:
+                CMP     @R8, 0
+        ?!Z     JMPR    :+
+                ADD     R8, R8, 1
+                SUB[M]  R9, R9, 1
+        ?!Z     JMPR    :-
+                JMP     tc_cert_fail
+:
+                CMP     R9, 4*RSA_MAXK+1
+        ?!C     JMP     tc_cert_fail
+                MOVE    R2, A_BADCERT   ; for signatures,
+                MOVE    R3, @C_KU[R11]
+                CMP     R3, KU_NONE
+        ?Z      JMPR    :+
+                AND[M]  R0, R3, KU_SIGN
+        ?Z      JMP     tc_cert_fail
+:
+                MOVE    @X_KNLEN[R12], R9  ; copied for the CertificateVerify,
+                MOVE    R1, X_KN
+                CALL    tc_sb
+:
+                MOVE    @R1++, @R8++
+                SUB[M]  R9, R9, 1
+        ?!Z     JMPR    :-
+                MOVE    R8, @C_E[R11]
+                MOVE    R9, @C_ELEN[R11]
+                MOVE    @X_KELEN[R12], R9
+                CLR     @X_KE[R12]
+                MOVE    R1, X_KE
+                CALL    tc_sb
+:
+                MOVE    @R1++, @R8++
+                SUB[M]  R9, R9, 1
+        ?!Z     JMPR    :-
+                MOVE    R2, @TS_HOST[R12]  ; the host's name,
+                CALL    x5_name
+                MOVE    R2, A_BADCERT
+                TST     R1
+        ?!Z     JMP     tc_cert_fail
+                CALL    tc_dates        ; and its dates
+                MOVE    R2, A_EXPIRED
+                TST     R1
+        ?!Z     JMP     tc_cert_fail
+                CLR     @X_ERR[R12]     ; then the way to a root, at each step
+                CLR     @X_PASS[R12]    ; a root of the image, or a certificate
+tc_cert_pass                            ; sent, and in a second pass, made when
+                ADD     @X_CUR[R12], R12, X_REC  ; the first finds none, a root
+                CLR     @X_STEP[R12]    ; of the card before those sent
+tc_cert_way
+                CALL    tc_anchor
+                TST     R1
+        ?Z      JMP     tc_cert_done
+                TST     @X_PASS[R12]
+        ?Z      JMPR    :+
+                CALL    tc_card
+                TST     R1
+        ?Z      JMP     tc_cert_done
+:
+                CALL    tc_sent
+                TST     R1
+        ?!Z     JMPR    :+
+                ADD     @X_STEP[R12], @X_STEP[R12], 1
+                CMP     @X_STEP[R12], X_STEPS
+        ?C      JMP     tc_cert_way
+:
+                TST     @X_PASS[R12]
+        ?!Z     JMPR    tc_cert_noroot
+                MOVE    @X_PASS[R12], 1
+                JMP     tc_cert_pass
+tc_cert_noroot
+                MOVE    R1, MON_E_TLSROOT  ; else the first error of a root found
+                MOVE    R2, A_UNKNOWNCA
+                MOVE[M] R3, @X_ERR[R12]
+        ?Z      JMP     tc_cert_fail
+                MOVE    R1, R3
+                MOVE    R2, A_BADCERT
+                CMP     R1, MON_E_TLSDATE
+        ?Z      MOVE    R2, A_EXPIRED
+                JMP     tc_cert_fail
+tc_cert_done
+                CALL    tc_snap
                 MOVE    @TS_PHASE[R12], P_CV
                 CLR     R1
+                POP     R11
+                POP     R10
                 RET
+tc_cert_decode
+                POP     R11
+                POP     R10
+                JMP     tc_decode
+; tc_cert_fail: the error R1 of the certificates, with the alert R2
+tc_cert_fail
+                MOVE    @TS_ALERT[R12], R2
+                POP     R11
+                POP     R10
+                RET
+
+; tc_cv: the CertificateVerify, as tc_msg takes it: RSA-PSS with SHA-256,
+; rsa_pss_rsae_sha256, the one scheme that the ClientHello offers, of the
+; leaf's key, over the hash TS_T of tc_cert. R1 = 0, or an error. Uses
+; R1-R9, and moves the bytes of TS_RBUF, with R8, R10, and R11.
+tc_cv
+                CMP     R7, HS_CV
+        ?!Z     JMP     tc_unexp
+                CALL    tc_room
+                TST     R1
+        ?!Z     RET
+                CMP     R9, 4
+        ?C      JMP     tc_decode
+                CALL    tc_get16
+                CMP     R1, 0x0804
+        ?!Z     JMP     tc_illegal
+                CALL    tc_get16
+                ADD     R2, R1, 4
+                CMP     R2, R9
+        ?!Z     JMP     tc_decode
+                MOVE    @X_RV+RV_SIG[R12], R8
+                MOVE    @X_RV+RV_SIGLEN[R12], R1
+                MOVE    R1, X_KN
+                CALL    tc_sb
+                MOVE    @X_RV+RV_N[R12], R1
+                MOVE    @X_RV+RV_NLEN[R12], @X_KNLEN[R12]
+                MOVE    R1, X_KE
+                CALL    tc_sb
+                MOVE    @X_RV+RV_E[R12], R1
+                MOVE    @X_RV+RV_ELEN[R12], @X_KELEN[R12]
+                ADD     R1, R12, TS_KDF  ; the hash of what it signs
+                CALL    sha_init
+                ADD     R1, R12, TS_KDF
+                MOVE    R2, TEXT_B+4*tc_cvtext
+                MOVE    R3, 98
+                CALL    sha_add
+                MOVE    R1, TS_T
+                CALL    tc_sb
+                MOVE    R2, R1
+                ADD     R1, R12, TS_KDF
+                MOVE    R3, 32
+                CALL    sha_add
+                ADD     R1, R12, TS_KDF
+                ADD     R2, R12, TS_U
+                CALL    sha_end
+                MOVE    R1, 1
+                CALL    tc_rsa
+                TST     R1
+        ?Z      MOVE    @TS_PHASE[R12], P_FIN
+        ?Z      RET
+                MOVE    @TS_ALERT[R12], A_DECRYPT
+                MOVE    R1, MON_E_TLSSIG
+                RET
+
+; tc_room: the bytes of TS_RBUF from the message taken, at TS_MPOS, to
+; R10, moved to its start, R8, R10, and R11 with them, so that the last
+; RW_WORDS of the TLS area are free for rsa_verify, and X_FILE words more
+; below them. X_FREE = the free words after the bytes, X_LIM = the bytes
+; of a root that they hold. R1 = 0, or MON_E_TLSCERT, with A_BADCERT in
+; TS_ALERT, when the bytes are too many. Uses R1-R3.
+tc_room
+                MOVE[M] R3, @TS_MPOS[R12]
+        ?Z      JMPR    :++
+                SUB     R8, R8, R3
+                SUB     R10, R10, R3
+                SUB     R11, R11, R3
+                CLR     @TS_MPOS[R12]
+                MOVE    R1, @TS_RB[R12]
+                ADD     R2, R1, R3
+                MOVE[M] R3, R10
+        ?Z      JMPR    :++
+:
+                MOVE    @R1++, @R2++
+                SUB[M]  R3, R3, 1
+        ?!Z     JMPR    :-
+:
+                ADD     R1, R10, 3
+                SHR     R1, R1, 2
+                ADD     R1, R1, R12
+                ADD     R1, R1, TS_RBUF
+                MOVE    @X_FREE[R12], R1
+                ADD     R2, R12, X_WORK-X_FILE
+                SUB     R2, R2, R1
+        ?N      JMPR    :+
+                SHL     @X_LIM[R12], R2, 2
+                CLR     R1
+                RET
+:
+                MOVE    @TS_ALERT[R12], A_BADCERT
+                MOVE    R1, MON_E_TLSCERT
+                RET
+
+; tc_get24: R1 = the 24 bits big-endian at the byte address R8, which
+; moves past them. Uses R1.
+tc_get24
+                MOVE    R1, @R8++
+                SHL     R1, R1, 8
+                OR      R1, R1, @R8++
+                SHL     R1, R1, 8
+                OR      R1, R1, @R8++
+                RET
+
+; tc_dates: R1 = 0 when the clock is in the validity of the record at
+; R11, but X5_NOW_MARGIN, else MON_E_TLSDATE. Uses R1-R3.
+tc_dates
+                MOVE    R1, @CLOCK_USEC  ; the snapshot of the seconds
+                MOVE    R2, @CLOCK_SEC_LO
+                ADD     R3, R2, X5_NOW_MARGIN
+                CMP     R3, @C_NB[R11]
+        ?C      JMPR    :+
+                SUB     R3, R2, X5_NOW_MARGIN
+        ?C      CLR     R3
+                CMP     @C_NA[R11], R3
+        ?C      JMPR    :+
+                CLR     R1
+                RET
+:
+                MOVE    R1, MON_E_TLSDATE
+                RET
+
+; tc_rsa: R1 = 0 when the signature of the control block X_RV, its key
+; and signature filled in, fits the hash TS_U, by PKCS#1 v1.5 for R1 = 0
+; and PSS for R1 = 1, else MON_E_TLSSIG. Uses R1-R6.
+tc_rsa
+                MOVE    @X_RV+RV_KIND[R12], R1
+                ADD     @X_RV+RV_HASH[R12], R12, TS_U
+                ADD     @X_RV+RV_WORK[R12], R12, X_WORK
+                ADD     R1, R12, X_RV
+                CALL    t_rsa
+                TST     R1
+        ?!Z     MOVE    R1, MON_E_TLSSIG
+                RET
+
+; tc_sig: R1 = 0 when the signature of the certificate X_CUR fits the key
+; of R1 the byte address of its modulus, R2 its bytes, R3 the byte
+; address of its exponent, and R4 its bytes, else MON_E_TLSSIG: SHA-256
+; with RSA, PKCS#1 v1.5, of its tbsCertificate. Uses R1-R6.
+tc_sig
+                MOVE    @X_RV+RV_N[R12], R1
+                MOVE    @X_RV+RV_NLEN[R12], R2
+                MOVE    @X_RV+RV_E[R12], R3
+                MOVE    @X_RV+RV_ELEN[R12], R4
+                MOVE    R5, @X_CUR[R12]
+                MOVE    R1, MON_E_TLSSIG
+                TST     @C_SALG[R5]
+        ?Z      RET
+                MOVE    @X_RV+RV_SIG[R12], @C_SIG[R5]
+                MOVE    @X_RV+RV_SIGLEN[R12], @C_SIGLEN[R5]
+                ADD     R1, R12, TS_KDF
+                CALL    sha_init
+                MOVE    R5, @X_CUR[R12]
+                ADD     R1, R12, TS_KDF
+                MOVE    R2, @C_TBS[R5]
+                MOVE    R3, @C_TBSLEN[R5]
+                CALL    sha_add
+                ADD     R1, R12, TS_KDF
+                ADD     R2, R12, TS_U
+                CALL    sha_end
+                CLR     R1
+                JMP     tc_rsa
+
+; tc_same: R1 = 0 when the R4 bytes at the byte address R3 are those at
+; R5, else 1. Uses R1-R5.
+tc_same
+                TST     R4
+        ?Z      JMPR    :++
+:
+                CMP     @R3++, @R5++
+        ?!Z     JMPR    :++
+                SUB[M]  R4, R4, 1
+        ?!Z     JMPR    :-
+:
+                CLR     R1
+                RET
+:
+                MOVE    R1, 1
+                RET
+
+; tc_issuer: R1 = 0 when the R2 bytes of the name at the byte address R3
+; are the issuer of X_CUR, else 1. Uses R1-R5.
+tc_issuer
+                MOVE    R5, @X_CUR[R12]
+                CMP     R2, @C_ISSLEN[R5]
+        ?!Z     JMPR    :+
+                MOVE    R4, R2
+                MOVE    R5, @C_ISS[R5]
+                JMPR    tc_same
+:
+                MOVE    R1, 1
+                RET
+
+; tc_anchor: the roots of the image, tc_roots, whose subject is the issuer
+; of X_CUR and whose validity has not ended. R1 = 0 when one signed it,
+; else 1, and tc_err of a root that did not. Uses R1-R9.
+tc_anchor
+                MOVE    R7, tc_roots
+                MOVE    R9, @R7++       ; the roots
+tc_anchor_next
+                SUB[M]  R9, R9, 1
+        ?N      JMP     tc_none
+                MOVE    R1, @R7         ; the words of the next one, after
+                CALL    tc_w            ; its 4, its name, its modulus,
+                ADD     R8, R7, 4
+                ADD     R8, R8, R1
+                MOVE    R6, R8
+                MOVE    R1, @1[R7]
+                CALL    tc_w
+                ADD     R8, R8, R1
+                PUSH    R8
+                MOVE    R1, @2[R7]      ; and its exponent
+                CALL    tc_w
+                ADD     R8, R8, R1
+                PUSH    R6
+                MOVE    R2, @R7         ; its name
+                ADD     R3, R7, 4
+                SHL     R3, R3, 2
+                ADD     R3, R3, TEXT_B
+                CALL    tc_issuer
+                POP     R6
+                POP     R3
+                TST     R1
+        ?!Z     JMPR    tc_anchor_skip
+                MOVE    R1, @CLOCK_USEC  ; its end
+                MOVE    R2, @CLOCK_SEC_LO
+                SUB     R2, R2, X5_NOW_MARGIN
+                CMP     @3[R7], R2
+                MOVE    R1, MON_E_TLSDATE
+        ?C      JMPR    tc_anchor_bad
+                SHL     R1, R6, 2       ; and its key
+                ADD     R1, R1, TEXT_B
+                SHL     R3, R3, 2
+                ADD     R3, R3, TEXT_B
+                MOVE    R2, @1[R7]
+                MOVE    R4, @2[R7]
+                CALL    tc_sig
+                TST     R1
+        ?Z      RET
+tc_anchor_bad
+                CALL    tc_err
+tc_anchor_skip
+                MOVE    R7, R8
+                JMP     tc_anchor_next
+
+; tc_none: R1 = 1, for none. Uses R1.
+tc_none
+                MOVE    R1, 1
+                RET
+
+; tc_err: X_ERR = the error R1, unless it has one. Uses no register.
+tc_err
+                TST     @X_ERR[R12]
+        ?Z      MOVE    @X_ERR[R12], R1
+                RET
+
+; tc_w: R1 = the words of R1 bytes. Uses R1.
+tc_w
+                ADD     R1, R1, 3
+                SHR     R1, R1, 2
+                RET
+
+; tc_sent: the certificates sent whose subject is the issuer of X_CUR, of
+; a CA, with an RSA key, keyCertSign if they have a keyUsage, and in their
+; validity. R1 = 0 when one signed it, which becomes X_CUR, else 1, and
+; tc_err of one that did not. Uses R1-R9 and R11.
+tc_sent
+                ADD     R7, R12, X_REC
+                MOVE    R9, @X_NCERT[R12]
+tc_sent_next
+                SUB[M]  R9, R9, 1
+        ?N      JMP     tc_none
+                CMP     R7, @X_CUR[R12]
+        ?Z      JMPR    tc_sent_skip
+                TST     @C_NLEN[R7]
+        ?Z      JMPR    tc_sent_skip
+                TST     @C_CA[R7]
+        ?Z      JMPR    tc_sent_skip
+                MOVE    R1, @C_KU[R7]
+                CMP     R1, KU_NONE
+        ?Z      JMPR    :+
+                AND[M]  R0, R1, KU_CERT
+        ?Z      JMPR    tc_sent_skip
+:
+                MOVE    R11, R7
+                CALL    tc_signed
+                TST     R1
+        ?Z      MOVE    @X_CUR[R12], R7
+        ?Z      RET
+tc_sent_skip
+                ADD     R7, R7, C_WORDS
+                JMP     tc_sent_next
+
+; tc_signed: R1 = 0 when the certificate of the record R11, whose subject
+; is the issuer of X_CUR and which is in its validity, signed X_CUR, else
+; 1, and tc_err of one that did not. Uses R1-R6.
+tc_signed
+                MOVE    R2, @C_SUBLEN[R11]
+                MOVE    R3, @C_SUB[R11]
+                CALL    tc_issuer
+                TST     R1
+        ?!Z     RET
+                CALL    tc_dates
+                TST     R1
+        ?!Z     JMPR    :+
+                MOVE    R1, @C_N[R11]
+                MOVE    R2, @C_NLEN[R11]
+                MOVE    R3, @C_E[R11]
+                MOVE    R4, @C_ELEN[R11]
+                CALL    tc_sig
+                TST     R1
+        ?Z      RET
+:
+                CALL    tc_err
+                JMP     tc_none
+
+; tc_card: the roots of the card, the files *.DER of the folder
+; NICE/ROOTS, as tc_signed takes them: each found by an open of the
+; folder, the entries before it passed over, and read into X_FREE once the
+; folder is closed, so that one handle is enough. R1 = 0 when one signed
+; X_CUR, else 1. A folder that is not there, a file that cannot be read,
+; one too long for X_LIM, and one that cannot be parsed are none. Uses
+; R1-R9 and R11.
+tc_card
+                CLR     @X_IDX[R12]
+tc_card_next
+                MOVE    R8, @X_FREE[R12]  ; the folder
+                MOVE    R1, tc_rootsdir
+                MOVE    R2, R8
+:
+                MOVE[M] @R2++, @R1++
+        ?!Z     JMPR    :-
+                MOVE    R1, R8
+                MOVE    R2, 2
+                CALL    FS_OPEN
+                TST     R1
+        ?N      JMP     tc_none
+                MOVE    R7, R1
+                MOVE    R9, @X_IDX[R12]  ; the entries read before
+tc_card_dir
+                MOVE    R1, R7
+                ADD     R2, R8, X_DIR
+                CALL    FS_READDIR
+                TST     R1
+        ?Z      JMPR    tc_card_end
+        ?N      JMPR    tc_card_end
+                SUB[M]  R9, R9, 1
+        ?!N     JMPR    tc_card_dir
+                CLR     R9
+                ADD     @X_IDX[R12], @X_IDX[R12], 1
+                MOVE    R1, @X_DIR+2[R8]  ; a file, not a folder or a label,
+                SHR     R2, R1, 24
+                AND[M]  R0, R2, 0x18
+        ?!Z     JMPR    tc_card_dir
+                AND     R1, R1, 0x00FFFFFF  ; named *.DER
+                CMP     R1, 0x00524544
+        ?!Z     JMPR    tc_card_dir
+                MOVE    R1, R7
+                CALL    FS_CLOSE
+                MOVE    R1, tc_rootsdir  ; its path, /ROOTS/NAME.DER
+                MOVE    R2, R8
+:
+                MOVE[M] @R2++, @R1++
+        ?!Z     JMPR    :-
+                SUB     R2, R2, 1
+                MOVE    @R2++, 0x2F
+                ADD     R1, R8, X_DIR
+                SHL     R1, R1, 2
+                ADD     R1, R1, TEXT_B
+                MOVE    R3, 8
+:
+                CMP     @R1, 0x20
+        ?Z      JMPR    :+
+                MOVE    @R2++, @R1++
+                SUB[M]  R3, R3, 1
+        ?!Z     JMPR    :-
+:
+                MOVE    R1, tc_der
+:
+                MOVE[M] @R2++, @R1++
+        ?!Z     JMPR    :-
+                MOVE    R1, R8          ; read
+                CLR     R2
+                CALL    FS_OPEN
+                TST     R1
+        ?N      JMP     tc_card_next
+                MOVE    R7, R1
+                CLR     R9              ; the bytes read
+:
+                MOVE    R1, R7
+                ADD     R2, R8, X_FILE
+                SHL     R2, R2, 2
+                ADD     R2, R2, TEXT_B
+                ADD     R2, R2, R9
+                SUB[M]  R3, @X_LIM[R12], R9
+        ?Z      JMPR    tc_card_long
+                CALL    FS_READ
+                TST     R1
+        ?N      JMPR    tc_card_long
+                ADD     R9, R9, R1
+                TST     R1
+        ?!Z     JMPR    :-
+                MOVE    R1, R7
+                CALL    FS_CLOSE
+                ADD     R8, R8, X_FILE  ; parsed
+                SHL     R8, R8, 2
+                ADD     R8, R8, TEXT_B
+                ADD     R11, R12, X_AREC
+                CALL    x5_parse
+                TST     R1
+        ?!Z     JMP     tc_card_next
+                TST     @C_NLEN[R11]
+        ?Z      JMP     tc_card_next
+                CALL    tc_signed
+                TST     R1
+        ?!Z     JMP     tc_card_next
+                RET
+tc_card_long
+                MOVE    R1, R7
+                CALL    FS_CLOSE
+                JMP     tc_card_next
+tc_card_end
+                MOVE    R1, R7
+                CALL    FS_CLOSE
+                JMP     tc_none
 
 ; tc_hash_msg: the message at TS_MPOS, its header and its TS_MLEN bytes,
 ; added to the transcript's hash. Uses R1-R6.
@@ -1512,6 +2145,13 @@ tc_hrr
 
 ; The labels of the key schedule, each with "tls13 " first, and their
 ; lengths in bytes where they are used
+tc_rootsdir
+                .ASCII_L '/ROOTS'       ; the folder of the card's roots,
+tc_der          .ASCII_L '.DER'         ; and their files
+; tc_cvtext: what the CertificateVerify signs, but the hash: 64 blanks,
+; its context, and a 0 byte, 98 bytes
+tc_cvtext
+                .ASCII_B '                                                                TLS 1.3, server CertificateVerify'
 tc_l_derived
                 .ASCII_B 'tls13 derived'
 tc_l_chs

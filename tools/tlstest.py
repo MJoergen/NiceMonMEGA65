@@ -28,7 +28,8 @@ from typing import Callable, Dict, List, Mapping, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib.tcppeer import Peer, Script  # noqa: E402
-from lib.tlspeer import Echo, Page, Raw, Tls, keylog_secrets, make_certs, server_context  # noqa: E402
+from lib.tlspeer import (Echo, Page, Raw, Tls, chains, keylog_secrets, make_certs,  # noqa: E402
+                         server_context)
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NICEEMU = os.path.join(REPO, "nice_cpu", "emulator", "zig-out", "bin", "niceemu")
@@ -39,7 +40,8 @@ N = 65536                               # the bytes of the echo
 SIZES = [1, 2, 3, 15, 16, 17, 255, 256, 1000, 1023, 1024, 1025, 4095, 4096, 8191, 16383, 16384]
 PAGE = bytes((i * 7 + (i >> 9)) & 0xFF for i in range(30000))
 E_THANDLE, E_TTIMEOUT, E_TEOF, E_TLSBUSY = -50, -55, -57, -59
-E_TLSPROTO, E_TLSALERT, E_TLSTAG = -61, -62, -63
+E_TLSCLOCK, E_TLSPROTO, E_TLSALERT, E_TLSTAG = -60, -61, -62, -63
+E_TLSROOT, E_TLSSIG, E_TLSNAME, E_TLSDATE, E_TLSCERT = -64, -65, -66, -67, -68
 # The Raw servers that break the protocol, from port 4440 on: the mode,
 # tls_open's result, and the alert, the client's, or for MON_E_TLSALERT
 # the server's
@@ -57,8 +59,19 @@ BAD = [
     ("zero", E_TLSPROTO, 47),
     ("early", E_TLSPROTO, 10),
     ("notify", E_TLSALERT, 0),
+    ("badcv", E_TLSSIG, 51),
+    ("scheme", E_TLSPROTO, 47),
+    # and those whose certificates do not pass, the chains of tlspeer.py's
+    # chains()
+    ("other", E_TLSNAME, 42),
+    ("noname", E_TLSNAME, 42),
+    ("expired", E_TLSDATE, 45),
+    ("unknown", E_TLSROOT, 48),
+    ("badsig", E_TLSSIG, 42),
+    ("critical", E_TLSCERT, 42),
+    ("deep", E_TLSROOT, 48),
 ]
-GOOD = ["split", "pad", "keyupdate"]     # from port 4460 on
+GOOD = ["split", "pad", "keyupdate", "chain", "cross"]  # from port 4480 on
 TCP_OPEN, TCP_PEER_CLOSED = 2, 3
 
 passed = 0
@@ -117,7 +130,8 @@ def run(tmp: str, scripts: Mapping[int, Callable[[], Script]]) -> Tuple[List[int
     try:
         res = subprocess.run(
             [NICEEMU, "-i", inp, "-d", f"{RESULTS:#x}:256", "--eth-udp",
-             f"127.0.0.1:{peer.emu_port}", "--eth-peer", f"127.0.0.1:{peer.port}", image],
+             f"127.0.0.1:{peer.emu_port}", "--eth-peer", f"127.0.0.1:{peer.port}",
+             "--sd0", os.path.join(tmp, "card.img"), image],
             capture_output=True, timeout=600)
         out = res.stdout.decode("latin-1").replace("\r", "")
     except subprocess.TimeoutExpired as e:
@@ -171,9 +185,14 @@ def main() -> None:
             serialization.Encoding.DER)
         key = serialization.load_pem_private_key(open(certs["key.pem"], "rb").read(), None)
 
+        bad_chains = chains(certs)
+
         def raw(port: int, mode: str) -> Callable[[], Script]:
             def script() -> Script:
-                raws[port] = Raw(leaf_der, key, mode)
+                if mode in bad_chains:
+                    raws[port] = Raw(bad_chains[mode], key)
+                else:
+                    raws[port] = Raw([leaf_der], key, mode)
                 return raws[port]
             return script
 
@@ -190,7 +209,8 @@ def main() -> None:
         for k, (mode, _, _) in enumerate(BAD):
             scripts[4440 + k] = raw(4440 + k, mode)
         for k, mode in enumerate(GOOD):
-            scripts[4460 + k] = raw(4460 + k, mode)
+            scripts[4480 + k] = raw(4480 + k, mode)
+        scripts[4490] = raw(4490, "")
         words, value, peer = run(tmp, scripts)
         r = Results(words)
         secrets = keylog_secrets(keylog) if os.path.exists(keylog) else {}
@@ -256,7 +276,7 @@ def main() -> None:
 
         # Case E
         for k, mode in enumerate(GOOD):
-            raw_server = raws.get(4460 + k)
+            raw_server = raws.get(4480 + k)
             r.take()                    # the handle
             r.expect(f"E: {mode}: tls_open", 0)
             for i in range(2):
@@ -269,6 +289,13 @@ def main() -> None:
             check(f"E: {mode}: the server got the bytes and close_notify", raw_server is not None
                   and bytes(raw_server.text) == pattern(10) * 2 and raw_server.alerts == [0],
                   f"{bytes(raw_server.text)!r} {raw_server.alerts}" if raw_server else "")
+        # Case F
+        r.take()                        # the handle
+        r.expect("F: tls_open with the clock not set, MON_E_TLSCLOCK", E_TLSCLOCK)
+        r.expect("F: and no alert", 0)
+        clockless = raws.get(4490)
+        check("F: before a byte is sent", clockless is None or not clockless.buf,
+              repr(bytes(clockless.buf[:20])) if clockless else "")
         check("the program stores what the checks read", r.at == value, f"{r.at} of {value}")
         bad = [f"{p}: {a.error}" for p, a in apps.items() if a.error and p != 4432]
         check("no server failed", not bad, "; ".join(bad))

@@ -67,7 +67,7 @@ fmt:
 # with the image, tls_c test/tls_c.c, and gate_32k test/gate.nasm without
 # the image, as on the Nexys4DDR.
 TESTS   = entries gate_32k tls_c
-UNITS   = sha hmac aead bn x25519 random rsa2048 rsa4096
+UNITS   = sha hmac aead bn x25519 random rsa2048 rsa4096 x509
 ROM_entries  = $(ROM_TEST)
 PROG_entries = $(BUILD)/entries.bin
 ROM_tls_c    = $(ROM_TEST)
@@ -75,7 +75,7 @@ PROG_tls_c   = $(BUILD)/tls_c.bin
 ROM_gate_32k  = $(ROM_TEST_32K)
 PROG_gate_32k = $(BUILD)/gate.bin
 
-test: fmt $(TESTS:%=test-%) $(UNITS:%=unit-%)
+test: fmt $(TESTS:%=test-%) $(UNITS:%=unit-%) test-chain
 
 .PHONY: $(TESTS:%=test-%)
 $(foreach t,$(TESTS),$(eval test-$(t): $(ROM_$(t)) $(PROG_$(t))))
@@ -95,7 +95,7 @@ $(TESTS:%=test-%): test-%: | $(BUILD)
 UNIT_STEPS = 4000000000
 UNIT_LIB = $(TLS_LIB) $(ROOT)/monitor/common.nasm $(MON)/monlib.nasm $(MON)/mon.nasm \
            $(RUNTIME)/lib.nasm $(RUNTIME)/muldiv_mpu.nasm
-$(BUILD)/units.stamp: test/vectors.py $(wildcard test/vectors/*.json) | $(BUILD)
+$(BUILD)/units.stamp: test/vectors.py x509.py $(wildcard test/vectors/*.json) $(wildcard test/certs/*.der) $(wildcard roots/*.der) | $(BUILD)
 	@$(PYTHON) test/vectors.py $(BUILD)
 	@touch $@
 $(BUILD)/unit_%.bin: $(BUILD)/units.stamp $(UNIT_LIB) $(RUNTIME)/start.nasm $(ROM_TOOLS)
@@ -107,6 +107,26 @@ $(UNITS:%=unit-%): unit-%: $(BUILD)/unit_%.bin
 	@if cmp -s $(BUILD)/unit_$*.expected $(BUILD)/unit_$*.out; then \
 	  echo "PASS tls unit $* ($$(wc -l < $(BUILD)/unit_$*.out) checks)"; \
 	else echo "FAIL tls unit $*"; diff $(BUILD)/unit_$*.expected $(BUILD)/unit_$*.out | head -20; exit 1; fi
+
+# The chains: test/vectors.py's unit_chain.nasm, a program at 0x40000
+# under the ROM of the tests, with the client and the anchors, and the
+# pieces, but its own tls_area, and the lines that it prints compared
+# with unit_chain.expected
+CHAIN_SRC = $(RUNTIME)/start_mon.nasm $(BUILD)/unit_chain.nasm $(TLS_LIB) $(ROOT)/tls/tls_client.nasm \
+            $(TLS_ROOTS) $(ROOT)/monitor/common.nasm $(MON)/monlib.nasm $(MON)/mon.nasm \
+            $(RUNTIME)/lib.nasm $(RUNTIME)/muldiv_mpu.nasm
+$(BUILD)/chain.bin: $(BUILD)/units.stamp $(filter-out $(BUILD)/unit_chain.nasm,$(CHAIN_SRC)) $(ROM_TOOLS)
+	@cat $(CHAIN_SRC) > $(BUILD)/chain_all.nasm
+	@$(ASM) -o $@ $(BUILD)/chain_all.nasm
+.PHONY: test-chain
+test-chain: $(ROM_TEST) $(BUILD)/chain.bin
+	@printf 'sys 0x40000\rhalt\r' > $(BUILD)/chain.txt
+	@cat $(ROM_TEST) $(BUILD)/chain.bin > $(BUILD)/chain.full.bin
+	@$(EMU) -s -n $(UNIT_STEPS) -i $(BUILD)/chain.txt $(BUILD)/chain.full.bin \
+	  | tr -d '\r' | grep -E '^[0-9A-F]{4} ' > $(BUILD)/chain.out || true
+	@if cmp -s $(BUILD)/unit_chain.expected $(BUILD)/chain.out; then \
+	  echo "PASS tls chain ($$(wc -l < $(BUILD)/chain.out) checks)"; \
+	else echo "FAIL tls chain"; diff $(BUILD)/unit_chain.expected $(BUILD)/chain.out | head -20; exit 1; fi
 
 # X25519's 1000 iterations: k and u start at 9, and each turn k becomes
 # X25519(k, u) and u the old k
