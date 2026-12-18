@@ -2290,8 +2290,9 @@ the default.
 Each test is a target of its own, `test-NAME`, so `make -C basic -j
 test` runs them side by side, in the time of the longest, `ntp`, and
 `make -C basic test-dbg` runs one alone. The names are `header`, `dis`,
-`numbers`, `functions`, `compiled`, `bench`, `ntp`, `tftp`, `web`, `udp`, and `tcp`
-for steps 2 to 11 below, and those of the table for step 12. Step 1 is
+`numbers`, `functions`, `compiled`, `bench`, `ntp`, `tftp`, `web`, `udp`, `tcp`,
+and `tcprace` for steps 2 to 12 below, and those of the table for step
+13. Step 1 is
 `make -C basic fmt`. After a test that fails, the others still run, and
 make names the target that failed. These are the steps:
 
@@ -2421,7 +2422,16 @@ make names the target that failed. These are the steps:
     same room of the heap (#237), all four channels open with `HTTP$`,
     `TCP CLOSE` alone, and the closes of `END`, `CLR`, `HIMEM`, and an
     edit.
-12. **The runs.** The ROM runs once for each test below, with its
+12. **The race of a handle.** `test/tcprace.py` makes the race of #243
+    happen each time. Channel 1 waits in LAST-ACK for the peer's ACK of
+    its FIN, which the peer holds. The test runs `niceemu --link`, and
+    stops the processor with a breakpoint at the monitor's entry that
+    gives a handle, after `TCP LISTEN` or `TCP OPEN` closed the
+    channels whose handles were free. There the peer sends its ACK, so
+    that the entry's poll frees channel 1's handle and gives it out
+    again. Channel 1 must then be closed, and not report the new
+    channel's state. It does the same with `HTTP$`.
+13. **The runs.** The ROM runs once for each test below, with its
     keystrokes from an input file that ends with `HALT`, so that the run
     halts. Each run's console output, a few memory words, and the screen
     are compared with `test/NAME.expected`:
