@@ -1,0 +1,282 @@
+# HTTPS: the design and the plan
+
+This is the design note and the plan of issue #235: a TLS 1.3 client
+in the ROM, for BASIC's `HTTP$` and its TCP channels, and the news in
+`weather.bas`. Nothing of it is written yet. The issue has the
+background: what the servers need, and the ways out of the ROM's room
+that were weighed.
+
+## Contents
+
+- [Decisions](#decisions)
+- [What the servers need](#what-the-servers-need)
+- [The image](#the-image)
+- [The RAM](#the-ram)
+- [The entries](#the-entries)
+- [The protocol](#the-protocol)
+- [The certificates](#the-certificates)
+- [BASIC](#basic)
+- [Testing](#testing)
+- [Stages](#stages)
+- [Not included](#not-included)
+- [Risks](#risks)
+
+## Decisions
+
+Taken on 2026-12-18.
+
+| Question | Decision | Why |
+|---|---|---|
+| SSH | A new issue, with no milestone. #235 is TLS and HTTPS alone. | SSH shares the arithmetic, about half of the words, and not the protocol. |
+| The pieces | SHA-256, ChaCha20-Poly1305, X25519, RSA's check, and the random bytes get entries of their own. | SSH, a check of a file's signature, and C programs use them with no second copy. |
+| Where | A third image at `0x8000`, `TLS_BASE`, after the monitor's and BASIC's, assembled apart, with vectors and a magic word. | The MEGA65's ROM has 64K words since #238, and `0x8000`–`0xFFFF` is free. One `rom.bin` serves every board. |
+| The Nexys4DDR | No HTTPS. Its ROM ends at `0x7FFF`, so the magic word is not there, and the entries fail with `MON_E_NOTLS`. | Its ROM is full, and it has 1 block RAM left. |
+| A card's `BASIC*.ROM` | Does not carry the TLS image. `ROM_END` of BASIC's part stays `0x8000`. A new TLS image comes with a bitstream, `make r6 ROMPATCH=`, or the link. | The loader of #153 stays as it is. |
+| A release with stage 2 alone | None. Stages 2 and 3 stay on the dev branch until stage 4 checks the certificates. | Unchecked TLS gives a false sense of safety. |
+| `HTTP$` | `HTTP$("https://HOST", P$)`, or a host with `:443`, uses TLS. No new keyword. | |
+| Long pages | `TCP OPEN#N, H$, P, TLS`, then `TCP SEND`, `TCP$`, `TCPSTATE`, and `TCP CLOSE`, as on a plain channel. A program asks for HTTP/1.0, which the BBC answers with `Content-Length` and no chunks. | |
+| Connections | One TLS connection at a time. A second `tls_open` fails with `MON_E_TLSBUSY`. | A client fetches one page at a time. |
+| The RAM | 5K words below the monitor's variables, on a board with the image alone. The stack starts there, and BASIC's default `HIMEM` drops by 5K words, from `0x5DC00` to `0x5C800`. The Nexys4DDR keeps all of its RAM. | A record of 16 KB must be held whole before its tag is checked. |
+| The roots | A fixed set in the image, and more as DER files in `NICE/ROOTS` on the card, read at `tls_open`. | |
+| No clock | `tls_open` fails with `MON_E_TLSCLOCK` while the clock is not set. BASIC's `DHCP` sets it with NTP. | A certificate's dates cannot be checked without it. |
+| ECDSA P-256 and SHA-384 | A new issue. | example.com and the sites behind Cloudflare need them, and none of the three hosts here does. |
+| Redirects and chunked bodies | A new issue, an HTTP client in the monitor. | HTTP/1.0 serves the feeds here. |
+| A SHA-256 device in RTL | None. All is software on the MPU. | The gain is words alone, and words are no longer short. |
+| The news in `weather.bas` | Three titles of the BBC's feed in a box under the weather, the next three every 10 s, fetched again with the weather. Plain text, so it works with `GRAPHIC = 0` and in the tests. Left out on the Nexys4DDR. | |
+| Hosts for the tests on the R6 | `feeds.bbci.co.uk`, `wttr.in`, `feeds.arstechnica.com`, and others found on the way, noted here. | |
+
+## What the servers need
+
+Checked again with `openssl s_client` on 2026-12-18. All three take
+TLS 1.3 with `TLS_CHACHA20_POLY1305_SHA256` and X25519, have an
+RSA-2048 key, and sign the handshake with RSA-PSS and SHA-256:
+
+| Host | The chain it sends | The anchor |
+|---|---|---|
+| `feeds.bbci.co.uk` | `www.bbc.co.uk` ← GlobalSign GCC R46 OV TLS CA 2025 ← GlobalSign Root R46, cross-signed by R3 with SHA-384 | GlobalSign Root R46, RSA-4096, trusted directly |
+| `wttr.in` | `wttr.in` ← Let's Encrypt YR1 ← ISRG Root YR, cross-signed by ISRG Root X1 | ISRG Root X1, RSA-4096 |
+| `feeds.arstechnica.com` | `arstechnica.com` ← Amazon RSA 2048 S20 ← Amazon Root CA 1, cross-signed by Starfield | Amazon Root CA 1, RSA-2048 |
+
+Every signature on the way to these anchors is RSA PKCS#1 v1.5 with
+SHA-256. The BBC's feed has 26085 bytes, with `Content-Length`, over
+HTTP/1.0. `example.com` has an ECDSA chain, and is the test of a host
+that the client cannot reach.
+
+## The image
+
+- `tls/` holds its sources, as `basic/` does BASIC's, and `rom.mk`
+  joins `tls/build/tls_image.bin` at `0x8000` into `build/rom.bin` and
+  `build/rom_test.bin`. The Nexys4DDR's ROM of 32K words cuts it off.
+- Its header, at `0x8000`: a vector to each of its routines, a magic
+  word, the layout of its interface, and its length. The monitor's
+  entries check the magic word, and go through the vectors.
+- It calls the monitor through the dispatch table alone, as BASIC does:
+  TCP, the clock, the card, and the noise of #230 and the random word of
+  #211. It knows nothing of BASIC.
+- `make romsize` counts its words in a table of `tls/README.md`.
+- In `niceemu`, `rom_test.bin` has the image. A test of a board
+  without it uses a ROM of 32K words, as the `_64k` tests of BASIC do.
+
+## The RAM
+
+On a board with the image, the monitor's cold start puts the TLS area,
+5K words, right below the monitor's variables: `0xFFFFCC00`–`DFFF`.
+`STACK` becomes `0xFFFFCC00` there, and the loads and BASIC's `HIMEM`
+end 5K words lower. The area holds the record buffer, 4 bytes a word,
+4.2K words, and the state: the keys, the transcript's hash, and the
+numbers of RSA-4096 and X25519, about 600 words. Where there is no
+image, nothing moves. SYSTEM.md's tables of the RAM get a column for
+it.
+
+## The entries
+
+Table 1.12, after `fs_cwd`. Each fails with `MON_E_NOTLS` with no image.
+The buffers have one byte a word, as those of `tcp_*`, but where a
+routine says that they are packed.
+
+| Entry | What it does |
+|---|---|
+| `tls_open` | R1 a TCP handle that `tcp_open` connected, R2 a host name for SNI and the check. Does the handshake, and waits for it, up to 10 s. → R1 0, or an error. |
+| `tls_send` | As `tcp_send`, on the handle. Splits the bytes into records. |
+| `tls_recv` | As `tcp_recv`. Does not wait. Gives the bytes of the records whose tags fit. |
+| `tls_state` | As `tcp_state`, with a state for a `close_notify` from the server and one for an alert, whose number is in R2. |
+| `tls_close` | Sends `close_notify`, then closes the TCP handle. |
+| `sha256_init`, `sha256_add`, `sha256_end` | A context of 26 words that the caller gives. `sha256_end` writes the 8 words of the hash. |
+| `aead_seal`, `aead_open` | ChaCha20-Poly1305 of RFC 8439: a key, a nonce, the extra data, and a packed buffer. `aead_open` fails when the tag does not fit. |
+| `x25519` | A scalar and a point, 8 words each, to a point. |
+| `rsa_verify` | A key, a hash, a signature, and a kind, PKCS#1 v1.5 or PSS with SHA-256. → R1 0, or an error. |
+| `random` | R1 a buffer, R2 a number of words. Fills it with words of the XADC's noise and the random word, conditioned by SHA-256. |
+
+The errors are new `MON_E_` values, after `MON_E_TEOF`: no image, busy,
+no clock, a handshake that failed, an alert from the server, a bad
+tag, no anchor, a bad signature, a wrong name, a certificate out of
+date, and a certificate that cannot be parsed.
+
+## The protocol
+
+- **ClientHello.** TLS 1.3 alone, the one suite, X25519 alone, SNI,
+  and the signature schemes `rsa_pss_rsae_sha256` and
+  `rsa_pkcs1_sha256`. No ALPN, no PSK, and no early data.
+- **HelloRetryRequest** fails: the client offers no other group.
+- **The key schedule** of RFC 8446 §7.1, on HKDF with SHA-256.
+- **The server's messages**: EncryptedExtensions, Certificate,
+  CertificateVerify, and Finished, in one or several records, and a
+  message over several records too.
+- **After the handshake**: application data, `close_notify`, alerts,
+  NewSessionTicket, which is skipped, and KeyUpdate, which is answered.
+- **Records** of up to 2¹⁴ bytes of text are taken and checked whole.
+  Records sent have up to 1024 bytes.
+- **Failures** send the alert that RFC 8446 names, then close.
+
+## The certificates
+
+- **DER and X.509**: the parse of what is needed, the names, the dates,
+  the key, the extensions `subjectAltName`, `basicConstraints`, and
+  `keyUsage`, and the signature. A critical extension that is not known
+  fails.
+- **The chain**: from the leaf, each certificate's issuer is looked for
+  among the anchors first, then among the next certificates sent. Up to
+  4 certificates.
+- **The name**: the host against `subjectAltName`'s DNS names, with a
+  wildcard in the first label alone. No match on the common name.
+- **The dates** against the clock, in UTC.
+- **The anchors** in the image: ISRG Root X1, GlobalSign Root R46,
+  Amazon Root CA 1, DigiCert Global Root G2, and USERTrust RSA, each as
+  its subject's name, its key, and its end of validity, about 600 words
+  in all. More come from the DER files of `NICE/ROOTS`, when the card
+  has the folder.
+- **CertificateVerify** with the leaf's key, RSA-PSS and SHA-256.
+
+## BASIC
+
+- `HTTP$` with `https://` or `:443`, on the TLS channel.
+- `TCP OPEN#N, H$, P, TLS`: the TCP connect, then `tls_open`. `TCP
+  SEND`, `TCP$`, `TCPSTATE`, `TCPIP$`, and `TCP CLOSE` go to the
+  `tls_*` entries on such a channel.
+- The failures are `ER` 113, `Network error`, with new `DS` values and
+  texts after HTTP's 69, among them `No TLS on this board`, `Clock not
+  set`, `No trusted root`, `Bad certificate signature`, `Wrong host
+  name`, `Certificate out of date`, and `TLS alert N`.
+- `HELP` and `basic/README.md`'s sections of the network.
+
+## Testing
+
+- **The pieces** in `niceemu`, with the vectors of their RFCs and a few
+  of Wycheproof's, copied into `tls/test/`, with the source noted.
+- **`tools/lib/tlspeer.py`**: a TLS 1.3 server of Python's `ssl` on
+  `tcppeer.py`'s frames, with certificates that the test makes with
+  `cryptography`: a test root, an intermediate, and leaves, good and
+  bad. Its root is given to the client in `NICE/ROOTS` of the test's
+  card. `make tlstest` runs the client and BASIC against it, no board,
+  in CI.
+- **Bad peers**: a changed byte of a record, a wrong Finished, a wrong
+  CertificateVerify, a wrong name, an expired leaf, an unknown root, a
+  chain too long, a HelloRetryRequest, an alert, and a close in the
+  middle of a record. A scripted peer of raw records covers what
+  Python's `ssl` cannot send.
+- **The R6** by hand, with the times, against the three hosts, and
+  example.com's failure.
+- **`make hwtest`** gets one fetch over HTTPS from a host on the LAN,
+  `tlspeer.py`, with ETH.
+
+## Stages
+
+Each stage has its tests, and the dev branch passes `make -j test`,
+`make -C monitor test`, and `make -C basic test` after each step.
+
+### Stage 0: the frame
+
+1. [ ] The new issues: SSH, ECDSA P-256 with SHA-384, and the HTTP
+       client. #235's text points to this note.
+2. [ ] The empty TLS image at `0x8000`, its header, `rom.mk`, and
+       `make romsize`. Test: `build/rom.bin` has the magic word, the
+       Nexys4DDR's build cuts it off, and `make -C monitor test` passes.
+3. [ ] Table 1.12 with every entry failing with `MON_E_NOTLS`, `mon.nasm`,
+       `mon.h`, and the stubs of `mon_c.nasm`. Test: a program in
+       `niceemu` calls each with and without the image.
+4. [ ] The TLS area and the lower `STACK` and `HIMEM` with the image.
+       Test: BASIC's `HIMEM` and `FRE` in both ROMs, and the expected
+       files of the tests that show them.
+
+### Stage 1: the pieces
+
+Each step is the routine, its entry, its vectors in `niceemu`, and its
+steps and words in `tls/README.md`.
+
+1. [ ] SHA-256, HMAC, and HKDF: the vectors of FIPS 180-4, RFC 4231,
+       and RFC 5869.
+2. [ ] ChaCha20, Poly1305, and the AEAD: RFC 8439's vectors, and a
+       wrong tag.
+3. [ ] The arithmetic of big numbers on the MPU: Montgomery's product
+       and the power, for 2048 and 4096 bits. Test: products and powers
+       against Python's.
+4. [ ] X25519: RFC 7748's vectors, and its 1000 iterations.
+5. [ ] RSA: PKCS#1 v1.5 and PSS with MGF1, Wycheproof's vectors for
+       RSA-2048 and RSA-4096 with SHA-256, the good and the bad.
+6. [ ] `random`: its output in `niceemu` is SHA-256 of the noise, as
+       given. On the R6, 1 MB of it through `ent` or NIST's tests, as in
+       #230.
+
+### Stage 2: encrypted, not checked
+
+1. [ ] `tlspeer.py` and `make tlstest`, with a peer that echoes.
+2. [ ] ClientHello, ServerHello, and the key schedule. Test: the keys
+       against those of RFC 8448's trace, and `tlspeer.py`'s
+       `SSLKEYLOGFILE`.
+3. [ ] The encrypted messages to Finished, both ways. Test: a handshake
+       with `tlspeer.py`.
+4. [ ] `tls_send`, `tls_recv`, `tls_state`, and `tls_close`, with
+       `close_notify`, alerts, KeyUpdate, and tickets. Test: 64 KB
+       echoed, in records of every size to 16 KB.
+5. [ ] The bad peers of the handshake and the records.
+6. [ ] The R6: a C program in `examples_c/` or a test program fetches
+       the BBC's feed, `wttr.in`, and Ars Technica, with the times of
+       the handshake and of the body.
+
+### Stage 3: BASIC and the news
+
+1. [ ] `TCP OPEN ..., TLS` and the TCP statements on a TLS channel.
+       Test: `basic/test/tls.bas` against `tlspeer.py`, with the errors
+       trapped.
+2. [ ] `HTTP$` with `https://` and `:443`. Test: against `tlspeer.py`.
+3. [ ] The `DS` values and texts, `HELP`, and `basic/README.md`.
+4. [ ] The news in `weather.bas`. Test: `make weathertest` with a peer
+       that serves a copy of the BBC's feed, on both ROMs. On the R6,
+       with the BBC.
+
+### Stage 4: checked
+
+1. [ ] DER and X.509. Test: the parse of the certificates of the three
+       hosts, kept in `tls/test/`, and broken ones.
+2. [ ] The anchors in the image, and `NICE/ROOTS`. Test: a chain to a
+       root of the image, to one of the card, and to none.
+3. [ ] The chain, the name, the dates, and CertificateVerify. Test:
+       each bad peer of the certificates fails with its error, and
+       without a clock.
+4. [ ] `make hwtest` with a fetch over HTTPS, and the R6 against the
+       three hosts and example.com.
+5. [ ] The docs: `tls/README.md`, `monitor/README.md`'s table 1.12,
+       SYSTEM.md's RAM, PROGRAMMING.md, EMULATOR.md if anything differs,
+       the release notes, and CLAUDE.md.
+
+## Not included
+
+- TLS 1.2, AES-GCM, and a post-quantum key exchange.
+- ECDSA, SHA-384, and SHA-512, which the new issue has.
+- Redirects and chunked bodies, which the HTTP client's issue has.
+- A TLS server, a resumption of a session, and client certificates.
+- Revocation: no OCSP and no CRL.
+- The Nexys4DDR.
+
+## Risks
+
+- **The times** are guesses: X25519 under 0.1 s, a check of RSA-4096
+  under 0.1 s, and about 50 cycles a byte for the records. Stage 1
+  measures them. A handshake that takes much more than a second calls
+  for a faster product in assembly, not for RTL.
+- **The anchors age.** A root that a host stops using needs a new ROM,
+  or a file in `NICE/ROOTS`.
+- **Python's `ssl`** may not send every message that the client must
+  take, such as KeyUpdate at will. The scripted peer covers those.
+- **One `MON_E_` for many failures** would hide the cause, so each
+  check has its own.
