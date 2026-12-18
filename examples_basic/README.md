@@ -412,9 +412,15 @@ A move is typed as its two squares, such as `e2e4`, in either case, and
 a promotion with its piece after them, `e7e8q`, or `n`, `b`, or `r`;
 with none it is a queen. Castling is the king's move, `e1g1`. A move
 that is not legal is asked for again. The game ends at a checkmate, a
-stalemate, the fifty-move rule, or when only the kings are left, or a
-king and one bishop or knight against a king. There is no draw by
-repetition.
+stalemate, the fifty-move rule, a threefold repetition, or when only
+the kings are left, or a king and one bishop or knight against a king.
+The search takes a position that has been seen before as a draw, and
+scores a draw, as that or a stalemate or by the fifty-move rule, as
+`CONTEMPT` centipawns less than even for the side that thinks, so it
+plays a slightly worse move rather than a loop. A side that is behind
+by more still steers into one. A position is known by its
+key, a word of 32 bits: the XOR of a random word for each piece on its
+square, for the castling rights, and for the file of en passant.
 
 ![The screen of chess.bas after three moves of each side](images/chess.png)
 
@@ -458,6 +464,10 @@ The program thinks 10 seconds on a move. Line 30 sets that, and line
     30 THINKSECONDS = 10: REM THE SECONDS THAT THE COMPUTER THINKS ON A MOVE
     40 MAXDEPTH = 30: REM THE DEEPEST SEARCH, IN PLIES, BEFORE THE CAPTURES
 
+Line 55 sets the cost of a draw, which 0 makes even:
+
+    55 CONTEMPT = 25: REM WHAT A DRAW COSTS THE COMPUTER, IN CENTIPAWNS
+
 While it thinks, it prints a line for each depth that it has searched,
 with the score in centipawns for the side to move, the best move, the
 nodes, and the seconds so far:
@@ -483,7 +493,7 @@ variables instead, as `LOCAL` takes time.
 
 Line 60 compiles the generator of the moves, `PROCGENPIECES`, and the
 functions of the search that compute with numbers alone, `FNATTACKED`,
-`FNEXPOSED`, `FNEVALUATE`, `FNFROM`, and `FNTO`, with `COMPILE`
+`FNEXPOSED`, `FNEVALUATE`, `FNFROM`, `FNTO`, and `FNREPEATS`, with `COMPILE`
 ([basic/README.md](../basic/README.md#compiled-functions-and-procedures)).
 A compiled procedure calls no other, so `PROCGENPIECES` adds each move
 itself and has the pawns' moves in its lines, and `PROCGENERATE` calls
