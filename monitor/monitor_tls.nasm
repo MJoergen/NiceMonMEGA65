@@ -1,4 +1,4 @@
-; The entries 46 to 58 of TLS (doc/TLS.md, issue #235), and 59 to 61
+; The entries 46 to 58 of TLS (doc/TLS.md, issue #235), and 59 to 62
 ; (issue #246): TLS 1.3 on a TCP
 ; connection, and the pieces it is built of, which a program may call
 ; too. Their code is the TLS image at TLS_BASE (common.nasm), which the
@@ -56,6 +56,9 @@ sha384_add
                 JMP     tls_gate
 sha384_end
                 MOVE    R6, TLS_VECTORS+32
+                JMP     tls_gate
+ecdsa_verify
+                MOVE    R6, TLS_VECTORS+34
 
 ; tls_gate: to the vector at R6, when the TLS image is there, and else
 ; R1 = MON_E_NOTLS

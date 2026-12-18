@@ -233,6 +233,7 @@ in the next program.
 | 59 | `76` | `sha384_init` | R1 the word address of a context of 50 words. Starts a hash of SHA-384 in it. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.13, TLS below. |
 | 60 | `78` | `sha384_add` | R1 a context, R2 the byte address of bytes, R3 their number. Adds them to the hash. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.13, TLS below. |
 | 61 | `7A` | `sha384_end` | R1 a context, R2 the word address of 12 words. Writes the hash's 48 bytes to them, 4 a word. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.13, TLS below. |
+| 62 | `7C` | `ecdsa_verify` | R1 the word address of an ECDSA block. Checks a signature of ECDSA on P-256 or P-384. → R1 0 when it fits, `MON_E_TLSSIG` when it does not or cannot be read, or `MON_E_TLSCERT` for a curve or a key that cannot be used; `MON_E_NOTLS` with no TLS image. Table 1.13, TLS below. |
 
 By the table's own rule, it has no `mon_getc` or `mon_getc_nb`, as the
 console at `0xFFFFFF00` is the same on every board and in the emulator,
@@ -725,7 +726,7 @@ TLS encrypts a TCP connection and checks the server's certificate, as
 HTTPS needs. The entries 46 to 58, table 1.12, are a TLS 1.3 client, and
 the pieces that it is built of, which a program may call on their own:
 SHA-256, ChaCha20-Poly1305, X25519, RSA's check, and random words, and
-the entries 59 to 61, table 1.13, SHA-384. Their
+the entries 59 to 62, table 1.13, SHA-384 and ECDSA's check. Their
 code is the TLS image of the ROM, at `0x8000`, which only the MEGA65's
 ROM has. On the Nexys4DDR each entry gives `MON_E_NOTLS`.
 [tls/README.md](../tls/README.md) has the image, and
@@ -778,6 +779,14 @@ for PSS with MGF1 and a salt of 32 bytes, and the word address of a
 workspace of 684 words below `0x04000000`. The modulus has 1024 to 4096
 bits, a multiple of 32, and a leading 0 byte, as DER writes it, is
 skipped. The exponent is odd and 3 or more.
+
+An ECDSA block is 8 words: the curve, 256 for P-256 or 384 for P-384,
+the byte address of the key, the byte 0x04 and its x and y, big-endian,
+and their number, 65 or 97, those of the signature, the SEQUENCE of r
+and s of DER, as TLS and X.509 carry it, then the word address of the
+hash, packed, and its bytes, of which the first 32 or 48 count, and the
+word address of a workspace of 684 words below `0x04000000`. A check
+takes some 7.5M instructions on P-256 and 23M on P-384.
 
 `random_fill` hashes 64 new readings of the board's noise and of the
 random word for each 8 words, so 8 words take some 32K instructions.

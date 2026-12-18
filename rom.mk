@@ -56,7 +56,7 @@ BAS_SOURCES = $(addprefix $(ROOT)/basic/,basic.nasm basic_expr.nasm basic_prog.n
 # The TLS image (doc/TLS.md, issue #235), at TLS_BASE, 0x8000, in the
 # MEGA65's ROM alone
 TLS_LIB  = $(addprefix $(ROOT)/tls/,tls_lib.nasm tls_sha.nasm tls_sha512.nasm tls_hmac.nasm tls_aead.nasm tls_bn.nasm \
-                tls_x25519.nasm tls_rsa.nasm tls_rand.nasm tls_x509.nasm)
+                tls_x25519.nasm tls_rsa.nasm tls_ec.nasm tls_rand.nasm tls_x509.nasm)
 # The anchors, which tls/roots.py writes from tls/roots/*.der
 TLS_ROOTS = $(ROOT)/tls/build/tls_roots.nasm
 TLS_SOURCES = $(ROOT)/tls/tls.nasm $(TLS_LIB) $(ROOT)/tls/tls_client.nasm $(TLS_ROOTS) \

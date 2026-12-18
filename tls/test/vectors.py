@@ -502,6 +502,53 @@ def rsa_unit(name: str, files: List[Tuple[str, int]]) -> Unit:
     return u
 
 
+def ecdsa_unit(name: str, curve: int, files: List[Tuple[str, str]]) -> Unit:
+    u = Unit(name, "ecdsa_verify of the vectors of %s, Wycheproof's: 0 for a\n"
+             "valid signature, MON_E_TLSSIG, -65, for an invalid one, and\n"
+             "MON_E_TLSCERT, -68, for a key that cannot be used, of those made\n"
+             "from the first key: not on the curve, x of p, a key that is not\n"
+             "0x04 and x and y, one byte short, and a curve that is not known." %
+             ", ".join(f for f, _ in files))
+    work = u.buf(b"", 684)
+
+    def case(key: bytes, lk: str, sig: bytes, msg: bytes, hashname: str, expect: str,
+             cv: int = curve) -> None:
+        ls = u.buf(sig)
+        h = hashlib.new(hashname, msg).digest()
+        lh = u.buf(h)
+        cb = u.block([str(cv), baddr(lk), str(len(key)), baddr(ls), str(len(sig)), lh,
+                      str(len(h)), work])
+        u.check(expect)
+        u.ins("MOVE R1, %s" % cb)
+        u.ins("CALL t_ec")
+        u.dump_r1()
+
+    first: Optional[Tuple[bytes, Dict[str, Any], str]] = None
+    for f, hashname in files:
+        for g in json.load(open(os.path.join(HERE, "vectors", f)))["groups"]:
+            key = bytes.fromhex(g["key"])
+            lk = u.buf(key)
+            for t in g["tests"]:
+                if t["result"] == "acceptable":
+                    continue
+                if first is None and t["result"] == "valid":
+                    first = (key, t, hashname)
+                case(key, lk, bytes.fromhex(t["sig"]), bytes.fromhex(t["msg"]), hashname,
+                     "00000000" if t["result"] == "valid" else "FFFFFFBF")
+    assert first is not None
+    key, t, hashname = first
+    sig, msg = bytes.fromhex(t["sig"]), bytes.fromhex(t["msg"])
+    k = curve // 8
+    p = {256: 2**256 - 2**224 + 2**192 + 2**96 - 1,
+         384: 2**384 - 2**128 - 2**96 + 2**32 - 1}[curve]
+    bad = [key[:-1] + bytes([key[-1] ^ 1]),
+           b"\x04" + p.to_bytes(k, "big") + key[1 + k:],
+           b"\x02" + key[1:], key[:-1]]
+    for b in bad:
+        case(b, u.buf(b), sig, msg, hashname, "FFFFFFBC")
+    case(key, u.buf(key), sig, msg, hashname, "FFFFFFBC", 255)
+    return u
+
 def random_unit() -> Unit:
     u = Unit("random", "random_fill: 19 words filled, and the 20th kept, two\n"
              "calls that differ, and a call of 0 words, which writes none.\n"
@@ -796,7 +843,11 @@ t_rel
 UNITS: List[Callable[[], Unit]] = [sha_unit, sha384_unit, hmac_unit, aead_unit, bn_unit, x25519_unit, random_unit,
          x509_unit, chain_unit,
          lambda: rsa_unit("2048", [("rsa_pkcs1_2048.json", 0), ("rsa_pss_2048.json", 1)]),
-         lambda: rsa_unit("4096", [("rsa_pkcs1_4096.json", 0), ("rsa_pss_4096.json", 1)])]
+         lambda: rsa_unit("4096", [("rsa_pkcs1_4096.json", 0), ("rsa_pss_4096.json", 1)]),
+         lambda: ecdsa_unit("p256", 256, [("ecdsa_p256.json", "sha256"),
+                                          ("ecdsa_p256_sha512.json", "sha512")]),
+         lambda: ecdsa_unit("p384", 384, [("ecdsa_p384.json", "sha384"),
+                                          ("ecdsa_p384_sha256.json", "sha256")])]
 
 
 def main() -> int:

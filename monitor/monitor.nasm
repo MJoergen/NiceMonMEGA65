@@ -325,6 +325,7 @@ SCR_MAX         .EQU    0x7FFF          ; the largest display offset
                 MOVE    PC, sha384_init  ; 59 at 0x76, monitor_tls.nasm
                 MOVE    PC, sha384_add  ; 60 at 0x78, monitor_tls.nasm
                 MOVE    PC, sha384_end  ; 61 at 0x7A, monitor_tls.nasm
+                MOVE    PC, ecdsa_verify  ; 62 at 0x7C, monitor_tls.nasm
 
 ; mon_reset: the cold start, entry 0, which reset runs and a program may
 ; call. F1, F0, and U of the SR are cleared, the FPU's stack emptied and

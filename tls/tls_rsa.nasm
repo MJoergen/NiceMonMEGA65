@@ -174,29 +174,8 @@ rsa_cmp
 ; squares and products from e's top bit down, and the power out of R's
 ; form, at RW_ACC. Uses R1-R11.
 rsa_power
-                MOVE    R1, @RW_N[R12]  ; n0: 1 / n0 mod 8 is n0, and each
-                MOVE    R2, R1          ; step of Newton's doubles the bits
-                MOVE    R3, 4
-:
-                MOVE    @MPU_A, R1      ; x = x (2 - n x)
-                MOVE    @MPU_B, R2
-                SUB     R4, 2, @MPU_UMUL_LO
-                MOVE    @MPU_A, R2
-                MOVE    @MPU_B, R4
-                MOVE    R2, @MPU_UMUL_LO
-                SUB[M]  R3, R3, 1
-        ?!Z     JMPR    :-
-                SUB     @RW_N0[R12], R0, R2
-                ADD     R1, R12, RW_RR  ; R mod n = R - n, as n > R / 2: the
-                ADD     R2, R12, RW_N   ; words of n inverted, plus 1, with
-                MOVE    R3, @RW_K[R12]  ; the carry in R4
-                MOVE    R4, 1
-:
-                NOT     R5, @R2++
-                ADD[M]  @R1++, R5, R4
-                ADD[C]  R4, R0, 0
-                SUB[M]  R3, R3, 1
-        ?!Z     JMPR    :-
+                CALL    rsa_n0
+                CALL    rsa_rmod
                 CALL    rsa_rr
                 ADD     R1, R12, RW_S   ; S R mod n
                 ADD     R2, R12, RW_S
@@ -242,6 +221,39 @@ rsa_power
                 ADD     R3, R12, RW_RR
                 JMP     rsa_mont
 
+; rsa_n0: RW_N0 = -1 / n mod 2^32, of the n of the workspace at R12: 1 / n0
+; mod 8 is n0, and each step of Newton's doubles the bits. Uses R1-R4.
+rsa_n0
+                MOVE    R1, @RW_N[R12]
+                MOVE    R2, R1
+                MOVE    R3, 4
+:
+                MOVE    @MPU_A, R1      ; x = x (2 - n x)
+                MOVE    @MPU_B, R2
+                SUB     R4, 2, @MPU_UMUL_LO
+                MOVE    @MPU_A, R2
+                MOVE    @MPU_B, R4
+                MOVE    R2, @MPU_UMUL_LO
+                SUB[M]  R3, R3, 1
+        ?!Z     JMPR    :-
+                SUB     @RW_N0[R12], R0, R2
+                RET
+
+; rsa_rmod: RW_RR = R mod n = R - n, as n > R / 2: the words of n
+; inverted, plus 1, with the carry in R4. Uses R1-R5.
+rsa_rmod
+                ADD     R1, R12, RW_RR
+                ADD     R2, R12, RW_N
+                MOVE    R3, @RW_K[R12]
+                MOVE    R4, 1
+:
+                NOT     R5, @R2++
+                ADD[M]  @R1++, R5, R4
+                ADD[C]  R4, R0, 0
+                SUB[M]  R3, R3, 1
+        ?!Z     JMPR    :-
+                RET
+
 ; rsa_rr: RW_RR, R mod n, which is 1 in R's form, made R^2 mod n, which is
 ; 2^(32 k) in R's form: doubled once, which is 2 in it, and then, for each
 ; bit of 32 k below its top bit, squared, and doubled for a 1. Uses R1-R6
@@ -286,14 +298,16 @@ rsa_double
         ?!Z     JMPR    :-
                 POP     R1
                 TST     R4
-        ?!Z     JMPR    :+
+        ?!Z     JMP     rsa_subn
                 PUSH    R1
                 ADD     R2, R12, RW_N
                 CALL    rsa_cmp
                 POP     R1
-        ?C      RET
-:
-                ADD     R2, R12, RW_N   ; x - n
+        ?C      RET                     ; and else on to rsa_subn
+
+; rsa_subn: the number at R1 less n, in place, mod R. Uses R1-R6.
+rsa_subn
+                ADD     R2, R12, RW_N
                 MOVE    R3, @RW_K[R12]
                 CLR     R4              ; the borrow
 :

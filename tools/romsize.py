@@ -88,6 +88,7 @@ ROM_PARTS = {
     "tls_bn.nasm": "The products of numbers of many words",
     "tls_x25519.nasm": "X25519 and its field",
     "tls_rsa.nasm": "RSA's check of a signature, PKCS#1 v1.5 and PSS",
+    "tls_ec.nasm": "ECDSA's check of a signature, on P-256 and P-384",
     "tls_rand.nasm": "`random_fill`",
     "tls_x509.nasm": "The certificates of X.509: their fields, their dates, and the host's name",
     "tls_client.nasm": "The client of TLS 1.3, `tls_open` to `tls_close`, and the check of the certificates",

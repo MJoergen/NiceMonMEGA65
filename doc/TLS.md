@@ -342,7 +342,7 @@ Taken on 2026-12-18.
 
 | Question | Decision | Why |
 |---|---|---|
-| Entries | `ecdsa_verify`, `sha384_init`, `sha384_add`, and `sha384_end`, table 1.13, entries 59 to 62, which fail with `MON_E_NOTLS` with no image. | As the pieces of #235: SSH (#245) and C programs use them with no second copy. |
+| Entries | `sha384_init`, `sha384_add`, `sha384_end`, and `ecdsa_verify`, table 1.13, entries 59 to 62, which fail with `MON_E_NOTLS` with no image. | As the pieces of #235: SSH (#245) and C programs use them with no second copy. |
 | The anchors | Five more, of P-384: ISRG Root X2, GTS Root R4, SSL.com TLS ECC Root CA 2022, USERTrust ECC, and DigiCert Global Root G3, from the roots of Ubuntu's `ca-certificates`. | The ends of the chains above, and DigiCert's ECC root beside its RSA one. Some 60 words each. |
 | RSA with SHA-384 | `sha384WithRSAEncryption`, PKCS#1 v1.5, in the chain. No `rsa_pss_rsae_sha384`. | Some 20 words. A CA's cross-sign may use it, and no server here signs the handshake with it. |
 | The curves | P-256 and P-384, `secp256r1` and `secp384r1`, for the keys of the certificates and the leaf's signature. The key exchange stays X25519. | P-521 is rare. |
@@ -365,12 +365,15 @@ Taken on 2026-12-18.
   made first, in Jacobian coordinates with a = -3, and its x mod n
   against r. e is the hash's leftmost bits, as many as n has. No
   secret is in it.
-- **`ecdsa_verify`** takes a block: the curve, the key, 0x04 and its
-  x and y, big-endian bytes, r and s, big-endian bytes as DER's
-  INTEGERs have them, with or without a leading 0, the hash and its
-  bytes, 32 or 48, and a workspace in the TLS area's place of RSA's,
-  of `RW_WORDS` or fewer. → R1 0, `MON_E_TLSSIG`, or `MON_E_TLSCERT`
-  for a key off the curve.
+- **`ecdsa_verify`** takes a block: the curve, 256 or 384, the key,
+  0x04 and its x and y, big-endian bytes, the signature, the SEQUENCE
+  of r and s of DER, as TLS and X.509 carry it, which the piece reads
+  strictly, the hash and its bytes, and a workspace of `RW_WORDS`, in
+  the TLS area's place of RSA's. → R1 0, `MON_E_TLSSIG`, or
+  `MON_E_TLSCERT` for a key off the curve.
+- **The programs**: the sum and the double of points are lists of the
+  field's operations, a word each, which `ec_run` runs on slots of the
+  workspace.
 - **The certificates**: `x5_key` reads an EC key, `id-ecPublicKey`
   with `prime256v1` or `secp384r1`, and `x5_parse_sig` the
   algorithms `ecdsa-with-SHA256`, `ecdsa-with-SHA384`, and
@@ -393,10 +396,13 @@ after each step.
        200 bytes against Python's `hashlib`, the unit `sha384`, and
        `gate.nasm`, `entries.nasm`, and `tls_c.c` with the new
        entries. It takes some 175 steps a byte.
-2. [ ] The field and the curves, and `ecdsa_verify`. Test: points and
-       products against Python's, and Wycheproof's vectors of ECDSA
-       with P-256 and SHA-256 and with P-384 and SHA-384, the good and
-       the bad, the units `p256` and `p384`.
+2. [x] The field and the curves, and `ecdsa_verify`, entry 62. Test:
+       Wycheproof's vectors of ECDSA with P-256 and SHA-256 and with
+       P-384 and SHA-384, the good and the bad, a few with SHA-512 and
+       SHA-256 for the hash's length, and keys that cannot be used, the
+       units `p256` and `p384`. All 988 cases of the two files passed
+       once; the units keep 625 of them. A check takes some 7.5M steps
+       on P-256 and 23M on P-384.
 3. [ ] RSA with SHA-384, and the certificates with EC keys: the parse,
        the anchors, the chain, and CertificateVerify. Test: the chains
        of the four hosts above in `tls/test/certs/`, in the units

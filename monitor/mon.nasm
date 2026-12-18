@@ -75,7 +75,8 @@ RANDOM_FILL     .EQU    0x74
 SHA384_INIT     .EQU    0x76
 SHA384_ADD      .EQU    0x78
 SHA384_END      .EQU    0x7A
-MON_ENTRIES     .EQU    62              ; the number of the entries above, in BASIC's header
+ECDSA_VERIFY    .EQU    0x7C
+MON_ENTRIES     .EQU    63              ; the number of the entries above, in BASIC's header
 
 ; The outputs of mon_out, as in mon.h
 MON_OUT_LINE    .EQU    1
@@ -298,6 +299,8 @@ _mon_sha384_add
                 JMP     SHA384_ADD
 _mon_sha384_end
                 JMP     SHA384_END
+_mon_ecdsa_verify
+                JMP     ECDSA_VERIFY
 _mon_scr_getx
 _scr_getx
                 JMP     SCR_GETXY

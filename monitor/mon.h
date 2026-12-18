@@ -452,6 +452,27 @@ MON_ENTRY(rsa_verify) int mon_rsa_verify(const struct mon_rsa *r);
 // Entry 58.
 MON_ENTRY(random_fill) int mon_random_fill(unsigned *buf, unsigned n);
 
+// ECDSA's check of a signature, table 1.13, on the curve P-256 or P-384,
+// MON_EC_P256 or MON_EC_P384: the key, 0x04 and its x and y, big-endian,
+// 65 or 97 bytes, the signature, an ECDSA-Sig-Value of DER, the SEQUENCE
+// of r and s that TLS and X.509 carry, and the hash, at a multiple of 4,
+// of which the first 32 or 48 bytes count, and a workspace of
+// MON_EC_WORK words. 0 when the signature fits, MON_E_TLSSIG when it
+// does not or cannot be read, or MON_E_TLSCERT for a curve or a key that
+// cannot be used. Entry 62.
+enum { MON_EC_P256 = 256, MON_EC_P384 = 384, MON_EC_WORK = 684 };
+struct mon_ecdsa {
+    unsigned curve;
+    const unsigned char *key;
+    unsigned key_len;
+    const unsigned char *sig;
+    unsigned sig_len;
+    const unsigned char *hash;
+    unsigned hash_len;
+    unsigned *work;
+};
+MON_ENTRY(ecdsa_verify) int mon_ecdsa_verify(const struct mon_ecdsa *e);
+
 // SHA-384, table 1.13: a context of 50 words, as SHA-256's, whose end
 // writes the 48 bytes of the hash to out. 0. Entries 59 to 61.
 typedef struct { unsigned w[50]; } mon_sha384_ctx;

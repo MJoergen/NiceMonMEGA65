@@ -1,5 +1,5 @@
 ; The test of TLS's entries in the ROM (doc/TLS.md, stage 1): a program
-; at 0x40000 that calls each of the entries 46 to 61 through the dispatch
+; at 0x40000 that calls each of the entries 46 to 62 through the dispatch
 ; table, as a program does. tls_open to tls_close, with the handle 0,
 ; which is free, give MON_E_THANDLE, -50, as no connection holds the TLS
 ; area: tools/tlstest.py tests the client. The others get a vector each:
@@ -7,7 +7,8 @@
 ; (FIPS 180-4), the AEAD of RFC 8439 §2.8.2, sealed, opened, and opened
 ; with a wrong tag, MON_E_TLSTAG, -63, X25519 of RFC 7748 §5.2, a valid
 ; signature of Wycheproof's rsa_signature_2048_sha256_test.json, test
-; 1, random_fill of 4 words, and SHA-384 of "abc". Each line is the entry and the
+; 1, random_fill of 4 words, SHA-384 of "abc", and a valid signature of
+; Wycheproof's ecdsa_secp256r1_sha256_test.json, test 1. Each line is the entry and the
 ; words that it gives. test/vectors.py's units test the pieces in full.
 ; The Makefile joins nice_cpu's start_mon.nasm before it, and the
 ; monitor's monlib.nasm, mon.nasm, and nice_cpu's lib.nasm after it.
@@ -114,6 +115,12 @@ _main           MOVE    R7, ent.stub
                 MOVE    R1, ent.out
                 MOVE    R2, 12
                 CALL    ent.dump
+                MOVE    R1, ECDSA_VERIFY  ; ECDSA
+                CALL    ent.head
+                MOVE    R1, ent.ecdsa
+                CALL    ECDSA_VERIFY
+                CALL    ent.word
+                CALL    _io_crlf
                 CLR     R1
                 RET
 
@@ -155,8 +162,21 @@ ent.aead
                 .DAT    ent.key, ent.nonce, ent.ad, 12, ent.text, 114, ent.tag
 ent.tag         .BLK    4
 ent.rsa         .DAT    0x20000000+4*ent.n, 257, 0x20000000+4*ent.e, 3, 0x20000000+4*ent.sig, 256, ent.hash, 0, ent.work
+ent.ecdsa
+                .DAT    256, 0x20000000+4*ent.eckey, 65, 0x20000000+4*ent.ecsig, 71, ent.echash, 32, ent.work
 ent.work
                 .BLK    684
+ent.eckey
+                .DAT    0xECAA0404, 0x26576373, 0x8AFB13F2, 0x3BDA649E, 0x14E43286, 0xD044A995
+                .DAT    0x2E525B04, 0xFA4072BA, 0x31D987D5, 0xA3AA9857, 0x7701BAA5, 0xD0CE8757
+                .DAT    0xB4F7AA5E, 0x1DC89FE0, 0x46A51A6D, 0x525D36E8, 0x0000005D
+ent.ecsig
+                .DAT    0x21024530, 0xA692B200, 0x6E9F3319, 0x5C307A56, 0xCB0D1C95, 0x6ED142CC
+                .DAT    0xF919F247, 0xE0768EE9, 0xB370879D, 0x0120024A, 0x9204E677, 0x2F24A8C5
+                .DAT    0xFE7BF076, 0xE5BD6136, 0x7CA1C29E, 0xAB2DBDE5, 0xF8BDBE2A, 0x00E2629A
+ent.echash
+                .DAT    0x42C4B0E3, 0x141CFC98, 0xC8F4FB9A, 0x24B96F99, 0xE441AE27, 0x4C939B64
+                .DAT    0x1B9995A4, 0x55B85278
 ent.abc
                 .DAT    0x00636261
 ent.key
