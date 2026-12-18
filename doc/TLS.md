@@ -27,7 +27,7 @@ Taken on 2026-12-18.
 
 | Question | Decision | Why |
 |---|---|---|
-| SSH | A new issue, with no milestone. #235 is TLS and HTTPS alone. | SSH shares the arithmetic, about half of the words, and not the protocol. |
+| SSH | A new issue, #245, with no milestone. #235 is TLS and HTTPS alone. | SSH shares the arithmetic, about half of the words, and not the protocol. |
 | The pieces | SHA-256, ChaCha20-Poly1305, X25519, RSA's check, and the random bytes get entries of their own. | SSH, a check of a file's signature, and C programs use them with no second copy. |
 | Where | A third image at `0x8000`, `TLS_BASE`, after the monitor's and BASIC's, assembled apart, with vectors and a magic word. | The MEGA65's ROM has 64K words since #238, and `0x8000`–`0xFFFF` is free. One `rom.bin` serves every board. |
 | The Nexys4DDR | No HTTPS. Its ROM ends at `0x7FFF`, so the magic word is not there, and the entries fail with `MON_E_NOTLS`. | Its ROM is full, and it has 1 block RAM left. |
@@ -39,8 +39,8 @@ Taken on 2026-12-18.
 | The RAM | 5K words below the monitor's variables, on a board with the image alone. The stack starts there, and BASIC's default `HIMEM` drops by 5K words, from `0x5DC00` to `0x5C800`. The Nexys4DDR keeps all of its RAM. | A record of 16 KB must be held whole before its tag is checked. |
 | The roots | A fixed set in the image, and more as DER files in `NICE/ROOTS` on the card, read at `tls_open`. | |
 | No clock | `tls_open` fails with `MON_E_TLSCLOCK` while the clock is not set. BASIC's `DHCP` sets it with NTP. | A certificate's dates cannot be checked without it. |
-| ECDSA P-256 and SHA-384 | A new issue. | example.com and the sites behind Cloudflare need them, and none of the three hosts here does. |
-| Redirects and chunked bodies | A new issue, an HTTP client in the monitor. | HTTP/1.0 serves the feeds here. |
+| ECDSA P-256 and SHA-384 | A new issue, #246. | example.com and the sites behind Cloudflare need them, and none of the three hosts here does. |
+| Redirects and chunked bodies | A new issue, #247, an HTTP client in the monitor. | HTTP/1.0 serves the feeds here. |
 | A SHA-256 device in RTL | None. All is software on the MPU. | The gain is words alone, and words are no longer short. |
 | The news in `weather.bas` | Three titles of the BBC's feed in a box under the weather, the next three every 10 s, fetched again with the weather. Plain text, so it works with `GRAPHIC = 0` and in the tests. Left out on the Nexys4DDR. | |
 | Hosts for the tests on the R6 | `feeds.bbci.co.uk`, `wttr.in`, `feeds.arstechnica.com`, and others found on the way, noted here. | |
@@ -186,8 +186,8 @@ Each stage has its tests, and the dev branch passes `make -j test`,
 
 ### Stage 0: the frame
 
-1. [ ] The new issues: SSH, ECDSA P-256 with SHA-384, and the HTTP
-       client. #235's text points to this note.
+1. [x] The new issues: SSH (#245), ECDSA P-256 with SHA-384 (#246),
+       and the HTTP client (#247). #235's text points to this note.
 2. [ ] The empty TLS image at `0x8000`, its header, `rom.mk`, and
        `make romsize`. Test: `build/rom.bin` has the magic word, the
        Nexys4DDR's build cuts it off, and `make -C monitor test` passes.
@@ -262,8 +262,8 @@ steps and words in `tls/README.md`.
 ## Not included
 
 - TLS 1.2, AES-GCM, and a post-quantum key exchange.
-- ECDSA, SHA-384, and SHA-512, which the new issue has.
-- Redirects and chunked bodies, which the HTTP client's issue has.
+- ECDSA, SHA-384, and SHA-512, which #246 has.
+- Redirects and chunked bodies, which #247 has.
 - A TLS server, a resumption of a session, and client certificates.
 - Revocation: no OCSP and no CRL.
 - The Nexys4DDR.
