@@ -9,9 +9,11 @@
 ; C_WORDS words, at a plain address, which the routines keep in R11: the
 ; byte addresses of its fields and their bytes, the names whole TLVs, so
 ; that two names compare byte for byte, the dates in seconds since 1970,
-; and what its extensions say. A key that is not RSA, or whose exponent
-; has more than 4 bytes, has C_N and C_NLEN 0, and so does C_SAN without
-; a subjectAltName. A failure of the parse, a DER that does not fit, or a
+; and what its extensions say. An EC key, of P-256 or P-384, has its
+; point, 0x04 and x and y, in C_N and C_NLEN, 65 or 97 bytes, which give
+; its curve, and C_E and C_ELEN 0. Another key, or an RSA key whose
+; exponent has more than 4 bytes, has C_N and C_NLEN 0, and so does C_SAN
+; without a subjectAltName. A failure of the parse, a DER that does not fit, or a
 ; critical extension that the client does not know, unwinds to the
 ; routine called, with the stack pointer of C_SP, and R1 MON_E_TLSCERT.
 
@@ -24,18 +26,22 @@ C_SUBLEN        .EQU    5
 C_NB            .EQU    6               ; notBefore, in seconds
 C_NA            .EQU    7               ; notAfter
 C_N             .EQU    8               ; the RSA key's modulus, as DER has it,
-C_NLEN          .EQU    9               ; with its leading 0 byte,
-C_E             .EQU    10              ; and its exponent
+C_NLEN          .EQU    9               ; with its leading 0 byte, or the EC key's point,
+C_E             .EQU    10              ; and the RSA key's exponent
 C_ELEN          .EQU    11
 C_SIG           .EQU    12              ; the signature's bytes
 C_SIGLEN        .EQU    13
-C_SALG          .EQU    14              ; 1 for sha256WithRSAEncryption, else 0
+C_SALG          .EQU    14              ; the signature's algorithm, SALG_*, or 0
 C_SAN           .EQU    15              ; the names of subjectAltName, after their SEQUENCE's header
 C_SANLEN        .EQU    16
 C_CA            .EQU    17              ; 1 for basicConstraints' cA
 C_KU            .EQU    18              ; keyUsage's first byte, or KU_NONE
 C_SP            .EQU    19              ; the stack pointer that a failure unwinds to
 C_WORDS         .EQU    20
+SALG_RSA256     .EQU    1               ; sha256WithRSAEncryption,
+SALG_RSA384     .EQU    2               ; sha384WithRSAEncryption,
+SALG_EC256      .EQU    3               ; ecdsa-with-SHA256,
+SALG_EC384      .EQU    4               ; and ecdsa-with-SHA384, as x5_o_salg has them
 KU_NONE         .EQU    0xFFFFFFFF      ; no keyUsage
 KU_SIGN         .EQU    0x80            ; digitalSignature
 KU_CERT         .EQU    0x04            ; keyCertSign
@@ -125,9 +131,21 @@ x5_parse_sig
                 MOVE    R10, R3
                 MOVE    R1, 0x06
                 CALL    x5_expect
-                MOVE    R1, x5_o_sha256rsa
+                MOVE    R5, x5_o_salg   ; R5 the OIDs, R6 their number
+                CLR     R6
+x5_salg_next
+                MOVE[M] R1, @R5
+        ?Z      CLR     R6              ; none
+        ?Z      JMPR    :+
+                ADD     R6, R6, 1
+                MOVE    R1, R5
+                ADD     R5, R5, @R5
+                ADD     R5, R5, 1
                 CALL    x5_oid
-                MOVE    @C_SALG[R11], R1
+                TST     R1
+        ?Z      JMPR    x5_salg_next
+:
+                MOVE    @C_SALG[R11], R6
                 POP     R8
                 MOVE    R10, R9
                 MOVE    R1, 0x03        ; signatureValue, with no unused bits
@@ -212,8 +230,8 @@ x5_oid_no
 
 ; x5_key: subjectPublicKeyInfo, from the byte address R8 to R10: the
 ; modulus and the exponent, of 1 to 4 bytes, of an RSA key, rsaEncryption,
-; to the record.
-; Uses R1-R6, R8, and R10.
+; or the point of an EC key, id-ecPublicKey of prime256v1 or secp384r1,
+; to the record. Uses R1-R6, R8, and R10.
 x5_key
                 MOVE    R1, 0x30        ; the algorithm
                 CALL    x5_expect
@@ -222,12 +240,50 @@ x5_key
                 MOVE    R10, R3
                 MOVE    R1, 0x06
                 CALL    x5_expect
+                PUSH    R3
                 MOVE    R1, x5_o_rsa
                 CALL    x5_oid
+                TST     R1
+        ?!Z     JMPR    x5_key_rsa
+                MOVE    R1, x5_o_ec
+                CALL    x5_oid
+                POP     R8              ; the curve
+                TST     R1
+        ?Z      JMPR    x5_key_none
+                CALL    x5_tl
+                CMP     R1, 0x06
+        ?!Z     JMPR    x5_key_none
+                MOVE    R6, 65
+                MOVE    R1, x5_o_p256
+                CALL    x5_oid
+                TST     R1
+        ?!Z     JMPR    :+
+                MOVE    R6, 97
+                MOVE    R1, x5_o_p384
+                CALL    x5_oid
+                TST     R1
+        ?Z      JMPR    x5_key_none
+:
                 POP     R10
                 POP     R8
-                TST     R1
-        ?Z      RET                     ; no RSA key
+                MOVE    R1, 0x03        ; the BIT STRING, with no unused bits,
+                CALL    x5_expect
+                SUB     R2, R2, 1       ; of the point's bytes
+                CMP     R2, R6
+        ?!Z     RET
+                CMP     @R8++, 0
+        ?!Z     RET
+                MOVE    @C_N[R11], R8
+                MOVE    @C_NLEN[R11], R2
+                RET
+x5_key_none
+                POP     R10
+                POP     R8
+                RET
+x5_key_rsa
+                POP     R1
+                POP     R10
+                POP     R8
                 MOVE    R1, 0x03        ; the BIT STRING, with no unused bits
                 CALL    x5_expect
                 TST     R2
@@ -654,8 +710,17 @@ x5_ip_no
 ; The OIDs, their bytes and then each byte a word
 x5_o_rsa
                 .DAT    9, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x01  ; rsaEncryption
-x5_o_sha256rsa
+x5_o_salg
                 .DAT    9, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0B  ; sha256WithRSAEncryption
+                .DAT    9, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0C  ; sha384WithRSAEncryption
+                .DAT    8, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x04, 0x03, 0x02  ; ecdsa-with-SHA256
+                .DAT    8, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x04, 0x03, 0x03  ; ecdsa-with-SHA384
+                .DAT    0
+x5_o_ec         .DAT    7, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x02, 0x01  ; id-ecPublicKey
+x5_o_p256
+                .DAT    8, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x03, 0x01, 0x07  ; prime256v1
+x5_o_p384
+                .DAT    5, 0x2B, 0x81, 0x04, 0x00, 0x22  ; secp384r1
 x5_o_san
                 .DAT    3, 0x55, 0x1D, 0x11  ; subjectAltName
 x5_o_bc         .DAT    3, 0x55, 0x1D, 0x13  ; basicConstraints

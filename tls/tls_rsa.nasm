@@ -10,7 +10,8 @@
 ; endian bytes, at a byte address, and their number, and so the exponent,
 ; up to 4 bytes, and the signature, as many bytes as the modulus, then the
 ; hash, 32 bytes, 4 a word, at a word address, the kind, 0 for PKCS#1
-; v1.5 and 1 for PSS with a salt of 32 bytes, and the word address of a
+; v1.5 and 1 for PSS with a salt of 32 bytes, or 2 for PKCS#1 v1.5 with
+; SHA-384, whose hash has 48 bytes, and the word address of a
 ; workspace of RW_WORDS words, below 0x04000000, where the byte window
 ; reaches. A leading 0 byte of the modulus, as DER writes it, is skipped.
 
@@ -117,6 +118,9 @@ t_rsa
                 CALL    rsa_em
                 CMP     @RV_KIND[R7], 1
         ?Z      JMP     rsa_pss
+                MOVE    R1, rsa_di
+                CMP     @RV_KIND[R7], 2
+        ?Z      MOVE    R1, rsa_di384
                 CALL    rsa_pkcs1
                 JMP     rsa_end
 rsa_pss
@@ -439,14 +443,18 @@ rsa_em
                 RET
 
 ; rsa_pkcs1: R1 = 0 when EM is that of PKCS#1 v1.5 for the hash, 0, 1,
-; bytes 0xFF, 0, SHA-256's DigestInfo, and the hash, of RFC 8017 §9.2, and
-; else MON_E_TLSSIG. Uses R1-R6.
+; bytes 0xFF, 0, the DigestInfo, and the hash, of RFC 8017 §9.2, and else
+; MON_E_TLSSIG. R1 is the DigestInfo's table, the hash's bytes and then
+; its 19 bytes. Uses R1-R7.
 rsa_pkcs1
-                ADD     R1, R12, RW_RR  ; R1 EM, R2 the bytes compared, R3
-                SHL     R1, R1, 2       ; the bytes of 0xFF, k - 54
+                MOVE    R6, R1          ; R6 the table, R7 the hash's bytes,
+                MOVE    R7, @R6++       ; R1 EM, R2 the bytes compared, R3
+                ADD     R1, R12, RW_RR  ; the bytes of 0xFF, k - 22 - R7
+                SHL     R1, R1, 2
                 ADD     R1, R1, TEXT_B
                 CLR     R2
-                SUB     R3, @RW_BYTES[R12], 54
+                SUB     R3, @RW_BYTES[R12], 22
+                SUB     R3, R3, R7
                 OR      R2, R2, @R1++   ; 0
                 XOR     R4, @R1++, 1    ; 1
                 OR      R2, R2, R4
@@ -456,7 +464,7 @@ rsa_pkcs1
                 SUB[M]  R3, R3, 1
         ?!Z     JMPR    :-
                 OR      R2, R2, @R1++   ; 0
-                MOVE    R3, rsa_di      ; the DigestInfo
+                MOVE    R3, R6          ; the DigestInfo
                 MOVE    R5, 19
 :
                 XOR     R4, @R1++, @R3++
@@ -466,20 +474,25 @@ rsa_pkcs1
                 MOVE    R3, @RW_HASH[R12]  ; the hash
                 SHL     R3, R3, 2
                 ADD     R3, R3, TEXT_B
-                MOVE    R5, 32
 :
                 XOR     R4, @R1++, @R3++
                 OR      R2, R2, R4
-                SUB[M]  R5, R5, 1
+                SUB[M]  R7, R7, 1
         ?!Z     JMPR    :-
                 CLR     R1
                 TST     R2
         ?!Z     MOVE    R1, MON_E_TLSSIG
                 RET
 
-; SHA-256's DigestInfo of RFC 8017 §9.2, a byte a word
-rsa_di          .DAT    0x30, 0x31, 0x30, 0x0D, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01
+; The DigestInfos of SHA-256 and SHA-384 of RFC 8017 §9.2, after the
+; bytes of their hash, a byte a word
+rsa_di          .DAT    32
+                .DAT    0x30, 0x31, 0x30, 0x0D, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01
                 .DAT    0x65, 0x03, 0x04, 0x02, 0x01, 0x05, 0x00, 0x04, 0x20
+rsa_di384
+                .DAT    48
+                .DAT    0x30, 0x41, 0x30, 0x0D, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01
+                .DAT    0x65, 0x03, 0x04, 0x02, 0x02, 0x05, 0x00, 0x04, 0x30
 
 ; rsa_pss_check: R1 = 0 when EM is that of PSS for the hash with SHA-256,
 ; MGF1, and a salt of 32 bytes, of RFC 8017 §9.1.2, and else MON_E_TLSSIG.

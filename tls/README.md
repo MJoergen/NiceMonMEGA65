@@ -52,7 +52,7 @@ entries do:
 | `tls_aead.nasm` | ChaCha20, Poly1305, and their AEAD, of RFC 8439 | Some 26 a byte |
 | `tls_bn.nasm` | The product of two numbers of many words, on the MPU | |
 | `tls_x25519.nasm` | X25519 of RFC 7748, and its field mod 2^255 - 19 | Some 2.9M a call |
-| `tls_rsa.nasm` | RSA's check with SHA-256, PKCS#1 v1.5 and PSS, by Montgomery's products | Some 1.8M at 2048 bits, 7.5M at 4096 |
+| `tls_rsa.nasm` | RSA's check with SHA-256, PKCS#1 v1.5 and PSS, and with SHA-384, PKCS#1 v1.5, by Montgomery's products | Some 1.8M at 2048 bits, 7.5M at 4096 |
 | `tls_ec.nasm` | ECDSA's check on P-256 and P-384, of FIPS 186-5, on the products of `tls_rsa.nasm` | Some 7.5M on P-256, 23M on P-384 |
 | `tls_rand.nasm` | `random_fill` | Some 32K for 8 words |
 | `tls_x509.nasm` | The fields of an X.509 certificate in DER, its dates in seconds, and the check of a host's name | Some 2K a certificate |
@@ -94,15 +94,16 @@ The tests are:
   with keys that cannot be used: a point off the curve, an x of p, a
   key in another form, and a curve that is not known. `x509` parses
   the certificates of `test/certs/`, the chains of the BBC's feeds,
-  wttr.in, and Ars Technica, of 2026-12-18, the anchors, and broken and
-  made ones, with the answers of `x509.py`, and checks the hosts' names.
+  wttr.in, and Ars Technica, of RSA, and of example.com,
+  www.cloudflare.com, github.com, and news.ycombinator.com, of ECDSA,
+  of 2026-12-18, the anchors, and broken and made ones, with the
+  answers of `x509.py`, and checks the hosts' names.
 - `chain`, which `test/vectors.py` writes too, a program under the ROM
   with a copy of the client, the hosts' chains through `tc_cert`, with
   the clock set to times in their validity and out of it, against the
   anchors, and with their faults: a wrong name, the dates, a missing
-  certificate, a changed signature, and a message that cannot be read.
-  The answers come from
-  the standards, from Python's `hashlib`, `hmac`, and integers, and from
+  certificate, a changed signature, of RSA and of ECDSA, and a message
+  that cannot be read. The answers come from the standards, from Python's `hashlib`, `hmac`, and integers, and from
   `test/vectors/*.json`, a subset of Wycheproof's vectors
   (github.com/C2SP/wycheproof, under the Apache License 2.0), with the
   results they give: each valid case passes, and each invalid one fails.
@@ -110,16 +111,19 @@ The tests are:
   against the TLS servers of `tools/lib/tlspeer.py` (it needs Python's
   `cryptography`): the traffic secrets against the server's key log, 64
   KB echoed in records of every size to 16 KB, a page up to the
-  server's `close_notify`, a server with no group in common, 15 servers
-  that break the protocol, each with the alert it gives, 7 whose
+  server's `close_notify`, a server with no group in common, 18 servers
+  that break the protocol, each with the alert it gives, among them a
+  changed ECDSA signature and schemes that do not fit the key, 8 whose
   certificates do not pass, good ones with their messages over records,
-  padding, a KeyUpdate, two CAs, and a cross-signed root, and
-  `tls_open` with no clock. The test's root is on the card of the test,
-  in `NICE/ROOTS`.
+  padding, a KeyUpdate, two CAs, a cross-signed root, and leaves of
+  ECDSA, of P-256 and P-384, under a CA of P-384, and `tls_open` with
+  no clock. The test's roots, one of RSA and one of ECDSA, are on the
+  card of the test, in `NICE/ROOTS`.
 - `test/fetch.nasm`, on a MEGA65 with
   `tools/nicemon.py run --eth IP --monitor build/fetch.bin`, fetches
-  three feeds over HTTPS and prints the times, and fails on
-  example.com, whose root is no anchor. On the R6 on 2026-12-18, the
+  three feeds over HTTPS, of RSA's chains, and four pages of ECDSA's,
+  example.com, www.cloudflare.com, github.com, and
+  news.ycombinator.com, and prints the times. On the R6 on 2026-12-18, the
   connection and the handshake took 339 to 745 ms with the checks of
   the certificates, and 174 to 411 ms without them.
 - `test/random_board.py`, on a MEGA65 over the link, writes the ROM,
@@ -145,15 +149,15 @@ at the top writes:
 | `tls_aead.nasm` | ChaCha20, Poly1305, and their AEAD | 783 | 0 |
 | `tls_bn.nasm` | The products of numbers of many words | 57 | 0 |
 | `tls_x25519.nasm` | X25519 and its field | 421 | 0 |
-| `tls_rsa.nasm` | RSA's check of a signature, PKCS#1 v1.5 and PSS | 535 | 0 |
+| `tls_rsa.nasm` | RSA's check of a signature, PKCS#1 v1.5 and PSS | 564 | 0 |
 | `tls_ec.nasm` | ECDSA's check of a signature, on P-256 and P-384 | 724 | 0 |
 | `tls_rand.nasm` | `random_fill` | 61 | 0 |
-| `tls_x509.nasm` | The certificates of X.509: their fields, their dates, and the host's name | 591 | 0 |
-| `tls_client.nasm` | The client of TLS 1.3, `tls_open` to `tls_close`, and the check of the certificates | 2012 | 76 |
-| `build/tls_roots.nasm` | The anchors, which `roots.py` writes from `roots/*.der` | 652 | 0 |
+| `tls_x509.nasm` | The certificates of X.509: their fields, their dates, and the host's name | 692 | 0 |
+| `tls_client.nasm` | The client of TLS 1.3, `tls_open` to `tls_close`, and the check of the certificates | 2092 | 76 |
+| `build/tls_roots.nasm` | The anchors, which `roots.py` writes from `roots/*.der` | 917 | 0 |
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `tls_end.nasm` | The label of the image's end | 0 | 0 |
-| In all | | 7287 | 79 |
+| In all | | 7762 | 79 |
 <!-- /romsize tls -->

@@ -41,20 +41,22 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 **New.**
 
 - HTTPS on the MEGA65: a TLS 1.3 client in the ROM, in an image of its
-  own at `0x8000`, with ChaCha20-Poly1305, X25519, and RSA's
-  certificates. It checks the server's certificates against the roots
-  of the ROM, ISRG Root X1, GlobalSign Root R46, Amazon Root CA 1,
-  DigiCert Global Root G2, and USERTrust RSA, and against DER files in
-  the card's folder `NICE/ROOTS`, with the host's name and the dates,
+  own at `0x8000`, with ChaCha20-Poly1305, X25519, and certificates of
+  RSA and of ECDSA, on P-256 and P-384. It checks the server's
+  certificates against the ten roots of the ROM, ISRG Root X1 and X2,
+  GlobalSign Root R46, GTS Root R4, Amazon Root CA 1, DigiCert Global
+  Root G2 and G3, USERTrust RSA and ECC, and SSL.com TLS ECC Root CA
+  2022, and against DER files in the card's folder `NICE/ROOTS`, with the host's name and the dates,
   so the clock must be set. BASIC's `HTTP$` fetches `https://` pages,
   and `TCP OPEN#N, H$, P, TLS` opens a channel with TLS for the TCP
   statements. Its failures are `DS` 70 to 80, such as `No trusted
   root` and `Clock not set`. `weather.bas` shows three headlines of the
   BBC's news under the weather. A program reaches the client and its
-  pieces, SHA-256, the AEAD, X25519, RSA's check, and random words of
-  the board's noise, through the monitor's new entries 46 to 58, table
-  1.12. The Nexys4DDR has no HTTPS
-  ([#235](https://github.com/MJoergen/NiceMonMEGA65/issues/235)).
+  pieces, SHA-256, SHA-384, the AEAD, X25519, the checks of RSA and
+  ECDSA, and random words of the board's noise, through the monitor's
+  new entries 46 to 62, table 1.13. The Nexys4DDR has no HTTPS
+  ([#235](https://github.com/MJoergen/NiceMonMEGA65/issues/235),
+  [#246](https://github.com/MJoergen/NiceMonMEGA65/issues/246)).
 
 - BASIC's `PROFILE ON` counts the time of each line of a program, on
   the board alone, and `PROFILE` lists the routines and the lines that

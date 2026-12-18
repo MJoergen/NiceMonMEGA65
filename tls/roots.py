@@ -3,13 +3,15 @@
 the roots of roots/*.der, in the order of their names, as the table
 tc_roots of tls_client.nasm, which ../rom.mk joins after the client.
 
-Each anchor is its subject's name, its RSA key, and the end of its
-validity, all that the client needs of a root: the root's own signature
-is not checked, as the root is trusted as it is. The table starts with
-the number of anchors, and each anchor is 4 words, the bytes of its
-name, of its modulus, and of its exponent, and the end of its validity
-in seconds since 1970, then the three, packed, 4 bytes a word from bits
-7..0, as the byte window reads them, each from a word of its own.
+Each anchor is its subject's name, its key, and the end of its validity,
+all that the client needs of a root: the root's own signature is not
+checked, as the root is trusted as it is. The table starts with the
+number of anchors, and each anchor is 4 words, the bytes of its name,
+of its modulus, and of its exponent, and the end of its validity in
+seconds since 1970, then the three, packed, 4 bytes a word from bits
+7..0, as the byte window reads them, each from a word of its own. An
+EC key, of P-256 or P-384, has its point, 0x04 and x and y, as the
+modulus, and no exponent.
 
     roots.py OUT.nasm ROOT.der ...
 
@@ -40,7 +42,8 @@ def main() -> int:
     out = ["; The anchors of the TLS image, written by roots.py from roots/*.der:",
            "; do not edit. Each is 4 words, the bytes of its subject's name, of",
            "; its modulus, and of its exponent, and the end of its validity, then",
-           "; the three, packed, each from a word of its own.",
+           "; the three, packed, each from a word of its own. An EC key's point",
+           "; is the modulus, with no exponent.",
            "",
            "tc_roots",
            " " * 16 + ".DAT    %d" % (len(sys.argv) - 2)]
@@ -48,7 +51,7 @@ def main() -> int:
         d = open(path, "rb").read()
         f = x509.parse(d)
         if not f["n_len"]:
-            sys.exit("roots.py: %s has no RSA key" % path)
+            sys.exit("roots.py: %s has no key of RSA, P-256, or P-384" % path)
         name = d[f["sub"]:f["sub"] + f["sub_len"]]
         n = d[f["n"]:f["n"] + f["n_len"]].lstrip(b"\0")
         e = d[f["e"]:f["e"] + f["e_len"]]

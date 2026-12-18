@@ -11,8 +11,8 @@ close_notify, and Http answers requests of HTTP by their paths. Raw is
 a server of its own records, for the faults that ssl cannot be made to
 send. make_certs makes the test's certificates with the
 cryptography package: a root, a leaf for a name, signed by it, the bad
-chains of chains(), and a card image with the root, which the client
-then knows (root_card). The server sends the leaf, and writes the secrets of its connections to a
+chains of chains(), those of ECDSA, and a card image with the roots,
+which the client then knows (root_card). The server sends the leaf, and writes the secrets of its connections to a
 key log, as SSLKEYLOGFILE has them, which a test compares with those of
 the client.
 """
@@ -190,13 +190,16 @@ def make_certs(folder: str, name: str) -> Dict[str, str]:
     for 30 days, in folder: the paths of root.pem, root.der, leaf.pem, the
     leaf with the root after it, and key.pem, the leaf's key, and a card
     image, card.img, of FAT32 with the root as NICE/ROOTS/TEST.DER, the
-    one root that the client knows of the test's (root_card). Beside
-    them, chains.json has the chains of chains(), in hex."""
+    one root that the client knows of the test's (root_card). An ECDSA
+    root of P-384, root_ec.der, is NICE/ROOTS/TESTEC.DER beside it, and
+    eckey.pem and eckey384.pem are the keys of its leaves, of P-256 and
+    P-384. Beside them, chains.json has the chains of chains(), in
+    hex."""
     import ipaddress
     import json
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
-    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.hazmat.primitives.asymmetric import ec, rsa
     from cryptography.x509.oid import NameOID
 
     now = datetime.datetime.now(datetime.timezone.utc)
@@ -205,7 +208,7 @@ def make_certs(folder: str, name: str) -> Dict[str, str]:
 
     def cert(subject: str, issuer: str, key: Any, signer: Any, ca: bool,
              names: Optional[List[str]] = None, dates: Any = (start, end),
-             critical: bool = False) -> Any:
+             critical: bool = False, hash: Any = None) -> Any:
         b = (x509.CertificateBuilder()
              .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, subject)]))
              .issuer_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, issuer)]))
@@ -219,7 +222,7 @@ def make_certs(folder: str, name: str) -> Dict[str, str]:
         if critical:
             b = b.add_extension(x509.UnrecognizedExtension(
                 x509.ObjectIdentifier("1.3.6.1.4.1.55555.1"), b"\x05\x00"), critical=True)
-        return b.sign(signer, hashes.SHA256())
+        return b.sign(signer, hash or hashes.SHA256())
 
     root_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     root = cert("NiceMon test root", "NiceMon test root", root_key, root_key, True)
@@ -257,7 +260,26 @@ def make_certs(folder: str, name: str) -> Dict[str, str]:
     cross = cert("NiceMon test root", "NiceMon other root", root_key, other_key, True)
     out["cross"] = [d.hex() for d in ladder(1)] + [cross.public_bytes(der).hex()]
     out["leaf"] = [leaf.public_bytes(der).hex()]
+    # ECDSA: a root and a CA of P-384, signed with SHA-384, and leaves of
+    # P-256, signed with SHA-256, and of P-384, with SHA-384
+    ec_root_key = ec.generate_private_key(ec.SECP384R1())
+    ec_ca_key = ec.generate_private_key(ec.SECP384R1())
+    ec_key = ec.generate_private_key(ec.SECP256R1())
+    ec384_key = ec.generate_private_key(ec.SECP384R1())
+    sha384 = hashes.SHA384()
+    ec_root = cert("NiceMon test ECC root", "NiceMon test ECC root", ec_root_key, ec_root_key,
+                   True, hash=sha384)
+    ec_ca = cert("NiceMon test ECC CA", "NiceMon test ECC root", ec_ca_key, ec_root_key, True,
+                 hash=sha384).public_bytes(der)
+    ec_leaf = cert(name, "NiceMon test ECC CA", ec_key, ec_ca_key, False, [name]).public_bytes(der)
+    out["ec"] = [ec_leaf.hex(), ec_ca.hex()]
+    out["ec384"] = [cert(name, "NiceMon test ECC CA", ec384_key, ec_ca_key, False, [name],
+                         hash=sha384).public_bytes(der).hex(), ec_ca.hex()]
+    bad = bytearray(ec_leaf)
+    bad[-1] ^= 1
+    out["ecbadsig"] = [bytes(bad).hex(), ec_ca.hex()]
     paths = {k: os.path.join(folder, k) for k in ("root.pem", "root.der", "leaf.pem", "key.pem",
+                                                   "root_ec.der", "eckey.pem", "eckey384.pem",
                                                    "card.img", "chains.json")}
     pem = serialization.Encoding.PEM
     with open(paths["root.pem"], "wb") as f:
@@ -269,9 +291,15 @@ def make_certs(folder: str, name: str) -> Dict[str, str]:
     with open(paths["key.pem"], "wb") as f:
         f.write(key.private_bytes(pem, serialization.PrivateFormat.TraditionalOpenSSL,
                                   serialization.NoEncryption()))
+    for k, ek in (("eckey.pem", ec_key), ("eckey384.pem", ec384_key)):
+        with open(paths[k], "wb") as f:
+            f.write(ek.private_bytes(pem, serialization.PrivateFormat.PKCS8,
+                                     serialization.NoEncryption()))
+    with open(paths["root_ec.der"], "wb") as f:
+        f.write(ec_root.public_bytes(der))
     with open(paths["chains.json"], "w") as js:
         json.dump(out, js)
-    root_card(paths["card.img"], paths["root.der"], new=True)
+    root_card(paths["card.img"], paths["root.der"], new=True, ec_der=paths["root_ec.der"])
     return paths
 
 
@@ -284,15 +312,21 @@ def chains(paths: Dict[str, str]) -> Dict[str, List[bytes]]:
     "noname", one without subjectAltName; "expired", one whose validity
     ended 30 days ago; "unknown", one of another root; "badsig", the good
     leaf with a byte of its signature changed; and "critical", one with
-    a critical extension that the client does not know."""
+    a critical extension that the client does not know; and of ECDSA,
+    "ec", a leaf of P-256 under a CA of P-384, of the root of
+    root_ec.der, sent with it, "ec384", one of P-384, and "ecbadsig",
+    the first with a byte of its signature changed. The leaves of "ec"
+    and "ecbadsig" have the key of eckey.pem, and that of "ec384" the key
+    of eckey384.pem."""
     import json
     with open(paths["chains.json"]) as f:
         return {k: [bytes.fromhex(h) for h in v] for k, v in json.load(f).items()}
 
 
-def root_card(img: str, root_der: str, new: bool = False) -> None:
+def root_card(img: str, root_der: str, new: bool = False, ec_der: Optional[str] = None) -> None:
     """The root root_der as NICE/ROOTS/TEST.DER of the card image img, a
-    new one of FAT32, 64 MiB, when new is set (mkfs.fat and mtools)."""
+    new one of FAT32, 64 MiB, when new is set (mkfs.fat and mtools), and
+    ec_der, if given, as NICE/ROOTS/TESTEC.DER."""
     import subprocess
     quiet: Dict[str, Any] = {"check": True, "stdout": subprocess.DEVNULL,
                              "stderr": subprocess.PIPE}
@@ -305,6 +339,8 @@ def root_card(img: str, root_der: str, new: bool = False) -> None:
         subprocess.run(["mmd", "-i", img, "::NICE"], **quiet)
     subprocess.run(["mmd", "-i", img, "::NICE/ROOTS"], **quiet)
     subprocess.run(["mcopy", "-i", img, root_der, "::NICE/ROOTS/TEST.DER"], **quiet)
+    if ec_der is not None:
+        subprocess.run(["mcopy", "-i", img, ec_der, "::NICE/ROOTS/TESTEC.DER"], **quiet)
 
 
 def keylog_secrets(path: str) -> Dict[str, Dict[str, bytes]]:
@@ -361,9 +397,10 @@ class Keys:
 class Raw(Script):
     """A TLS 1.3 server of its own, of raw records, for what ssl cannot be
     made to send: its handshake is X25519, TLS_CHACHA20_POLY1305_SHA256,
-    and the certificates of certs, the leaf first, with an RSA-PSS
-    CertificateVerify of key, and it echoes the client's data. mode picks
-    a change:
+    and the certificates of certs, the leaf first, with a
+    CertificateVerify of key, RSA-PSS with SHA-256 for RSA, and ECDSA
+    with the scheme of its curve for EC, and it echoes the client's data.
+    mode picks a change:
 
     - "split": the server's flight in records of 50 bytes, so that its
       messages go over records, and the next record follows the bytes of
@@ -387,7 +424,8 @@ class Raw(Script):
       data, after the handshake
     - "badcv": a byte of CertificateVerify's signature changed
     - "scheme": CertificateVerify with rsa_pkcs1_sha256, which TLS 1.3
-      does not allow there
+      does not allow there, or for EC with the scheme of the other curve
+    - "rsaec": CertificateVerify of RSA with ecdsa_secp256r1_sha256
 
     alerts has the alerts that the client sent, decrypted where it could."""
 
@@ -453,7 +491,7 @@ class Raw(Script):
 
     def hello(self, c: Conn, ch: bytes) -> None:
         from cryptography.hazmat.primitives import hashes, serialization
-        from cryptography.hazmat.primitives.asymmetric import padding, x25519
+        from cryptography.hazmat.primitives.asymmetric import ec, padding, x25519
         import hashlib
         self.transcript += ch
         sid = ch[39:39 + ch[38]]
@@ -508,12 +546,17 @@ class Raw(Script):
             self.transcript += m
         content = (b" " * 64 + b"TLS 1.3, server CertificateVerify\x00"
                    + hashlib.sha256(self.transcript).digest())
-        sig = self.key.sign(content, padding.PSS(mgf=padding.MGF1(hashes.SHA256()),
-                                                 salt_length=32), hashes.SHA256())
+        if isinstance(self.key, ec.EllipticCurvePrivateKey):
+            big = self.key.curve.key_size == 384
+            sig = self.key.sign(content, ec.ECDSA(hashes.SHA384() if big else hashes.SHA256()))
+            scheme = b"\x05\x03" if big != (self.mode == "scheme") else b"\x04\x03"
+        else:
+            sig = self.key.sign(content, padding.PSS(mgf=padding.MGF1(hashes.SHA256()),
+                                                     salt_length=32), hashes.SHA256())
+            scheme = {"scheme": b"\x04\x01", "rsaec": b"\x04\x03"}.get(self.mode, b"\x08\x04")
         if self.mode == "badcv":
             sig = sig[:-1] + bytes([sig[-1] ^ 1])
-        cv = _hs(15, (b"\x04\x01" if self.mode == "scheme" else b"\x08\x04")
-                 + len(sig).to_bytes(2, "big") + sig)
+        cv = _hs(15, scheme + len(sig).to_bytes(2, "big") + sig)
         self.transcript += cv
         msgs.append(cv)
         fkey = _expand_label(s_hs, b"finished", b"", 32)

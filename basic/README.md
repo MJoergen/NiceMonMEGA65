@@ -1597,15 +1597,16 @@ TLS checks the server's certificates before the first byte goes: they
 must lead to a root that the board trusts, each signed by the next, be
 for the name of `H$`, and be valid at the time of the clock. So the
 clock must be set, by the real-time clock, `TIME`, or `NTP`. The ROM
-trusts five roots, which most servers of the Internet lead to: ISRG
-Root X1, GlobalSign Root R46, Amazon Root CA 1, DigiCert Global Root
-G2, and USERTrust RSA. A server with another root fails with `No
-trusted root`. Its root, a file of DER for each, in the card's folder
+trusts ten roots, which most servers of the Internet lead to: ISRG
+Root X1 and X2, GlobalSign Root R46, GTS Root R4, Amazon Root CA 1,
+DigiCert Global Root G2 and G3, USERTrust RSA and ECC, and SSL.com TLS
+ECC Root CA 2022. A server with another root fails with `No trusted
+root`. Its root, a file of DER for each, in the card's folder
 `ROOTS`, inside `NICE`, is trusted too: `openssl x509 -in ROOT.pem
 -outform DER -out ROOT.DER` makes one of a root in PEM, and
 `nicemon.py sd mkdir ROOTS` and `nicemon.py sd put ROOT.DER
-ROOTS/ROOT.DER` put it there. The certificates must be RSA's, so a
-server whose key is ECDSA's fails with `Bad certificate`.
+ROOTS/ROOT.DER` put it there. A certificate's key is RSA's, or ECDSA's
+on the curve P-256 or P-384.
 
 The failures of TLS, of `TCP OPEN` with `TLS` and of `HTTP$`:
 
@@ -1621,7 +1622,7 @@ The failures of TLS, of `TCP OPEN` with `TLS` and of `HTTP$`:
 | 77 | `Bad certificate signature` | A certificate's signature, or the server's of the handshake, does not fit. |
 | 78 | `Wrong host name` | The certificate is for another name. |
 | 79 | `Certificate out of date` | A certificate is not valid at the time of the clock, with 14 hours either way, as the clock keeps local time. |
-| 80 | `Bad certificate` | A certificate that cannot be read, or whose key is not RSA's. |
+| 80 | `Bad certificate` | A certificate that cannot be read, or whose key is neither RSA's nor ECDSA's on P-256 or P-384. |
 
 ## Data files
 

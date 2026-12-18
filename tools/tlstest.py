@@ -70,8 +70,23 @@ BAD = [
     ("badsig", E_TLSSIG, 42),
     ("critical", E_TLSCERT, 42),
     ("deep", E_TLSROOT, 48),
+    # and those of ECDSA, of EC_RAW
+    ("ecbadcv", E_TLSSIG, 51),
+    ("ecscheme", E_TLSPROTO, 47),
+    ("rsaec", E_TLSPROTO, 47),
+    ("ecbadsig", E_TLSSIG, 42),
 ]
-GOOD = ["split", "pad", "keyupdate", "chain", "cross"]  # from port 4480 on
+GOOD = ["split", "pad", "keyupdate", "chain", "cross", "ec", "ec384"]  # from port 4480 on
+# The Raw servers of ECDSA: the chain of tlspeer.py's chains(), the key
+# of the leaf, eckey.pem, eckey384.pem, or key.pem, and Raw's mode
+EC_RAW = {
+    "ec": ("ec", "eckey.pem", ""),
+    "ec384": ("ec384", "eckey384.pem", ""),
+    "ecbadcv": ("ec", "eckey.pem", "badcv"),
+    "ecscheme": ("ec", "eckey.pem", "scheme"),
+    "rsaec": ("leaf", "key.pem", "rsaec"),
+    "ecbadsig": ("ecbadsig", "eckey.pem", ""),
+}
 TCP_OPEN, TCP_PEER_CLOSED = 2, 3
 
 passed = 0
@@ -189,7 +204,11 @@ def main() -> None:
 
         def raw(port: int, mode: str) -> Callable[[], Script]:
             def script() -> Script:
-                if mode in bad_chains:
+                if mode in EC_RAW:
+                    name, pem, change = EC_RAW[mode]
+                    k = serialization.load_pem_private_key(open(certs[pem], "rb").read(), None)
+                    raws[port] = Raw(bad_chains[name], k, change)
+                elif mode in bad_chains:
                     raws[port] = Raw(bad_chains[mode], key)
                 else:
                     raws[port] = Raw([leaf_der], key, mode)

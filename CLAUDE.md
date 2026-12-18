@@ -89,7 +89,7 @@ BASIC's `CD` (#217), and which `LOAD` and `RUN` of a program by a path
 set to its folder (#218).
 `doc/TLS.md` is the design and the plan of HTTPS (#235), a TLS 1.3
 client in a third image of the ROM, `tls/`, at `0x8000`, `TLS_BASE`,
-on the MEGA65 alone, with the monitor's entries 46 to 58, table 1.12,
+on the MEGA65 alone, with the monitor's entries 46 to 62, table 1.13,
 which fail with `MON_E_NOTLS` without it, and its TLS area of 5K words
 below the stack's room, which lowers `HIMEM` to `0x5C800`; of its
 stages, stage 0, the frame, and stage 1, the pieces, SHA-256, HMAC and
@@ -106,7 +106,14 @@ the card's `NICE/ROOTS`, the host's name, the dates, which need the
 clock, and CertificateVerify, tested by the units `x509` and `chain`
 with the hosts' chains of `tls/test/certs/`, and by the bad chains of
 `tlspeer.py` in `make tlstest`, and in `make hwtest` by a fetch of
-wttr.in. `build/rom_32k.bin` and
+wttr.in; and ECDSA (#246), whose plan is its section "ECDSA and
+SHA-384", with SHA-384, `tls_sha512.nasm`, entries 59 to 61, ECDSA's
+check on P-256 and P-384, `tls_ec.nasm`, entry 62, on the Montgomery
+products of `tls_rsa.nasm`, tested by the units `sha384`, `p256`, and
+`p384`, and the certificates of ECDSA and of RSA with SHA-384, with
+five anchors more of P-384, tested by the four hosts' chains of ECDSA
+in the units `x509` and `chain`, and by `tlspeer.py`'s chains of ECDSA.
+`build/rom_32k.bin` and
 `build/rom_test_32k.bin` are the ROMs without it, for the Nexys4DDR's
 tests in niceemu and `make cosim`, and `ROM_CUT` of
 `synth/nexys4ddr/Makefile` cuts a bitstream's ROM to its 32K words.
@@ -339,7 +346,8 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   of it, and the TLS image's at `0x8000` (`tls/`, doc/TLS.md), whose
   header and vectors are all the monitor knows of it, with its pieces,
   `tls_sha.nasm`, `tls_hmac.nasm`, `tls_aead.nasm`, `tls_bn.nasm`,
-  `tls_x25519.nasm`, `tls_rsa.nasm`, `tls_rand.nasm`, and
+  `tls_sha512.nasm`, `tls_x25519.nasm`, `tls_rsa.nasm`, `tls_ec.nasm`,
+  `tls_rand.nasm`, and
   `tls_x509.nasm`, the certificates' fields, its client,
   `tls_client.nasm`, its anchors, `build/tls_roots.nasm`, which
   `roots.py` writes with `x509.py`, the same parse in Python, and its

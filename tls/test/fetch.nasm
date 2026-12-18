@@ -208,15 +208,22 @@ fc.ms
 
 ; The hosts, each its name and its path, up to a 0
 fc.hosts
-                .DAT    fc.h1, fc.p1, fc.h2, fc.p2, fc.h3, fc.p3, fc.h4, fc.p4, 0
+                .DAT    fc.h1, fc.p1, fc.h2, fc.p2, fc.h3, fc.p3, fc.h4, fc.p4, fc.h5, fc.p5
+                .DAT    fc.h6, fc.p6, fc.h7, fc.p7, 0
 fc.h1           .ASCII_L 'feeds.bbci.co.uk'
 fc.p1           .ASCII_L '/news/rss.xml'
 fc.h2           .ASCII_L 'wttr.in'
 fc.p2           .ASCII_L '/Copenhagen?format=3'
 fc.h3           .ASCII_L 'feeds.arstechnica.com'
 fc.p3           .ASCII_L '/arstechnica/index'
-fc.h4           .ASCII_L 'example.com'  ; whose chain is ECDSA's, which fails
+fc.h4           .ASCII_L 'example.com'  ; and those whose chains are ECDSA's
 fc.p4           .ASCII_L '/'
+fc.h5           .ASCII_L 'www.cloudflare.com'
+fc.p5           .ASCII_L '/robots.txt'
+fc.h6           .ASCII_L 'github.com'
+fc.p6           .ASCII_L '/robots.txt'
+fc.h7           .ASCII_L 'news.ycombinator.com'
+fc.p7           .ASCII_L '/robots.txt'
 fc.get          .ASCII_L 'GET '
 fc.host         .ASCII_L ' HTTP/1.0|Host: '
 fc.tail         .ASCII_L '|User-Agent: curl/8.5.0|Connection: close||'

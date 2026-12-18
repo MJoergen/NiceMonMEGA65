@@ -129,8 +129,9 @@ date, and a certificate that cannot be parsed.
 ## The protocol
 
 - **ClientHello.** TLS 1.3 alone, the one suite, X25519 alone, SNI,
-  and the signature schemes `rsa_pss_rsae_sha256` and
-  `rsa_pkcs1_sha256`. No ALPN, no PSK, and no early data.
+  and the signature schemes `ecdsa_secp256r1_sha256`,
+  `ecdsa_secp384r1_sha384`, `rsa_pss_rsae_sha256`, and
+  `rsa_pkcs1_sha256` (#246). No ALPN, no PSK, and no early data.
 - **HelloRetryRequest** fails with `illegal_parameter`: the client
   offers no other group.
 - **The key schedule** of RFC 8446 §7.1, on HKDF with SHA-256.
@@ -157,7 +158,8 @@ date, and a certificate that cannot be parsed.
   past the leaf. When that finds no anchor, a second pass looks among
   the roots of the card too, before the certificates sent, as a
   cross-signed root that a server sends can lead past the card's own.
-  The signatures are SHA-256 with RSA, PKCS#1 v1.5.
+  The signatures are RSA's, PKCS#1 v1.5, with SHA-256 or SHA-384, or
+  ECDSA's, with SHA-256 or SHA-384, and must fit the issuer's key.
 - **The name**: the host against `subjectAltName`'s DNS names, in
   either case, with a wildcard as the whole first label alone, and its
   IP addresses for a host of four numbers. No match on the common name.
@@ -165,19 +167,24 @@ date, and a certificate that cannot be parsed.
   which keeps local time, so with a margin of 14 hours each way. The
   anchors' end of validity counts, not their start.
 - **The anchors** in the image: ISRG Root X1, GlobalSign Root R46,
-  Amazon Root CA 1, DigiCert Global Root G2, and USERTrust RSA, each as
+  Amazon Root CA 1, DigiCert Global Root G2, and USERTrust RSA, of RSA,
+  and ISRG Root X2, GTS Root R4, SSL.com TLS ECC Root CA 2022,
+  USERTrust ECC, and DigiCert Global Root G3, of P-384 (#246), each as
   its subject's name, its key, and its end of validity, which
-  `tls/roots.py` writes from `tls/roots/*.der`, 652 words in all. More
+  `tls/roots.py` writes from `tls/roots/*.der`, 917 words in all. More
   come from the files `*.DER` of the card's folder `NICE/ROOTS`, read
   one at a time with one file handle.
-- **CertificateVerify** with the leaf's key, RSA-PSS and SHA-256, the
-  one scheme of TLS 1.3 that the client offers for it.
+- **CertificateVerify** with the leaf's key, by a scheme that fits it:
+  RSA-PSS and SHA-256 for RSA, and ECDSA with the hash of its curve,
+  SHA-256 for P-256 and SHA-384 for P-384. Another scheme fails with
+  `illegal_parameter`.
 - **The errors**: no anchor is `MON_E_TLSROOT` with the alert
   `unknown_ca`, a signature that does not fit `MON_E_TLSSIG` with
   `bad_certificate`, or `decrypt_error` for CertificateVerify, a wrong
   name `MON_E_TLSNAME`, a date `MON_E_TLSDATE` with
   `certificate_expired`, and a certificate that cannot be parsed, or
-  with no RSA key, `MON_E_TLSCERT`. A root that did not sign gives its
+  whose key is neither RSA's nor one of P-256 or P-384,
+  `MON_E_TLSCERT`. A root that did not sign gives its
   error when no other does.
 
 ## BASIC
@@ -377,10 +384,12 @@ Taken on 2026-12-18.
 - **The certificates**: `x5_key` reads an EC key, `id-ecPublicKey`
   with `prime256v1` or `secp384r1`, and `x5_parse_sig` the
   algorithms `ecdsa-with-SHA256`, `ecdsa-with-SHA384`, and
-  `sha384WithRSAEncryption`. The record keeps the key's kind. An
-  ECDSA signature is a DER SEQUENCE of r and s.
-- **The anchors**: `roots.py` and `x509.py` write and read EC keys,
-  and each anchor has its kind.
+  `sha384WithRSAEncryption`. The record keeps an EC key as the anchors
+  do. An ECDSA signature is a DER SEQUENCE of r and s.
+- **The anchors**: `roots.py` and `x509.py` write and read EC keys.
+  An EC key has its point, 0x04 and x and y, where an RSA key has its
+  modulus, and no exponent, and the point's bytes, 65 or 97, give its
+  curve, so the table of the anchors keeps its form.
 - **CertificateVerify**: the scheme must fit the leaf's key, RSA-PSS
   for RSA, and the ECDSA scheme of its curve for EC.
 
@@ -403,13 +412,15 @@ after each step.
        units `p256` and `p384`. All 988 cases of the two files passed
        once; the units keep 625 of them. A check takes some 7.5M steps
        on P-256 and 23M on P-384.
-3. [ ] RSA with SHA-384, and the certificates with EC keys: the parse,
-       the anchors, the chain, and CertificateVerify. Test: the chains
-       of the four hosts above in `tls/test/certs/`, in the units
+3. [x] RSA with SHA-384, and the certificates with EC keys: the parse,
+       the anchors, the chain, and CertificateVerify. Test: Wycheproof's
+       vectors of RSA-2048 with SHA-384 in the unit `rsa2048`, the
+       chains of the four hosts above in `tls/test/certs/`, in the units
        `x509` and `chain`, and `tlspeer.py` with an ECDSA root, an
-       intermediate of P-384, and a leaf of P-256, and its bad peers,
-       a changed signature and a scheme that does not fit, in `make
-       tlstest`.
+       intermediate of P-384, and leaves of P-256 and P-384, and its
+       bad peers, a changed signature, a leaf's changed signature, and
+       schemes that do not fit, in `make tlstest`. The anchors grew by
+       265 words, the parse by 101, and the client by 80.
 4. [ ] The R6 against the four hosts, with the times, and the docs:
        `tls/README.md`, `monitor/README.md`'s table 1.13, the release
        notes, and CLAUDE.md.

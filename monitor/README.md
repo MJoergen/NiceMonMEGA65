@@ -228,7 +228,7 @@ in the next program.
 | 54 | `6C` | `aead_seal` | R1 the word address of an AEAD block. Encrypts its buffer in place with ChaCha20-Poly1305 of RFC 8439, and writes the tag. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
 | 55 | `6E` | `aead_open` | R1 the word address of an AEAD block. Checks the tag, and decrypts the buffer in place when it fits. → R1 0, or `MON_E_TLSTAG` with the buffer as it was; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
 | 56 | `70` | `x25519` | R1 the word address of 8 words, R2 a scalar, R3 a point, 8 words each, 4 bytes a word. Writes the point of X25519, RFC 7748. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
-| 57 | `72` | `rsa_verify` | R1 the word address of an RSA block. Checks a signature of RSA with SHA-256, PKCS#1 v1.5 or PSS. → R1 0 when it fits, `MON_E_TLSSIG` when it does not, or `MON_E_TLSCERT` for a key that cannot be used; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 57 | `72` | `rsa_verify` | R1 the word address of an RSA block. Checks a signature of RSA with SHA-256, PKCS#1 v1.5 or PSS, or with SHA-384, PKCS#1 v1.5. → R1 0 when it fits, `MON_E_TLSSIG` when it does not, or `MON_E_TLSCERT` for a key that cannot be used; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
 | 58 | `74` | `random_fill` | R1 the word address of a buffer, R2 a number of words. Fills them with random words, SHA-256 of the board's noise. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
 | 59 | `76` | `sha384_init` | R1 the word address of a context of 50 words. Starts a hash of SHA-384 in it. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.13, TLS below. |
 | 60 | `78` | `sha384_add` | R1 a context, R2 the byte address of bytes, R3 their number. Adds them to the hash. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.13, TLS below. |
@@ -755,7 +755,8 @@ A certificate that does not pass is one of five errors: `MON_E_TLSROOT`,
 no root that the client trusts, `MON_E_TLSSIG`, a signature that does
 not fit, `MON_E_TLSNAME`, a certificate for another name,
 `MON_E_TLSDATE`, one out of date, and `MON_E_TLSCERT`, one that the
-client cannot read, or whose key is not RSA's. The client sends the
+client cannot read, or whose key is neither RSA's nor ECDSA's on P-256
+or P-384. The client sends the
 server the alert of RFC 8446, which R2 has.
 
 The pieces take buffers as the network's entries do: a word address is
@@ -775,7 +776,8 @@ An RSA block is 9 words: the byte address of the modulus, big-endian
 bytes, and their number, those of the exponent, up to 4 bytes, and
 those of the signature, as many bytes as the modulus, then the word
 address of the hash, 32 bytes packed, the kind, 0 for PKCS#1 v1.5 and 1
-for PSS with MGF1 and a salt of 32 bytes, and the word address of a
+for PSS with MGF1 and a salt of 32 bytes, or 2 for PKCS#1 v1.5 with
+SHA-384, whose hash has 48 bytes, and the word address of a
 workspace of 684 words below `0x04000000`. The modulus has 1024 to 4096
 bits, a multiple of 32, and a leading 0 byte, as DER writes it, is
 skipped. The exponent is odd and 3 or more.

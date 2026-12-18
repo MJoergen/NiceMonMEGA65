@@ -14,6 +14,14 @@ from typing import Dict, List, Optional, Tuple
 
 OID_RSA = bytes.fromhex("2A864886F70D010101")         # rsaEncryption
 OID_SHA256_RSA = bytes.fromhex("2A864886F70D01010B")  # sha256WithRSAEncryption
+OID_EC = bytes.fromhex("2A8648CE3D0201")              # id-ecPublicKey
+OID_P256 = bytes.fromhex("2A8648CE3D030107")          # prime256v1
+OID_P384 = bytes.fromhex("2B81040022")                # secp384r1
+SALGS = [OID_SHA256_RSA,                              # the signature's algorithms, from 1,
+         bytes.fromhex("2A864886F70D01010C"),         # sha384WithRSAEncryption
+         bytes.fromhex("2A8648CE3D040302"),           # ecdsa-with-SHA256
+         bytes.fromhex("2A8648CE3D040303")]           # ecdsa-with-SHA384
+POINT = {OID_P256: 65, OID_P384: 97}                  # the bytes of a curve's point
 OID_SAN = bytes.fromhex("551D11")                     # subjectAltName
 OID_BC = bytes.fromhex("551D13")                      # basicConstraints
 OID_KU = bytes.fromhex("551D0F")                      # keyUsage
@@ -79,10 +87,12 @@ def seconds(d: bytes, tag: int, s: int, e: int) -> int:
 def parse(d: bytes) -> Dict[str, int]:
     """The fields of the certificate d: tbs, iss, sub, n, e, sig, and san
     as offsets with their lengths (tbs_len and so on), nb and na the dates,
-    salg 1 for sha256WithRSAEncryption, ca 1 for basicConstraints' cA, and
-    ku the first byte of keyUsage, or KU_NONE. n is 0 with n_len 0 for a key
-    that is not RSA with an exponent of 4 bytes at most, and san 0 with
-    san_len 0 when there is none."""
+    salg the signature's algorithm, 1 to 4 as SALGS has them, or 0, ca 1
+    for basicConstraints' cA, and ku the first byte of keyUsage, or
+    KU_NONE. An EC key, of P-256 or P-384, has its point, 0x04 and x and y,
+    as n, with e and e_len 0. n is 0 with n_len 0 for another key, or an
+    RSA key with an exponent of more than 4 bytes, and san 0 with san_len
+    0 when there is none."""
     f: Dict[str, int] = {"n": 0, "n_len": 0, "e": 0, "e_len": 0, "san": 0, "san_len": 0,
                          "ca": 0, "ku": KU_NONE}
     cs, ce = expect(d, 0, len(d), 0x30)
@@ -121,6 +131,11 @@ def parse(d: bytes) -> Dict[str, int]:
         es, ee = expect(d, ne, re_, 0x02)
         if 1 <= ee - es <= 4:
             f["n"], f["n_len"], f["e"], f["e_len"] = ns, ne - ns, es, ee - es
+    elif d[o:oe] == OID_EC:
+        t, s, e = tl(d, oe, b)
+        want = POINT.get(d[s:e], 0) if t == 0x06 else 0
+        if want and be - bs == want + 1 and d[bs] == 0:
+            f["n"], f["n_len"] = bs + 1, want
     while i < te:                                     # the unique ids, and the extensions
         t, s, e = tl(d, i, te)
         if t == 0xA3:
@@ -128,7 +143,7 @@ def parse(d: bytes) -> Dict[str, int]:
         i = e
     a, i = expect(d, te, ce, 0x30)                    # the signature's algorithm
     o, oe = expect(d, a, i, 0x06)
-    f["salg"] = int(d[o:oe] == OID_SHA256_RSA)
+    f["salg"] = SALGS.index(d[o:oe]) + 1 if d[o:oe] in SALGS else 0
     s, e = expect(d, i, ce, 0x03)                     # the signature
     if e == s or d[s] != 0:
         raise Bad("signature")

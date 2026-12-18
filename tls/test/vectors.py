@@ -480,7 +480,8 @@ def rsa_unit(name: str, files: List[Tuple[str, int]]) -> Unit:
                     continue
                 sig = bytes.fromhex(t["sig"])
                 ls = u.buf(sig)
-                lh = u.buf(hashlib.sha256(bytes.fromhex(t["msg"])).digest())
+                lh = u.buf(hashlib.new("sha384" if kind == 2 else "sha256",
+                                       bytes.fromhex(t["msg"])).digest())
                 cb = u.block([baddr(ln), str(len(nb)), baddr(le), str(len(eb)), baddr(ls),
                               str(len(sig)), lh, str(kind), work])
                 u.check("00000000" if t["result"] == "valid" else "FFFFFFBF")
@@ -623,8 +624,11 @@ FIELDS = ["tbs", "tbs_len", "iss", "iss_len", "sub", "sub_len", "nb", "na", "n",
 OFFSETS = {"tbs", "iss", "sub", "n", "e", "sig", "san"}
 
 
+NAMES = {"bbc0.der", "wttr0.der", "ars0.der", "exm0.der", "gh0.der", "hn0.der", "made-ext"}
+
+
 def x509_unit() -> Unit:
-    u = Unit("x509", "x5_parse of the certificates of the three hosts' chains, as\n"
+    u = Unit("x509", "x5_parse of the certificates of the seven hosts' chains, as\n"
              "test/certs/ has them, of the anchors of ../roots/, of broken ones, and\n"
              "of ones made up: R1, then the record's fields, the byte addresses as\n"
              "offsets from the certificate's first byte, as ../x509.py reads them,\n"
@@ -680,16 +684,19 @@ def x509_unit() -> Unit:
                 u.ins("MOVE R2, %s" % baddr(lab))
                 u.ins("CALL t_rel")
             u.dump_r1()
-        if name in ("bbc0.der", "wttr0.der", "ars0.der", "made-ext"):
+        if name in NAMES:
             names.append((lab, d, f))
-    hosts = {"bbc0.der": ["feeds.bbci.co.uk", "FEEDS.BBCI.co.UK", "www.bbc.co.uk", "bbc.co.uk",
+    hosts = {"exm0.der": ["example.com", "www.example.com", "example.org"],
+             "gh0.der": ["github.com", "www.github.com"],
+             "hn0.der": ["news.ycombinator.com", "ycombinator.com"],
+             "bbc0.der": ["feeds.bbci.co.uk", "FEEDS.BBCI.co.UK", "www.bbc.co.uk", "bbc.co.uk",
                           "a.b.bbci.co.uk", "bbci.co.uk", ".bbci.co.uk", "feeds.bbci.co.uk.",
                           "10.0.0.2"],
              "wttr0.der": ["wttr.in", "x.wttr.in", "wttr.inn", "wttr", ""],
              "ars0.der": ["arstechnica.com", "feeds.arstechnica.com", "arstechnica.co"],
              "made-ext": ["made.example", "10.0.0.2", "10.0.0.3", "10.0.0.2.", "10.0.0",
                           "010.0.0.2", "0010.0.0.2", "10.0.0.256", "10..0.2"]}
-    for (lab, d, f), cert in zip(names, ["bbc0.der", "wttr0.der", "ars0.der", "made-ext"]):
+    for (lab, d, f), cert in zip(names, [n for n, _ in certs if n in NAMES]):
         u.ins("MOVE R8, %s" % baddr(lab))
         u.ins("MOVE R9, %d" % len(d))
         u.ins("MOVE R11, %s" % rec)
@@ -708,9 +715,9 @@ def x509_unit() -> Unit:
 def chain_unit() -> Unit:
     """Not a unit of the pieces, but a program under the ROM of the tests
     (../Makefile's test-chain), with its own copy of the client: tc_cert
-    of the Certificate of the three hosts' chains of test/certs/, at
-    times in their validity, against the anchors of ../roots/, and of
-    their faults. No card holds a root."""
+    of the Certificate of the seven hosts' chains of test/certs/, three
+    of RSA and four of ECDSA, at times in their validity, against the
+    anchors of ../roots/, and of their faults. No card holds a root."""
     u = Unit("chain", "tc_cert of the Certificate messages of the hosts' chains, as\n"
              "test/certs/ has them, with the clock set to a time each: tc_cert's\n"
              "R1, and the alert of TS_ALERT. The program runs under the ROM of the\n"
@@ -732,6 +739,8 @@ def chain_unit() -> Unit:
         return (nb + na) // 2
     leaf = {h: x509.parse(certs[h + "0"]) for h in ("bbc", "wttr", "ars")}
     bbc, wttr, ars = ("bbc0", "bbc1", "bbc2"), ("wttr0", "wttr1", "wttr2"), ("ars0", "ars1", "ars2")
+    ecs = {h: tuple(h + str(k) for k in range(n))
+           for h, n in (("exm", 3), ("cf", 2), ("gh", 3), ("hn", 3))}
     tbs = leaf["bbc"]["tbs"] + 8         # a byte of the leaf's serial number
     sig = len(certs["bbc1"]) - 1          # the last of the intermediate's signature
     cut = bytearray(chain(*bbc))
@@ -756,6 +765,19 @@ def chain_unit() -> Unit:
         ("wttr, without the cross-signed root", chain("wttr0", "wttr1"), "wttr.in", mid(*wttr),
          E_ROOT, 48),
         ("ars, the leaf alone", chain("ars0"), "arstechnica.com", mid(*ars), E_ROOT, 48),
+        ("example.com, to SSL.com's ECC root", chain(*ecs["exm"], "exm3"), "example.com",
+         mid(*ecs["exm"]), 0, 0),
+        ("cloudflare, to GTS R4", chain(*ecs["cf"], "cf2"), "www.cloudflare.com", mid(*ecs["cf"]),
+         0, 0),
+        ("github, to USERTrust ECC", chain(*ecs["gh"]), "github.com", mid(*ecs["gh"]), 0, 0),
+        ("hn, to ISRG X2", chain(*ecs["hn"], "hn3"), "news.ycombinator.com", mid(*ecs["hn"]), 0, 0),
+        ("hn, the leaf changed", chain(*ecs["hn"], change=(0, x509.parse(certs["hn0"])["tbs"] + 8)),
+         "news.ycombinator.com", mid(*ecs["hn"]), E_SIG, 42),
+        ("hn, the CA's signature", chain(*ecs["hn"], change=(1, len(certs["hn1"]) - 1)),
+         "news.ycombinator.com", mid(*ecs["hn"]), E_SIG, 42),
+        ("github, the name", chain(*ecs["gh"]), "www.example.com", mid(*ecs["gh"]), E_NAME, 42),
+        ("cloudflare, the leaf alone", chain("cf0"), "www.cloudflare.com", mid(*ecs["cf"]),
+         E_ROOT, 48),
     ]
     for name, msg, host, t, want, alert in cases:
         lab = u.buf(msg)
@@ -842,7 +864,8 @@ t_rel
 
 UNITS: List[Callable[[], Unit]] = [sha_unit, sha384_unit, hmac_unit, aead_unit, bn_unit, x25519_unit, random_unit,
          x509_unit, chain_unit,
-         lambda: rsa_unit("2048", [("rsa_pkcs1_2048.json", 0), ("rsa_pss_2048.json", 1)]),
+         lambda: rsa_unit("2048", [("rsa_pkcs1_2048.json", 0), ("rsa_pss_2048.json", 1),
+                                   ("rsa_pkcs1_2048_sha384.json", 2)]),
          lambda: rsa_unit("4096", [("rsa_pkcs1_4096.json", 0), ("rsa_pss_4096.json", 1)]),
          lambda: ecdsa_unit("p256", 256, [("ecdsa_p256.json", "sha256"),
                                           ("ecdsa_p256_sha512.json", "sha512")]),

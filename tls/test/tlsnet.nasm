@@ -12,8 +12,8 @@
 TN_RES          .EQU    0x41100         ; the results, a word each
 TN_CB           .EQU    0x42000         ; the control blocks, 4096 words apart, one a case, as a
 TN_SIZES        .EQU    0x20001000      ; handle closes after the case: rings of 8192 and 4096 bytes
-TN_RX           .EQU    0x4B000         ; the bytes received, packed, after 9 blocks
-TN_TX           .EQU    0x4F000         ; and to send
+TN_RX           .EQU    0x4D000         ; the bytes received, packed, after 11 blocks,
+TN_TX           .EQU    0x51000         ; and to send
 TN_RXB          .EQU    0x20000000+4*TN_RX
 TN_TXB          .EQU    0x20000000+4*TN_TX
 TN_N            .EQU    65536           ; the bytes of the echo
@@ -109,10 +109,11 @@ _main
                 CALL    _mon_tcp_close
                 JMPR    :-
 :
-; Case E, the ports 4480 to 4484: the Raw servers that are good, with
+; Case E, the ports 4480 to 4486: the Raw servers that are good, with
 ; their flight in records of 50 bytes, with padding, with a KeyUpdate
-; after it, with a leaf under two CAs, sent with it, and with a leaf under
-; a CA, sent with it and with the root, cross-signed: tls_open, then
+; after it, with a leaf under two CAs, sent with it, with a leaf under a
+; CA, sent with it and with the root, cross-signed, and with leaves of
+; ECDSA, of P-256 and of P-384, under a CA of P-384: tls_open, then
 ; 10 bytes echoed twice, the bytes and those that differ each time, and
 ; tls_close.
                 MOVE    R9, TN_CB+0x4000
@@ -128,7 +129,7 @@ _main
                 CALL    _mon_tls_close
                 MOVE    @R7++, R1
                 ADD     R10, R10, 1
-                CMP     R10, 4485
+                CMP     R10, 4487
         ?!Z     JMPR    :-
 ; Case F, port 4490: tls_open while the clock is not set, MON_E_TLSCLOCK,
 ; and R2 0, before a byte is sent; then the clock is set again, to the
@@ -331,7 +332,8 @@ tn.short
 
 ; The ports of the servers that break the protocol, up to a 0
 tn.bad          .DAT    4440, 4441, 4442, 4443, 4444, 4445, 4446, 4447, 4448, 4449, 4450, 4451, 4452
-                .DAT    4453, 4454, 4455, 4456, 4457, 4458, 4459, 4460, 4461, 0
+                .DAT    4453, 4454, 4455, 4456, 4457, 4458, 4459, 4460, 4461, 4462, 4463, 4464
+                .DAT    4465, 0
 
 tn.set          .DAT    0x0A000009, 0xFFFFFF00, 0, 0
 tn.hostb        .EQU    0x20000000+4*tn.host

@@ -970,8 +970,9 @@ tc_ee
 ; to the CertificateVerify, the client keeps its scratch in TS_WBUF, free
 ; then, as the server answered every byte of the ClientHello: the records
 ; of up to X_MAX certificates sent, that of a root from the card, a
-; control block of rsa_verify, and a copy of the leaf's key. rsa_verify's
-; workspace is the last RW_WORDS of the TLS area, which tc_room leaves
+; control block of rsa_verify or ecdsa_verify, a copy of the leaf's key,
+; and a hash. Their workspace is the last RW_WORDS of the TLS area, which
+; tc_room leaves
 ; free of the record's bytes, and the free words of TS_RBUF between them
 ; hold the path of a root on the card, a folder's entry, and the root.
 X_MAX           .EQU    4               ; the certificates sent that the client reads,
@@ -990,8 +991,11 @@ X_RV            .EQU    X_AREC+C_WORDS  ; the control block,
 X_KNLEN         .EQU    X_RV+RV_WORDS   ; and the leaf's key: the bytes of its modulus,
 X_KELEN         .EQU    X_KNLEN+1       ; and of its exponent,
 X_KE            .EQU    X_KNLEN+2       ; its exponent,
-X_KN            .EQU    X_KNLEN+3       ; and its modulus, up to RSA_MAXK words
-X_END           .EQU    X_KN+RSA_MAXK   ; 248, of the 264 words of TS_WBUF
+X_KN            .EQU    X_KNLEN+3       ; and its modulus, or its point, up to RSA_MAXK words,
+X_HASH          .EQU    X_KN+RSA_MAXK   ; 12: a hash of SHA-256 or SHA-384,
+X_HK            .EQU    X_HASH+12       ; and its kind, 0 for SHA-256 and 1 for SHA-384,
+X_RK            .EQU    X_HK+1          ; and RSA's kind of RV_KIND
+X_END           .EQU    X_RK+1          ; 262, of the 264 words of TS_WBUF
 X_PATH          .EQU    0               ; the words at X_FREE: a path,
 X_DIR           .EQU    20              ; an entry of a folder,
 X_FILE          .EQU    24              ; and the root
@@ -1062,7 +1066,7 @@ tc_cert_next
         ?C      JMP     tc_cert_decode
                 JMP     tc_cert_next
 tc_cert_leaf
-                ADD     R11, R12, X_REC  ; the leaf: an RSA key of up to RSA_MAXK words,
+                ADD     R11, R12, X_REC  ; the leaf: a key of up to RSA_MAXK words,
                 MOVE    R1, MON_E_TLSCERT
                 MOVE    R2, A_UNSUPCERT
                 MOVE    R8, @C_N[R11]
@@ -1093,15 +1097,18 @@ tc_cert_leaf
                 SUB[M]  R9, R9, 1
         ?!Z     JMPR    :-
                 MOVE    R8, @C_E[R11]
-                MOVE    R9, @C_ELEN[R11]
+                MOVE    R9, @C_ELEN[R11]  ; none for an EC key
                 MOVE    @X_KELEN[R12], R9
                 CLR     @X_KE[R12]
                 MOVE    R1, X_KE
                 CALL    tc_sb
+                TST     R9
+        ?Z      JMPR    :++
 :
                 MOVE    @R1++, @R8++
                 SUB[M]  R9, R9, 1
         ?!Z     JMPR    :-
+:
                 MOVE    R2, @TS_HOST[R12]  ; the host's name,
                 CALL    x5_name
                 MOVE    R2, A_BADCERT
@@ -1165,9 +1172,10 @@ tc_cert_fail
                 POP     R10
                 RET
 
-; tc_cv: the CertificateVerify, as tc_msg takes it: RSA-PSS with SHA-256,
-; rsa_pss_rsae_sha256, the one scheme that the ClientHello offers, of the
-; leaf's key, over the hash TS_T of tc_cert. R1 = 0, or an error. Uses
+; tc_cv: the CertificateVerify, as tc_msg takes it, of the leaf's key,
+; over the hash TS_T of tc_cert, with a scheme of the ClientHello that
+; fits the key: rsa_pss_rsae_sha256 for RSA, and ecdsa_secp256r1_sha256 or
+; ecdsa_secp384r1_sha384 for EC, by its curve. R1 = 0, or an error. Uses
 ; R1-R9, and moves the bytes of TS_RBUF, with R8, R10, and R11.
 tc_cv
                 CMP     R7, HS_CV
@@ -1178,39 +1186,54 @@ tc_cv
                 CMP     R9, 4
         ?C      JMP     tc_decode
                 CALL    tc_get16
-                CMP     R1, 0x0804
-        ?!Z     JMP     tc_illegal
+                MOVE    R7, R1          ; the scheme
                 CALL    tc_get16
                 ADD     R2, R1, 4
                 CMP     R2, R9
         ?!Z     JMP     tc_decode
-                MOVE    @X_RV+RV_SIG[R12], R8
-                MOVE    @X_RV+RV_SIGLEN[R12], R1
-                MOVE    R1, X_KN
-                CALL    tc_sb
-                MOVE    @X_RV+RV_N[R12], R1
-                MOVE    @X_RV+RV_NLEN[R12], @X_KNLEN[R12]
-                MOVE    R1, X_KE
-                CALL    tc_sb
-                MOVE    @X_RV+RV_E[R12], R1
-                MOVE    @X_RV+RV_ELEN[R12], @X_KELEN[R12]
-                ADD     R1, R12, TS_KDF  ; the hash of what it signs
-                CALL    sha_init
-                ADD     R1, R12, TS_KDF
+                MOVE    R9, R1          ; R8 and R9 the signature
+                CLR     @X_HK[R12]
+                MOVE    @X_RK[R12], 1
+                TST     @X_KELEN[R12]
+        ?Z      JMPR    :+
+                CMP     R7, 0x0804      ; RSA,
+        ?!Z     JMP     tc_illegal
+                JMPR    :+++
+:
+                CMP     R7, 0x0403      ; or EC
+        ?!Z     JMPR    :+
+                CMP     @X_KNLEN[R12], 65
+        ?!Z     JMP     tc_illegal
+                JMPR    :++
+:
+                CMP     R7, 0x0503
+        ?!Z     JMP     tc_illegal
+                CMP     @X_KNLEN[R12], 97
+        ?!Z     JMP     tc_illegal
+                MOVE    @X_HK[R12], 1
+:
+                CALL    tc_hinit        ; the hash of what it signs
                 MOVE    R2, TEXT_B+4*tc_cvtext
                 MOVE    R3, 98
-                CALL    sha_add
+                CALL    tc_hadd
                 MOVE    R1, TS_T
                 CALL    tc_sb
                 MOVE    R2, R1
-                ADD     R1, R12, TS_KDF
                 MOVE    R3, 32
-                CALL    sha_add
-                ADD     R1, R12, TS_KDF
-                ADD     R2, R12, TS_U
-                CALL    sha_end
-                MOVE    R1, 1
-                CALL    tc_rsa
+                CALL    tc_hadd
+                CALL    tc_hend
+                MOVE    R1, X_KN
+                CALL    tc_sb
+                MOVE    R2, @X_KNLEN[R12]
+                MOVE    R6, R1
+                MOVE    R1, X_KE
+                CALL    tc_sb
+                MOVE    R3, R1
+                MOVE    R1, R6
+                MOVE    R4, @X_KELEN[R12]
+                MOVE    R5, R8
+                MOVE    R6, R9
+                CALL    tc_check
                 TST     R1
         ?Z      MOVE    @TS_PHASE[R12], P_FIN
         ?Z      RET
@@ -1284,46 +1307,111 @@ tc_dates
                 MOVE    R1, MON_E_TLSDATE
                 RET
 
-; tc_rsa: R1 = 0 when the signature of the control block X_RV, its key
-; and signature filled in, fits the hash TS_U, by PKCS#1 v1.5 for R1 = 0
-; and PSS for R1 = 1, else MON_E_TLSSIG. Uses R1-R6.
-tc_rsa
-                MOVE    @X_RV+RV_KIND[R12], R1
-                ADD     @X_RV+RV_HASH[R12], R12, TS_U
-                ADD     @X_RV+RV_WORK[R12], R12, X_WORK
-                ADD     R1, R12, X_RV
-                CALL    t_rsa
-                TST     R1
-        ?!Z     MOVE    R1, MON_E_TLSSIG
-                RET
-
-; tc_sig: R1 = 0 when the signature of the certificate X_CUR fits the key
-; of R1 the byte address of its modulus, R2 its bytes, R3 the byte
-; address of its exponent, and R4 its bytes, else MON_E_TLSSIG: SHA-256
-; with RSA, PKCS#1 v1.5, of its tbsCertificate. Uses R1-R6.
-tc_sig
+; tc_check: R1 = 0 when the signature of R5 its byte address and R6 its
+; bytes fits the hash X_HASH, of the kind X_HK, and the key of R1 the
+; byte address of its modulus or its point, R2 their bytes, R3 the byte
+; address of its exponent, and R4 its bytes, 0 for an EC key, else
+; MON_E_TLSSIG. RSA's kind is X_RK. Uses R1-R6.
+tc_check
+                TST     R4
+        ?Z      JMPR    tc_check_ec
                 MOVE    @X_RV+RV_N[R12], R1
                 MOVE    @X_RV+RV_NLEN[R12], R2
                 MOVE    @X_RV+RV_E[R12], R3
                 MOVE    @X_RV+RV_ELEN[R12], R4
-                MOVE    R5, @X_CUR[R12]
-                MOVE    R1, MON_E_TLSSIG
-                TST     @C_SALG[R5]
-        ?Z      RET
-                MOVE    @X_RV+RV_SIG[R12], @C_SIG[R5]
-                MOVE    @X_RV+RV_SIGLEN[R12], @C_SIGLEN[R5]
+                MOVE    @X_RV+RV_SIG[R12], R5
+                MOVE    @X_RV+RV_SIGLEN[R12], R6
+                MOVE    @X_RV+RV_KIND[R12], @X_RK[R12]
+                ADD     @X_RV+RV_HASH[R12], R12, X_HASH
+                ADD     @X_RV+RV_WORK[R12], R12, X_WORK
+                ADD     R1, R12, X_RV
+                CALL    t_rsa
+                JMPR    :+
+tc_check_ec
+                MOVE    R3, 256         ; the curve of the point's bytes
+                CMP     R2, 65
+        ?!Z     MOVE    R3, 384
+                MOVE    @X_RV+EV_CURVE[R12], R3
+                MOVE    @X_RV+EV_KEY[R12], R1
+                MOVE    @X_RV+EV_KEYLEN[R12], R2
+                MOVE    @X_RV+EV_SIG[R12], R5
+                MOVE    @X_RV+EV_SIGLEN[R12], R6
+                ADD     @X_RV+EV_HASH[R12], R12, X_HASH
+                MOVE    R1, 32
+                TST     @X_HK[R12]
+        ?!Z     MOVE    R1, 48
+                MOVE    @X_RV+EV_HLEN[R12], R1
+                ADD     @X_RV+EV_WORK[R12], R12, X_WORK
+                ADD     R1, R12, X_RV
+                CALL    t_ec
+:
+                TST     R1
+        ?!Z     MOVE    R1, MON_E_TLSSIG
+                RET
+
+; tc_hinit, tc_hadd, and tc_hend: the hash of the kind X_HK, 0 for
+; SHA-256 and 1 for SHA-384, in TS_KDF: started, the R3 bytes at the byte
+; address R2 added, and ended into X_HASH. Use R1-R6.
+tc_hinit
                 ADD     R1, R12, TS_KDF
-                CALL    sha_init
-                MOVE    R5, @X_CUR[R12]
+                TST     @X_HK[R12]
+        ?Z      JMP     sha_init
+                JMP     sha5_init
+tc_hadd
                 ADD     R1, R12, TS_KDF
+                TST     @X_HK[R12]
+        ?Z      JMP     sha_add
+                JMP     sha5_add
+tc_hend
+                ADD     R1, R12, TS_KDF
+                ADD     R2, R12, X_HASH
+                TST     @X_HK[R12]
+        ?Z      JMP     sha_end
+                JMP     sha5_end
+
+; tc_sig: R1 = 0 when the signature of the certificate X_CUR fits the key
+; of R1 the byte address of its modulus or its point, R2 their bytes, R3
+; the byte address of its exponent, and R4 its bytes, 0 for an EC key,
+; else MON_E_TLSSIG: the hash of its tbsCertificate, SHA-256 or SHA-384,
+; with RSA, PKCS#1 v1.5, or ECDSA, as its algorithm says, which must fit
+; the key. Uses R1-R6.
+tc_sig
+                PUSH    R1
+                PUSH    R2
+                PUSH    R3
+                PUSH    R4
+                MOVE    R5, @X_CUR[R12]
+                MOVE    R1, @C_SALG[R5]  ; RSA's 1 and 2, or ECDSA's 3 and 4,
+                SUB     R1, R1, 1
+                CMP     R1, 4
+        ?!C     JMPR    tc_sig_no
+                SHR     R2, R1, 1       ; which fit the key, R2 1 for EC,
+                TST     R4              ; and R4 0 for an EC key
+        ?Z      XOR     R2, R2, 1
+                TST     R2
+        ?!Z     JMPR    tc_sig_no
+                AND     R1, R1, 1       ; SHA-256 or SHA-384,
+                MOVE    @X_HK[R12], R1
+                SHL     R1, R1, 1       ; PKCS#1 v1.5's kind 0 or 2
+                MOVE    @X_RK[R12], R1
+                CALL    tc_hinit
+                MOVE    R5, @X_CUR[R12]
                 MOVE    R2, @C_TBS[R5]
                 MOVE    R3, @C_TBSLEN[R5]
-                CALL    sha_add
-                ADD     R1, R12, TS_KDF
-                ADD     R2, R12, TS_U
-                CALL    sha_end
-                CLR     R1
-                JMP     tc_rsa
+                CALL    tc_hadd
+                CALL    tc_hend
+                MOVE    R5, @X_CUR[R12]
+                MOVE    R6, @C_SIGLEN[R5]
+                MOVE    R5, @C_SIG[R5]
+                POP     R4
+                POP     R3
+                POP     R2
+                POP     R1
+                JMP     tc_check
+tc_sig_no
+                ADD     SP, SP, 4
+                MOVE    R1, MON_E_TLSSIG
+                RET
 
 ; tc_same: R1 = 0 when the R4 bytes at the byte address R3 are those at
 ; R5, else 1. Uses R1-R5.
@@ -2111,14 +2199,16 @@ tc_sni
 
 ; The ClientHello's bytes, a byte a word after the count: the suite and
 ; the compression, then the extensions supported_groups (X25519),
-; signature_algorithms (rsa_pss_rsae_sha256 and rsa_pkcs1_sha256),
+; signature_algorithms (ecdsa_secp256r1_sha256, ecdsa_secp384r1_sha384,
+; rsa_pss_rsae_sha256, and rsa_pkcs1_sha256),
 ; supported_versions (TLS 1.3), and key_share, up to its 32 bytes
 tc_ch_mid
                 .DAT    6, 0x00, 0x02, 0x13, 0x03, 0x01, 0x00
 tc_ch_ext
-                .DAT    35
+                .DAT    39
                 .DAT    0x00, 0x0A, 0x00, 0x04, 0x00, 0x02, 0x00, 0x1D
-                .DAT    0x00, 0x0D, 0x00, 0x06, 0x00, 0x04, 0x08, 0x04, 0x04, 0x01
+                .DAT    0x00, 0x0D, 0x00, 0x0A, 0x00, 0x08, 0x04, 0x03, 0x05, 0x03
+                .DAT    0x08, 0x04, 0x04, 0x01
                 .DAT    0x00, 0x2B, 0x00, 0x03, 0x02, 0x03, 0x04
                 .DAT    0x00, 0x33, 0x00, 0x26, 0x00, 0x24, 0x00, 0x1D, 0x00, 0x20
 
