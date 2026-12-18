@@ -176,7 +176,7 @@ The rules that every change follows are in [CLAUDE.md](CLAUDE.md), under
 | [vsg.yml](vsg.yml) | The configuration of `make lint`, which checks the VHDL against [CODING_STYLE.md](doc/CODING_STYLE.md). |
 | [mypy.ini](mypy.ini) | The configuration of `make typecheck`, `mypy --strict` on the Python files that it lists: `tools/`, `font/`, `sim/gen_decode.py`, and scripts of `monitor/test/` and `basic/test/`. |
 | [CLAUDE.md](CLAUDE.md) | Instructions for Claude Code: the commands, the layout, and the pitfalls. |
-| [.github/workflows/ci.yml](.github/workflows/ci.yml) | The CI: `make -C sim test` and `make cosimtest` on both cores, with niceemu built for its step counts, `make examples`, the tests of the demo, the monitor, and BASIC, `make linktest`, `make tftptest`, `make tcptest`, `make tcpsoak`, `make weathertest`, `make sdtest`, `make screenshottest`, `make formal`, `make lint`, and `make typecheck`. It cannot run `make hwtest` or build a bitstream. |
+| [.github/workflows/ci.yml](.github/workflows/ci.yml) | The CI: `make -C sim test` and `make cosimtest` on both cores, with niceemu built for its step counts, `make examples`, the tests of the demo, the monitor, and BASIC, `make linktest`, `make tftptest`, `make tcptest`, `make tlstest`, `make tcpsoak`, `make weathertest`, `make sdtest`, `make screenshottest`, `make formal`, `make lint`, and `make typecheck`. It cannot run `make hwtest` or build a bitstream. |
 
 ### What is in src/
 
@@ -1354,7 +1354,14 @@ of its own records, breaks the protocol in 13 ways, each of which must
 end `tls_open` with its error and its alert, and sends good flights in
 records of 50 bytes, with padding, and with a KeyUpdate after them. It
 needs Python's `cryptography` for the certificates, and takes about a
-second.
+second. Then it runs `basic/test/tls.py`, BASIC's statements with TLS,
+`TCP OPEN`'s `TLS` and `HTTP$` with `https://` and port 443, against
+servers of `tlspeer.py` on both ROMs of the tests: pages, an echo on
+a channel, with rings of its own too, a page read up to the state 3
+of `TCPSTATE`, a second connection while one is open, the errors of
+a server with no group in common, a changed record, and an alert
+after the handshake, each with its `DS`, and on
+`build/rom_test_32k.bin` `DS` 70, as on the Nexys4DDR.
 
 `make sdtest` runs `tools/sdtest.py`. It makes images of a card with
 `mkfs.fat`, `sfdisk`, and `mtools`: FAT32 on the whole card, with a
@@ -1592,8 +1599,13 @@ examples that run in `niceemu`:
   too long for a string, a server's name with no DNS server, for which
   the program runs `DHCP`, the answers with lines that end in LF alone
   and with a `ü` in the place, a place in UTF-8 with the units `u`,
-  another port, and Q back to BASIC. It takes
-  about 100 seconds, in real time.
+  another port, and Q back to BASIC. Last come the news, from a TLS
+  server of `tools/lib/tlspeer.py` on port 443 with a feed of RSS in
+  the form of the BBC's: the request, the first three headlines, out
+  of `CDATA`, with entities, and with UTF-8's quotes and dash, and the
+  box's colors, and on `build/rom_test_32k.bin`, with no TLS image,
+  the weather with `No TLS on this board` in the box. It needs
+  Python's `cryptography`, and takes about 150 seconds, in real time.
 
 `make examples` also builds `examples_c/build/bench.bin` from nice_cpu's
 benchmark, `nice_cpu/bench/bench.c`. It runs six phases, each a known

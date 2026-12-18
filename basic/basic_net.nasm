@@ -205,7 +205,18 @@ prog_drop
 ; channel with the handle it gave, as the entry's poll may have freed
 ; it, so that no two channels have one handle (issue #243). While a
 ; channel is open, poll_key and key_con call net_poll.
+;
+; A channel of TCP OPEN with TLS (issue #235, doc/TLS.md) is the one
+; whose word V_TLSCH has: its TCP, SEND, TCP$, TCPSTATE, and CLOSE go to
+; the entries 47 to 50, tls_send to tls_close. One connection of TLS is
+; open at a time, as the monitor has one TLS area: V_TLSCH is -1 while
+; HTTP$ has it. Each way that a channel closes, or that BASIC forgets
+; it, frees the TLS area too, with tls_close of -1 where the handle is
+; gone or aborted. A failure of TLS on the channel, MON_E_NOTLS to
+; MON_E_TLSCERT, which tls_fail gives the numbers E_TLSNO to E_TLSCERT,
+; resets it, and is raised, with the alert's number in V_HSTAT.
 V_TCH           .EQU    0xFFFFE914      ; the block of each channel, or 0, TCH_N words
+V_TLSCH         .EQU    0xFFFFE7DD      ; the word of V_TCH of the channel with TLS, -1 for HTTP$, or 0
 TCH_N           .EQU    4               ; the channels, as many as the monitor's connections
 TCP_CB          .EQU    32              ; the words of the monitor's control block before its rings
 TCH_RIP         .EQU    6               ; in a block: the peer's IP address, the control block's word 5
@@ -213,12 +224,13 @@ TCH_RINGS       .EQU    0x02000200      ; the rings without R and S, 512 bytes e
 TCH_WAIT        .EQU    10000000        ; the microseconds that TCP SEND waits for a peer that takes nothing
 TS_LISTEN       .EQU    5               ; the state of a handle that listens
 T_LISTEN        .EQU    K_SEP*K+10      ; the tokens of LISTEN,
+T_TLS           .EQU    K_SEP*K+11      ; of TLS,
 T_TCPS          .EQU    K_SFN*K+19      ; of TCP$,
 T_TCPIPS        .EQU    K_SFN*K+20      ; of TCPIP$,
 T_TCPSTATE      .EQU    K_SNUM*K+9      ; and of TCPSTATE
 
-; TCP LISTEN#N, P [, R, S], TCP OPEN#N, H$, P [, R, S], TCP SEND#N, A$
-; [, K], and TCP CLOSE [#N [, 1]], each a routine below
+; TCP LISTEN#N, P [, R, S], TCP OPEN#N, H$, P [, R, S] [, TLS], TCP
+; SEND#N, A$ [, K], and TCP CLOSE [#N [, 1]], each a routine below
 st_tcp
                 MOVE    R1, @R8++
                 CMP     R1, T_LISTEN
@@ -256,13 +268,44 @@ st_tcp
                 TST     R6
         ?Z      RET                     ; closed
 ; tch_close: tcp_close of the channel R7 of the block R6, with R8 0 to
-; close, or 1 to reset, which closes the channel too. Uses R1-R6.
+; close, or 1 to reset, which closes the channel too. With TLS, a close
+; is tls_close, which sends close_notify first, and a reset frees the TLS
+; area, then resets. Uses R1-R6.
 tch_close
                 TST     R8
         ?!Z     CLR     @R7
+                CMP     R7, @V_TLSCH
+        ?!Z     JMP     :+
+                CLR     @V_TLSCH
+                MOVE    R1, @R6
+                TST     R8
+        ?Z      JMP     TLS_CLOSE       ; which returns to the caller
+                PUSH    R6
+                MOVE    R1, 0xFFFFFFFF
+                CALL    TLS_CLOSE
+                POP     R6
+:
                 MOVE    R1, @R6
                 MOVE    R2, R8
                 JMP     TCP_CLOSE       ; which returns to the caller
+
+; tch_gone: the channel's word R2 cleared, as its handle is gone, and the
+; TLS area freed when it is the channel with TLS. Keeps R1, R2, and R6.
+; Uses R3-R5.
+tch_gone
+                CLR     @R2
+                CMP     R2, @V_TLSCH
+        ?!Z     RET
+                CLR     @V_TLSCH
+                PUSH    R1
+                PUSH    R2
+                PUSH    R6
+                MOVE    R1, 0xFFFFFFFF
+                CALL    TLS_CLOSE
+                POP     R6
+                POP     R2
+                POP     R1
+                RET
 
 ; TCP LISTEN: tcp_listen, entry 31, of a new block for channel N, on port
 ; P; R10 is P
@@ -274,6 +317,8 @@ tcp_listen
                 CALL    eval_word       ; P
                 PUSH    R1
                 CALL    tch_rings
+                TST     R3
+        ?!Z     JMP     err_syntax      ; no TLS for a server
                 MOVE    R2, R1
                 POP     R10
                 POP     R1
@@ -283,13 +328,13 @@ tcp_listen
                 MOVE    R3, R2
                 MOVE    R2, R10
                 CALL    TCP_LISTEN
-; tch_done: the end of TCP LISTEN and TCP OPEN, with R1 the handle or the
-; failure, raised with io_fail, R7 the channel's word, and its block on
-; the stack: the handle to the block, and the block to the channel. Any
-; other channel whose block has that handle is closed first: its handle
-; was freed in the entry's poll, after tch_all (issue #243). Uses R1-R6.
-tch_done
                 POP     R6
+; tch_done: the end of TCP LISTEN and TCP OPEN, with R1 the handle or the
+; failure, raised with io_fail, R7 the channel's word, and R6 its block:
+; the handle to the block, and the block to the channel. Any other
+; channel whose block has that handle is closed first: its handle was
+; freed in the entry's poll, after tch_all (issue #243). Uses R1-R6.
+tch_done
                 TST     R1
         ?N      JMP     io_fail
                 MOVE    @R6, R1
@@ -298,7 +343,7 @@ tch_done
                 MOVE[M] R3, @R2
         ?Z      JMP     :+              ; closed
                 CMP     @R3, R1
-        ?Z      CLR     @R2             ; the same handle: freed
+        ?Z      CALL    tch_gone        ; the same handle: freed
 :
                 MOVE    R2++, R2
                 CMP     R2, V_TCH+TCH_N
@@ -308,7 +353,8 @@ tch_done
 
 ; TCP OPEN: tcp_open, entry 26, of a new block for channel N, to port P
 ; of H$, a name or an IP address, which dns_lookup, entry 25, looks up
-; into V_UDST; R9 is P, and R10 H$
+; into V_UDST, and with TLS, tls_open, entry 46, for H$, which waits for
+; the handshake; R9 is P, R10 H$, and R11 1 for TLS
 tcp_open
                 CALL    tch_hash        ; N
                 PUSH    R1
@@ -323,6 +369,7 @@ tcp_open
                 CALL    eval_word       ; P
                 PUSH    R1
                 CALL    tch_rings
+                MOVE    R11, R3
                 MOVE    R2, R1
                 POP     R9
                 POP     R10
@@ -341,32 +388,77 @@ tcp_open
                 MOVE    R2, @V_UDST
                 MOVE    R3, R9
                 CALL    TCP_OPEN
-                JMP     tch_done
-
-; tch_rings: [, R, S] and the end of the statement: R1 the sizes of the
-; rings as tcp_open takes them, R to receive in bits 31..16 and S to
-; send in 15..0, TCH_RINGS without them, each 64 to 65535, else an
-; Illegal quantity
-tch_rings
-                CALL    at_end
+                POP     R6
+                CALL    tch_done
+                TST     R11
+        ?Z      RET
+                MOVE    R1, @R6         ; TLS
+                MOVE    R2, R10
+                CALL    TLS_OPEN
+                TST     R1
         ?!Z     JMP     :+
-                MOVE    @V_TP, R8
-                MOVE    R1, TCH_RINGS
+                MOVE    @V_TLSCH, R7
                 RET
 :
+                PUSH    R1              ; a failure, the channel reset
+                PUSH    R2
+                MOVE    R6, @R7         ; which the entry changed
+                CLR     @R7
+                MOVE    R1, @R6
+                ONE     R2
+                CALL    TCP_CLOSE
+                POP     R2
+                POP     R1
+                JMP     tls_fail
+
+; tls_fail: the failure R1 of an entry of TLS, with R2 the alert's number,
+; raised with io_fail: MON_E_NOTLS to MON_E_TLSCERT as E_TLSNO to
+; E_TLSCERT, after BASIC's errors of HTTP$, and the alert kept in V_HSTAT
+; for DS$
+tls_fail
+                MOVE    @V_HSTAT, R2
+                SUB     R2, R1, MON_E_TLSCERT
+                CMP     R2, MON_E_NOTLS-MON_E_TLSCERT+1
+        ?C      ADD     R1, R1, E_TLSNO-MON_E_NOTLS
+                JMP     io_fail
+
+; tch_rings: [, R, S] [, TLS] and the end of the statement: R1 the sizes
+; of the rings as tcp_open takes them, R to receive in bits 31..16 and S
+; to send in 15..0, TCH_RINGS without them, each 64 to 65535, else an
+; Illegal quantity, and R3 1 with TLS, else 0
+tch_rings
+                MOVE    R1, TCH_RINGS
+                PUSH    R1
+                CALL    at_end
+        ?Z      JMP     tr_end
                 CMP     @R8++, T_COMMA
         ?!Z     JMP     err_syntax
+                CMP     @R8, T_TLS
+        ?Z      JMP     tr_tls
                 CALL    tch_ring        ; R
                 PUSH    R1
                 CMP     @R8++, T_COMMA
         ?!Z     JMP     err_syntax
                 CALL    tch_ring        ; S
-                PUSH    R1
-                CALL    stmt_end
-                POP     R1
                 POP     R2
                 SHL     R2, R2, 16
-                OR      R1, R1, R2
+                OR      @SP, R1, R2
+                CALL    at_end
+        ?Z      JMP     tr_end
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CMP     @R8, T_TLS
+        ?!Z     JMP     err_syntax
+tr_tls
+                MOVE    R8++, R8
+                CALL    stmt_end
+                POP     R1
+                ONE     R3
+                RET
+tr_end
+                CALL    stmt_end
+                POP     R1
+                CLR     R3
                 RET
 tch_ring
                 CALL    eval_word
@@ -486,7 +578,7 @@ tsend_more
                 MOVE    R1, @R6
                 MOVE    R2, R10
                 MOVE    R3, R11
-                CALL    TCP_SEND
+                CALL    tch_send
                 TST     R1
         ?N      JMP     tsend_end       ; the connection ended
         ?Z      JMP     :+              ; none fit
@@ -521,10 +613,38 @@ tsend_end
                 MOVE    R1, R9
                 JMP     store_var       ; which returns to the caller
 
+; tch_send: tcp_send of R1, R2, and R3, or tls_send on the channel R7
+; with TLS, whose failure tch_tls raises. Uses R1-R6.
+tch_send
+                CMP     R7, @V_TLSCH
+        ?!Z     JMP     TCP_SEND        ; which returns to the caller
+                CALL    TLS_SEND
+                JMP     tch_tls
+
+; tch_tls: the result R1 of an entry of TLS on the channel R7, kept, but
+; a failure of TLS, which resets the channel and is raised with tls_fail,
+; with the alert of tls_state. The block is R7's word, as the entry
+; changed R6. Uses R1-R6.
+tch_tls
+                SUB     R2, R1, MON_E_TLSCERT
+                CMP     R2, MON_E_NOTLS-MON_E_TLSCERT+1
+        ?!C     RET
+                MOVE    R6, @R7
+                MOVE    R1, @R6
+                CALL    TLS_STATE
+                MOVE    R6, @R7
+                PUSH    R1
+                PUSH    R2
+                ONE     R8
+                CALL    tch_close
+                POP     R2
+                POP     R1
+                JMP     tls_fail
+
 ; TCP$(N [, M]): up to M bytes that came on channel N, 0 to 255, and 255
 ; without M, by tcp_recv, entry 29, which does not wait, into V_TBUF, as
 ; a string, or "" when none wait, or when the channel is closed or the
-; connection ended. Uses R1-R7.
+; connection ended; with TLS, by tls_recv. Uses R1-R7.
 f_tcps
                 CMP     @R8++, T_LPAR
         ?!Z     JMP     err_syntax
@@ -549,7 +669,16 @@ f_tcps
         ?Z      JMP     s_push          ; closed: "", with no block of the heap
                 MOVE    R1, @R6
                 MOVE    R2, V_TBUF
+                CMP     R7, @V_TLSCH
+        ?!Z     JMP     :+
+                PUSH    R8
+                CALL    TLS_RECV
+                CALL    tch_tls
+                POP     R8
+                JMP     :++
+:
                 CALL    TCP_RECV
+:
                 MOVE    R2, R1
                 MOVE    R1, V_TBUF
                 DEC     R3, R2
@@ -558,10 +687,22 @@ f_tcps
                 CLR     R2
                 JMP     s_push
 
-; TCPSTATE(N): the state of channel N, tch's R1, for p_snum. Uses R1-R7.
+; TCPSTATE(N): the state of channel N, tch's R1, for p_snum, or with
+; TLS, tls_state's, which is 3 after the server's close_notify. Uses
+; R1-R7.
 f_tcpst
                 CALL    paren_word
                 CALL    tch
+                CMP     R7, @V_TLSCH
+        ?!Z     JMP     :+
+                TST     R6
+        ?Z      JMP     :+
+                PUSH    R8
+                MOVE    R1, @R6
+                CALL    TLS_STATE
+                CALL    tch_tls
+                POP     R8
+:
                 MOVE    @FPU_X_W, R1
                 RET
 
@@ -600,7 +741,8 @@ tch_at
                 MOVE    R6, @R7
                 TST     R1
         ?!Z     RET
-                CLR     @R7             ; free
+                MOVE    R2, R7          ; free
+                CALL    tch_gone
 :
                 CLR     R6
                 CLR     R1
@@ -637,6 +779,7 @@ tch_forget
                 CLR     @V_TCH+1
                 CLR     @V_TCH+2
                 CLR     @V_TCH+3
+                CLR     @V_TLSCH
                 RET
 
 ; tch_any: Z when no channel is open, with R2 0. Uses R2. tch_poll: a
@@ -1262,7 +1405,10 @@ tput_abort
 ; HTTP$ fetches http://H$P$ with GET and HTTP/1.0, and gives the body,
 ; decoded from UTF-8 to the codes of the screen. H$ is a name or an IP
 ; address, which dns_lookup takes, with :PORT or not, 80 by default, and
-; P$ starts with a /. The connection is a TCP connection of the entries
+; P$ starts with a /. With https:// before the name, in either case, the
+; port is 443 by default, and then, or on port 443, the connection has TLS
+; (issue #235): tls_open after tcp_open, the entries of TLS for the
+; bytes, and V_TLSCH -1 while it is open. The connection is a TCP connection of the entries
 ; 26 to 30, whose control block is a block of the heap, with no owner,
 ; for the call alone: no block is made while the ROM has it, as a sweep
 ; would move it, so the body's block, of HTTP_BODY characters, is made
@@ -1287,6 +1433,12 @@ V_HDST          .EQU    V_NAME          ; and after it is sent, the text of DS$ 
 E_HNOTHTTP      .EQU    -67             ; the errors of HTTP$, which no entry returns: not HTTP,
 E_HSHORT        .EQU    -68             ; an answer cut short,
 E_HSTATUS       .EQU    -69             ; and a status other than 200
+; The failures of TLS, MON_E_NOTLS to MON_E_TLSCERT as tls_fail gives them:
+; no TLS image, busy, no clock, the protocol, an alert, a tag, the root, a
+; signature, the name, the dates, and the certificate, -70 to -80
+E_TLSNO         .EQU    -70
+E_TLSALERT      .EQU    -74
+E_TLSCERT       .EQU    -80
 f_http
                 PUSH    R9
                 PUSH    R10
@@ -1325,6 +1477,8 @@ f_http
                 MOVE    R10, R4         ; the host's first character
                 MOVE    R1, @-2[R9]
                 MOVE    R2, @-1[R9]
+                CALL    h_https
+                PUSH    R3              ; the port by default
                 CALL    s_copy          ; H$
                 MOVE    R12, R4         ; the word after it
                 MOVE    R1, TEXT_B+4*S_HAGENT
@@ -1335,7 +1489,8 @@ f_http
                 CALL    h_text
                 MOVE    @V_HN, R4       ; the request's end, until it is sent
 ; The port after a colon, which ends the host
-                MOVE    @V_TPORT, 80
+                POP     R1
+                MOVE    @V_TPORT, R1
                 MOVE    R1, R10
 :
                 CMP     R1, R12
@@ -1387,6 +1542,26 @@ h_host
                 MOVE    @V_TTID, R1     ; the handle
                 MOVE    @V_OPEN, HTTP_OPEN
                 MOVE    @V_TTIME, @io.us
+                MOVE    R1, @-2[R9]     ; TLS after https://, or on port 443
+                MOVE    R2, @-1[R9]
+                CALL    h_https
+                CMP     R3, 443
+        ?Z      JMP     h_tls
+                CMP     @V_TPORT, 443
+        ?!Z     JMP     :+
+h_tls
+                MOVE    R6, @R12        ; the host with a 0 after it
+                PUSH    R6
+                CLR     @R12
+                MOVE    R1, @V_TTID
+                MOVE    R2, R10
+                CALL    TLS_OPEN
+                POP     R6
+                MOVE    @R12, R6
+                TST     R1
+        ?!Z     JMP     h_tlsfail
+                MOVE    @V_TLSCH, 0xFFFFFFFF
+:
 ; The request, in the parts that the ring to send takes
                 MOVE    R9, V_REQ
                 SUB     R10, @V_HN, R9
@@ -1394,7 +1569,7 @@ h_send
                 MOVE    R1, @V_TTID
                 MOVE    R2, R9
                 MOVE    R3, R10
-                CALL    TCP_SEND
+                CALL    h_tsend
                 TST     R1
         ?N      JMP     h_fail
                 ADD     R9, R9, R1
@@ -1414,7 +1589,7 @@ h_recv
                 MOVE    R1, @V_TTID
                 MOVE    R2, V_TBUF
                 MOVE    R3, HTTP_RX
-                CALL    TCP_RECV
+                CALL    h_trecv
                 TST     R1
         ?Z      JMP     h_idle
                 CMP     R1, MON_E_TEOF
@@ -1480,8 +1655,24 @@ h_end
                 RET
 h_status
                 MOVE    R1, E_HSTATUS
-; h_fail: the connection closed, and the failure R1 raised with io_fail
+; h_fail: the connection closed, and the failure R1 raised with io_fail,
+; or with tls_fail for one of TLS, with the alert of tls_state
 h_fail
+                CMP     @V_TLSCH, 0xFFFFFFFF
+        ?!Z     JMP     :+
+                SUB     R2, R1, MON_E_TLSCERT
+                CMP     R2, MON_E_NOTLS-MON_E_TLSCERT+1
+        ?!C     JMP     :+
+                MOVE    R1, @V_TTID
+                CALL    TLS_STATE
+h_tlsfail
+                PUSH    R1
+                PUSH    R2
+                CALL    h_close
+                POP     R2
+                POP     R1
+                JMP     tls_fail
+:
                 PUSH    R1
                 CALL    h_close
                 POP     R1
@@ -1494,12 +1685,56 @@ h_nothttp
                 JMP     h_fail
 
 ; h_close: the connection of HTTP$ aborted, which frees its handle at
-; once, also for files_end. Uses R1-R6.
+; once, also for files_end, and its TLS area. Uses R1-R6.
 h_close
                 CLR     @V_OPEN
+                CMP     @V_TLSCH, 0xFFFFFFFF
+        ?!Z     JMP     :+
+                CLR     @V_TLSCH
+                MOVE    R1, 0xFFFFFFFF
+                CALL    TLS_CLOSE
+:
                 MOVE    R1, @V_TTID
                 ONE     R2
                 JMP     TCP_CLOSE       ; which returns to the caller
+
+; h_tsend and h_trecv: tcp_send and tcp_recv of R1, R2, and R3, or
+; tls_send and tls_recv while HTTP$ has TLS. Use R1-R6.
+h_tsend
+                CMP     @V_TLSCH, 0xFFFFFFFF
+        ?Z      JMP     TLS_SEND        ; which returns to the caller
+                JMP     TCP_SEND
+h_trecv
+                CMP     @V_TLSCH, 0xFFFFFFFF
+        ?Z      JMP     TLS_RECV        ; which returns to the caller
+                JMP     TCP_RECV
+
+; h_https: R1 and R2 a string's first character and its length: past
+; https://, in either case, with R3 443, the port by default, else as
+; they are, with R3 80. Uses R3, R5, and R6.
+h_https
+                MOVE    R3, 80
+                CMP     R2, 8
+        ?C      RET
+                PUSH    R4
+                MOVE    R5, R1
+                MOVE    R6, h_pfx
+:
+                MOVE[M] R3, @R6++
+        ?Z      JMP     :+              ; all 8
+                OR      R4, @R5++, 0x20
+                CMP     R4, R3
+        ?Z      JMP     :-
+                MOVE    R3, 80
+                POP     R4
+                RET
+:
+                ADD     R1, R1, 8
+                SUB     R2, R2, 8
+                MOVE    R3, 443
+                POP     R4
+                RET
+h_pfx           .DAT    0x68, 0x74, 0x74, 0x70, 0x73, 0x3A, 0x2F, 0x2F, 0  ; https://
 
 ; h_wait: the timeout of HTTP$, MON_E_TTIMEOUT, when the exchange took
 ; HTTP_WAIT microseconds; else the console polled, so that CTRL-C is a
@@ -1914,6 +2149,28 @@ S_TTIME         .ASCII_B 'No answer from the server'
 S_UPORT         .ASCII_B 'Not a port: 1 to 65535'
 S_UCLOSED
                 .ASCII_B 'UDP is not open; UDP OPEN opens it'
+S_TLSNO         .ASCII_B 'No TLS on this board'
+                .DAT    0
+S_TLSBUSY
+                .ASCII_B 'TLS is in use'
+S_TLSCLOCK
+                .ASCII_B 'Clock not set'
+S_TLSPROTO
+                .ASCII_B 'TLS protocol error'
+S_TLSALERT
+                .ASCII_B 'TLS alert '
+S_TLSTAG
+                .ASCII_B 'Bad TLS record'
+S_TLSROOT
+                .ASCII_B 'No trusted root'
+S_TLSSIG
+                .ASCII_B 'Bad certificate signature'
+S_TLSNAME
+                .ASCII_B 'Wrong host name'
+S_TLSDATE
+                .ASCII_B 'Certificate out of date'
+S_TLSCERT
+                .ASCII_B 'Bad certificate'
 ; The failures of the network, and their texts, which io_fail's
 ; io_text shows (basic_trap.nasm), and a 0
 IO_TEXTS
@@ -1924,4 +2181,8 @@ IO_TEXTS
                 .DAT    E_TBAD, S_BADTFTP, E_NTPOFF, S_BADNTP, E_HNOTHTTP, S_HNOT
                 .DAT    E_HSHORT, S_HSHORT, E_HSTATUS, S_HSTAT, MON_E_TREFUSED, S_TREF
                 .DAT    MON_E_TRESET, S_TRESET, MON_E_TTIMEOUT, S_TTIME
-                .DAT    MON_E_PORT, S_UPORT, MON_E_UCLOSED, S_UCLOSED, 0
+                .DAT    MON_E_PORT, S_UPORT, MON_E_UCLOSED, S_UCLOSED
+                .DAT    E_TLSNO, S_TLSNO, E_TLSNO-1, S_TLSBUSY, E_TLSNO-2, S_TLSCLOCK
+                .DAT    E_TLSNO-3, S_TLSPROTO, E_TLSALERT, S_TLSALERT, E_TLSNO-5, S_TLSTAG
+                .DAT    E_TLSNO-6, S_TLSROOT, E_TLSNO-7, S_TLSSIG, E_TLSNO-8, S_TLSNAME
+                .DAT    E_TLSNO-9, S_TLSDATE, E_TLSCERT, S_TLSCERT, 0

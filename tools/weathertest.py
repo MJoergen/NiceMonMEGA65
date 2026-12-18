@@ -19,15 +19,18 @@ instead, and the monitor of the tests alone: the keys load the program,
 type its line of the server, 10.0.0.2, and RUN it. The screen is that
 of weather.c, but for the row of the keys and the settings, which the
 program's lines hold, and the texts of the errors, which are BASIC's
-DS$. The request is HTTP$'s, with BASIC's User-Agent.
+DS$. The request is HTTP$'s, with BASIC's User-Agent. Its news come
+from a server of TLS of lib/tlspeer.py on port 443, with a feed of RSS
+made up in the form of the BBC's, and with the ROM of the tests without
+its TLS image, build/rom_test_32k.bin, which has no TLS.
 
 It prints a line for each check, and the screen of a run at its first check
 that fails, and last how many passed, and exits with status 1 when one
 fails. niceemu must be built, with make -C nice_cpu/emulator build, and so
-must the program, with make -C examples_c, and the ROM of the tests, with
-make build/rom_test.bin.
-mkfs.fat and mtools make the card. Only the Python standard library is
-used.
+must the program, with make -C examples_c, and the ROMs of the tests, with
+make build/rom_test.bin build/rom_test_32k.bin.
+mkfs.fat and mtools make the card. The news need Python's cryptography,
+for the certificates of lib/tlspeer.py.
 """
 
 import os
@@ -36,7 +39,7 @@ import subprocess
 import sys
 import tempfile
 import threading
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib.tcppeer import Conn, Peer, Script  # noqa: E402
@@ -44,6 +47,7 @@ from lib.tcppeer import Conn, Peer, Script  # noqa: E402
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NICEEMU = os.path.join(REPO, "nice_cpu", "emulator", "zig-out", "bin", "niceemu")
 MONITOR = os.path.join(REPO, "build", "rom_test.bin")
+MONITOR_32K = os.path.join(REPO, "build", "rom_test_32k.bin")
 PROGRAM = os.path.join(REPO, "examples_c", "build", "weather.bin")
 BASIC = os.path.join(REPO, "examples_basic", "weather.bas")
 ANSWERS = os.path.join(REPO, "examples_c", "test")
@@ -134,19 +138,22 @@ class Run:
 
     def __init__(self, tmp: str, keys: str, cfg: Optional[str], answer: Optional[bytes],
                  steps: int = STEPS, basic: bool = False,
-                 opts: Optional[List[str]] = None) -> None:
+                 opts: Optional[List[str]] = None,
+                 news: Optional[Callable[[], Script]] = None, rom: str = MONITOR) -> None:
         self.peer = Peer()
         self.script: Optional[Http] = None
         if answer is not None:
             script = Http(answer)
             self.script = script
             self.peer.listen(80, lambda: script)
+        if news is not None:
+            self.peer.listen(443, news)
         self.peer.emu_port = free_port()
         thread = threading.Thread(target=self.peer.run, daemon=True)
         thread.start()
         image = os.path.join(tmp, "weather.full.bin")
         with open(image, "w") as f:
-            f.write(open(MONITOR).read() + ("" if basic else open(PROGRAM).read()))
+            f.write(open(rom).read() + ("" if basic else open(PROGRAM).read()))
         inp = os.path.join(tmp, "input")
         with open(inp, "w") as f:
             f.write(keys)
@@ -409,11 +416,67 @@ def basic_cases(tmp: str) -> None:
     r = Run(tmp, BAS_RUN + "qPRINT 42\rHALT\r", None, answer("ok.http"), basic=True)
     check("weather.bas: Q ends it, back to BASIC", re.search(
         r"PRINT 42\n42\nREADY\.", r.out) is not None, r.out[-400:])
+    news_cases(tmp)
+
+
+# A feed of RSS in the form of the BBC's, made up: the channel's title and
+# its image's before the items, a title in CDATA with UTF-8's quotes and
+# dash, one with entities, one with Latin-1, one too long for a row, and
+# more items than the 9 kept
+FEED_TITLES = [
+    "<![CDATA[Ferry service to resume after the storm]]>",
+    "<![CDATA[Minister\u2019s \u2018plan\u2019 \u2013 what we know]]>",
+    "Fish &amp; chips prices rise &quot;sharply&quot;",
+    "<![CDATA[Caf\u00e9 owners in Z\u00fcrich celebrate]]>",
+    "<![CDATA[" + "A very long headline " * 6 + "]]>",
+] + [f"<![CDATA[Headline number {n}]]>" for n in range(6, 12)]
+FEED = ("HTTP/1.1 200 OK\r\nContent-Type: application/xml\r\n\r\n"
+        '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel>'
+        "<title><![CDATA[Test News]]></title><image><title>Test News</title></image>"
+        + "".join(f"<item><title>{t}</title><description><![CDATA[About it.]]>"
+                  f"</description><link>https://example.com/{n}</link></item>\n"
+                  for n, t in enumerate(FEED_TITLES))
+        + "</channel></rss>\n").encode()
+ROW_NEWS = 22
+NEWS_KEYS = BAS_KEYS + '120 NEWS$ = "10.0.0.2": NPATH$ = "/news/rss.xml": NPORT = 443\rRUN\r'
+
+
+def news_cases(tmp: str) -> None:
+    """weather.bas's news, over TLS, from a server of tlspeer.py on port
+    443, and on the ROM without the TLS image."""
+    from lib.tlspeer import Http as TlsHttp, Tls, make_certs, server_context
+    certs = make_certs(tmp, "news.test")
+    ctx = server_context(certs["leaf.pem"], certs["key.pem"])
+    requests: List[bytes] = []
+    r = Run(tmp, NEWS_KEYS, None, answer("ok.http"), basic=True,
+            news=lambda: Tls(ctx, TlsHttp({"/news/rss.xml": FEED}, requests)))
+    check("weather.bas, the news: the weather too", r.row(ROW_PLACE) == "Copenhagen",
+          r.row(ROW_PLACE))
+    check("weather.bas, the news: the request over TLS",
+          requests[:1] == [b"GET /news/rss.xml HTTP/1.0\r\nHost: 10.0.0.2\r\n"
+                           b"User-Agent: NiceMon-BASIC\r\nConnection: close\r\n\r\n"],
+          repr(requests[:1]))
+    head = r.row(ROW_NEWS)
+    check("weather.bas, the news: the box's top, with the host and the page of 3",
+          head.startswith("News from 10.0.0.2") and head.endswith("1/3"), head)
+    for k, want in enumerate(["Ferry service to resume after the storm",
+                              "Minister's 'plan' - what we know",
+                              'Fish & chips prices rise "sharply"']):
+        check(f"weather.bas, the news: headline {k + 1}", r.row(ROW_NEWS + 1 + k) == want,
+              r.row(ROW_NEWS + 1 + k))
+    check("weather.bas, the news: the box's color",
+          r.color(ROW_NEWS + 1, "Ferry") == 0x112FFF, f"{r.color(ROW_NEWS + 1, 'Ferry'):#x}")
+    r = Run(tmp, NEWS_KEYS, None, answer("ok.http"), basic=True, rom=MONITOR_32K)
+    check("weather.bas, the news without the TLS image: the weather, and why no news",
+          r.row(ROW_PLACE) == "Copenhagen"
+          and r.row(ROW_NEWS + 2) == "No news: No TLS on this board",
+          f"{r.row(ROW_PLACE)!r} {r.row(ROW_NEWS + 2)!r}")
 
 
 def main() -> None:
     for path, how in ((NICEEMU, "make -C nice_cpu/emulator build"),
                       (MONITOR, "make build/rom_test.bin"),
+                      (MONITOR_32K, "make build/rom_test_32k.bin"),
                       (PROGRAM, "make -C examples_c")):
         if not os.path.exists(path):
             sys.exit(f"weathertest.py: no {path}; {how} builds it")

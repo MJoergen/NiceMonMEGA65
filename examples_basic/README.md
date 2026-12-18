@@ -33,8 +33,8 @@ which `LOAD` passes over.
 
 `sieve.bas`, `chess.bas`, `connect4.bas`, `gomoku.bas`,
 `mandelfn.bas`, and `maze.bas` use `COMPILE`, so they need V3.4 or
-later, and on an older version they stop with a `Syntax error`. `weather.bas` and
-`tennis.bas` need V3.3.1 or later.
+later, and on an older version they stop with a `Syntax error`.
+`tennis.bas` needs V3.3.1 or later, and `weather.bas` V4.0.1 or later.
 
 ## The tools
 
@@ -283,16 +283,18 @@ where to read about NICE assembly.
 
 `weather.bas` is the weather display of
 [examples_c/weather.c](../examples_c/README.md#the-weather-display),
-`weather.bin`, rewritten in BASIC: the screen, the keys, the fetch, and the text of the answer. It
-needs a BASIC with `HTTP$`, `TRIM$`, and `+=`, that of V3.3.1 or later
-([basic/README.md](../basic/README.md#http)).
+`weather.bin`, rewritten in BASIC: the screen, the keys, the fetch, and the text of the answer,
+with the news of the BBC under it, three headlines at a time. It needs
+a BASIC with `TCP OPEN`'s `TLS`, that of V4.0.1 or later
+([basic/README.md](../basic/README.md#http)). On the Nexys4DDR, whose
+ROM has no TLS, the box of the news says so, and the weather works.
 
 ### Running it
 
 1. Copy `weather.bas` to the folder `NICE` of the SD card. The
    examples' zip of each release has it.
 2. On the board, at BASIC's `READY.`, type `LOAD "WEATHER"`.
-3. Change the settings in lines 90 to 110, if needed, and type `RUN`.
+3. Change the settings in lines 90 to 120, if needed, and type `RUN`.
 
 The settings are lines of the program, not a file, as BASIC cannot
 read a file's text:
@@ -300,15 +302,20 @@ read a file's text:
     90 PLACE$ = "Copenhagen"
     100 SERVER$ = "wttr.in": PORT = 80
     110 UNITS$ = "m"
+    120 NEWS$ = "feeds.bbci.co.uk": NPATH$ = "/news/rss.xml": NPORT = 443
 
 `PLACE$ = ""` lets wttr.in guess the place, and `UNITS$` is `"m"`,
 `"u"`, or `""`, as `units` in `WEATHER.CFG`. A character from `0x80`,
-such as `CHR$(252)`, ü, goes to the server in UTF-8. `SAVE "WEATHER"`
-keeps the changes on the card.
+such as `CHR$(252)`, ü, goes to the server in UTF-8. `NEWS$` and
+`NPATH$` are the feed of RSS, of the BBC or another, on port `NPORT`
+with TLS, and `NEWS$ = ""` shows no news. `SAVE "WEATHER"` keeps the
+changes on the card.
 
 The screen is that of `weather.bin`, but for the texts of the errors,
 which are BASIC's `DS$`, such as `The server refused the connection`.
-R fetches now, and Q goes back to BASIC. CTRL-C stops the program too.
+Under it, a box shows three headlines of the news, and the next three
+every 10 seconds, of the first nine in the feed. R fetches now, and Q
+goes back to BASIC. CTRL-C stops the program too.
 
 ### How it works
 
@@ -328,6 +335,17 @@ clears. `HTTP$` has
 decoded the text from UTF-8 already, with the wind's arrows as the
 codes of their glyphs, so `FNPARSE` only splits the first line at its
 `|`s with `INSTR`, into the five fields.
+
+After the weather, `PROCNEWSFETCH` fetches the feed, which is longer
+than a string, so not with `HTTP$`. It opens a channel with TLS, sends
+the request of HTTP itself, and reads the answer as it comes with
+`TCP$`, into a string, where it looks for each `<item>` and the
+`<title>` after it, and keeps the part that may hold one cut in two.
+`PROCCLEAN` takes a title out of its `CDATA`, or turns its entities,
+such as `&amp;`, into characters, and decodes its UTF-8 itself, as
+`TCP$` gives the bytes as they are: ISO 8859-1 as it is, the curly
+quotes and the dashes as `'`, `"`, and `-`, and a `?` for anything
+else.
 
 The program writes its texts with `CHAR`, which cuts them at the
 screen's edges. Its colors are words of the screen, such as

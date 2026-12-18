@@ -100,8 +100,8 @@ RUN
  50.0%       0 ms        0  60 PROFILE ON: C = 1: CLR: D = 2
  50.0%       0 ms        1  70 E = 3
 -1
- 98.0%      33 ms        1  110 FOR I = 1 TO 300: NEXT: ON FRAME OFF: PROFILE O
-  2.0%       1 ms        2  200 N = N + 1: RETURN
+ 97.0%      33 ms        1  110 FOR I = 1 TO 300: NEXT: ON FRAME OFF: PROFILE O
+  3.0%       1 ms        3  200 N = N + 1: RETURN
 READY.
 NEW
 READY.

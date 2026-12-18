@@ -1401,7 +1401,8 @@ them, as it keeps the variables.
 ### HTTP
 
 `HTTP$(H$, P$)` fetches the page at `http://H$P$` from a web server,
-and gives its text, the body of the answer:
+or at `https://` with `https://` before the server, and gives its text,
+the body of the answer:
 
 ```
 10 IF PEEK(0xFFFFFFB0) = 0 THEN DHCP
@@ -1412,12 +1413,19 @@ and gives its text, the body of the answer:
   with `:PORT` after it or not, 80 when not. A name needs a DNS server,
   as `NTP` does, which `DHCP` gets; `IP` sets none, and is enough for
   an IP address.
+- With `https://` before the server, in capitals or not, as in
+  `HTTP$("https://feeds.bbci.co.uk", "/news/rss.xml")`, the connection
+  is encrypted with TLS, and the port is 443 when none follows. Port
+  443 has TLS without `https://` too. TLS is on the MEGA65 alone, for
+  one connection at a time, `HTTP$`'s or a channel's ([TCP](#tcp)).
+  The server's certificate is not checked yet, so the connection is
+  private, but the server may not be the one named.
 - `P$` is the path, with its query, and goes as it is. It starts with
   a `/`, or it is an `Illegal quantity`. `URL$` encodes a part of it,
   such as a name with blanks.
 - The request is `GET` with HTTP/1.0, with the headers `Host`,
   `User-Agent: NiceMon-BASIC/` and the version, and `Connection:
-  close`. There is no HTTPS.
+  close`. `Host` has the server without `https://`.
 - The text is decoded from UTF-8 to the characters of the screen: ISO
   8859-1 as it is, the arrows ← to ↙ and the blocks ▀ to ▏ as the codes
   `0x90` to `0x99` and `0x80` to `0x8F` of their glyphs
@@ -1438,6 +1446,7 @@ takes it:
 | 53 | `The server refused the connection` | Nothing listens on the port. |
 | 55 | `No answer from the server` | No answer within 20 seconds. |
 | 67 | `Not an HTTP server` | The answer is not HTTP. |
+| 70 to 80 | The failures of TLS | `https://` or port 443, as [TCP](#tcp)'s table shows. |
 | 68 | `The answer of the server was cut short` | The server closed before the end of the headers, or of `Content-Length`. |
 | 69 | `HTTP status 404, No such page` | A status other than 200, with the `Location` of a redirect, or the first line of the text. 404 is `ER` 4, `File not found`, and the others are 113. |
 
@@ -1516,6 +1525,7 @@ On a PC, `nc 192.168.1.66 6510` is such a peer.
 |---|---|
 | `TCP LISTEN#N, P [, R, S]` | Makes channel `N` wait for a peer on the local port `P`. The first peer that connects takes it. It does not wait. |
 | `TCP OPEN#N, H$, P [, R, S]` | Opens channel `N` to port `P` of `H$`: an IP address, such as `"192.168.1.66"`, or a name, which needs a DNS server. It does not wait for the peer's answer. |
+| `TCP OPEN#N, H$, P [, R, S], TLS` | The same, encrypted with TLS, for a server of HTTPS on port 443 and others. It waits for the connection and TLS's handshake, up to 10 seconds. |
 | `TCP SEND#N, A$` | Sends the characters of `A$`, a byte each. It waits while they do not all fit, and after 10 seconds in which the peer takes none, it resets the connection. |
 | `TCP SEND#N, A$, K` | Sends what fits now, and `K` is the number of bytes taken. It does not wait. |
 | `TCP$(N [, M])` | Up to `M` bytes that came, 0 to 255, or 255 without `M`, as a string, or `""` when none wait. It does not wait. |
@@ -1552,10 +1562,26 @@ On a PC, `nc 192.168.1.66 6510` is such a peer.
 - The monitor has 4 connections, which `HTTP$` uses too: with 4
   channels open, `HTTP$` fails, with `DS` 51.
 - Port 4510 is the debug link's, and no channel listens on it.
+- `TLS` is on the MEGA65 alone, for one connection at a time, a
+  channel's or `HTTP$`'s, and for a client, so not after `TCP LISTEN`.
+  Its channel's `TCP SEND`, `TCP$`, and `TCPSTATE` are as those of
+  another, but the bytes are encrypted on the way, and `TCPSTATE` is 3
+  once the server ended TLS. The server's certificate is not checked yet, so the bytes
+  are private, but the server may not be the one named. The program
+  sends its own request, as this one does:
+
+```
+10 TCP OPEN#1, "feeds.bbci.co.uk", 443, TLS
+20 TCP SEND#1, "GET /news/rss.xml HTTP/1.0" + CHR$(13) + CHR$(10) + "Host: feeds.bbci.co.uk" + CHR$(13) + CHR$(10) + CHR$(13) + CHR$(10)
+30 DO: PRINT TCP$(1);: LOOP UNTIL TCPSTATE(1) <> 2
+40 TCP CLOSE#1
+```
 
 A failure is an error, with `DS` and `DS$`
 ([Failures](#failures-of-the-files-and-the-network)). A failure of the
-connection later is no error: `TCPSTATE` gives it.
+connection later is no error: `TCPSTATE` gives it. But a failure of TLS
+later, in `TCP SEND`, `TCP$`, or `TCPSTATE`, is an error, `DS` 72 to
+75, and resets the channel.
 
 | `DS` | When |
 |---:|---|
@@ -1567,6 +1593,18 @@ connection later is no error: `TCPSTATE` gives it.
 | 53 | Refused: the peer has no program on the port (`TCPSTATE` only). |
 | 54 | Reset by the peer, or by `TCP SEND` after its wait (`TCPSTATE` only). |
 | 55 | No answer from the peer: 15 seconds for `TCP OPEN`, 2 minutes for bytes sent (`TCPSTATE` only). |
+
+The failures of TLS, of `TCP OPEN` with `TLS` and of `HTTP$`:
+
+| `DS` | `DS$` | When |
+|---:|---|---|
+| 70 | `No TLS on this board` | The Nexys4DDR, whose ROM has no TLS. |
+| 71 | `TLS is in use` | Another channel, or `HTTP$`, has the connection of TLS. |
+| 72 | `Clock not set` | Reserved, for the check of the certificates' dates. |
+| 73 | `TLS protocol error` | The server broke TLS's rules, or has no cipher or group in common. |
+| 74 | `TLS alert N` | The server sent alert `N`, such as 40 when it refused the handshake. |
+| 75 | `Bad TLS record` | A record did not decrypt, as when it changed on the way. |
+| 76 to 80 | `No trusted root`, `Bad certificate signature`, `Wrong host name`, `Certificate out of date`, `Bad certificate` | Reserved, for the check of the certificates. |
 
 ## Data files
 
@@ -2521,7 +2559,11 @@ make names the target that failed. These are the steps:
     open, two channels that close and listen again by turns in the
     same room of the heap (#237), all four channels open with `HTTP$`,
     `TCP CLOSE` alone, and the closes of `END`, `CLR`, `HIMEM`, and an
-    edit.
+    edit. `test/tls.py` does the same with TLS, `TCP OPEN`'s `TLS` and
+    `HTTP$`'s `https://`, against the TLS servers of
+    `tools/lib/tlspeer.py`, with each failure's `DS`, and on the ROM
+    without TLS. It needs Python's `cryptography`, so `make tlstest` at
+    the top runs it, and not `make -C basic test`.
 12. **The race of a handle.** `test/tcprace.py` makes the race of #243
     happen each time. Channel 1 waits in LAST-ACK for the peer's ACK of
     its FIN, which the peer holds. The test runs `niceemu --link`, and
@@ -2662,18 +2704,18 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 981 | 297 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1711 | 39 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 982 | 298 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1712 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1891 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1293 | 308 |
-| `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 1822 | 237 |
+| `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2087 | 288 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 192 | 44 |
 | `basic_dis.nasm` | The disassembler of `DIS` | 744 | 81 |
 | `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1162 | 5 |
 | `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1358 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 877 | 45 |
 | `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 1059 | 11 |
-| `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 496 | 20 |
+| `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 500 | 20 |
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 1950 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 714 | 22 |
 | `basic_dbg.nasm` | The debugger: `TRACE`, `STEP`, the line shown at a stop, `BREAK`, `VARS`, `WHERE`, and `PROFILE` | 927 | 19 |
@@ -2681,8 +2723,8 @@ table, and `make romsize` writes it again.
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
-| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1482 | 1482 |
+| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1489 | 1489 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 20834 | 2710 |
+| In all | | 21112 | 2769 |
 <!-- /romsize basic -->

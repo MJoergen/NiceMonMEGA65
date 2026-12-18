@@ -108,10 +108,10 @@ at the top writes:
 | `tls_x25519.nasm` | X25519 and its field | 421 | 0 |
 | `tls_rsa.nasm` | RSA's check of a signature, PKCS#1 v1.5 and PSS | 531 | 0 |
 | `tls_rand.nasm` | `random_fill` | 61 | 0 |
-| `tls_client.nasm` | The client of TLS 1.3, `tls_open` to `tls_close` | 1422 | 39 |
+| `tls_client.nasm` | The client of TLS 1.3, `tls_open` to `tls_close` | 1427 | 39 |
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `tls_end.nasm` | The label of the image's end | 0 | 0 |
-| In all | | 4191 | 42 |
+| In all | | 4196 | 42 |
 <!-- /romsize tls -->

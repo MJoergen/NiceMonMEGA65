@@ -28,6 +28,8 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - `PROFILE` is a new keyword of BASIC
   ([#229](https://github.com/MJoergen/NiceMonMEGA65/issues/229)), so a
   saved program with a variable of that name gets a `Syntax error`.
+  So is `TLS`, of `TCP OPEN`
+  ([#235](https://github.com/MJoergen/NiceMonMEGA65/issues/235)).
 
 **New.**
 

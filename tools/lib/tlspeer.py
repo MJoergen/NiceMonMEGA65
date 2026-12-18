@@ -6,8 +6,10 @@ Tls is a Script of tcppeer.py whose bytes go through an SSLObject of
 Python's ssl, the server's side, in memory: what the board sends is fed
 to it, and what it writes goes to the board. Its App decides what the
 server does once the handshake is over: Echo sends back what it reads, in
-records of the sizes given, and Page answers a request with a page and
-then close_notify. make_certs makes the test's certificates with the
+records of the sizes given, Page answers a request with a page and then
+close_notify, and Http answers requests of HTTP by their paths. Raw is
+a server of its own records, for the faults that ssl cannot be made to
+send. make_certs makes the test's certificates with the
 cryptography package: a root, and a leaf for a name, signed by it. The
 server sends the leaf, and writes the secrets of its connections to a
 key log, as SSLKEYLOGFILE has them, which a test compares with those of
@@ -143,6 +145,30 @@ class Page(App):
         t.close(c)
 
 
+class Http(App):
+    """A server of HTTP/1.0: the answer of the request's path, from answers,
+    or the path itself after a status line of 200, once the request's
+    headers are in, then close_notify and the FIN. requests has the
+    requests."""
+
+    def __init__(self, answers: Dict[str, bytes], requests: List[bytes]) -> None:
+        self.answers = answers
+        self.requests = requests
+        self.sent = False
+
+    def on_text(self, t: Tls, c: Conn, data: bytes) -> None:
+        if self.sent or b"\r\n\r\n" not in t.text:
+            return
+        self.sent = True
+        request = bytes(t.text)
+        self.requests.append(request)
+        path = request.split(b" ")[1].decode() if b" " in request else "/"
+        answer = self.answers.get(path, b"HTTP/1.0 200 OK\r\n\r\n" + path.encode())
+        for i in range(0, len(answer), 4096):
+            t.write(c, answer[i:i + 4096])
+        t.close(c)
+
+
 def server_context(cert: str, key: str, keylog: Optional[str] = None,
                    group: Optional[str] = None) -> ssl.SSLContext:
     """TLS 1.3 alone, with the chain and the key of the PEM files, the key
@@ -273,6 +299,8 @@ class Raw(Script):
     - "zero": a share of 0, which gives a shared secret of 0
     - "early": the application's data before Finished
     - "notify": close_notify in the handshake
+    - "appalert": the alert internal_error, 80, for the client's first
+      data, after the handshake
 
     alerts has the alerts that the client sent, decrypted where it could."""
 
@@ -445,4 +473,7 @@ class Raw(Script):
             self.wkeys = self.wkeys.next()
 
     def echo(self, c: Conn, data: bytes) -> None:
+        if self.mode == "appalert":
+            c.send(self.record(c, 21, b"\x02\x50"))
+            return
         c.send(self.record(c, 23, data))

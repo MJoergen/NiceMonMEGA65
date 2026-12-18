@@ -2,7 +2,8 @@
 
 This is the design note and the plan of issue #235: a TLS 1.3 client
 in the ROM, for BASIC's `HTTP$` and its TCP channels, and the news in
-`weather.bas`. Stages 0 and 1, the frame and the pieces, are written. The issue has the
+`weather.bas`. Stages 0 to 3, the frame, the pieces, the client, and
+BASIC and the news, are written. The issue has the
 background: what the servers need, and the ways out of the ROM's room
 that were weighed.
 
@@ -250,14 +251,14 @@ steps and words in `tls/README.md`.
 
 ### Stage 3: BASIC and the news
 
-1. [ ] `TCP OPEN ..., TLS` and the TCP statements on a TLS channel.
-       Test: `basic/test/tls.bas` against `tlspeer.py`, with the errors
-       trapped.
-2. [ ] `HTTP$` with `https://` and `:443`. Test: against `tlspeer.py`.
-3. [ ] The `DS` values and texts, `HELP`, and `basic/README.md`.
-4. [ ] The news in `weather.bas`. Test: `make weathertest` with a peer
-       that serves a copy of the BBC's feed, on both ROMs. On the R6,
-       with the BBC.
+1. [x] `TCP OPEN ..., TLS` and the TCP statements on a TLS channel.
+       Test: `basic/test/tls.py` against `tlspeer.py`, with the errors
+       trapped, in `make tlstest`.
+2. [x] `HTTP$` with `https://` and `:443`. Test: against `tlspeer.py`.
+3. [x] The `DS` values and texts, `HELP`, and `basic/README.md`.
+4. [x] The news in `weather.bas`. Test: `make weathertest` with a peer
+       that serves a feed in the form of the BBC's, on both ROMs. On
+       the R6, with the BBC.
 
 ### Stage 4: checked
 

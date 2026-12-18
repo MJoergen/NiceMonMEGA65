@@ -76,8 +76,8 @@ jobs:
       - run: make screenshottest
       - run: make tftptest
       - run: make tcptest
-      # The TLS servers of tools/lib/tlspeer.py make their certificates
-      # with cryptography.
+      # The TLS servers of tools/lib/tlspeer.py, for tlstest and
+      # weathertest, make their certificates with cryptography.
       - run: pip install cryptography
       - run: make tlstest
       - run: make tcpsoak

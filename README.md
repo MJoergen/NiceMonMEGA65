@@ -143,7 +143,7 @@ are in [examples_basic/](examples_basic/README.md):
 | `mandelc.bas` | The same picture, 6 times as fast, with its inner loop in C, `mandelc.bin`, that it calls with `USR` |
 | `tennis.bas` | A tennis game against the computer, with sprites, on the MEGA65 |
 | `maze.bas` | A game in a maze, against the clock, in three levels, after QNICE-FPGA's `maze2d.c` |
-| `weather.bas` | A weather display, which fetches the weather of a place from the Internet with `HTTP$` |
+| `weather.bas` | A weather display, which fetches the weather of a place from the Internet with `HTTP$`, with the news of the BBC under it, over HTTPS |
 | `sieve.bas` | Counts primes in BASIC, then again as a function that `COMPILE` turns into machine code, and with a routine of machine code that it calls with `USR`, and compares the times |
 
 Copy the zip's files into a folder of the card, such as `EXAMPLES`
@@ -442,8 +442,10 @@ a server by its name:
     PRINT HTTP$("wttr.in", "/Copenhagen?format=3")
 
 shows the weather of Copenhagen in one line. The first string is the
-server, and the second the path of the page. It is plain HTTP, with no
-HTTPS, and the text has 255 characters at most. `URL$` encodes a part
+server, and the second the path of the page. With `https://` before
+the server, as in `HTTP$("https://wttr.in", "/Oslo?format=3")`, the
+page comes encrypted over HTTPS, on the MEGA65. The text has 255
+characters at most. `URL$` encodes a part
 of a path, such as the name of a place with a blank in it
 ([basic/README.md](basic/README.md#http)). `weather.bas`, in the
 release's `examples-TAG.zip`, is a weather display written with it

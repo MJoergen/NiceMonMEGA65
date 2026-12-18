@@ -42,7 +42,8 @@
 ;            byte after its keyword, its program of ops, in bits 7..0
 ;   K_PRT    TAB and SPC, which only PRINT takes
 ;   K_SEP    THEN, ELSE, TO, STEP, WHILE, UNTIL, OFF, and UDP's OPEN, SEND,
-;            and CLOSE, which TCP takes too, with LISTEN (issue #207)
+;            and CLOSE, which TCP takes too, with LISTEN (issue #207), and
+;            TLS, after TCP OPEN (issue #235)
 ;   K_LINE   a line number after GOTO, GOSUB, RUN, RESTORE, THEN, ELSE,
 ;            TRAP, or RESUME, or in ON's list, in
 ;            bits 23..0, and the address of its line in the word after,
@@ -260,7 +261,7 @@ KW_TOK
                 .DAT    K_FN*K+FN_TWO+0x17, K_FN*K+FN_TWO+0x18, T_FRAC, T_FRE
                 .DAT    K_SFN*K+14, K_SFN*K+15, K_SFN*K+16, K_SFN*K+17, K_SFN*K+18, T_POINTER
                 .DAT    T_LISTEN, T_TCPS, T_TCPSTATE, T_TCPIPS, T_RDOT
-                .DAT    K_SNUM*K+10, T_WADD, T_ROR, T_FRAMEL, K_SNUM*K+11, K_SFN*K+21
+                .DAT    K_SNUM*K+10, T_WADD, T_ROR, T_FRAMEL, K_SNUM*K+11, K_SFN*K+21, T_TLS
 KW_TOK_END
 
 ; The characters of one-character tokens, each with its token

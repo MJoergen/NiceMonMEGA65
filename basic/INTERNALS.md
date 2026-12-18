@@ -98,7 +98,7 @@ used.
 | `0xFFFFE500`–`E6FF` | `V_WBUF` | `basic_snd` | The bytes read from a WAV file, one a word, 512 words |
 | `0xFFFFE700`–`E7DB` | `V_CBUF` | `basic_file` | The buffers of the channels 1 and 2, 110 bytes (`CBUF`) each, one a word |
 | `0xFFFFE7DC` | `V_PTAB` | `basic_dbg` | `PROFILE`'s table in the heap, or 0 (#229) |
-| `0xFFFFE7DD` | — | | |
+| `0xFFFFE7DD` | `V_TLSCH` | `basic_net` | The TLS channel: the address of its word of `V_TCH`, -1 for `HTTP$`, or 0 for none (#235) |
 | `0xFFFFE7DE` | `V_WIN` | `basic_mach` | The `WINDOW`: its left column plus 0x80, its right column times 0x100, its top row times 0x10000, and its bottom row times 0x1000000, or 0 for none (#227) |
 | `0xFFFFE7DF` | `V_WCUR` | `basic_mach` | The window's cursor: its column plus its row times 0x10000, on the screen |
 | `0xFFFFE7E0`–`E7EF` | `V_CH` | `basic_file` | The channels' states, 8 words (`CH_WORDS`) each: the handle plus 1, the mode, the next byte, the end of the bytes, the buffer, a word not used, and `PRINT#`'s column |

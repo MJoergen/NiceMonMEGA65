@@ -347,8 +347,16 @@ t_state
 
 ; t_close: entry 50. R1 the handle. Sends close_notify after the bytes that
 ; wait, as tcp_send takes them within TC_CLOSE, then closes the handle, as
-; tcp_close with R2 0 does, and frees the TLS area. R1 = tcp_close's.
+; tcp_close with R2 0 does, and frees the TLS area. R1 = tcp_close's. For
+; R1 -1, the TLS area freed alone, for a caller whose handle is gone or
+; that aborts it: R1 = 0.
 t_close
+                CMP     R1, 0xFFFFFFFF
+        ?!Z     JMPR    :+
+                CALL    t_reset
+                CLR     R1
+                RET
+:
                 PUSH    R7
                 PUSH    R8
                 PUSH    R9

@@ -96,7 +96,10 @@ stages, stage 0, the frame, and stage 1, the pieces, SHA-256, HMAC and
 HKDF, ChaCha20-Poly1305, X25519, RSA's check, and `random_fill`, tested
 with the standards' vectors and a subset of Wycheproof's, are written,
 and so is stage 2, the client, encrypted but with no check of the
-certificates, tested by `make tlstest` against `tools/lib/tlspeer.py`. `build/rom_32k.bin` and
+certificates, tested by `make tlstest` against `tools/lib/tlspeer.py`,
+and stage 3, BASIC's `TCP OPEN`'s `TLS` and `HTTP$`'s `https://`, with
+the `DS` values 70 to 80, tested by `basic/test/tls.py` in `make
+tlstest`, and the BBC's news in `weather.bas`. `build/rom_32k.bin` and
 `build/rom_test_32k.bin` are the ROMs without it, for the Nexys4DDR's
 tests in niceemu and `make cosim`, and `ROM_CUT` of
 `synth/nexys4ddr/Makefile` cuts a bitstream's ROM to its 32K words.
@@ -291,7 +294,8 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   programs, `sieve.bas`, the example of BASIC with assembly, which
   loads its routine of machine code, `sieve.nasm` beside it, above its
   `HIMEM` and calls it with `USR`, `weather.bas`, the weather
-  display in BASIC, which fetches with BASIC's `HTTP$` (#170),
+  display in BASIC, which fetches with BASIC's `HTTP$` (#170), with
+  the news of the BBC's feed under it, over `TCP OPEN`'s `TLS` (#235),
   `chess.bas`, a very simple chess program in BASIC alone, after
   nice_chess, with its board drawn in pieces of the font RAM and as
   text with `GRAPHIC = 0`, tested both ways, the drawn one under the
@@ -345,7 +349,7 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   the colors of `LISTO` (#174), `basic_cmd.nasm`, the routines of the statements
   that were the monitor's commands, and `SAVE` and `LOAD` of a
   program's text (#60), and `CD` (#217), `DHCP`, `NTP`, TFTP, `HTTP$` and `URL$` (#170),
-  UDP's statements (#194), and TCP's (#207) in
+  UDP's statements (#194), and TCP's (#207), with TLS (#235), in
   `basic_net.nasm`, `TIME` in `basic_time.nasm`, `DIS` in
   `basic_dis.nasm`, and the screen editor of stage 7 (#118), with
   `FIND` and `CHANGE` (#162), in `basic_edit.nasm`, and the strings of stage 5 (#116), with

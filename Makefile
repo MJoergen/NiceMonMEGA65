@@ -124,8 +124,9 @@ help:
 	@echo "                  against it, without a board"
 	@echo "  make tcptest    check the monitor's TCP in niceemu against tools/lib/tcppeer.py,"
 	@echo "                  and its timers with --step-time, without a board"
-	@echo "  make tlstest    check the ROM's TLS client in niceemu against the TLS servers"
-	@echo "                  of tools/lib/tlspeer.py, without a board (needs cryptography)"
+	@echo "  make tlstest    check the ROM's TLS client, and BASIC's TLS, in niceemu against"
+	@echo "                  the TLS servers of tools/lib/tlspeer.py, without a board"
+	@echo "                  (needs cryptography)"
 	@echo "  make tcpsoak [CONNS=2000] [SEED=1]"
 	@echo "                  a soak test of BASIC's TCP channels in niceemu: CONNS"
 	@echo "                  connections against tools/lib/tcppeer.py, up to 4 at once,"
@@ -353,9 +354,10 @@ tcptest: $(EMU) build/rom_test.bin
 	  build/tcphw.bin
 	$(PYTHON) tools/tcptest.py
 
-tlstest: $(EMU) build/rom_test.bin
+tlstest: $(EMU) build/rom_test.bin build/rom_test_32k.bin
 	$(MAKE) -C tls build/tlsnet.bin
 	$(PYTHON) tools/tlstest.py
+	$(PYTHON) basic/test/tls.py $(EMU) build/rom_test.bin build/rom_test_32k.bin
 
 # The ECMA-55 conformance suite on BASIC in niceemu (basic/Makefile)
 ecma55: $(EMU) build/rom_test.bin
@@ -365,7 +367,7 @@ ecma55: $(EMU) build/rom_test.bin
 tcpsoak: $(EMU) build/rom_test.bin
 	$(MAKE) -C basic tcpsoak
 
-weathertest: $(EMU) build/rom_test.bin
+weathertest: $(EMU) build/rom_test.bin build/rom_test_32k.bin
 	$(MAKE) -C examples_c build/weather.bin test
 	$(MAKE) -C examples_nasm test
 	$(MAKE) -C examples_basic test

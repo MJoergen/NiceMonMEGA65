@@ -1390,10 +1390,11 @@ program that reads a web service would have had them again.
   `Connection: close`, and the body ends where the server closes, or
   at `Content-Length`. A `Content-Length` with no digits counts as
   none.
-- **Plain HTTP alone.** There is no HTTPS. Many services answer plain
-  HTTP with a 301 to `https://`, which `DS$` then shows. So `HTTP$`
-  reaches wttr.in, the devices of the local network, and one's own
-  servers.
+- **HTTPS since #235.** `HTTP$` was plain HTTP alone at first. Many
+  services answer plain HTTP with a 301 to `https://`, which `DS$` then
+  shows. With `https://` before the host, or port 443, the connection
+  has TLS on the MEGA65 ([TLS.md](TLS.md)), and `TCP OPEN`'s `TLS`
+  gives a channel the same, for a page longer than a string.
 - **A function, not a statement**, as the answer is a value, and
   `B$ = HTTP$(...)` reads as `TIME$` does. `GET` is a keyword
   already, so the name is the protocol's.

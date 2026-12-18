@@ -344,6 +344,8 @@ io_hex
         ?Z      JMP     io_kod
                 CMP     R7, E_HSTATUS
         ?Z      JMP     io_http
+                CMP     R7, E_TLSALERT
+        ?Z      JMP     io_alert
                 CMP     R7, E_TERROR
         ?!Z     RET
                 MOVE    R5, V_TBUF      ; the ERROR
@@ -383,6 +385,10 @@ io_http
                 MOVE    R5, V_HDST
                 ADD     R6, R6, R5
                 JMP     io_chars
+; The number of TLS's alert
+io_alert
+                MOVE    R1, @V_HSTAT
+                JMP     putdec          ; which returns to the caller
 io_other
                 MOVE    R1, S_NET
                 CALL    io_b
