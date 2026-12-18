@@ -2,10 +2,11 @@
 
 This is the design note and the plan of issue #235: a TLS 1.3 client
 in the ROM, for BASIC's `HTTP$` and its TCP channels, and the news in
-`weather.bas`. Stages 0 to 3, the frame, the pieces, the client, and
-BASIC and the news, are written. The issue has the
-background: what the servers need, and the ways out of the ROM's room
-that were weighed.
+`weather.bas`. Its five stages, the frame, the pieces, the client,
+BASIC and the news, and the checks of the certificates, are written.
+The issue has the background: what the servers need, and the ways out
+of the ROM's room that were weighed. [ECDSA and SHA-384](#ecdsa-and-sha-384)
+is the plan of issue #246, which adds them.
 
 ## Contents
 
@@ -19,6 +20,7 @@ that were weighed.
 - [BASIC](#basic)
 - [Testing](#testing)
 - [Stages](#stages)
+- [ECDSA and SHA-384](#ecdsa-and-sha-384)
 - [Not included](#not-included)
 - [Risks](#risks)
 
@@ -40,7 +42,7 @@ Taken on 2026-12-18.
 | The RAM | 5K words below the stack's room, on a board with the image alone. Loads end there, and BASIC's default `HIMEM` drops by 5K words, from `0x5DC00` to `0x5C800`. The stack stays where it is. The Nexys4DDR keeps all of its RAM. | A record of 16 KB must be held whole before its tag is checked. |
 | The roots | A fixed set in the image, and more as DER files in `NICE/ROOTS` on the card, read at `tls_open`. | |
 | No clock | `tls_open` fails with `MON_E_TLSCLOCK` while the clock is not set. BASIC's `DHCP` sets it with NTP. | A certificate's dates cannot be checked without it. |
-| ECDSA P-256 and SHA-384 | A new issue, #246. | example.com and the sites behind Cloudflare need them, and none of the three hosts here does. |
+| ECDSA P-256 and SHA-384 | A new issue, #246, [below](#ecdsa-and-sha-384). | example.com and the sites behind Cloudflare need them, and none of the three hosts here does. |
 | Redirects and chunked bodies | A new issue, #247, an HTTP client in the monitor. | HTTP/1.0 serves the feeds here. |
 | A SHA-256 device in RTL | None. All is software on the MPU. | The gain is words alone, and words are no longer short. |
 | The news in `weather.bas` | Three titles of the BBC's feed in a box under the weather, the next three every 10 s, fetched again with the weather. Plain text, so it works with `GRAPHIC = 0` and in the tests. Left out on the Nexys4DDR. | |
@@ -310,10 +312,105 @@ steps and words in `tls/README.md`.
        SYSTEM.md's RAM, PROGRAMMING.md, EMULATOR.md if anything differs,
        the release notes, and CLAUDE.md.
 
+## ECDSA and SHA-384
+
+Issue #246. The client checks RSA alone, and many sites have only an
+ECDSA certificate. This section is its plan.
+
+### What the servers send
+
+Checked with `openssl s_client` on 2026-12-18, with TLS 1.3, ChaCha20,
+X25519, and the ECDSA schemes offered. A server with both kinds of
+certificate sends the ECDSA chain whatever the order of the client's
+schemes, so example.com, which sends RSA now, sends ECDSA then:
+
+| Host | The chain it sends | The anchor |
+|---|---|---|
+| `example.com` | P-256 leaf ← Cloudflare TLS Issuing ECC CA 3, P-256 ← SSL.com TLS Transit ECC CA R2, P-384 ← SSL.com TLS ECC Root CA 2022, cross-signed by SSL.com's RSA root | SSL.com TLS ECC Root CA 2022, P-384 |
+| `www.cloudflare.com` | P-256 leaf ← Google's WE1, P-256 ← GTS Root R4, cross-signed by GlobalSign's RSA root | GTS Root R4, P-384 |
+| `github.com` | P-256 leaf ← Sectigo's CA DV E36, P-256 ← Sectigo Root E46, cross-signed by USERTrust ECC | USERTrust ECC, P-384 |
+| `news.ycombinator.com` | P-256 leaf ← Let's Encrypt YE1, P-384 ← Root YE, cross-signed by ISRG Root X2 ← ISRG Root X2, cross-signed by ISRG Root X1 with RSA | ISRG Root X2, P-384, or ISRG Root X1 |
+
+Every leaf signs the handshake with `ecdsa_secp256r1_sha256`. The
+certificates are signed with ECDSA and SHA-256 or SHA-384, and the
+cross-signs of the roots with RSA and SHA-256. The BBC, wttr.in, and
+Ars Technica send RSA as before.
+
+### Decisions
+
+Taken on 2026-12-18.
+
+| Question | Decision | Why |
+|---|---|---|
+| Entries | `ecdsa_verify`, `sha384_init`, `sha384_add`, and `sha384_end`, table 1.13, entries 59 to 62, which fail with `MON_E_NOTLS` with no image. | As the pieces of #235: SSH (#245) and C programs use them with no second copy. |
+| The anchors | Five more, of P-384: ISRG Root X2, GTS Root R4, SSL.com TLS ECC Root CA 2022, USERTrust ECC, and DigiCert Global Root G3, from the roots of Ubuntu's `ca-certificates`. | The ends of the chains above, and DigiCert's ECC root beside its RSA one. Some 60 words each. |
+| RSA with SHA-384 | `sha384WithRSAEncryption`, PKCS#1 v1.5, in the chain. No `rsa_pss_rsae_sha384`. | Some 20 words. A CA's cross-sign may use it, and no server here signs the handshake with it. |
+| The curves | P-256 and P-384, `secp256r1` and `secp384r1`, for the keys of the certificates and the leaf's signature. The key exchange stays X25519. | P-521 is rare. |
+| The ClientHello | `ecdsa_secp256r1_sha256`, `ecdsa_secp384r1_sha384`, `rsa_pss_rsae_sha256`, and `rsa_pkcs1_sha256`, in that order. | The servers choose ECDSA anyway. |
+
+### The design
+
+- **SHA-384** is SHA-512 of FIPS 180-4 with its own start and the
+  first 48 bytes of the hash, in `tls_sha512.nasm`. Its words of 64
+  bits are pairs of words. A context has its state, 16 words, its
+  block, 32 words, and its count. `sha384_end` writes 12 words.
+- **The field** of each curve, mod p, and the numbers mod n, the
+  order of its group, are Montgomery's products of `tls_rsa.nasm`,
+  `rsa_mont`, with k of 8 or 12 words: its workspace holds the
+  modulus, and `rsa_n0` and `rsa_rr` set it up. An inverse is a power
+  by p - 2 or n - 2.
+- **The check** of ECDSA, of FIPS 186-5 and SEC 1, in `tls_ec.nasm`:
+  r and s from 1 to n - 1, the key on the curve, u1 = e / s and u2 =
+  r / s mod n, the point u1 G + u2 Q by Shamir's trick, with G + Q
+  made first, in Jacobian coordinates with a = -3, and its x mod n
+  against r. e is the hash's leftmost bits, as many as n has. No
+  secret is in it.
+- **`ecdsa_verify`** takes a block: the curve, the key, 0x04 and its
+  x and y, big-endian bytes, r and s, big-endian bytes as DER's
+  INTEGERs have them, with or without a leading 0, the hash and its
+  bytes, 32 or 48, and a workspace in the TLS area's place of RSA's,
+  of `RW_WORDS` or fewer. → R1 0, `MON_E_TLSSIG`, or `MON_E_TLSCERT`
+  for a key off the curve.
+- **The certificates**: `x5_key` reads an EC key, `id-ecPublicKey`
+  with `prime256v1` or `secp384r1`, and `x5_parse_sig` the
+  algorithms `ecdsa-with-SHA256`, `ecdsa-with-SHA384`, and
+  `sha384WithRSAEncryption`. The record keeps the key's kind. An
+  ECDSA signature is a DER SEQUENCE of r and s.
+- **The anchors**: `roots.py` and `x509.py` write and read EC keys,
+  and each anchor has its kind.
+- **CertificateVerify**: the scheme must fit the leaf's key, RSA-PSS
+  for RSA, and the ECDSA scheme of its curve for EC.
+
+### Stages
+
+Each stage has its tests, and the dev branch passes `make -j test`,
+`make -C monitor test`, `make -C basic test`, and `make -C tls test`
+after each step.
+
+1. [ ] SHA-384, its entries, table 1.13 with its four entries failing
+       with `MON_E_NOTLS` with no image, and `mon.h` and `mon_c.nasm`.
+       Test: the vectors of FIPS 180-4, and hashes of every length to
+       200 bytes against Python's `hashlib`, the unit `sha384`, and
+       `gate.nasm` and `entries.nasm` with the new entries.
+2. [ ] The field and the curves, and `ecdsa_verify`. Test: points and
+       products against Python's, and Wycheproof's vectors of ECDSA
+       with P-256 and SHA-256 and with P-384 and SHA-384, the good and
+       the bad, the units `p256` and `p384`.
+3. [ ] RSA with SHA-384, and the certificates with EC keys: the parse,
+       the anchors, the chain, and CertificateVerify. Test: the chains
+       of the four hosts above in `tls/test/certs/`, in the units
+       `x509` and `chain`, and `tlspeer.py` with an ECDSA root, an
+       intermediate of P-384, and a leaf of P-256, and its bad peers,
+       a changed signature and a scheme that does not fit, in `make
+       tlstest`.
+4. [ ] The R6 against the four hosts, with the times, and the docs:
+       `tls/README.md`, `monitor/README.md`'s table 1.13, the release
+       notes, and CLAUDE.md.
+
 ## Not included
 
 - TLS 1.2, AES-GCM, and a post-quantum key exchange.
-- ECDSA, SHA-384, and SHA-512, which #246 has.
+- SHA-512, RSA-PSS with SHA-384, and curves but P-256 and P-384.
 - Redirects and chunked bodies, which #247 has.
 - A TLS server, a resumption of a session, and client certificates.
 - Revocation: no OCSP and no CRL.
