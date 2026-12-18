@@ -1613,9 +1613,10 @@ examples that run in `niceemu`:
   and with a `ü` in the place, a place in UTF-8 with the units `u`,
   another port, and Q back to BASIC. Last come the news, from a TLS
   server of `tools/lib/tlspeer.py` on port 443 with a feed of RSS in
-  the form of the BBC's: the request, the first three headlines, out
-  of `CDATA`, with entities, and with UTF-8's quotes and dash, and the
-  box's colors, and on `build/rom_test_32k.bin`, with no TLS image,
+  the form of the BBC's: the request, and the ticker's text, which it
+  reads back from the sprites' words, the headlines out of `CDATA`,
+  with entities, and with UTF-8's quotes and dash, one after the
+  other, and its colors, and on `build/rom_test_32k.bin`, with no TLS image,
   the weather with `No TLS on this board` in the box. It needs
   Python's `cryptography`, and takes about 150 seconds, in real time.
 

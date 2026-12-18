@@ -50,8 +50,8 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   so the clock must be set. BASIC's `HTTP$` fetches `https://` pages,
   and `TCP OPEN#N, H$, P, TLS` opens a channel with TLS for the TCP
   statements. Its failures are `DS` 70 to 80, such as `No trusted
-  root` and `Clock not set`. `weather.bas` shows three headlines of the
-  BBC's news under the weather. A program reaches the client and its
+  root` and `Clock not set`. `weather.bas` shows the BBC's
+  headlines under the weather, in a ticker of sprites that scrolls by. A program reaches the client and its
   pieces, SHA-256, SHA-384, the AEAD, X25519, the checks of RSA and
   ECDSA, and random words of the board's noise, through the monitor's
   new entries 46 to 62, table 1.13. The Nexys4DDR has no HTTPS

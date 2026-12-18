@@ -284,7 +284,7 @@ where to read about NICE assembly.
 `weather.bas` is the weather display of
 [examples_c/weather.c](../examples_c/README.md#the-weather-display),
 `weather.bin`, rewritten in BASIC: the screen, the keys, the fetch, and the text of the answer,
-with the news of the BBC under it, three headlines at a time. It needs
+with the news of the BBC under it, a ticker of headlines. It needs
 a BASIC with `TCP OPEN`'s `TLS`, that of V4.0.1 or later
 ([basic/README.md](../basic/README.md#http)). On the Nexys4DDR, whose
 ROM has no TLS, the box of the news says so, and the weather works.
@@ -294,7 +294,7 @@ ROM has no TLS, the box of the news says so, and the weather works.
 1. Copy `weather.bas` to the folder `NICE` of the SD card. The
    examples' zip of each release has it.
 2. On the board, at BASIC's `READY.`, type `LOAD "WEATHER"`.
-3. Change the settings in lines 90 to 120, if needed, and type `RUN`.
+3. Change the settings in lines 90 to 130, if needed, and type `RUN`.
 
 The settings are lines of the program, not a file, as BASIC cannot
 read a file's text:
@@ -303,19 +303,26 @@ read a file's text:
     100 SERVER$ = "wttr.in": PORT = 80
     110 UNITS$ = "m"
     120 NEWS$ = "feeds.bbci.co.uk": NPATH$ = "/news/rss.xml": NPORT = 443
+    130 TSLOW = 1
 
 `PLACE$ = ""` lets wttr.in guess the place, and `UNITS$` is `"m"`,
 `"u"`, or `""`, as `units` in `WEATHER.CFG`. A character from `0x80`,
 such as `CHR$(252)`, ü, goes to the server in UTF-8. `NEWS$` and
 `NPATH$` are the feed of RSS, of the BBC or another, on port `NPORT`
-with TLS, and `NEWS$ = ""` shows no news. `SAVE "WEATHER"` keeps the
-changes on the card.
+with TLS, and `NEWS$ = ""` shows no news. `TSLOW` is the frames for
+each step of the ticker, a pixel of the sprites' grid: 1 moves it 60
+pixels a second, 7.5 characters, and 2 half as fast. `SAVE
+"WEATHER"` keeps the changes on the card.
 
 The screen is that of `weather.bin`, but for the texts of the errors,
 which are BASIC's `DS$`, such as `The server refused the connection`.
-Under it, a box shows three headlines of the news, and the next three
-every 10 seconds, of the first nine in the feed. R fetches now, and Q
-goes back to BASIC. CTRL-C stops the program too.
+Under it, a box shows the first nine headlines of the feed in a
+ticker: one line that moves smoothly to the left, with the headlines
+one after the other and `+++` between them, and around again. On the
+Nexys4DDR, which has no sprites, the box shows one headline at a time
+instead, the next every 10 seconds. R fetches now, and Q goes back to
+BASIC. CTRL-C stops the program too, and `SPRITE OFF` then hides the
+ticker.
 
 ### How it works
 
@@ -355,12 +362,29 @@ large digits are written with `POKE`, a word for each character with
 its color. The clock's blocks and the wind's arrows are the character
 ROM's, at `0x80`–`0x99`.
 
-The clock stops while a fetch waits, for a second or so, where
-`weather.bin` fetches while it runs.
+The ticker is 22 sprites side by side, each 32 pixels wide with 4
+characters in its bitmap, which the handler of `ON FRAME GOSUB` moves
+a pixel to the left each frame. A pixel of a sprite is 2×2 pixels of
+the screen, so a character of 16×32 pixels of the font is 8×16 in a
+sprite: `PROCTDRAW` takes every other row of its glyph in the
+character ROM, and every other pixel of the row, with a table of 256
+words, `E4%`, from a byte to its 4 pixels. When the leftmost sprite
+has gone past the left edge, it goes to the right of the last, beyond
+the right edge, and the handler draws its next 4 characters, one in
+each of the next 4 frames. Two more sprites, in the color of the
+screen's background, cover columns 0 and 79, so that the text starts
+and ends at the box's edges. `PROCTDRAW`, `PROCTMOVE`, which writes
+the sprites' positions with `POKE`, and `PROCTPREP`, which fills the
+table, are compiled with `COMPILE`, so the handler runs some 4,000
+instructions a frame in `niceemu`, and some 9,000 in a frame that draws
+a character.
+
+The clock and the ticker stop while a fetch waits, for a second or so,
+where `weather.bin` fetches while it runs.
 
 `make weathertest` runs it in `niceemu` against the same server of the
 test as `weather.bin`, with the same answers, and checks its screen
-and its requests ([CONTRIBUTING.md](../CONTRIBUTING.md#the-examples)).
+and its requests, and the ticker's text in the sprites' memory ([CONTRIBUTING.md](../CONTRIBUTING.md#the-examples)).
 
 ## Chess in BASIC
 

@@ -22,7 +22,9 @@ program's lines hold, and the texts of the errors, which are BASIC's
 DS$. The request is HTTP$'s, with BASIC's User-Agent. Its news come
 from a server of TLS of lib/tlspeer.py on port 443, with a feed of RSS
 made up in the form of the BBC's, and with the ROM of the tests without
-its TLS image, build/rom_test_32k.bin, which has no TLS.
+its TLS image, build/rom_test_32k.bin, which has no TLS. The headlines
+scroll by in sprites, so that case dumps the sprites' words and the
+character ROM too, and reads the text of the ticker back from them.
 
 It prints a line for each check, and the screen of a run at its first check
 that fails, and last how many passed, and exits with status 1 when one
@@ -178,6 +180,7 @@ class Run:
             a = int(m[1], 16)
             for k, w in enumerate(m[2].split()):
                 words[a + k] = int(w, 16)
+        self.mem = words
         self.words = [words.get(SCREEN + i, 0) for i in range(80 * ROWS)]
         self.font_base = words.get(FONT_BASE, -1)
         self.rows = ["".join(char(w) for w in self.words[80 * r:80 * r + 80]).rstrip()
@@ -443,7 +446,56 @@ FEED = ("HTTP/1.1 200 OK\r\nContent-Type: application/xml\r\n\r\n"
                   for n, t in enumerate(FEED_TITLES))
         + "</channel></rss>\n").encode()
 ROW_NEWS = 22
+ROW_TICKER = ROW_NEWS + 2
+SPRITES = 0xFFFD0000
+PALETTES = 0xFFFD1000
+BITMAPS = 0xFFFD4000
+CHAR_ROM = 0xFFFE2000
+# The sprites' positions and control words, the palettes of the ticker's
+# sprites, 2 to 23, their bitmaps, and the character ROM that they come from
+TICKER_DUMPS = ["-d", f"{SPRITES:#x}:48", "-d", f"{PALETTES:#x}:384",
+                "-d", f"{BITMAPS:#x}:3072", "-d", f"{CHAR_ROM:#x}:8192"]
 NEWS_KEYS = BAS_KEYS + '120 NEWS$ = "10.0.0.2": NPATH$ = "/news/rss.xml": NPORT = 443\rRUN\r'
+
+
+def cell(rows: List[int]) -> int:
+    """The 16 rows of 8 pixels of a character of the ticker, 4 bits a
+    pixel, as one number of the pixels that are set."""
+    n = 0
+    for w in rows:
+        for x in range(8):
+            n = n << 1 | (1 if (w >> (28 - 4 * x)) & 15 else 0)
+    return n
+
+
+def glyph(r: Run, c: int) -> int:
+    """Character c of the ROM as the ticker draws it: rows 1, 3, and so on
+    of its 32, and of each row the pixels of the bits 14, 12, and so on."""
+    n = 0
+    for k in range(16):
+        w = r.mem.get(CHAR_ROM + 32 * c + 2 * k + 1, 0)
+        for x in range(8):
+            n = n << 1 | (w >> (14 - 2 * x)) & 1
+    return n
+
+
+def ticker(r: Run, text: str) -> List[tuple[str, int]]:
+    """The characters that the ticker's sprites show inside the box, from
+    the left, each with the color of its pixels, read with the glyphs of
+    the characters in text."""
+    names = {glyph(r, ord(c)): c for c in sorted(set(text))}
+    cells = []
+    for s in range(2, 24):
+        pos, ctl = r.mem.get(SPRITES + 2 * s, 0), r.mem.get(SPRITES + 2 * s + 1, 0)
+        x = (pos & 0xFFFF) - ((pos & 0x8000) << 1)
+        if not ctl >> 31 or pos >> 16 != 16 * ROW_TICKER:
+            continue
+        for j in range(4):
+            if 8 <= x + 8 * j <= 624:
+                words = [r.mem.get(BITMAPS + 128 * (ctl & 0x7F) + 4 * k + j, 0) for k in range(16)]
+                color = max((w >> (4 * i)) & 15 for w in words for i in range(8))
+                cells.append((x + 8 * j, names.get(cell(words), "?"), color))
+    return [(c, k) for _, c, k in sorted(cells)]
 
 
 def news_cases(tmp: str) -> None:
@@ -455,23 +507,36 @@ def news_cases(tmp: str) -> None:
     requests: List[bytes] = []
     r = Run(tmp, NEWS_KEYS, None, answer("ok.http"), basic=True,
             news=lambda: Tls(ctx, TlsHttp({"/news/rss.xml": FEED}, requests)),
-            root=certs["root.der"])
+            root=certs["root.der"], opts=TICKER_DUMPS)
     check("weather.bas, the news: the weather too", r.row(ROW_PLACE) == "Copenhagen",
           r.row(ROW_PLACE))
     check("weather.bas, the news: the request over TLS",
           requests[:1] == [b"GET /news/rss.xml HTTP/1.0\r\nHost: 10.0.0.2\r\n"
                            b"User-Agent: NiceMon-BASIC\r\nConnection: close\r\n\r\n"],
           repr(requests[:1]))
-    head = r.row(ROW_NEWS)
-    check("weather.bas, the news: the box's top, with the host and the page of 3",
-          head.startswith("News from 10.0.0.2") and head.endswith("1/3"), head)
-    for k, want in enumerate(["Ferry service to resume after the storm",
-                              "Minister's 'plan' - what we know",
-                              'Fish & chips prices rise "sharply"']):
-        check(f"weather.bas, the news: headline {k + 1}", r.row(ROW_NEWS + 1 + k) == want,
-              r.row(ROW_NEWS + 1 + k))
-    check("weather.bas, the news: the box's color",
-          r.color(ROW_NEWS + 1, "Ferry") == 0x112FFF, f"{r.color(ROW_NEWS + 1, 'Ferry'):#x}")
+    check("weather.bas, the news: the box's top, with the host",
+          r.row(ROW_NEWS) == "News from 10.0.0.2", r.row(ROW_NEWS))
+    check("weather.bas, the news: the ticker's row, in the box's color, has no text",
+          r.row(ROW_TICKER) == "" and r.words[80 * ROW_TICKER + 1] >> 8 == 0x112FFF,
+          f"{r.row(ROW_TICKER)!r} {r.words[80 * ROW_TICKER + 1] >> 8:#x}")
+    # The 9 headlines kept, one after the other, from a blank at the left
+    # edge, and around again
+    heads = ["Ferry service to resume after the storm", "Minister's 'plan' - what we know",
+             'Fish & chips prices rise "sharply"', "Caf\u00e9 owners in Z\u00fcrich celebrate",
+             "A very long headline " * 6] + [f"Headline number {n}" for n in range(6, 10)]
+    run = " " + "".join(h + "   +++   " for h in heads)
+    colors = "1" + "".join("1" * len(h) + "2" * 9 for h in heads)
+    shown = ticker(r, run)
+    text = "".join(c for c, _ in shown)
+    at = (run + run).find(text)
+    check("weather.bas, the news: the ticker shows the headlines in its sprites, inside the box",
+          len(shown) == 77 and at >= 0, f"{len(shown)} {text!r}")
+    check("weather.bas, the news: the headlines in the color 1, the +++ between them in 2",
+          at >= 0 and all(k == int((colors + colors)[at + i]) or c == " "
+                          for i, (c, k) in enumerate(shown)), repr(shown))
+    check("weather.bas, the news: the ticker's colors, those of the box's text and its top",
+          [r.mem.get(PALETTES + 16 * 2 + i, 0) for i in (1, 2)] == [0xFFFFFF, 0xFFFF00],
+          repr([hex(r.mem.get(PALETTES + 16 * 2 + i, 0)) for i in (1, 2)]))
     r = Run(tmp, NEWS_KEYS, None, answer("ok.http"), basic=True,
             news=lambda: Tls(ctx, TlsHttp({"/news/rss.xml": FEED}, [])))
     check("weather.bas, the news with no root of the server's on the card: why no news",
