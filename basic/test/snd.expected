@@ -144,7 +144,7 @@ Screen:
 |READY.
 U at the halt 000000
 exit 3
-wav: 55930 Hz, 559290 samples, the first sound at sample 2655
+wav: 55930 Hz, 559290 samples, the first sound at sample 2656
      0 ms peak  8176,    60 Hz
     50 ms silence x25
   1300 ms peak  8176,   380 Hz

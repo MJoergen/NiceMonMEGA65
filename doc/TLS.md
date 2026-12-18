@@ -86,9 +86,13 @@ words `0x5C800`–`0x5DBFF` of a program's addresses. The stack starts at
 word in the area, and BASIC's default `HIMEM` ends below it, at
 `0x5C800`. Both test for the image's magic word at `0x8000`. The image
 finds the area as the monitor finds the stack: below BASIC's RAM, by
-the words that BASIC's header has. The area holds the record buffer,
-4 bytes a word, 4.2K words, and the state: the keys, the transcript's
-hash, and the numbers of RSA-4096 and X25519, about 600 words. Where
+the words that BASIC's header has, and addresses it at `0x5C800`, as
+niceemu's memory does not repeat at `0xFFFFC800`. The area holds the
+state, 493 words: the keys, the transcript's hash, HKDF's context, and
+the record to send, and then the record received, 4 bytes a word, 4627
+words, which holds the largest, 16640 bytes. RSA's workspace of 684
+words, in stage 4, takes the end of the record buffer, after the
+bytes that the record buffer still has are moved down. Where
 there is no image, nothing moves. A BASIC built for a table before
 1.12, such as a card's `BASIC-V4.0.ROM`, knows no TLS area, and its
 `HIMEM` stays at `0x5DC00`, over it.
@@ -101,10 +105,10 @@ routine says that they are packed.
 
 | Entry | What it does |
 |---|---|
-| `tls_open` | R1 a TCP handle that `tcp_open` connected, R2 a host name for SNI and the check. Does the handshake, and waits for it, up to 10 s. → R1 0, or an error. |
+| `tls_open` | R1 a TCP handle that `tcp_open` gave, R2 the byte address of a host name for SNI and the check, as `dns_lookup` takes it. Does the handshake, and waits for it, up to 10 s. → R1 0, or an error, with R2 the alert's number. |
 | `tls_send` | As `tcp_send`, on the handle. Splits the bytes into records. |
 | `tls_recv` | As `tcp_recv`. Does not wait. Gives the bytes of the records whose tags fit. |
-| `tls_state` | As `tcp_state`, with a state for a `close_notify` from the server and one for an alert, whose number is in R2. |
+| `tls_state` | As `tcp_state`, with `MON_TCP_PEER_CLOSED` after the server's `close_notify`, and the connection's error after a failure, with the alert's number in R2. |
 | `tls_close` | Sends `close_notify`, then closes the TCP handle. |
 | `sha256_init`, `sha256_add`, `sha256_end` | A context of 26 words that the caller gives. `sha256_end` writes the 8 words of the hash. |
 | `aead_seal`, `aead_open` | ChaCha20-Poly1305 of RFC 8439, of a block of 7 words: the key, the nonce, the extra data and its bytes, the packed buffer and its bytes, and the tag. `aead_open` fails with `MON_E_TLSTAG` when the tag does not fit. |
@@ -122,7 +126,8 @@ date, and a certificate that cannot be parsed.
 - **ClientHello.** TLS 1.3 alone, the one suite, X25519 alone, SNI,
   and the signature schemes `rsa_pss_rsae_sha256` and
   `rsa_pkcs1_sha256`. No ALPN, no PSK, and no early data.
-- **HelloRetryRequest** fails: the client offers no other group.
+- **HelloRetryRequest** fails with `illegal_parameter`: the client
+  offers no other group.
 - **The key schedule** of RFC 8446 §7.1, on HKDF with SHA-256.
 - **The server's messages**: EncryptedExtensions, Certificate,
   CertificateVerify, and Finished, in one or several records, and a
@@ -225,19 +230,23 @@ steps and words in `tls/README.md`.
 
 ### Stage 2: encrypted, not checked
 
-1. [ ] `tlspeer.py` and `make tlstest`, with a peer that echoes.
-2. [ ] ClientHello, ServerHello, and the key schedule. Test: the keys
-       against those of RFC 8448's trace, and `tlspeer.py`'s
-       `SSLKEYLOGFILE`.
-3. [ ] The encrypted messages to Finished, both ways. Test: a handshake
+1. [x] `tlspeer.py` and `make tlstest`, with a peer that echoes.
+2. [x] ClientHello, ServerHello, and the key schedule. Test: the keys
+       against `tlspeer.py`'s `SSLKEYLOGFILE`. RFC 8448's trace uses
+       AES-128-GCM, which the client does not offer, so its keys could
+       not be compared.
+3. [x] The encrypted messages to Finished, both ways. Test: a handshake
        with `tlspeer.py`.
-4. [ ] `tls_send`, `tls_recv`, `tls_state`, and `tls_close`, with
+4. [x] `tls_send`, `tls_recv`, `tls_state`, and `tls_close`, with
        `close_notify`, alerts, KeyUpdate, and tickets. Test: 64 KB
        echoed, in records of every size to 16 KB.
-5. [ ] The bad peers of the handshake and the records.
-6. [ ] The R6: a C program in `examples_c/` or a test program fetches
-       the BBC's feed, `wttr.in`, and Ars Technica, with the times of
-       the handshake and of the body.
+5. [x] The bad peers of the handshake and the records: `tlspeer.py`'s
+       `Raw`, a server of its own records, with 13 faults, and its
+       flight in records of 50 bytes, with padding, and a KeyUpdate.
+6. [x] The R6: `tls/test/fetch.nasm` fetches the BBC's feed,
+       `wttr.in`, and Ars Technica. On 2026-12-18, the connection and
+       the handshake took 177, 411, and 174 ms, and the answers, 28607,
+       211, and 73896 bytes, 159, 35, and 288 ms.
 
 ### Stage 3: BASIC and the news
 

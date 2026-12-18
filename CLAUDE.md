@@ -94,7 +94,9 @@ which fail with `MON_E_NOTLS` without it, and its TLS area of 5K words
 below the stack's room, which lowers `HIMEM` to `0x5C800`; of its
 stages, stage 0, the frame, and stage 1, the pieces, SHA-256, HMAC and
 HKDF, ChaCha20-Poly1305, X25519, RSA's check, and `random_fill`, tested
-with the standards' vectors and a subset of Wycheproof's, are written. `build/rom_32k.bin` and
+with the standards' vectors and a subset of Wycheproof's, are written,
+and so is stage 2, the client, encrypted but with no check of the
+certificates, tested by `make tlstest` against `tools/lib/tlspeer.py`. `build/rom_32k.bin` and
 `build/rom_test_32k.bin` are the ROMs without it, for the Nexys4DDR's
 tests in niceemu and `make cosim`, and `ROM_CUT` of
 `synth/nexys4ddr/Makefile` cuts a bitstream's ROM to its 32K words.
@@ -131,6 +133,7 @@ header is the authoritative address map.
     make tftpd [TFTP_DIR=d] [TFTP_PORT=69] # tools/nicemon.py tftpd for BASIC's LOAD and DIR, with listings for DIR "IP", "*.BIN"; ARGS=--write for SAVE and BSAVE (#155)
     make tftptest         # nicemon.py tftpd, and BASIC's TFTP in niceemu --eth-udp against it, no board
     make tcptest          # the monitor's TCP in niceemu against tools/lib/tcppeer.py, and its timers with --step-time, no board
+    make tlstest          # the TLS client in niceemu against tools/lib/tlspeer.py, no board (needs cryptography)
     make tcpsoak [CONNS=2000] [SEED=1] # BASIC's TCP channels, overlapping, with the channels' and the heap's rules checked (#244), no board
     make weathertest      # examples_c/weather.c (#128): its parse on the host, and the program in niceemu against tools/lib/tcppeer.py, and so examples_basic/weather.bas, and make -C examples_nasm test and make -C examples_basic test (sieve.bas, chess.bas, connect4.bas, gomoku.bas, twinkle.bas, tunes.bas, mandelbrot.bas, mandelfn.bas, mandelc.bas, tennis.bas, maze.bas) in niceemu, no board
     make sdcard CMD=ls    # the board's SD card over the link: ls [PATH], get NAME [DEST], put SRC [NAME], del NAME, mkdir [PATH], --slot N format (ETH= or PORT=); a NAME may be a path, GAMES/CHESS.BIN (#168)
@@ -156,7 +159,7 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
 `nice_cpu/emulator/zig-out/bin/niceemu x.bin`. CI
 (`.github/workflows/ci.yml`, on Ubuntu 24.04) builds niceemu and runs
 `make -C sim -j4 test` and `make cosimtest` on both cores, `make examples`,
-`make -C demo test`, `make -C monitor test`, `make -C basic -j4 test`, `make -C tls test`, `make linktest`, `make tftptest`, `make tcptest`, `make tcpsoak`, `make weathertest`, `make sdtest`, `make screenshottest`, `make -j4 formal`, `make lint`, and `make typecheck`.
+`make -C demo test`, `make -C monitor test`, `make -C basic -j4 test`, `make -C tls test`, `make linktest`, `make tftptest`, `make tcptest`, `make tlstest`, `make tcpsoak`, `make weathertest`, `make sdtest`, `make screenshottest`, `make -j4 formal`, `make lint`, and `make typecheck`.
 
 ## Layout
 
@@ -254,11 +257,13 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   shares, #61), `sdnbd.py` (the whole card as a block device over NBD,
   for a mount on Linux, with sdcard.py's sectors), `tftpd.py` (the
   TFTP server for BASIC's `LOAD` and `DIR`, with listings, #95, and
-  with `--write` for its `SAVE` and `BSAVE`, #155), and `tcppeer.py`
+  with `--write` for its `SAVE` and `BSAVE`, #155), `tlspeer.py` (TLS
+  servers on tcppeer.py, of Python's ssl and of raw records, #235), and `tcppeer.py`
   (a scripted peer on niceemu's frames, #111). The commands in `tools/`
   are `hwtest.py`, `sdtest.py`, `bump.py`, `release.py`, `linktest.py`,
   `tftptest.py`,
-  `tcptest.py` (the monitor's TCP, against `tcppeer.py`), `weathertest.py` (the weather
+  `tcptest.py` (the monitor's TCP, against `tcppeer.py`), `tlstest.py`
+  (the TLS client, against `tlspeer.py`), `weathertest.py` (the weather
   display against it, #128),
   `cosimtest.py`, `romsize.py` (the tables of the ROM's words in
   `monitor/INTERNALS.md` and `basic/README.md` and the demo's in
@@ -323,7 +328,8 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   of it, and the TLS image's at `0x8000` (`tls/`, doc/TLS.md), whose
   header and vectors are all the monitor knows of it, with its pieces,
   `tls_sha.nasm`, `tls_hmac.nasm`, `tls_aead.nasm`, `tls_bn.nasm`,
-  `tls_x25519.nasm`, `tls_rsa.nasm`, and `tls_rand.nasm`, and its tests
+  `tls_x25519.nasm`, `tls_rsa.nasm`, and `tls_rand.nasm`, its client,
+  `tls_client.nasm`, and its tests
   in `tls/test/`, whose units `vectors.py` writes. `basic/`: BASIC
   (`basic.nasm`, the vectors, the main loop (#54, stage 1 #112), its
   scanner of a line (#115), its keywords and messages, the decoder of

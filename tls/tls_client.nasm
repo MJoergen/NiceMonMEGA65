@@ -1,0 +1,1525 @@
+; The TLS 1.3 client of RFC 8446 (doc/TLS.md, stage 2): the entries 46 to
+; 50, tls_open to tls_close, on a TCP connection of the monitor, and the
+; image's reset, which the monitor's net_close calls. The client offers
+; TLS 1.3 alone, TLS_CHACHA20_POLY1305_SHA256 alone, X25519 alone, and the
+; signature schemes rsa_pss_rsae_sha256 and rsa_pkcs1_sha256, with the
+; server's name, and in the middlebox compatibility mode of RFC 8446
+; §D.4: a session id of 32 random bytes, and a ChangeCipherSpec before its
+; Finished. The server's certificates are not checked yet: stage 4 adds
+; that.
+;
+; One connection at a time holds the TLS area (tls_area), from tls_open
+; to tls_close, or to the reset. Its first TS_RBUF words are the state,
+; and the record to send; the rest, TS_RBUF, is the record received, with
+; the bytes of a handshake message that waits for its next record before
+; it. Each buffer is packed, 4 bytes a word, and read and written through
+; the byte window: TS_RB and TS_WB are the byte addresses of their first
+; bytes. The routines here keep the area's address in R12.
+;
+; A record that comes in is read whole into TS_RBUF, its header into
+; TS_RHDR, then its tag is checked, and its text decrypted in place. The
+; handshake's messages are taken from there, and a message that a record
+; ends in the middle of waits at the buffer's start for the rest, which
+; the next record's text follows. The application's data waits there for
+; tls_recv. A record sent is built in TS_WBUF, its text at the word
+; TC_WBODY/4, and its header in the 5 bytes before it, and tcp_send takes
+; it from TS_WPOS to TS_WEND, as much as its ring has room for at each
+; call.
+
+TC_US           .EQU    0xFFFFFF44      ; the microseconds since the reset (nice_cpu's DEVICES.md)
+TC_WAIT         .EQU    10000000        ; tls_open's limit, 10 s in microseconds
+TC_CLOSE        .EQU    1000000         ; tls_close's limit for the bytes to send, 1 s
+TC_MAXREC       .EQU    16640           ; the most bytes of a record's body, 2^14 + 256
+TC_MAXTEXT      .EQU    16384           ; and of its text, 2^14
+TC_CHUNK        .EQU    1024            ; the most bytes of text in a record sent
+TC_CONNECTING   .EQU    1               ; tcp_state's MON_TCP_CONNECTING,
+TC_PEER_CLOSED  .EQU    3               ; and MON_TCP_PEER_CLOSED
+
+; The state of the connection, from the TLS area's first word
+TS_MAGIC        .EQU    0               ; TLS_MAGIC while a connection holds the area
+TS_HANDLE       .EQU    1               ; its TCP handle
+TS_ERR          .EQU    2               ; 0, or the error that ended it
+TS_ALERT        .EQU    3               ; the alert of MON_E_TLSALERT, or the one to send
+TS_EOF          .EQU    4               ; 1 after the server's close_notify
+TS_PHASE        .EQU    5               ; the message that the handshake waits for, P_SH to P_DONE
+TS_KUPD         .EQU    6               ; 1 when a KeyUpdate of the client's waits to be sent
+TS_KEYCHG       .EQU    7               ; 1 after a message that changes the keys, which ends its record
+TS_RGOT         .EQU    8               ; the bytes of the record come in, its header's and its body's
+TS_RLEN         .EQU    9               ; the bytes of its body, then of its text
+TS_RAT          .EQU    10              ; the byte of TS_RBUF where its body is
+TS_RTYPE        .EQU    11              ; its type, and that of its text once it is open
+TS_HPEND        .EQU    12              ; the bytes of a handshake message that wait in TS_RBUF
+TS_APOS         .EQU    13              ; the next byte of the application's data in TS_RBUF
+TS_ALEN         .EQU    14              ; and the bytes of it that wait
+TS_WPOS         .EQU    15              ; the next byte of TS_WBUF to send
+TS_WEND         .EQU    16              ; and the end of its record
+TS_HOST         .EQU    17              ; the byte address of the server's name
+TS_DEAD         .EQU    18              ; a limit of the time, in microseconds
+TS_RB           .EQU    19              ; the byte address of TS_RBUF
+TS_WB           .EQU    20              ; and of TS_WBUF
+TS_MPOS         .EQU    21              ; the byte of TS_RBUF where the message taken starts
+TS_MLEN         .EQU    22              ; and the bytes of its body
+TS_RDIR         .EQU    23              ; D_WORDS: the keys of the records received
+TS_WDIR         .EQU    36              ; D_WORDS: and of the records sent
+TS_RSEC         .EQU    49              ; 8: the server's traffic secret
+TS_WSEC         .EQU    57              ; 8: the client's
+TS_SECRET       .EQU    65              ; 8: the handshake secret, then the master secret
+TS_T            .EQU    73              ; 8: a hash of the transcript
+TS_U            .EQU    81              ; 8: a secret
+TS_PRIV         .EQU    89              ; 8: X25519's scalar, of random_fill with
+TS_RAND         .EQU    97              ; 8: the ClientHello's random, and
+TS_SID          .EQU    105             ; 8: its session id
+TS_PEER         .EQU    113             ; 8: the client's share, then the server's
+TS_RHDR         .EQU    121             ; 2: the header of the record received
+TS_AAD          .EQU    123             ; 2: and that of the record sent
+TS_NONCE        .EQU    125             ; 3: a nonce
+TS_AE           .EQU    128             ; AE_WORDS: an AEAD block
+TS_TAG          .EQU    135             ; 4: its tag
+TS_INFO         .EQU    139             ; 14: an HkdfLabel
+TS_HASH         .EQU    153             ; SHA_WORDS: the hash of the transcript
+TS_KDF          .EQU    179             ; HKDF_WORDS: HKDF's context
+TS_WBUF         .EQU    229             ; TC_WWORDS: the record to send
+TC_WWORDS       .EQU    264
+TS_RBUF         .EQU    493             ; to TLS_WORDS: the record received
+TC_RBYTES       .EQU    4*TLS_WORDS-4*TS_RBUF
+TC_CCS          .EQU    1               ; TS_WBUF's byte of a ChangeCipherSpec,
+TC_WHDR         .EQU    7               ; of the header of a record,
+TC_WBODY        .EQU    12              ; and of its text, at its word TC_WBODYW
+TC_WBODYW       .EQU    3
+
+D_KEY           .EQU    0               ; the keys of one direction: the key, 8 words,
+D_IV            .EQU    8               ; the IV, 3 words,
+D_SEQ           .EQU    11              ; and the sequence number, its high word first
+D_WORDS         .EQU    13
+
+P_SH            .EQU    0               ; the handshake waits for ServerHello,
+P_EE            .EQU    1               ; EncryptedExtensions,
+P_CERT          .EQU    2               ; Certificate,
+P_CV            .EQU    3               ; CertificateVerify,
+P_FIN           .EQU    4               ; and Finished,
+P_DONE          .EQU    5               ; and is over
+
+CT_CCS          .EQU    20              ; the types of the records,
+CT_ALERT        .EQU    21
+CT_HS           .EQU    22
+CT_APP          .EQU    23
+HS_CH           .EQU    1               ; of the handshake's messages,
+HS_SH           .EQU    2
+HS_NST          .EQU    4
+HS_EE           .EQU    8
+HS_CERT         .EQU    11
+HS_CV           .EQU    15
+HS_FIN          .EQU    20
+HS_KU           .EQU    24
+A_CLOSE         .EQU    0               ; and of the alerts
+A_UNEXPECTED    .EQU    10
+A_BADMAC        .EQU    20
+A_OVERFLOW      .EQU    22
+A_FAILURE       .EQU    40
+A_ILLEGAL       .EQU    47
+A_DECODE        .EQU    50
+A_DECRYPT       .EQU    51
+A_CANCELED      .EQU    90
+A_MISSING       .EQU    109
+A_UNSUPEXT      .EQU    110
+
+; t_open: entry 46. R1 a TCP handle, R2 the byte address of the server's
+; name, up to a 0 byte, as dns_lookup takes it. Does the handshake, and
+; waits for it, up to TC_WAIT. R1 = 0, or an error, with the TLS area
+; free again and the handle the caller's to close: MON_E_TLSBUSY while
+; another connection holds the area, and MON_E_THANDLE for a handle that
+; tcp_state does not give as connecting, open, or closed by the peer.
+; R2 = the number of the alert that the server sent, for MON_E_TLSALERT,
+; or of the one sent to it, or 0.
+t_open
+                PUSH    R7
+                PUSH    R8
+                PUSH    R9
+                PUSH    R10
+                PUSH    R11
+                PUSH    R12
+                MOVE    R9, R1
+                MOVE    R10, R2
+                CALL    tls_area
+                MOVE    R12, R1
+                MOVE    R1, MON_E_TLSBUSY
+                CMP     @TS_MAGIC[R12], TLS_MAGIC
+        ?Z      JMP     tc_exit
+                MOVE    R1, R9          ; a handle that connects, or is open
+                CALL    TCP_STATE
+                TST     R1
+        ?N      JMP     tc_exit
+                SUB     R1, R1, TC_CONNECTING
+                CMP     R1, TC_PEER_CLOSED-TC_CONNECTING+1
+                MOVE    R1, MON_E_THANDLE
+        ?!C     JMP     tc_exit
+                MOVE    R1, R12         ; the state cleared
+                MOVE    R2, TS_WBUF
+:
+                CLR     @R1++
+                SUB[M]  R2, R2, 1
+        ?!Z     JMPR    :-
+                MOVE    @TS_MAGIC[R12], TLS_MAGIC
+                MOVE    @TS_HANDLE[R12], R9
+                MOVE    @TS_HOST[R12], R10
+                MOVE    R1, TS_RBUF
+                CALL    tc_sb
+                MOVE    @TS_RB[R12], R1
+                MOVE    R1, TS_WBUF
+                CALL    tc_sb
+                MOVE    @TS_WB[R12], R1
+                ADD     @TS_DEAD[R12], @TC_US, TC_WAIT
+                ADD     R1, R12, TS_PRIV  ; the scalar, the random, and the session id
+                MOVE    R2, 24
+                CALL    t_random
+                ADD     R1, R12, TS_PEER  ; the client's share
+                ADD     R2, R12, TS_PRIV
+                MOVE    R3, tc_nine
+                CALL    t_x25519
+                ADD     R1, R12, TS_HASH
+                CALL    sha_init
+                CALL    tc_hello
+                TST     R1
+        ?!Z     JMP     tc_open_fail
+tc_open_loop
+                CALL    tc_flush
+                TST     R1
+        ?N      JMP     tc_open_fail
+                CALL    tc_get
+                TST     R1
+        ?N      JMP     tc_open_fail
+        ?Z      JMP     tc_open_wait
+                CALL    tc_take
+                TST     R1
+        ?!Z     JMP     tc_open_fail
+                MOVE    R1, MON_E_TLSALERT  ; close_notify in the handshake, with
+                TST     @TS_EOF[R12]    ; TS_ALERT 0
+        ?!Z     JMP     tc_open_fail
+                CMP     @TS_PHASE[R12], P_DONE
+        ?!Z     JMP     tc_open_loop
+                CALL    tc_drain        ; the client's Finished taken by tcp_send
+                TST     R1
+        ?!Z     JMP     tc_open_fail
+                JMP     tc_exit
+tc_open_wait
+                CALL    tc_wait
+                TST     R1
+        ?Z      JMP     tc_open_loop
+tc_open_fail
+                CALL    tc_fail
+                CLR     @TS_MAGIC[R12]
+                MOVE    R2, @TS_ALERT[R12]
+tc_exit
+                POP     R12
+                POP     R11
+                POP     R10
+                POP     R9
+                POP     R8
+                POP     R7
+                RET
+
+; t_send: entry 47. R1 the handle, R2 the byte address of the bytes, R3
+; their number. Seals as many as the record to send takes, TC_CHUNK bytes
+; in each, while tcp_send takes the record before. R1 = the bytes taken,
+; 0 when none, or an error.
+t_send
+                PUSH    R7
+                PUSH    R8
+                PUSH    R9
+                PUSH    R10
+                PUSH    R11
+                PUSH    R12
+                MOVE    R9, R1
+                MOVE    R10, R2
+                MOVE    R11, R3
+                CALL    tc_enter
+        ?!Z     JMP     tc_exit
+                MOVE[M] R1, @TS_ERR[R12]
+        ?!Z     JMP     tc_exit
+                CLR     R7              ; the bytes taken
+tc_send_more
+                CALL    tc_flush
+                TST     R1
+        ?N      JMP     tc_exit
+        ?!Z     JMP     tc_send_done    ; a record waits
+                TST     R11
+        ?Z      JMP     tc_send_done
+                MOVE    R3, R11
+                CMP     R3, TC_CHUNK+1
+        ?!C     MOVE    R3, TC_CHUNK
+                SUB     R11, R11, R3
+                ADD     R7, R7, R3
+                ADD     R1, @TS_WB[R12], TC_WBODY
+                MOVE    R2, R3
+:
+                MOVE    @R1++, @R10++
+                SUB[M]  R2, R2, 1
+        ?!Z     JMPR    :-
+                MOVE    R4, CT_APP
+                CALL    tc_seal
+                JMPR    tc_send_more
+tc_send_done
+                MOVE    R1, R7
+                JMP     tc_exit
+
+; t_recv: entry 48. R1 the handle, R2 the byte address of a buffer, R3 its
+; bytes. Copies up to that many of the application's data, of the records
+; whose tags fit, and reads as many records as tcp_recv has the bytes of,
+; but does not wait. R1 = the bytes copied, 0 when none wait, MON_E_TEOF
+; once the server closed and every byte is read, or an error.
+t_recv
+                PUSH    R7
+                PUSH    R8
+                PUSH    R9
+                PUSH    R10
+                PUSH    R11
+                PUSH    R12
+                MOVE    R9, R1
+                MOVE    R10, R2
+                MOVE    R11, R3
+                CALL    tc_enter
+        ?!Z     JMP     tc_exit
+                CALL    tc_flush
+                TST     R1
+        ?N      JMP     tc_exit
+tc_recv_more
+                MOVE[M] R1, @TS_ALEN[R12]
+        ?!Z     JMP     tc_recv_copy
+                MOVE[M] R1, @TS_ERR[R12]
+        ?!Z     JMP     tc_exit
+                MOVE    R1, MON_E_TEOF
+                TST     @TS_EOF[R12]
+        ?!Z     JMP     tc_exit
+                CALL    tc_get
+                TST     R1
+        ?Z      JMP     tc_exit
+        ?N      JMP     tc_recv_end
+                CALL    tc_take
+                TST     R1
+        ?Z      JMPR    tc_recv_more
+                CALL    tc_fail
+                JMP     tc_exit
+tc_recv_end
+                CMP     R1, MON_E_TEOF  ; TCP's end, between records
+        ?Z      MOVE    @TS_EOF[R12], 1
+        ?!Z     CALL    tc_fail
+                JMP     tc_exit
+tc_recv_copy
+                CMP     R11, R1
+        ?C      MOVE    R1, R11
+                MOVE[M] R7, R1          ; the bytes copied
+        ?Z      JMP     tc_exit
+                ADD     R2, @TS_RB[R12], @TS_APOS[R12]
+                MOVE    R3, R7
+:
+                MOVE    @R10++, @R2++
+                SUB[M]  R3, R3, 1
+        ?!Z     JMPR    :-
+                ADD     @TS_APOS[R12], @TS_APOS[R12], R7
+                SUB     @TS_ALEN[R12], @TS_ALEN[R12], R7
+                MOVE    R1, R7
+                JMP     tc_exit
+
+; t_state: entry 49. R1 the handle. Sends what waits to be sent, as tcp_send
+; takes it. R1 = the error that ended the connection, with the alert's
+; number in R2 for MON_E_TLSALERT, MON_TCP_PEER_CLOSED after the server's
+; close_notify, or the state that tcp_state gives the handle.
+t_state
+                PUSH    R7
+                PUSH    R8
+                PUSH    R9
+                PUSH    R10
+                PUSH    R11
+                PUSH    R12
+                MOVE    R9, R1
+                CALL    tc_enter
+        ?!Z     JMP     tc_exit
+                CALL    tc_flush
+                MOVE    R2, @TS_ALERT[R12]
+                MOVE[M] R1, @TS_ERR[R12]
+        ?!Z     JMP     tc_exit
+                MOVE    R1, TC_PEER_CLOSED
+                TST     @TS_EOF[R12]
+        ?!Z     JMP     tc_exit
+                MOVE    R1, R9
+                CALL    TCP_STATE
+                JMP     tc_exit
+
+; t_close: entry 50. R1 the handle. Sends close_notify after the bytes that
+; wait, as tcp_send takes them within TC_CLOSE, then closes the handle, as
+; tcp_close with R2 0 does, and frees the TLS area. R1 = tcp_close's.
+t_close
+                PUSH    R7
+                PUSH    R8
+                PUSH    R9
+                PUSH    R10
+                PUSH    R11
+                PUSH    R12
+                MOVE    R9, R1
+                CALL    tc_enter
+        ?!Z     JMP     tc_exit
+                TST     @TS_ERR[R12]
+        ?!Z     JMP     tc_close_tcp
+                ADD     @TS_DEAD[R12], @TC_US, TC_CLOSE
+                CALL    tc_drain
+                TST     R1
+        ?!Z     JMP     tc_close_tcp
+                MOVE    R1, A_CLOSE
+                CALL    tc_alert
+                CALL    tc_drain
+tc_close_tcp
+                CLR     @TS_MAGIC[R12]
+                MOVE    R1, R9
+                CLR     R2
+                CALL    TCP_CLOSE
+                JMP     tc_exit
+
+; t_reset: the image's last vector, which the monitor's net_close calls at
+; the cold start and when a program ends: the TLS area freed, as the TCP
+; handles are. Uses R1 and R2.
+t_reset
+                CALL    tls_area
+                CLR     @TS_MAGIC[R1]
+                RET
+
+; tc_enter: for the entries but tls_open: R12 = the TLS area, and R1 = 0,
+; with Z set, when the area holds the connection of the handle R9, or
+; MON_E_THANDLE. Uses R1 and R2.
+tc_enter
+                CALL    tls_area
+                MOVE    R12, R1
+                CLR     R1
+                CMP     @TS_MAGIC[R12], TLS_MAGIC
+        ?!Z     MOVE    R1, MON_E_THANDLE
+                CMP     @TS_HANDLE[R12], R9
+        ?!Z     MOVE    R1, MON_E_THANDLE
+                TST     R1
+                RET
+
+; tc_sb: R1 = the byte address of the TLS area's word R1. Uses R1.
+tc_sb
+                ADD     R1, R1, R12
+                SHL     R1, R1, 2
+                ADD     R1, R1, TEXT_B
+                RET
+
+; tc_wait: the network polled. R1 = 0, or MON_E_TTIMEOUT past TS_DEAD.
+; Uses R1-R6.
+tc_wait
+                CALL    NET_POLL
+                SUB[M]  R1, @TC_US, @TS_DEAD[R12]
+                MOVE    R1, MON_E_TTIMEOUT
+        ?N      CLR     R1
+                RET
+
+; tc_drain: the record to send given to tcp_send whole, and the network
+; polled while it waits, up to TS_DEAD. R1 = 0, or an error. Uses R1-R6.
+tc_drain
+                CALL    tc_flush
+                TST     R1
+        ?N      RET
+        ?Z      RET
+                CALL    tc_wait
+                TST     R1
+        ?Z      JMPR    tc_drain
+                RET
+
+; tc_die: the connection ended with the error R1, unless it had one. R1 =
+; its error. Uses R1.
+tc_die
+                TST     @TS_ERR[R12]
+        ?Z      MOVE    @TS_ERR[R12], R1
+                MOVE    R1, @TS_ERR[R12]
+                RET
+
+; tc_fail: the error R1 ends the connection, unless it had one: for
+; MON_E_TLSPROTO and MON_E_TLSTAG, the alert TS_ALERT, or else
+; handshake_failure or bad_record_mac, sent to the server first. R1 = the
+; connection's error. Uses R1-R6.
+tc_fail
+                TST     @TS_ERR[R12]
+        ?!Z     JMP     tc_fail_end
+                MOVE    @TS_ERR[R12], R1
+                CMP     R1, MON_E_TLSTAG
+        ?Z      MOVE    @TS_ALERT[R12], A_BADMAC
+        ?Z      JMP     :+
+                CMP     R1, MON_E_TLSPROTO
+        ?!Z     JMP     tc_fail_end
+                TST     @TS_ALERT[R12]
+        ?Z      MOVE    @TS_ALERT[R12], A_FAILURE
+:
+                MOVE    R1, @TS_ALERT[R12]
+                CALL    tc_alert
+tc_fail_end
+                MOVE    R1, @TS_ERR[R12]
+                RET
+
+; tc_bad: the handshake or a record broke the protocol, R1 the alert's
+; number, as the routines of the handshake jump to it. R1 =
+; MON_E_TLSPROTO. tc_unexp, tc_decode, and tc_illegal: the same with the
+; alert. Uses R1.
+tc_unexp
+                MOVE    R1, A_UNEXPECTED
+                JMPR    tc_bad
+tc_decode
+                MOVE    R1, A_DECODE
+                JMPR    tc_bad
+tc_illegal
+                MOVE    R1, A_ILLEGAL
+tc_bad
+                MOVE    @TS_ALERT[R12], R1
+                MOVE    R1, MON_E_TLSPROTO
+                RET
+
+; tc_flush: the bytes of TS_WBUF's record that wait given to tcp_send, as
+; many as it takes, and a KeyUpdate that waits sent once the record is.
+; R1 = 0 when none wait, 1 when some do, or an error of tcp_send, which
+; ends the connection. Uses R1-R6.
+tc_flush
+                MOVE    R2, @TS_WPOS[R12]
+                SUB[M]  R3, @TS_WEND[R12], R2
+        ?Z      JMP     tc_flush_done
+                ADD     R2, R2, @TS_WB[R12]
+                MOVE    R1, @TS_HANDLE[R12]
+                CALL    TCP_SEND
+                TST     R1
+        ?N      JMP     tc_die
+                ADD     @TS_WPOS[R12], @TS_WPOS[R12], R1
+                MOVE    R1, 1
+                CMP     @TS_WPOS[R12], @TS_WEND[R12]
+        ?!Z     RET
+tc_flush_done
+                CLR     R1
+                TST     @TS_KUPD[R12]
+        ?Z      RET
+                CLR     @TS_KUPD[R12]
+                ADD     R1, @TS_WB[R12], TC_WBODY  ; KeyUpdate, update_not_requested
+                MOVE    @R1++, HS_KU
+                CLR     @R1++
+                CLR     @R1++
+                MOVE    @R1++, 1
+                CLR     @R1
+                MOVE    R3, 5
+                MOVE    R4, CT_HS
+                CALL    tc_seal
+                ADD     R1, R12, TS_WSEC  ; then the client's next secret
+                MOVE    R2, R1
+                CALL    tc_update
+                MOVE    R1, TS_WDIR
+                MOVE    R2, TS_WSEC
+                CALL    tc_set
+                JMP     tc_flush
+
+; tc_plain: the R3 bytes at TS_WBUF's byte TC_WBODY made a record of the
+; type R4, not encrypted, with the header before them, 0x0301 its version
+; for the ClientHello and 0x0303 for an alert. Uses R1-R4.
+tc_plain
+                ADD     R1, @TS_WB[R12], TC_WHDR
+                MOVE    @R1++, R4
+                MOVE    @R1++, 3
+                MOVE    R2, 3
+                CMP     R4, CT_HS
+        ?Z      MOVE    R2, 1
+                MOVE    @R1++, R2
+                SHR     R2, R3, 8
+                MOVE    @R1++, R2
+                MOVE    @R1, R3
+                MOVE    @TS_WPOS[R12], TC_WHDR
+                ADD     @TS_WEND[R12], R3, TC_WBODY
+                RET
+
+; tc_seal: the R3 bytes at TS_WBUF's byte TC_WBODY sealed as a record of
+; TLS 1.3 of the type R4, with the keys of TS_WDIR: the type after them,
+; the tag after it, and the header before them, which TS_WPOS and TS_WEND
+; then name. Uses R1-R6.
+tc_seal
+                PUSH    R7
+                ADD     R1, @TS_WB[R12], TC_WBODY
+                ADD     R1, R1, R3
+                MOVE    @R1, R4         ; the type, after the text
+                ADD     R7, R3, 1       ; the bytes to seal
+                MOVE    R1, TS_AAD      ; the header, the extra data
+                CALL    tc_sb
+                MOVE    R2, R1
+                MOVE    @R2++, CT_APP
+                MOVE    @R2++, 3
+                MOVE    @R2++, 3
+                ADD     R3, R7, 16
+                SHR     R4, R3, 8
+                MOVE    @R2++, R4
+                MOVE    @R2, R3
+                ADD     R2, @TS_WB[R12], TC_WHDR
+                MOVE    R3, 5
+:
+                MOVE    @R2++, @R1++
+                SUB[M]  R3, R3, 1
+        ?!Z     JMPR    :-
+                ADD     R1, R12, TS_WDIR
+                CALL    tc_nonce
+                ADD     @TS_AE+AE_KEY[R12], R12, TS_WDIR+D_KEY
+                ADD     @TS_AE+AE_AAD[R12], R12, TS_AAD
+                ADD     @TS_AE+AE_BUF[R12], R12, TS_WBUF+TC_WBODYW
+                MOVE    @TS_AE+AE_LEN[R12], R7
+                CLR     R2
+                CALL    tc_aead
+                MOVE    R1, TS_TAG      ; the tag, after the type
+                CALL    tc_sb
+                ADD     R2, @TS_WB[R12], TC_WBODY
+                ADD     R2, R2, R7
+                MOVE    R3, 16
+:
+                MOVE    @R2++, @R1++
+                SUB[M]  R3, R3, 1
+        ?!Z     JMPR    :-
+                ADD     R1, R12, TS_WDIR
+                CALL    tc_seq
+                MOVE    @TS_WPOS[R12], TC_WHDR
+                ADD     @TS_WEND[R12], R7, TC_WBODY+16
+                POP     R7
+                RET
+
+; tc_aead: the AEAD of the block TS_AE, whose key, buffer, length, and
+; extra data are set, with the nonce TS_NONCE, the extra data's 5 bytes,
+; and the tag TS_TAG: to seal for R2 0, and to open for R2 1. R1 = 0, or
+; MON_E_TLSTAG. Uses R1-R6.
+tc_aead
+                ADD     @TS_AE+AE_NONCE[R12], R12, TS_NONCE
+                MOVE    @TS_AE+AE_AADLEN[R12], 5
+                ADD     @TS_AE+AE_TAG[R12], R12, TS_TAG
+                ADD     R1, R12, TS_AE
+                JMP     ae_run
+
+; tc_nonce: TS_NONCE = the IV of the direction at the plain address R1,
+; XOR its sequence number, 64 bits big-endian at the end. Uses R1-R6.
+tc_nonce
+                MOVE    R3, R1
+                MOVE    @TS_NONCE[R12], @D_IV[R3]
+                MOVE    R2, @D_SEQ[R3]
+                CALL    bswap
+                XOR     @TS_NONCE+1[R12], @D_IV+1[R3], R2
+                MOVE    R2, @D_SEQ+1[R3]
+                CALL    bswap
+                XOR     @TS_NONCE+2[R12], @D_IV+2[R3], R2
+                RET
+
+; tc_seq: the sequence number of the direction at R1 counted. Uses no
+; register.
+tc_seq
+                ADD[M]  @D_SEQ+1[R1], @D_SEQ+1[R1], 1
+        ?C      ADD     @D_SEQ[R1], @D_SEQ[R1], 1
+                RET
+
+; tc_alert: the alert R1, a warning for close_notify and else fatal, sent
+; at best effort, when the record before it is sent: encrypted once the
+; ServerHello came, and else in the clear. Uses R1-R6.
+tc_alert
+                PUSH    R7
+                MOVE    R7, R1
+                CALL    tc_flush
+                TST     R1
+        ?!Z     JMP     :++
+                ADD     R1, @TS_WB[R12], TC_WBODY
+                MOVE    R2, 2
+                TST     R7
+        ?Z      MOVE    R2, 1
+                MOVE    @R1++, R2
+                MOVE    @R1, R7
+                MOVE    R3, 2
+                MOVE    R4, CT_ALERT
+                CMP     @TS_PHASE[R12], P_SH
+        ?Z      JMPR    :+
+                CALL    tc_seal
+                CALL    tc_flush
+                JMPR    :++
+:
+                CALL    tc_plain
+                CALL    tc_flush
+:
+                POP     R7
+                RET
+
+; tc_get: more of the record that comes in, as much as tcp_recv gives:
+; its header to TS_RHDR, and its body to TS_RBUF from TS_RAT, the first
+; word after the handshake's bytes that wait there. R1 = 1 once the
+; record is whole, 0 while it is not, or an error: MON_E_TEOF at the end
+; of the connection between records, MON_E_TLSPROTO in a record or for
+; one too long, or that of tcp_recv. Uses R1-R6.
+tc_get
+                MOVE    R4, @TS_RGOT[R12]
+                CMP     R4, 5
+        ?!C     JMP     tc_get_body
+                MOVE    R1, TS_RHDR     ; the header
+                CALL    tc_sb
+                ADD     R2, R1, R4
+                SUB     R3, 5, R4
+                MOVE    R1, @TS_HANDLE[R12]
+                CALL    TCP_RECV
+                TST     R1
+        ?N      JMP     tc_get_err
+        ?Z      RET
+                ADD     @TS_RGOT[R12], @TS_RGOT[R12], R1
+                CMP     @TS_RGOT[R12], 5
+        ?!Z     JMPR    tc_get
+                MOVE    R1, TS_RHDR     ; the body's length, which TS_RBUF takes
+                CALL    tc_sb
+                ADD     R1, R1, 3
+                MOVE    R2, @R1++
+                SHL     R2, R2, 8
+                OR      R2, R2, @R1
+                MOVE    @TS_RLEN[R12], R2
+                CMP     R2, TC_MAXREC+1
+        ?!C     JMP     tc_get_long
+                ADD     R1, @TS_HPEND[R12], 3
+                AND     R1, R1, 0xFFFFFFFC
+                MOVE    @TS_RAT[R12], R1
+                ADD     R1, R1, R2
+                CMP     R1, TC_RBYTES+1
+        ?!C     JMP     tc_get_long
+                MOVE    R4, 5
+tc_get_body
+                SUB     R3, R4, 5       ; the body's bytes in,
+                SUB[M]  R3, @TS_RLEN[R12], R3  ; and to come
+        ?Z      JMP     tc_get_whole
+                ADD     R2, @TS_RAT[R12], @TS_RB[R12]
+                ADD     R2, R2, R4
+                SUB     R2, R2, 5
+                MOVE    R1, @TS_HANDLE[R12]
+                CALL    TCP_RECV
+                TST     R1
+        ?N      JMP     tc_get_err
+        ?Z      RET
+                ADD     @TS_RGOT[R12], @TS_RGOT[R12], R1
+                MOVE    R4, @TS_RGOT[R12]
+                JMPR    tc_get_body
+tc_get_whole
+                CLR     @TS_RGOT[R12]
+                MOVE    R1, 1
+                RET
+tc_get_err
+                CMP     R1, MON_E_TEOF
+        ?!Z     RET
+                TST     @TS_RGOT[R12]   ; in a record
+        ?!Z     JMP     tc_decode
+                RET
+tc_get_long
+                MOVE    R1, A_OVERFLOW
+                JMP     tc_bad
+
+; tc_rec: the record of tc_get opened: an encrypted one's tag checked, its
+; text decrypted, and its type found before the zeros of its end, and its
+; text moved to TS_HPEND, after the handshake's bytes that wait. A
+; ChangeCipherSpec of the handshake is passed over. R1 = 0, with the
+; text's type in TS_RTYPE and its bytes in TS_RLEN, or an error. Uses
+; R1-R6.
+tc_rec
+                MOVE    R1, TS_RHDR
+                CALL    tc_sb
+                MOVE    R2, @R1
+                MOVE    @TS_RTYPE[R12], R2
+                CMP     R2, CT_CCS
+        ?Z      JMP     tc_rec_ccs
+                CMP     @TS_PHASE[R12], P_SH
+        ?Z      JMP     tc_rec_plain
+                CMP     R2, CT_APP
+        ?!Z     JMP     tc_unexp
+                MOVE    R3, @TS_RLEN[R12]
+                CMP     R3, 17
+        ?C      JMP     tc_decode
+                ADD     R2, @TS_RAT[R12], R3  ; the tag to TS_TAG
+                SUB     R2, R2, 16
+                ADD     R2, R2, @TS_RB[R12]
+                MOVE    R1, TS_TAG
+                CALL    tc_sb
+                MOVE    R3, 16
+:
+                MOVE    @R1++, @R2++
+                SUB[M]  R3, R3, 1
+        ?!Z     JMPR    :-
+                ADD     R1, R12, TS_RDIR
+                CALL    tc_nonce
+                ADD     @TS_AE+AE_KEY[R12], R12, TS_RDIR+D_KEY
+                ADD     @TS_AE+AE_AAD[R12], R12, TS_RHDR
+                MOVE    R1, @TS_RAT[R12]
+                SHR     R1, R1, 2
+                ADD     R1, R1, R12
+                ADD     @TS_AE+AE_BUF[R12], R1, TS_RBUF
+                SUB     @TS_AE+AE_LEN[R12], @TS_RLEN[R12], 16
+                MOVE    R2, 1
+                CALL    tc_aead
+                TST     R1
+        ?!Z     RET
+                ADD     R1, R12, TS_RDIR
+                CALL    tc_seq
+                SUB     R4, @TS_RLEN[R12], 16  ; the type, the last byte not 0
+                ADD     R1, @TS_RAT[R12], R4
+                ADD     R1, R1, @TS_RB[R12]
+:
+                SUB[M]  R4, R4, 1
+        ?C      JMP     tc_unexp
+                SUB     R1, R1, 1
+                MOVE[M] R2, @R1
+        ?Z      JMPR    :-
+                MOVE    @TS_RTYPE[R12], R2
+                MOVE    @TS_RLEN[R12], R4
+                CMP     R4, TC_MAXTEXT+1
+        ?!C     JMP     tc_get_long
+                JMPR    tc_rec_move
+tc_rec_plain
+                CMP     @TS_RLEN[R12], TC_MAXTEXT+1
+        ?!C     JMP     tc_get_long
+                CMP     R2, CT_HS
+        ?Z      JMPR    tc_rec_move
+                CMP     R2, CT_ALERT
+        ?!Z     JMP     tc_unexp
+tc_rec_move
+                MOVE    R1, @TS_HPEND[R12]  ; the text, after the bytes that wait
+                SUB[M]  R3, @TS_RAT[R12], R1
+        ?Z      JMPR    :++
+                ADD     R1, R1, @TS_RB[R12]
+                ADD     R2, R1, R3
+                MOVE[M] R3, @TS_RLEN[R12]
+        ?Z      JMPR    :++
+:
+                MOVE    @R1++, @R2++
+                SUB[M]  R3, R3, 1
+        ?!Z     JMPR    :-
+:
+                MOVE    @TS_RAT[R12], @TS_HPEND[R12]
+                CLR     R1
+                RET
+tc_rec_ccs
+                CMP     @TS_PHASE[R12], P_DONE  ; in the handshake alone,
+        ?Z      JMP     tc_unexp
+                CMP     @TS_RLEN[R12], 1  ; one byte 1
+        ?!Z     JMP     tc_unexp
+                ADD     R1, @TS_RAT[R12], @TS_RB[R12]
+                CMP     @R1, 1
+        ?!Z     JMP     tc_unexp
+                CLR     @TS_RLEN[R12]
+                CLR     R1
+                RET
+
+; tc_take: a whole record of tc_get, opened and taken: the handshake's
+; messages, an alert, or the application's data, which then waits in
+; TS_RBUF for tls_recv. R1 = 0, or an error. Uses R1-R6, and R7-R11 across
+; the calls, saved.
+tc_take
+                CALL    tc_rec
+                TST     R1
+        ?!Z     RET
+                MOVE    R2, @TS_RTYPE[R12]
+                CMP     R2, CT_CCS
+        ?Z      RET
+                CMP     R2, CT_HS
+        ?Z      JMP     tc_hs
+                TST     @TS_HPEND[R12]  ; but a message waits for more
+        ?!Z     JMP     tc_unexp
+                CMP     R2, CT_ALERT
+        ?Z      JMPR    tc_alerted
+                CMP     @TS_PHASE[R12], P_DONE  ; the application's data
+        ?!Z     JMP     tc_unexp
+                CLR     @TS_APOS[R12]
+                MOVE    @TS_ALEN[R12], @TS_RLEN[R12]
+                RET
+tc_alerted
+                CMP     @TS_RLEN[R12], 2
+        ?!Z     JMP     tc_decode
+                ADD     R1, @TS_RB[R12], 1
+                MOVE[M] R2, @R1         ; the alert's number
+        ?Z      JMPR    :+
+                CLR     R1
+                CMP     R2, A_CANCELED  ; a warning that close_notify follows
+        ?Z      RET
+                MOVE    @TS_ALERT[R12], R2
+                MOVE    R1, MON_E_TLSALERT
+                JMP     tc_die
+:
+                MOVE    @TS_EOF[R12], 1  ; close_notify
+                CLR     R1
+                RET
+
+; tc_hs: the handshake's text of the record taken, after the bytes of a
+; message that wait: each whole message taken, by tc_msg, and the bytes of
+; a message that is not, moved to TS_RBUF's start for the next record. A
+; message that changes the keys ends its record. R1 = 0, or an error.
+; Uses R1-R11, R7-R11 saved.
+tc_hs
+                PUSH    R7
+                PUSH    R8
+                PUSH    R9
+                PUSH    R10
+                PUSH    R11
+                ADD     R10, @TS_HPEND[R12], @TS_RLEN[R12]  ; the bytes in all
+                CLR     R11             ; and the next message's first byte
+                CLR     @TS_KEYCHG[R12]
+tc_hs_next
+                SUB     R1, R10, R11
+                CMP     R1, 4
+        ?C      JMP     tc_hs_rest
+                ADD     R8, @TS_RB[R12], R11
+                MOVE    R7, @R8++       ; the message's type
+                MOVE    R3, @R8++       ; and length
+                SHL     R3, R3, 8
+                OR      R3, R3, @R8++
+                SHL     R3, R3, 8
+                OR      R3, R3, @R8++
+                SUB     R1, R1, 4
+                CMP     R1, R3
+        ?C      JMP     tc_hs_part
+                TST     @TS_KEYCHG[R12]
+        ?!Z     JMP     tc_hs_unexp
+                MOVE    @TS_MPOS[R12], R11
+                MOVE    @TS_MLEN[R12], R3
+                ADD     R11, R11, R3
+                ADD     R11, R11, 4
+                MOVE    R9, R3
+                CALL    tc_msg
+                TST     R1
+        ?Z      JMPR    tc_hs_next
+                JMP     tc_hs_end
+tc_hs_part
+                ADD     R3, R3, 4       ; a message that TS_RBUF cannot hold
+                CMP     R3, TC_RBYTES-3
+        ?!C     JMP     tc_hs_long
+tc_hs_rest
+                SUB[M]  R3, R10, R11    ; the bytes of a message not whole
+                MOVE    @TS_HPEND[R12], R3
+        ?Z      JMP     tc_hs_ok
+                TST     @TS_KEYCHG[R12]
+        ?!Z     JMP     tc_hs_unexp
+                TST     R11
+        ?Z      JMP     tc_hs_ok
+                ADD     R1, @TS_RB[R12], R11
+                MOVE    R2, @TS_RB[R12]
+:
+                MOVE    @R2++, @R1++
+                SUB[M]  R3, R3, 1
+        ?!Z     JMPR    :-
+tc_hs_ok
+                CLR     R1
+                JMP     tc_hs_end
+tc_hs_long
+                CALL    tc_get_long
+                JMP     tc_hs_end
+tc_hs_unexp
+                CALL    tc_unexp
+tc_hs_end
+                POP     R11
+                POP     R10
+                POP     R9
+                POP     R8
+                POP     R7
+                RET
+
+; tc_msg: the handshake's message of the type R7, whose body is the R9
+; bytes at the byte address R8, at TS_MPOS of TS_RBUF, taken in the phase
+; TS_PHASE, and added to the transcript, but after the handshake. R1 = 0,
+; or an error. Uses R1-R9, and keeps R10 and R11.
+tc_msg
+                MOVE    R1, @TS_PHASE[R12]
+                CMP     R1, P_DONE
+        ?Z      JMP     tc_post
+                CMP     R1, P_FIN
+        ?Z      JMP     tc_fin
+                CALL    tc_hash_msg
+                MOVE    R1, @TS_PHASE[R12]
+                CMP     R1, P_SH
+        ?Z      JMP     tc_sh
+                CMP     R1, P_EE
+        ?Z      JMPR    tc_ee
+                CMP     R1, P_CERT
+        ?Z      JMPR    tc_cert
+                CMP     R7, HS_CV       ; P_CV: CertificateVerify, not checked yet
+        ?!Z     JMP     tc_unexp
+                MOVE    @TS_PHASE[R12], P_FIN
+                CLR     R1
+                RET
+tc_ee
+                CMP     R7, HS_EE       ; EncryptedExtensions, passed over
+        ?!Z     JMP     tc_unexp
+                MOVE    @TS_PHASE[R12], P_CERT
+                CLR     R1
+                RET
+tc_cert
+                CMP     R7, HS_CERT     ; Certificate, not checked yet, and no CertificateRequest
+        ?!Z     JMP     tc_unexp
+                MOVE    @TS_PHASE[R12], P_CV
+                CLR     R1
+                RET
+
+; tc_hash_msg: the message at TS_MPOS, its header and its TS_MLEN bytes,
+; added to the transcript's hash. Uses R1-R6.
+tc_hash_msg
+                ADD     R1, R12, TS_HASH
+                ADD     R2, @TS_RB[R12], @TS_MPOS[R12]
+                ADD     R3, @TS_MLEN[R12], 4
+                JMP     sha_add
+
+; tc_get16: R1 = the 16 bits big-endian at the byte address R8, which
+; moves past them. Uses R1.
+tc_get16
+                MOVE    R1, @R8++
+                SHL     R1, R1, 8
+                OR      R1, R1, @R8++
+                RET
+
+; tc_sh: ServerHello, as tc_msg takes it: TLS 1.3, the one suite, the
+; session id that the client sent, and X25519's share, not a
+; HelloRetryRequest, which asks for a group that the client did not offer;
+; then the handshake's keys (RFC 8446 §7.1). Uses R1-R9.
+tc_sh
+                CMP     R7, HS_SH
+        ?!Z     JMP     tc_unexp
+                SUB[M]  R9, R9, 72      ; the bytes after the fixed part
+        ?C      JMP     tc_decode
+                CALL    tc_get16        ; legacy_version
+                CMP     R1, 0x0303
+        ?!Z     JMP     tc_illegal
+                MOVE    R2, tc_hrr*4+TEXT_B  ; the random, not HelloRetryRequest's
+                CALL    tc_diff
+                TST     R4              ; HelloRetryRequest: the client offered
+        ?Z      JMP     tc_illegal      ; its share of its one group
+                MOVE    R1, @R8++       ; the session id
+                CMP     R1, 32
+        ?!Z     JMP     tc_illegal
+                MOVE    R1, TS_SID
+                CALL    tc_sb
+                MOVE    R2, R1
+                CALL    tc_diff
+                TST     R4
+        ?!Z     JMP     tc_illegal
+                CALL    tc_get16        ; the suite
+                CMP     R1, 0x1303
+        ?!Z     JMP     tc_illegal
+                MOVE    R1, @R8++       ; the compression
+                TST     R1
+        ?!Z     JMP     tc_illegal
+                CALL    tc_get16        ; the extensions' bytes
+                CMP     R1, R9
+        ?!Z     JMP     tc_decode
+                CLR     R7              ; bit 0 for supported_versions, bit 1 for key_share
+tc_sh_ext
+                TST     R9
+        ?Z      JMP     tc_sh_end
+                SUB[M]  R9, R9, 4
+        ?C      JMP     tc_decode
+                CALL    tc_get16
+                MOVE    R5, R1
+                CALL    tc_get16
+                MOVE    R6, R1
+                SUB[M]  R9, R9, R6
+        ?C      JMP     tc_decode
+                CMP     R5, 0x002B
+        ?Z      JMPR    tc_sh_version
+                CMP     R5, 0x0033
+        ?Z      JMPR    tc_sh_share
+                MOVE    R1, A_UNSUPEXT
+                JMP     tc_bad
+tc_sh_version
+                CMP     R6, 2
+        ?!Z     JMP     tc_decode
+                CALL    tc_get16
+                CMP     R1, 0x0304
+        ?!Z     JMP     tc_illegal
+                OR      R7, R7, 1
+                JMPR    tc_sh_ext
+tc_sh_share
+                CMP     R6, 36
+        ?!Z     JMP     tc_decode
+                CALL    tc_get16
+                CMP     R1, 0x001D
+        ?!Z     JMP     tc_illegal
+                CALL    tc_get16
+                CMP     R1, 32
+        ?!Z     JMP     tc_decode
+                MOVE    R1, TS_PEER
+                CALL    tc_sb
+                MOVE    R2, 32
+:
+                MOVE    @R1++, @R8++
+                SUB[M]  R2, R2, 1
+        ?!Z     JMPR    :-
+                OR      R7, R7, 2
+                JMP     tc_sh_ext
+tc_sh_end
+                MOVE    R1, A_MISSING
+                CMP     R7, 3
+        ?!Z     JMP     tc_bad
+                ADD     R1, R12, TS_U   ; the shared secret, not 0
+                ADD     R2, R12, TS_PRIV
+                ADD     R3, R12, TS_PEER
+                CALL    t_x25519
+                ADD     R1, R12, TS_U
+                MOVE    R2, 8
+                CLR     R3
+:
+                OR      R3, R3, @R1++
+                SUB[M]  R2, R2, 1
+        ?!Z     JMPR    :-
+                TST     R3
+        ?Z      JMP     tc_illegal
+                MOVE    R1, TS_U        ; the handshake secret
+                CALL    tc_sb
+                MOVE    R4, R1
+                ADD     R1, R12, TS_KDF
+                MOVE    R2, tc_derived*4+TEXT_B
+                MOVE    R3, 32
+                MOVE    R5, 32
+                ADD     R6, R12, TS_SECRET
+                CALL    hkdf_extract
+                CALL    tc_snap         ; and the traffic secrets
+                ADD     R1, R12, TS_WSEC
+                MOVE    R3, tc_l_chs
+                CALL    tc_derive
+                ADD     R1, R12, TS_RSEC
+                MOVE    R3, tc_l_shs
+                CALL    tc_derive
+                ADD     R1, R12, TS_U   ; the master secret
+                MOVE    R3, tc_l_derived
+                MOVE    R5, tc_empty
+                CALL    tc_derive5
+                MOVE    R1, TS_U
+                CALL    tc_sb
+                MOVE    R2, R1
+                ADD     R1, R12, TS_KDF
+                MOVE    R3, 32
+                MOVE    R4, tc_zero*4+TEXT_B
+                MOVE    R5, 32
+                ADD     R6, R12, TS_SECRET
+                CALL    hkdf_extract
+                MOVE    R1, TS_RDIR
+                MOVE    R2, TS_RSEC
+                CALL    tc_set
+                MOVE    R1, TS_WDIR
+                MOVE    R2, TS_WSEC
+                CALL    tc_set
+                MOVE    @TS_PHASE[R12], P_EE
+                MOVE    @TS_KEYCHG[R12], 1
+                CLR     R1
+                RET
+
+; tc_diff: R4 = 0 when the 32 bytes at the byte address R8 are those at
+; the byte address R2, which R8 then is past, and else not 0. Uses R1-R4.
+tc_diff
+                MOVE    R3, 32
+                CLR     R4
+:
+                MOVE    R1, @R8++
+                XOR     R1, R1, @R2++
+                OR      R4, R4, R1
+                SUB[M]  R3, R3, 1
+        ?!Z     JMPR    :-
+                RET
+
+; tc_fin: the server's Finished, as tc_msg takes it: its verify_data
+; checked, the HMAC of the transcript before it with the server's key;
+; then the secrets of the application's data, and the client's flight, a
+; ChangeCipherSpec and its Finished, in TS_WBUF, which is free then, as
+; the server answered every byte of the ClientHello. Uses R1-R9.
+tc_fin
+                CMP     R7, HS_FIN
+        ?!Z     JMP     tc_unexp
+                CMP     R9, 32
+        ?!Z     JMP     tc_decode
+                CALL    tc_snap
+                ADD     R2, R12, TS_RSEC
+                CALL    tc_verify
+                MOVE    R1, TS_U
+                CALL    tc_sb
+                MOVE    R2, R1
+                CALL    tc_diff
+                TST     R4
+        ?!Z     MOVE    R1, A_DECRYPT
+        ?!Z     JMP     tc_bad
+                CALL    tc_hash_msg
+                CALL    tc_snap         ; of the transcript to the server's Finished
+                ADD     R2, R12, TS_WSEC
+                CALL    tc_verify       ; the client's verify_data
+                ADD     R1, R12, TS_WSEC  ; the application's secrets, and
+                MOVE    R3, tc_l_cap    ; the server's keys
+                CALL    tc_derive
+                ADD     R1, R12, TS_RSEC
+                MOVE    R3, tc_l_sap
+                CALL    tc_derive
+                MOVE    R1, TS_RDIR
+                MOVE    R2, TS_RSEC
+                CALL    tc_set
+                ADD     R1, @TS_WB[R12], TC_WBODY  ; the client's Finished, with
+                MOVE    @R1++, HS_FIN   ; the handshake's keys
+                CLR     @R1++
+                CLR     @R1++
+                MOVE    @R1++, 32
+                MOVE    R2, R1
+                MOVE    R1, TS_U
+                CALL    tc_sb
+                MOVE    R3, 32
+:
+                MOVE    @R2++, @R1++
+                SUB[M]  R3, R3, 1
+        ?!Z     JMPR    :-
+                MOVE    R3, 36
+                MOVE    R4, CT_HS
+                CALL    tc_seal
+                ADD     R1, @TS_WB[R12], TC_CCS  ; the ChangeCipherSpec before it
+                MOVE    @R1++, CT_CCS
+                MOVE    @R1++, 3
+                MOVE    @R1++, 3
+                CLR     @R1++
+                MOVE    @R1++, 1
+                MOVE    @R1, 1
+                MOVE    @TS_WPOS[R12], TC_CCS
+                MOVE    R1, TS_WDIR     ; then the client's keys
+                MOVE    R2, TS_WSEC
+                CALL    tc_set
+                MOVE    @TS_PHASE[R12], P_DONE
+                MOVE    @TS_KEYCHG[R12], 1
+                CLR     R1
+                RET
+
+; tc_verify: TS_U = the verify_data of a Finished, the HMAC of the hash
+; TS_T with the finished key of the traffic secret at the plain address
+; R2. Uses R1-R6.
+tc_verify
+                ADD     R1, R12, TS_U
+                MOVE    R3, tc_l_fin
+                MOVE    R4, 14
+                CLR     R5
+                MOVE    R6, 32
+                CALL    tc_label
+                MOVE    R1, TS_U
+                CALL    tc_sb
+                MOVE    R2, R1
+                ADD     R1, R12, TS_KDF
+                MOVE    R3, 32
+                CALL    hmac_init
+                MOVE    R1, TS_T
+                CALL    tc_sb
+                MOVE    R2, R1
+                ADD     R1, R12, TS_KDF
+                MOVE    R3, 32
+                CALL    hmac_add
+                ADD     R1, R12, TS_KDF
+                ADD     R2, R12, TS_U
+                JMP     hmac_end
+
+; tc_post: a message after the handshake, as tc_msg takes it:
+; NewSessionTicket, passed over, as the client resumes no session, or
+; KeyUpdate: the server's next secret, and the client's KeyUpdate when it
+; asks for one. Uses R1-R9.
+tc_post
+                CLR     R1
+                CMP     R7, HS_NST
+        ?Z      RET
+                CMP     R7, HS_KU
+        ?!Z     JMP     tc_unexp
+                CMP     R9, 1
+        ?!Z     JMP     tc_decode
+                MOVE    R1, @R8
+                CMP     R1, 2
+        ?!C     JMP     tc_illegal
+                TST     R1
+        ?!Z     MOVE    @TS_KUPD[R12], 1
+                ADD     R1, R12, TS_RSEC
+                MOVE    R2, R1
+                CALL    tc_update
+                MOVE    R1, TS_RDIR
+                MOVE    R2, TS_RSEC
+                CALL    tc_set
+                MOVE    @TS_KEYCHG[R12], 1
+                CLR     R1
+                RET
+
+; tc_snap: TS_T = the hash of the transcript so far, of a copy of its
+; context in TS_KDF. Uses R1-R6.
+tc_snap
+                ADD     R1, R12, TS_HASH
+                ADD     R2, R12, TS_KDF
+                MOVE    R3, SHA_WORDS
+:
+                MOVE    @R2++, @R1++
+                SUB[M]  R3, R3, 1
+        ?!Z     JMPR    :-
+                ADD     R1, R12, TS_KDF
+                ADD     R2, R12, TS_T
+                JMP     sha_end
+
+; tc_derive: Derive-Secret of RFC 8446 §7.1, the 8 words at the plain
+; address R1 = HKDF-Expand-Label of TS_SECRET, the label at R3, of 18
+; bytes, and the hash TS_T. tc_derive5: the same with the label of 13
+; bytes, "derived", and the hash at R5. Uses R1-R6.
+tc_derive
+                ADD     R5, R12, TS_T
+                MOVE    R4, 18
+                JMPR    :+
+tc_derive5
+                MOVE    R4, 13
+:
+                ADD     R2, R12, TS_SECRET
+                MOVE    R6, 32
+                JMP     tc_label
+
+; tc_update: the traffic secret at the plain address R2, its next of
+; KeyUpdate (RFC 8446 §7.2), to the 8 words at R1, which may be the same,
+; as HKDF reads the secret before it writes its one block. Uses R1-R6.
+tc_update
+                MOVE    R3, tc_l_upd
+                MOVE    R4, 17
+                CLR     R5
+                MOVE    R6, 32
+                JMP     tc_label
+
+; tc_set: the keys of the direction at the TLS area's word R1 from the
+; traffic secret at its word R2: the key, the IV, and the sequence number
+; 0. Uses R1-R6.
+tc_set
+                PUSH    R7
+                PUSH    R8
+                ADD     R7, R12, R1
+                ADD     R8, R12, R2
+                ADD     R1, R7, D_KEY
+                MOVE    R2, R8
+                MOVE    R3, tc_l_key
+                MOVE    R4, 9
+                CLR     R5
+                MOVE    R6, 32
+                CALL    tc_label
+                ADD     R1, R7, D_IV
+                MOVE    R2, R8
+                MOVE    R3, tc_l_iv
+                MOVE    R4, 8
+                CLR     R5
+                MOVE    R6, 12
+                CALL    tc_label
+                CLR     @D_SEQ[R7]
+                CLR     @D_SEQ+1[R7]
+                POP     R8
+                POP     R7
+                RET
+
+; tc_label: HKDF-Expand-Label of RFC 8446 §7.1, of the secret at the plain
+; address R2, 32 bytes, with the label at R3, packed with "tls13 " first,
+; of R4 bytes in all, and the context at R5, 32 bytes, or none for R5 0,
+; to the R6 bytes at the plain address R1. Its HkdfLabel is built in
+; TS_INFO. Uses R1-R6.
+tc_label
+                PUSH    R7
+                PUSH    R8
+                PUSH    R9
+                PUSH    R10
+                MOVE    R7, R1
+                MOVE    R8, R2
+                MOVE    R9, R6
+                MOVE    R1, TS_INFO
+                CALL    tc_sb
+                MOVE    R10, R1
+                CLR     @R1++           ; the length, 16 bits
+                MOVE    @R1++, R9
+                MOVE    @R1++, R4       ; the label
+                SHL     R3, R3, 2
+                ADD     R3, R3, TEXT_B
+:
+                MOVE    @R1++, @R3++
+                SUB[M]  R4, R4, 1
+        ?!Z     JMPR    :-
+                TST     R5              ; the context
+        ?Z      CLR     @R1++
+        ?Z      JMPR    :++
+                MOVE    @R1++, 32
+                SHL     R5, R5, 2
+                ADD     R5, R5, TEXT_B
+                MOVE    R4, 32
+:
+                MOVE    @R1++, @R5++
+                SUB[M]  R4, R4, 1
+        ?!Z     JMPR    :-
+:
+                SUB     R4, R1, R10
+                MOVE    R3, R10
+                SHL     R2, R8, 2
+                ADD     R2, R2, TEXT_B
+                SHL     R5, R7, 2
+                ADD     R5, R5, TEXT_B
+                MOVE    R6, R9
+                ADD     R1, R12, TS_KDF
+                CALL    hkdf_expand
+                POP     R10
+                POP     R9
+                POP     R8
+                POP     R7
+                RET
+
+; tc_hello: the ClientHello in TS_WBUF, added to the transcript, as a
+; record not encrypted. R1 = 0, or MON_E_TLSPROTO for a name too long.
+; Uses R1-R9.
+tc_hello
+                ADD     R8, @TS_WB[R12], TC_WBODY
+                MOVE    @R8++, HS_CH
+                ADD     R8, R8, 3       ; its length, later
+                MOVE    @R8++, 3        ; legacy_version
+                MOVE    @R8++, 3
+                MOVE    R1, TS_RAND
+                CALL    tc_sb
+                CALL    tc_copy32
+                MOVE    @R8++, 32       ; legacy_session_id
+                MOVE    R1, TS_SID
+                CALL    tc_sb
+                CALL    tc_copy32
+                MOVE    R1, tc_ch_mid   ; the suite, and no compression
+                CALL    tc_table
+                MOVE    R9, R8          ; the extensions' length, later
+                ADD     R8, R8, 2
+                CALL    tc_sni
+                TST     R1
+        ?!Z     RET
+                MOVE    R1, tc_ch_ext
+                CALL    tc_table
+                MOVE    R1, TS_PEER     ; the client's share
+                CALL    tc_sb
+                CALL    tc_copy32
+                SUB     R1, R8, R9
+                SUB     R1, R1, 2
+                SHR     R2, R1, 8
+                MOVE    @R9++, R2
+                MOVE    @R9, R1
+                ADD     R2, @TS_WB[R12], TC_WBODY
+                SUB     R9, R8, R2      ; the message's bytes
+                SUB     R1, R9, 4
+                ADD     R3, R2, 1
+                CLR     @R3++
+                SHR     R4, R1, 8
+                MOVE    @R3++, R4
+                MOVE    @R3, R1
+                ADD     R1, R12, TS_HASH
+                MOVE    R3, R9
+                CALL    sha_add
+                MOVE    R3, R9
+                MOVE    R4, CT_HS
+                CALL    tc_plain
+                CLR     R1
+                RET
+
+; tc_copy32: the 32 bytes at the byte address R1 to R8, which moves past
+; them. Uses R1 and R2.
+tc_copy32
+                MOVE    R2, 32
+:
+                MOVE    @R8++, @R1++
+                SUB[M]  R2, R2, 1
+        ?!Z     JMPR    :-
+                RET
+
+; tc_table: the bytes of the table at R1, its count and then a byte a
+; word, to R8, which moves past them. Uses R1 and R2.
+tc_table
+                MOVE    R2, @R1++
+:
+                MOVE    @R8++, @R1++
+                SUB[M]  R2, R2, 1
+        ?!Z     JMPR    :-
+                RET
+
+; tc_sni: the extension server_name at R8, with TS_HOST's name, but for a
+; name of digits and dots alone, an address, which RFC 6066 has none
+; for, or an empty one. R1 = 0, or MON_E_TLSPROTO for a name of more
+; than 253 bytes. Uses R1-R4.
+tc_sni
+                MOVE    R2, @TS_HOST[R12]
+                CLR     R3              ; its bytes
+                CLR     R4              ; not 0 for a byte not a digit or a dot
+:
+                MOVE    R1, @R2++
+                AND[M]  R1, R1, 0xFF
+        ?Z      JMPR    :+
+                ADD     R3, R3, 1
+                CMP     R1, 0x2E        ; a dot
+        ?Z      JMPR    :-
+                SUB     R1, R1, 0x30    ; a digit
+                CMP     R1, 10
+        ?!C     MOVE    R4, 1
+                JMPR    :-
+:
+                CLR     R1
+                TST     R3
+        ?Z      RET
+                TST     R4
+        ?Z      RET
+                MOVE    R1, MON_E_TLSPROTO
+                CMP     R3, 254
+        ?!C     RET
+                CLR     @R8++           ; server_name
+                CLR     @R8++
+                ADD     R1, R3, 5
+                SHR     R2, R1, 8
+                MOVE    @R8++, R2
+                MOVE    @R8++, R1
+                ADD     R1, R3, 3       ; the list
+                SHR     R2, R1, 8
+                MOVE    @R8++, R2
+                MOVE    @R8++, R1
+                CLR     @R8++           ; host_name
+                SHR     R2, R3, 8
+                MOVE    @R8++, R2
+                MOVE    @R8++, R3
+                MOVE    R2, @TS_HOST[R12]
+:
+                MOVE    @R8++, @R2++
+                SUB[M]  R3, R3, 1
+        ?!Z     JMPR    :-
+                CLR     R1
+                RET
+
+; The ClientHello's bytes, a byte a word after the count: the suite and
+; the compression, then the extensions supported_groups (X25519),
+; signature_algorithms (rsa_pss_rsae_sha256 and rsa_pkcs1_sha256),
+; supported_versions (TLS 1.3), and key_share, up to its 32 bytes
+tc_ch_mid
+                .DAT    6, 0x00, 0x02, 0x13, 0x03, 0x01, 0x00
+tc_ch_ext
+                .DAT    35
+                .DAT    0x00, 0x0A, 0x00, 0x04, 0x00, 0x02, 0x00, 0x1D
+                .DAT    0x00, 0x0D, 0x00, 0x06, 0x00, 0x04, 0x08, 0x04, 0x04, 0x01
+                .DAT    0x00, 0x2B, 0x00, 0x03, 0x02, 0x03, 0x04
+                .DAT    0x00, 0x33, 0x00, 0x26, 0x00, 0x24, 0x00, 0x1D, 0x00, 0x20
+
+; X25519's base point, 9, and 32 bytes of 0, packed
+tc_nine
+                .DAT    9
+tc_zero
+                .DAT    0, 0, 0, 0, 0, 0, 0, 0
+
+; SHA-256 of nothing, and the first secret "derived" of the key schedule,
+; Derive-Secret(HKDF-Extract(0, 0), "derived", ""), as RFC 8448 has it,
+; packed
+tc_empty
+                .DAT    0x42C4B0E3, 0x141CFC98, 0xC8F4FB9A, 0x24B96F99
+                .DAT    0xE441AE27, 0x4C939B64, 0x1B9995A4, 0x55B85278
+tc_derived
+                .DAT    0xA115266F, 0xC502C708, 0xFC548F67, 0x97B6BA9D
+                .DAT    0x1876C016, 0x0C25489C, 0x57C3EAEB, 0xBA11366C
+
+; The random of HelloRetryRequest, SHA-256 of "HelloRetryRequest", packed
+tc_hrr
+                .DAT    0x74AD21CF, 0x11619AE5, 0x028C1DBE, 0x91B8651E
+                .DAT    0x1611A2C2, 0x5E8CBB7A, 0xE2099E07, 0x9C33A8C8
+
+; The labels of the key schedule, each with "tls13 " first, and their
+; lengths in bytes where they are used
+tc_l_derived
+                .ASCII_B 'tls13 derived'
+tc_l_chs
+                .ASCII_B 'tls13 c hs traffic'
+tc_l_shs
+                .ASCII_B 'tls13 s hs traffic'
+tc_l_cap
+                .ASCII_B 'tls13 c ap traffic'
+tc_l_sap
+                .ASCII_B 'tls13 s ap traffic'
+tc_l_key
+                .ASCII_B 'tls13 key'
+tc_l_iv
+                .ASCII_B 'tls13 iv'
+                .DAT    0
+tc_l_fin
+                .ASCII_B 'tls13 finished'
+tc_l_upd
+                .ASCII_B 'tls13 traffic upd'

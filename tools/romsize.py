@@ -88,6 +88,7 @@ ROM_PARTS = {
     "tls_x25519.nasm": "X25519 and its field",
     "tls_rsa.nasm": "RSA's check of a signature, PKCS#1 v1.5 and PSS",
     "tls_rand.nasm": "`random_fill`",
+    "tls_client.nasm": "The client of TLS 1.3, `tls_open` to `tls_close`",
     "tls_end.nasm": "The label of the image's end",
     "common.nasm": "What the images share: texts, IP addresses, and dates",
     "monlib.nasm": "The routines that programs join, in BASIC's image without `_io_gets`",

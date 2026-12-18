@@ -1,7 +1,9 @@
 ; The test of TLS's entries in the ROM (doc/TLS.md, stage 1): a program
 ; at 0x40000 that calls each of the entries 46 to 58 through the dispatch
-; table, as a program does. tls_open to tls_close, not written yet, give
-; MON_E_TLSPROTO, -61. The others get a vector each: SHA-256 of "abc"
+; table, as a program does. tls_open to tls_close, with the handle 0,
+; which is free, give MON_E_THANDLE, -50, as no connection holds the TLS
+; area: tools/tlstest.py tests the client. The others get a vector each:
+; SHA-256 of "abc"
 ; (FIPS 180-4), the AEAD of RFC 8439 §2.8.2, sealed, opened, and opened
 ; with a wrong tag, MON_E_TLSTAG, -63, X25519 of RFC 7748 §5.2, a valid
 ; signature of Wycheproof's rsa_signature_2048_sha256_test.json, test

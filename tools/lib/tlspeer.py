@@ -1,0 +1,448 @@
+"""A TLS 1.3 server on tcppeer.py's frames, for the tests of the ROM's TLS
+client (doc/TLS.md, issue #235), in niceemu with --eth-udp and
+--eth-peer.
+
+Tls is a Script of tcppeer.py whose bytes go through an SSLObject of
+Python's ssl, the server's side, in memory: what the board sends is fed
+to it, and what it writes goes to the board. Its App decides what the
+server does once the handshake is over: Echo sends back what it reads, in
+records of the sizes given, and Page answers a request with a page and
+then close_notify. make_certs makes the test's certificates with the
+cryptography package: a root, and a leaf for a name, signed by it. The
+server sends the leaf, and writes the secrets of its connections to a
+key log, as SSLKEYLOGFILE has them, which a test compares with those of
+the client.
+"""
+
+import datetime
+import os
+import ssl
+from typing import Any, Dict, List, Optional
+
+from lib.tcppeer import Conn, Script
+
+
+class App:
+    """What the server does with a connection after the handshake."""
+
+    def on_open(self, t: "Tls", c: Conn) -> None:
+        pass
+
+    def on_text(self, t: "Tls", c: Conn, data: bytes) -> None:
+        pass
+
+
+class Tls(Script):
+    """A TLS 1.3 server of ssl on a connection of tcppeer.py."""
+
+    def __init__(self, ctx: ssl.SSLContext, app: App) -> None:
+        self.app = app
+        self.inc = ssl.MemoryBIO()
+        self.out = ssl.MemoryBIO()
+        self.obj = ctx.wrap_bio(self.inc, self.out, server_side=True)
+        self.done = False               # the handshake is over
+        self.notified = False           # the client's close_notify came
+        self.error: Optional[str] = None
+        self.text = bytearray()         # what the client sent
+
+    def on_data(self, c: Conn, data: bytes) -> None:
+        self.inc.write(data)
+        self.pump(c)
+
+    def on_fin(self, c: Conn) -> None:
+        c.close()
+
+    def pump(self, c: Conn) -> None:
+        if not self.done and self.error is None:
+            try:
+                self.obj.do_handshake()
+                self.done = True
+                self.flush(c)
+                self.app.on_open(self, c)
+            except ssl.SSLWantReadError:
+                pass
+            except ssl.SSLError as e:
+                self.error = str(e)
+        while self.done and not self.notified and self.error is None:
+            try:
+                data = self.obj.read(65536)
+            except ssl.SSLWantReadError:
+                break
+            except ssl.SSLZeroReturnError:
+                self.notified = True
+                break
+            except ssl.SSLError as e:
+                self.error = str(e)
+                break
+            if not data:                # what read gives at close_notify, too
+                self.notified = True
+                break
+            self.text += data
+            self.app.on_text(self, c, data)
+        self.flush(c)
+
+    def flush(self, c: Conn) -> None:
+        out = self.out.read()
+        if out:
+            c.send(out)
+
+    def write(self, c: Conn, data: bytes) -> None:
+        """data in one record, for up to 16384 bytes."""
+        self.obj.write(data)
+        self.flush(c)
+
+    def close(self, c: Conn) -> None:
+        """close_notify, then the FIN."""
+        try:
+            self.obj.unwrap()
+        except ssl.SSLError:
+            pass
+        self.flush(c)
+        c.close()
+
+
+class Echo(App):
+    """Sends back what it reads, in records of the sizes given, in turn, as
+    the bytes come, and the rest once n bytes came."""
+
+    def __init__(self, sizes: List[int], n: int) -> None:
+        self.sizes = sizes
+        self.n = n
+        self.held = bytearray()
+        self.got = 0
+        self.records: List[int] = []    # the sizes of the records sent
+
+    def on_text(self, t: Tls, c: Conn, data: bytes) -> None:
+        self.held += data
+        self.got += len(data)
+        while self.held:
+            size = self.sizes[len(self.records) % len(self.sizes)]
+            if len(self.held) < size and self.got < self.n:
+                break
+            part = bytes(self.held[:size])
+            del self.held[:size]
+            t.write(c, part)
+            self.records.append(len(part))
+
+
+class Page(App):
+    """Answers the first request, up to a blank line, with page, in records
+    of chunk bytes, then close_notify and the FIN."""
+
+    def __init__(self, page: bytes, chunk: int) -> None:
+        self.page = page
+        self.chunk = chunk
+        self.sent = False
+
+    def on_text(self, t: Tls, c: Conn, data: bytes) -> None:
+        if self.sent or b"\r\n\r\n" not in t.text:
+            return
+        self.sent = True
+        for i in range(0, len(self.page), self.chunk):
+            t.write(c, self.page[i:i + self.chunk])
+        t.close(c)
+
+
+def server_context(cert: str, key: str, keylog: Optional[str] = None,
+                   group: Optional[str] = None) -> ssl.SSLContext:
+    """TLS 1.3 alone, with the chain and the key of the PEM files, the key
+    log, and the one group, an ssl curve name, or OpenSSL's defaults."""
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+    ctx.load_cert_chain(cert, key)
+    if keylog is not None:
+        ctx.keylog_filename = keylog
+    if group is not None:
+        ctx.set_ecdh_curve(group)
+    return ctx
+
+
+def make_certs(folder: str, name: str) -> Dict[str, str]:
+    """A root, and a leaf for name that it signs, both RSA-2048 with
+    SHA-256, valid from a day ago for 30 days, in folder: the paths of
+    root.pem, root.der, leaf.pem, the leaf with the root after it, and
+    key.pem, the leaf's key."""
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import NameOID
+
+    now = datetime.datetime.now(datetime.timezone.utc)
+    start, end = now - datetime.timedelta(days=1), now + datetime.timedelta(days=30)
+    root_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    root_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "NiceMon test root")])
+    root = (x509.CertificateBuilder().subject_name(root_name).issuer_name(root_name)
+            .public_key(root_key.public_key()).serial_number(x509.random_serial_number())
+            .not_valid_before(start).not_valid_after(end)
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+            .sign(root_key, hashes.SHA256()))
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    leaf = (x509.CertificateBuilder()
+            .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)]))
+            .issuer_name(root_name).public_key(key.public_key())
+            .serial_number(x509.random_serial_number()).not_valid_before(start)
+            .not_valid_after(end)
+            .add_extension(x509.SubjectAlternativeName([x509.DNSName(name)]), critical=False)
+            .sign(root_key, hashes.SHA256()))
+    paths = {k: os.path.join(folder, k) for k in ("root.pem", "root.der", "leaf.pem", "key.pem")}
+    pem = serialization.Encoding.PEM
+    with open(paths["root.pem"], "wb") as f:
+        f.write(root.public_bytes(pem))
+    with open(paths["root.der"], "wb") as f:
+        f.write(root.public_bytes(serialization.Encoding.DER))
+    with open(paths["leaf.pem"], "wb") as f:
+        f.write(leaf.public_bytes(pem) + root.public_bytes(pem))
+    with open(paths["key.pem"], "wb") as f:
+        f.write(key.private_bytes(pem, serialization.PrivateFormat.TraditionalOpenSSL,
+                                  serialization.NoEncryption()))
+    return paths
+
+
+def keylog_secrets(path: str) -> Dict[str, Dict[str, bytes]]:
+    """The secrets of a key log: for each client random, in hex, its labels'
+    secrets."""
+    out: Dict[str, Dict[str, bytes]] = {}
+    with open(path) as f:
+        for line in f:
+            parts = line.split()
+            if len(parts) == 3 and not line.startswith("#"):
+                out.setdefault(parts[1].lower(), {})[parts[0]] = bytes.fromhex(parts[2])
+    return out
+
+
+def _expand_label(secret: bytes, label: bytes, context: bytes, n: int) -> bytes:
+    """HKDF-Expand-Label of RFC 8446 §7.1, for up to 32 bytes."""
+    import hashlib
+    import hmac
+    full = b"tls13 " + label
+    info = n.to_bytes(2, "big") + bytes([len(full)]) + full + bytes([len(context)]) + context
+    return hmac.new(secret, info + b"\x01", hashlib.sha256).digest()[:n]
+
+
+def _extract(salt: bytes, ikm: bytes) -> bytes:
+    import hashlib
+    import hmac
+    return hmac.new(salt, ikm, hashlib.sha256).digest()
+
+
+def _hs(kind: int, body: bytes) -> bytes:
+    return bytes([kind]) + len(body).to_bytes(3, "big") + body
+
+
+class Keys:
+    """The key and the IV of one direction, of a traffic secret, and its
+    sequence number."""
+
+    def __init__(self, secret: bytes) -> None:
+        from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
+        self.secret = secret
+        self.aead = ChaCha20Poly1305(_expand_label(secret, b"key", b"", 32))
+        self.iv = _expand_label(secret, b"iv", b"", 12)
+        self.seq = 0
+
+    def nonce(self) -> bytes:
+        n = bytes(a ^ b for a, b in zip(self.iv, self.seq.to_bytes(12, "big")))
+        self.seq += 1
+        return n
+
+    def next(self) -> "Keys":
+        return Keys(_expand_label(self.secret, b"traffic upd", b"", 32))
+
+
+class Raw(Script):
+    """A TLS 1.3 server of its own, of raw records, for what ssl cannot be
+    made to send: its handshake is X25519, TLS_CHACHA20_POLY1305_SHA256,
+    and the certificate of cert_der with an RSA-PSS CertificateVerify of
+    key, and it echoes the client's data. mode picks a change:
+
+    - "split": the server's flight in records of 50 bytes, so that its
+      messages go over records, and the next record follows the bytes of
+      a message in one
+    - "pad": the flight in one record, with 200 zeros of padding
+    - "keyupdate": after the handshake, KeyUpdate with update_requested,
+      then each echo with the next keys
+    - "flip": a byte of the first encrypted record changed
+    - "badfin": a wrong verify_data in Finished
+    - "hrr": HelloRetryRequest, for a group that the client did not offer
+    - "suite", "sid", "ext": a ServerHello with another suite, another
+      session id, or an extension that the client did not ask for
+    - "cr": CertificateRequest after EncryptedExtensions
+    - "alert": the alert internal_error, 80, after ServerHello
+    - "cut": half of the first encrypted record, then the FIN
+    - "long": a record's header of 16641 bytes
+    - "zero": a share of 0, which gives a shared secret of 0
+    - "early": the application's data before Finished
+    - "notify": close_notify in the handshake
+
+    alerts has the alerts that the client sent, decrypted where it could."""
+
+    def __init__(self, cert_der: bytes, key: Any, mode: str = "") -> None:
+        self.cert_der = cert_der
+        self.key = key
+        self.mode = mode
+        self.buf = bytearray()
+        self.transcript = bytearray()
+        self.rkeys: Optional[Keys] = None   # the client's, of its records
+        self.wkeys: Optional[Keys] = None   # the server's
+        self.app_r: Optional[Keys] = None
+        self.done = False
+        self.alerts: List[int] = []
+        self.text = bytearray()
+        self.error: Optional[str] = None
+        self.finished_ok = False
+
+    # The records
+    def record(self, c: Conn, kind: int, text: bytes, pad: int = 0) -> bytes:
+        if self.wkeys is None:
+            return bytes([kind, 3, 3]) + len(text).to_bytes(2, "big") + text
+        inner = text + bytes([kind]) + bytes(pad)
+        head = bytes([23, 3, 3]) + (len(inner) + 16).to_bytes(2, "big")
+        return head + self.wkeys.aead.encrypt(self.wkeys.nonce(), inner, head)
+
+    def on_fin(self, c: Conn) -> None:
+        c.close()
+
+    def on_data(self, c: Conn, data: bytes) -> None:
+        self.buf += data
+        while len(self.buf) >= 5:
+            n = int.from_bytes(self.buf[3:5], "big")
+            if len(self.buf) < 5 + n:
+                return
+            head, body = bytes(self.buf[:5]), bytes(self.buf[5:5 + n])
+            del self.buf[:5 + n]
+            try:
+                self.take(c, head, body)
+            except Exception as e:      # the test reads it
+                self.error = repr(e)
+                return
+
+    def take(self, c: Conn, head: bytes, body: bytes) -> None:
+        kind = head[0]
+        if kind == 20:
+            return
+        if kind == 23 and self.rkeys is not None:
+            inner = self.rkeys.aead.decrypt(self.rkeys.nonce(), body, head).rstrip(b"\0")
+            kind, body = inner[-1], inner[:-1]
+        if kind == 21:
+            self.alerts.append(body[1])
+            return
+        if kind == 22 and body[0] == 1 and self.wkeys is None:
+            self.hello(c, body)
+        elif kind == 22 and body[0] == 20:
+            self.finished(c, body)
+        elif kind == 22 and body[0] == 24 and self.app_r is not None:
+            self.rkeys = self.rkeys.next() if self.rkeys else None
+        elif kind == 23:
+            self.text += body
+            self.echo(c, body)
+
+    def hello(self, c: Conn, ch: bytes) -> None:
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import padding, x25519
+        import hashlib
+        self.transcript += ch
+        sid = ch[39:39 + ch[38]]
+        at = ch.find(bytes.fromhex("003300260024001d0020"))
+        share = ch[at + 10:at + 42]
+        if self.mode == "hrr":
+            rnd = bytes.fromhex("CF21AD74E59A6111BE1D8C021E65B891C2A211167ABB8C5E079E09E2C8A8339C")
+            ext = bytes.fromhex("002b00020304") + bytes.fromhex("003300020017")
+            sh = _hs(2, b"\x03\x03" + rnd + bytes([len(sid)]) + sid + b"\x13\x03\x00"
+                     + len(ext).to_bytes(2, "big") + ext)
+            c.send(self.record(c, 22, sh))
+            return
+        priv = x25519.X25519PrivateKey.generate()
+        pub = priv.public_key().public_bytes(serialization.Encoding.Raw,
+                                             serialization.PublicFormat.Raw)
+        if self.mode == "zero":
+            pub = bytes(32)
+        ext = bytes.fromhex("002b00020304") + bytes.fromhex("00330024001d0020") + pub
+        if self.mode == "ext":
+            ext += bytes.fromhex("000a00020000")
+        suite = b"\x13\x01" if self.mode == "suite" else b"\x13\x03"
+        if self.mode == "sid":
+            sid = bytes(32)
+        sh = _hs(2, b"\x03\x03" + os.urandom(32) + bytes([len(sid)]) + sid + suite + b"\x00"
+                 + len(ext).to_bytes(2, "big") + ext)
+        self.transcript += sh
+        c.send(self.record(c, 22, sh))
+        if self.mode in ("zero",):
+            return
+        shared = priv.exchange(x25519.X25519PublicKey.from_public_bytes(share))
+        empty = hashlib.sha256(b"").digest()
+        derived = _expand_label(_extract(bytes(32), bytes(32)), b"derived", empty, 32)
+        hs = _extract(derived, shared)
+        h = hashlib.sha256(self.transcript).digest()
+        self.c_hs = _expand_label(hs, b"c hs traffic", h, 32)
+        s_hs = _expand_label(hs, b"s hs traffic", h, 32)
+        self.master = _extract(_expand_label(hs, b"derived", empty, 32), bytes(32))
+        self.rkeys, self.wkeys = Keys(self.c_hs), Keys(s_hs)
+        c.send(bytes.fromhex("140303000101"))
+        if self.mode == "alert":
+            c.send(self.record(c, 21, b"\x02\x50"))
+            return
+        if self.mode == "notify":
+            c.send(self.record(c, 21, b"\x01\x00"))
+            return
+        msgs = [_hs(8, b"\x00\x00")]
+        if self.mode == "cr":
+            msgs.append(_hs(13, bytes.fromhex("0000050006000d0002") + b"\x08\x04"))
+        cert = len(self.cert_der).to_bytes(3, "big") + self.cert_der + b"\x00\x00"
+        msgs.append(_hs(11, b"\x00" + len(cert).to_bytes(3, "big") + cert))
+        for m in msgs:
+            self.transcript += m
+        content = (b" " * 64 + b"TLS 1.3, server CertificateVerify\x00"
+                   + hashlib.sha256(self.transcript).digest())
+        sig = self.key.sign(content, padding.PSS(mgf=padding.MGF1(hashes.SHA256()),
+                                                 salt_length=32), hashes.SHA256())
+        cv = _hs(15, b"\x08\x04" + len(sig).to_bytes(2, "big") + sig)
+        self.transcript += cv
+        msgs.append(cv)
+        fkey = _expand_label(s_hs, b"finished", b"", 32)
+        import hmac
+        verify = hmac.new(fkey, hashlib.sha256(self.transcript).digest(), hashlib.sha256).digest()
+        if self.mode == "badfin":
+            verify = bytes([verify[0] ^ 1]) + verify[1:]
+        fin = _hs(20, verify)
+        self.transcript += fin
+        msgs.append(fin)
+        flight = b"".join(msgs)
+        h = hashlib.sha256(self.transcript).digest()
+        self.c_ap = _expand_label(self.master, b"c ap traffic", h, 32)
+        s_ap = _expand_label(self.master, b"s ap traffic", h, 32)
+        if self.mode == "split":
+            out = b"".join(self.record(c, 22, flight[i:i + 50]) for i in range(0, len(flight), 50))
+        elif self.mode == "pad":
+            out = self.record(c, 22, flight, pad=200)
+        elif self.mode == "early":
+            out = self.record(c, 22, flight[:-len(fin)]) + self.record(c, 23, b"early")
+        else:
+            out = b"".join(self.record(c, 22, m) for m in msgs)
+        if self.mode == "flip":
+            out = out[:20] + bytes([out[20] ^ 1]) + out[21:]
+        if self.mode == "cut":
+            n = int.from_bytes(out[3:5], "big")
+            c.send(out[:5 + n // 2])
+            c.close()
+            return
+        if self.mode == "long":
+            out = bytes.fromhex("1703034101") + bytes(100)
+        c.send(out)
+        self.wkeys = Keys(s_ap)
+
+    def finished(self, c: Conn, body: bytes) -> None:
+        import hashlib
+        import hmac
+        fkey = _expand_label(self.c_hs, b"finished", b"", 32)
+        want = hmac.new(fkey, hashlib.sha256(self.transcript).digest(), hashlib.sha256).digest()
+        self.finished_ok = body[4:] == want
+        self.rkeys = Keys(self.c_ap)
+        self.app_r = self.rkeys
+        self.done = True
+        if self.mode == "keyupdate":
+            c.send(self.record(c, 22, _hs(24, b"\x01")))
+            assert self.wkeys is not None
+            self.wkeys = self.wkeys.next()
+
+    def echo(self, c: Conn, data: bytes) -> None:
+        c.send(self.record(c, 23, data))

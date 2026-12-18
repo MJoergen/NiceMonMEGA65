@@ -604,11 +604,14 @@ net_off
 
 ; net_close: the network closed, for the cold start and mon_exit: a RST
 ; for each TCP connection, at best effort, and every
-; handle freed, by tcp_close_all, the endpoint closed, the datagram held
-; forgotten, no wait of the ROM's own, no deadline armed, and the port
-; disabled. A lease is kept. Uses R1-R6.
+; handle freed, by tcp_close_all, and TLS's connection, by the TLS
+; image's reset where the image is, the endpoint closed, the datagram
+; held forgotten, no wait of the ROM's own, no deadline armed, and the
+; port disabled. A lease is kept. Uses R1-R6.
 net_close
                 CALL    tcp_close_all
+                CMP     @TLS_H_MAGIC, TLS_MAGIC  ; and TLS's connection, where the image is
+        ?Z      CALL    TLS_VECTORS+26
                 CLR     @V_UPORT
                 CLR     @V_ULEN
                 CLR     @V_NWAIT

@@ -7,7 +7,8 @@
 ;
 ; The image starts with its header, and the vectors of the monitor's
 ; entries 46 to 58 (../monitor/monitor_tls.nasm), which go to them when
-; the magic word is there. Each vector is the long form of a jump, two
+; the magic word is there, and of the image's reset, which the monitor's
+; net_close calls. Each vector is the long form of a jump, two
 ; words, as the dispatch table's entries are. The image calls the monitor
 ; through the entries of the dispatch table alone, their .EQUs in
 ; mon.nasm, as a program does, and knows nothing of BASIC.
@@ -16,7 +17,8 @@
 ; in this order: the pieces, tls_lib.nasm, tls_sha.nasm (SHA-256),
 ; tls_hmac.nasm (HMAC and HKDF), tls_aead.nasm (ChaCha20-Poly1305),
 ; tls_bn.nasm (the numbers of many words), tls_x25519.nasm,
-; tls_rsa.nasm, and tls_rand.nasm (random_fill), then its copies of the
+; tls_rsa.nasm, and tls_rand.nasm (random_fill), and the client,
+; tls_client.nasm (tls_open to tls_close), then its copies of the
 ; monitor's common.nasm, and of its parts of monlib.nasm and mon.nasm,
 ; and tls_end.nasm, whose label ends the image.
 ;
@@ -31,7 +33,7 @@ PC              .EQU    R15
                 .DAT    TLS_MAGIC       ; +0: the magic word, NTLS in packed ASCII
                 .DAT    65536*MON_LAYOUT+MON_ENTRIES  ; +1: the interface
                 .DAT    tls_end-TLS_BASE  ; +2: the length in words, from TLS_BASE
-                .DAT    13              ; +3: the vectors that follow
+                .DAT    14              ; +3: the vectors that follow
                 MOVE    PC, t_open      ; +4: tls_open, entry 46
                 MOVE    PC, t_send      ; +6: tls_send, entry 47
                 MOVE    PC, t_recv      ; +8: tls_recv, entry 48
@@ -45,21 +47,15 @@ PC              .EQU    R15
                 MOVE    PC, t_x25519    ; +24: x25519, entry 56
                 MOVE    PC, t_rsa       ; +26: rsa_verify, entry 57
                 MOVE    PC, t_random    ; +28: random_fill, entry 58
+                MOVE    PC, t_reset     ; +30: the reset, of net_close
 
-; The routines that are not written yet fail with MON_E_TLSPROTO
-t_open
-t_send
-t_recv
-t_state
-t_close
-                MOVE    R1, MON_E_TLSPROTO
-                RET
-
-; tls_area: R1 = the address of the TLS area, TLS_WORDS words below the
-; stack's room, which is below BASIC's RAM: the words that its header
-; has at BAS_H_RAM, when it has the magic word and they are from
-; BAS_RAM_MIN to BAS_RAM_MAX, and else BASIC_WORDS, as the monitor's
-; bas_ram takes them. Uses R1 and R2.
+; tls_area: R1 = the address of the TLS area in the program's RAM, below
+; 0x04000000, where the byte windows reach it: TLS_WORDS words below the
+; stack's room, which is below BASIC's RAM, at the top of the RAM, whose
+; words RAM_WORDS has, or 0x20000 where it reads 0, as in niceemu.
+; BASIC's RAM has the words of its header at BAS_H_RAM, when it has the
+; magic word and they are from BAS_RAM_MIN to BAS_RAM_MAX, and else
+; BASIC_WORDS, as the monitor's bas_ram takes them. Uses R1 and R2.
 tls_area
                 MOVE    R2, @BAS_H_RAM
                 SUB     R1, R2, BAS_RAM_MIN
@@ -67,5 +63,8 @@ tls_area
         ?!C     MOVE    R2, BASIC_WORDS
                 CMP     @BAS_H_MAGIC, BAS_MAGIC
         ?!Z     MOVE    R2, BASIC_WORDS
-                SUB     R1, MON_RAM-STACK_ROOM-TLS_WORDS, R2
+                MOVE[M] R1, @RAM_WORDS
+        ?Z      MOVE    R1, 0x20000
+                ADD     R1, R1, PROGRAM-MON_VARS-STACK_ROOM-TLS_WORDS
+                SUB     R1, R1, R2
                 RET

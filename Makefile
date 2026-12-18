@@ -17,7 +17,7 @@ EMU     = nice_cpu/emulator/zig-out/bin/niceemu
 ROOT    = .
 include rom.mk
 
-.PHONY: help test formal lint typecheck diagrams romsize examples demo rom r3 r6 nexys4ddr cor bump release load run mon sdcard sdnbd flash hwtest linktest sdtest ecma55 tcpsoak tftpd tftptest tcptest weathertest screenshottest cosim cosimtest clean
+.PHONY: help test formal lint typecheck diagrams romsize examples demo rom r3 r6 nexys4ddr cor bump release load run mon sdcard sdnbd flash hwtest linktest sdtest ecma55 tcpsoak tftpd tftptest tcptest tlstest weathertest screenshottest cosim cosimtest clean
 
 # Every target but these needs the nice_cpu submodule
 ifeq ($(wildcard nice_cpu/hdl/src/nice_pkg.vhd),)
@@ -124,6 +124,8 @@ help:
 	@echo "                  against it, without a board"
 	@echo "  make tcptest    check the monitor's TCP in niceemu against tools/lib/tcppeer.py,"
 	@echo "                  and its timers with --step-time, without a board"
+	@echo "  make tlstest    check the ROM's TLS client in niceemu against the TLS servers"
+	@echo "                  of tools/lib/tlspeer.py, without a board (needs cryptography)"
 	@echo "  make tcpsoak [CONNS=2000] [SEED=1]"
 	@echo "                  a soak test of BASIC's TCP channels in niceemu: CONNS"
 	@echo "                  connections against tools/lib/tcppeer.py, up to 4 at once,"
@@ -350,6 +352,10 @@ tcptest: $(EMU) build/rom_test.bin
 	$(MAKE) -C monitor build/tcp.bin build/tcpt.bin build/tcp_c.bin \
 	  build/tcphw.bin
 	$(PYTHON) tools/tcptest.py
+
+tlstest: $(EMU) build/rom_test.bin
+	$(MAKE) -C tls build/tlsnet.bin
+	$(PYTHON) tools/tlstest.py
 
 # The ECMA-55 conformance suite on BASIC in niceemu (basic/Makefile)
 ecma55: $(EMU) build/rom_test.bin

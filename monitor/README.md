@@ -217,11 +217,11 @@ in the next program.
 | 43 | `56` | `fs_size` | R1 a handle of a file opened to read, R2 the word address of 2 words. Writes the file's position, where the next `fs_read` reads, and its size to them, so the file is at its end when the two are the same. From table 1.10 on also a handle of a file opened to write, whose position and size are both the bytes it has. → R1 0, or an error: -24 for a handle of a folder or of no file, and -28 when the mount was dropped. Table 1.9. |
 | 44 | `58` | `fs_chdir` | R1 the path of a folder, as mode 2 of `fs_open` takes it: `GAMES`, `GAMES/`, or `/GAMES`. It becomes the current folder, where a name with no leading `/` starts. A path with no leading `/` goes on from the current folder, `/` is `NICE`, an empty path changes nothing, and `..` alone is the folder above. The path is walked first, so an error leaves the current folder as it was. → R1 0, or an error: -20 for `..` in `NICE`, and for a current folder of more than 255 characters, -21 and -22 as `fs_open` gives them, and -33 when the current folder itself is not on the card. Table 1.11. |
 | 45 | `5A` | `fs_cwd` | R1 the word address of 256 words. Writes the current folder's path inside `NICE` to them, one character per word up to a 0 word, such as `GAMES/OLD`, and nothing but the 0 word in `NICE`. It reads no card. → R1 its length, 0 in `NICE`. Table 1.11. |
-| 46 | `5C` | `tls_open` | R1 a TCP handle that `tcp_open` connected, R2 a host name, one character per word up to a 0 word. Does the TLS handshake on the connection, for that name, and waits for it. → R1 0, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
-| 47 | `5E` | `tls_send` | As `tcp_send`, on a handle that `tls_open` took. → R1 the bytes taken, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
-| 48 | `60` | `tls_recv` | As `tcp_recv`, on a handle that `tls_open` took. Does not wait. → R1 the bytes copied, 0 when none wait, `MON_E_TEOF` at the end, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
-| 49 | `62` | `tls_state` | As `tcp_state`, on a handle that `tls_open` took. → R1 the state, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
-| 50 | `64` | `tls_close` | R1 a handle that `tls_open` took. Ends TLS on it, then closes the TCP connection. → R1 0, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 46 | `5C` | `tls_open` | R1 a TCP handle that `tcp_open` gave, connecting or open, R2 the byte address of a host name, up to a 0 byte, as `dns_lookup` takes it. Does the TLS handshake on the connection, for that name, and waits for it, up to 10 seconds. → R1 0, or an error, with R2 the alert's number; `MON_E_TLSBUSY` while another connection is open, and `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 47 | `5E` | `tls_send` | As `tcp_send`, on a handle that `tls_open` took. Seals up to 1024 bytes in each record. Does not wait. → R1 the bytes taken, 0 when none, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 48 | `60` | `tls_recv` | As `tcp_recv`, on a handle that `tls_open` took. Gives the bytes of the records whose tags fit. Does not wait. → R1 the bytes copied, 0 when none wait, `MON_E_TEOF` after the server's `close_notify`, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 49 | `62` | `tls_state` | As `tcp_state`, on a handle that `tls_open` took, with `MON_TCP_PEER_CLOSED` after the server's `close_notify`. → R1 the state, or the connection's error, with R2 the alert's number; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 50 | `64` | `tls_close` | R1 a handle that `tls_open` took. Sends `close_notify` after the bytes that wait, then closes the TCP connection, as `tcp_close` with R2 0 does. → R1 0, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
 | 51 | `66` | `sha256_init` | R1 the word address of a context of 26 words. Starts a hash of SHA-256 in it. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
 | 52 | `68` | `sha256_add` | R1 a context, R2 the byte address of bytes, R3 their number. Adds them to the hash. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
 | 53 | `6A` | `sha256_end` | R1 a context, R2 the word address of 8 words. Writes the hash's 32 bytes to them, 4 a word. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
@@ -725,8 +725,21 @@ SHA-256, ChaCha20-Poly1305, X25519, RSA's check, and random words. Their
 code is the TLS image of the ROM, at `0x8000`, which only the MEGA65's
 ROM has. On the Nexys4DDR each entry gives `MON_E_NOTLS`.
 [tls/README.md](../tls/README.md) has the image, and
-[doc/TLS.md](../doc/TLS.md) its design. The client, `tls_open` to
-`tls_close`, is not written yet: each gives `MON_E_TLSPROTO`.
+[doc/TLS.md](../doc/TLS.md) its design.
+
+The client, `tls_open` to `tls_close`, works on a TCP handle that
+`tcp_open` gave. It does not check the server's certificate yet, so it
+encrypts but cannot tell the server from another: a test of the
+network, not a safe connection. A program opens the TCP connection,
+calls `tls_open` with the host's name, then sends and receives through
+`tls_send` and `tls_recv` as through `tcp_send` and `tcp_recv`, and
+ends with `tls_close`, which closes the TCP handle too. When `tls_open`
+fails, the TLS area is free again, and the handle is the program's to
+close. R2 has the number of the alert: the server's, for
+`MON_E_TLSALERT`, or the one sent to the server. After a failure,
+`tls_send`, `tls_recv`, and `tls_state` give its error. The end of a
+program frees the TLS area, as it closes the TCP handles. On the R6, the
+TCP connection and the handshake took 174 to 411 ms with three hosts.
 
 The pieces take buffers as the network's entries do: a word address is
 plain or in the word window, and a byte address in the byte window, or

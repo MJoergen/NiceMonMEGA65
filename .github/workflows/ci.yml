@@ -76,6 +76,10 @@ jobs:
       - run: make screenshottest
       - run: make tftptest
       - run: make tcptest
+      # The TLS servers of tools/lib/tlspeer.py make their certificates
+      # with cryptography.
+      - run: pip install cryptography
+      - run: make tlstest
       - run: make tcpsoak
       - run: make weathertest
       - run: make sdtest
@@ -102,7 +106,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
-      - run: pip install mypy
+      - run: pip install mypy cryptography
       - run: make typecheck
 
   formal:
