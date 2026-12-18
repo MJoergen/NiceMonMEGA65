@@ -588,7 +588,8 @@ takes, so the time of the floating-point unit counts as it is.
 | `PROFILE OFF` | Stops counting, and keeps the counts. |
 | `PROFILE` | Lists the routines and the lines that took the most time, the most first. CTRL-C stops it. |
 
-Here `chess.bas` played itself for four half-moves on the MEGA65 R6,
+Here `chess.bas`, before it compiled its generator of the moves,
+played itself for four half-moves on the MEGA65 R6,
 with `THINKSECONDS = 2`, a line `55 PROFILE ON`, and `PROFILE` after
 the fourth:
 
@@ -626,7 +627,10 @@ the rays, lines 3860 to 3930, most of that. These lines are the ones to
 make faster: with variables with `%`, which are whole numbers
 ([Numbers](#numbers)), or as a function for `COMPILE` ([Compiled
 functions and procedures](#compiled-functions-and-procedures), and [The
-speed of compiled code](#the-speed-of-compiled-code)).
+speed of compiled code](#the-speed-of-compiled-code)). `chess.bas` now
+compiles them, with the pawns' moves, as `PROCGENPIECES`, which makes
+its search 2.6 times as fast in `niceemu`
+([Chess in BASIC](../examples_basic/README.md#chess-in-basic)).
 
 What the numbers do not say:
 

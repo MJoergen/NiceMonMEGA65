@@ -481,13 +481,19 @@ keep their own variables with `LOCAL`. Those that the search calls
 most often, such as `PROCGENERATE` and `FNATTACKED`, use the program's
 variables instead, as `LOCAL` takes time.
 
-Line 60 compiles the functions of the search that compute with numbers
-alone, `FNATTACKED`, `FNEXPOSED`, `FNEVALUATE`, `FNFROM`, and `FNTO`,
-with `COMPILE` ([basic/README.md](../basic/README.md#compiled-functions-and-procedures)).
-Their values stay the same, but the search spends most of its time in
-the procedures, such as `PROCGENERATE` and `PROCMAKEMOVE`, which call
-other procedures and functions, so `COMPILE` does not take them, and it
-gains little.
+Line 60 compiles the generator of the moves, `PROCGENPIECES`, and the
+functions of the search that compute with numbers alone, `FNATTACKED`,
+`FNEXPOSED`, `FNEVALUATE`, `FNFROM`, and `FNTO`, with `COMPILE`
+([basic/README.md](../basic/README.md#compiled-functions-and-procedures)).
+A compiled procedure calls no other, so `PROCGENPIECES` adds each move
+itself and has the pawns' moves in its lines, and `PROCGENERATE` calls
+it and then `PROCCASTLING`, which calls `FNATTACKED` and stays as its
+lines. The moves and the scores stay the same. In `niceemu`, the
+searches of a game to a depth of 3 take 444 seconds instead of 1152,
+2.6 times as fast. The rest of the time is mostly in the procedures
+that make a move and take it back, `PROCMAKEMOVE` and `PROCUNMAKEMOVE`,
+and in the search, which call other procedures, so `COMPILE` does not
+take them.
 
 The board is 10 by 12 squares, `BOARD%(119)`, with a border of 7s
 around the 8 by 8, so that a knight's jump or a slide off the board
