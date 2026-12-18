@@ -555,6 +555,9 @@ def boot(link: Link) -> None:
 
 # The magic word of the TLS image at 0x8000, NTLS (monitor/common.nasm)
 TLS_MAGIC = 0x534C544E
+# The TLS area's words, and the entries of the table that has it, 1.12
+TLS_WORDS = 0x1400
+TLS_ENTRIES = 59
 
 
 def board_rom(link: Link, tmp: str) -> str | None:
@@ -3189,7 +3192,8 @@ def test_basic_start(link: Link, board: str, wait: float = 10.0) -> None:
     """Where BASIC's program starts, with the board's own ROM shown and
     started: at PROGRAM, 0x40000, the RAM's first word, on both boards
     (#238), with HIMEM the RAM's top below the variables and the stack's
-    room, and the TLS area on the MEGA65, BASIC_TOP words. A line typed
+    room, and the TLS area on the MEGA65, BASIC_TOP words, when BASIC's
+    header names a table with the TLS area, 1.12 or later. A line typed
     after a NEW has its number in the second word from there, which PEEK
     and the link read, and the link reads the same word through the RAM's next repeat. LOAD of a word at
     0x40000, a .bin program's place, keeps that word and ends with a NEW,
@@ -3205,6 +3209,14 @@ def test_basic_start(link: Link, board: str, wait: float = 10.0) -> None:
     himem = PROGRAM + ram - BASIC_TOP[board]
     start(link, rom=True)
     console_until(link, lambda t: READY in t, 20.0 + wait)
+    # A BASIC built for a table of fewer than 59 entries, such as a card's
+    # BASIC-V4.0.ROM that the configuration loaded, has no TLS area, so
+    # its HIMEM is that of a ROM without the TLS image (doc/TLS.md)
+    link.control(PAUSE)
+    entries = link.read_word(basic_rom.H_IFACE) & 0xFFFF
+    link.control(0)
+    if board == "mega65" and entries < TLS_ENTRIES:
+        himem += TLS_WORDS
     said = basic_says(link, "PRINT HIMEM", wait)
     check(f"BASIC's HIMEM at the start is {himem:#X}",
           said.split()[:1] == [str(himem)], repr(said))
