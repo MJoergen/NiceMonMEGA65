@@ -418,7 +418,7 @@ The block RAMs, of 36 Kbit, are these:
 | The fonts in `text.vhd` (`font.vhd`): the font RAM, 8K words of 16 bits, and the character ROM, one dual-port ROM | 8 | 8 |
 | The debugger's overlay in `text.vhd` (`scr_ram.vhd`), 4K words | 4 | 4 |
 | The palette of the bitmap mode in `text.vhd` (`vid_ram.vhd` in `vid_mem.vhd`), 256 words of 24 bits, on the MEGA65 alone (issue #189) | 1 | 0 |
-| The sprites' memories beside it, on the MEGA65 alone (issue #190): the positions, 128 words, one block RAM, the control words, 128 of 13 bits, one RAMB18, the palettes, 2K words of 24 bits, one block RAM and a RAMB18, and the bitmaps, 16K words, 16 block RAMs | 19 | 0 |
+| The sprites' memories beside it, on the MEGA65 alone (issue #190): the positions, 128 words, one block RAM, the control words, 128 of 13 bits, one RAMB18, the palettes, 2K words of 24 bits, one block RAM and a RAMB18, their copy of the bitmap mode's palette, 256 words of 24 bits, one RAMB18 (issue #233), and the bitmaps, 16K words, 16 block RAMs | 19.5 | 0 |
 | The sprites' two line buffers (`sprite.vhd`), in four memories of 512 entries of 12 bits, one RAMB18 each | 2 | 0 |
 | The UART's input FIFO (`rx_fifo.vhd`), one RAMB18 | 0.5 | 0.5 |
 | The FIFO of received Ethernet frames (`eth/eth_ram.vhd`), 2K bytes, one RAMB18 | 0.5 | 0.5 |
@@ -432,7 +432,7 @@ The block RAMs, of 36 Kbit, are these:
 | The FPU's functions (nice_cpu's `fpu.vhd`): the table of their constants, 256 words of 64 bits, and the steps of their microcode, which Vivado puts into four block RAMs and a RAMB18 on the MEGA65 and into LUTs on the Nexys4DDR | 5.5 | 1 |
 | The sound's synthesizer (nice_cpu's `opm.vhd`): its ROMs of the sine, the exponential, and the phase steps, three RAMB18 on the MEGA65 and LUTs on the Nexys4DDR (issue #176) | 1.5 | 0 |
 | The sound's sample player (nice_cpu's `pcm.vhd`): its FIFO of 4096 samples of 32 bits, on the MEGA65 alone | 4 | 0 |
-| Total without the ROM, pipelined | 245 of 365 | 102 of 135 |
+| Total without the ROM, pipelined | 246.5 of 365 | 102 of 135 |
 | Total with the ROM, pipelined | 310.5 | 134 |
 
 The copy of the screen keeps all 32 bits, as the display reads the
