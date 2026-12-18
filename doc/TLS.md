@@ -421,9 +421,14 @@ after each step.
        bad peers, a changed signature, a leaf's changed signature, and
        schemes that do not fit, in `make tlstest`. The anchors grew by
        265 words, the parse by 101, and the client by 80.
-4. [ ] The R6 against the four hosts, with the times, and the docs:
+4. [x] The R6 against the four hosts, with the times, and the docs:
        `tls/README.md`, `monitor/README.md`'s table 1.13, the release
-       notes, and CLAUDE.md.
+       notes, and CLAUDE.md. On 2026-12-18 `make hwtest` passed 695 of
+       695, and `fetch.nasm` fetched all seven hosts. The connection
+       and the handshake took 1244 ms for www.cloudflare.com, 1858 ms
+       for github.com, 1868 ms for example.com, and 2570 ms for
+       news.ycombinator.com, with three keys of P-384 on the way, and
+       509, 745, and 337 ms as before for the hosts of RSA.
 
 ## Not included
 

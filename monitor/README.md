@@ -749,7 +749,8 @@ close. R2 has the number of the alert: the server's, for
 `MON_E_TLSALERT`, or the one sent to the server. After a failure,
 `tls_send`, `tls_recv`, and `tls_state` give its error. The end of a
 program frees the TLS area, as it closes the TCP handles. On the R6, the
-TCP connection and the handshake took 339 to 745 ms with three hosts.
+TCP connection and the handshake took 337 to 745 ms with three hosts of
+RSA, and 1244 to 2570 ms with four of ECDSA.
 
 A certificate that does not pass is one of five errors: `MON_E_TLSROOT`,
 no root that the client trusts, `MON_E_TLSSIG`, a signature that does

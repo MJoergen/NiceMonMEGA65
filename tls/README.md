@@ -123,9 +123,12 @@ The tests are:
   `tools/nicemon.py run --eth IP --monitor build/fetch.bin`, fetches
   three feeds over HTTPS, of RSA's chains, and four pages of ECDSA's,
   example.com, www.cloudflare.com, github.com, and
-  news.ycombinator.com, and prints the times. On the R6 on 2026-12-18, the
-  connection and the handshake took 339 to 745 ms with the checks of
-  the certificates, and 174 to 411 ms without them.
+  news.ycombinator.com, and prints the times. On the R6 on 2026-12-18,
+  the connection and the handshake took 337 to 745 ms with RSA's chains
+  and the checks of the certificates, 174 to 411 ms without the checks,
+  and 1244 ms for www.cloudflare.com, 1858 ms for github.com, 1868 ms
+  for example.com, and 2570 ms for news.ycombinator.com, whose chain
+  has three keys of P-384.
 - `test/random_board.py`, on a MEGA65 over the link, writes the ROM,
   runs `random_fill` for 1 MB, and prints `ent`'s statistics of its
   bytes. On the R6 on 2026-12-18, 65536 words took 4.7 s, and 1 MB
