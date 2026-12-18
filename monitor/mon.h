@@ -391,4 +391,65 @@ enum {
     MON_FS_APPEND = 3,                  // table 1.10 (issue #186)
 };
 
+// The pieces of TLS, table 1.12, in the TLS image of the MEGA65's ROM
+// (doc/TLS.md). Each gives MON_E_NOTLS on a board without it. A buffer
+// of words, or of bytes that the entry takes 4 a word, starts at a
+// multiple of 4; a buffer of bytes may start anywhere.
+
+// SHA-256: a context of 26 words, started, given bytes, and ended, which
+// writes the 32 bytes of the hash to out. 0. Entries 51 to 53.
+typedef struct { unsigned w[26]; } mon_sha256_ctx;
+MON_ENTRY(sha256_init) int mon_sha256_init(mon_sha256_ctx *c);
+MON_ENTRY(sha256_add) int mon_sha256_add(mon_sha256_ctx *c, const void *p,
+                                         unsigned n);
+MON_ENTRY(sha256_end) int mon_sha256_end(mon_sha256_ctx *c,
+                                         unsigned char out[32]);
+
+// ChaCha20-Poly1305 of RFC 8439: a key of 32 bytes, a nonce of 12, the
+// extra data, and the buffer, each at a multiple of 4, and the tag of
+// 16 bytes. mon_aead_seal encrypts the buffer in place and writes the
+// tag: 0. mon_aead_open checks the tag and decrypts the buffer when it
+// fits: 0, or MON_E_TLSTAG with the buffer as it was. The bytes of the
+// buffer's last word past len are kept. Entries 54 and 55.
+struct mon_aead {
+    const void *key, *nonce, *aad;
+    unsigned aad_len;
+    void *buf;
+    unsigned len;
+    void *tag;
+};
+MON_ENTRY(aead_seal) int mon_aead_seal(const struct mon_aead *a);
+MON_ENTRY(aead_open) int mon_aead_open(const struct mon_aead *a);
+
+// X25519 of RFC 7748: the scalar k and the point u, 32 bytes each, to
+// out, each at a multiple of 4. 0. Entry 56.
+MON_ENTRY(x25519) int mon_x25519(unsigned char out[32],
+                                 const unsigned char k[32],
+                                 const unsigned char u[32]);
+
+// RSA's check of a signature of the SHA-256 hash of 32 bytes, at a
+// multiple of 4: the modulus, its big-endian bytes, 1024 to 4096 bits
+// and a multiple of 32, with a leading 0 byte or none, the exponent, up
+// to 4 bytes, and the signature, as many bytes as the modulus, with
+// MON_RSA_PKCS1 or MON_RSA_PSS, whose salt has 32 bytes, and a workspace
+// of MON_RSA_WORK words. 0 when the signature fits, MON_E_TLSSIG when it
+// does not, or MON_E_TLSCERT for a key that cannot be used. Entry 57.
+enum { MON_RSA_PKCS1 = 0, MON_RSA_PSS = 1, MON_RSA_WORK = 684 };
+struct mon_rsa {
+    const unsigned char *n;
+    unsigned n_len;
+    const unsigned char *e;
+    unsigned e_len;
+    const unsigned char *sig;
+    unsigned sig_len;
+    const unsigned char *hash;
+    unsigned kind;
+    unsigned *work;
+};
+MON_ENTRY(rsa_verify) int mon_rsa_verify(const struct mon_rsa *r);
+
+// n random words, SHA-256 of the board's noise, written to buf. 0.
+// Entry 58.
+MON_ENTRY(random_fill) int mon_random_fill(unsigned *buf, unsigned n);
+
 #endif

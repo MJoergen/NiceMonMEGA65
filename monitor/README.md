@@ -222,14 +222,14 @@ in the next program.
 | 48 | `60` | `tls_recv` | As `tcp_recv`, on a handle that `tls_open` took. Does not wait. → R1 the bytes copied, 0 when none wait, `MON_E_TEOF` at the end, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
 | 49 | `62` | `tls_state` | As `tcp_state`, on a handle that `tls_open` took. → R1 the state, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
 | 50 | `64` | `tls_close` | R1 a handle that `tls_open` took. Ends TLS on it, then closes the TCP connection. → R1 0, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
-| 51 | `66` | `sha256_init` | R1 the word address of a context of 26 words. Starts a hash of SHA-256 in it. → R1 0, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
-| 52 | `68` | `sha256_add` | R1 a context, R2 the byte address of bytes, R3 their number. Adds them to the hash. → R1 0, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
-| 53 | `6A` | `sha256_end` | R1 a context, R2 the word address of 8 words. Writes the hash to them. → R1 0, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
-| 54 | `6C` | `aead_seal` | ChaCha20-Poly1305 of RFC 8439: encrypts bytes in place, and writes the tag after them. → R1 0, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
-| 55 | `6E` | `aead_open` | ChaCha20-Poly1305: checks the tag of bytes, and decrypts them in place. → R1 0, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
-| 56 | `70` | `x25519` | R1 the word address of 8 words, R2 a scalar, R3 a point, 8 words each. Writes the point of X25519, RFC 7748. → R1 0, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
-| 57 | `72` | `rsa_verify` | Checks a signature of RSA, PKCS#1 v1.5 or PSS, with SHA-256. → R1 0, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
-| 58 | `74` | `random_fill` | R1 the word address of a buffer, R2 a number of words. Fills them with random words. → R1 0, or an error; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 51 | `66` | `sha256_init` | R1 the word address of a context of 26 words. Starts a hash of SHA-256 in it. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 52 | `68` | `sha256_add` | R1 a context, R2 the byte address of bytes, R3 their number. Adds them to the hash. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 53 | `6A` | `sha256_end` | R1 a context, R2 the word address of 8 words. Writes the hash's 32 bytes to them, 4 a word. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 54 | `6C` | `aead_seal` | R1 the word address of an AEAD block. Encrypts its buffer in place with ChaCha20-Poly1305 of RFC 8439, and writes the tag. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 55 | `6E` | `aead_open` | R1 the word address of an AEAD block. Checks the tag, and decrypts the buffer in place when it fits. → R1 0, or `MON_E_TLSTAG` with the buffer as it was; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 56 | `70` | `x25519` | R1 the word address of 8 words, R2 a scalar, R3 a point, 8 words each, 4 bytes a word. Writes the point of X25519, RFC 7748. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 57 | `72` | `rsa_verify` | R1 the word address of an RSA block. Checks a signature of RSA with SHA-256, PKCS#1 v1.5 or PSS. → R1 0 when it fits, `MON_E_TLSSIG` when it does not, or `MON_E_TLSCERT` for a key that cannot be used; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
+| 58 | `74` | `random_fill` | R1 the word address of a buffer, R2 a number of words. Fills them with random words, SHA-256 of the board's noise. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.12, TLS below. |
 
 By the table's own rule, it has no `mon_getc` or `mon_getc_nb`, as the
 console at `0xFFFFFF00` is the same on every board and in the emulator,
@@ -725,8 +725,33 @@ SHA-256, ChaCha20-Poly1305, X25519, RSA's check, and random words. Their
 code is the TLS image of the ROM, at `0x8000`, which only the MEGA65's
 ROM has. On the Nexys4DDR each entry gives `MON_E_NOTLS`.
 [tls/README.md](../tls/README.md) has the image, and
-[doc/TLS.md](../doc/TLS.md) its design. The routines of the image are
-not written yet: each gives `MON_E_TLSPROTO`.
+[doc/TLS.md](../doc/TLS.md) its design. The client, `tls_open` to
+`tls_close`, is not written yet: each gives `MON_E_TLSPROTO`.
+
+The pieces take buffers as the network's entries do: a word address is
+plain or in the word window, and a byte address in the byte window, or
+plain for one byte a word. A buffer of the AEAD, of `x25519`, and the
+hash is packed, 4 bytes a word, byte i in bits 8(i mod 4)+7 to 8(i mod
+4) of its word i / 4, as the byte window reads it, and the RFCs' bytes
+are in that order. A buffer that the byte window reads lies below
+`0x04000000`.
+
+An AEAD block is 7 words, each a word address or a number: the key, 8
+words, the nonce, 3 words, the extra data, packed, and its bytes, the
+buffer, packed, and its bytes, and the tag, 4 words. The bytes of the
+buffer's last word past its length are kept.
+
+An RSA block is 9 words: the byte address of the modulus, big-endian
+bytes, and their number, those of the exponent, up to 4 bytes, and
+those of the signature, as many bytes as the modulus, then the word
+address of the hash, 32 bytes packed, the kind, 0 for PKCS#1 v1.5 and 1
+for PSS with MGF1 and a salt of 32 bytes, and the word address of a
+workspace of 684 words below `0x04000000`. The modulus has 1024 to 4096
+bits, a multiple of 32, and a leading 0 byte, as DER writes it, is
+skipped. The exponent is odd and 3 or more.
+
+`random_fill` hashes 64 new readings of the board's noise and of the
+random word for each 8 words, so 8 words take some 32K instructions.
 
 The client keeps its state and the record it reads in the TLS area, 5K
 words of the RAM below the stack's room, `0x5C800`–`0x5DBFF`. So a load

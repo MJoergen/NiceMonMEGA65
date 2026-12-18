@@ -1,0 +1,18 @@
+NiceMon V9.9, BASIC V9.9
+HELP lists the statements
+READY.
+sys 0x40000
+sha256 ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+seal 0
+tag 1ae10b594f09e26a7e902ecbd0600691
+text d31a8d34648e60db
+open 0
+text Ladies a
+open -63
+x25519 c3da55379de9c6908e94ea4df28d084f32eccf03491c71f754b4075577a28552
+random 0
+Returned 00000000
+READY.
+halt
+Halted
+exit 0

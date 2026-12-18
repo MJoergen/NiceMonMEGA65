@@ -12,10 +12,13 @@
 ; through the entries of the dispatch table alone, their .EQUs in
 ; mon.nasm, as a program does, and knows nothing of BASIC.
 ;
-; The image is this file and the files that the Makefile joins after it,
-; in this order: its copies of the monitor's common.nasm, and of its
-; parts of monlib.nasm and mon.nasm, and tls_end.nasm, whose label ends
-; the image.
+; The image is this file and the files that ../rom.mk joins after it,
+; in this order: the pieces, tls_lib.nasm, tls_sha.nasm (SHA-256),
+; tls_hmac.nasm (HMAC and HKDF), tls_aead.nasm (ChaCha20-Poly1305),
+; tls_bn.nasm (the numbers of many words), tls_x25519.nasm,
+; tls_rsa.nasm, and tls_rand.nasm (random_fill), then its copies of the
+; monitor's common.nasm, and of its parts of monlib.nasm and mon.nasm,
+; and tls_end.nasm, whose label ends the image.
 ;
 ; The TLS area, TLS_WORDS words, holds the state of the one connection,
 ; and its record (doc/TLS.md, "The RAM"). It is below the stack's room,
@@ -37,8 +40,8 @@ PC              .EQU    R15
                 MOVE    PC, t_sha_init  ; +14: sha256_init, entry 51
                 MOVE    PC, t_sha_add   ; +16: sha256_add, entry 52
                 MOVE    PC, t_sha_end   ; +18: sha256_end, entry 53
-                MOVE    PC, t_seal      ; +20: aead_seal, entry 54
-                MOVE    PC, t_aopen     ; +22: aead_open, entry 55
+                MOVE    PC, t_aead_seal  ; +20: aead_seal, entry 54
+                MOVE    PC, t_aead_open  ; +22: aead_open, entry 55
                 MOVE    PC, t_x25519    ; +24: x25519, entry 56
                 MOVE    PC, t_rsa       ; +26: rsa_verify, entry 57
                 MOVE    PC, t_random    ; +28: random_fill, entry 58
@@ -49,14 +52,6 @@ t_send
 t_recv
 t_state
 t_close
-t_sha_init
-t_sha_add
-t_sha_end
-t_seal
-t_aopen
-t_x25519
-t_rsa
-t_random
                 MOVE    R1, MON_E_TLSPROTO
                 RET
 

@@ -92,7 +92,9 @@ client in a third image of the ROM, `tls/`, at `0x8000`, `TLS_BASE`,
 on the MEGA65 alone, with the monitor's entries 46 to 58, table 1.12,
 which fail with `MON_E_NOTLS` without it, and its TLS area of 5K words
 below the stack's room, which lowers `HIMEM` to `0x5C800`; of its
-stages, stage 0, the frame, is written. `build/rom_32k.bin` and
+stages, stage 0, the frame, and stage 1, the pieces, SHA-256, HMAC and
+HKDF, ChaCha20-Poly1305, X25519, RSA's check, and `random_fill`, tested
+with the standards' vectors and a subset of Wycheproof's, are written. `build/rom_32k.bin` and
 `build/rom_test_32k.bin` are the ROMs without it, for the Nexys4DDR's
 tests in niceemu and `make cosim`, and `ROM_CUT` of
 `synth/nexys4ddr/Makefile` cuts a bitstream's ROM to its 32K words.
@@ -319,7 +321,10 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
   monitor's at 0, BASIC's at `0x2800`, `BASIC_BASE`, whose two
   vectors, the cold start and the warm start, are all the monitor knows
   of it, and the TLS image's at `0x8000` (`tls/`, doc/TLS.md), whose
-  header and vectors are all the monitor knows of it. `basic/`: BASIC
+  header and vectors are all the monitor knows of it, with its pieces,
+  `tls_sha.nasm`, `tls_hmac.nasm`, `tls_aead.nasm`, `tls_bn.nasm`,
+  `tls_x25519.nasm`, `tls_rsa.nasm`, and `tls_rand.nasm`, and its tests
+  in `tls/test/`, whose units `vectors.py` writes. `basic/`: BASIC
   (`basic.nasm`, the vectors, the main loop (#54, stage 1 #112), its
   scanner of a line (#115), its keywords and messages, the decoder of
   `HELP`'s lines, which are `help.txt`, a line each, and the

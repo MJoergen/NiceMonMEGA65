@@ -55,6 +55,80 @@ _c_fs_complete
                 SUB     R1, R1, 0x10000000+4*___wasm_memory
                 RET
 
+_c_sha256_init
+                ADD     R1, R1, 0x10000000+4*___wasm_memory
+                JMP     SHA256_INIT
+_c_sha256_add
+                ADD     R1, R1, 0x10000000+4*___wasm_memory
+                ADD     R2, R2, 0x20000000+4*___wasm_memory
+                JMP     SHA256_ADD
+_c_sha256_end
+                ADD     R1, R1, 0x10000000+4*___wasm_memory
+                ADD     R2, R2, 0x10000000+4*___wasm_memory
+                JMP     SHA256_END
+_c_x25519
+                ADD     R1, R1, 0x10000000+4*___wasm_memory
+                ADD     R2, R2, 0x10000000+4*___wasm_memory
+                ADD     R3, R3, 0x10000000+4*___wasm_memory
+                JMP     X25519
+_c_random_fill
+                ADD     R1, R1, 0x10000000+4*___wasm_memory
+                JMP     RANDOM_FILL
+
+; The control blocks of aead_seal, aead_open, and rsa_verify hold C
+; pointers: the stub copies the block to the stack, each pointer turned
+; into the address of a window, by a mask of the words that are
+; pointers, bit i for word i, those of bytes in the byte window, the
+; others in the word window, and calls the entry with the copy.
+_c_aead_seal
+                MOVE    R2, AEAD_SEAL
+                JMPR    _c_aead
+_c_aead_open
+                MOVE    R2, AEAD_OPEN
+_c_aead
+                MOVE    R3, 7           ; the words, and the pointers 0, 1,
+                MOVE    R4, 0x57        ; 2, 4, and 6, all of words
+                MOVE    R5, 0
+                JMPR    _c_block
+_c_rsa_verify
+                MOVE    R2, RSA_VERIFY
+                MOVE    R3, 9           ; the words, the pointers 0, 2, 4,
+                MOVE    R4, 0x155       ; 6, and 8, and of them 0, 2, and 4
+                MOVE    R5, 0x15        ; of bytes
+; _c_block: the block of R3 words at the C pointer R1 copied, with the
+; pointers of the mask R4, those of bytes in R5, and the entry R2 called
+; with the copy. R1 the entry's result.
+_c_block
+                PUSH    R7
+                PUSH    R8
+                ADD     R1, R1, ___wasm_memory*4  ; the block's word address
+                SHR     R1, R1, 2
+                SUB     R13, R13, R3
+                MOVE    R7, R13
+                MOVE    R8, R3
+:
+                MOVE    R6, @R1++
+                AND[M]  R0, R4, 1
+        ?Z      JMPR    :+
+                ADD     R6, R6, 0x10000000+4*___wasm_memory
+                AND[M]  R0, R5, 1
+        ?!Z     ADD     R6, R6, 0x10000000
+:
+                MOVE    @R7++, R6
+                SHR     R4, R4, 1
+                SHR     R5, R5, 1
+                SUB[M]  R8, R8, 1
+        ?!Z     JMPR    :--
+                SUB     R7, R7, R3
+                PUSH    R3
+                MOVE    R1, R7
+                CALL    R2
+                POP     R3
+                ADD     R13, R13, R3
+                POP     R8
+                POP     R7
+                RET
+
 ; The NICE word address of a C pointer to words, at a multiple of 4, for
 ; the entries that take one character or byte per word, fs_open and
 ; fs_read among them: ___wasm_memory + the pointer / 4. No entry of the

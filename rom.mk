@@ -54,7 +54,9 @@ BAS_SOURCES = $(addprefix $(ROOT)/basic/,basic.nasm basic_expr.nasm basic_prog.n
                 $(ROOT)/monitor/common.nasm $(BAS_PARTS)
 # The TLS image (doc/TLS.md, issue #235), at TLS_BASE, 0x8000, in the
 # MEGA65's ROM alone
-TLS_SOURCES = $(ROOT)/tls/tls.nasm $(ROOT)/monitor/common.nasm $(TLS_PARTS) $(ROOT)/tls/tls_end.nasm
+TLS_LIB  = $(addprefix $(ROOT)/tls/,tls_lib.nasm tls_sha.nasm tls_hmac.nasm tls_aead.nasm tls_bn.nasm \
+                tls_x25519.nasm tls_rsa.nasm tls_rand.nasm)
+TLS_SOURCES = $(ROOT)/tls/tls.nasm $(TLS_LIB) $(ROOT)/monitor/common.nasm $(TLS_PARTS) $(ROOT)/tls/tls_end.nasm
 
 VERSION ?= $(shell git -C $(ROOT) describe --tags --always --dirty 2>/dev/null || echo unknown)
 # The folder of the card's root directory that holds NiceMon's files

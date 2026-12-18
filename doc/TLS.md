@@ -2,7 +2,7 @@
 
 This is the design note and the plan of issue #235: a TLS 1.3 client
 in the ROM, for BASIC's `HTTP$` and its TCP channels, and the news in
-`weather.bas`. Stage 0, the frame, is written. The issue has the
+`weather.bas`. Stages 0 and 1, the frame and the pieces, are written. The issue has the
 background: what the servers need, and the ways out of the ROM's room
 that were weighed.
 
@@ -89,7 +89,9 @@ finds the area as the monitor finds the stack: below BASIC's RAM, by
 the words that BASIC's header has. The area holds the record buffer,
 4 bytes a word, 4.2K words, and the state: the keys, the transcript's
 hash, and the numbers of RSA-4096 and X25519, about 600 words. Where
-there is no image, nothing moves.
+there is no image, nothing moves. A BASIC built for a table before
+1.12, such as a card's `BASIC-V4.0.ROM`, knows no TLS area, and its
+`HIMEM` stays at `0x5DC00`, over it.
 
 ## The entries
 
@@ -105,9 +107,9 @@ routine says that they are packed.
 | `tls_state` | As `tcp_state`, with a state for a `close_notify` from the server and one for an alert, whose number is in R2. |
 | `tls_close` | Sends `close_notify`, then closes the TCP handle. |
 | `sha256_init`, `sha256_add`, `sha256_end` | A context of 26 words that the caller gives. `sha256_end` writes the 8 words of the hash. |
-| `aead_seal`, `aead_open` | ChaCha20-Poly1305 of RFC 8439: a key, a nonce, the extra data, and a packed buffer. `aead_open` fails when the tag does not fit. |
+| `aead_seal`, `aead_open` | ChaCha20-Poly1305 of RFC 8439, of a block of 7 words: the key, the nonce, the extra data and its bytes, the packed buffer and its bytes, and the tag. `aead_open` fails with `MON_E_TLSTAG` when the tag does not fit. |
 | `x25519` | A scalar and a point, 8 words each, to a point. |
-| `rsa_verify` | A key, a hash, a signature, and a kind, PKCS#1 v1.5 or PSS with SHA-256. → R1 0, or an error. |
+| `rsa_verify` | A block of 9 words: the modulus, the exponent, and the signature, big-endian bytes, the hash, the kind, PKCS#1 v1.5 or PSS with SHA-256, and a workspace of 684 words. → R1 0, `MON_E_TLSSIG`, or `MON_E_TLSCERT`. |
 | `random_fill` | R1 a buffer, R2 a number of words. Fills it with words of the XADC's noise and the random word, conditioned by SHA-256. |
 
 The errors are new `MON_E_` values, after `MON_E_TEOF`: no image, busy,
@@ -207,19 +209,19 @@ Each stage has its tests, and the dev branch passes `make -j test`,
 Each step is the routine, its entry, its vectors in `niceemu`, and its
 steps and words in `tls/README.md`.
 
-1. [ ] SHA-256, HMAC, and HKDF: the vectors of FIPS 180-4, RFC 4231,
+1. [x] SHA-256, HMAC, and HKDF: the vectors of FIPS 180-4, RFC 4231,
        and RFC 5869.
-2. [ ] ChaCha20, Poly1305, and the AEAD: RFC 8439's vectors, and a
+2. [x] ChaCha20, Poly1305, and the AEAD: RFC 8439's vectors, and a
        wrong tag.
-3. [ ] The arithmetic of big numbers on the MPU: Montgomery's product
+3. [x] The arithmetic of big numbers on the MPU: Montgomery's product
        and the power, for 2048 and 4096 bits. Test: products and powers
        against Python's.
-4. [ ] X25519: RFC 7748's vectors, and its 1000 iterations.
-5. [ ] RSA: PKCS#1 v1.5 and PSS with MGF1, Wycheproof's vectors for
+4. [x] X25519: RFC 7748's vectors, and its 1000 iterations.
+5. [x] RSA: PKCS#1 v1.5 and PSS with MGF1, Wycheproof's vectors for
        RSA-2048 and RSA-4096 with SHA-256, the good and the bad.
-6. [ ] `random_fill`: its output in `niceemu` is SHA-256 of the noise, as
-       given. On the R6, 1 MB of it through `ent` or NIST's tests, as in
-       #230.
+6. [x] `random_fill`: its output in `niceemu` is SHA-256 of the noise, as
+       given. On the R6, 1 MB of it through `ent`'s statistics, by
+       `tls/test/random_board.py`.
 
 ### Stage 2: encrypted, not checked
 

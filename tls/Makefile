@@ -3,8 +3,10 @@
 #
 # make          builds build/tls_image.bin. make build/rom.bin at the top
 #               joins it with the monitor's and BASIC's.
-# make test     checks the layout of the sources, and runs the tests of
-#               the entries in niceemu
+# make test     checks the layout of the sources, runs the tests of the
+#               entries in niceemu, and the units of the pieces
+# make slow     X25519's 1000 iterations of RFC 7748 §5.2, some 3 billion
+#               steps
 # make clean    removes build/
 #
 # ../rom.mk has the ROM: its three images, assembled apart, and their
@@ -31,7 +33,7 @@ MAX_STEPS = 50000000
 # The lines of niceemu's output up to the halt, and its status
 TRIM = sed -e '/^Halted (HALT)/,$$d' $(1)
 
-.PHONY: all test fmt clean
+.PHONY: all test slow fmt clean
 
 all: $(BUILD)/tls_image.bin
 
@@ -50,20 +52,30 @@ $(BUILD)/%.bin: test/%.nasm $(MON)/monlib.nasm $(MON)/mon.nasm $(RUNTIME)/start_
 	  > $(BUILD)/$*_all.nasm
 	@$(ASM) -o $@ $(BUILD)/$*_all.nasm
 
+# test/tls_c.c, the entries from C, with mon.h and the stubs of
+# mon_c.nasm, through nice_cpu's wasm translator: it needs clang
+$(BUILD)/tls_c.bin: test/tls_c.c $(MON)/mon.h $(MON)/mon.nasm $(MON)/mon_c.nasm | $(BUILD)
+	@$(PYTHON) $(NICE_CPU)/translator/nicebuild.py --monitor --asm $(MON)/mon.nasm \
+	  --asm $(MON)/mon_c.nasm -I $(MON) -o $@ $<
+
 # The layout of the sources, as nice_cpu's nicefmt checks it
 fmt:
 	@$(FMT) $(filter-out $(SHARED),$(TLS_SOURCES)) $(wildcard test/*.nasm)
 
 # A test: the program build/T.bin under the ROM ROM_T, which SYS runs, and
-# its output compared with test/T.expected. gate runs test/gate.nasm with
-# the image, and gate_32k without it, as on the Nexys4DDR.
-TESTS   = gate gate_32k
-ROM_gate     = $(ROM_TEST)
-PROG_gate    = $(BUILD)/gate.bin
+# its output compared with test/T.expected. entries runs test/entries.nasm
+# with the image, tls_c test/tls_c.c, and gate_32k test/gate.nasm without
+# the image, as on the Nexys4DDR.
+TESTS   = entries gate_32k tls_c
+UNITS   = sha hmac aead bn x25519 random rsa2048 rsa4096
+ROM_entries  = $(ROM_TEST)
+PROG_entries = $(BUILD)/entries.bin
+ROM_tls_c    = $(ROM_TEST)
+PROG_tls_c   = $(BUILD)/tls_c.bin
 ROM_gate_32k  = $(ROM_TEST_32K)
 PROG_gate_32k = $(BUILD)/gate.bin
 
-test: fmt $(TESTS:%=test-%)
+test: fmt $(TESTS:%=test-%) $(UNITS:%=unit-%)
 
 .PHONY: $(TESTS:%=test-%)
 $(foreach t,$(TESTS),$(eval test-$(t): $(ROM_$(t)) $(PROG_$(t))))
@@ -74,6 +86,37 @@ $(TESTS:%=test-%): test-%: | $(BUILD)
 	  { $(call TRIM,$(BUILD)/$*.raw); echo "exit $$?"; } > $(BUILD)/$*.out
 	@if cmp -s test/$*.expected $(BUILD)/$*.out; then echo "PASS tls $*"; \
 	else echo "FAIL tls $*"; diff test/$*.expected $(BUILD)/$*.out; exit 1; fi
+
+# The units of the pieces (doc/TLS.md, stage 1): programs that
+# test/vectors.py writes with the lines that they must print, from the
+# standards' vectors and test/vectors/*.json, a subset of Wycheproof's.
+# Each is joined with the pieces, TLS_LIB, and the files that they need,
+# and runs in niceemu with no ROM, from nice_cpu's start.nasm.
+UNIT_STEPS = 4000000000
+UNIT_LIB = $(TLS_LIB) $(ROOT)/monitor/common.nasm $(MON)/monlib.nasm $(MON)/mon.nasm \
+           $(RUNTIME)/lib.nasm $(RUNTIME)/muldiv_mpu.nasm
+$(BUILD)/units.stamp: test/vectors.py $(wildcard test/vectors/*.json) | $(BUILD)
+	@$(PYTHON) test/vectors.py $(BUILD)
+	@touch $@
+$(BUILD)/unit_%.bin: $(BUILD)/units.stamp $(UNIT_LIB) $(RUNTIME)/start.nasm $(ROM_TOOLS)
+	@cat $(RUNTIME)/start.nasm $(BUILD)/unit_$*.nasm $(UNIT_LIB) > $(BUILD)/unit_$*_all.nasm
+	@$(ASM) -o $@ $(BUILD)/unit_$*_all.nasm
+.PHONY: $(UNITS:%=unit-%)
+$(UNITS:%=unit-%): unit-%: $(BUILD)/unit_%.bin
+	@$(EMU) -s -n $(UNIT_STEPS) $< | $(call TRIM,) > $(BUILD)/unit_$*.out
+	@if cmp -s $(BUILD)/unit_$*.expected $(BUILD)/unit_$*.out; then \
+	  echo "PASS tls unit $* ($$(wc -l < $(BUILD)/unit_$*.out) checks)"; \
+	else echo "FAIL tls unit $*"; diff $(BUILD)/unit_$*.expected $(BUILD)/unit_$*.out | head -20; exit 1; fi
+
+# X25519's 1000 iterations: k and u start at 9, and each turn k becomes
+# X25519(k, u) and u the old k
+slow: $(BUILD)/x25519_1000.bin
+	@$(EMU) -s -n 4000000000 $< | $(call TRIM,) > $(BUILD)/x25519_1000.out
+	@if cmp -s test/x25519_1000.expected $(BUILD)/x25519_1000.out; then echo "PASS tls x25519_1000"; \
+	else echo "FAIL tls x25519_1000"; diff test/x25519_1000.expected $(BUILD)/x25519_1000.out; exit 1; fi
+$(BUILD)/x25519_1000.bin: test/x25519_1000.nasm $(UNIT_LIB) $(RUNTIME)/start.nasm $(ROM_TOOLS) | $(BUILD)
+	@cat $(RUNTIME)/start.nasm $< $(UNIT_LIB) > $(BUILD)/x25519_1000_all.nasm
+	@$(ASM) -o $@ $(BUILD)/x25519_1000_all.nasm
 
 $(BUILD):
 	@mkdir -p $@
