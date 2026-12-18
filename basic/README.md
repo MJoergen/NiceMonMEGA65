@@ -2291,8 +2291,8 @@ Each test is a target of its own, `test-NAME`, so `make -C basic -j
 test` runs them side by side, in the time of the longest, `ntp`, and
 `make -C basic test-dbg` runs one alone. The names are `header`, `dis`,
 `numbers`, `functions`, `compiled`, `bench`, `ntp`, `tftp`, `web`, `udp`, `tcp`,
-and `tcprace` for steps 2 to 12 below, and those of the table for step
-13. Step 1 is
+`tcprace`, and `tcpstates` for steps 2 to 13 below, and those of the
+table for step 14. Step 1 is
 `make -C basic fmt`. After a test that fails, the others still run, and
 make names the target that failed. These are the steps:
 
@@ -2431,7 +2431,13 @@ make names the target that failed. These are the steps:
     that the entry's poll frees channel 1's handle and gives it out
     again. Channel 1 must then be closed, and not report the new
     channel's state. It does the same with `HTTP$`.
-13. **The runs.** The ROM runs once for each test below, with its
+13. **The states.** `test/tcpstates.py` reaches the states and events
+    that the monitor's tests of TCP do not: both ends closing at once,
+    through CLOSING; a reset from the peer in LAST-ACK, FIN-WAIT-2, and
+    CLOSE-WAIT; and a new SYN on an open connection, which the board
+    answers with an ACK, and keeps the connection. It checks the states
+    that `TCPSTATE` shows, and what the peer got.
+14. **The runs.** The ROM runs once for each test below, with its
     keystrokes from an input file that ends with `HALT`, so that the run
     halts. Each run's console output, a few memory words, and the screen
     are compared with `test/NAME.expected`:

@@ -1015,8 +1015,9 @@ ecma55: $(ROM_TEST)
 # checks the rows of DIS against nicedis.py and niceasm first,
 # test/ntp.py NTP, with DHCP and DNS before it, test/web.py HTTP$ and
 # URL$, test/udp.py UDP's statements, test/tcp.py TCP's, and
-# test/tcprace.py the race of #243, on niceemu --link, against
-# tools/lib/tcppeer.py,
+# test/tcprace.py the race of #243, on niceemu --link, and
+# test/tcpstates.py the states that tools/tcptest.py does not reach,
+# against tools/lib/tcppeer.py,
 # and test/tftp.py TFTP's
 # LOAD and DIR, and test/bench.py runs the benchmarks of bench/ and
 # checks their output. time writes to a copy of super.img, and runs with
@@ -1029,7 +1030,7 @@ ecma55: $(ROM_TEST)
 # cards no other test writes, so that they run side by side. make test
 # runs them all, also after one that fails (-k), and prints the lines of
 # each together (-O).
-SCRIPT_TESTS = header dis numbers functions compiled bench ntp tftp web udp tcp tcprace
+SCRIPT_TESTS = header dis numbers functions compiled bench ntp tftp web udp tcp tcprace tcpstates
 BASIC_TESTS  = cmds basic expr funcs prog keys edit long move view redo \
                lines arr str struct proc mach frame snd inst play loop \
                sample wav snd_none trap int kw sfn swap spr char window graphic dbg \
@@ -1069,7 +1070,7 @@ test-bench:
 test-ntp test-tftp: test-%:
 	@$(PYTHON) test/$*.py $(EMU) $(ROM_TEST) test/$*.expected $(BUILD)/$*.out
 
-test-web test-udp test-tcp test-tcprace: test-%:
+test-web test-udp test-tcp test-tcprace test-tcpstates: test-%:
 	@$(PYTHON) test/$*.py $(EMU) $(ROM_TEST)
 
 # The commands that write the input of each of BASIC_TESTS: the lines of
