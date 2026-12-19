@@ -149,14 +149,16 @@ date, and a certificate that cannot be parsed.
 ## The certificates
 
 - **DER and X.509**: the parse of what is needed, the names, the dates,
-  the key, the extensions `subjectAltName`, `basicConstraints`, and
-  `keyUsage`, and the signature. A critical extension that is not known
-  fails. `tls/x509.py` reads the same fields in Python, for the
+  the key, the extensions `subjectAltName`, `basicConstraints`,
+  `keyUsage`, and `extendedKeyUsage`, and the signature. A critical
+  extension that is not known fails. `tls/x509.py` reads the same fields in Python, for the
   anchors and the tests.
 - **The chain**: the client reads the first 4 certificates sent. From
   the leaf, each certificate's issuer is looked for among the anchors
   of the image first, then among the certificates sent, which must be
-  a CA's, with `keyCertSign` when they have a `keyUsage`. Up to 4 steps
+  a CA's, with `keyCertSign` when they have a `keyUsage`, and
+  `serverAuth` or `anyExtendedKeyUsage` when they have an
+  `extendedKeyUsage`, as the leaf must too. Up to 4 steps
   past the leaf. When that finds no anchor, a second pass looks among
   the roots of the card too, before the certificates sent, as a
   cross-signed root that a server sends can lead past the card's own.

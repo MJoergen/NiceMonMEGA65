@@ -25,6 +25,11 @@ POINT = {OID_P256: 65, OID_P384: 97}                  # the bytes of a curve's p
 OID_SAN = bytes.fromhex("551D11")                     # subjectAltName
 OID_BC = bytes.fromhex("551D13")                      # basicConstraints
 OID_KU = bytes.fromhex("551D0F")                      # keyUsage
+OID_EKU = bytes.fromhex("551D25")                     # extendedKeyUsage
+OID_SERVER = bytes.fromhex("2B06010505070301")        # its serverAuth
+OID_ANY_EKU = bytes.fromhex("551D2500")               # and anyExtendedKeyUsage
+CA_CA = 1                                             # ca: basicConstraints' cA,
+CA_NOSRV = 2                                          # an extendedKeyUsage without the two
 KU_NONE = 0xFFFFFFFF                                  # no keyUsage
 SECONDS_MAX = 0xFFFFFFFF                              # a date from 2106 on
 
@@ -87,8 +92,9 @@ def seconds(d: bytes, tag: int, s: int, e: int) -> int:
 def parse(d: bytes) -> Dict[str, int]:
     """The fields of the certificate d: tbs, iss, sub, n, e, sig, and san
     as offsets with their lengths (tbs_len and so on), nb and na the dates,
-    salg the signature's algorithm, 1 to 4 as SALGS has them, or 0, ca 1
-    for basicConstraints' cA, and ku the first byte of keyUsage, or
+    salg the signature's algorithm, 1 to 4 as SALGS has them, or 0, ca
+    CA_CA for basicConstraints' cA, with CA_NOSRV for an extendedKeyUsage
+    without serverAuth and anyExtendedKeyUsage, and ku the first byte of keyUsage, or
     KU_NONE. An EC key, of P-256 or P-384, has its point, 0x04 and x and y,
     as n, with e and e_len 0. n is 0 with n_len 0 for another key, or an
     RSA key with an exponent of more than 4 bytes, and san 0 with san_len
@@ -172,7 +178,15 @@ def extensions(d: bytes, s: int, e: int, f: Dict[str, int]) -> None:
             a, b = expect(d, s2, e2, 0x30)
             if b > a:
                 t, s3, e3 = tl(d, a, b)
-                f["ca"] = int(t == 0x01 and e3 > s3 and d[s3] != 0)
+                if t == 0x01 and e3 > s3 and d[s3] != 0:
+                    f["ca"] |= CA_CA
+        elif oid == OID_EKU:
+            a, b = expect(d, s2, e2, 0x30)
+            f["ca"] |= CA_NOSRV
+            while a < b:
+                s3, a = expect(d, a, b, 0x06)
+                if d[s3:a] in (OID_SERVER, OID_ANY_EKU):
+                    f["ca"] &= CA_CA
         elif oid == OID_KU:
             a, b = expect(d, s2, e2, 0x03)
             f["ku"] = d[a + 1] if b - a >= 2 else 0

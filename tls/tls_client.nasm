@@ -1091,6 +1091,9 @@ tc_cert_leaf
                 AND[M]  R0, R3, KU_SIGN
         ?Z      JMP     tc_cert_fail
 :
+                MOVE    R3, @C_CA[R11]  ; and for a server,
+                AND[M]  R0, R3, CA_NOSRV
+        ?!Z     JMP     tc_cert_fail
                 MOVE    @X_KNLEN[R12], R9  ; copied for the CertificateVerify,
                 MOVE    R1, X_KN
                 CALL    tc_sb
@@ -1516,9 +1519,11 @@ tc_w
                 RET
 
 ; tc_sent: the certificates sent whose subject is the issuer of X_CUR, of
-; a CA, with an RSA key, keyCertSign if they have a keyUsage, and in their
+; a CA, with a key, keyCertSign if they have a keyUsage, serverAuth or
+; anyExtendedKeyUsage if they have an extendedKeyUsage, and in their
 ; validity. R1 = 0 when one signed it, which becomes X_CUR, else 1, and
-; tc_err of one that did not. Uses R1-R9 and R11.
+; tc_err of one that did not, and MON_E_TLSCERT of an issuer that has an
+; extendedKeyUsage without the two. Uses R1-R9 and R11.
 tc_sent
                 ADD     R7, R12, X_REC
                 MOVE    R9, @X_NCERT[R12]
@@ -1529,8 +1534,19 @@ tc_sent_next
         ?Z      JMPR    tc_sent_skip
                 TST     @C_NLEN[R7]
         ?Z      JMPR    tc_sent_skip
-                TST     @C_CA[R7]
-        ?Z      JMPR    tc_sent_skip
+                CMP     @C_CA[R7], CA_CA
+        ?Z      JMPR    tc_sent_ku
+                CMP     @C_CA[R7], CA_CA+CA_NOSRV
+        ?!Z     JMPR    tc_sent_skip
+                MOVE    R2, @C_SUBLEN[R7]  ; a CA, but not for servers
+                MOVE    R3, @C_SUB[R7]
+                CALL    tc_issuer
+                TST     R1
+        ?!Z     JMPR    tc_sent_skip
+                MOVE    R1, MON_E_TLSCERT
+                CALL    tc_err
+                JMPR    tc_sent_skip
+tc_sent_ku
                 MOVE    R1, @C_KU[R7]
                 CMP     R1, KU_NONE
         ?Z      JMPR    :+

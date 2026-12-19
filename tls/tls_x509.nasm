@@ -34,7 +34,7 @@ C_SIGLEN        .EQU    13
 C_SALG          .EQU    14              ; the signature's algorithm, SALG_*, or 0
 C_SAN           .EQU    15              ; the names of subjectAltName, after their SEQUENCE's header
 C_SANLEN        .EQU    16
-C_CA            .EQU    17              ; 1 for basicConstraints' cA
+C_CA            .EQU    17              ; CA_CA and CA_NOSRV, or 0
 C_KU            .EQU    18              ; keyUsage's first byte, or KU_NONE
 C_SP            .EQU    19              ; the stack pointer that a failure unwinds to
 C_WORDS         .EQU    20
@@ -42,6 +42,8 @@ SALG_RSA256     .EQU    1               ; sha256WithRSAEncryption,
 SALG_RSA384     .EQU    2               ; sha384WithRSAEncryption,
 SALG_EC256      .EQU    3               ; ecdsa-with-SHA256,
 SALG_EC384      .EQU    4               ; and ecdsa-with-SHA384, as x5_o_salg has them
+CA_CA           .EQU    1               ; basicConstraints' cA
+CA_NOSRV        .EQU    2               ; an extendedKeyUsage without serverAuth or any
 KU_NONE         .EQU    0xFFFFFFFF      ; no keyUsage
 KU_SIGN         .EQU    0x80            ; digitalSignature
 KU_CERT         .EQU    0x04            ; keyCertSign
@@ -313,8 +315,9 @@ x5_key_rsa
                 RET
 
 ; x5_exts: the extensions of [3], the bytes from the byte address R8 to
-; R3: subjectAltName, basicConstraints, and keyUsage to the record, and
-; a critical one of another kind, a failure. Uses R1-R6, R8, and R10.
+; R3: subjectAltName, basicConstraints, keyUsage, and extendedKeyUsage
+; to the record, and a critical one of another kind, a failure. Uses
+; R1-R6, R8, and R10.
 x5_exts
                 PUSH    R7
                 PUSH    R9
@@ -363,6 +366,10 @@ x5_ext_next
                 CALL    x5_oid
                 SHL     R1, R1, 2
                 OR      R5, R5, R1
+                MOVE    R1, x5_o_eku
+                CALL    x5_oid
+                SHL     R1, R1, 3
+                OR      R5, R5, R1
                 POP     R8
                 TST     R5
         ?Z      JMPR    x5_ext_other
@@ -370,6 +377,8 @@ x5_ext_next
         ?Z      JMPR    x5_ext_san
                 CMP     R5, 2
         ?Z      JMPR    x5_ext_bc
+                CMP     R5, 8
+        ?Z      JMPR    x5_ext_eku
                 MOVE    R1, 0x03        ; keyUsage, a BIT STRING
                 CALL    x5_expect
                 CLR     R1
@@ -395,8 +404,28 @@ x5_ext_bc
                 TST     R2
         ?Z      JMPR    x5_ext_end
                 TST     @R8
-        ?!Z     MOVE    @C_CA[R11], 1
+        ?!Z     OR      @C_CA[R11], @C_CA[R11], CA_CA
                 JMPR    x5_ext_end
+x5_ext_eku
+                MOVE    R1, 0x30        ; ExtKeyUsageSyntax, a SEQUENCE of OIDs,
+                CALL    x5_expect       ; CA_NOSRV until one of the two
+                MOVE    R10, R3
+                OR      @C_CA[R11], @C_CA[R11], CA_NOSRV
+x5_eku_next
+                CMP     R8, R10
+        ?Z      JMPR    x5_ext_end
+                MOVE    R1, 0x06
+                CALL    x5_expect
+                MOVE    R6, R3
+                MOVE    R1, x5_o_srv
+                CALL    x5_oid
+                MOVE    R5, R1
+                MOVE    R1, x5_o_any
+                CALL    x5_oid
+                MOVE    R8, R6
+                OR[M]   R1, R1, R5
+        ?!Z     AND     @C_CA[R11], @C_CA[R11], CA_CA
+                JMPR    x5_eku_next
 x5_ext_other
                 TST     R7
         ?!Z     JMP     x5_fail         ; critical, and not known
@@ -725,6 +754,12 @@ x5_o_san
                 .DAT    3, 0x55, 0x1D, 0x11  ; subjectAltName
 x5_o_bc         .DAT    3, 0x55, 0x1D, 0x13  ; basicConstraints
 x5_o_ku         .DAT    3, 0x55, 0x1D, 0x0F  ; keyUsage
+x5_o_eku
+                .DAT    3, 0x55, 0x1D, 0x25  ; extendedKeyUsage
+x5_o_any
+                .DAT    4, 0x55, 0x1D, 0x25, 0x00  ; anyExtendedKeyUsage
+x5_o_srv
+                .DAT    8, 0x2B, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x01  ; serverAuth
 ; The days of a year before each month, without February's 29th
 x5_mdays
                 .DAT    0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334

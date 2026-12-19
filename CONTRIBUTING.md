@@ -1356,15 +1356,16 @@ echoed in records of every size up to 16 KB, a page up to the server's
 `close_notify`, a second `tls_open` while one is open, and a server
 with no group in common, whose alert ends `tls_open`. `Raw`, a server
 of its own records, breaks the protocol in 15 ways, among them a
-CertificateVerify that does not fit, and sends 8 chains whose
+CertificateVerify that does not fit, and sends 10 chains whose
 certificates do not pass, a wrong name, none, an expired leaf, an
 unknown root, a changed signature, a critical extension, a chain
-too deep, and a Certificate message of 17000 bytes, over two records,
+too deep, a leaf and a CA whose `extendedKeyUsage` has `clientAuth`
+alone, and a Certificate message of 17000 bytes, over two records,
 more than the client has room for, each of which must end `tls_open`
 with its error and its alert. It sends good flights in records of 50
 bytes, with padding,
-with a KeyUpdate after them, under two CAs, and with a cross-signed
-root, and `tls_open` with no clock fails before a byte is sent. The
+with a KeyUpdate after them, under two CAs, with a cross-signed
+root, and with a critical `extendedKeyUsage` of `serverAuth`, and `tls_open` with no clock fails before a byte is sent. The
 test's root is `NICE/ROOTS/TEST.DER` of a card image that `tlspeer.py`
 makes with `mkfs.fat` and mtools, in slot 0. It needs Python's
 `cryptography` for the certificates, and takes about a minute. Then it runs `basic/test/tls.py`, BASIC's statements with TLS,

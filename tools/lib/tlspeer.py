@@ -200,7 +200,7 @@ def make_certs(folder: str, name: str) -> Dict[str, str]:
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import ec, rsa
-    from cryptography.x509.oid import NameOID
+    from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
     now = datetime.datetime.now(datetime.timezone.utc)
     start, end = now - datetime.timedelta(days=1), now + datetime.timedelta(days=30)
@@ -208,7 +208,8 @@ def make_certs(folder: str, name: str) -> Dict[str, str]:
 
     def cert(subject: str, issuer: str, key: Any, signer: Any, ca: bool,
              names: Optional[List[str]] = None, dates: Any = (start, end),
-             critical: bool = False, hash: Any = None) -> Any:
+             critical: bool = False, hash: Any = None, eku: Optional[List[Any]] = None,
+             eku_critical: bool = False) -> Any:
         b = (x509.CertificateBuilder()
              .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, subject)]))
              .issuer_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, issuer)]))
@@ -219,6 +220,8 @@ def make_certs(folder: str, name: str) -> Dict[str, str]:
             b = b.add_extension(x509.SubjectAlternativeName(
                 [x509.DNSName(n) for n in names] +
                 [x509.IPAddress(ipaddress.IPv4Address("10.0.0.2"))]), critical=False)
+        if eku is not None:
+            b = b.add_extension(x509.ExtendedKeyUsage(eku), critical=eku_critical)
         if critical:
             b = b.add_extension(x509.UnrecognizedExtension(
                 x509.ObjectIdentifier("1.3.6.1.4.1.55555.1"), b"\x05\x00"), critical=True)
@@ -260,6 +263,17 @@ def make_certs(folder: str, name: str) -> Dict[str, str]:
     cross = cert("NiceMon test root", "NiceMon other root", root_key, other_key, True)
     out["cross"] = [d.hex() for d in ladder(1)] + [cross.public_bytes(der).hex()]
     out["leaf"] = [leaf.public_bytes(der).hex()]
+    # extendedKeyUsage: a leaf for clients alone; a leaf for servers under
+    # a CA for clients alone, sent with it; and a leaf whose serverAuth is
+    # critical
+    client, server = ExtendedKeyUsageOID.CLIENT_AUTH, ExtendedKeyUsageOID.SERVER_AUTH
+    out["ekuclient"] = [cert(name, "NiceMon test root", key, root_key, False, [name],
+                             eku=[client]).public_bytes(der).hex()]
+    ekuca = [cert(name, inter[0], key, ca_key, False, [name], eku=[server]),
+             cert(inter[0], "NiceMon test root", ca_key, root_key, True, eku=[client])]
+    out["ekuca"] = [c.public_bytes(der).hex() for c in ekuca]
+    out["ekucrit"] = [cert(name, "NiceMon test root", key, root_key, False, [name],
+                           eku=[server], eku_critical=True).public_bytes(der).hex()]
     # A Certificate message of 17000 bytes with its header, more than the
     # client has room for: the leaf four times, which are all that it
     # reads, and an entry of zeros
@@ -318,7 +332,10 @@ def chains(paths: Dict[str, str]) -> Dict[str, List[bytes]]:
     "noname", one without subjectAltName; "expired", one whose validity
     ended 30 days ago; "unknown", one of another root; "badsig", the good
     leaf with a byte of its signature changed; "critical", one with
-    a critical extension that the client does not know; and "bigcert",
+    a critical extension that the client does not know; "ekuclient", one
+    whose extendedKeyUsage has clientAuth alone; "ekuca", one under a CA
+    whose extendedKeyUsage has clientAuth alone, sent with it; "ekucrit",
+    one with a critical extendedKeyUsage of serverAuth; and "bigcert",
     the good leaf four times and an entry of zeros, a Certificate
     message of 17000 bytes; and of ECDSA,
     "ec", a leaf of P-256 under a CA of P-384, of the root of

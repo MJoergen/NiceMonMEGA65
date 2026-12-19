@@ -659,6 +659,20 @@ def x509_unit() -> Unit:
         ("made-ec", made_cert((utc, utc), [], key_oid=bytes.fromhex("2A8648CE3D0201"))),
         ("made-e5", made_cert((utc, utc), [], e=b"\x01\x00\x00\x00\x01")),
         ("made-month", made_cert((der(0x17, b"251301000000Z"), utc), []))]
+    # extendedKeyUsage: serverAuth, clientAuth, and anyExtendedKeyUsage
+    srv, cli, anyk = (der(0x06, bytes.fromhex(h)) for h in
+                      ("2B06010505070301", "2B06010505070302", "551D2500"))
+    ca = ext("551D13", der(0x30, der(0x01, b"\xFF")), True)
+    certs += [("made-eku-server", made_cert((utc, utc), [ext("551D25", der(0x30, cli + srv))])),
+              ("made-eku-client", made_cert((utc, utc), [ext("551D25", der(0x30, cli))])),
+              ("made-eku-any", made_cert((utc, utc), [ext("551D25", der(0x30, anyk))])),
+              ("made-eku-none", made_cert((utc, utc), [ext("551D25", der(0x30, b""))])),
+              ("made-eku-critical", made_cert((utc, utc), [ext("551D25", der(0x30, srv), True)])),
+              ("made-eku-critical-client",
+               made_cert((utc, utc), [ext("551D25", der(0x30, cli), True)])),
+              ("made-eku-ca-client", made_cert((utc, utc), [ext("551D25", der(0x30, cli)), ca])),
+              ("made-eku-ca-server", made_cert((utc, utc), [ca, ext("551D25", der(0x30, srv))])),
+              ("made-eku-tag", made_cert((utc, utc), [ext("551D25", der(0x30, der(0x04, b"")))]))]
     names: List[Tuple[str, bytes, Dict[str, int]]] = []
     for name, d in certs:
         lab = u.buf(d)

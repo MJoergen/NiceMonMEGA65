@@ -76,8 +76,11 @@ BAD = [
     ("ecscheme", E_TLSPROTO, 47),
     ("rsaec", E_TLSPROTO, 47),
     ("ecbadsig", E_TLSSIG, 42),
+    # and those of extendedKeyUsage
+    ("ekuclient", E_TLSCERT, 42),
+    ("ekuca", E_TLSCERT, 42),
 ]
-GOOD = ["split", "pad", "keyupdate", "chain", "cross", "ec", "ec384"]  # from port 4480 on
+GOOD = ["split", "pad", "keyupdate", "chain", "cross", "ec", "ec384", "ekucrit"]  # from port 4480 on
 # The Raw servers of ECDSA: the chain of tlspeer.py's chains(), the key
 # of the leaf, eckey.pem, eckey384.pem, or key.pem, and Raw's mode
 EC_RAW = {
