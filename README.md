@@ -444,8 +444,14 @@ a server by its name:
 shows the weather of Copenhagen in one line. The first string is the
 server, and the second the path of the page. With `https://` before
 the server, as in `HTTP$("https://wttr.in", "/Oslo?format=3")`, the
-page comes encrypted over HTTPS, on the MEGA65. The text has 255
-characters at most. `URL$` encodes a part
+page comes encrypted over HTTPS, on the MEGA65. HTTPS checks the
+server's certificates against the roots that the ROM trusts, which
+most sites of the Internet lead to, and their dates, so the clock must
+be set first, by `NTP` above or the real-time clock. A site with
+another root fails with `No trusted root`, unless its root is a file
+in the card's folder `NICE/ROOTS`
+([basic/README.md](basic/README.md#tcp)). The text has 255 characters
+at most. `URL$` encodes a part
 of a path, such as the name of a place with a blank in it
 ([basic/README.md](basic/README.md#http)). `weather.bas`, in the
 release's `examples-TAG.zip`, is a weather display written with it

@@ -12,7 +12,7 @@ alone in [examples_nasm/](../examples_nasm/README.md).
 | Program | What it does |
 |---|---|
 | `sieve.bas`, `sieve.nasm` | BASIC and machine code together: the program counts primes in BASIC, then again as a function that `COMPILE` turns into machine code, and with a routine of machine code, `sieve.bin`, assembled from `sieve.nasm`, that it loads beside it and calls with `USR`, and compares the times ([BASIC with machine code](#basic-with-machine-code), below). |
-| `weather.bas` | A weather display, which fetches with `HTTP$` ([The weather display in BASIC](#the-weather-display-in-basic), below). |
+| `weather.bas` | A weather display, which fetches with `HTTP$`, with the BBC's headlines under it in a ticker, over HTTPS on the MEGA65 ([The weather display in BASIC](#the-weather-display-in-basic), below). |
 | `chess.bas` | A chess program in BASIC alone, which plays a legal game against a player or against itself on a board drawn with pieces of its own font ([Chess in BASIC](#chess-in-basic), below). |
 | `connect4.bas` | Connect Four in BASIC alone, for two players, or a player against the computer, on a board drawn with discs of its own font ([Connect Four in BASIC](#connect-four-in-basic), below). |
 | `gomoku.bas` | Gomoku, five in a row on a board of 15 by 15, in BASIC alone, for two players, or a player against the computer, on a board drawn with stones of its own font ([Gomoku in BASIC](#gomoku-in-basic), below). |
@@ -31,9 +31,10 @@ before each, and `RENUMBER` keeps their round numbers
 versions take the marks as remarks. The files have the empty lines too,
 which `LOAD` passes over.
 
-`sieve.bas`, `chess.bas`, `connect4.bas`, `gomoku.bas`,
-`mandelfn.bas`, and `maze.bas` use `COMPILE`, so they need V3.4 or
-later, and on an older version they stop with a `Syntax error`.
+`sieve.bas`, `mandelfn.bas`, and `maze.bas` use `COMPILE`, so they
+need V3.4 or later, and on an older version they stop with a `Syntax
+error`. `chess.bas`, `connect4.bas`, and `gomoku.bas` compile
+procedures too, so they need V3.5 or later.
 `tennis.bas` needs V3.3.1 or later, and `weather.bas` V4.0.1 or later.
 
 ## The tools
@@ -283,11 +284,12 @@ where to read about NICE assembly.
 
 `weather.bas` is the weather display of
 [examples_c/weather.c](../examples_c/README.md#the-weather-display),
-`weather.bin`, rewritten in BASIC: the screen, the keys, the fetch, and the text of the answer,
-with the news of the BBC under it, a ticker of headlines. It needs
-a BASIC with `TCP OPEN`'s `TLS`, that of V4.0.1 or later
-([basic/README.md](../basic/README.md#http)). On the Nexys4DDR, whose
-ROM has no TLS, the box of the news says so, and the weather works.
+`weather.bin`, rewritten in BASIC: the screen, the keys, the fetch, and
+the text of the answer, with the news of the BBC under it, a ticker of
+headlines. It needs a BASIC with `TCP OPEN`'s `TLS`, that of V4.0.1 or
+later ([basic/README.md](../basic/README.md#http)). On the Nexys4DDR,
+whose ROM has no TLS, the box of the news says so, and the weather
+works.
 
 ### Running it
 
@@ -383,8 +385,9 @@ The clock and the ticker stop while a fetch waits, for a second or so,
 where `weather.bin` fetches while it runs.
 
 `make weathertest` runs it in `niceemu` against the same server of the
-test as `weather.bin`, with the same answers, and checks its screen
-and its requests, and the ticker's text in the sprites' memory ([CONTRIBUTING.md](../CONTRIBUTING.md#the-examples)).
+test as `weather.bin`, with the same answers, and checks its screen and
+its requests, and the ticker's text in the sprites' memory
+([CONTRIBUTING.md](../CONTRIBUTING.md#the-examples)).
 
 ## Chess in BASIC
 
@@ -493,7 +496,8 @@ variables instead, as `LOCAL` takes time.
 
 Line 60 compiles the generator of the moves, `PROCGENPIECES`, and the
 functions of the search that compute with numbers alone, `FNATTACKED`,
-`FNEXPOSED`, `FNEVALUATE`, `FNFROM`, `FNTO`, and `FNREPEATS`, with `COMPILE`
+`FNEXPOSED`, `FNEVALUATE`, `FNFROM`, `FNTO`, and `FNREPEATS`, and
+`FNCOPY` and `FNCLEAR`, which copy and clear words, with `COMPILE`
 ([basic/README.md](../basic/README.md#compiled-functions-and-procedures)).
 A compiled procedure calls no other, so `PROCGENPIECES` adds each move
 itself and has the pawns' moves in its lines, and `PROCGENERATE` calls

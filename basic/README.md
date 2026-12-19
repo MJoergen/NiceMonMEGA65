@@ -168,7 +168,7 @@ fails, TAB does nothing.
 | `DUMP [A] [, N]` | Shows `N` words from `A`, 4 to a row with the row's address first, all in hex. Without `A`, the words after the last shown; without `N`, 32 words. The address and the words have colors of their own (How listings look below). |
 | `DIS [A] [, N]` | Disassembles `N` instructions from `A`, a row each: the address, the instruction's 1 to 4 words, and its text, all in hex (The disassembler below). Without `A`, the instructions after the last shown; without `N`, 20. The address, the numbers, and the registers have colors of their own (How listings look below). |
 | `CLS` | Clears the screen. |
-| `VER` | The versions of the monitor and of BASIC, and of the dispatch table: `NiceMon V4.0, BASIC V4.0, dispatch table 1.12`. |
+| `VER` | The versions of the monitor and of BASIC, and of the dispatch table: `NiceMon V4.0.1, BASIC V4.0.1, dispatch table 1.13`. |
 | `IP ["A.B.C.D"]` | Shows the Ethernet station's IP address, `IP address 192.168.1.65`, or writes it first: four decimal numbers of 0 to 255 with dots between them, such as `IP "192.168.1.65"`. Anything else is no address, and `IP` says so and writes nothing. It sets the address with `net_set`, with no mask, no gateway, and no DNS server, and writes `0xFFFFFFB0`, `NET_IP` ([SYSTEM.md](../doc/SYSTEM.md#the-ethernet-station)), when the address is another, so a host connected over TCP loses its connection; the same address again changes nothing there. In `niceemu` it is a register that keeps what is written. |
 | `DHCP` | Gets the IP address from the network's DHCP server and writes it, as `IP` does, then shows it, with the mask, the gateway, the DNS server, the DHCP server, and the NTP server, if it gives one, a line each ([The network](../monitor/README.md#the-network)). Without an answer, it prints `No answer from a DHCP server` after about 8 seconds, and leaves the address as it was. |
 | `MAC ["MAC"]` | Shows the station's MAC address, `MAC address 02:4E:49:43:45:06`, or writes it first: six bytes of one or two hex digits, in either case, with colons between them, such as `MAC "02:4E:49:43:45:01"`. The first byte must be even, as an odd one makes a group address. Anything else, an empty string too, is no address, and `MAC` says so and writes nothing. It writes `0xFFFFFFB1` and `B2`, so a host connected over TCP loses its connection. Each kind of board has its own after reset: `02:4E:49:43:45:03` on the R3, `02:4E:49:43:45:06` on the R6, and `02:4E:49:43:45:0A` on the Nexys4DDR. Two boards of the same kind on one network need different MAC addresses. In `niceemu` they are registers too, `02:4E:49:43:45:00` after reset. |
@@ -438,7 +438,7 @@ MEGA65 and 318464 (`0x4DC00`) on the Nexys4DDR. An `A` outside them, a negative 
 above the default. An empty program writes no word where the lines
 start, so after `NEW` a `.bin` program there stays as it was.
 
-So a program, its variables, and its arrays have 119K words on the
+So a program, its variables, and its arrays have 114K words on the
 MEGA65, and 55K on the Nexys4DDR. `0x40000` is the RAM's first word,
 which is under the ROM at 0 too
 ([doc/SYSTEM.md](../doc/SYSTEM.md#the-ram-under-the-rom)). Two things
@@ -447,7 +447,7 @@ below `HIMEM`, so the `LOAD` ends with `NEW`. And a write to the ROM's
 addresses, such as `POKE 0x100, 1`, writes the RAM under it, which is
 the program: it changes the program in memory. In `niceemu`, which has
 no ROM and no RAM under it, the write changes word `0x100` alone; the
-program is at `0x40000`, and `HIMEM` is 384000, as on the MEGA65.
+program is at `0x40000`, and `HIMEM` is 378880, as on the MEGA65.
 
 ### Finding mistakes
 
@@ -1405,7 +1405,7 @@ them, as it keeps the variables.
 ### HTTP
 
 `HTTP$(H$, P$)` fetches the page at `http://H$P$` from a web server,
-or at `https://` with `https://` before the server, and gives its text,
+or, with `https://` before the server, at `https://H$P$`, and gives its text,
 the body of the answer:
 
 ```
@@ -1450,9 +1450,9 @@ takes it:
 | 53 | `The server refused the connection` | Nothing listens on the port. |
 | 55 | `No answer from the server` | No answer within 20 seconds. |
 | 67 | `Not an HTTP server` | The answer is not HTTP. |
-| 70 to 80 | The failures of TLS | `https://` or port 443, as [TCP](#tcp)'s table shows. |
 | 68 | `The answer of the server was cut short` | The server closed before the end of the headers, or of `Content-Length`. |
 | 69 | `HTTP status 404, No such page` | A status other than 200, with the `Location` of a redirect, or the first line of the text. 404 is `ER` 4, `File not found`, and the others are 113. |
+| 70 to 80 | The failures of TLS | `https://` or port 443, as [TCP](#tcp)'s table shows. |
 
 Many servers answer plain HTTP with a redirect to `https://`, which
 `DS$` then shows. A program that runs on an older core, whose character
@@ -1573,11 +1573,10 @@ On a PC, `nc 192.168.1.66 6510` is such a peer.
   once the server ended TLS. The program sends its own request, as
   this one does:
 
-```
-10 TCP OPEN#1, "feeds.bbci.co.uk", 443, TLS
-20 TCP SEND#1, "GET /news/rss.xml HTTP/1.0" + CHR$(13) + CHR$(10) + "Host: feeds.bbci.co.uk" + CHR$(13) + CHR$(10) + CHR$(13) + CHR$(10)
-30 DO: PRINT TCP$(1);: LOOP UNTIL TCPSTATE(1) <> 2
-40 TCP CLOSE#1
+``` 10 TCP OPEN#1, "feeds.bbci.co.uk", 443, TLS 20 TCP SEND#1, "GET
+/news/rss.xml HTTP/1.0" + CHR$(13) + CHR$(10) + "Host: feeds.bbci.co.uk"
++ CHR$(13) + CHR$(10) + CHR$(13) + CHR$(10) 30 DO: PRINT TCP$(1);: LOOP
+UNTIL TCPSTATE(1) <> 2 40 TCP CLOSE#1
 ```
 
 A failure is an error, with `DS` and `DS$`
@@ -1599,7 +1598,8 @@ later, in `TCP SEND`, `TCP$`, or `TCPSTATE`, is an error, `DS` 72 to
 
 TLS checks the server's certificates before the first byte goes: they
 must lead to a root that the board trusts, each signed by the next, be
-for the name of `H$`, and be valid at the time of the clock. So the
+for the name of `H$`, be valid at the time of the clock, and the
+server's be meant for a server. So the
 clock must be set, by the real-time clock, `TIME`, or `NTP`. The ROM
 trusts ten roots, which most servers of the Internet lead to: ISRG
 Root X1 and X2, GlobalSign Root R46, GTS Root R4, Amazon Root CA 1,
@@ -1626,7 +1626,7 @@ The failures of TLS, of `TCP OPEN` with `TLS` and of `HTTP$`:
 | 77 | `Bad certificate signature` | A certificate's signature, or the server's of the handshake, does not fit. |
 | 78 | `Wrong host name` | The certificate is for another name. |
 | 79 | `Certificate out of date` | A certificate is not valid at the time of the clock, with 14 hours either way, as the clock keeps local time. |
-| 80 | `Bad certificate` | A certificate that cannot be read, or whose key is neither RSA's nor ECDSA's on P-256 or P-384. |
+| 80 | `Bad certificate` | A certificate that cannot be read, or with a critical extension that the client does not know, or whose key is neither RSA's nor ECDSA's on P-256 or P-384, or has more than 4096 bits; a server's certificate that is not for signatures or not for a server, by its `keyUsage` or `extendedKeyUsage`; or certificates of more than 15 KB in all. |
 
 ## Data files
 
@@ -2352,19 +2352,19 @@ line with anything else, or one with an address outside a program's RAM,
 `0x40000` to `0x5C7FF` on the MEGA65 and `0x40000` to `0x4DBFF` on the
 Nexys4DDR ([Programs](../monitor/README.md#programs)), is skipped: the
 RAM repeats through the address space, so another address could reach
-the variables or the stack. The words above that range, up to
-`0x5DFFF`, and to `0x4DFFF` on the Nexys4DDR, are the stack's, which `LOAD` and `SYS` run on,
-and on the MEGA65 the TLS area below them
+the variables or the stack. The words above that range, up to `0x5DFFF`,
+and to `0x4DFFF` on the Nexys4DDR, are the stack's, which `LOAD` and
+`SYS` run on, and on the MEGA65 the TLS area below them
 ([TLS](../monitor/README.md#tls)), so a load leaves them, as `HIMEM`
-does. A second line for an address writes its
-word over the first's, where `niceemu` rejects the file. In `niceemu`,
-where `0xFFFFFF9E` reads 0, the program's RAM goes up to the screen,
-`0xFFFEFFFF`. Its font RAM at `0xFFFE0000`–`0xFFFE1FFF` keeps only bits
-15..0 of a word, and its character ROM at `0xFFFE2000`–`0xFFFE3FFF`
-drops one, so a program there does not read back as loaded. At the end
-`LOAD` prints the number of words written, with the lowest and the
-highest address, and the number of lines skipped, with the first of them
-and the last address that a line may have:
+does. A second line for an address writes its word over the first's,
+where `niceemu` rejects the file. In `niceemu`, where `0xFFFFFF9E` reads
+0, the program's RAM goes up to the screen, `0xFFFEFFFF`. Its font RAM
+at `0xFFFE0000`–`0xFFFE1FFF` keeps only bits 15..0 of a word, and its
+character ROM at `0xFFFE2000`–`0xFFFE3FFF` drops one, so a program there
+does not read back as loaded. At the end `LOAD` prints the number of
+words written, with the lowest and the highest address, and the number
+of lines skipped, with the first of them and the last address that a
+line may have:
 
     Words loaded: 601, 00040000 to 00041000
     Lines skipped: 4, first line 2; ADDR WORD in hex, ADDR 00040000 to 0005C7FF

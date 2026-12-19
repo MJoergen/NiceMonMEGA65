@@ -28,7 +28,7 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - `PROFILE` is a new keyword of BASIC
   ([#229](https://github.com/MJoergen/NiceMonMEGA65/issues/229)), so a
   saved program with a variable of that name gets a `Syntax error`.
-  So is `TLS`, of `TCP OPEN`
+  `TLS`, of `TCP OPEN`, is a new keyword too
   ([#235](https://github.com/MJoergen/NiceMonMEGA65/issues/235)).
 - On the MEGA65, BASIC's default `HIMEM` is `0x5C800`, 5K words lower,
   as the TLS area of the client is below the stack's room, at
@@ -46,24 +46,34 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   certificates against the ten roots of the ROM, ISRG Root X1 and X2,
   GlobalSign Root R46, GTS Root R4, Amazon Root CA 1, DigiCert Global
   Root G2 and G3, USERTrust RSA and ECC, and SSL.com TLS ECC Root CA
-  2022, and against DER files in the card's folder `NICE/ROOTS`, with the host's name and the dates,
-  so the clock must be set. BASIC's `HTTP$` fetches `https://` pages,
-  and `TCP OPEN#N, H$, P, TLS` opens a channel with TLS for the TCP
-  statements. Its failures are `DS` 70 to 80, such as `No trusted
-  root` and `Clock not set`. `weather.bas` shows the BBC's
-  headlines under the weather, in a ticker of sprites that scrolls by. A program reaches the client and its
-  pieces, SHA-256, SHA-384, the AEAD, X25519, the checks of RSA and
-  ECDSA, and random words of the board's noise, through the monitor's
-  new entries 46 to 62, table 1.13. The Nexys4DDR has no HTTPS
+  2022, and against DER files in the card's folder `NICE/ROOTS`, with
+  the host's name and the dates, so the clock must be set, and with the
+  uses that a certificate allows its key, so that one for a client
+  alone does not pass
+  ([#248](https://github.com/MJoergen/NiceMonMEGA65/issues/248)). BASIC's
+  `HTTP$` fetches `https://` pages, and `TCP OPEN#N, H$, P, TLS` opens a
+  channel with TLS for the TCP statements. Its failures are `DS` 70 to
+  80, such as `No trusted root` and `Clock not set`. `weather.bas` shows
+  the BBC's headlines under the weather, in a ticker of sprites that
+  scrolls by. A program reaches the client and its pieces, SHA-256,
+  SHA-384, the AEAD, X25519, the checks of RSA and ECDSA, and random
+  words of the board's noise, through the monitor's new entries 46 to
+  62, table 1.13, which `mon.h` declares for C. The Nexys4DDR has no
+  HTTPS
   ([#235](https://github.com/MJoergen/NiceMonMEGA65/issues/235),
   [#246](https://github.com/MJoergen/NiceMonMEGA65/issues/246)).
-
 - BASIC's `PROFILE ON` counts the time of each line of a program, on
   the board alone, and `PROFILE` lists the routines and the lines that
   took the most, with their share, their milliseconds, and how often a
   line was come to. `basic/README.md` has a new section, "Measuring
   performance", on finding the slow lines with it and with `TI`
   ([#229](https://github.com/MJoergen/NiceMonMEGA65/issues/229)).
+- `examples_basic/chess.bas` compiles its generator of the moves,
+  `PROCGENPIECES`, so its search is 2.6 times as fast. A game ends in a
+  draw at a threefold repetition, which it did not before, and the
+  search scores a draw as `CONTEMPT`, 25 centipawns, less than even for
+  its own side, so it plays a slightly worse move rather than repeat
+  the position.
 
 **Fixed.**
 

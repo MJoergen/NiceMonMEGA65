@@ -1,12 +1,15 @@
-# HTTPS: the design and the plan
+# HTTPS: the design
 
-This is the design note and the plan of issue #235: a TLS 1.3 client
+This is the design note of issue #235: a TLS 1.3 client
 in the ROM, for BASIC's `HTTP$` and its TCP channels, and the news in
 `weather.bas`. Its five stages, the frame, the pieces, the client,
 BASIC and the news, and the checks of the certificates, are written.
 The issue has the background: what the servers need, and the ways out
 of the ROM's room that were weighed. [ECDSA and SHA-384](#ecdsa-and-sha-384)
-is the plan of issue #246, which adds them.
+is the design of issue #246, which adds them, and whose four stages are
+written too. The stages keep the numbers of their day, such as the
+counts of the tests; [CONTRIBUTING.md](../CONTRIBUTING.md) has the
+tests as they are now.
 
 ## Contents
 
@@ -62,8 +65,8 @@ RSA-2048 key, and sign the handshake with RSA-PSS and SHA-256:
 
 Every signature on the way to these anchors is RSA PKCS#1 v1.5 with
 SHA-256. The BBC's feed has 26085 bytes, with `Content-Length`, over
-HTTP/1.0. `example.com` has an ECDSA chain, and is the test of a host
-that the client cannot reach.
+HTTP/1.0. `example.com` sends an ECDSA chain when the client offers
+ECDSA, which it does since #246 ([below](#ecdsa-and-sha-384)).
 
 ## The image
 
@@ -120,7 +123,7 @@ routine says that they are packed.
 | `sha256_init`, `sha256_add`, `sha256_end` | A context of 26 words that the caller gives. `sha256_end` writes the 8 words of the hash. |
 | `aead_seal`, `aead_open` | ChaCha20-Poly1305 of RFC 8439, of a block of 7 words: the key, the nonce, the extra data and its bytes, the packed buffer and its bytes, and the tag. `aead_open` fails with `MON_E_TLSTAG` when the tag does not fit. |
 | `x25519` | A scalar and a point, 8 words each, to a point. |
-| `rsa_verify` | A block of 9 words: the modulus, the exponent, and the signature, big-endian bytes, the hash, the kind, PKCS#1 v1.5 or PSS with SHA-256, and a workspace of 684 words. → R1 0, `MON_E_TLSSIG`, or `MON_E_TLSCERT`. |
+| `rsa_verify` | A block of 9 words: the modulus, the exponent, and the signature, big-endian bytes, the hash, the kind, PKCS#1 v1.5 or PSS with SHA-256, or PKCS#1 v1.5 with SHA-384 since table 1.13, and a workspace of 684 words. → R1 0, `MON_E_TLSSIG`, or `MON_E_TLSCERT`. |
 | `random_fill` | R1 a buffer, R2 a number of words. Fills it with words of the XADC's noise and the random word, conditioned by SHA-256. |
 
 The errors are new `MON_E_` values, after `MON_E_TEOF`: no image, busy,
@@ -151,8 +154,8 @@ date, and a certificate that cannot be parsed.
 - **DER and X.509**: the parse of what is needed, the names, the dates,
   the key, the extensions `subjectAltName`, `basicConstraints`,
   `keyUsage`, and `extendedKeyUsage`, and the signature. A critical
-  extension that is not known fails. `tls/x509.py` reads the same fields in Python, for the
-  anchors and the tests.
+  extension that is not known fails. `tls/x509.py` reads the same fields
+  in Python, for the anchors and the tests.
 - **The chain**: the client reads the first 4 certificates sent. From
   the leaf, each certificate's issuer is looked for among the anchors
   of the image first, then among the certificates sent, which must be
@@ -216,11 +219,12 @@ date, and a certificate that cannot be parsed.
   in CI.
 - **Bad peers**: a changed byte of a record, a wrong Finished, a wrong
   CertificateVerify, a wrong name, an expired leaf, an unknown root, a
-  chain too long, a HelloRetryRequest, an alert, and a close in the
+  chain too long, a Certificate message too long, an `extendedKeyUsage`
+  not for a server, a HelloRetryRequest, an alert, and a close in the
   middle of a record. A scripted peer of raw records covers what
   Python's `ssl` cannot send.
-- **The R6** by hand, with the times, against the three hosts, and
-  example.com's failure.
+- **The R6** by hand, with the times, against the three hosts of RSA
+  and the four of ECDSA, with `tls/test/fetch.nasm`.
 - **`make hwtest`** gets one fetch over HTTPS with ETH, from wttr.in,
   after its DHCP and NTP, as the anchors of the image know its root:
   hwtest writes no card, and BASIC makes no folder, so a root of
@@ -326,8 +330,9 @@ steps and words in `tls/README.md`.
 
 ## ECDSA and SHA-384
 
-Issue #246. The client checks RSA alone, and many sites have only an
-ECDSA certificate. This section is its plan.
+Issue #246. Before it, the client checked RSA alone, and many sites
+have only an ECDSA certificate. This section is its design and its
+stages.
 
 ### What the servers send
 
@@ -433,7 +438,8 @@ after each step.
        and the handshake took 1244 ms for www.cloudflare.com, 1858 ms
        for github.com, 1868 ms for example.com, and 2570 ms for
        news.ycombinator.com, with three keys of P-384 on the way, and
-       509, 745, and 337 ms as before for the hosts of RSA.
+       509, 745, and 337 ms for the hosts of RSA, within 2 ms of
+       stage 4 of #235.
 
 ## Not included
 
@@ -446,10 +452,12 @@ after each step.
 
 ## Risks
 
-- **The times** are guesses: X25519 under 0.1 s, a check of RSA-4096
-  under 0.1 s, and about 50 cycles a byte for the records. Stage 1
-  measures them. A handshake that takes much more than a second calls
-  for a faster product in assembly, not for RTL.
+- **The times** were guesses before stage 1: X25519 under 0.1 s, a
+  check of RSA-4096 under 0.1 s, and about 50 cycles a byte for the
+  records. The handshakes on the R6 took 337 to 745 ms with RSA and
+  1244 to 2570 ms with ECDSA ([tls/README.md](../tls/README.md)). A
+  handshake that takes much more than a second calls for a faster
+  product in assembly, not for RTL.
 - **The anchors age.** A root that a host stops using needs a new ROM,
   or a file in `NICE/ROOTS`.
 - **Python's `ssl`** may not send every message that the client must

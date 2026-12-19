@@ -535,17 +535,17 @@ line was come to in a third. An assignment
 keeps a new block as the variable's, and copies any other string, a
 constant too, into a block.
 
-The heap grows down from the frames to the end of the arrays. A block
-is never freed. When the room runs out, one sweep goes down the heap
-and moves each live block up, a block whose owner still points to it,
-and sets its owner's address again. The blocks of TCP, of compiled
-functions, and of `PROFILE` stay in their place. The room above one is a dead block, a
-hole, and the sweep moves the live blocks below into its top, where
-they fit exactly or leave 2 words or more, and the rest of them up as
-far as the pinned block. So the room above a pinned block is lost only
-until the next sweep, and its own room until a sweep after it is gone.
-`CLR`, `RUN`, `NEW`, and `HIMEM`
-empty the heap. An edit keeps it, but drops `PROFILE`'s table.
+The heap grows down from the frames to the end of the arrays. A block is
+never freed. When the room runs out, one sweep goes down the heap and
+moves each live block up, a block whose owner still points to it, and
+sets its owner's address again. The blocks of TCP, of compiled
+functions, and of `PROFILE` stay in their place. The room above one is a
+dead block, a hole, and the sweep moves the live blocks below into its
+top, where they fit exactly or leave 2 words or more, and the rest of
+them up as far as the pinned block. So the room above a pinned block is
+lost only until the next sweep, and its own room until a sweep after it
+is gone. `CLR`, `RUN`, `NEW`, and `HIMEM` empty the heap. An edit keeps
+it, but drops `PROFILE`'s table.
 
 ### Compiled functions
 

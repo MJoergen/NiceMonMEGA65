@@ -67,6 +67,7 @@ describes.
 | `sdtest.py` | Checks `nicemon.py sd` and `nbd` on `niceemu --link` with images of a card, without a board. |
 | `tftptest.py` | Checks `nicemon.py tftpd`, and BASIC's TFTP in `niceemu` against it, without a board. |
 | `tcptest.py` | Checks the monitor's TCP in `niceemu` against `tcppeer.py`, and its timers with `--step-time`, without a board. |
+| `tlstest.py` | Checks the ROM's TLS client, and BASIC's TLS, in `niceemu` against the TLS servers of `tlspeer.py`, without a board. It needs Python's `cryptography`. |
 | `weathertest.py` | Checks the weather display, `examples_c/weather.c`, and its BASIC version, `examples_basic/weather.bas`, in `niceemu` against `tcppeer.py`, without a board. |
 | `cosimtest.py` | Checks `nicemon.py run` and the RTL on `make cosim` against plain `niceemu`, without a board. |
 | `romsize.py` | Measures the words of the ROM and of the demo, and writes or checks their tables in `monitor/INTERNALS.md`, `basic/README.md`, and `demo/README.md`. |
@@ -1164,20 +1165,24 @@ and niceemu first, and runs it.
   prints what the timing reports in DIR would give. `make bump TAG=V1.0
   [ARGS=--push]` runs it
   ([CONTRIBUTING.md](../CONTRIBUTING.md#the-timing-badges)).
-- `tools/release.py TAG --port DEVICE [--eth IP] [--board r3|r6]`
-  builds, tests, and stages a release, and `tools/release.py TAG
-  --publish` tags and publishes it. `--board` names the MEGA65 on the
-  cable, which `make hwtest` tests, the R6 by default. `make release
+- `tools/release.py TAG --port DEVICE [--eth IP] [--board r3|r6]
+  [--bbs DIR | --no-bbs]` builds, tests, and stages a release, and
+  `tools/release.py TAG --publish` tags and publishes it. `--board`
+  names the MEGA65 on the cable, which `make hwtest` tests, the R6 by
+  default. `--bbs` names the checkout of nice_bbs, whose `make test`
+  runs on the ROM of the tests, `../nice_bbs` by default, and
+  `--no-bbs` skips it. `make release
   TAG=V1.0 PORT=DEVICE` passes the port, and `ARGS="--eth IP"`,
   `ARGS="--board r3"`, or `ARGS=--publish` the rest
   ([RELEASE.md](../doc/RELEASE.md)).
 - `tools/linktest.py`, `tools/sdtest.py`, `tools/tftptest.py`,
-  `tools/tcptest.py`, `tools/weathertest.py`, `tools/screenshottest.py`,
-  and `tools/cosimtest.py`
-  take no options, but for `tcptest.py`, whose `--clients` and
-  `--timers` run one of its two parts alone. They need niceemu, and `make linktest`,
-  `make sdtest`, `make tftptest`, `make tcptest`, `make weathertest`,
-  `make screenshottest`, and `make cosimtest`, which runs on `make cosim`, build it first
+  `tools/tcptest.py`, `tools/tlstest.py`, `tools/weathertest.py`,
+  `tools/screenshottest.py`, and `tools/cosimtest.py` take no options,
+  but for `tcptest.py`, whose `--clients` and `--timers` run one of its
+  two parts alone. They need niceemu, and `make linktest`, `make
+  sdtest`, `make tftptest`, `make tcptest`, `make tlstest`, `make
+  weathertest`, `make screenshottest`, and `make cosimtest`, which runs
+  on `make cosim`, build it first
   ([CONTRIBUTING.md](../CONTRIBUTING.md#the-tools-and-niceemu)).
 - `tools/romsize.py` is run by `make romsize`, which writes the tables
   of the ROM's words anew, and by the tests of the monitor and the

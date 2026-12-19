@@ -1346,37 +1346,37 @@ and its servers, the entries 26 to 31 (issue #111). It has two parts.
   headers, which the monitor must pass over at once: the case has a
   step limit of its own, which a sum over a wrong length runs into.
 
-`make tlstest` runs `tools/tlstest.py`, the test of the TLS client,
-the entries 46 to 50 (issue #235). It runs `tls/test/tlsnet.nasm` under
-the ROM of the tests in `niceemu` with `--eth-udp`, as `make tcptest`
-does, against `tools/lib/tlspeer.py`, whose TLS servers run on the
-ports of `tcppeer.py`. Python's `ssl` serves the cases of a real server:
-the client's traffic secrets against the server's key log, 64 KB
-echoed in records of every size up to 16 KB, a page up to the server's
-`close_notify`, a second `tls_open` while one is open, and a server
-with no group in common, whose alert ends `tls_open`. `Raw`, a server
-of its own records, breaks the protocol in 15 ways, among them a
+`make tlstest` runs `tools/tlstest.py`, the test of the TLS client, the
+entries 46 to 50 (issue #235). It runs `tls/test/tlsnet.nasm` under the
+ROM of the tests in `niceemu` with `--eth-udp`, as `make tcptest` does,
+against `tools/lib/tlspeer.py`, whose TLS servers run on the ports of
+`tcppeer.py`. Python's `ssl` serves the cases of a real server: the
+client's traffic secrets against the server's key log, 64 KB echoed in
+records of every size up to 16 KB, a page up to the server's
+`close_notify`, a second `tls_open` while one is open, and a server with
+no group in common, whose alert ends `tls_open`. `Raw`, a server of its
+own records, breaks the protocol in 15 ways, among them a
 CertificateVerify that does not fit, and sends 10 chains whose
 certificates do not pass, a wrong name, none, an expired leaf, an
-unknown root, a changed signature, a critical extension, a chain
-too deep, a leaf and a CA whose `extendedKeyUsage` has `clientAuth`
-alone, and a Certificate message of 17000 bytes, over two records,
-more than the client has room for, each of which must end `tls_open`
-with its error and its alert. It sends good flights in records of 50
-bytes, with padding,
-with a KeyUpdate after them, under two CAs, with a cross-signed
-root, and with a critical `extendedKeyUsage` of `serverAuth`, and `tls_open` with no clock fails before a byte is sent. The
-test's root is `NICE/ROOTS/TEST.DER` of a card image that `tlspeer.py`
-makes with `mkfs.fat` and mtools, in slot 0. It needs Python's
-`cryptography` for the certificates, and takes about a minute. Then it runs `basic/test/tls.py`, BASIC's statements with TLS,
-`TCP OPEN`'s `TLS` and `HTTP$` with `https://` and port 443, against
-servers of `tlspeer.py` on both ROMs of the tests, with the card of
-the test's root: pages, an echo on
-a channel, with rings of its own too, a page read up to the state 3
-of `TCPSTATE`, a second connection while one is open, the errors of
-a server with no group in common, a changed record, and an alert
-after the handshake, each with its `DS`, and on
-`build/rom_test_32k.bin` `DS` 70, as on the Nexys4DDR.
+unknown root, a changed signature, a critical extension, a chain too
+deep, a leaf and a CA whose `extendedKeyUsage` has `clientAuth` alone,
+and a Certificate message of 17000 bytes, over two records, more than
+the client has room for, each of which must end `tls_open` with its
+error and its alert. It sends good flights in records of 50 bytes, with
+padding, with a KeyUpdate after them, under two CAs, with a cross-signed
+root, and with a critical `extendedKeyUsage` of `serverAuth`, and
+`tls_open` with no clock fails before a byte is sent. The test's root is
+`NICE/ROOTS/TEST.DER` of a card image that `tlspeer.py` makes with
+`mkfs.fat` and mtools, in slot 0. It needs Python's `cryptography` for
+the certificates, and takes about a minute. Then it runs
+`basic/test/tls.py`, BASIC's statements with TLS, `TCP OPEN`'s `TLS` and
+`HTTP$` with `https://` and port 443, against servers of `tlspeer.py` on
+both ROMs of the tests, with the card of the test's root: pages, an echo
+on a channel, with rings of its own too, a page read up to the state 3
+of `TCPSTATE`, a second connection while one is open, the errors of a
+server with no group in common, a changed record, and an alert after the
+handshake, each with its `DS`, and on `build/rom_test_32k.bin` `DS` 70,
+as on the Nexys4DDR.
 
 `make sdtest` runs `tools/sdtest.py`. It makes images of a card with
 `mkfs.fat`, `sfdisk`, and `mtools`: FAT32 on the whole card, with a
