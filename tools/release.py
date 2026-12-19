@@ -303,14 +303,16 @@ def check_downstream(bbs: Optional[str]) -> None:
     """The soak test of BASIC's TCP channels, and the tests of nice_bbs,
     a program that uses them hard, on the ROM of the tests (issue #244).
     They run before the bitstreams, which take the longest."""
-    run(["make", "tcpsoak"])
+    # ARGS= keeps release's own ARGS, which make passes down in
+    # MAKEFLAGS, from the tests: nice_bbs's make test takes them as names
+    run(["make", "tcpsoak", "ARGS="])
     if bbs is None:
         print("release: nice_bbs's tests skipped (--no-bbs)")
         return
     if not os.path.isfile(os.path.join(bbs, "Makefile")):
         raise Failed("no nice_bbs checkout at %s: give --bbs DIR, or --no-bbs to skip its tests"
                      % bbs)
-    run(["make", "-C", bbs, "test", "NICEMON=" + REPO])
+    run(["make", "-C", bbs, "test", "NICEMON=" + REPO, "ARGS="])
 
 
 def stage(tag: str, bbs: Optional[str]) -> tuple[Record, str, dict[str, Record], str]:
