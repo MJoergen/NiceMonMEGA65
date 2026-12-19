@@ -21,7 +21,7 @@ The release candidates pinned these:
 
 nice_cpu's `RC01` and `RC03` have no tag here.
 
-## V4.0.1
+## V4.0.1 (2026-12-19)
 
 **Upgrade notes.**
 
@@ -37,6 +37,8 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ROM's BASIC at the cold start, knows no TLS and keeps the old `HIMEM`:
   replace it with this release's `BASIC-V4.0.1.ROM`, or delete it
   ([#235](https://github.com/MJoergen/NiceMonMEGA65/issues/235)).
+  `BASIC-V4.0.1.ROM` calls the monitor's new entries, so it needs a core
+  of V4.0.1: a core of V4.0 passes over it and runs its own BASIC.
 
 **New.**
 

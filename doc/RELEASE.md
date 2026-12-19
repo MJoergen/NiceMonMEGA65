@@ -39,10 +39,11 @@ and keep their names.
   - `nicemon-V1.0-r3.cor` and `nicemon-V1.0-r6.cor`, the MEGA65 core
     files for MEGAFLASH, with the version `V1.0`, and the same ROM.
   - `BASIC-V1.0.ROM`, BASIC's image alone, as a file for a card: in
-    the folder `NICE`, a MEGA65 with a core of `V4.0` or later
+    the folder `NICE`, a MEGA65 with a core of `V4.0.1` or later
     loads it at power-up, in place of its own BASIC
     ([BASIC_ROM.md](BASIC_ROM.md)). An older core refuses it, as
-    the layout of its RAM is another, and runs its own BASIC.
+    the layout of its RAM is another or it lacks entries that this
+    BASIC calls, and runs its own BASIC.
     Its version is the tag, and it has no flag "keep".
   - `demo.bin`, the demo of `demo/`, a program under the monitor,
     with the tag in its title bar.
