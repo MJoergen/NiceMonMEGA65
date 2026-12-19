@@ -391,6 +391,41 @@ enum {
     MON_FS_APPEND = 3,                  // table 1.10 (issue #186)
 };
 
+// The TLS 1.3 client, table 1.12, in the TLS image of the MEGA65's ROM
+// (doc/TLS.md), one connection at a time on a TCP handle. Each gives
+// MON_E_NOTLS on a board without it.
+
+// The handshake on the TCP handle h, connecting or open, for the host's
+// name, up to its 0 byte, as mon_dns_lookup takes it, with the check of
+// the server's certificates; waits up to 10 seconds. 0, or an error:
+// MON_E_TLSBUSY while another connection is open, MON_E_TLSCLOCK while
+// the clock is not set, MON_E_TLSROOT to MON_E_TLSCERT for certificates
+// that do not pass. After an error, the handle is the program's to
+// close. When alert is not 0, *alert is the number of the alert: the
+// server's, for MON_E_TLSALERT, or the one sent to the server. Entry 46.
+MON_ENTRY(tls_open) int mon_tls_open(int h, const char *host, int *alert);
+
+// As mon_tcp_send, on a handle that mon_tls_open took, in records of up
+// to 1024 bytes. Entry 47.
+MON_ENTRY(tls_send) int mon_tls_send(int h, const void *buf, unsigned n);
+
+// As mon_tcp_recv, on a handle that mon_tls_open took: the bytes of the
+// records whose tags fit, MON_E_TEOF after the server's close_notify.
+// Entry 48.
+MON_ENTRY(tls_recv) int mon_tls_recv(int h, void *buf, unsigned n);
+
+// As mon_tcp_state, on a handle that mon_tls_open took, with
+// MON_TCP_PEER_CLOSED only after the server's close_notify or once
+// mon_tls_recv has met the end of TCP; with *alert, when alert is not 0,
+// as mon_tls_open gives it. Entry 49.
+MON_ENTRY(tls_state) int mon_tls_state(int h, int *alert);
+
+// close_notify after the bytes that wait, then the TCP close, as
+// mon_tcp_close(h, 0). h -1 frees the TLS connection alone, for a program
+// that aborts the TCP connection or whose handle is gone. 0, or an error.
+// Entry 50.
+int mon_tls_close(int h);
+
 // The pieces of TLS, table 1.12, in the TLS image of the MEGA65's ROM
 // (doc/TLS.md). Each gives MON_E_NOTLS on a board without it. A buffer
 // of words, or of bytes that the entry takes 4 a word, starts at a

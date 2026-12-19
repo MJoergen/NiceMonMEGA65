@@ -55,6 +55,35 @@ _c_fs_complete
                 SUB     R1, R1, 0x10000000+4*___wasm_memory
                 RET
 
+; tls_open and tls_state give the alert's number in R2, which C cannot
+; take: the stub writes it to the C pointer of the last argument, when
+; that is not 0.
+_c_tls_open
+                ADD     R2, R2, 0x20000000+4*___wasm_memory
+                MOVE    R4, TLS_OPEN
+                JMPR    _c_alert
+_c_tls_state
+                MOVE    R3, R2
+                MOVE    R4, TLS_STATE
+; _c_alert: the entry R4 called, and R2 after it written to the C
+; pointer R3 unless it is 0. R1 the entry's result.
+_c_alert
+                PUSH    R3
+                CALL    R4
+                POP     R3
+                TST     R3
+        ?Z      JMPR    :+
+                ADD     R3, R3, 0x10000000+4*___wasm_memory
+                MOVE    @R3, R2
+:
+                RET
+_c_tls_send
+                ADD     R2, R2, 0x20000000+4*___wasm_memory
+                JMP     TLS_SEND
+_c_tls_recv
+                ADD     R2, R2, 0x20000000+4*___wasm_memory
+                JMP     TLS_RECV
+
 _c_sha256_init
                 ADD     R1, R1, 0x10000000+4*___wasm_memory
                 JMP     SHA256_INIT

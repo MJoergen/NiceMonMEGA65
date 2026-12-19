@@ -5,7 +5,9 @@
 // X25519 of RFC 7748 §5.2, random_fill's result, and SHA-384 of "abc"
 // (FIPS 180-4), each in hex, a byte at a time, as the standards print
 // them, and ecdsa_verify of a valid signature of Wycheproof's
-// ecdsa_secp256r1_sha256_test.json, test 1, and of it changed.
+// ecdsa_secp256r1_sha256_test.json, test 1, and of it changed, and the
+// client's entries on a handle that is not open, with the alerts written
+// through C's pointers.
 #include <stdio.h>
 #include <string.h>
 #include "mon.h"
@@ -93,5 +95,15 @@ int main(void)
     printf("ecdsa %d\n", mon_ecdsa_verify(&e));
     ecsig[10] ^= 1;
     printf("ecdsa %d\n", mon_ecdsa_verify(&e));
+    int alert = 12345;
+    printf("tls_open %d", mon_tls_open(7, "example.com", &alert));
+    printf(" alert %d\n", alert);
+    printf("tls_open %d\n", mon_tls_open(7, "example.com", 0));
+    alert = 12345;
+    printf("tls_state %d", mon_tls_state(7, &alert));
+    printf(" alert written %d\n", alert != 12345);
+    printf("tls_send %d\n", mon_tls_send(7, "x", 1));
+    printf("tls_recv %d\n", mon_tls_recv(7, out, 1));
+    printf("tls_close %d\n", mon_tls_close(-1));
     return 0;
 }

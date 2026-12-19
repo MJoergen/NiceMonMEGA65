@@ -14,6 +14,12 @@ random 0
 sha384 cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7
 ecdsa 0
 ecdsa -65
+tls_open -50 alert 0
+tls_open -50
+tls_state -50 alert written 1
+tls_send -50
+tls_recv -50
+tls_close 0
 Returned 00000000
 READY.
 halt

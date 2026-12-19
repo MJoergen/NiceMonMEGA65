@@ -21,8 +21,11 @@ the area.
 
 The client checks the server's certificates, as
 [doc/TLS.md](../doc/TLS.md#the-certificates) has it: the way from the
-leaf to a root that it trusts, each signature, the host's name, and the
-dates against the clock, so `tls_open` fails while the clock is not set.
+leaf to a root that it trusts, each signature, the host's name, the
+dates against the clock, so `tls_open` fails while the clock is not set,
+and the uses of the keys: the leaf's `keyUsage` must allow signatures,
+and the `extendedKeyUsage` of the leaf and of each CA, where it has one,
+must allow a server.
 `tls_x509.nasm` reads a certificate's fields. The roots that it trusts
 are the anchors of the image and the card's:
 
@@ -83,7 +86,8 @@ The tests are:
 - `test/entries.nasm`, a program at `0x40000` under the ROM, which calls
   each entry through the dispatch table with a vector of its standard,
   and `test/tls_c.c` the same from C, with `mon.h` and the stubs of
-  `mon_c.nasm` (it needs clang).
+  `mon_c.nasm` (it needs clang), and the client's entries on a handle
+  that is not open, with the alert written through C's pointer.
 - `test/gate.nasm` under the ROM without the image, where each entry
   gives `MON_E_NOTLS`.
 - The units of the pieces, which `test/vectors.py` writes into `build/`:
@@ -104,8 +108,9 @@ The tests are:
   anchors, and with their faults: a wrong name, the dates, a missing
   certificate, a changed signature, of RSA and of ECDSA, and a message
   that cannot be read, and with a message that fills the room for it,
-  15676 bytes, and one of a byte more, which must fail. The answers come from the standards, from Python's `hashlib`, `hmac`, and integers, and from
-  `test/vectors/*.json`, a subset of Wycheproof's vectors
+  15676 bytes, and one of a byte more, which must fail. The answers come
+  from the standards, from Python's `hashlib`, `hmac`, and integers, and
+  from `test/vectors/*.json`, a subset of Wycheproof's vectors
   (github.com/C2SP/wycheproof, under the Apache License 2.0), with the
   results they give: each valid case passes, and each invalid one fails.
 - `test/tlsnet.nasm`, which `make tlstest` at the top runs in niceemu
@@ -114,10 +119,13 @@ The tests are:
   KB echoed in records of every size to 16 KB, a page up to the
   server's `close_notify`, a server with no group in common, 18 servers
   that break the protocol, each with the alert it gives, among them a
-  changed ECDSA signature and schemes that do not fit the key, 8 whose
-  certificates do not pass, good ones with their messages over records,
-  padding, a KeyUpdate, two CAs, a cross-signed root, and leaves of
-  ECDSA, of P-256 and P-384, under a CA of P-384, and `tls_open` with
+  changed ECDSA signature and schemes that do not fit the key, 11 whose
+  certificates do not pass, among them a leaf's changed ECDSA signature,
+  a Certificate message too long, and a leaf and a CA whose
+  `extendedKeyUsage` is not for a server, good ones with their messages
+  over records, padding, a KeyUpdate, two CAs, a cross-signed root, a
+  critical `extendedKeyUsage` of `serverAuth`, and leaves of ECDSA, of
+  P-256 and P-384, under a CA of P-384, and `tls_open` with
   no clock. The test's roots, one of RSA and one of ECDSA, are on the
   card of the test, in `NICE/ROOTS`.
 - `test/fetch.nasm`, on a MEGA65 with
