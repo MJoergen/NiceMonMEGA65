@@ -97,7 +97,9 @@ words, which holds the largest, 16640 bytes. RSA's workspace of 684
 words takes the end of the record buffer while the certificates are
 checked, after the bytes that the record buffer still has are moved
 down, and the record to send holds the certificates' fields and the
-leaf's key, as it is free then. Where
+leaf's key, as it is free then. So the Certificate message, with what
+its record has after it, has at most 15676 bytes, and what they leave
+free holds a root of the card. Where
 there is no image, nothing moves. A BASIC built for a table before
 1.12, such as a card's `BASIC-V4.0.ROM`, knows no TLS area, and its
 `HIMEM` stays at `0x5DC00`, over it.
@@ -183,8 +185,9 @@ date, and a certificate that cannot be parsed.
   `bad_certificate`, or `decrypt_error` for CertificateVerify, a wrong
   name `MON_E_TLSNAME`, a date `MON_E_TLSDATE` with
   `certificate_expired`, and a certificate that cannot be parsed, or
-  whose key is neither RSA's nor one of P-256 or P-384,
-  `MON_E_TLSCERT`. A root that did not sign gives its
+  whose key is neither RSA's nor one of P-256 or P-384, or a
+  Certificate message of more than 15676 bytes, `MON_E_TLSCERT`. A
+  root that did not sign gives its
   error when no other does.
 
 ## BASIC

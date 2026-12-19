@@ -689,7 +689,7 @@ their own:
 | -65 | `MON_E_TLSSIG` | A signature does not fit its key |
 | -66 | `MON_E_TLSNAME` | The certificate is not for the host name |
 | -67 | `MON_E_TLSDATE` | A certificate is not valid at the time of the clock |
-| -68 | `MON_E_TLSCERT` | A certificate cannot be parsed, or its key is neither RSA's nor ECDSA's on P-256 or P-384 |
+| -68 | `MON_E_TLSCERT` | A certificate cannot be parsed, its key is neither RSA's nor ECDSA's on P-256 or P-384, or the server sent more than 15 KB of certificates |
 
 `MON_E_PORT`, -41, is also a port of `tcp_listen` that is 0, past 65535, or
 4510, the port of remote control.

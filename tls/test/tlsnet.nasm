@@ -333,7 +333,7 @@ tn.short
 ; The ports of the servers that break the protocol, up to a 0
 tn.bad          .DAT    4440, 4441, 4442, 4443, 4444, 4445, 4446, 4447, 4448, 4449, 4450, 4451, 4452
                 .DAT    4453, 4454, 4455, 4456, 4457, 4458, 4459, 4460, 4461, 4462, 4463, 4464
-                .DAT    4465, 0
+                .DAT    4465, 4466, 0
 
 tn.set          .DAT    0x0A000009, 0xFFFFFF00, 0, 0
 tn.hostb        .EQU    0x20000000+4*tn.host

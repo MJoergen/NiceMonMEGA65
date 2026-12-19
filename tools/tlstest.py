@@ -70,6 +70,7 @@ BAD = [
     ("badsig", E_TLSSIG, 42),
     ("critical", E_TLSCERT, 42),
     ("deep", E_TLSROOT, 48),
+    ("bigcert", E_TLSCERT, 42),
     # and those of ECDSA, of EC_RAW
     ("ecbadcv", E_TLSSIG, 51),
     ("ecscheme", E_TLSPROTO, 47),

@@ -260,6 +260,12 @@ def make_certs(folder: str, name: str) -> Dict[str, str]:
     cross = cert("NiceMon test root", "NiceMon other root", root_key, other_key, True)
     out["cross"] = [d.hex() for d in ladder(1)] + [cross.public_bytes(der).hex()]
     out["leaf"] = [leaf.public_bytes(der).hex()]
+    # A Certificate message of 17000 bytes with its header, more than the
+    # client has room for: the leaf four times, which are all that it
+    # reads, and an entry of zeros
+    big = [leaf.public_bytes(der)] * 4
+    big.append(bytes(17000 - 8 - sum(len(d) + 5 for d in big) - 5))
+    out["bigcert"] = [d.hex() for d in big]
     # ECDSA: a root and a CA of P-384, signed with SHA-384, and leaves of
     # P-256, signed with SHA-256, and of P-384, with SHA-384
     ec_root_key = ec.generate_private_key(ec.SECP384R1())
@@ -311,8 +317,10 @@ def chains(paths: Dict[str, str]) -> Dict[str, List[bytes]]:
     with the root cross-signed by another root; "other", a leaf for other.test alone;
     "noname", one without subjectAltName; "expired", one whose validity
     ended 30 days ago; "unknown", one of another root; "badsig", the good
-    leaf with a byte of its signature changed; and "critical", one with
-    a critical extension that the client does not know; and of ECDSA,
+    leaf with a byte of its signature changed; "critical", one with
+    a critical extension that the client does not know; and "bigcert",
+    the good leaf four times and an entry of zeros, a Certificate
+    message of 17000 bytes; and of ECDSA,
     "ec", a leaf of P-256 under a CA of P-384, of the root of
     root_ec.der, sent with it, "ec384", one of P-384, and "ecbadsig",
     the first with a byte of its signature changed. The leaves of "ec"
@@ -400,7 +408,8 @@ class Raw(Script):
     and the certificates of certs, the leaf first, with a
     CertificateVerify of key, RSA-PSS with SHA-256 for RSA, and ECDSA
     with the scheme of its curve for EC, and it echoes the client's data.
-    mode picks a change:
+    Each message of its flight is a record, and one of more than 16384
+    bytes goes on in the next. mode picks a change:
 
     - "split": the server's flight in records of 50 bytes, so that its
       messages go over records, and the next record follows the bytes of
@@ -577,8 +586,9 @@ class Raw(Script):
             out = self.record(c, 22, flight, pad=200)
         elif self.mode == "early":
             out = self.record(c, 22, flight[:-len(fin)]) + self.record(c, 23, b"early")
-        else:
-            out = b"".join(self.record(c, 22, m) for m in msgs)
+        else:                           # a message a record, or more for a long one
+            out = b"".join(self.record(c, 22, m[i:i + 16384])
+                           for m in msgs for i in range(0, len(m), 16384))
         if self.mode == "flip":
             out = out[:20] + bytes([out[20] ^ 1]) + out[21:]
         if self.mode == "cut":

@@ -103,7 +103,8 @@ The tests are:
   the clock set to times in their validity and out of it, against the
   anchors, and with their faults: a wrong name, the dates, a missing
   certificate, a changed signature, of RSA and of ECDSA, and a message
-  that cannot be read. The answers come from the standards, from Python's `hashlib`, `hmac`, and integers, and from
+  that cannot be read, and with a message that fills the room for it,
+  15676 bytes, and one of a byte more, which must fail. The answers come from the standards, from Python's `hashlib`, `hmac`, and integers, and from
   `test/vectors/*.json`, a subset of Wycheproof's vectors
   (github.com/C2SP/wycheproof, under the Apache License 2.0), with the
   results they give: each valid case passes, and each invalid one fails.

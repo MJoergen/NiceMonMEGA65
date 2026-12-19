@@ -757,7 +757,8 @@ no root that the client trusts, `MON_E_TLSSIG`, a signature that does
 not fit, `MON_E_TLSNAME`, a certificate for another name,
 `MON_E_TLSDATE`, one out of date, and `MON_E_TLSCERT`, one that the
 client cannot read, or whose key is neither RSA's nor ECDSA's on P-256
-or P-384. The client sends the
+or P-384, or certificates of more than 15 KB in all. The client sends
+the
 server the alert of RFC 8446, which R2 has.
 
 The pieces take buffers as the network's entries do: a word address is

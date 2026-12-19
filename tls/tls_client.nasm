@@ -1269,7 +1269,7 @@ tc_room
                 ADD     R1, R1, TS_RBUF
                 MOVE    @X_FREE[R12], R1
                 ADD     R2, R12, X_WORK-X_FILE
-                SUB     R2, R2, R1
+                SUB[M]  R2, R2, R1
         ?N      JMPR    :+
                 SHL     @X_LIM[R12], R2, 2
                 CLR     R1

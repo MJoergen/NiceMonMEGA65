@@ -717,7 +717,9 @@ def chain_unit() -> Unit:
     (../Makefile's test-chain), with its own copy of the client: tc_cert
     of the Certificate of the seven hosts' chains of test/certs/, three
     of RSA and four of ECDSA, at times in their validity, against the
-    anchors of ../roots/, and of their faults. No card holds a root."""
+    anchors of ../roots/, and of their faults, and of a message that
+    fills tc_room's room, and of one a byte longer. No card holds a
+    root."""
     u = Unit("chain", "tc_cert of the Certificate messages of the hosts' chains, as\n"
              "test/certs/ has them, with the clock set to a time each: tc_cert's\n"
              "R1, and the alert of TS_ALERT. The program runs under the ROM of the\n"
@@ -730,6 +732,16 @@ def chain_unit() -> Unit:
         if change is not None:          # (the certificate, its byte) with a bit flipped
             ds[change[0]][change[1]] ^= 1
         body = b"".join(len(d).to_bytes(3, "big") + bytes(d) + b"\x00\x00" for d in ds)
+        body = b"\x00" + len(body).to_bytes(3, "big") + body
+        return bytes([11]) + len(body).to_bytes(3, "big") + body
+
+    def sized(n: int, *names: str) -> bytes:
+        """The chain of names, four or more, which are all that the client
+        reads, and an entry of zeros after them that makes the message n
+        bytes with its header."""
+        ds = [certs[k] for k in names]
+        ds.append(bytes(n - 8 - sum(len(d) + 5 for d in ds) - 5))
+        body = b"".join(len(d).to_bytes(3, "big") + d + b"\x00\x00" for d in ds)
         body = b"\x00" + len(body).to_bytes(3, "big") + body
         return bytes([11]) + len(body).to_bytes(3, "big") + body
 
@@ -746,6 +758,10 @@ def chain_unit() -> Unit:
     cut = bytearray(chain(*bbc))
     cut[7] ^= 0x10                         # the list's length
     E_PROTO, E_ROOT, E_SIG, E_NAME, E_DATE, E_CERT = -61, -64, -65, -66, -67, -68
+    # The most bytes of a Certificate message that tc_room has room for:
+    # the words of TS_RBUF below RSA's workspace and X_FILE, of
+    # TLS_WORDS, RW_WORDS, X_FILE, and TS_RBUF
+    room = 4 * (0x1400 - 684 - 24 - 493)
     cases = [
         ("bbc", chain(*bbc), "feeds.bbci.co.uk", mid(*bbc), 0, 0),
         ("wttr", chain(*wttr), "wttr.in", mid(*wttr), 0, 0),
@@ -778,6 +794,10 @@ def chain_unit() -> Unit:
         ("github, the name", chain(*ecs["gh"]), "www.example.com", mid(*ecs["gh"]), E_NAME, 42),
         ("cloudflare, the leaf alone", chain("cf0"), "www.cloudflare.com", mid(*ecs["cf"]),
          E_ROOT, 48),
+        ("bbc, a message that fills the room", sized(room, *bbc, "bbc2"), "www.bbc.co.uk",
+         mid(*bbc), 0, 0),
+        ("bbc, a message of a byte more", sized(room + 1, *bbc, "bbc2"), "www.bbc.co.uk",
+         mid(*bbc), E_CERT, 42),
     ]
     for name, msg, host, t, want, alert in cases:
         lab = u.buf(msg)
