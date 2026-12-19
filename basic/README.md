@@ -2463,7 +2463,7 @@ make names the target that failed. These are the steps:
    file, and the rows cover the 4K words with no gap and no overlap.
 2. **The header.** `tools/basic_rom.py check` reads the header of
    the tests' image of BASIC, `build/basic_image_test.bin`, and must
-   show its version, 9.9.0, the layout, the 59 entries of the
+   show its version, 9.9.0, the layout, the 63 entries of the
    dispatch table that it needs, its RAM of 4096 words, and the flag
    "keep" ([doc/BASIC_ROM.md](../doc/BASIC_ROM.md)).
 3. **The disassembler.** `test/dis.py` runs `DIS` over `test/dis.nasm`,

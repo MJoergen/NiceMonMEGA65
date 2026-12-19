@@ -427,14 +427,16 @@ MON_ENTRY(x25519) int mon_x25519(unsigned char out[32],
                                  const unsigned char k[32],
                                  const unsigned char u[32]);
 
-// RSA's check of a signature of the SHA-256 hash of 32 bytes, at a
-// multiple of 4: the modulus, its big-endian bytes, 1024 to 4096 bits
-// and a multiple of 32, with a leading 0 byte or none, the exponent, up
-// to 4 bytes, and the signature, as many bytes as the modulus, with
-// MON_RSA_PKCS1 or MON_RSA_PSS, whose salt has 32 bytes, and a workspace
-// of MON_RSA_WORK words. 0 when the signature fits, MON_E_TLSSIG when it
-// does not, or MON_E_TLSCERT for a key that cannot be used. Entry 57.
-enum { MON_RSA_PKCS1 = 0, MON_RSA_PSS = 1, MON_RSA_WORK = 684 };
+// RSA's check of a signature of a hash, at a multiple of 4: the
+// modulus, its big-endian bytes, 1024 to 4096 bits and a multiple of
+// 32, with a leading 0 byte or none, the exponent, up to 4 bytes, and
+// the signature, as many bytes as the modulus, with MON_RSA_PKCS1 or
+// MON_RSA_PSS, whose salt has 32 bytes, for the SHA-256 hash of 32
+// bytes, or MON_RSA_PKCS1_384 for the SHA-384 hash of 48, and a
+// workspace of MON_RSA_WORK words. 0 when the signature fits,
+// MON_E_TLSSIG when it does not, or MON_E_TLSCERT for a key that cannot
+// be used. Entry 57.
+enum { MON_RSA_PKCS1 = 0, MON_RSA_PSS = 1, MON_RSA_PKCS1_384 = 2, MON_RSA_WORK = 684 };
 struct mon_rsa {
     const unsigned char *n;
     unsigned n_len;

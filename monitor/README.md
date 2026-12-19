@@ -13,7 +13,7 @@
 
 The ROM's image, at `0x0000`–`0x7FFF`, which the core boots from, holds:
 
-- a hardware abstraction layer, the HAL, of fifty-nine routines that reach
+- a hardware abstraction layer, the HAL, of sixty-three routines that reach
   the hardware or the state the monitor keeps, called through a dispatch
   table at the start of the ROM. It is not a library: what a program can
   do for itself stays in the program.

@@ -2,4 +2,5 @@ build/
 __pycache__/
 .Xil/
 clockInfo.txt
+hs_err_pid*.log
 tight_setup_hold_pins.txt

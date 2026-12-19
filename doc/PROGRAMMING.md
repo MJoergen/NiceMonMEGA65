@@ -177,7 +177,7 @@ The emulator, `niceemu`, has all of them, with the differences that
 `--sd0 FILE` and `--sd1 FILE`, and its frames come from a file,
 `--eth-in`, or from UDP, `--eth-udp`.
 
-**The ROM.** The monitor gives a program at `0x40000` fifty-nine routines.
+**The ROM.** The monitor gives a program at `0x40000` sixty-three routines.
 The program calls them through the dispatch table, a row of jumps at
 fixed addresses at the start of the ROM
 ([monitor/README.md](../monitor/README.md#the-dispatch-table)). BASIC,
@@ -674,7 +674,7 @@ them all:
 | -56 | `MON_E_TCLOSED` | The connection is closing, after `tcp_close` |
 | -57 | `MON_E_TEOF` | The peer has closed, and every byte is read |
 
-The entries of TLS, 46 to 58 ([TLS](../monitor/README.md#tls)), have
+The entries of TLS, 46 to 62 ([TLS](../monitor/README.md#tls)), have
 their own:
 
 | Error | Name | Meaning |

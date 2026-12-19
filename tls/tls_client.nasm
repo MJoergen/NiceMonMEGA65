@@ -1,12 +1,14 @@
-; The TLS 1.3 client of RFC 8446 (doc/TLS.md, stage 2): the entries 46 to
-; 50, tls_open to tls_close, on a TCP connection of the monitor, and the
-; image's reset, which the monitor's net_close calls. The client offers
-; TLS 1.3 alone, TLS_CHACHA20_POLY1305_SHA256 alone, X25519 alone, and the
-; signature schemes rsa_pss_rsae_sha256 and rsa_pkcs1_sha256, with the
-; server's name, and in the middlebox compatibility mode of RFC 8446
+; The TLS 1.3 client of RFC 8446 (doc/TLS.md, stages 2 and 4): the
+; entries 46 to 50, tls_open to tls_close, on a TCP connection of the
+; monitor, and the image's reset, which the monitor's net_close calls.
+; The client offers TLS 1.3 alone, TLS_CHACHA20_POLY1305_SHA256 alone,
+; X25519 alone, and the signature schemes ecdsa_secp256r1_sha256,
+; ecdsa_secp384r1_sha384, rsa_pss_rsae_sha256, and rsa_pkcs1_sha256, with
+; the server's name, and in the middlebox compatibility mode of RFC 8446
 ; §D.4: a session id of 32 random bytes, and a ChangeCipherSpec before its
-; Finished. The server's certificates are not checked yet: stage 4 adds
-; that.
+; Finished. It checks the server's certificates, "The certificates"
+; below: the chain to an anchor of the image or to a root of the card's
+; NICE/ROOTS, the host's name, the dates, and CertificateVerify.
 ;
 ; One connection at a time holds the TLS area (tls_area), from tls_open
 ; to tls_close, or to the reset. Its first TS_RBUF words are the state,
@@ -1297,7 +1299,7 @@ tc_dates
                 ADD     R3, R2, X5_NOW_MARGIN
                 CMP     R3, @C_NB[R11]
         ?C      JMPR    :+
-                SUB     R3, R2, X5_NOW_MARGIN
+                SUB[M]  R3, R2, X5_NOW_MARGIN
         ?C      CLR     R3
                 CMP     @C_NA[R11], R3
         ?C      JMPR    :+
@@ -1476,7 +1478,8 @@ tc_anchor_next
         ?!Z     JMPR    tc_anchor_skip
                 MOVE    R1, @CLOCK_USEC  ; its end
                 MOVE    R2, @CLOCK_SEC_LO
-                SUB     R2, R2, X5_NOW_MARGIN
+                SUB[M]  R2, R2, X5_NOW_MARGIN
+        ?C      CLR     R2
                 CMP     @3[R7], R2
                 MOVE    R1, MON_E_TLSDATE
         ?C      JMPR    tc_anchor_bad

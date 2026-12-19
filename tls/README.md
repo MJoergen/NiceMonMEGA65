@@ -157,11 +157,11 @@ at the top writes:
 | `tls_ec.nasm` | ECDSA's check of a signature, on P-256 and P-384 | 724 | 0 |
 | `tls_rand.nasm` | `random_fill` | 61 | 0 |
 | `tls_x509.nasm` | The certificates of X.509: their fields, their dates, and the host's name | 692 | 0 |
-| `tls_client.nasm` | The client of TLS 1.3, `tls_open` to `tls_close`, and the check of the certificates | 2092 | 76 |
+| `tls_client.nasm` | The client of TLS 1.3, `tls_open` to `tls_close`, and the check of the certificates | 2093 | 76 |
 | `build/tls_roots.nasm` | The anchors, which `roots.py` writes from `roots/*.der` | 917 | 0 |
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `tls_end.nasm` | The label of the image's end | 0 | 0 |
-| In all | | 7762 | 79 |
+| In all | | 7763 | 79 |
 <!-- /romsize tls -->
