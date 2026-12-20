@@ -67,7 +67,7 @@ fmt:
 # with the image, tls_c test/tls_c.c, and gate_32k test/gate.nasm without
 # the image, as on the Nexys4DDR.
 TESTS   = entries gate_32k tls_c
-UNITS   = sha sha384 sha512 ed25519 hmac aead bn x25519 random rsa2048 rsa4096 x509 p256 p384
+UNITS   = sha sha384 sha512 ed25519 sshkey hmac aead bn x25519 random rsa2048 rsa4096 x509 p256 p384
 ROM_entries  = $(ROM_TEST)
 PROG_entries = $(BUILD)/entries.bin
 ROM_tls_c    = $(ROM_TEST)
@@ -75,7 +75,7 @@ PROG_tls_c   = $(BUILD)/tls_c.bin
 ROM_gate_32k  = $(ROM_TEST_32K)
 PROG_gate_32k = $(BUILD)/gate.bin
 
-test: fmt $(TESTS:%=test-%) $(UNITS:%=unit-%) test-chain
+test: fmt $(TESTS:%=test-%) $(UNITS:%=unit-%) test-chain test-sshcard
 
 .PHONY: $(TESTS:%=test-%)
 $(foreach t,$(TESTS),$(eval test-$(t): $(ROM_$(t)) $(PROG_$(t))))
@@ -127,6 +127,15 @@ test-chain: $(ROM_TEST) $(BUILD)/chain.bin
 	@if cmp -s $(BUILD)/unit_chain.expected $(BUILD)/chain.out; then \
 	  echo "PASS tls chain ($$(wc -l < $(BUILD)/chain.out) checks)"; \
 	else echo "FAIL tls chain"; diff $(BUILD)/unit_chain.expected $(BUILD)/chain.out | head -20; exit 1; fi
+
+# SSH's host key on a card (doc/SSH.md, stage 2): test/sshcard.py makes
+# keys with ssh-keygen and a card with them, and runs test/sshcard.nasm
+# under the ROM with it (it needs ssh-keygen, mkfs.fat, and mtools)
+.PHONY: test-sshcard
+test-sshcard: $(ROM_TEST) $(BUILD)/sshcard.bin
+	@$(PYTHON) test/sshcard.py $(EMU) $(ROM_TEST) $(BUILD)/sshcard.bin > $(BUILD)/sshcard.out; \
+	  status=$$?; tail -1 $(BUILD)/sshcard.out | sed 's/^/tls sshcard: /'; \
+	  [ $$status = 0 ] || { cat $(BUILD)/sshcard.out; exit 1; }
 
 # X25519's 1000 iterations: k and u start at 9, and each turn k becomes
 # X25519(k, u) and u the old k

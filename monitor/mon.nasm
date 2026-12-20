@@ -131,6 +131,7 @@ MON_E_SSHPROTO  .EQU    -70
 MON_E_SSHALG    .EQU    -71
 MON_E_SSHTAG    .EQU    -72
 MON_E_SSHTIME   .EQU    -73
+MON_SSH_WORDS   .EQU    1056            ; the words of a session block, as in mon.h
 
 ; Colors for scr_color, as in mon.h: a foreground and a background,
 ; added, with no blanks, such as MON_FG_YELLOW+MON_BG_BLUE. A color left

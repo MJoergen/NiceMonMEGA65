@@ -19,11 +19,13 @@
 ; in this order: the pieces, tls_lib.nasm, tls_sha.nasm (SHA-256),
 ; tls_sha512.nasm (SHA-384 and SHA-512), tls_hmac.nasm (HMAC and HKDF),
 ; tls_aead.nasm (ChaCha20-Poly1305), tls_bn.nasm (the numbers of many
-; words), tls_x25519.nasm, tls_ed25519.nasm (Ed25519's signature), tls_rsa.nasm, tls_ec.nasm (ECDSA), and
-; tls_rand.nasm (random_fill), tls_x509.nasm, and the client,
-; tls_client.nasm (tls_open to tls_close), then its copies of the
-; monitor's common.nasm, and of its parts of monlib.nasm and mon.nasm,
-; and tls_end.nasm, whose label ends the image.
+; words), tls_x25519.nasm, tls_ed25519.nasm (Ed25519's signature),
+; tls_rsa.nasm, tls_ec.nasm (ECDSA), tls_rand.nasm (random_fill),
+; tls_x509.nasm, and ssh_key.nasm (SSH's host key), the client,
+; tls_client.nasm (tls_open to tls_close), the SSH server,
+; ssh_server.nasm, then its copies of the monitor's common.nasm, and of
+; its parts of monlib.nasm and mon.nasm, and tls_end.nasm, whose label
+; ends the image.
 ;
 ; The TLS area, TLS_WORDS words, holds the state of the one connection,
 ; and its record (doc/TLS.md, "The RAM"). It is below the stack's room,
@@ -55,18 +57,18 @@ PC              .EQU    R15
                 MOVE    PC, t_sha384_add  ; +34: sha384_add, entry 60
                 MOVE    PC, t_sha384_end  ; +36: sha384_end, entry 61
                 MOVE    PC, t_ec        ; +38: ecdsa_verify, entry 62
-                MOVE    PC, t_ssh_none  ; +40: ssh_listen, entry 63
+                MOVE    PC, t_ssh_listen  ; +40: ssh_listen, entry 63
                 MOVE    PC, t_ssh_none  ; +42: ssh_state, entry 64
                 MOVE    PC, t_ssh_none  ; +44: ssh_send, entry 65
                 MOVE    PC, t_ssh_none  ; +46: ssh_recv, entry 66
                 MOVE    PC, t_ssh_none  ; +48: ssh_close, entry 67
                 MOVE    PC, t_ssh_none  ; +50: ssh_info, entry 68
-                MOVE    PC, t_ssh_none  ; +52: ssh_hostkey, entry 69
+                MOVE    PC, t_ssh_hostkey  ; +52: ssh_hostkey, entry 69
                 MOVE    PC, t_sha512_init  ; +54: sha512_init, entry 70
                 MOVE    PC, t_sha512_end  ; +56: sha512_end, entry 71
                 MOVE    PC, t_ed25519   ; +58: ed25519_sign, entry 72
 
-; t_ssh_none: the entries 63 to 69 of SSH (doc/SSH.md, issue #245),
+; t_ssh_none: the entries 64 to 68 of SSH (doc/SSH.md, issue #245),
 ; until their stages write them. R1 = MON_E_SSHPROTO.
 t_ssh_none
                 MOVE    R1, MON_E_SSHPROTO

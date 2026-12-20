@@ -17,6 +17,7 @@ integers. It needs the standard library alone.
     vectors.py BUILD   writes the units into the folder BUILD
 """
 
+import base64
 import hashlib
 import hmac
 import json
@@ -281,6 +282,76 @@ def ed_sign(seed: bytes, msg: bytes) -> Tuple[bytes, bytes]:
     big_r = ed_point(r)
     k = int.from_bytes(hashlib.sha512(big_r + pub + msg).digest(), "little") % ED_L
     return pub, big_r + ((r + k * a) % ED_L).to_bytes(32, "little")
+
+
+def ssh_str(data: bytes) -> bytes:
+    """An SSH string: its length in 4 bytes, big-endian, and its bytes."""
+    return len(data).to_bytes(4, "big") + data
+
+
+def openssh_key(seed: bytes, comment: bytes, check: int, cipher: bytes = b"none",
+                kdf: bytes = b"none", kdfopts: bytes = b"", keytype: bytes = b"ssh-ed25519",
+                check2: Optional[int] = None, priv_pub: Optional[bytes] = None) -> str:
+    """OpenSSH's private key file of the Ed25519 seed, as ssh-keygen -t ed25519
+    writes it, byte for byte, with the check words, and with the faults of the
+    other arguments."""
+    pub = ed_sign(seed, b"")[0]
+    priv = (check.to_bytes(4, "big") + (check if check2 is None else check2).to_bytes(4, "big") +
+            ssh_str(keytype) + ssh_str(pub) + ssh_str(seed + (priv_pub or pub)) + ssh_str(comment))
+    priv += bytes(range(1, 1 + (-len(priv) % 8)))
+    body = (b"openssh-key-v1\0" + ssh_str(cipher) + ssh_str(kdf) + ssh_str(kdfopts) +
+            (1).to_bytes(4, "big") + ssh_str(ssh_str(keytype) + ssh_str(pub)) + ssh_str(priv))
+    b64 = base64.b64encode(body).decode()
+    return ("-----BEGIN OPENSSH PRIVATE KEY-----\n" +
+            "".join(b64[i:i + 70] + "\n" for i in range(0, len(b64), 70)) +
+            "-----END OPENSSH PRIVATE KEY-----\n")
+
+
+def sshkey_unit() -> Unit:
+    u = Unit("sshkey", "SSH's host key: sk_parse of OpenSSH's key files of Ed25519, as\n"
+             "ssh-keygen writes them, written here from Python's random, with\n"
+             "their seed, public key, and fingerprint, and of broken ones, which\n"
+             "give MON_E_SSHKEY, -69: a passphrase, another type, check words\n"
+             "that differ, keys that differ, a bad character, a file cut short,\n"
+             "another first line, and none.")
+    key, fp = u.buf(b"", 16), u.buf(b"", 8)
+    rnd = random.Random(22)
+    seeds = [bytes(rnd.randrange(256) for _ in range(32)) for _ in range(3)]
+    good = openssh_key(seeds[0], b"nicemon test key", 0x12345678)
+    cases: List[Tuple[str, bool, bytes]] = [
+        (good, True, seeds[0]),
+        (openssh_key(seeds[1], b"", 0xFFFFFFFF), True, seeds[1]),
+        (good.replace("\n", "\r\n"), True, seeds[0]),
+        (openssh_key(seeds[2], b"x" * 300, 0), True, seeds[2]),
+        (openssh_key(seeds[0], b"", 1, cipher=b"aes256-ctr", kdf=b"bcrypt",
+                     kdfopts=ssh_str(bytes(16)) + (16).to_bytes(4, "big")), False, b""),
+        (openssh_key(seeds[0], b"", 1, keytype=b"ssh-rsa"), False, b""),
+        (openssh_key(seeds[0], b"", 1, check2=2), False, b""),
+        (openssh_key(seeds[0], b"", 1, priv_pub=bytes(32)), False, b""),
+        (good[:100] + "*" + good[101:], False, b""),
+        (good[:200], False, b""),
+        (good.replace("OPENSSH PRIVATE", "PRIVATE"), False, b""),
+        ("", False, b"")]
+    for text, ok, seed in cases:
+        lab = u.buf(text.encode())
+        if ok:
+            pub = ed_sign(seed, b"")[0]
+            blob = ssh_str(b"ssh-ed25519") + ssh_str(pub)
+            u.check("00000000" + hexw(seed + pub) + hexw(hashlib.sha256(blob).digest()))
+        else:
+            u.check("FFFFFFBB")
+        u.ins("MOVE R1, %s" % baddr(lab))
+        u.ins("MOVE R2, %d" % len(text))
+        u.ins("MOVE R3, %s" % key)
+        u.ins("CALL sk_parse")
+        u.dump_r1()
+        if ok:
+            u.dump(key, 16)
+            u.ins("MOVE R1, %s+8" % key)
+            u.ins("MOVE R2, %s" % fp)
+            u.ins("CALL sk_fp")
+            u.dump(fp, 8)
+    return u
 
 
 def ed25519_unit() -> Unit:
@@ -999,7 +1070,7 @@ t_rel
 """
 
 
-UNITS: List[Callable[[], Unit]] = [sha_unit, sha384_unit, lambda: sha384_unit(512), ed25519_unit, hmac_unit, aead_unit, bn_unit, x25519_unit, random_unit,
+UNITS: List[Callable[[], Unit]] = [sha_unit, sha384_unit, lambda: sha384_unit(512), ed25519_unit, sshkey_unit, hmac_unit, aead_unit, bn_unit, x25519_unit, random_unit,
          x509_unit, chain_unit,
          lambda: rsa_unit("2048", [("rsa_pkcs1_2048.json", 0), ("rsa_pss_2048.json", 1),
                                    ("rsa_pkcs1_2048_sha384.json", 2)]),

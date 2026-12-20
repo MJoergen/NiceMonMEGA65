@@ -8,7 +8,8 @@
 // ecdsa_secp256r1_sha256_test.json, test 1, and of it changed, and the
 // client's entries on a handle that is not open, with the alerts written
 // through C's pointers, then SHA-512 of "abc" (FIPS 180-4) and Ed25519's
-// signature of RFC 8032 §7.1, test 2.
+// signature of RFC 8032 §7.1, test 2, and ssh_listen and ssh_hostkey with
+// no card, which give MON_E_SSHKEY.
 #include <stdio.h>
 #include <string.h>
 #include "mon.h"
@@ -122,5 +123,9 @@ int main(void)
     struct mon_ed25519 ed = {edseed, edpub, &"x\x72"[1], 1, out6};
     printf("ed25519 %d\n", mon_ed25519_sign(&ed));
     hex("sig", out6, 64);
+    static unsigned block[MON_SSH_WORDS];
+    printf("ssh_listen %d\n", mon_ssh_listen(0, block, 0));
+    printf("ssh_listen %d\n", mon_ssh_listen(0, block, "/SSH/KEY"));
+    printf("ssh_hostkey %d\n", mon_ssh_hostkey(block, out6));
     return 0;
 }

@@ -248,8 +248,9 @@ build`, which needs Zig. The monitor's tests need clang with the wasm32
 target, lld, and llvm, as `make examples` does (see
 [The examples](#the-examples)), and they and BASIC's need mtools,
 `mkfs.fat`, and `sfdisk` for their cards. `make linktest`,
-`make sdtest`, and `make weathertest` make cards with them too. `make
-lint` needs vsg, 3.35.0 in CI, and `make typecheck` mypy.
+`make sdtest`, and `make weathertest` make cards with them too, and so
+does `make -C tls test`, whose card of SSH's host keys needs
+`ssh-keygen`. `make lint` needs vsg, 3.35.0 in CI, and `make typecheck` mypy.
 `.github/workflows/ci.yml` installs them all.
 
     make -j test

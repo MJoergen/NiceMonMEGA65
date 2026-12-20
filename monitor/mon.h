@@ -229,6 +229,8 @@ enum {
     MON_E_SSHKEY = -69, MON_E_SSHPROTO = -70, MON_E_SSHALG = -71,
     MON_E_SSHTAG = -72, MON_E_SSHTIME = -73,
 };
+// The words of a session block of mon_ssh_listen, in the program's RAM
+enum { MON_SSH_WORDS = 1056 };
 
 // A connection opened to a port of an IP address, with the rings of
 // MON_TCP_SIZES(rx, tx) bytes, each 64 or more, in the control block cb. Waits
@@ -525,6 +527,25 @@ MON_ENTRY(sha384_add) int mon_sha384_add(mon_sha384_ctx *c, const void *p,
                                          unsigned n);
 MON_ENTRY(sha384_end) int mon_sha384_end(mon_sha384_ctx *c,
                                          unsigned char out[48]);
+
+// The SSH server, table 1.14 (doc/SSH.md), in the TLS image. Each gives
+// MON_E_NOTLS on a board without it. A session lives in a block of
+// MON_SSH_WORDS words in the program's RAM, which the program gives.
+
+// The host key read from the card into the block, from the file path, as
+// mon_fs_open takes it, or from /SSH/HOSTKEY when path is 0: OpenSSH's
+// private key file of an Ed25519 key with no passphrase, as ssh-keygen -t
+// ed25519 -N "" writes it. The block then holds the TCP handle h, of
+// mon_tcp_listen. 0, MON_E_TSIZE for a block below 0x40000, or
+// MON_E_SSHKEY for a key that is not there or cannot be read. Entry 63.
+MON_ENTRY(ssh_listen) int mon_ssh_listen(int h, unsigned *block,
+                                         const char *path);
+
+// The fingerprint of the block's host key, SHA-256 of its public key's
+// blob, written to fp, at a multiple of 4: ssh-keygen -l prints it in
+// base64. 0, or MON_E_SSHKEY for a block that holds no key. Entry 69.
+MON_ENTRY(ssh_hostkey) int mon_ssh_hostkey(const unsigned *block,
+                                           unsigned char fp[32]);
 
 // The pieces of SSH, table 1.14 (doc/SSH.md), in the TLS image. Each
 // gives MON_E_NOTLS on a board without it.

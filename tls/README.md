@@ -9,9 +9,10 @@ design and its stages.
 
 A program reaches it through the monitor's entries 46 to 72
 ([monitor/README.md](../monitor/README.md#the-dispatch-table)), of which
-63 to 69, the SSH server's, fail with `MON_E_SSHPROTO` until their stages
-are written. Each
-entry fails with `MON_E_NOTLS` on a board without the image.
+63 to 69 are the SSH server's. Of these, `ssh_listen` reads the host key
+and `ssh_hostkey` gives its fingerprint, and the others fail with
+`MON_E_SSHPROTO` until their stages are written. Each entry fails with
+`MON_E_NOTLS` on a board without the image.
 
 ## The client
 
@@ -77,7 +78,8 @@ ECDSA's have no secret.
     make slow       # X25519's 1000 iterations of RFC 7748 §5.2 (some 100 s)
 
 The image is `tls.nasm`, then the pieces, `tls_lib.nasm` to
-`tls_x509.nasm`, then the client, `tls_client.nasm`, and its anchors,
+`tls_x509.nasm`, and `ssh_key.nasm`, then the client,
+`tls_client.nasm`, the SSH server, `ssh_server.nasm`, and the anchors,
 `build/tls_roots.nasm`, then its copies of the monitor's `common.nasm`
 and of its parts of `monlib.nasm` and `mon.nasm`, and `tls_end.nasm`,
 whose label ends it. `roots.py` needs `x509.py` beside it, and Python's
@@ -96,7 +98,7 @@ The tests are:
 - `test/gate.nasm` under the ROM without the image, where each entry
   gives `MON_E_NOTLS`.
 - The units of the pieces, which `test/vectors.py` writes into `build/`:
-  a program for each, `sha`, `sha384`, `sha512`, `ed25519`, `hmac`,
+  a program for each, `sha`, `sha384`, `sha512`, `ed25519`, `sshkey`, `hmac`,
   `aead`, `bn`, `x25519`, `random`, `rsa2048`, `rsa4096`, `p256`,
   `p384`, and `x509`, joined
   with the pieces and run in niceemu with no ROM, and the lines that it
@@ -106,7 +108,10 @@ The tests are:
   with RFC 8032's tests 1 to 3 and with seeds and messages of Python's
   `random`, through the entry and through slices of 1, 7, and 64 bits,
   against RFC 8032's §5.1.6 in Python, and takes numbers near L and
-  2^512 mod L. `x509` parses
+  2^512 mod L. `sshkey` parses OpenSSH's key files of Ed25519, which
+  `vectors.py` writes byte for byte as `ssh-keygen` does, 4 good and 8
+  broken: a passphrase, an RSA key, check words or keys that differ, a
+  bad character, a file cut short, another first line, and none. `x509` parses
   the certificates of `test/certs/`, the chains of the BBC's feeds,
   wttr.in, and Ars Technica, of RSA, and of example.com,
   www.cloudflare.com, github.com, and news.ycombinator.com, of ECDSA,
@@ -123,6 +128,12 @@ The tests are:
   from `test/vectors/*.json`, a subset of Wycheproof's vectors
   (github.com/C2SP/wycheproof, under the Apache License 2.0), with the
   results they give: each valid case passes, and each invalid one fails.
+- `sshcard`, `test/sshcard.py` and `test/sshcard.nasm`: keys that
+  `ssh-keygen` makes, on a card in `NICE/SSH`, read by `ssh_listen`
+  under the ROM, with the fingerprints that `ssh-keygen -l` prints, and
+  an RSA key, a key with a passphrase, a file too long, no file, and a
+  block below `0x40000`, which must fail. It needs `ssh-keygen`,
+  `mkfs.fat`, and mtools.
 - `test/tlsnet.nasm`, which `make tlstest` at the top runs in niceemu
   against the TLS servers of `tools/lib/tlspeer.py` (it needs Python's
   `cryptography`): the traffic secrets against the server's key log, 64
@@ -176,11 +187,13 @@ at the top writes:
 | `tls_ec.nasm` | ECDSA's check of a signature, on P-256 and P-384 | 724 | 0 |
 | `tls_rand.nasm` | `random_fill` | 61 | 0 |
 | `tls_x509.nasm` | The certificates of X.509: their fields, their dates, and the host's name | 744 | 0 |
+| `ssh_key.nasm` | SSH's host key: OpenSSH's key file, and its fingerprint | 219 | 21 |
 | `tls_client.nasm` | The client of TLS 1.3, `tls_open` to `tls_close`, and the check of the certificates | 2109 | 76 |
+| `ssh_server.nasm` | The SSH server, `ssh_listen` to `ssh_hostkey` | 124 | 13 |
 | `build/tls_roots.nasm` | The anchors, which `roots.py` writes from `roots/*.der` | 917 | 0 |
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `tls_end.nasm` | The label of the image's end | 0 | 0 |
-| In all | | 8386 | 79 |
+| In all | | 8729 | 113 |
 <!-- /romsize tls -->

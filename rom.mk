@@ -53,13 +53,13 @@ BAS_SOURCES = $(addprefix $(ROOT)/basic/,basic.nasm basic_expr.nasm basic_prog.n
                 basic_time.nasm basic_dis.nasm basic_edit.nasm basic_str.nasm basic_struct.nasm basic_mach.nasm \
                 basic_trap.nasm basic_snd.nasm basic_file.nasm basic_dbg.nasm basic_comp.nasm) \
                 $(ROOT)/monitor/common.nasm $(BAS_PARTS)
-# The TLS image (doc/TLS.md, issue #235), at TLS_BASE, 0x8000, in the
+# The TLS image (doc/TLS.md, issue #235, and doc/SSH.md, issue #245), at TLS_BASE, 0x8000, in the
 # MEGA65's ROM alone
 TLS_LIB  = $(addprefix $(ROOT)/tls/,tls_lib.nasm tls_sha.nasm tls_sha512.nasm tls_hmac.nasm tls_aead.nasm tls_bn.nasm \
-                tls_x25519.nasm tls_ed25519.nasm tls_rsa.nasm tls_ec.nasm tls_rand.nasm tls_x509.nasm)
+                tls_x25519.nasm tls_ed25519.nasm tls_rsa.nasm tls_ec.nasm tls_rand.nasm tls_x509.nasm ssh_key.nasm)
 # The anchors, which tls/roots.py writes from tls/roots/*.der
 TLS_ROOTS = $(ROOT)/tls/build/tls_roots.nasm
-TLS_SOURCES = $(ROOT)/tls/tls.nasm $(TLS_LIB) $(ROOT)/tls/tls_client.nasm $(TLS_ROOTS) \
+TLS_SOURCES = $(ROOT)/tls/tls.nasm $(TLS_LIB) $(ROOT)/tls/tls_client.nasm $(ROOT)/tls/ssh_server.nasm $(TLS_ROOTS) \
               $(ROOT)/monitor/common.nasm $(TLS_PARTS) $(ROOT)/tls/tls_end.nasm
 
 VERSION ?= $(shell git -C $(ROOT) describe --tags --always --dirty 2>/dev/null || echo unknown)

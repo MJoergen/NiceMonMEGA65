@@ -4,7 +4,7 @@ This is the design note of issue #245: an SSH server in the TLS image,
 for the BBS of #208, whose request is MJoergen/nice_bbs#1. It is built
 on the pieces of the TLS image ([TLS.md](TLS.md)): SHA-256, ChaCha20
 and Poly1305, X25519, SHA-384's SHA-512, and the random words. Stages 0
-and 1, the frame and the pieces, are written.
+to 2, the frame, the pieces, and the host key, are written.
 
 ## Contents
 
@@ -24,7 +24,7 @@ and 1, the frame and the pieces, are written.
 
 ## Decisions
 
-Taken with the user on 2026-12-20.
+Taken with the user on 2026-12-20, the last in stage 2.
 
 | Question | Decision | Why |
 |---|---|---|
@@ -38,6 +38,7 @@ Taken with the user on 2026-12-20.
 | Four sessions at once | Each with its own block. One TLS connection at a time stays as it is. | The monitor has 4 TCP handles. |
 | The login | The method `none` is accepted. `password` and `keyboard-interactive` are refused. The BBS asks for the name and the password itself. | No hook into BASIC, and no account in the monitor. |
 | A login with a key | `publickey`, with a check of Ed25519 and BASIC's choice of the key, is #251. | The BBS calls it later. It needs Ed25519's check, and a handshake that waits for BASIC. |
+| How the entries find a session | By its block: `ssh_state`, `ssh_send`, `ssh_recv`, `ssh_close`, and `ssh_info` take the block's address, and `ssh_listen` keeps the TCP handle in it. | The image needs no table of the sessions, and the TLS area stays as it is. |
 | Milestone | V4.0.2. | |
 
 ## What the BBS needs
@@ -83,12 +84,17 @@ From MJoergen/nice_bbs#1, as #245's comment lists it:
 
 - **The file**: `NICE/SSH/HOSTKEY`, OpenSSH's private key with no
   passphrase, `openssh-key-v1`, of base64 between its two lines. Its
-  first key must be `ssh-ed25519`, and its cipher `none`. The server
-  reads the public key, 32 bytes, and the seed, the first 32 bytes of
-  the private key, and checks that the two check words are equal.
+  one key must be `ssh-ed25519`, and its cipher and KDF `none`. The
+  server reads the public key, 32 bytes, and the seed, the first 32
+  bytes of the private key. It checks that the two check words are
+  equal, and that the private key's public key is the same. Lines may
+  end in LF or CR LF.
 - **When**: `ssh_listen` reads it, with one file handle, into the
-  session's block. A file that is missing or that cannot be read fails
-  with `MON_E_SSHKEY`, and the server makes up no key of its own.
+  session block's room for the packet received, at most 4096 bytes. It
+  decodes it there, keeps the seed and the public key, and clears the
+  file's bytes. A file that is missing, too long, or that cannot be
+  read fails with `MON_E_SSHKEY`, and the server makes up no key of its
+  own.
 - **Its fingerprint**: SHA-256 of the public key's blob, as
   `ssh-keygen -l` prints it in base64 after `SHA256:`. `ssh_hostkey`
   gives its 32 bytes, and BASIC's function its text.
@@ -99,7 +105,10 @@ From MJoergen/nice_bbs#1, as #245's comment lists it:
 
 The caller gives the block, `MON_SSH_WORDS` words, at `ssh_listen`, in
 its RAM at `0x40000` or above, and leaves it alone until `ssh_state`
-gives `MON_TCP_FREE`. The figures are estimates for stage 0:
+gives `MON_TCP_FREE`. A block below `0x40000` gives `MON_E_TSIZE`, as a
+TCP control block does. In stage 2 it has 1056 words: a magic word, the
+TCP handle, the host key, and, at the end, the packet received. The
+figures of the whole block are estimates for stage 0:
 
 | Part | Words |
 |---|---:|
@@ -123,13 +132,13 @@ Table 1.14, entries 63 to 72, after `ecdsa_verify`. Each fails with
 
 | Entry | What it does |
 |---|---|
-| `ssh_listen` | R1 a TCP handle that `tcp_listen` gave, R2 the word address of a session block, R3 the byte address of the host key's path, or 0 for `NICE/SSH/HOSTKEY`. Reads the host key, and takes the handle for SSH. Does not wait. → R1 0, or an error: `MON_E_SSHKEY`. |
-| `ssh_state` | As `tcp_state`, on a handle that `ssh_listen` took, and goes on with the handshake by a step. `MON_TCP_LISTEN` until a client connects, `MON_TCP_HANDSHAKE`, a new state, from the TCP connection until the shell is open, then `MON_TCP_OPEN`. `MON_TCP_PEER_CLOSED` after the client's EOF, the channel's close, or its disconnect. A failed handshake gives its error. |
-| `ssh_send` | As `tcp_send`, on the session's channel. Takes what the client's window and the TCP ring let go. Goes on with the handshake or a new key exchange by a step. |
-| `ssh_recv` | As `tcp_recv`, on the session's channel. Gives the bytes of the channel's data, and answers the rest. Goes on by a step. |
-| `ssh_close` | R1 the handle, R2 0 or 1. With 0, sends `exit-status` 0, EOF, the channel's close, and a disconnect after the bytes that wait, then closes TCP. With 1, aborts TCP. |
-| `ssh_info` | R1 the handle, R2 the word address of 20 words. Writes the user's name, up to 64 bytes and a 0, packed, 17 words, the terminal's columns and rows, and the reason of the last failure. |
-| `ssh_hostkey` | R1 a session block that `ssh_listen` filled, R2 the word address of 8 words. Writes the fingerprint's 32 bytes. |
+| `ssh_listen` | R1 a TCP handle that `tcp_listen` gave, R2 the word address of a session block, R3 the byte address of the host key's path inside `NICE`, as `fs_open` takes it, or 0 for `/SSH/HOSTKEY`. Reads the host key, and keeps the handle in the block. Does not wait. → R1 0, or an error: `MON_E_TSIZE` or `MON_E_SSHKEY`. |
+| `ssh_state` | R1 the session block. As `tcp_state`, on the block's handle, and goes on with the handshake by a step. `MON_TCP_LISTEN` until a client connects, `MON_TCP_HANDSHAKE`, a new state, from the TCP connection until the shell is open, then `MON_TCP_OPEN`. `MON_TCP_PEER_CLOSED` after the client's EOF, the channel's close, or its disconnect. A failed handshake gives its error. |
+| `ssh_send` | As `tcp_send`, with the block in R1, on the session's channel. Takes what the client's window and the TCP ring let go. Goes on with the handshake or a new key exchange by a step. |
+| `ssh_recv` | As `tcp_recv`, with the block in R1, on the session's channel. Gives the bytes of the channel's data, and answers the rest. Goes on by a step. |
+| `ssh_close` | R1 the block, R2 0 or 1. With 0, sends `exit-status` 0, EOF, the channel's close, and a disconnect after the bytes that wait, then closes TCP. With 1, aborts TCP. |
+| `ssh_info` | R1 the block, R2 the word address of 20 words. Writes the user's name, up to 64 bytes and a 0, packed, 17 words, the terminal's columns and rows, and the reason of the last failure. |
+| `ssh_hostkey` | R1 a session block that `ssh_listen` filled, R2 the word address of 8 words. Writes the fingerprint's 32 bytes. → R1 0, or `MON_E_SSHKEY` for a block with no key. |
 | `sha512_init`, `sha512_end` | As `sha384_init` and `sha384_end`, with `sha384_add` between. `sha512_end` writes 16 words. |
 | `ed25519_sign` | R1 the word address of a block: the seed and the public key, the message's byte address and its bytes, and 16 words for the signature. → R1 0. |
 
@@ -270,10 +279,13 @@ after each step.
 
 ### Stage 2: the host key
 
-1. [ ] The base64 and the fields of `openssh-key-v1`, `ssh_listen`'s
-       read of the file, and `ssh_hostkey`. Test: the unit `sshkey`
-       with the good and the broken files, and the fingerprints
-       against `ssh-keygen -l`.
+1. [x] The base64 and the fields of `openssh-key-v1`, `ssh_listen`'s
+       read of the file, and `ssh_hostkey`. Test: the unit `sshkey`, 12
+       checks, of key files that `vectors.py` writes byte for byte as
+       `ssh-keygen` does, 4 good and 8 broken, and `test-sshcard`, 8
+       checks, of keys that `ssh-keygen` makes on a card, with the
+       fingerprints that `ssh-keygen -l` prints. `entries.nasm` and
+       `tls_c.c` call the two with no card.
 
 ### Stage 3: the transport
 

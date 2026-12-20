@@ -92,6 +92,8 @@ ROM_PARTS = {
     "tls_ec.nasm": "ECDSA's check of a signature, on P-256 and P-384",
     "tls_rand.nasm": "`random_fill`",
     "tls_x509.nasm": "The certificates of X.509: their fields, their dates, and the host's name",
+    "ssh_key.nasm": "SSH's host key: OpenSSH's key file, and its fingerprint",
+    "ssh_server.nasm": "The SSH server, `ssh_listen` to `ssh_hostkey`",
     "tls_client.nasm": "The client of TLS 1.3, `tls_open` to `tls_close`, and the check of the certificates",
     "tls_roots.nasm": "The anchors, which `roots.py` writes from `roots/*.der`",
     "tls_end.nasm": "The label of the image's end",
