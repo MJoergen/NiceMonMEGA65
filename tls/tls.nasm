@@ -1,6 +1,7 @@
 ; The TLS image of the ROM (doc/TLS.md, issue #235): a TLS 1.3 client on
 ; the monitor's TCP connections, and the pieces it is built of, SHA-256,
-; ChaCha20-Poly1305, X25519, RSA's check, and the random words. It is the
+; ChaCha20-Poly1305, X25519, RSA's check, and the random words, and an
+; SSH server on them (doc/SSH.md, issue #245). It is the
 ; third image of the ROM, at TLS_BASE, 0x8000 (../monitor/common.nasm),
 ; assembled apart from the monitor's and BASIC's (../rom.mk), in the
 ; MEGA65's ROM alone: the Nexys4DDR's ends at 0x7FFF.
@@ -8,7 +9,8 @@
 ; The image starts with its header, and the vectors of the monitor's
 ; entries 46 to 58 (../monitor/monitor_tls.nasm), which go to them when
 ; the magic word is there, of the image's reset, which the monitor's
-; net_close calls, and of the entries 59 to 62, table 1.13. Each vector is the long form of a jump, two
+; net_close calls, of the entries 59 to 62, table 1.13, and of the
+; entries 63 to 72 of SSH, table 1.14. Each vector is the long form of a jump, two
 ; words, as the dispatch table's entries are. The image calls the monitor
 ; through the entries of the dispatch table alone, their .EQUs in
 ; mon.nasm, as a program does, and knows nothing of BASIC.
@@ -34,7 +36,7 @@ PC              .EQU    R15
                 .DAT    TLS_MAGIC       ; +0: the magic word, NTLS in packed ASCII
                 .DAT    65536*MON_LAYOUT+MON_ENTRIES  ; +1: the interface
                 .DAT    tls_end-TLS_BASE  ; +2: the length in words, from TLS_BASE
-                .DAT    18              ; +3: the vectors that follow
+                .DAT    28              ; +3: the vectors that follow
                 MOVE    PC, t_open      ; +4: tls_open, entry 46
                 MOVE    PC, t_send      ; +6: tls_send, entry 47
                 MOVE    PC, t_recv      ; +8: tls_recv, entry 48
@@ -53,6 +55,22 @@ PC              .EQU    R15
                 MOVE    PC, t_sha384_add  ; +34: sha384_add, entry 60
                 MOVE    PC, t_sha384_end  ; +36: sha384_end, entry 61
                 MOVE    PC, t_ec        ; +38: ecdsa_verify, entry 62
+                MOVE    PC, t_ssh_none  ; +40: ssh_listen, entry 63
+                MOVE    PC, t_ssh_none  ; +42: ssh_state, entry 64
+                MOVE    PC, t_ssh_none  ; +44: ssh_send, entry 65
+                MOVE    PC, t_ssh_none  ; +46: ssh_recv, entry 66
+                MOVE    PC, t_ssh_none  ; +48: ssh_close, entry 67
+                MOVE    PC, t_ssh_none  ; +50: ssh_info, entry 68
+                MOVE    PC, t_ssh_none  ; +52: ssh_hostkey, entry 69
+                MOVE    PC, t_ssh_none  ; +54: sha512_init, entry 70
+                MOVE    PC, t_ssh_none  ; +56: sha512_end, entry 71
+                MOVE    PC, t_ssh_none  ; +58: ed25519_sign, entry 72
+
+; t_ssh_none: the entries 63 to 72 of SSH (doc/SSH.md, issue #245),
+; until their stages write them. R1 = MON_E_SSHPROTO.
+t_ssh_none
+                MOVE    R1, MON_E_SSHPROTO
+                RET
 
 ; tls_area: R1 = the address of the TLS area in the program's RAM, below
 ; 0x04000000, where the byte windows reach it: TLS_WORDS words below the

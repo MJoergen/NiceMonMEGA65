@@ -22,7 +22,7 @@ Files: 1, directories: 0
 READY.
 DIR "/"
 Directory of NICE in slot 0
-HELLO.BIN                      11844
+HELLO.BIN                      12024
 GAMES                          <DIR>
 My Games                       <DIR>
 V2.0                           <DIR>
@@ -210,11 +210,11 @@ File error 33, the current folder is not on the card
 File error 33, the current folder is not on the card
 NICE/GAMES/OLD
 Directory of NICE in slot 1
-HELLO.BIN                      11844
+HELLO.BIN                      12024
 GAMES                             14
 Files: 2, directories: 0
 Directory of NICE in slot 1
-HELLO.BIN                      11844
+HELLO.BIN                      12024
 GAMES                             14
 Files: 2, directories: 0
 READY.
@@ -222,7 +222,7 @@ NEW
 READY.
 DIR 0
 Directory of NICE in slot 0
-HELLO.BIN                      11844
+HELLO.BIN                      12024
 GAMES                          <DIR>
 My Games                       <DIR>
 V2.0                           <DIR>
@@ -246,7 +246,7 @@ CD "/"
 READY.
 DIR 0
 Directory of NICE in slot 0
-HELLO.BIN                      11844
+HELLO.BIN                      12024
 GAMES                          <DIR>
 My Games                       <DIR>
 V2.0                           <DIR>
@@ -257,7 +257,7 @@ CD "GAMES"
 READY.
 DIR 0
 Directory of NICE in slot 0
-HELLO.BIN                      11844
+HELLO.BIN                      12024
 GAMES                          <DIR>
 My Games                       <DIR>
 V2.0                           <DIR>
@@ -284,7 +284,7 @@ CD
 NICE/GAMES
 READY.
 LOAD "HELLO.BIN", 0
-Words loaded: 658, 00040000 to 00040291
+Words loaded: 668, 00040000 to 0004029B
 READY.
 CD
 NICE
@@ -300,7 +300,7 @@ NICE
 READY.
 DIR
 Directory of NICE in slot 0
-HELLO.BIN                      11844
+HELLO.BIN                      12024
 GAMES                          <DIR>
 My Games                       <DIR>
 V2.0                           <DIR>
@@ -318,7 +318,7 @@ Screen:
 |READY.
 |DIR
 |Directory of NICE in slot 0
-|HELLO.BIN                      11844
+|HELLO.BIN                      12024
 |GAMES                          <DIR>
 |My Games                       <DIR>
 |V2.0                           <DIR>

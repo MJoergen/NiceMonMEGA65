@@ -511,12 +511,12 @@ counts its words). The demo is not in it: it is a program,
 <!-- romsize layout -->
 | Part | Address | Words |
 |---|---|---:|
-| The monitor | `0x0000`–`0x1BC3` | 7108 |
-| Free | `0x1BC4`–`0x27FF` | 3132 |
+| The monitor | `0x0000`–`0x1BEB` | 7148 |
+| Free | `0x1BEC`–`0x27FF` | 3092 |
 | BASIC | `0x2800`–`0x7A77` | 21112 |
 | Free | `0x7A78`–`0x7FFF` | 1416 |
-| TLS, the MEGA65's alone | `0x8000`–`0x9E96` | 7831 |
-| Free | `0x9E97`–`0xFFFF` | 24937 |
+| TLS, the MEGA65's alone | `0x8000`–`0x9EAC` | 7853 |
+| Free | `0x9EAD`–`0xFFFF` | 24915 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order
@@ -529,20 +529,20 @@ ROM is built:
 <!-- romsize monitor -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 788 | 0 |
+| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 808 | 0 |
 | `monitor_sd.nasm` | The sector routines | 48 | 0 |
 | `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2062 | 0 |
 | `monitor_eth.nasm` | The network, and its entries | 1537 | 10 |
 | `monitor_tcp.nasm` | TCP | 1576 | 0 |
 | `monitor_clock.nasm` | The clock: `clock_set`, the dates of files, and the real-time clock | 220 | 0 |
 | `monitor_basic.nasm` | The loader of BASIC's image from a card | 509 | 51 |
-| `monitor_tls.nasm` | The entries of TLS, which go to the TLS image | 39 | 0 |
+| `monitor_tls.nasm` | The entries of TLS, which go to the TLS image | 59 | 0 |
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 171 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `build/folder.nasm` | The folder's name | 3 | 3 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 7108 | 69 |
+| In all | | 7148 | 69 |
 <!-- /romsize monitor -->
 
 

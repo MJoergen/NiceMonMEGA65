@@ -250,7 +250,7 @@ V_T             .EQU    0xFFFFFEE0      ; 24 words for TAB, to 0xFFFFFEF7
 COLOR           .EQU    MON_FG_WHITE+MON_BG_BLACK  ; the color at the cold start
 OUT_LINE        .EQU    1
 OUT_SCREEN      .EQU    2
-TABLE_VERSION   .EQU    0x0001000D      ; what mon_version returns: 1.13
+TABLE_VERSION   .EQU    0x0001000E      ; what mon_version returns: 1.14
 PAGE            .EQU    ROWS-1          ; the rows of a Page Up or Page Down
 LINKS           .EQU    0xFFFFFFFE      ; scr_links's bits, 1 to ROWS-1
 SCR_MAX         .EQU    0x7FFF          ; the largest display offset
@@ -326,6 +326,16 @@ SCR_MAX         .EQU    0x7FFF          ; the largest display offset
                 MOVE    PC, sha384_add  ; 60 at 0x78, monitor_tls.nasm
                 MOVE    PC, sha384_end  ; 61 at 0x7A, monitor_tls.nasm
                 MOVE    PC, ecdsa_verify  ; 62 at 0x7C, monitor_tls.nasm
+                MOVE    PC, ssh_listen  ; 63 at 0x7E, monitor_tls.nasm
+                MOVE    PC, ssh_state   ; 64 at 0x80, monitor_tls.nasm
+                MOVE    PC, ssh_send    ; 65 at 0x82, monitor_tls.nasm
+                MOVE    PC, ssh_recv    ; 66 at 0x84, monitor_tls.nasm
+                MOVE    PC, ssh_close   ; 67 at 0x86, monitor_tls.nasm
+                MOVE    PC, ssh_info    ; 68 at 0x88, monitor_tls.nasm
+                MOVE    PC, ssh_hostkey  ; 69 at 0x8A, monitor_tls.nasm
+                MOVE    PC, sha512_init  ; 70 at 0x8C, monitor_tls.nasm
+                MOVE    PC, sha512_end  ; 71 at 0x8E, monitor_tls.nasm
+                MOVE    PC, ed25519_sign  ; 72 at 0x90, monitor_tls.nasm
 
 ; mon_reset: the cold start, entry 0, which reset runs and a program may
 ; call. F1, F0, and U of the SR are cleared, the FPU's stack emptied and

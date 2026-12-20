@@ -3,7 +3,7 @@ HELP lists the statements
 READY.
 load
 ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-Words loaded: 664, 00040000 to 0005C7FF
+Words loaded: 674, 00040000 to 0005C7FF
 Lines skipped: 6, first line 2; ADDR WORD in hex, ADDR 00040000 to 0005C7FF
 READY.
 load
@@ -11,7 +11,7 @@ ADDR WORD in hex on each line, as in a .bin file; an empty line ends
 Words loaded: 0
 READY.
 sys 0x40000
-Hello from 00040000, table 0001000D
+Hello from 00040000, table 0001000E
 at column 40
 on the line only
 Returned 0000002A
@@ -33,7 +33,7 @@ Screen:
 |READY.
 |load
 |ADDR WORD in hex on each line, as in a .bin file; an empty line ends
-|Words loaded: 664, 00040000 to 0005C7FF
+|Words loaded: 674, 00040000 to 0005C7FF
 |Lines skipped: 6, first line 2; ADDR WORD in hex, ADDR 00040000 to 0005C7FF
 |READY.
 |load
@@ -41,7 +41,7 @@ Screen:
 |Words loaded: 0
 |READY.
 |sys 0x40000
-|Hello from 00040000, table 0001000D
+|Hello from 00040000, table 0001000E
 |                                        at column 40
 |Returned 0000002A
 |READY.

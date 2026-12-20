@@ -206,6 +206,8 @@ enum {
                              // send; close
     MON_TCP_CLOSING = 4,     // after mon_tcp_close; the handle frees itself
     MON_TCP_LISTEN = 5,      // mon_tcp_listen's, until a peer connects
+    MON_TCP_HANDSHAKE = 6,   // SSH's handshake, until the shell is open,
+                             // of mon_ssh_state alone (table 1.14)
 };
 enum {
     MON_E_NOIP = -40, MON_E_PORT = -41, MON_E_UCLOSED = -42,
@@ -221,6 +223,11 @@ enum {
     MON_E_TLSPROTO = -61, MON_E_TLSALERT = -62, MON_E_TLSTAG = -63,
     MON_E_TLSROOT = -64, MON_E_TLSSIG = -65, MON_E_TLSNAME = -66,
     MON_E_TLSDATE = -67, MON_E_TLSCERT = -68,
+};
+// The errors of SSH's entries, table 1.14 (doc/SSH.md)
+enum {
+    MON_E_SSHKEY = -69, MON_E_SSHPROTO = -70, MON_E_SSHALG = -71,
+    MON_E_SSHTAG = -72, MON_E_SSHTIME = -73,
 };
 
 // A connection opened to a port of an IP address, with the rings of

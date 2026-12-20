@@ -14,7 +14,7 @@
 # that its header lists, its copies of the monitor's common.nasm, and of
 # its parts of monlib.nasm and mon.nasm, and tls_end.nasm). It starts at
 # TLS_BASE, 0x8000, with the header and the vectors that the monitor's
-# entries 46 to 62 go to. The image is the same in the ROM and in the
+# entries 46 to 72 go to. The image is the same in the ROM and in the
 # ROM of the tests, as it has no version text.
 
 PYTHON  ?= python3

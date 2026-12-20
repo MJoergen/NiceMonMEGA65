@@ -76,7 +76,17 @@ SHA384_INIT     .EQU    0x76
 SHA384_ADD      .EQU    0x78
 SHA384_END      .EQU    0x7A
 ECDSA_VERIFY    .EQU    0x7C
-MON_ENTRIES     .EQU    63              ; the number of the entries above, in BASIC's header
+SSH_LISTEN      .EQU    0x7E
+SSH_STATE       .EQU    0x80
+SSH_SEND        .EQU    0x82
+SSH_RECV        .EQU    0x84
+SSH_CLOSE       .EQU    0x86
+SSH_INFO        .EQU    0x88
+SSH_HOSTKEY     .EQU    0x8A
+SHA512_INIT     .EQU    0x8C
+SHA512_END      .EQU    0x8E
+ED25519_SIGN    .EQU    0x90
+MON_ENTRIES     .EQU    73              ; the number of the entries above, in BASIC's header
 
 ; The outputs of mon_out, as in mon.h
 MON_OUT_LINE    .EQU    1
@@ -114,6 +124,13 @@ MON_E_TLSSIG    .EQU    -65
 MON_E_TLSNAME   .EQU    -66
 MON_E_TLSDATE   .EQU    -67
 MON_E_TLSCERT   .EQU    -68
+
+; The errors of SSH's entries (doc/SSH.md), as in mon.h
+MON_E_SSHKEY    .EQU    -69
+MON_E_SSHPROTO  .EQU    -70
+MON_E_SSHALG    .EQU    -71
+MON_E_SSHTAG    .EQU    -72
+MON_E_SSHTIME   .EQU    -73
 
 ; Colors for scr_color, as in mon.h: a foreground and a background,
 ; added, with no blanks, such as MON_FG_YELLOW+MON_BG_BLUE. A color left
@@ -301,6 +318,26 @@ _mon_sha384_end
                 JMP     SHA384_END
 _mon_ecdsa_verify
                 JMP     ECDSA_VERIFY
+_mon_ssh_listen
+                JMP     SSH_LISTEN
+_mon_ssh_state
+                JMP     SSH_STATE
+_mon_ssh_send
+                JMP     SSH_SEND
+_mon_ssh_recv
+                JMP     SSH_RECV
+_mon_ssh_close
+                JMP     SSH_CLOSE
+_mon_ssh_info
+                JMP     SSH_INFO
+_mon_ssh_hostkey
+                JMP     SSH_HOSTKEY
+_mon_sha512_init
+                JMP     SHA512_INIT
+_mon_sha512_end
+                JMP     SHA512_END
+_mon_ed25519_sign
+                JMP     ED25519_SIGN
 _mon_scr_getx
 _scr_getx
                 JMP     SCR_GETXY

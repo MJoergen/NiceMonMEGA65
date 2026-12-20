@@ -1,5 +1,5 @@
 ; The test of TLS's entries in the ROM (doc/TLS.md, stage 1): a program
-; at 0x40000 that calls each of the entries 46 to 62 through the dispatch
+; at 0x40000 that calls each of the entries 46 to 72 through the dispatch
 ; table, as a program does. tls_open to tls_close, with the handle 0,
 ; which is free, give MON_E_THANDLE, -50, as no connection holds the TLS
 ; area: tools/tlstest.py tests the client. The others get a vector each:
@@ -8,26 +8,15 @@
 ; with a wrong tag, MON_E_TLSTAG, -63, X25519 of RFC 7748 §5.2, a valid
 ; signature of Wycheproof's rsa_signature_2048_sha256_test.json, test
 ; 1, random_fill of 4 words, SHA-384 of "abc", and a valid signature of
-; Wycheproof's ecdsa_secp256r1_sha256_test.json, test 1. Each line is the entry and the
+; Wycheproof's ecdsa_secp256r1_sha256_test.json, test 1. SSH's entries,
+; 63 to 72, with R1 to R4 0, give MON_E_SSHPROTO, -70, until their
+; stages of doc/SSH.md write them. Each line is the entry and the
 ; words that it gives. test/vectors.py's units test the pieces in full.
 ; The Makefile joins nice_cpu's start_mon.nasm before it, and the
 ; monitor's monlib.nasm, mon.nasm, and nice_cpu's lib.nasm after it.
 
-_main           MOVE    R7, ent.stub
-:
-                MOVE[M] R8, @R7++       ; tls_open to tls_close, with R1 to
-        ?Z      JMPR    :+              ; R4 0
-                MOVE    R1, R8
-                CALL    ent.head
-                CLR     R1
-                CLR     R2
-                CLR     R3
-                CLR     R4
-                CALL    R8
-                CALL    ent.word
-                CALL    _io_crlf
-                JMPR    :-
-:
+_main           MOVE    R1, ent.stub    ; tls_open to tls_close
+                CALL    ent.zeros
                 MOVE    R1, SHA256_INIT  ; SHA-256 of "abc"
                 CALL    ent.head
                 MOVE    R1, ent.ctx
@@ -121,7 +110,33 @@ _main           MOVE    R7, ent.stub
                 CALL    ECDSA_VERIFY
                 CALL    ent.word
                 CALL    _io_crlf
+                MOVE    R1, ent.ssh     ; SSH's entries, which stage 0 of
+                CALL    ent.zeros       ; doc/SSH.md has fail
                 CLR     R1
+                RET
+
+; ent.zeros: each entry of the list at R1, up to a 0, called with R1 to
+; R4 0, and what it gives in R1, a line each
+ent.zeros
+                PUSH    R7
+                PUSH    R8
+                MOVE    R7, R1
+:
+                MOVE[M] R8, @R7++
+        ?Z      JMPR    :+
+                MOVE    R1, R8
+                CALL    ent.head
+                CLR     R1
+                CLR     R2
+                CLR     R3
+                CLR     R4
+                CALL    R8
+                CALL    ent.word
+                CALL    _io_crlf
+                JMPR    :-
+:
+                POP     R8
+                POP     R7
                 RET
 
 ; ent.head: the entry R1 and a blank
@@ -156,6 +171,10 @@ ent.dump
 
 ent.stub
                 .DAT    TLS_OPEN, TLS_SEND, TLS_RECV, TLS_STATE, TLS_CLOSE, 0
+ent.ssh
+                .DAT    SSH_LISTEN, SSH_STATE, SSH_SEND, SSH_RECV, SSH_CLOSE
+                .DAT    SSH_INFO, SSH_HOSTKEY, SHA512_INIT, SHA512_END
+                .DAT    ED25519_SIGN, 0
 ent.ctx         .BLK    50
 ent.out         .BLK    12
 ent.aead

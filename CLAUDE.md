@@ -295,8 +295,8 @@ their programs in C, and mtools, `mkfs.fat`, and `sfdisk`.
   entries of the dispatch table alone, as a program does.
 - The TLS image at `0x8000`, `TLS_BASE`, on the MEGA65 alone, whose
   header and vectors are all the monitor knows of it. Its entries, 46
-  to 58 of table 1.12 and 59 to 62 of table 1.13, fail with
-  `MON_E_NOTLS` without it. Its TLS area of 5K words below the stack's
+  to 58 of table 1.12, 59 to 62 of table 1.13, and SSH's 63 to 72 of
+  table 1.14, fail with `MON_E_NOTLS` without it. Its TLS area of 5K words below the stack's
   room lowers BASIC's `HIMEM` to `0x5C800`. `build/rom_32k.bin` and
   `build/rom_test_32k.bin` are the ROMs without it, for the
   Nexys4DDR's tests in niceemu and `make cosim`.

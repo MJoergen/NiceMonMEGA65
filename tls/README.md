@@ -153,7 +153,7 @@ at the top writes:
 <!-- romsize tls -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `tls.nasm` | The header, the vectors, and the TLS area | 55 | 0 |
+| `tls.nasm` | The header, the vectors, and the TLS area | 77 | 0 |
 | `tls_lib.nasm` | The MPU's names and the word addresses of the entries | 9 | 0 |
 | `tls_sha.nasm` | SHA-256 | 450 | 0 |
 | `tls_sha512.nasm` | SHA-384, of SHA-512 | 527 | 0 |
@@ -171,5 +171,5 @@ at the top writes:
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `tls_end.nasm` | The label of the image's end | 0 | 0 |
-| In all | | 7831 | 79 |
+| In all | | 7853 | 79 |
 <!-- /romsize tls -->

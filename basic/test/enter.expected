@@ -79,8 +79,8 @@ CD
 NICE
 READY.
 RUN "GAMES/P.BIN"
-Words loaded: 658, 00040000 to 00040291
-Hello from 00040000, table 0001000D
+Words loaded: 668, 00040000 to 0004029B
+Hello from 00040000, table 0001000E
 at column 40
 on the line only
 Returned 0000002A
@@ -114,7 +114,7 @@ CHESS.BIN                         18
 X.BAS                             41
 BAD.BAS                           36
 R.BIN                             18
-P.BIN                          11844
+P.BIN                          12024
 Y.BAS                             18
 W.BIN                             18
 Files: 7, directories: 1

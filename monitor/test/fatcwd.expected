@@ -36,7 +36,7 @@ segment 0
   readname 0 -> 0
   close 0 -> 0
   open 0 "/" 2 -> 0
-  readname 0 -> 1 "HELLO   BIN" attr 20 size 11844 name "HELLO.BIN"
+  readname 0 -> 1 "HELLO   BIN" attr 20 size 12024 name "HELLO.BIN"
   close 0 -> 0
   chdir "old/" -> 0
   cwd  -> 9 "GAMES/old"

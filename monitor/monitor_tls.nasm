@@ -1,7 +1,7 @@
-; The entries 46 to 58 of TLS (doc/TLS.md, issue #235), and 59 to 62
-; (issue #246): TLS 1.3 on a TCP
-; connection, and the pieces it is built of, which a program may call
-; too. Their code is the TLS image at TLS_BASE (common.nasm), which the
+; The entries 46 to 58 of TLS (doc/TLS.md, issue #235), 59 to 62
+; (issue #246), and 63 to 72 of SSH (doc/SSH.md, issue #245): TLS 1.3
+; on a TCP connection, an SSH server, and the pieces they are built of,
+; which a program may call too. Their code is the TLS image at TLS_BASE (common.nasm), which the
 ; MEGA65's ROM has, assembled apart from the files of ../tls/, as BASIC's
 ; is. The monitor knows of it only its header: each entry goes to the
 ; image's vector of the same order, after the reset for 59 and on, when the image's magic word is there,
@@ -59,6 +59,36 @@ sha384_end
                 JMP     tls_gate
 ecdsa_verify
                 MOVE    R6, TLS_VECTORS+34
+                JMP     tls_gate
+ssh_listen
+                MOVE    R6, TLS_VECTORS+36
+                JMP     tls_gate
+ssh_state
+                MOVE    R6, TLS_VECTORS+38
+                JMP     tls_gate
+ssh_send
+                MOVE    R6, TLS_VECTORS+40
+                JMP     tls_gate
+ssh_recv
+                MOVE    R6, TLS_VECTORS+42
+                JMP     tls_gate
+ssh_close
+                MOVE    R6, TLS_VECTORS+44
+                JMP     tls_gate
+ssh_info
+                MOVE    R6, TLS_VECTORS+46
+                JMP     tls_gate
+ssh_hostkey
+                MOVE    R6, TLS_VECTORS+48
+                JMP     tls_gate
+sha512_init
+                MOVE    R6, TLS_VECTORS+50
+                JMP     tls_gate
+sha512_end
+                MOVE    R6, TLS_VECTORS+52
+                JMP     tls_gate
+ed25519_sign
+                MOVE    R6, TLS_VECTORS+54
 
 ; tls_gate: to the vector at R6, when the TLS image is there, and else
 ; R1 = MON_E_NOTLS

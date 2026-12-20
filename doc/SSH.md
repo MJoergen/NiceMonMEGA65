@@ -3,8 +3,8 @@
 This is the design note of issue #245: an SSH server in the TLS image,
 for the BBS of #208, whose request is MJoergen/nice_bbs#1. It is built
 on the pieces of the TLS image ([TLS.md](TLS.md)): SHA-256, ChaCha20
-and Poly1305, X25519, SHA-384's SHA-512, and the random words. None of
-its stages is written yet.
+and Poly1305, X25519, SHA-384's SHA-512, and the random words. Stage 0,
+the frame, is written.
 
 ## Contents
 
@@ -24,8 +24,7 @@ its stages is written yet.
 
 ## Decisions
 
-The first four were taken with the user on 2026-12-20. The others are
-proposed, and are open until the user agrees.
+Taken with the user on 2026-12-20.
 
 | Question | Decision | Why |
 |---|---|---|
@@ -119,7 +118,7 @@ rings beside them.
 
 ## The entries
 
-Table 1.14, entries 63 to 71, after `ecdsa_verify`. Each fails with
+Table 1.14, entries 63 to 72, after `ecdsa_verify`. Each fails with
 `MON_E_NOTLS` with no image.
 
 | Entry | What it does |
@@ -205,9 +204,9 @@ polls its 4 channels in a loop waits no more than a step for each.
   `TCP SEND`, `TCP$`, `TCPSTATE`, `TCPIP$`, and `TCP CLOSE` go to the
   `ssh_*` entries on such a channel. `TCP CLOSE#N, 1` aborts.
 - `TCPUSER$(N)`, the user's name of the login, and `TCPCOLS(N)` and
-  `TCPROWS(N)`, the terminal's size. The names are proposed.
+  `TCPROWS(N)`, the terminal's size.
 - `SSHKEY$`, the host key's fingerprint, `SHA256:` and its base64, for
-  the card's key. The name is proposed.
+  the card's key.
 - The failures are `ER` 113 with new `DS` values after TLS's 80: `No
   SSH host key`, `SSH protocol error`, `No SSH algorithm in common`,
   `Bad SSH packet`, and `SSH handshake too slow`.
@@ -248,9 +247,11 @@ after each step.
 
 1. [x] This note, and the issues of a client, #250, and of a login
        with a key, #251.
-2. [ ] Table 1.14 with every entry failing with `MON_E_NOTLS`,
+2. [x] Table 1.14 with every entry failing with `MON_E_NOTLS`,
        `mon.nasm`, the errors and `MON_TCP_HANDSHAKE` in `mon.h`. Test:
-       `gate.nasm` and `entries.nasm`.
+       `gate.nasm` and `entries.nasm`. With the image, each entry gives
+       `MON_E_SSHPROTO` until its stage writes it. The declarations of
+       `mon.h` and the stubs of `mon_c.nasm` come with each routine.
 
 ### Stage 1: the pieces
 
