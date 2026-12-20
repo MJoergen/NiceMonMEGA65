@@ -230,7 +230,7 @@ enum {
     MON_E_SSHTAG = -72, MON_E_SSHTIME = -73,
 };
 // The words of a session block of mon_ssh_listen, in the program's RAM
-enum { MON_SSH_WORDS = 1056 };
+enum { MON_SSH_WORDS = 1688 };
 
 // A connection opened to a port of an IP address, with the rings of
 // MON_TCP_SIZES(rx, tx) bytes, each 64 or more, in the control block cb. Waits
@@ -540,6 +540,13 @@ MON_ENTRY(sha384_end) int mon_sha384_end(mon_sha384_ctx *c,
 // MON_E_SSHKEY for a key that is not there or cannot be read. Entry 63.
 MON_ENTRY(ssh_listen) int mon_ssh_listen(int h, unsigned *block,
                                          const char *path);
+
+// The handshake of the block's session, by a step of some 10 ms at each
+// call: MON_TCP_LISTEN until a client connects, MON_TCP_HANDSHAKE during
+// the handshake, or once the session ended, its error, MON_E_SSHPROTO to
+// MON_E_SSHTIME or one of TCP, or MON_TCP_PEER_CLOSED. MON_E_THANDLE for a
+// block that holds no session. Entry 64.
+MON_ENTRY(ssh_state) int mon_ssh_state(unsigned *block);
 
 // The fingerprint of the block's host key, SHA-256 of its public key's
 // blob, written to fp, at a multiple of 4: ssh-keygen -l prints it in

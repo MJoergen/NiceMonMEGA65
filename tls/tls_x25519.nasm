@@ -3,9 +3,11 @@
 ; always below p: 2^256 = 38 mod p, so a carry out of the top word folds
 ; back as 38. fe_freeze takes a number below p at the end.
 
-; The frame of x25519 on the stack: the field's numbers of the ladder,
-; 8 words each, the constant a24, and the result of the inversion, and
-; after them the scalar, clamped.
+; The frame of X25519, x_start to x_end: the field's numbers of the
+; ladder, 8 words each, the constant a24, and the result of the inversion,
+; then the scalar, clamped, the swap that waits, and the bit t, from 254
+; down. The entry x25519 has it on the stack, and the SSH server in its
+; session block, for its steps.
 XF_X1           .EQU    0
 XF_X2           .EQU    8
 XF_Z2           .EQU    16
@@ -23,7 +25,10 @@ XF_CB           .EQU    104
 XF_T            .EQU    112
 XF_A24          .EQU    120
 XF_R            .EQU    128
-XF_WORDS        .EQU    136
+XF_K            .EQU    136             ; the scalar,
+XF_SWAP         .EQU    144             ; the swap,
+XF_BIT          .EQU    145             ; and t, -1 once the ladder is done
+XF_WORDS        .EQU    146
 
 ; t_x25519: entry 56. R1 the word address of 8 words for the result, R2
 ; that of a scalar, 8 words, R3 that of a point's u, 8 words, each little-
@@ -31,11 +36,8 @@ XF_WORDS        .EQU    136
 ; in the word window. The scalar is clamped and the u's top bit cleared,
 ; as the RFC says. R1 = 0.
 t_x25519
-                PUSH    R7
-                PUSH    R8
                 PUSH    R9
                 PUSH    R10
-                PUSH    R11
                 PUSH    R12
                 CALL    t_waddr
                 MOVE    R9, R1          ; the result
@@ -44,26 +46,43 @@ t_x25519
                 MOVE    R10, R1         ; the scalar
                 MOVE    R1, R3
                 CALL    t_waddr
-                MOVE    R2, R1
-                SUB     SP, SP, XF_WORDS+8
+                MOVE    R3, R1
+                MOVE    R2, R10
+                SUB     SP, SP, XF_WORDS
                 MOVE    R12, SP
-                ADD     R11, R12, XF_WORDS  ; the scalar, clamped
-                MOVE    R3, R11
+                CALL    x_start
+                MOVE    R1, 255
+                CALL    x_slice
+                MOVE    R1, R9
+                CALL    x_end
+                ADD     SP, SP, XF_WORDS
+                CLR     R1
+                POP     R12
+                POP     R10
+                POP     R9
+                RET
+
+; x_start: X25519 of the scalar at the plain address R2 and the u at the
+; plain address R3 started in the frame at R12: the scalar clamped, x1 =
+; x3 = u with its top bit 0, x2 = 1, z2 = 0, z3 = 1, a24, no swap, and t
+; 254. Uses R1-R4, and keeps R5-R12.
+x_start
+                ADD     R1, R12, XF_K   ; the scalar, clamped
                 MOVE    R4, 8
 :
-                MOVE    @R3++, @R10++
+                MOVE    @R1++, @R2++
                 DEC[M]  R4, R4
         ?!Z     JMPR    :-
-                AND     @0[R11], @0[R11], -8
-                AND     @7[R11], @7[R11], 0x7FFFFFFF
-                OR      @7[R11], @7[R11], 0x40000000
+                AND     @XF_K[R12], @XF_K[R12], -8
+                AND     @XF_K+7[R12], @XF_K+7[R12], 0x7FFFFFFF
+                OR      @XF_K+7[R12], @XF_K+7[R12], 0x40000000
                 MOVE    R1, R12         ; x1 = x3 = u, its top bit 0
-                MOVE    R3, 8
+                MOVE    R2, 8
 :
-                MOVE    R4, @R2++
+                MOVE    R4, @R3++
                 MOVE    @XF_X3[R1], R4
                 MOVE    @R1++, R4
-                DEC[M]  R3, R3
+                DEC[M]  R2, R2
         ?!Z     JMPR    :-
                 AND     @XF_X1+7[R12], @XF_X1+7[R12], 0x7FFFFFFF
                 AND     @XF_X3+7[R12], @XF_X3+7[R12], 0x7FFFFFFF
@@ -76,12 +95,29 @@ t_x25519
                 ADD     R1, R12, XF_A24
                 CALL    fe_zero
                 MOVE    @XF_A24[R12], 121665
-                CLR     R8              ; swap
-                MOVE    R7, 254         ; t
+                CLR     @XF_SWAP[R12]
+                MOVE    @XF_BIT[R12], 254
+                RET
+
+; x_slice: up to R1 bits of the ladder of the frame at R12, from t down:
+; R1 = the bits still left, 0 when the ladder is done. Uses R1-R6, and
+; keeps R7-R12.
+x_slice
+                PUSH    R7
+                PUSH    R8
+                PUSH    R9
+                PUSH    R10
+                MOVE    R9, R1
+                MOVE    R7, @XF_BIT[R12]
+                MOVE    R8, @XF_SWAP[R12]
 x_ladder
+                TST     R7
+        ?N      JMP     x_slice_end
+                TST     R9
+        ?Z      JMP     x_slice_end
                 SHR     R1, R7, 5       ; k_t
-                ADD     R1, R1, R11
-                MOVE    R1, @R1
+                ADD     R1, R1, R12
+                MOVE    R1, @XF_K[R1]
                 AND     R2, R7, 31
                 SHR     R1, R1, R2
                 AND     R1, R1, 1
@@ -99,9 +135,26 @@ x_op
                 ADD     R10, R10, 4
                 CMP     R10, x_step_end
         ?!Z     JMPR    x_op
-                SUB[M]  R7, R7, 1
-        ?!N     JMP     x_ladder
-                MOVE    R1, R8
+                SUB     R7, R7, 1
+                SUB     R9, R9, 1
+                JMPR    x_ladder
+x_slice_end
+                MOVE    @XF_BIT[R12], R7
+                MOVE    @XF_SWAP[R12], R8
+                ADD     R1, R7, 1       ; the bits left
+                POP     R10
+                POP     R9
+                POP     R8
+                POP     R7
+                RET
+
+; x_end: the ladder of the frame at R12, which x_slice has done, ended:
+; the last swap, and x2 / z2, below p, written to the 8 words at the
+; plain address R1. Uses R1-R6, and keeps R7-R12.
+x_end
+                PUSH    R7
+                MOVE    R7, R1
+                MOVE    R1, @XF_SWAP[R12]
                 CALL    x_cswap
                 ADD     R1, R12, XF_R   ; x2 / z2
                 ADD     R2, R12, XF_Z2
@@ -115,16 +168,9 @@ x_op
                 ADD     R1, R12, XF_R
                 MOVE    R3, 8
 :
-                MOVE    @R9++, @R1++
+                MOVE    @R7++, @R1++
                 DEC[M]  R3, R3
         ?!Z     JMPR    :-
-                ADD     SP, SP, XF_WORDS+8
-                CLR     R1
-                POP     R12
-                POP     R11
-                POP     R10
-                POP     R9
-                POP     R8
                 POP     R7
                 RET
 

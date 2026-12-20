@@ -103,6 +103,7 @@ code and the READMEs for what is current.
     make tftptest         # nicemon.py tftpd, and BASIC's TFTP in niceemu --eth-udp against it, no board
     make tcptest          # the monitor's TCP in niceemu against tools/lib/tcppeer.py, and its timers with --step-time, no board
     make tlstest          # the TLS client and BASIC's TLS in niceemu against tools/lib/tlspeer.py, no board (needs cryptography)
+    make sshtest          # the SSH server in niceemu against tools/lib/sshpeer.py's clients and OpenSSH's ssh, no board (needs cryptography, ssh, mtools)
     make tcpsoak [CONNS=2000] [SEED=1] # BASIC's TCP channels, overlapping, with the channels' and the heap's rules checked (#244), no board
     make weathertest      # examples_c/weather.c (#128) on the host and in niceemu against tools/lib/tcppeer.py, weather.bas likewise, and make -C examples_nasm test and make -C examples_basic test, no board
     make sdcard CMD=ls    # the board's SD card over the link: ls [PATH], get NAME [DEST], put SRC [NAME], del NAME, mkdir [PATH], --slot N format (ETH= or PORT=); a NAME may be a path, GAMES/CHESS.BIN (#168)
@@ -133,7 +134,7 @@ CI (`.github/workflows/ci.yml`, on Ubuntu 24.04) builds niceemu and runs
 `make -C sim -j4 test` and `make cosimtest` on both cores, `make
 examples`, `make -C demo test`, `make -C monitor test`, `make -C basic
 -j4 test`, `make -C tls test`, `make linktest`, `make tftptest`, `make
-tcptest`, `make tlstest`, `make tcpsoak`, `make weathertest`, `make
+tcptest`, `make tlstest`, `make sshtest`, `make tcpsoak`, `make weathertest`, `make
 sdtest`, `make screenshottest`, `make -j4 formal`, `make lint`, and
 `make typecheck`.
 
@@ -256,15 +257,17 @@ and `from lib import cli`:
   sdcard.py's sectors.
 - `tftpd.py`: the TFTP server for BASIC's `LOAD` and `DIR`, with
   listings (#95), and with `--write` for its `SAVE` and `BSAVE` (#155).
-- `tcppeer.py`: a scripted peer on niceemu's frames (#111), and
+- `tcppeer.py`: a scripted peer on niceemu's frames (#111),
   `tlspeer.py`, TLS servers on it, of Python's `ssl` and of raw records
-  (#235).
+  (#235), and `sshpeer.py`, SSH clients on it, and a bridge for
+  OpenSSH's `ssh` (#245).
 
 The other commands in `tools/`:
 
 - The tests: `hwtest.py`, `linktest.py`, `sdtest.py`, `tftptest.py`,
   `tcptest.py` (the monitor's TCP, against `tcppeer.py`), `tlstest.py`
-  (the TLS client, against `tlspeer.py`), `weathertest.py` (the weather
+  (the TLS client, against `tlspeer.py`), `sshtest.py` (the SSH server,
+  against `sshpeer.py`), `weathertest.py` (the weather
   display against `tcppeer.py`, #128), `cosimtest.py`, and
   `screenshottest.py` (`screenshot.py` against niceemu's `--snap`).
 - The release: `bump.py` and `release.py`.
@@ -383,12 +386,19 @@ its tests, and `doc/TLS.md` its design.
 - `tls_x509.nasm`, the certificates' fields, and `tls_client.nasm`, the
   client, with the check of the chain, the name, the dates, the keys'
   uses, and CertificateVerify.
+- SSH's (#245, `doc/SSH.md`): `tls_ed25519.nasm`, Ed25519's signature in
+  slices, `ssh_key.nasm`, OpenSSH's key file, `ssh_cipher.nasm`,
+  `chacha20-poly1305@openssh.com`, and `ssh_server.nasm`, the server,
+  whose handshake goes on by a step at each call of `ssh_state`, in a
+  session block of the program's.
 - The anchors: `build/tls_roots.nasm`, which `roots.py` writes from
   `roots/*.der` with `x509.py`, the same parse in Python.
 - `test/`: the units, which `vectors.py` writes, with the hosts'
   chains of `test/certs/` and a subset of Wycheproof's vectors,
   `tls_c.c`, the entries from C, `tlsnet.nasm`, which `make tlstest`
-  runs, and `fetch.nasm`, for a board by hand.
+  runs, `sshcard.nasm` and `sshcard.py`, the host key on a card,
+  `sshnet.nasm`, which `make sshtest` runs, and `fetch.nasm`, for a
+  board by hand.
 
 ### The programs: `demo/` and the examples
 

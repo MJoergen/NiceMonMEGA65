@@ -4,7 +4,8 @@ This is the design note of issue #245: an SSH server in the TLS image,
 for the BBS of #208, whose request is MJoergen/nice_bbs#1. It is built
 on the pieces of the TLS image ([TLS.md](TLS.md)): SHA-256, ChaCha20
 and Poly1305, X25519, SHA-384's SHA-512, and the random words. Stages 0
-to 2, the frame, the pieces, and the host key, are written.
+to 3, the frame, the pieces, the host key, and the transport, are
+written.
 
 ## Contents
 
@@ -106,9 +107,11 @@ From MJoergen/nice_bbs#1, as #245's comment lists it:
 The caller gives the block, `MON_SSH_WORDS` words, at `ssh_listen`, in
 its RAM at `0x40000` or above, and leaves it alone until `ssh_state`
 gives `MON_TCP_FREE`. A block below `0x40000` gives `MON_E_TSIZE`, as a
-TCP control block does. In stage 2 it has 1056 words: a magic word, the
-TCP handle, the host key, and, at the end, the packet received. The
-figures of the whole block are estimates for stage 0:
+TCP control block does. In stage 3 it has 1688 words, as
+`ssh_server.nasm`'s `SB_` names lay it out: 33 words of the state, the
+exchange's 154, the two hashes' 52, the frame of a scalar product, 181,
+the packets to send, 256, and, at the end, the packet received, 1024.
+The figures of the whole block were estimates for stage 0:
 
 | Part | Words |
 |---|---:|
@@ -197,14 +200,19 @@ the handshake by a step, and return. A step is the work on one packet
 received, or a slice of a long operation, each of about 10 ms on the
 R6:
 
-- X25519 runs its ladder in slices of bits, as Ed25519's r B does, with
-  the slice's state in the block.
+- X25519 runs its ladder in slices of 48 bits, and Ed25519's r B in
+  slices of 32, each with the slice's state in the block, some 450K
+  steps of the CPU a slice.
 - SHA-512 and SHA-256 of a few hundred bytes are a step each.
 - A packet that is not yet whole in the TCP ring waits in it: the step
   reads its length, and returns until it has all of it.
 
 The time of a handshake is the sum of its steps, but a program that
-polls its 4 channels in a loop waits no more than a step for each.
+polls its 4 channels in a loop waits no more than a step for each. In
+`make sshtest` on 2026-12-20, a handshake with OpenSSH took 11.6M steps
+in the calls of `ssh_state`, and a call took at most 1M: the last slice
+of r B with the signature's end. So a step is some 10 ms on the R6, if a
+step of the CPU takes a cycle, which stage 6 measures.
 
 ## BASIC
 
@@ -226,8 +234,9 @@ polls its 4 channels in a loop waits no more than a step for each.
 - **The pieces** in niceemu: SHA-512 with FIPS 180-4's vectors and
   every length to 200 bytes against `hashlib`, and Ed25519 with RFC
   8032's vectors and signatures against `cryptography`'s.
-- **The host key**: files of `ssh-keygen`, kept in `tls/test/`, and
-  broken ones: a passphrase, an RSA key, a check word changed, and bad
+- **The host key**: keys that `ssh-keygen` makes at each run, and files
+  that `vectors.py` writes byte for byte as `ssh-keygen` does, good and
+  broken: a passphrase, an RSA key, a check word changed, and bad
   base64.
 - **`tools/lib/sshpeer.py`**: a client of raw packets on `tcppeer.py`'s
   frames, with `cryptography`'s X25519, Ed25519, ChaCha20, and
@@ -289,10 +298,18 @@ after each step.
 
 ### Stage 3: the transport
 
-1. [ ] `sshpeer.py` and `make sshtest`.
-2. [ ] The versions, KEXINIT, the exchange, the keys, NEWKEYS, strict
+1. [x] `sshpeer.py` and `make sshtest`.
+2. [x] The versions, KEXINIT, the exchange, the keys, NEWKEYS, strict
        KEX, and the packets of `chacha20-poly1305@openssh.com`, in
-       steps. Test: the keys against `sshpeer.py`'s.
+       steps, up to the client's SERVICE_REQUEST of `ssh-userauth`.
+       Test: the unit `sshcipher`, 42 checks against ChaCha20 and
+       Poly1305 in Python, and `make sshtest`, 105 checks: the keys
+       against `sshpeer.py`'s, in one piece, in pieces of 7 bytes, with
+       a guessed packet, and with a version line that ends in LF; 11
+       clients that break the protocol, each with its error, the
+       connection closed, and the secrets cleared; and OpenSSH's `ssh`
+       through the bridge, up to `SERVICE_ACCEPT`, which stage 4 takes
+       on to the shell.
 
 ### Stage 4: the login and the channel
 

@@ -9,7 +9,8 @@
 // client's entries on a handle that is not open, with the alerts written
 // through C's pointers, then SHA-512 of "abc" (FIPS 180-4) and Ed25519's
 // signature of RFC 8032 §7.1, test 2, and ssh_listen and ssh_hostkey with
-// no card, which give MON_E_SSHKEY.
+// no card, which give MON_E_SSHKEY, and ssh_state on the block that holds
+// no session, which gives MON_E_THANDLE.
 #include <stdio.h>
 #include <string.h>
 #include "mon.h"
@@ -127,5 +128,6 @@ int main(void)
     printf("ssh_listen %d\n", mon_ssh_listen(0, block, 0));
     printf("ssh_listen %d\n", mon_ssh_listen(0, block, "/SSH/KEY"));
     printf("ssh_hostkey %d\n", mon_ssh_hostkey(block, out6));
+    printf("ssh_state %d\n", mon_ssh_state(block));
     return 0;
 }

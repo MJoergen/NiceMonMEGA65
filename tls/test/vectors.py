@@ -491,6 +491,95 @@ def poly1305(key: bytes, msg: bytes) -> bytes:
     return ((a + s) % (1 << 128)).to_bytes(16, "little")
 
 
+def chacha20(key: bytes, counter: int, nonce: bytes, n: int) -> bytes:
+    """n bytes of ChaCha20's key stream of RFC 8439 §2.3, from the block
+    counter, of the 16 bytes of the counter and the nonce that OpenSSH's
+    ChaCha20 has: a 64-bit counter, little-endian, then a 64-bit nonce."""
+    def rotl(x: int, k: int) -> int:
+        return ((x << k) | (x >> (32 - k))) & 0xFFFFFFFF
+
+    def qr(s: List[int], a: int, b: int, c: int, d: int) -> None:
+        s[a] = (s[a] + s[b]) & 0xFFFFFFFF
+        s[d] = rotl(s[d] ^ s[a], 16)
+        s[c] = (s[c] + s[d]) & 0xFFFFFFFF
+        s[b] = rotl(s[b] ^ s[c], 12)
+        s[a] = (s[a] + s[b]) & 0xFFFFFFFF
+        s[d] = rotl(s[d] ^ s[a], 8)
+        s[c] = (s[c] + s[d]) & 0xFFFFFFFF
+        s[b] = rotl(s[b] ^ s[c], 7)
+    out = b""
+    while len(out) < n:
+        st = ([0x61707865, 0x3320646E, 0x79622D32, 0x6B206574] + words(key) +
+              words(counter.to_bytes(8, "little") + nonce))
+        x = list(st)
+        for _ in range(10):
+            for a, b, c, d in ((0, 4, 8, 12), (1, 5, 9, 13), (2, 6, 10, 14), (3, 7, 11, 15),
+                               (0, 5, 10, 15), (1, 6, 11, 12), (2, 7, 8, 13), (3, 4, 9, 14)):
+                qr(x, a, b, c, d)
+        out += b"".join(((x[i] + st[i]) & 0xFFFFFFFF).to_bytes(4, "little") for i in range(16))
+        counter += 1
+    return out[:n]
+
+
+def ssh_seal(key: bytes, seq: int, packet: bytes) -> bytes:
+    """A packet of chacha20-poly1305@openssh.com, its length's 4 bytes and
+    the rest, encrypted with the key of 64 bytes, K_2 then K_1, and its tag
+    after it."""
+    nonce = seq.to_bytes(8, "big")
+    head = bytes(a ^ b for a, b in zip(packet[:4], chacha20(key[32:], 0, nonce, 4)))
+    body = bytes(a ^ b for a, b in zip(packet[4:], chacha20(key[:32], 1, nonce, len(packet) - 4)))
+    return head + body + poly1305(chacha20(key[:32], 0, nonce, 32), head + body)
+
+
+def sshcipher_unit() -> Unit:
+    u = Unit("sshcipher", "SSH's cipher, chacha20-poly1305@openssh.com: sc_seal of packets\n"
+             "of 12 to 4092 bytes, of sequence numbers up to 2^32 - 1, against\n"
+             "ChaCha20 and Poly1305 in Python, then sc_len of their lengths,\n"
+             "sc_open of each, and of each with a byte changed, in the length,\n"
+             "the rest, or the tag, which gives MON_E_SSHTAG, -72, and keeps it.")
+    rnd = random.Random(3)
+    sizes = [12, 20, 28, 36, 60, 68, 1028, 4092] + [4 + 8 * rnd.randrange(1, 120) for _ in range(6)]
+    seqs = [0, 1, 2, 0xFFFFFFFF, 0x01020304] + [rnd.randrange(1 << 32) for _ in range(9)]
+    for size, seq in zip(sizes, seqs):
+        key = bytes(rnd.randrange(256) for _ in range(64))
+        packet = (size - 4).to_bytes(4, "big") + bytes(rnd.randrange(256) for _ in range(size - 4))
+        sealed = ssh_seal(key, seq, packet)
+        k, m = u.buf(key), u.buf(packet, 4)
+        u.check(hexw(sealed))
+        u.ins("MOVE R1, %s" % k)
+        u.ins("MOVE R2, %s" % m)
+        u.ins("MOVE R3, %d" % size)
+        u.ins("MOVE R4, 0x%08X" % seq)
+        u.ins("CALL sc_seal")
+        u.dump(m, (size + 16) // 4)
+        u.check("%08X" % (size - 4) + "00000000" + hexw(packet))
+        u.ins("MOVE R1, %s" % k)
+        u.ins("MOVE R2, %s" % m)
+        u.ins("MOVE R4, 0x%08X" % seq)
+        u.ins("CALL sc_len")
+        u.dump_r1()
+        u.ins("MOVE R1, %s" % k)
+        u.ins("MOVE R2, %s" % m)
+        u.ins("MOVE R3, %d" % size)
+        u.ins("MOVE R4, 0x%08X" % seq)
+        u.ins("CALL sc_open")
+        u.dump_r1()
+        u.dump(m, size // 4)
+        where = rnd.choice([rnd.randrange(4), rnd.randrange(4, size), size + rnd.randrange(16)])
+        bad = bytearray(sealed)
+        bad[where] ^= 1 << rnd.randrange(8)
+        b = u.buf(bytes(bad))
+        u.check("FFFFFFB8" + hexw(bytes(bad)))
+        u.ins("MOVE R1, %s" % k)
+        u.ins("MOVE R2, %s" % b)
+        u.ins("MOVE R3, %d" % size)
+        u.ins("MOVE R4, 0x%08X" % seq)
+        u.ins("CALL sc_open")
+        u.dump_r1()
+        u.dump(b, (size + 16) // 4)
+    return u
+
+
 def aead_unit() -> Unit:
     u = Unit("aead", "ChaCha20's block of RFC 8439 §2.3.2, Poly1305 of §2.5.2,\n"
              "of A.3's cases 5 to 7, and of messages against Python's integers,\n"
@@ -1070,7 +1159,7 @@ t_rel
 """
 
 
-UNITS: List[Callable[[], Unit]] = [sha_unit, sha384_unit, lambda: sha384_unit(512), ed25519_unit, sshkey_unit, hmac_unit, aead_unit, bn_unit, x25519_unit, random_unit,
+UNITS: List[Callable[[], Unit]] = [sha_unit, sha384_unit, lambda: sha384_unit(512), ed25519_unit, sshkey_unit, sshcipher_unit, hmac_unit, aead_unit, bn_unit, x25519_unit, random_unit,
          x509_unit, chain_unit,
          lambda: rsa_unit("2048", [("rsa_pkcs1_2048.json", 0), ("rsa_pss_2048.json", 1),
                                    ("rsa_pkcs1_2048_sha384.json", 2)]),

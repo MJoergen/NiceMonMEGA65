@@ -17,7 +17,7 @@ EMU     = nice_cpu/emulator/zig-out/bin/niceemu
 ROOT    = .
 include rom.mk
 
-.PHONY: help test formal lint typecheck diagrams romsize examples demo rom r3 r6 nexys4ddr cor bump release load run mon sdcard sdnbd flash hwtest linktest sdtest ecma55 tcpsoak tftpd tftptest tcptest tlstest weathertest screenshottest cosim cosimtest clean
+.PHONY: help test formal lint typecheck diagrams romsize examples demo rom r3 r6 nexys4ddr cor bump release load run mon sdcard sdnbd flash hwtest linktest sdtest ecma55 tcpsoak tftpd tftptest tcptest tlstest sshtest weathertest screenshottest cosim cosimtest clean
 
 # Every target but these needs the nice_cpu submodule
 ifeq ($(wildcard nice_cpu/hdl/src/nice_pkg.vhd),)
@@ -127,6 +127,9 @@ help:
 	@echo "  make tlstest    check the ROM's TLS client, and BASIC's TLS, in niceemu against"
 	@echo "                  the TLS servers of tools/lib/tlspeer.py, without a board"
 	@echo "                  (needs cryptography)"
+	@echo "  make sshtest    check the ROM's SSH server in niceemu against the clients of"
+	@echo "                  tools/lib/sshpeer.py and OpenSSH's ssh, without a board"
+	@echo "                  (needs cryptography, ssh, ssh-keygen, and mtools)"
 	@echo "  make tcpsoak [CONNS=2000] [SEED=1]"
 	@echo "                  a soak test of BASIC's TCP channels in niceemu: CONNS"
 	@echo "                  connections against tools/lib/tcppeer.py, up to 4 at once,"
@@ -358,6 +361,12 @@ tlstest: $(EMU) build/rom_test.bin build/rom_test_32k.bin
 	$(MAKE) -C tls build/tlsnet.bin
 	$(PYTHON) tools/tlstest.py
 	$(PYTHON) basic/test/tls.py $(EMU) build/rom_test.bin build/rom_test_32k.bin
+
+# The SSH server in niceemu against tools/lib/sshpeer.py and OpenSSH's ssh
+# (doc/SSH.md, issue #245)
+sshtest: $(EMU) build/rom_test.bin
+	$(MAKE) -C tls build/sshnet.bin
+	$(PYTHON) tools/sshtest.py
 
 # The ECMA-55 conformance suite on BASIC in niceemu (basic/Makefile)
 ecma55: $(EMU) build/rom_test.bin

@@ -77,9 +77,12 @@ jobs:
       - run: make tftptest
       - run: make tcptest
       # The TLS servers of tools/lib/tlspeer.py, for tlstest and
-      # weathertest, make their certificates with cryptography.
+      # weathertest, make their certificates with cryptography, and
+      # tools/lib/sshpeer.py's clients use it for sshtest.
       - run: pip install cryptography
       - run: make tlstest
+      # The clients of tools/lib/sshpeer.py, and OpenSSH's ssh
+      - run: make sshtest
       - run: make tcpsoak
       - run: make weathertest
       - run: make sdtest

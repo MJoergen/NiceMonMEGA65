@@ -58,7 +58,7 @@ PC              .EQU    R15
                 MOVE    PC, t_sha384_end  ; +36: sha384_end, entry 61
                 MOVE    PC, t_ec        ; +38: ecdsa_verify, entry 62
                 MOVE    PC, t_ssh_listen  ; +40: ssh_listen, entry 63
-                MOVE    PC, t_ssh_none  ; +42: ssh_state, entry 64
+                MOVE    PC, t_ssh_state  ; +42: ssh_state, entry 64
                 MOVE    PC, t_ssh_none  ; +44: ssh_send, entry 65
                 MOVE    PC, t_ssh_none  ; +46: ssh_recv, entry 66
                 MOVE    PC, t_ssh_none  ; +48: ssh_close, entry 67
@@ -68,7 +68,7 @@ PC              .EQU    R15
                 MOVE    PC, t_sha512_end  ; +56: sha512_end, entry 71
                 MOVE    PC, t_ed25519   ; +58: ed25519_sign, entry 72
 
-; t_ssh_none: the entries 64 to 68 of SSH (doc/SSH.md, issue #245),
+; t_ssh_none: the entries 65 to 68 of SSH (doc/SSH.md, issue #245),
 ; until their stages write them. R1 = MON_E_SSHPROTO.
 t_ssh_none
                 MOVE    R1, MON_E_SSHPROTO

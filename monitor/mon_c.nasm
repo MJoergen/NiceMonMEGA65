@@ -119,6 +119,9 @@ _c_ssh_listen
                 TST     R3              ; 0, the default path, stays 0
         ?!Z     ADD     R3, R3, 0x20000000+4*___wasm_memory
                 JMP     SSH_LISTEN
+_c_ssh_state
+                ADD     R1, R1, 0x10000000+4*___wasm_memory
+                JMP     SSH_STATE
 _c_ssh_hostkey
                 ADD     R1, R1, 0x10000000+4*___wasm_memory
                 ADD     R2, R2, 0x10000000+4*___wasm_memory

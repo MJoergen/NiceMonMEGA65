@@ -9,10 +9,11 @@ design and its stages.
 
 A program reaches it through the monitor's entries 46 to 72
 ([monitor/README.md](../monitor/README.md#the-dispatch-table)), of which
-63 to 69 are the SSH server's. Of these, `ssh_listen` reads the host key
-and `ssh_hostkey` gives its fingerprint, and the others fail with
-`MON_E_SSHPROTO` until their stages are written. Each entry fails with
-`MON_E_NOTLS` on a board without the image.
+63 to 69 are the SSH server's. Of these, `ssh_listen` reads the host key,
+`ssh_state` does the handshake, a step at each call, up to the client's
+request of `ssh-userauth`, and `ssh_hostkey` gives the key's fingerprint.
+The others fail with `MON_E_SSHPROTO` until their stages are written.
+Each entry fails with `MON_E_NOTLS` on a board without the image.
 
 ## The client
 
@@ -58,12 +59,13 @@ entries do:
 | `tls_hmac.nasm` | HMAC-SHA256 of RFC 2104, HKDF of RFC 5869 | Those of SHA-256 |
 | `tls_aead.nasm` | ChaCha20, Poly1305, and their AEAD, of RFC 8439 | Some 26 a byte |
 | `tls_bn.nasm` | The product of two numbers of many words, on the MPU | |
-| `tls_x25519.nasm` | X25519 of RFC 7748, and its field mod 2^255 - 19 | Some 2.9M a call |
+| `tls_x25519.nasm` | X25519 of RFC 7748, and its field mod 2^255 - 19, with its ladder in slices of bits, for the SSH server's steps | Some 2.9M a call: 9.4K a bit of the ladder's 255, and 0.5M to end |
 | `tls_ed25519.nasm` | Ed25519's signature of RFC 8032, on X25519's field, with its scalar product r B in slices of bits, for the SSH server's steps | Some 4.3M a signature: 83K to start, 14.4K a bit of r B's 253, and 564K to end |
 | `tls_rsa.nasm` | RSA's check with SHA-256, PKCS#1 v1.5 and PSS, and with SHA-384, PKCS#1 v1.5, by Montgomery's products | Some 1.8M at 2048 bits, 7.5M at 4096 |
 | `tls_ec.nasm` | ECDSA's check on P-256 and P-384, of FIPS 186-5, on the products of `tls_rsa.nasm` | Some 7.5M on P-256, 23M on P-384 |
 | `tls_rand.nasm` | `random_fill` | Some 32K for 8 words |
 | `tls_x509.nasm` | The fields of an X.509 certificate in DER, its dates in seconds, and the check of a host's name | Some 2K a certificate |
+| `ssh_cipher.nasm` | SSH's cipher, `chacha20-poly1305@openssh.com` of OpenSSH, on ChaCha20 and Poly1305 | Some 25 a byte, and 3.3K a packet |
 
 A step is an instruction of niceemu, and a cycle or more on the board.
 X25519 takes no jump that depends on a secret, and neither do
@@ -78,7 +80,7 @@ ECDSA's have no secret.
     make slow       # X25519's 1000 iterations of RFC 7748 §5.2 (some 100 s)
 
 The image is `tls.nasm`, then the pieces, `tls_lib.nasm` to
-`tls_x509.nasm`, and `ssh_key.nasm`, then the client,
+`tls_x509.nasm`, `ssh_key.nasm`, and `ssh_cipher.nasm`, then the client,
 `tls_client.nasm`, the SSH server, `ssh_server.nasm`, and the anchors,
 `build/tls_roots.nasm`, then its copies of the monitor's `common.nasm`
 and of its parts of `monlib.nasm` and `mon.nasm`, and `tls_end.nasm`,
@@ -98,7 +100,7 @@ The tests are:
 - `test/gate.nasm` under the ROM without the image, where each entry
   gives `MON_E_NOTLS`.
 - The units of the pieces, which `test/vectors.py` writes into `build/`:
-  a program for each, `sha`, `sha384`, `sha512`, `ed25519`, `sshkey`, `hmac`,
+  a program for each, `sha`, `sha384`, `sha512`, `ed25519`, `sshkey`, `sshcipher`, `hmac`,
   `aead`, `bn`, `x25519`, `random`, `rsa2048`, `rsa4096`, `p256`,
   `p384`, and `x509`, joined
   with the pieces and run in niceemu with no ROM, and the lines that it
@@ -111,7 +113,10 @@ The tests are:
   2^512 mod L. `sshkey` parses OpenSSH's key files of Ed25519, which
   `vectors.py` writes byte for byte as `ssh-keygen` does, 4 good and 8
   broken: a passphrase, an RSA key, check words or keys that differ, a
-  bad character, a file cut short, another first line, and none. `x509` parses
+  bad character, a file cut short, another first line, and none.
+  `sshcipher` seals packets of 12 to 4092 bytes against ChaCha20 and
+  Poly1305 in Python, and opens them, and each with a byte changed,
+  which must fail. `x509` parses
   the certificates of `test/certs/`, the chains of the BBC's feeds,
   wttr.in, and Ars Technica, of RSA, and of example.com,
   www.cloudflare.com, github.com, and news.ycombinator.com, of ECDSA,
@@ -134,6 +139,13 @@ The tests are:
   an RSA key, a key with a passphrase, a file too long, no file, and a
   block below `0x40000`, which must fail. It needs `ssh-keygen`,
   `mkfs.fat`, and mtools.
+- `test/sshnet.nasm`, which `make sshtest` at the top runs in niceemu
+  against the SSH clients of `tools/lib/sshpeer.py` and OpenSSH's `ssh`
+  (it needs Python's `cryptography`, `ssh`, and `ssh-keygen`): the
+  handshake up to `SERVICE_ACCEPT`, with the server's keys against the
+  client's, 4 ways, 11 clients that break the protocol, each with its
+  error, and at most 1.2M steps in a call of `ssh_state`
+  ([CONTRIBUTING.md](../CONTRIBUTING.md#the-tools-and-niceemu)).
 - `test/tlsnet.nasm`, which `make tlstest` at the top runs in niceemu
   against the TLS servers of `tools/lib/tlspeer.py` (it needs Python's
   `cryptography`): the traffic secrets against the server's key log, 64
@@ -181,19 +193,20 @@ at the top writes:
 | `tls_hmac.nasm` | HMAC-SHA256 and HKDF | 170 | 0 |
 | `tls_aead.nasm` | ChaCha20, Poly1305, and their AEAD | 783 | 0 |
 | `tls_bn.nasm` | The products of numbers of many words | 57 | 0 |
-| `tls_x25519.nasm` | X25519 and its field | 421 | 0 |
+| `tls_x25519.nasm` | X25519 and its field | 446 | 0 |
 | `tls_ed25519.nasm` | Ed25519's signature, in slices | 494 | 0 |
 | `tls_rsa.nasm` | RSA's check of a signature, PKCS#1 v1.5 and PSS | 564 | 0 |
 | `tls_ec.nasm` | ECDSA's check of a signature, on P-256 and P-384 | 724 | 0 |
 | `tls_rand.nasm` | `random_fill` | 61 | 0 |
 | `tls_x509.nasm` | The certificates of X.509: their fields, their dates, and the host's name | 744 | 0 |
 | `ssh_key.nasm` | SSH's host key: OpenSSH's key file, and its fingerprint | 219 | 21 |
+| `ssh_cipher.nasm` | SSH's cipher, `chacha20-poly1305@openssh.com` | 166 | 0 |
 | `tls_client.nasm` | The client of TLS 1.3, `tls_open` to `tls_close`, and the check of the certificates | 2109 | 76 |
-| `ssh_server.nasm` | The SSH server, `ssh_listen` to `ssh_hostkey` | 124 | 13 |
+| `ssh_server.nasm` | The SSH server, `ssh_listen` to `ssh_hostkey`, and its handshake in steps | 1200 | 52 |
 | `build/tls_roots.nasm` | The anchors, which `roots.py` writes from `roots/*.der` | 917 | 0 |
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `tls_end.nasm` | The label of the image's end | 0 | 0 |
-| In all | | 8729 | 113 |
+| In all | | 9996 | 152 |
 <!-- /romsize tls -->
