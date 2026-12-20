@@ -1,0 +1,319 @@
+# SSH: the design
+
+This is the design note of issue #245: an SSH server in the TLS image,
+for the BBS of #208, whose request is MJoergen/nice_bbs#1. It is built
+on the pieces of the TLS image ([TLS.md](TLS.md)): SHA-256, ChaCha20
+and Poly1305, X25519, SHA-384's SHA-512, and the random words. None of
+its stages is written yet.
+
+## Contents
+
+- [Decisions](#decisions)
+- [What the BBS needs](#what-the-bbs-needs)
+- [The pieces](#the-pieces)
+- [The host key](#the-host-key)
+- [The session block](#the-session-block)
+- [The entries](#the-entries)
+- [The protocol](#the-protocol)
+- [Steps, not waits](#steps-not-waits)
+- [BASIC](#basic)
+- [Testing](#testing)
+- [Stages](#stages)
+- [Not included](#not-included)
+- [Risks](#risks)
+
+## Decisions
+
+The first four were taken with the user on 2026-12-20. The others are
+proposed, and are open until the user agrees.
+
+| Question | Decision | Why |
+|---|---|---|
+| Client or server | The server alone. A client, with its known hosts and its terminal emulator, is #250. | The BBS needs the server. A client is the larger piece, as a shell's escape sequences need an emulator. |
+| The host key | Ed25519 alone, `ssh-ed25519`. | A signature takes well under 0.1 s, where RSA with CRT takes 0.5 to 1 s for each connection. Every current client takes it. |
+| The sessions' RAM | A block that the caller gives, as `tcp_open`'s control block. BASIC takes it from its heap, as it does the TCP rings. | `HIMEM` stays where it is for the programs that do not use SSH. |
+| The host key's file | OpenSSH's own file, as `ssh-keygen -t ed25519 -N ""` writes it, on the card as `NICE/SSH/HOSTKEY`. | No tool on the PC is needed. |
+| The entries | Table 1.14, from entry 63: the server's, and the pieces `sha512_init`, `sha512_end`, and `ed25519_sign`. Each fails with `MON_E_NOTLS` without the image. | As the pieces of #235 and #246. |
+| The files | `tls/tls_ed25519.nasm`, `tls/ssh_key.nasm`, and `tls/ssh_server.nasm` in the TLS image. | The pieces are there. The image keeps its name. |
+| Not blocking | The handshake goes on in the entries that the program polls, in steps of about 10 ms. X25519 and Ed25519's scalar product run in slices. | The BBS visits every channel in each round of its main loop. |
+| Four sessions at once | Each with its own block. One TLS connection at a time stays as it is. | The monitor has 4 TCP handles. |
+| The login | The method `none` is accepted. `password` and `keyboard-interactive` are refused. The BBS asks for the name and the password itself. | No hook into BASIC, and no account in the monitor. |
+| A login with a key | `publickey`, with a check of Ed25519 and BASIC's choice of the key, is #251. | The BBS calls it later. It needs Ed25519's check, and a handshake that waits for BASIC. |
+| Milestone | V4.0.2. | |
+
+## What the BBS needs
+
+From MJoergen/nice_bbs#1, as #245's comment lists it:
+
+- `TCP LISTEN#N, P, SSH`, after which `TCPSTATE`, `TCP$`, `TCP SEND`,
+  `TCPIP$`, and `TCP CLOSE` work on the session's channel as on a
+  plain one.
+- A state of its own while the handshake runs, and "open" only once the
+  shell is.
+- `TCP CLOSE#N` ends the session so that `ssh` ends with no error.
+- The user's name of the login, and the terminal's size: nice to have.
+- A reason for a handshake that failed, for the BBS's log.
+- No wait for a handshake, and all 4 channels SSH at once.
+- A key exchange again in the middle of a call, as OpenSSH asks for one
+  after an amount of data or time.
+- The host key's fingerprint, as `ssh-keygen -l` prints it.
+
+## The pieces
+
+- **SHA-512** is the SHA-384 of `tls_sha512.nasm` with its own start
+  and all 64 bytes of the hash: `sha512_init` and `sha512_end`, with
+  `sha384_add` between, on a context of 50 words.
+- **Ed25519's signature**, RFC 8032, in `tls_ed25519.nasm`: the secret
+  scalar and the prefix from SHA-512 of the seed, r from SHA-512 of the
+  prefix and the message, R = r B, and S = r + H(R, A, M) a mod L. The
+  points are in extended coordinates on X25519's field, `fe_mul` to
+  `fe_inv` of `tls_x25519.nasm`. The product r B takes no jump that
+  depends on a secret, as X25519's ladder takes none, and so neither
+  does the reduction mod L.
+- **ChaCha20 and Poly1305**, as OpenSSH's `chacha20-poly1305@openssh.com`
+  joins them: one ChaCha20 key for the packet's length and one for the
+  rest, the packet's number as the nonce, and Poly1305 over the
+  encrypted length and the rest, with no padding of the extra data.
+  The image's `cha_block` and `po_*` routines do it. RFC 8439's state
+  is OpenSSH's with a nonce of 0 and the number, while the counter is
+  under 2^32.
+- **X25519** and **SHA-256** as they are, and the cookie and the
+  exchange's scalar from `random_fill`.
+
+## The host key
+
+- **The file**: `NICE/SSH/HOSTKEY`, OpenSSH's private key with no
+  passphrase, `openssh-key-v1`, of base64 between its two lines. Its
+  first key must be `ssh-ed25519`, and its cipher `none`. The server
+  reads the public key, 32 bytes, and the seed, the first 32 bytes of
+  the private key, and checks that the two check words are equal.
+- **When**: `ssh_listen` reads it, with one file handle, into the
+  session's block. A file that is missing or that cannot be read fails
+  with `MON_E_SSHKEY`, and the server makes up no key of its own.
+- **Its fingerprint**: SHA-256 of the public key's blob, as
+  `ssh-keygen -l` prints it in base64 after `SHA256:`. `ssh_hostkey`
+  gives its 32 bytes, and BASIC's function its text.
+- **Making one**: `ssh-keygen -t ed25519 -N "" -f HOSTKEY`, then
+  `tools/nicemon.py sd mkdir SSH` and `sd put HOSTKEY SSH/HOSTKEY`.
+
+## The session block
+
+The caller gives the block, `MON_SSH_WORDS` words, at `ssh_listen`, in
+its RAM at `0x40000` or above, and leaves it alone until `ssh_state`
+gives `MON_TCP_FREE`. The figures are estimates for stage 0:
+
+| Part | Words |
+|---|---:|
+| The state: the phase, the numbers of the packets, the channel's numbers and windows, the user's name, and the terminal's size | 64 |
+| The host key, the seed and the public key | 16 |
+| The keys of the two ways, 64 bytes each | 32 |
+| The session's identifier and the exchange hash | 16 |
+| The exchange: its secret, the two points, the shared secret, and a SHA-256 context | 58 |
+| The slices of a scalar product: the points or the ladder, and the scalar | 80 |
+| The packet received, up to 4096 bytes, packed | 1024 |
+| The packet to send, up to 1024 bytes, packed | 256 |
+| In all, about | 1550 |
+
+Four sessions take about 6200 words of BASIC's heap, with their TCP
+rings beside them.
+
+## The entries
+
+Table 1.14, entries 63 to 71, after `ecdsa_verify`. Each fails with
+`MON_E_NOTLS` with no image.
+
+| Entry | What it does |
+|---|---|
+| `ssh_listen` | R1 a TCP handle that `tcp_listen` gave, R2 the word address of a session block, R3 the byte address of the host key's path, or 0 for `NICE/SSH/HOSTKEY`. Reads the host key, and takes the handle for SSH. Does not wait. → R1 0, or an error: `MON_E_SSHKEY`. |
+| `ssh_state` | As `tcp_state`, on a handle that `ssh_listen` took, and goes on with the handshake by a step. `MON_TCP_LISTEN` until a client connects, `MON_TCP_HANDSHAKE`, a new state, from the TCP connection until the shell is open, then `MON_TCP_OPEN`. `MON_TCP_PEER_CLOSED` after the client's EOF, the channel's close, or its disconnect. A failed handshake gives its error. |
+| `ssh_send` | As `tcp_send`, on the session's channel. Takes what the client's window and the TCP ring let go. Goes on with the handshake or a new key exchange by a step. |
+| `ssh_recv` | As `tcp_recv`, on the session's channel. Gives the bytes of the channel's data, and answers the rest. Goes on by a step. |
+| `ssh_close` | R1 the handle, R2 0 or 1. With 0, sends `exit-status` 0, EOF, the channel's close, and a disconnect after the bytes that wait, then closes TCP. With 1, aborts TCP. |
+| `ssh_info` | R1 the handle, R2 the word address of 20 words. Writes the user's name, up to 64 bytes and a 0, packed, 17 words, the terminal's columns and rows, and the reason of the last failure. |
+| `ssh_hostkey` | R1 a session block that `ssh_listen` filled, R2 the word address of 8 words. Writes the fingerprint's 32 bytes. |
+| `sha512_init`, `sha512_end` | As `sha384_init` and `sha384_end`, with `sha384_add` between. `sha512_end` writes 16 words. |
+| `ed25519_sign` | R1 the word address of a block: the seed and the public key, the message's byte address and its bytes, and 16 words for the signature. → R1 0. |
+
+The errors are new `MON_E_` values after `MON_E_TLSCERT`, -68:
+`MON_E_SSHKEY`, no host key or one that cannot be read,
+`MON_E_SSHPROTO`, a client that breaks the protocol or sends a packet
+too long, `MON_E_SSHALG`, no algorithm in common, `MON_E_SSHTAG`, a
+packet whose tag does not fit, and `MON_E_SSHTIME`, a handshake that
+took more than 30 seconds. A client that goes away is the TCP
+connection's error, or its close.
+
+## The protocol
+
+RFC 4251 to RFC 4254, and OpenSSH's `PROTOCOL` and
+`PROTOCOL.chacha20poly1305` for its extensions.
+
+- **The version**: the server sends `SSH-2.0-NiceMon_V4.0.2` first, and
+  takes the client's line, up to 255 bytes, with no lines before it.
+- **KEXINIT**: the key exchange `curve25519-sha256` or
+  `curve25519-sha256@libssh.org`, the host key `ssh-ed25519`, the
+  cipher `chacha20-poly1305@openssh.com` both ways, which has its own
+  MAC, so the MAC's lists are empty, no compression, and
+  `kex-strict-s-v00@openssh.com`. The server sends its KEXINIT with its
+  version line, and hashes the client's as it comes.
+- **The exchange**: `SSH_MSG_KEX_ECDH_INIT` with the client's point,
+  then the server's point, its host key, and the signature of the
+  exchange hash. The keys from the hash of the shared secret, the
+  exchange hash, a letter, and the session's identifier, RFC 4253 §7.2,
+  with SHA-256 again for the second half of each 64 bytes.
+- **Strict KEX**, against Terrapin: when the client offers
+  `kex-strict-c-v00@openssh.com`, any other message before the first
+  NEWKEYS fails, and each NEWKEYS sets the packets' numbers to 0. With
+  no strict KEX from the client, the server refuses it, as OpenSSH's
+  clients since 9.6 offer it.
+- **A key exchange again**: a KEXINIT from the client after the first
+  one starts a new exchange on the session's keys. Channel data waits
+  until its NEWKEYS, as RFC 4253 §7.1 says. The server starts none of
+  its own.
+- **The login**: `ssh-userauth`, then `none` gets success, and every
+  other method a failure that lists `none`. The name is kept.
+- **The channel**: one `session`. Its window is 2048 bytes and its
+  largest packet 1024, and the server adjusts the window as the program
+  reads. `pty-req`, whose size is kept, and `shell` get success,
+  `window-change` and `env` are taken and ignored, and `exec`,
+  `subsystem`, `x11-req`, `auth-agent-req`, forwarding, and a second
+  channel are refused. Global requests get a failure.
+  `SSH_MSG_IGNORE`, `DEBUG`, and `UNIMPLEMENTED` are dropped.
+- **The packets**: up to 4096 bytes received, and up to 1024 sent, as
+  the windows and the largest packet keep the channel's data within
+  them. The client's KEXINIT is the longest packet of a handshake.
+
+## Steps, not waits
+
+The entries `ssh_state`, `ssh_send`, and `ssh_recv` each go on with
+the handshake by a step, and return. A step is the work on one packet
+received, or a slice of a long operation, each of about 10 ms on the
+R6:
+
+- X25519 runs its ladder in slices of bits, as Ed25519's r B does, with
+  the slice's state in the block.
+- SHA-512 and SHA-256 of a few hundred bytes are a step each.
+- A packet that is not yet whole in the TCP ring waits in it: the step
+  reads its length, and returns until it has all of it.
+
+The time of a handshake is the sum of its steps, but a program that
+polls its 4 channels in a loop waits no more than a step for each.
+
+## BASIC
+
+- `TCP LISTEN#N, P [, R, S], SSH`: `tcp_listen`, then `ssh_listen`,
+  with a block of the heap. `TCPSTATE` is 6 during the handshake.
+  `TCP SEND`, `TCP$`, `TCPSTATE`, `TCPIP$`, and `TCP CLOSE` go to the
+  `ssh_*` entries on such a channel. `TCP CLOSE#N, 1` aborts.
+- `TCPUSER$(N)`, the user's name of the login, and `TCPCOLS(N)` and
+  `TCPROWS(N)`, the terminal's size. The names are proposed.
+- `SSHKEY$`, the host key's fingerprint, `SHA256:` and its base64, for
+  the card's key. The name is proposed.
+- The failures are `ER` 113 with new `DS` values after TLS's 80: `No
+  SSH host key`, `SSH protocol error`, `No SSH algorithm in common`,
+  `Bad SSH packet`, and `SSH handshake too slow`.
+- `HELP`, and `basic/README.md`'s sections of TCP.
+
+## Testing
+
+- **The pieces** in niceemu: SHA-512 with FIPS 180-4's vectors and
+  every length to 200 bytes against `hashlib`, and Ed25519 with RFC
+  8032's vectors and signatures against `cryptography`'s.
+- **The host key**: files of `ssh-keygen`, kept in `tls/test/`, and
+  broken ones: a passphrase, an RSA key, a check word changed, and bad
+  base64.
+- **`tools/lib/sshpeer.py`**: a client of raw packets on `tcppeer.py`'s
+  frames, with `cryptography`'s X25519, Ed25519, ChaCha20, and
+  Poly1305, as `tlspeer.py`'s `Raw` is. It checks the server's
+  signature, and sends the faults: no algorithm in common, a changed
+  byte, a packet too long, a message out of place before NEWKEYS, no
+  strict KEX, a drop in the middle of the handshake, a key exchange
+  again in a call, 4 sessions at once, and one in its handshake while
+  another sends.
+- **OpenSSH's `ssh`** through a bridge from a port of the PC to
+  `tcppeer.py`, as nice_bbs's `tools/bridge.py` does, with a known host
+  file of the test's key, in `make sshtest`, in CI. paramiko is not
+  needed.
+- **The R6** by hand, with OpenSSH and PuTTY, and the times of the
+  handshake and of each step.
+- **`make hwtest`** writes no card, so it checks that `TCP LISTEN ...,
+  SSH` fails with no host key, and the Nexys4DDR that it has no TLS.
+
+## Stages
+
+Each stage has its tests, and the dev branch passes `make -j test`,
+`make -C monitor test`, `make -C basic test`, and `make -C tls test`
+after each step.
+
+### Stage 0: the frame
+
+1. [x] This note, and the issues of a client, #250, and of a login
+       with a key, #251.
+2. [ ] Table 1.14 with every entry failing with `MON_E_NOTLS`,
+       `mon.nasm`, the errors and `MON_TCP_HANDSHAKE` in `mon.h`. Test:
+       `gate.nasm` and `entries.nasm`.
+
+### Stage 1: the pieces
+
+1. [ ] SHA-512, entries `sha512_init` and `sha512_end`. Test: the unit
+       `sha512`.
+2. [ ] Ed25519's signature, in slices. Test: the unit `ed25519`, and
+       the steps of a slice.
+
+### Stage 2: the host key
+
+1. [ ] The base64 and the fields of `openssh-key-v1`, `ssh_listen`'s
+       read of the file, and `ssh_hostkey`. Test: the unit `sshkey`
+       with the good and the broken files, and the fingerprints
+       against `ssh-keygen -l`.
+
+### Stage 3: the transport
+
+1. [ ] `sshpeer.py` and `make sshtest`.
+2. [ ] The versions, KEXINIT, the exchange, the keys, NEWKEYS, strict
+       KEX, and the packets of `chacha20-poly1305@openssh.com`, in
+       steps. Test: the keys against `sshpeer.py`'s.
+
+### Stage 4: the login and the channel
+
+1. [ ] `none`, the session channel, its requests and windows, and
+       `ssh_send`, `ssh_recv`, `ssh_state`, `ssh_close`, and `ssh_info`.
+       Test: 64 KB echoed, and `ssh` through the bridge.
+2. [ ] A key exchange again, 4 sessions at once, and the faults. Test:
+       the bad clients of `sshpeer.py`.
+
+### Stage 5: BASIC
+
+1. [ ] `TCP LISTEN ..., SSH`, the functions, the `DS` values, and
+       `HELP`. Test: `basic/test/ssh.py`, with the errors trapped, in
+       `make sshtest`.
+
+### Stage 6: the board
+
+1. [ ] The R6 with OpenSSH and PuTTY, with the times, and `make hwtest`.
+2. [ ] The docs: `tls/README.md`, `monitor/README.md`'s table 1.14,
+       `basic/README.md`, SYSTEM.md, PROGRAMMING.md, the release notes,
+       and CLAUDE.md.
+
+## Not included
+
+- A client, #250, and `publickey`, #251.
+- Host keys of RSA and ECDSA, and a key made on the board.
+- Ciphers but `chacha20-poly1305@openssh.com`, and a post-quantum key
+  exchange, `mlkem768x25519-sha256`. A recent OpenSSH warns about it,
+  and the BBS's README says so.
+- SFTP, `scp`, `exec`, forwarding, and a second channel.
+- Compression.
+- The Nexys4DDR, whose ROM has no TLS image.
+
+## Risks
+
+- **Packets of 4096 bytes** received, where RFC 4253 §6.1 asks for
+  35000. A client's KEXINIT that is longer fails. OpenSSH's, PuTTY's,
+  and paramiko's are measured in stage 3.
+- **The times** are guesses: X25519 takes some 2.9M steps, and
+  Ed25519's signature some 4M more, so a handshake is about 0.1 s of
+  work on the R6, in some 10 steps.
+- **A flood of connections** costs that 0.1 s each, and the BBS's
+  limits hold it.
+- **Strict KEX refused** turns away an old client, before OpenSSH 9.6
+  and PuTTY 0.80. It is the safe choice against Terrapin.

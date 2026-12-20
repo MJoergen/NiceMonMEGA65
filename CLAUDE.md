@@ -72,6 +72,8 @@ code and the READMEs for what is current.
 - `doc/TLS.md`: HTTPS (#235), the TLS 1.3 client in the ROM's third
   image, with ECDSA and SHA-384 in its section of #246, and the
   `extendedKeyUsage` of #248.
+- `doc/SSH.md`: the SSH server for the BBS (#245), on the TLS image's
+  pieces, with Ed25519, its decisions, and its stages.
 
 ## Commands
 

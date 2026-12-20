@@ -33,7 +33,7 @@ Taken on 2026-12-18.
 
 | Question | Decision | Why |
 |---|---|---|
-| SSH | A new issue, #245, with no milestone. #235 is TLS and HTTPS alone. | SSH shares the arithmetic, about half of the words, and not the protocol. |
+| SSH | A new issue, #245, whose design is [SSH.md](SSH.md). #235 is TLS and HTTPS alone. | SSH shares the arithmetic, about half of the words, and not the protocol. |
 | The pieces | SHA-256, ChaCha20-Poly1305, X25519, RSA's check, and the random bytes get entries of their own. | SSH, a check of a file's signature, and C programs use them with no second copy. |
 | Where | A third image at `0x8000`, `TLS_BASE`, after the monitor's and BASIC's, assembled apart, with vectors and a magic word. | The MEGA65's ROM has 64K words since #238, and `0x8000`–`0xFFFF` is free. One `rom.bin` serves every board. |
 | The Nexys4DDR | No HTTPS. Its ROM ends at `0x7FFF`, so the magic word is not there, and the entries fail with `MON_E_NOTLS`. | Its ROM is full, and it has 1 block RAM left. |
