@@ -7,7 +7,8 @@
 // them, and ecdsa_verify of a valid signature of Wycheproof's
 // ecdsa_secp256r1_sha256_test.json, test 1, and of it changed, and the
 // client's entries on a handle that is not open, with the alerts written
-// through C's pointers.
+// through C's pointers, then SHA-512 of "abc" (FIPS 180-4) and Ed25519's
+// signature of RFC 8032 §7.1, test 2.
 #include <stdio.h>
 #include <string.h>
 #include "mon.h"
@@ -20,6 +21,14 @@ static void hex(const char *what, const unsigned char *p, unsigned n)
     printf("\n");
 }
 
+static const unsigned char edseed[32] __attribute__((aligned(4))) = {
+    0x4c, 0xcd, 0x08, 0x9b, 0x28, 0xff, 0x96, 0xda, 0x9d, 0xb6, 0xc3, 0x46,
+    0xec, 0x11, 0x4e, 0x0f, 0x5b, 0x8a, 0x31, 0x9f, 0x35, 0xab, 0xa6, 0x24,
+    0xda, 0x8c, 0xf6, 0xed, 0x4f, 0xb8, 0xa6, 0xfb};
+static const unsigned char edpub[32] __attribute__((aligned(4))) = {
+    0x3d, 0x40, 0x17, 0xc3, 0xe8, 0x43, 0x89, 0x5a, 0x92, 0xb7, 0x0a, 0xa7,
+    0x4d, 0x1b, 0x7e, 0xbc, 0x9c, 0x98, 0x2c, 0xcf, 0x2e, 0xc4, 0x96, 0x8c,
+    0xc0, 0xcd, 0x55, 0xf1, 0x2a, 0xf4, 0x66, 0x0c};
 static const unsigned char key[32] __attribute__((aligned(4))) = {
     0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b,
     0x8c, 0x8d, 0x8e, 0x8f, 0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97,
@@ -105,5 +114,13 @@ int main(void)
     printf("tls_send %d\n", mon_tls_send(7, "x", 1));
     printf("tls_recv %d\n", mon_tls_recv(7, out, 1));
     printf("tls_close %d\n", mon_tls_close(-1));
+    static unsigned char out6[64] __attribute__((aligned(4)));
+    mon_sha512_init(&ctx5);
+    mon_sha384_add(&ctx5, &"xabc"[1], 3);
+    mon_sha512_end(&ctx5, out6);
+    hex("sha512", out6, 64);
+    struct mon_ed25519 ed = {edseed, edpub, &"x\x72"[1], 1, out6};
+    printf("ed25519 %d\n", mon_ed25519_sign(&ed));
+    hex("sig", out6, 64);
     return 0;
 }

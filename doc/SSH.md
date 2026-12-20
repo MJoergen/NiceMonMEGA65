@@ -3,8 +3,8 @@
 This is the design note of issue #245: an SSH server in the TLS image,
 for the BBS of #208, whose request is MJoergen/nice_bbs#1. It is built
 on the pieces of the TLS image ([TLS.md](TLS.md)): SHA-256, ChaCha20
-and Poly1305, X25519, SHA-384's SHA-512, and the random words. Stage 0,
-the frame, is written.
+and Poly1305, X25519, SHA-384's SHA-512, and the random words. Stages 0
+and 1, the frame and the pieces, are written.
 
 ## Contents
 
@@ -255,10 +255,18 @@ after each step.
 
 ### Stage 1: the pieces
 
-1. [ ] SHA-512, entries `sha512_init` and `sha512_end`. Test: the unit
-       `sha512`.
-2. [ ] Ed25519's signature, in slices. Test: the unit `ed25519`, and
-       the steps of a slice.
+1. [x] SHA-512, entries `sha512_init` and `sha512_end`. Test: the unit
+       `sha512`, as `sha384`'s, 206 checks against `hashlib`.
+2. [x] Ed25519's signature, in slices. Test: the unit `ed25519`, 30
+       checks: RFC 8032's tests 1 to 3 and seeds and messages of
+       Python's `random`, through the entry and through slices of 1, 7,
+       and 64 bits, against RFC 8032's §5.1.6 in Python, and numbers mod
+       L. A signature took 4.28M steps in niceemu on 2026-12-20: 83K to
+       start, 14.4K a bit of r B's 253, and 564K to end, the inversion,
+       the hash, and S. So a slice of 32 bits, 460K steps, is some 5 ms
+       on the R6 at 100 MHz, if a step takes a cycle or a little more,
+       which stage 6 measures. `entries.nasm` and `tls_c.c` sign RFC 8032's tests 1
+       and 2.
 
 ### Stage 2: the host key
 
@@ -312,7 +320,7 @@ after each step.
   35000. A client's KEXINIT that is longer fails. OpenSSH's, PuTTY's,
   and paramiko's are measured in stage 3.
 - **The times** are guesses: X25519 takes some 2.9M steps, and
-  Ed25519's signature some 4M more, so a handshake is about 0.1 s of
+  Ed25519's signature 4.3M more, so a handshake is about 0.1 s of
   work on the R6, in some 10 steps.
 - **A flood of connections** costs that 0.1 s each, and the BBS's
   limits hold it.

@@ -8,9 +8,10 @@
 ; with a wrong tag, MON_E_TLSTAG, -63, X25519 of RFC 7748 §5.2, a valid
 ; signature of Wycheproof's rsa_signature_2048_sha256_test.json, test
 ; 1, random_fill of 4 words, SHA-384 of "abc", and a valid signature of
-; Wycheproof's ecdsa_secp256r1_sha256_test.json, test 1. SSH's entries,
-; 63 to 72, with R1 to R4 0, give MON_E_SSHPROTO, -70, until their
-; stages of doc/SSH.md write them. Each line is the entry and the
+; Wycheproof's ecdsa_secp256r1_sha256_test.json, test 1, SHA-512 of
+; "abc", and Ed25519's signature of RFC 8032 §7.1, test 1. SSH's
+; entries, 63 to 69, with R1 to R4 0, give MON_E_SSHPROTO, -70, until
+; their stages of doc/SSH.md write them. Each line is the entry and the
 ; words that it gives. test/vectors.py's units test the pieces in full.
 ; The Makefile joins nice_cpu's start_mon.nasm before it, and the
 ; monitor's monlib.nasm, mon.nasm, and nice_cpu's lib.nasm after it.
@@ -110,8 +111,33 @@ _main           MOVE    R1, ent.stub    ; tls_open to tls_close
                 CALL    ECDSA_VERIFY
                 CALL    ent.word
                 CALL    _io_crlf
-                MOVE    R1, ent.ssh     ; SSH's entries, which stage 0 of
-                CALL    ent.zeros       ; doc/SSH.md has fail
+                MOVE    R1, SHA512_INIT  ; SHA-512 of "abc"
+                CALL    ent.head
+                MOVE    R1, ent.ctx
+                CALL    SHA512_INIT
+                CALL    ent.word
+                MOVE    R1, ent.ctx
+                MOVE    R2, 0x20000000+4*ent.abc
+                MOVE    R3, 3
+                CALL    SHA384_ADD
+                CALL    ent.word
+                MOVE    R1, ent.ctx
+                MOVE    R2, ent.out
+                CALL    SHA512_END
+                CALL    ent.word
+                MOVE    R1, ent.out
+                MOVE    R2, 16
+                CALL    ent.dump
+                MOVE    R1, ED25519_SIGN  ; Ed25519
+                CALL    ent.head
+                MOVE    R1, ent.ed
+                CALL    ED25519_SIGN
+                CALL    ent.word
+                MOVE    R1, ent.out
+                MOVE    R2, 16
+                CALL    ent.dump
+                MOVE    R1, ent.ssh     ; SSH's entries, which their stages
+                CALL    ent.zeros       ; of doc/SSH.md have not written
                 CLR     R1
                 RET
 
@@ -173,10 +199,15 @@ ent.stub
                 .DAT    TLS_OPEN, TLS_SEND, TLS_RECV, TLS_STATE, TLS_CLOSE, 0
 ent.ssh
                 .DAT    SSH_LISTEN, SSH_STATE, SSH_SEND, SSH_RECV, SSH_CLOSE
-                .DAT    SSH_INFO, SSH_HOSTKEY, SHA512_INIT, SHA512_END
-                .DAT    ED25519_SIGN, 0
+                .DAT    SSH_INFO, SSH_HOSTKEY, 0
 ent.ctx         .BLK    50
-ent.out         .BLK    12
+ent.out         .BLK    16
+ent.ed
+                .DAT    ent.seed, ent.pub, 0x20000000+4*ent.abc, 0, ent.out
+ent.seed
+                .DAT    0x9DB1619D, 0x605AFDEF, 0xF44A84BA, 0xC42CEC92, 0x69C54944, 0x1969327B, 0x03AC3B70, 0x607FAE1C
+ent.pub
+                .DAT    0x01985AD7, 0xB70AB182, 0xD3FE4BD5, 0x3A0764C9, 0xF372E10E, 0x2523A6DA, 0x681A02AF, 0x1A5107F7
 ent.aead
                 .DAT    ent.key, ent.nonce, ent.ad, 12, ent.text, 114, ent.tag
 ent.tag         .BLK    4

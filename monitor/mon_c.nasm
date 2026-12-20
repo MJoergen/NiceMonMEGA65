@@ -114,9 +114,16 @@ _c_sha384_end
                 ADD     R1, R1, 0x10000000+4*___wasm_memory
                 ADD     R2, R2, 0x10000000+4*___wasm_memory
                 JMP     SHA384_END
+_c_sha512_init
+                ADD     R1, R1, 0x10000000+4*___wasm_memory
+                JMP     SHA512_INIT
+_c_sha512_end
+                ADD     R1, R1, 0x10000000+4*___wasm_memory
+                ADD     R2, R2, 0x10000000+4*___wasm_memory
+                JMP     SHA512_END
 
-; The control blocks of aead_seal, aead_open, rsa_verify, and
-; ecdsa_verify hold C pointers: the stub copies the block to the stack, each pointer turned
+; The control blocks of aead_seal, aead_open, rsa_verify,
+; ecdsa_verify, and ed25519_sign hold C pointers: the stub copies the block to the stack, each pointer turned
 ; into the address of a window, by a mask of the words that are
 ; pointers, bit i for word i, those of bytes in the byte window, the
 ; others in the word window, and calls the entry with the copy.
@@ -135,6 +142,12 @@ _c_ecdsa_verify
                 MOVE    R3, 8           ; the words, the pointers 1, 3, 5,
                 MOVE    R4, 0xAA        ; and 7, and of them 1 and 3 of bytes
                 MOVE    R5, 0x0A
+                JMPR    _c_block
+_c_ed25519_sign
+                MOVE    R2, ED25519_SIGN
+                MOVE    R3, 5           ; the words, the pointers 0, 1, 2,
+                MOVE    R4, 0x17        ; and 4, and of them 2 of bytes
+                MOVE    R5, 0x04
                 JMPR    _c_block
 _c_rsa_verify
                 MOVE    R2, RSA_VERIFY

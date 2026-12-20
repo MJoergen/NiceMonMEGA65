@@ -1,13 +1,16 @@
 # The TLS image
 
 The TLS image is the third image of the ROM, at `0x8000`, after the
-monitor's and BASIC's. It holds a TLS 1.3 client, for HTTPS, and the
-pieces that the client is built of. Only the MEGA65's ROM has it: the
+monitor's and BASIC's. It holds a TLS 1.3 client, for HTTPS, the
+pieces that the client is built of, and those of an SSH server,
+[doc/SSH.md](../doc/SSH.md), whose stages are being written. Only the MEGA65's ROM has it: the
 Nexys4DDR's ROM ends at `0x7FFF`. [doc/TLS.md](../doc/TLS.md) has its
 design and its stages.
 
-A program reaches it through the monitor's entries 46 to 62
-([monitor/README.md](../monitor/README.md#the-dispatch-table)). Each
+A program reaches it through the monitor's entries 46 to 72
+([monitor/README.md](../monitor/README.md#the-dispatch-table)), of which
+63 to 69, the SSH server's, fail with `MON_E_SSHPROTO` until their stages
+are written. Each
 entry fails with `MON_E_NOTLS` on a board without the image.
 
 ## The client
@@ -42,7 +45,7 @@ are the anchors of the image and the card's:
 ## The pieces
 
 The image's entries 51 to 62 are the pieces that the client is built
-of, which a program may call on its own
+of, and 70 to 72 those of the SSH server, which a program may call on its own
 ([monitor/README.md](../monitor/README.md#tls) has their buffers and
 blocks). Each piece is a file, and its routines keep R7 to R12, as the
 entries do:
@@ -50,11 +53,12 @@ entries do:
 | File | What it has | Steps |
 |---|---|---|
 | `tls_sha.nasm` | SHA-256 of FIPS 180-4 | Some 53 a byte, and 3.7K to end |
-| `tls_sha512.nasm` | SHA-384 of FIPS 180-4, which is SHA-512 with its own start | Some 175 a byte, and 22K to end |
+| `tls_sha512.nasm` | SHA-384 and SHA-512 of FIPS 180-4, which differ in their start and in the bytes of the hash | Some 175 a byte, and 22K to end |
 | `tls_hmac.nasm` | HMAC-SHA256 of RFC 2104, HKDF of RFC 5869 | Those of SHA-256 |
 | `tls_aead.nasm` | ChaCha20, Poly1305, and their AEAD, of RFC 8439 | Some 26 a byte |
 | `tls_bn.nasm` | The product of two numbers of many words, on the MPU | |
 | `tls_x25519.nasm` | X25519 of RFC 7748, and its field mod 2^255 - 19 | Some 2.9M a call |
+| `tls_ed25519.nasm` | Ed25519's signature of RFC 8032, on X25519's field, with its scalar product r B in slices of bits, for the SSH server's steps | Some 4.3M a signature: 83K to start, 14.4K a bit of r B's 253, and 564K to end |
 | `tls_rsa.nasm` | RSA's check with SHA-256, PKCS#1 v1.5 and PSS, and with SHA-384, PKCS#1 v1.5, by Montgomery's products | Some 1.8M at 2048 bits, 7.5M at 4096 |
 | `tls_ec.nasm` | ECDSA's check on P-256 and P-384, of FIPS 186-5, on the products of `tls_rsa.nasm` | Some 7.5M on P-256, 23M on P-384 |
 | `tls_rand.nasm` | `random_fill` | Some 32K for 8 words |
@@ -62,7 +66,8 @@ entries do:
 
 A step is an instruction of niceemu, and a cycle or more on the board.
 X25519 takes no jump that depends on a secret, and neither do
-Poly1305's last step and the AEAD's check of a tag. RSA's check and
+Poly1305's last step, the AEAD's check of a tag, and Ed25519's
+signature, whose numbers mod L are taken a bit at a time, with masks. RSA's check and
 ECDSA's have no secret.
 
 ## Build and tests
@@ -91,12 +96,17 @@ The tests are:
 - `test/gate.nasm` under the ROM without the image, where each entry
   gives `MON_E_NOTLS`.
 - The units of the pieces, which `test/vectors.py` writes into `build/`:
-  a program for each, `sha`, `sha384`, `hmac`, `aead`, `bn`, `x25519`,
-  `random`, `rsa2048`, `rsa4096`, `p256`, `p384`, and `x509`, joined
+  a program for each, `sha`, `sha384`, `sha512`, `ed25519`, `hmac`,
+  `aead`, `bn`, `x25519`, `random`, `rsa2048`, `rsa4096`, `p256`,
+  `p384`, and `x509`, joined
   with the pieces and run in niceemu with no ROM, and the lines that it
   must print. `p256` and `p384` check ECDSA with Wycheproof's cases and
   with keys that cannot be used: a point off the curve, an x of p, a
-  key in another form, and a curve that is not known. `x509` parses
+  key in another form, and a curve that is not known. `ed25519` signs
+  with RFC 8032's tests 1 to 3 and with seeds and messages of Python's
+  `random`, through the entry and through slices of 1, 7, and 64 bits,
+  against RFC 8032's §5.1.6 in Python, and takes numbers near L and
+  2^512 mod L. `x509` parses
   the certificates of `test/certs/`, the chains of the BBC's feeds,
   wttr.in, and Ars Technica, of RSA, and of example.com,
   www.cloudflare.com, github.com, and news.ycombinator.com, of ECDSA,
@@ -156,11 +166,12 @@ at the top writes:
 | `tls.nasm` | The header, the vectors, and the TLS area | 77 | 0 |
 | `tls_lib.nasm` | The MPU's names and the word addresses of the entries | 9 | 0 |
 | `tls_sha.nasm` | SHA-256 | 450 | 0 |
-| `tls_sha512.nasm` | SHA-384, of SHA-512 | 527 | 0 |
+| `tls_sha512.nasm` | SHA-384 and SHA-512 | 566 | 0 |
 | `tls_hmac.nasm` | HMAC-SHA256 and HKDF | 170 | 0 |
 | `tls_aead.nasm` | ChaCha20, Poly1305, and their AEAD | 783 | 0 |
 | `tls_bn.nasm` | The products of numbers of many words | 57 | 0 |
 | `tls_x25519.nasm` | X25519 and its field | 421 | 0 |
+| `tls_ed25519.nasm` | Ed25519's signature, in slices | 494 | 0 |
 | `tls_rsa.nasm` | RSA's check of a signature, PKCS#1 v1.5 and PSS | 564 | 0 |
 | `tls_ec.nasm` | ECDSA's check of a signature, on P-256 and P-384 | 724 | 0 |
 | `tls_rand.nasm` | `random_fill` | 61 | 0 |
@@ -171,5 +182,5 @@ at the top writes:
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `tls_end.nasm` | The label of the image's end | 0 | 0 |
-| In all | | 7853 | 79 |
+| In all | | 8386 | 79 |
 <!-- /romsize tls -->

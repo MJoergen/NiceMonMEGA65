@@ -17,9 +17,9 @@
 ;
 ; The image is this file and the files that ../rom.mk joins after it,
 ; in this order: the pieces, tls_lib.nasm, tls_sha.nasm (SHA-256),
-; tls_sha512.nasm (SHA-384), tls_hmac.nasm (HMAC and HKDF),
+; tls_sha512.nasm (SHA-384 and SHA-512), tls_hmac.nasm (HMAC and HKDF),
 ; tls_aead.nasm (ChaCha20-Poly1305), tls_bn.nasm (the numbers of many
-; words), tls_x25519.nasm, tls_rsa.nasm, tls_ec.nasm (ECDSA), and
+; words), tls_x25519.nasm, tls_ed25519.nasm (Ed25519's signature), tls_rsa.nasm, tls_ec.nasm (ECDSA), and
 ; tls_rand.nasm (random_fill), tls_x509.nasm, and the client,
 ; tls_client.nasm (tls_open to tls_close), then its copies of the
 ; monitor's common.nasm, and of its parts of monlib.nasm and mon.nasm,
@@ -62,11 +62,11 @@ PC              .EQU    R15
                 MOVE    PC, t_ssh_none  ; +48: ssh_close, entry 67
                 MOVE    PC, t_ssh_none  ; +50: ssh_info, entry 68
                 MOVE    PC, t_ssh_none  ; +52: ssh_hostkey, entry 69
-                MOVE    PC, t_ssh_none  ; +54: sha512_init, entry 70
-                MOVE    PC, t_ssh_none  ; +56: sha512_end, entry 71
-                MOVE    PC, t_ssh_none  ; +58: ed25519_sign, entry 72
+                MOVE    PC, t_sha512_init  ; +54: sha512_init, entry 70
+                MOVE    PC, t_sha512_end  ; +56: sha512_end, entry 71
+                MOVE    PC, t_ed25519   ; +58: ed25519_sign, entry 72
 
-; t_ssh_none: the entries 63 to 72 of SSH (doc/SSH.md, issue #245),
+; t_ssh_none: the entries 63 to 69 of SSH (doc/SSH.md, issue #245),
 ; until their stages write them. R1 = MON_E_SSHPROTO.
 t_ssh_none
                 MOVE    R1, MON_E_SSHPROTO

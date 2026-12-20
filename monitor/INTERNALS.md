@@ -515,8 +515,8 @@ counts its words). The demo is not in it: it is a program,
 | Free | `0x1BEC`–`0x27FF` | 3092 |
 | BASIC | `0x2800`–`0x7A77` | 21112 |
 | Free | `0x7A78`–`0x7FFF` | 1416 |
-| TLS, the MEGA65's alone | `0x8000`–`0x9EAC` | 7853 |
-| Free | `0x9EAD`–`0xFFFF` | 24915 |
+| TLS, the MEGA65's alone | `0x8000`–`0xA0C1` | 8386 |
+| Free | `0xA0C2`–`0xFFFF` | 24382 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order

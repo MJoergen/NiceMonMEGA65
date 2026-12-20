@@ -10,7 +10,7 @@ the byte window reads them: byte i of a buffer is bits 8(i mod 4)+7 to
 
 The answers come from the standards and from Python, never from the
 program: the vectors of FIPS 180-4, RFC 4231, RFC 5869, RFC 8439, and
-RFC 7748 as their documents print them, those of vectors/*.json, a subset
+RFC 7748, and RFC 8032 as their documents print them, those of vectors/*.json, a subset
 of Wycheproof's, with their results, and Python's hashlib, hmac, and
 integers. It needs the standard library alone.
 
@@ -203,17 +203,19 @@ def sha_unit() -> Unit:
     return u
 
 
-def sha384_unit() -> Unit:
-    u = Unit("sha384", "SHA-384 of FIPS 180-4: its examples, 1000000 'a', a message\n"
+def sha384_unit(bits: int = 384) -> Unit:
+    u = Unit("sha%d" % bits, "SHA-%d of FIPS 180-4: its examples, 1000000 'a', a message\n"
              "of every length from 0 to 200 bytes, and one added in parts,\n"
-             "against hashlib.")
-    out = u.buf(b"", 12)
+             "against hashlib." % bits)
+    nw = bits // 32
+    out = u.buf(b"", nw)
     ctx = u.buf(b"", 50)
+    hfn = hashlib.sha384 if bits == 384 else hashlib.sha512
 
     def run(parts: List[Tuple[str, int, int]], expect: bytes) -> None:
         u.check(hexw(expect))
         u.ins("MOVE R1, %s" % ctx)
-        u.ins("CALL t_sha384_init")
+        u.ins("CALL t_sha%d_init" % bits)
         for lab, n, times in parts:
             u.ins("MOVE R9, %d" % times)
             u.code.append(":")
@@ -225,21 +227,122 @@ def sha384_unit() -> Unit:
             u.ins("?!Z JMPR :-")
         u.ins("MOVE R1, %s" % ctx)
         u.ins("MOVE R2, %s" % out)
-        u.ins("CALL t_sha384_end")
-        u.dump(out, 12)
+        u.ins("CALL t_sha%d_end" % bits)
+        u.dump(out, nw)
 
     for data, times in [(b"abc", 1), (b"", 1),
                         (b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmn"
                          b"hijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu", 1),
                         (b"a" * 1000, 1000)]:
-        run([(baddr(u.buf(data)), len(data), times)], hashlib.sha384(data * times).digest())
-    rnd = random.Random(384)
+        run([(baddr(u.buf(data)), len(data), times)], hfn(data * times).digest())
+    rnd = random.Random(bits)
     data = bytes(rnd.randrange(256) for _ in range(200))
     lab = baddr(u.buf(data))
     for n in range(201):
-        run([(lab, n, 1)], hashlib.sha384(data[:n]).digest())
+        run([(lab, n, 1)], hfn(data[:n]).digest())
     run([(lab, 100, 1), (lab + "+100", 13, 1), (lab + "+113", 87, 1)],
-        hashlib.sha384(data).digest())
+        hfn(data).digest())
+    return u
+
+
+ED_L = 2**252 + 27742317777372353535851937790883648493
+ED_D = -121665 * pow(121666, P25519 - 2, P25519) % P25519
+
+
+def ed_point(k: int) -> bytes:
+    """The encoding of k B on Ed25519, of RFC 8032 §5.1, by Python's integers."""
+    p = P25519
+    y = 4 * pow(5, p - 2, p) % p
+    x = pow((y * y - 1) * pow(ED_D * y * y + 1, p - 2, p), (p + 3) // 8, p)
+    if (ED_D * y * y + 1) * x * x % p != (y * y - 1) % p:
+        x = x * pow(2, (p - 1) // 4, p) % p
+    if x & 1:
+        x = p - x
+
+    def add(a: Tuple[int, int], b: Tuple[int, int]) -> Tuple[int, int]:
+        t = ED_D * a[0] * b[0] * a[1] * b[1] % p
+        return ((a[0] * b[1] + a[1] * b[0]) * pow(1 + t, p - 2, p) % p,
+                (a[1] * b[1] + a[0] * b[0]) * pow(1 - t, p - 2, p) % p)
+    r, q = (0, 1), (x, y)
+    while k:
+        if k & 1:
+            r = add(r, q)
+        q = add(q, q)
+        k >>= 1
+    return (r[1] | (r[0] & 1) << 255).to_bytes(32, "little")
+
+
+def ed_sign(seed: bytes, msg: bytes) -> Tuple[bytes, bytes]:
+    """The public key of the seed, and its signature of msg, of RFC 8032 §5.1.6."""
+    h = hashlib.sha512(seed).digest()
+    a = int.from_bytes(h[:32], "little") & (2**254 - 8) | 2**254
+    pub = ed_point(a)
+    r = int.from_bytes(hashlib.sha512(h[32:] + msg).digest(), "little") % ED_L
+    big_r = ed_point(r)
+    k = int.from_bytes(hashlib.sha512(big_r + pub + msg).digest(), "little") % ED_L
+    return pub, big_r + ((r + k * a) % ED_L).to_bytes(32, "little")
+
+
+def ed25519_unit() -> Unit:
+    u = Unit("ed25519", "Ed25519's signature of RFC 8032: its tests 1 to 3, and seeds and\n"
+             "messages of Python's random against its §5.1.6 in Python, through\n"
+             "ed25519_sign, and through the slices of the scalar product, 1, 7,\n"
+             "and 64 bits at a time, and ed_modl of numbers near L and 2^512.")
+    sig = u.buf(b"", 16)
+    cases = [("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60", "",
+              "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc"
+              "61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"),
+             ("4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb", "72",
+              "92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458"
+              "f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00"),
+             ("c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7", "af82",
+              "6291d657deec24024827e69c3abe01a30ce548a284743a445e3680d7db5ac3ac18ff9b538d16f290ae6"
+              "7f760984dc6594a7c15e9716ed28dc027beceea1ec40a")]
+    rnd = random.Random(25519)
+    for n in (1, 32, 111, 112, 127, 128, 129, 200):
+        cases.append((bytes(rnd.randrange(256) for _ in range(32)).hex(),
+                      bytes(rnd.randrange(256) for _ in range(n)).hex(), ""))
+    runs = []
+    for seed_h, msg_h, sig_h in cases:
+        seed, msg = bytes.fromhex(seed_h), bytes.fromhex(msg_h)
+        pub, want = ed_sign(seed, msg)
+        assert not sig_h or want.hex() == sig_h, "the Python of RFC 8032 §5.1.6"
+        runs.append((u.buf(seed), u.buf(pub), baddr(u.buf(msg)), len(msg), want))
+    for ls, lp, lm, n, want in runs:
+        blk = u.block([ls, lp, lm, str(n), sig])
+        u.check("00000000" + hexw(want))
+        u.ins("MOVE R1, %s" % blk)
+        u.ins("CALL t_ed25519")
+        u.dump_r1()
+        u.dump(sig, 16)
+    frame = u.buf(b"", 181)
+    for slice_bits, (ls, lp, lm, n, want) in zip((1, 7, 64), runs[1:4]):
+        u.check(hexw(want))
+        u.ins("PUSH R12")
+        u.ins("MOVE R12, %s" % frame)
+        u.ins("MOVE @ES_PUB[R12], %s" % lp)
+        u.ins("MOVE @ES_MSG[R12], %s" % lm)
+        u.ins("MOVE @ES_LEN[R12], %d" % n)
+        u.ins("MOVE @ES_SIG[R12], %s" % sig)
+        u.ins("MOVE R2, %s" % ls)
+        u.ins("CALL ed_sign_start")
+        u.code.append(":")
+        u.ins("MOVE R1, %d" % slice_bits)
+        u.ins("CALL ed_smul_slice")
+        u.ins("CMP R1, 0")
+        u.ins("?!Z JMPR :-")
+        u.ins("CALL ed_sign_end")
+        u.ins("POP R12")
+        u.dump(sig, 16)
+    vals = [0, 1, ED_L - 1, ED_L, ED_L + 1, 2 * ED_L, 2**252, 2**256 - 1, 2**512 - 1,
+            ED_L * (2**259), ED_L * (2**259) - 1] + [rnd.getrandbits(512) for _ in range(5)]
+    for v in vals:
+        lv = u.buf(v.to_bytes(64, "little"))
+        u.check(hexw((v % ED_L).to_bytes(32, "little")))
+        u.ins("MOVE R1, %s" % sig)
+        u.ins("MOVE R2, %s" % lv)
+        u.ins("CALL ed_modl")
+        u.dump(sig, 8)
     return u
 
 
@@ -896,7 +999,7 @@ t_rel
 """
 
 
-UNITS: List[Callable[[], Unit]] = [sha_unit, sha384_unit, hmac_unit, aead_unit, bn_unit, x25519_unit, random_unit,
+UNITS: List[Callable[[], Unit]] = [sha_unit, sha384_unit, lambda: sha384_unit(512), ed25519_unit, hmac_unit, aead_unit, bn_unit, x25519_unit, random_unit,
          x509_unit, chain_unit,
          lambda: rsa_unit("2048", [("rsa_pkcs1_2048.json", 0), ("rsa_pss_2048.json", 1),
                                    ("rsa_pkcs1_2048_sha384.json", 2)]),

@@ -1,7 +1,8 @@
 ; SHA-384 of FIPS 180-4 (doc/TLS.md, "ECDSA and SHA-384"), the entries
 ; sha384_init, sha384_add, and sha384_end, and the routines of the image
 ; that hash with it: SHA-512 with its own start, of which the hash is the
-; first 48 bytes.
+; first 48 bytes. SHA-512 itself, for Ed25519 (doc/SSH.md), has the
+; entries sha512_init and sha512_end, with sha384_add between.
 ;
 ; Its words have 64 bits, each a pair of words, the high word first. A
 ; context has SHA5_WORDS words: the state, H0 to H7, at +0, the block that
@@ -11,7 +12,7 @@
 ; block, as sha_put does. The block becomes the message schedule, W[t]
 ; at W[t mod 16], while it is compressed. The hash that sha384_end writes
 ; is its 48 bytes, 4 a word, as the byte window reads them, as
-; sha256_end's.
+; sha256_end's, and that of sha512_end its 64 bytes.
 
 SHA5_WORDS      .EQU    50              ; the words of a context
 SHA5_BLOCK      .EQU    16              ; the block in a context
@@ -48,15 +49,43 @@ t_sha384_end
                 CLR     R1
                 RET
 
+; t_sha512_init: entry 70. As t_sha384_init, with SHA-512's H0. R1 = 0.
+t_sha512_init
+                CALL    t_waddr
+                CALL    sha5_init512
+                CLR     R1
+                RET
+
+; t_sha512_end: entry 71. As t_sha384_end, with the 64 bytes of the hash
+; written to 16 words. R1 = 0.
+t_sha512_end
+                CALL    t_waddr
+                PUSH    R1
+                MOVE    R1, R2
+                CALL    t_waddr
+                MOVE    R2, R1
+                POP     R1
+                CALL    sha5_end512
+                CLR     R1
+                RET
+
 ; sha5_init: the context at the plain address R1 set to SHA-384's H0, and
-; its count to 0. Uses R5 and R6, and keeps R1-R4.
+; its count to 0; sha5_init512 the same with SHA-512's H0. Use R5 and
+; R6, and keep R1-R4.
+sha5_init512
+                MOVE    R5, sha5_h512
+                JMPR    sha5_ini
 sha5_init
                 MOVE    R5, sha5_h0
+sha5_ini
+                PUSH    R2
                 MOVE    R6, R1
+                ADD     R2, R1, 16
 :
                 MOVE    @R6++, @R5++
-                CMP     R5, sha5_h0+16
+                CMP     R6, R2
         ?!Z     JMPR    :-
+                POP     R2
                 CLR     @SHA5_COUNT[R1]
                 CLR     @SHA5_COUNT+1[R1]
                 RET
@@ -107,12 +136,18 @@ sha5_put
 ; sha5_end: the hash of the context at the plain address R1 ended, and its
 ; 48 bytes written to the 12 words at the plain address R2: the byte 0x80,
 ; zeros up to a count of 112 mod 128, and the count of the bits, 128 bits
-; big-endian. Uses R1-R6.
+; big-endian. sha5_end512 writes all 64 bytes, to 16 words. Use R1-R6.
+sha5_end512
+                MOVE    R5, 16
+                JMPR    sha5_endn
 sha5_end
+                MOVE    R5, 12
+sha5_endn
                 PUSH    R7
                 PUSH    R8
                 PUSH    R9
                 PUSH    R10
+                PUSH    R5              ; the words of the hash
                 MOVE    R7, R1
                 MOVE    R10, R2
                 MOVE    R8, @SHA5_COUNT[R7]
@@ -144,12 +179,13 @@ sha5_end
                 CALL    sha5_put32
                 MOVE    R2, R9          ; and the low word
                 CALL    sha5_put32
-                MOVE    R1, R7          ; H0 to H5, each word byte-swapped
+                POP     R5
+                ADD     R3, R7, R5      ; the end of the state's words
+                MOVE    R1, R7          ; H0 to H5, or H7, each word byte-swapped
 :
                 MOVE    R2, @R1++
                 CALL    bswap
                 MOVE    @R10++, R2
-                ADD     R3, R7, 12
                 CMP     R1, R3
         ?!Z     JMPR    :-
                 MOVE    @SHA5_COUNT[R7], R8
@@ -370,6 +406,12 @@ sha5_h0
                 .DAT    0x9159015A, 0x3070DD17, 0x152FECD8, 0xF70E5939
                 .DAT    0x67332667, 0xFFC00B31, 0x8EB44A87, 0x68581511
                 .DAT    0xDB0C2E0D, 0x64F98FA7, 0x47B5481D, 0xBEFA4FA4
+; SHA-512's start, of the first 8 primes, as sha5_h0
+sha5_h512
+                .DAT    0x6A09E667, 0xF3BCC908, 0xBB67AE85, 0x84CAA73B
+                .DAT    0x3C6EF372, 0xFE94F82B, 0xA54FF53A, 0x5F1D36F1
+                .DAT    0x510E527F, 0xADE682D1, 0x9B05688C, 0x2B3E6C1F
+                .DAT    0x1F83D9AB, 0xFB41BD6B, 0x5BE0CD19, 0x137E2179
 ; The constants K0 to K79, each its low word and then its high word, as
 ; the rounds add them
 sha5_k

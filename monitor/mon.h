@@ -526,4 +526,26 @@ MON_ENTRY(sha384_add) int mon_sha384_add(mon_sha384_ctx *c, const void *p,
 MON_ENTRY(sha384_end) int mon_sha384_end(mon_sha384_ctx *c,
                                          unsigned char out[48]);
 
+// The pieces of SSH, table 1.14 (doc/SSH.md), in the TLS image. Each
+// gives MON_E_NOTLS on a board without it.
+
+// SHA-512: a context of SHA-384's, started, given bytes with
+// mon_sha384_add, and ended, which writes the 64 bytes of the hash to
+// out. 0. Entries 70 and 71.
+MON_ENTRY(sha512_init) int mon_sha512_init(mon_sha384_ctx *c);
+MON_ENTRY(sha512_end) int mon_sha512_end(mon_sha384_ctx *c,
+                                         unsigned char out[64]);
+
+// Ed25519's signature of RFC 8032 of the message msg, of len bytes, with
+// the private key's 32 bytes, seed, and its public key's 32, pub, written
+// to the 64 bytes of sig, R and S. The keys and sig at a multiple of 4.
+// The public key is taken as it is, not made from the seed. 0. Entry 72.
+struct mon_ed25519 {
+    const unsigned char *seed, *pub;
+    const void *msg;
+    unsigned len;
+    unsigned char *sig;
+};
+MON_ENTRY(ed25519_sign) int mon_ed25519_sign(const struct mon_ed25519 *e);
+
 #endif
