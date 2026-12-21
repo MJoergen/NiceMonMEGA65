@@ -5,12 +5,18 @@ Ssh is a client of raw packets, as tlspeer.py's Raw is a server: it
 sends its version line and KEXINIT, the exchange curve25519-sha256 with
 strict KEX, checks the server's signature of the exchange hash with the
 host key that it expects, turns on chacha20-poly1305@openssh.com both
-ways after NEWKEYS, and asks for the service ssh-userauth. Its mode
-breaks the protocol on purpose: an algorithm missing, no strict KEX, a
-changed byte, a packet too long, a message out of place, a version line
-of SSH 1, a drop in the middle, a point of a small order, a disconnect,
-and a client that stops. It keeps what it saw and the keys it made, for
-the checks.
+ways after NEWKEYS, and asks for the service ssh-userauth. It logs in
+with the method none, opens a session with a terminal and a shell, sends
+data within the server's window, checks that it comes back, and sends
+EOF, which the server answers with the exit-status, EOF, and the
+channel's close. Its mode does it another way: a guessed packet, pieces
+of 7 bytes, a small window of its own, a key exchange again in the
+middle, or requests that the server refuses; or it breaks the protocol
+on purpose: an algorithm missing, no strict KEX, a changed byte, a
+packet too long, a message out of place, a version line of SSH 1, a drop
+in the middle, a point of a small order, a disconnect, data past the
+window or before the channel, two key exchanges at once, and a client
+that stops. It keeps what it saw and the keys it made, for the checks.
 
 Bridge joins a socket of the PC, from OpenSSH's ssh, to a connection to
 the board, so that a real client talks to the server.
@@ -39,7 +45,13 @@ from lib.tcppeer import Conn, Script
 VERSION = b"SSH-2.0-sshpeer_1.0"
 SERVER_VERSION = b"SSH-2.0-NiceMon_V4.0.2"
 KEXINIT, NEWKEYS, ECDH_INIT, ECDH_REPLY = 20, 21, 30, 31
-DISCONNECT, IGNORE, SERVICE_REQUEST, SERVICE_ACCEPT = 1, 2, 5, 6
+DISCONNECT, IGNORE, UNIMPLEMENTED, DEBUG, SERVICE_REQUEST, SERVICE_ACCEPT = 1, 2, 3, 4, 5, 6
+UA_REQUEST, UA_FAILURE, UA_SUCCESS = 50, 51, 52
+GLOBAL_REQUEST, GLOBAL_FAILURE = 80, 82
+OPEN, OPEN_OK, OPEN_FAILURE, WINDOW, DATA, EOF, CLOSE = 90, 91, 92, 93, 94, 96, 97
+CH_REQUEST, CH_SUCCESS, CH_FAILURE = 98, 99, 100
+CHANNEL = 7                                     # the client's number of its channel
+WIN, PKT = 2048, 1024                           # the server's window and largest packet
 
 
 def string(data: bytes) -> bytes:
@@ -95,14 +107,36 @@ def host_card(img: str, key_file: str) -> None:
     quiet(["mcopy", "-i", img, key_file, "::NICE/SSH/HOSTKEY"])
 
 
-class Ssh(Script):
-    """A client of raw packets, whose mode says how it breaks the
-    protocol, or "" for none. accepted is True once SERVICE_ACCEPT came;
-    error is what went wrong on the client's side, or None."""
+def u32(*values: int) -> bytes:
+    return b"".join(struct.pack(">I", v) for v in values)
 
-    def __init__(self, host_key: bytes, mode: str = "") -> None:
+
+class Ssh(Script):
+    """A client of raw packets, whose mode says how it goes, or "" for
+    the plain way. It sends the bytes of data to the shell. done is True
+    once the server closed the channel as it should; error is what went
+    wrong on the client's side, or None."""
+
+    def __init__(self, host_key: bytes, mode: str = "", data: bytes = b"", user: bytes = b"test",
+                 size: Tuple[int, int] = (80, 24)) -> None:
         self.host_key = host_key
         self.mode = mode
+        self.data = data
+        self.user = user
+        self.size = size
+        self.sent = 0                           # the bytes of data sent,
+        self.echo = b""                         # and those that came back
+        self.win = 0                            # the bytes that the server takes
+        self.my_win = 1000 if mode == "window" else 1 << 20
+        self.kexing = True                      # no data while a key exchange runs,
+        self.server_kex = True                  # nor from the server after its KEXINIT
+        self.rekeys = 0
+        self.sid = b""
+        self.first_keys: Optional[Tuple[bytes, bytes]] = None
+        self.shell = False
+        self.replies: List[bytes] = []          # to the requests of "requests"
+        self.closing: List[bytes] = []          # the server's messages at the end
+        self.done = False
         self.buf = b""
         self.version: Optional[bytes] = None    # the server's line
         self.i_c = b""
@@ -151,6 +185,8 @@ class Ssh(Script):
         cipher = b"aes128-ctr,chacha20-poly1305@openssh.com"
         if self.mode == "guess":
             kex = b"diffie-hellman-group14-sha256," + kex
+        if self.rekeys:                     # strict KEX is said in the first alone
+            kex = b"curve25519-sha256@libssh.org"
         if self.mode == "noalg":
             cipher = b"aes128-ctr,aes256-gcm@openssh.com"
         if self.mode == "nostrict":
@@ -233,6 +269,7 @@ class Ssh(Script):
         self.messages.append(kind)
         if kind == KEXINIT:
             self.i_s = payload
+            self.server_kex = True
             if b"kex-strict-s-v00@openssh.com" not in payload:
                 raise ValueError("no strict KEX")
             if self.mode in ("slow", "badver"):
@@ -250,6 +287,10 @@ class Ssh(Script):
             assert self.next_keys is not None
             self.rkey = self.next_keys[1]
             self.rseq = 0
+            self.kexing = self.server_kex = False
+            if self.rekeys:
+                self.more(c)
+                return
             if self.mode == "disconnect":
                 self.packet(c, bytes([DISCONNECT]) + struct.pack(">I", 11) + string(b"bye")
                             + string(b""))
@@ -261,8 +302,134 @@ class Ssh(Script):
             if name != b"ssh-userauth":
                 raise ValueError(f"SERVICE_ACCEPT of {name!r}")
             self.accepted = True
+            if self.mode == "password":
+                self.packet(c, bytes([UA_REQUEST]) + string(self.user) + string(b"ssh-connection")
+                            + string(b"password") + b"\0" + string(b"secret"))
+            else:
+                self.login(c)
+        else:
+            self.connection(c, kind, payload)
+
+    # The login and the channel
+    def login(self, c: Conn) -> None:
+        self.packet(c, bytes([UA_REQUEST]) + string(self.user) + string(b"ssh-connection")
+                    + string(b"none"))
+
+    def request(self, c: Conn, kind: bytes, want: bool, rest: bytes = b"") -> None:
+        self.packet(c, bytes([CH_REQUEST]) + u32(0) + string(kind) + bytes([want]) + rest)
+
+    def open(self, c: Conn, kind: bytes = b"session", number: int = CHANNEL) -> None:
+        self.packet(c, bytes([OPEN]) + string(kind)
+                    + u32(number, self.my_win, 300 if self.mode == "window" else 32768))
+
+    def terminal(self, c: Conn) -> None:
+        self.request(c, b"pty-req", True, string(b"xterm") + u32(80, 24, 0, 0) + string(b"\0"))
+        if self.size != (80, 24):
+            self.request(c, b"window-change", False, u32(*self.size, 0, 0))
+        if self.mode != "noshell":
+            self.request(c, b"shell", True)
+
+    def connection(self, c: Conn, kind: int, payload: bytes) -> None:
+        if kind == UA_FAILURE:
+            if self.mode != "password" or payload[1:] != string(b"none") + b"\0":
+                raise ValueError(f"USERAUTH_FAILURE {payload!r}")
+            self.replies.append(payload)
+            self.login(c)
+        elif kind == UA_SUCCESS:
+            if self.mode == "nochan":
+                self.packet(c, bytes([DATA]) + u32(0) + string(b"early"))
+            self.open(c)
+        elif kind == OPEN_OK:
+            if payload[1:] != u32(CHANNEL, 0, WIN, PKT):
+                raise ValueError(f"the channel {payload!r}")
+            self.win = WIN
+            if self.mode == "requests":
+                self.packet(c, bytes([IGNORE]) + string(b"x"))
+                self.packet(c, bytes([DEBUG]) + b"\0" + string(b"x") + string(b""))
+                self.packet(c, bytes([GLOBAL_REQUEST]) + string(b"tcpip-forward") + b"\1"
+                            + string(b"") + u32(80))
+                self.packet(c, bytes([GLOBAL_REQUEST]) + string(b"quiet@openssh.com") + b"\0")
+                self.request(c, b"env", True, string(b"LANG") + string(b"C"))
+                self.request(c, b"exec", True, string(b"ls"))
+                self.request(c, b"subsystem", True, string(b"sftp"))
+                self.request(c, b"x11-req", False, b"\0" + string(b"") + string(b"") + u32(0))
+                self.open(c, number=8)
+                self.open(c, b"direct-tcpip", 9)
+                self.packet(c, bytes([192]) + b"?")
+            self.terminal(c)
+        elif kind in (CH_SUCCESS, CH_FAILURE, GLOBAL_FAILURE, OPEN_FAILURE, UNIMPLEMENTED):
+            self.replies.append(payload)
+            if kind == CH_SUCCESS and len([r for r in self.replies if r[0] == CH_SUCCESS]) == \
+                    (3 if self.mode == "requests" else 2):
+                self.shell = True               # of pty-req, shell, and env
+                self.more(c)
+        elif kind == WINDOW:
+            channel, n = struct.unpack(">II", payload[1:9])
+            if channel != CHANNEL:
+                raise ValueError(f"a window of the channel {channel}")
+            self.win += n
+            self.more(c)
+        elif kind == DATA:
+            data, _ = take_string(payload, 5)
+            if self.server_kex or payload[1:5] != u32(CHANNEL) or len(data) > self.my_win \
+                    or self.mode == "window" and len(data) > 300:
+                raise ValueError(f"data out of place, {len(data)} bytes")
+            self.my_win -= len(data)
+            self.echo += data
+            if self.mode == "window" and self.my_win < 500:
+                self.my_win += 700
+                self.packet(c, bytes([WINDOW]) + u32(0, 700))
+            self.more(c)
+        elif kind in (CH_REQUEST, EOF, CLOSE):
+            self.closing.append(payload)
+            if kind == CLOSE:
+                if self.mode != "close":
+                    self.packet(c, bytes([CLOSE]) + u32(0))
+                self.done = self.closing == ([bytes([CLOSE]) + u32(CHANNEL)] if self.mode == "close"
+                                             else [bytes([CH_REQUEST]) + u32(CHANNEL)
+                                                   + string(b"exit-status") + b"\0" + u32(0),
+                                                   bytes([EOF]) + u32(CHANNEL),
+                                                   bytes([CLOSE]) + u32(CHANNEL)])
         else:
             raise ValueError(f"the message {kind}")
+
+    def more(self, c: Conn) -> None:
+        """More of the data to the shell, as the server's window lets it,
+        and EOF once all of it came back."""
+        if not self.shell or self.kexing:
+            return
+        if self.mode == "overwin":
+            self.packet(c, bytes([DATA]) + u32(0) + string(bytes(1000)))
+            self.packet(c, bytes([DATA]) + u32(0) + string(bytes(1049)))
+            self.shell = False
+            return
+        if self.mode == "badchan":
+            self.packet(c, bytes([DATA]) + u32(5) + string(b"x"))
+            self.shell = False
+            return
+        while self.win and self.sent < len(self.data):
+            if self.mode in ("rekey", "rekey2") and not self.rekeys \
+                    and self.sent >= len(self.data) // 2:
+                self.rekeys = 1
+                self.kexing = True
+                self.x = X25519PrivateKey.generate()
+                self.q_c = self.x.public_key().public_bytes(serialization.Encoding.Raw,
+                                                            serialization.PublicFormat.Raw)
+                self.i_c = self.kexinit()
+                self.packet(c, self.i_c)
+                if self.mode == "rekey2":
+                    self.packet(c, self.i_c)
+                return
+            chunk = self.data[self.sent:self.sent + min(self.win, PKT)]
+            self.packet(c, bytes([DATA]) + u32(0) + string(chunk))
+            self.sent += len(chunk)
+            self.win -= len(chunk)
+        if self.sent == len(self.data) == len(self.echo):
+            self.shell = False
+            if self.mode == "close":
+                self.packet(c, bytes([CLOSE]) + u32(0))
+            else:
+                self.packet(c, bytes([EOF]) + u32(0))
 
     def reply(self, c: Conn, payload: bytes) -> None:
         k_s, at = take_string(payload, 1)
@@ -284,10 +451,13 @@ class Ssh(Script):
             raise ValueError(f"the signature's type {sig_kind!r}")
         Ed25519PublicKey.from_public_bytes(key).verify(sig_raw, self.h)
 
+        self.sid = self.sid or self.h
+
         def derive(letter: bytes) -> bytes:
-            k1 = hashlib.sha256(k + self.h + letter + self.h).digest()
+            k1 = hashlib.sha256(k + self.h + letter + self.sid).digest()
             return k1 + hashlib.sha256(k + self.h + k1).digest()
         self.next_keys = (derive(b"C"), derive(b"D"))
+        self.first_keys = self.first_keys or self.next_keys
         self.packet(c, bytes([NEWKEYS]))
         self.wkey = self.next_keys[0]
         self.wseq = 0

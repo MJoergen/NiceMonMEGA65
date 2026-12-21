@@ -26,7 +26,11 @@ sig 92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15
 ssh_listen -69
 ssh_listen -69
 ssh_hostkey -69
-ssh_state -50
+ssh_state 0
+ssh_send -50
+ssh_recv -50
+ssh_info -50 of 80
+ssh_close -50
 Returned 00000000
 READY.
 halt

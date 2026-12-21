@@ -10,10 +10,10 @@ design and its stages.
 A program reaches it through the monitor's entries 46 to 72
 ([monitor/README.md](../monitor/README.md#the-dispatch-table)), of which
 63 to 69 are the SSH server's. Of these, `ssh_listen` reads the host key,
-`ssh_state` does the handshake, a step at each call, up to the client's
-request of `ssh-userauth`, and `ssh_hostkey` gives the key's fingerprint.
-The others fail with `MON_E_SSHPROTO` until their stages are written.
-Each entry fails with `MON_E_NOTLS` on a board without the image.
+`ssh_state` goes on with the session, a step at each call, from the
+handshake to the client's shell, `ssh_send` and `ssh_recv` carry its
+bytes, `ssh_close` ends it, `ssh_info` gives the user's name and the
+terminal's size, and `ssh_hostkey` the key's fingerprint. Each entry fails with `MON_E_NOTLS` on a board without the image.
 
 ## The client
 
@@ -142,9 +142,10 @@ The tests are:
 - `test/sshnet.nasm`, which `make sshtest` at the top runs in niceemu
   against the SSH clients of `tools/lib/sshpeer.py` and OpenSSH's `ssh`
   (it needs Python's `cryptography`, `ssh`, and `ssh-keygen`): the
-  handshake up to `SERVICE_ACCEPT`, with the server's keys against the
-  client's, 4 ways, 11 clients that break the protocol, each with its
-  error, and at most 1.2M steps in a call of `ssh_state`
+  sessions of an echo, 4 at once, with the server's keys against the
+  client's, key exchanges again, the end of the channel, 16 clients that
+  break the protocol or stop, each with its error, and at most 1.2M
+  steps in a call
   ([CONTRIBUTING.md](../CONTRIBUTING.md#the-tools-and-niceemu)).
 - `test/tlsnet.nasm`, which `make tlstest` at the top runs in niceemu
   against the TLS servers of `tools/lib/tlspeer.py` (it needs Python's
@@ -186,7 +187,7 @@ at the top writes:
 <!-- romsize tls -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `tls.nasm` | The header, the vectors, and the TLS area | 77 | 0 |
+| `tls.nasm` | The header, the vectors, and the TLS area | 75 | 0 |
 | `tls_lib.nasm` | The MPU's names and the word addresses of the entries | 9 | 0 |
 | `tls_sha.nasm` | SHA-256 | 450 | 0 |
 | `tls_sha512.nasm` | SHA-384 and SHA-512 | 566 | 0 |
@@ -202,11 +203,11 @@ at the top writes:
 | `ssh_key.nasm` | SSH's host key: OpenSSH's key file, and its fingerprint | 219 | 21 |
 | `ssh_cipher.nasm` | SSH's cipher, `chacha20-poly1305@openssh.com` | 166 | 0 |
 | `tls_client.nasm` | The client of TLS 1.3, `tls_open` to `tls_close`, and the check of the certificates | 2109 | 76 |
-| `ssh_server.nasm` | The SSH server, `ssh_listen` to `ssh_hostkey`, and its handshake in steps | 1200 | 52 |
+| `ssh_server.nasm` | The SSH server, its entries `ssh_listen` to `ssh_hostkey`, and the session in steps | 1852 | 66 |
 | `build/tls_roots.nasm` | The anchors, which `roots.py` writes from `roots/*.der` | 917 | 0 |
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `tls_end.nasm` | The label of the image's end | 0 | 0 |
-| In all | | 9996 | 152 |
+| In all | | 10646 | 166 |
 <!-- /romsize tls -->

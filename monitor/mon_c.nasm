@@ -122,6 +122,21 @@ _c_ssh_listen
 _c_ssh_state
                 ADD     R1, R1, 0x10000000+4*___wasm_memory
                 JMP     SSH_STATE
+_c_ssh_send
+                ADD     R1, R1, 0x10000000+4*___wasm_memory
+                ADD     R2, R2, 0x20000000+4*___wasm_memory
+                JMP     SSH_SEND
+_c_ssh_recv
+                ADD     R1, R1, 0x10000000+4*___wasm_memory
+                ADD     R2, R2, 0x20000000+4*___wasm_memory
+                JMP     SSH_RECV
+_c_ssh_close
+                ADD     R1, R1, 0x10000000+4*___wasm_memory
+                JMP     SSH_CLOSE
+_c_ssh_info
+                ADD     R1, R1, 0x10000000+4*___wasm_memory
+                ADD     R2, R2, 0x10000000+4*___wasm_memory
+                JMP     SSH_INFO
 _c_ssh_hostkey
                 ADD     R1, R1, 0x10000000+4*___wasm_memory
                 ADD     R2, R2, 0x10000000+4*___wasm_memory

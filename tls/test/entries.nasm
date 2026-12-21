@@ -136,8 +136,8 @@ _main           MOVE    R1, ent.stub    ; tls_open to tls_close
                 MOVE    R1, ent.out
                 MOVE    R2, 16
                 CALL    ent.dump
-                MOVE    R1, ent.ssh     ; SSH's entries, which their stages
-                CALL    ent.zeros       ; of doc/SSH.md have not written
+                MOVE    R1, ent.ssh     ; SSH's entries, with a block out of
+                CALL    ent.zeros       ; its place
                 CLR     R1
                 RET
 

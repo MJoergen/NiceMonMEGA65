@@ -4,8 +4,8 @@ This is the design note of issue #245: an SSH server in the TLS image,
 for the BBS of #208, whose request is MJoergen/nice_bbs#1. It is built
 on the pieces of the TLS image ([TLS.md](TLS.md)): SHA-256, ChaCha20
 and Poly1305, X25519, SHA-384's SHA-512, and the random words. Stages 0
-to 3, the frame, the pieces, the host key, and the transport, are
-written.
+to 4, the frame, the pieces, the host key, the transport, and the
+channel, are written.
 
 ## Contents
 
@@ -107,25 +107,30 @@ From MJoergen/nice_bbs#1, as #245's comment lists it:
 The caller gives the block, `MON_SSH_WORDS` words, at `ssh_listen`, in
 its RAM at `0x40000` or above, and leaves it alone until `ssh_state`
 gives `MON_TCP_FREE`. A block below `0x40000` gives `MON_E_TSIZE`, as a
-TCP control block does. In stage 3 it has 1688 words, as
-`ssh_server.nasm`'s `SB_` names lay it out: 33 words of the state, the
-exchange's 154, the two hashes' 52, the frame of a scalar product, 181,
-the packets to send, 256, and, at the end, the packet received, 1024.
-The figures of the whole block were estimates for stage 0:
+TCP control block does. The TCP control block stays the ROM's until then
+too. The block has 2259 words, as `ssh_server.nasm`'s `SB_` names lay it
+out:
 
 | Part | Words |
 |---|---:|
-| The state: the phase, the numbers of the packets, the channel's numbers and windows, the user's name, and the terminal's size | 64 |
+| The state: the phase, the numbers of the packets, the channel's number and windows, the user's name, and the terminal's size | 44 |
 | The host key, the seed and the public key | 16 |
+| The exchange: its cookie, the points, the secrets, the hash, the signature, and the new keys | 102 |
+| The session's identifier | 8 |
 | The keys of the two ways, 64 bytes each | 32 |
-| The session's identifier and the exchange hash | 16 |
-| The exchange: its secret, the two points, the shared secret, and a SHA-256 context | 58 |
-| The slices of a scalar product: the points or the ladder, and the scalar | 80 |
+| Two SHA-256 contexts | 52 |
+| The slices of a scalar product: the points or the ladder, and the scalar | 181 |
+| The packets to send, 1152 bytes, packed | 288 |
+| The client's data that waits, its window of 2048 bytes, packed | 512 |
 | The packet received, up to 4096 bytes, packed | 1024 |
-| The packet to send, up to 1024 bytes, packed | 256 |
-| In all, about | 1550 |
+| In all | 2259 |
 
-Four sessions take about 6200 words of BASIC's heap, with their TCP
+The client's data has a ring of its own, and does not wait in the packet
+received: a program that sends and does not receive would else never see
+the growth of the client's window behind that data, and both sides would
+wait for ever.
+
+Four sessions take about 9000 words of BASIC's heap, with their TCP
 rings beside them.
 
 ## The entries
@@ -136,11 +141,11 @@ Table 1.14, entries 63 to 72, after `ecdsa_verify`. Each fails with
 | Entry | What it does |
 |---|---|
 | `ssh_listen` | R1 a TCP handle that `tcp_listen` gave, R2 the word address of a session block, R3 the byte address of the host key's path inside `NICE`, as `fs_open` takes it, or 0 for `/SSH/HOSTKEY`. Reads the host key, and keeps the handle in the block. Does not wait. → R1 0, or an error: `MON_E_TSIZE` or `MON_E_SSHKEY`. |
-| `ssh_state` | R1 the session block. As `tcp_state`, on the block's handle, and goes on with the handshake by a step. `MON_TCP_LISTEN` until a client connects, `MON_TCP_HANDSHAKE`, a new state, from the TCP connection until the shell is open, then `MON_TCP_OPEN`. `MON_TCP_PEER_CLOSED` after the client's EOF, the channel's close, or its disconnect. A failed handshake gives its error. |
+| `ssh_state` | R1 the session block. As `tcp_state`, on the block's handle, and goes on with the handshake by a step. `MON_TCP_LISTEN` until a client connects, `MON_TCP_HANDSHAKE`, a new state, from the TCP connection until the shell is open, then `MON_TCP_OPEN`. `MON_TCP_PEER_CLOSED` after the client's EOF, the channel's close, or its disconnect. A session that failed gives its error until `ssh_close`. After `ssh_close`, `MON_TCP_CLOSING`, then `MON_TCP_FREE`, as for a block with no session. |
 | `ssh_send` | As `tcp_send`, with the block in R1, on the session's channel. Takes what the client's window and the TCP ring let go. Goes on with the handshake or a new key exchange by a step. |
 | `ssh_recv` | As `tcp_recv`, with the block in R1, on the session's channel. Gives the bytes of the channel's data, and answers the rest. Goes on by a step. |
-| `ssh_close` | R1 the block, R2 0 or 1. With 0, sends `exit-status` 0, EOF, the channel's close, and a disconnect after the bytes that wait, then closes TCP. With 1, aborts TCP. |
-| `ssh_info` | R1 the block, R2 the word address of 20 words. Writes the user's name, up to 64 bytes and a 0, packed, 17 words, the terminal's columns and rows, and the reason of the last failure. |
+| `ssh_close` | R1 the block, R2 0 or 1. With 0, sends `exit-status` 0, EOF, and the channel's close after the bytes that wait, then closes TCP. With 1, aborts TCP, and the block is free at once. |
+| `ssh_info` | R1 the block, R2 the word address of 20 words. Writes the user's name, up to 64 bytes and a 0, packed, 17 words, the terminal's columns and rows, and the session's end, 0 while it runs. |
 | `ssh_hostkey` | R1 a session block that `ssh_listen` filled, R2 the word address of 8 words. Writes the fingerprint's 32 bytes. → R1 0, or `MON_E_SSHKEY` for a block with no key. |
 | `sha512_init`, `sha512_end` | As `sha384_init` and `sha384_end`, with `sha384_add` between. `sha512_end` writes 16 words. |
 | `ed25519_sign` | R1 the word address of a block: the seed and the public key, the message's byte address and its bytes, and 16 words for the signature. → R1 0. |
@@ -179,16 +184,20 @@ RFC 4251 to RFC 4254, and OpenSSH's `PROTOCOL` and
 - **A key exchange again**: a KEXINIT from the client after the first
   one starts a new exchange on the session's keys. Channel data waits
   until its NEWKEYS, as RFC 4253 §7.1 says. The server starts none of
-  its own.
+  its own. Strict KEX is said in the client's first KEXINIT alone, so a
+  later one need not name it. An exchange has the handshake's 30 seconds.
 - **The login**: `ssh-userauth`, then `none` gets success, and every
   other method a failure that lists `none`. The name is kept.
 - **The channel**: one `session`. Its window is 2048 bytes and its
   largest packet 1024, and the server adjusts the window as the program
-  reads. `pty-req`, whose size is kept, and `shell` get success,
-  `window-change` and `env` are taken and ignored, and `exec`,
+  reads. `pty-req` and `window-change`, whose size is kept, `env`, which
+  is ignored, and `shell` get success, and `exec`,
   `subsystem`, `x11-req`, `auth-agent-req`, forwarding, and a second
   channel are refused. Global requests get a failure.
-  `SSH_MSG_IGNORE`, `DEBUG`, and `UNIMPLEMENTED` are dropped.
+  `SSH_MSG_IGNORE`, `DEBUG`, and `UNIMPLEMENTED` are dropped, and a
+  message that is not known gets `UNIMPLEMENTED`.
+- **The end**: `ssh_close` sends no `SSH_MSG_DISCONNECT`, as the
+  channel's close is what makes `ssh` end with the exit status, 0.
 - **The packets**: up to 4096 bytes received, and up to 1024 sent, as
   the windows and the largest packet keep the channel's data within
   them. The client's KEXINIT is the longest packet of a handshake.
@@ -313,11 +322,19 @@ after each step.
 
 ### Stage 4: the login and the channel
 
-1. [ ] `none`, the session channel, its requests and windows, and
+1. [x] `none`, the session channel, its requests and windows, and
        `ssh_send`, `ssh_recv`, `ssh_state`, `ssh_close`, and `ssh_info`.
-       Test: 64 KB echoed, and `ssh` through the bridge.
-2. [ ] A key exchange again, 4 sessions at once, and the faults. Test:
-       the bad clients of `sshpeer.py`.
+       Test: `make sshtest`, whose program echoes its channels: 64 KB of
+       `sshpeer.py`, and 64 KB of OpenSSH's `ssh` through the bridge,
+       with the exit status 0, a client with a window of 1000 bytes,
+       requests that are refused, and `ssh_info`'s answers.
+2. [x] A key exchange again, 4 sessions at once, and the faults. Test:
+       `make sshtest`, 319 checks of 28 sessions, 4 at once: an exchange
+       again of `sshpeer.py`, and those of `ssh` with `RekeyLimit=16K`,
+       an abort, and 16 clients that break the protocol or stop. It
+       found the monitor's TCP keeping the window of a ring of more than
+       about 2 KB shut while 3 or 4 connections were open, which is
+       fixed.
 
 ### Stage 5: BASIC
 

@@ -59,20 +59,14 @@ PC              .EQU    R15
                 MOVE    PC, t_ec        ; +38: ecdsa_verify, entry 62
                 MOVE    PC, t_ssh_listen  ; +40: ssh_listen, entry 63
                 MOVE    PC, t_ssh_state  ; +42: ssh_state, entry 64
-                MOVE    PC, t_ssh_none  ; +44: ssh_send, entry 65
-                MOVE    PC, t_ssh_none  ; +46: ssh_recv, entry 66
-                MOVE    PC, t_ssh_none  ; +48: ssh_close, entry 67
-                MOVE    PC, t_ssh_none  ; +50: ssh_info, entry 68
+                MOVE    PC, t_ssh_send  ; +44: ssh_send, entry 65
+                MOVE    PC, t_ssh_recv  ; +46: ssh_recv, entry 66
+                MOVE    PC, t_ssh_close  ; +48: ssh_close, entry 67
+                MOVE    PC, t_ssh_info  ; +50: ssh_info, entry 68
                 MOVE    PC, t_ssh_hostkey  ; +52: ssh_hostkey, entry 69
                 MOVE    PC, t_sha512_init  ; +54: sha512_init, entry 70
                 MOVE    PC, t_sha512_end  ; +56: sha512_end, entry 71
                 MOVE    PC, t_ed25519   ; +58: ed25519_sign, entry 72
-
-; t_ssh_none: the entries 65 to 68 of SSH (doc/SSH.md, issue #245),
-; until their stages write them. R1 = MON_E_SSHPROTO.
-t_ssh_none
-                MOVE    R1, MON_E_SSHPROTO
-                RET
 
 ; tls_area: R1 = the address of the TLS area in the program's RAM, below
 ; 0x04000000, where the byte windows reach it: TLS_WORDS words below the

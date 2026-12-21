@@ -4,14 +4,15 @@
 It runs the ROM of the tests with tls/build/sshnet.bin, the program of
 tls/test/sshnet.nasm, in niceemu with --eth-udp and --eth-peer, whose
 frames go to lib/tcppeer.py, the host 10.0.0.2, and with a card whose
-NICE/SSH/HOSTKEY is a key that ssh-keygen makes. The program listens on
-a port for each case, and the peer connects to each: the clients of
-lib/sshpeer.py, and OpenSSH's ssh through a bridge from a port of the
-PC. It checks the results that the program stores and what the clients
-saw: the handshake up to SERVICE_ACCEPT, the server's signature, its keys
-against the client's, at most SV_STEPS steps of the CPU in a call of
-ssh_state, and the faults, each with its error, the connection closed,
-and the secrets cleared.
+NICE/SSH/HOSTKEY is a key that ssh-keygen makes. The program serves an
+echo on a port for each case, 4 of them at once, and the peer connects to
+each: the clients of lib/sshpeer.py, and OpenSSH's ssh through a bridge
+from a port of the PC. It checks the results that the program stores and
+what the clients saw: the handshake, the login, the channel, the bytes
+echoed, a key exchange again, the end of the session, the server's
+signature, its keys against the client's, at most SV_STEPS steps of the
+CPU in a call, and the faults, each with its error, the connection
+closed, and the secrets cleared.
 
 It prints a line for each check, and last how many passed, and exits with
 status 1 when one fails. niceemu must be built, with make -C
@@ -22,6 +23,7 @@ and mtools.
 """
 
 import os
+import random
 import re
 import socket
 import subprocess
@@ -32,39 +34,53 @@ from typing import Dict, List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib.tcppeer import Peer  # noqa: E402
-from lib.sshpeer import Bridge, Ssh, host_card, public_raw  # noqa: E402
+from lib.sshpeer import Bridge, Ssh, host_card, public_raw, u32  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NICEEMU = os.path.join(REPO, "nice_cpu", "emulator", "zig-out", "bin", "niceemu")
 MONITOR = os.path.join(REPO, "build", "rom_test.bin")
 PROGRAM = os.path.join(REPO, "tls", "build", "sshnet.bin")
 RESULTS = 0x41000
-CASE_WORDS = 45                         # ssh_listen, ssh_state, the phase, the steps, the keys
-SV_STEPS = 1200000                      # the most steps of a call of ssh_state
-HANDSHAKE, PEER_CLOSED = 6, 3
+CASE_WORDS = 70                         # as sshnet.nasm's R_ names lay them out
+SV_STEPS = 1200000                      # the most steps of a call
+PEER_CLOSED, ABORTED = 3, 33
+E_THANDLE = -50
 E_SSHPROTO, E_SSHALG, E_SSHTAG, E_SSHTIME = -70, -71, -72, -73
-PH_VERSION, PH_KEXINIT, PH_ECDH, PH_X2, PH_SERVICE, PH_AUTH = 1, 2, 3, 5, 8, 9
+PH_VERSION, PH_KEXINIT, PH_ECDH, PH_X2, PH_SERVICE, PH_OPEN = 1, 2, 3, 5, 8, 10
 OPENSSH = "openssh"
-# The cases, from the port 2200 on, as sshnet.nasm's sn.ports: the mode of
-# the client, or OPENSSH, what ssh_state gives last, and the phase, or None
-# for any
-CASES: List[Tuple[str, int, Optional[int]]] = [
-    ("", HANDSHAKE, PH_AUTH),
-    ("split", HANDSHAKE, PH_AUTH),
-    ("guess", HANDSHAKE, PH_AUTH),
-    (OPENSSH, HANDSHAKE, PH_AUTH),
-    ("noalg", E_SSHALG, PH_KEXINIT),
-    ("nostrict", E_SSHALG, PH_KEXINIT),
-    ("flip", E_SSHTAG, PH_SERVICE),
-    ("long", E_SSHPROTO, PH_ECDH),
-    ("early", E_SSHPROTO, PH_ECDH),
-    ("badver", E_SSHPROTO, PH_VERSION),
-    ("drop", PEER_CLOSED, None),
-    ("zero", E_SSHPROTO, PH_X2),
-    ("disconnect", PEER_CLOSED, PH_SERVICE),
-    ("nohostkey", E_SSHALG, PH_KEXINIT),
-    ("slow", E_SSHTIME, PH_KEXINIT),
-    ("lf", HANDSHAKE, PH_AUTH),
+# The cases, from the port 2200 on, as many as sshnet.nasm's SN_CASES: the
+# mode of the client, or OPENSSH, what ends the session, the phase then, or
+# None for any, and the bytes that the client sends to its shell. Those
+# that end with PEER_CLOSED in PH_OPEN went the whole way.
+CASES: List[Tuple[str, int, Optional[int], int]] = [
+    ("", PEER_CLOSED, PH_OPEN, 65536),
+    (OPENSSH, PEER_CLOSED, PH_OPEN, 65536),
+    ("slow", E_SSHTIME, PH_KEXINIT, 0),
+    ("noshell", E_SSHTIME, PH_OPEN, 0),
+    ("split", PEER_CLOSED, PH_OPEN, 2000),
+    ("guess", PEER_CLOSED, PH_OPEN, 1000),
+    ("lf", PEER_CLOSED, PH_OPEN, 1000),
+    ("window", PEER_CLOSED, PH_OPEN, 16384),
+    ("rekey", PEER_CLOSED, PH_OPEN, 32768),
+    ("requests", PEER_CLOSED, PH_OPEN, 100),
+    ("password", PEER_CLOSED, PH_OPEN, 100),
+    ("longname", PEER_CLOSED, PH_OPEN, 100),
+    ("close", PEER_CLOSED, PH_OPEN, 1500),
+    ("abort", ABORTED, PH_OPEN, 100),
+    ("noalg", E_SSHALG, PH_KEXINIT, 0),
+    ("nostrict", E_SSHALG, PH_KEXINIT, 0),
+    ("flip", E_SSHTAG, PH_SERVICE, 0),
+    ("long", E_SSHPROTO, PH_ECDH, 0),
+    ("early", E_SSHPROTO, PH_ECDH, 0),
+    ("badver", E_SSHPROTO, PH_VERSION, 0),
+    ("drop", PEER_CLOSED, None, 0),
+    ("zero", E_SSHPROTO, PH_X2, 0),
+    ("disconnect", PEER_CLOSED, PH_SERVICE, 0),
+    ("nohostkey", E_SSHALG, PH_KEXINIT, 0),
+    ("overwin", E_SSHPROTO, PH_OPEN, 10),
+    ("badchan", E_SSHPROTO, PH_OPEN, 10),
+    ("nochan", E_SSHPROTO, PH_OPEN, 0),
+    ("rekey2", E_SSHPROTO, PH_ECDH, 4000),
 ]
 
 passed = 0
@@ -99,7 +115,7 @@ class OpenSsh:
     """OpenSSH's ssh, run on a port of the PC whose connection a Bridge
     takes to the board's port."""
 
-    def __init__(self, tmp: str, peer: Peer, board_port: int, pub: str) -> None:
+    def __init__(self, tmp: str, peer: Peer, board_port: int, pub: str, data: bytes) -> None:
         self.listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.listener.bind(("127.0.0.1", 0))
         self.listener.listen(1)
@@ -109,13 +125,17 @@ class OpenSsh:
             f.write(f"[127.0.0.1]:{port} " + " ".join(open(pub).read().split()[:2]) + "\n")
         self.port = port
         self.log = os.path.join(tmp, "ssh.log")
+        self.data = data
+        self.out = os.path.join(tmp, "ssh.out")
+        stdin = os.path.join(tmp, "ssh.in")
+        with open(stdin, "wb") as g:
+            g.write(data)
         self.proc = subprocess.Popen(
-            ["ssh", "-F", "/dev/null", "-vvv", "-p", str(port), "-o", "BatchMode=yes",
+            ["ssh", "-F", "/dev/null", "-T", "-vvv", "-p", str(port), "-o", "BatchMode=yes",
              "-o", "StrictHostKeyChecking=yes", "-o", f"UserKnownHostsFile={known}",
              "-o", "GlobalKnownHostsFile=/dev/null", "-o", "IdentitiesOnly=yes",
-             "-o", "IdentityFile=/dev/null", "test@127.0.0.1", "true"],
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=open(self.log, "w"))
+             "-o", "IdentityFile=/dev/null", "-o", "RekeyLimit=16K", "test@127.0.0.1"],
+            stdin=open(stdin, "rb"), stdout=open(self.out, "wb"), stderr=open(self.log, "w"))
 
         def accept() -> None:
             sock, _ = self.listener.accept()
@@ -124,7 +144,9 @@ class OpenSsh:
         threading.Thread(target=accept, daemon=True).start()
 
     def stop(self) -> str:
-        if self.proc.poll() is None:
+        try:
+            self.proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
             self.proc.kill()
         self.proc.wait()
         self.listener.close()
@@ -148,7 +170,7 @@ def run(tmp: str, peer: Peer, card: str) -> Tuple[Dict[int, int], int]:
             [NICEEMU, "-i", inp, "-d", f"{RESULTS:#x}:{CASE_WORDS * len(CASES)}", "--eth-udp",
              f"127.0.0.1:{peer.emu_port}", "--eth-peer", f"127.0.0.1:{peer.port}",
              "--sd0", card, image],
-            capture_output=True, timeout=900)
+            capture_output=True, timeout=400)
         out = res.stdout.decode("latin-1").replace("\r", "")
     except subprocess.TimeoutExpired as e:
         out = (e.stdout or b"").decode("latin-1").replace("\r", "")
@@ -180,40 +202,79 @@ def main() -> None:
         clients: Dict[int, Ssh] = {}
         openssh: Optional[OpenSsh] = None
         with peer.lock:
-            for k, (mode, _, _) in enumerate(CASES):
+            for k, (mode, _, _, size) in enumerate(CASES):
                 if mode == OPENSSH:
                     continue
-                clients[k] = Ssh(host, mode)
+                data = random.Random(k).randbytes(size)
+                if mode == "abort":
+                    data = b"!" + data
+                clients[k] = Ssh(host, mode, data.replace(b"!", b"?") if mode != "abort" else data,
+                                 (b"long-name-" * 8 if mode == "longname" else b"test"),
+                                 (132, 50) if mode == "longname" else (80, 24))
                 peer.connect(2200 + k, clients[k])
-        for k, (mode, _, _) in enumerate(CASES):
+        for k, (mode, _, _, size) in enumerate(CASES):
             if mode == OPENSSH:
-                openssh = OpenSsh(tmp, peer, 2200 + k, key + ".pub")
+                openssh = OpenSsh(tmp, peer, 2200 + k, key + ".pub",
+                                  random.Random(k).randbytes(size).replace(b"!", b"?"))
         words, value = run(tmp, peer, card)
         log = openssh.stop() if openssh is not None else ""
         check("the program stores the words of every case", value == CASE_WORDS * len(CASES),
               f"{value}")
-        for k, (mode, want, phase) in enumerate(CASES):
+        for k, (mode, want, phase, _) in enumerate(CASES):
             name = mode or "plain"
             w = [words.get(RESULTS + CASE_WORDS * k + i, 0) for i in range(CASE_WORDS)]
+            client = clients.get(k)
+            good = want == PEER_CLOSED and phase == PH_OPEN
             check(f"{name}: ssh_listen", signed(w[0]) == 0, f"{signed(w[0])}")
-            check(f"{name}: ssh_state {want}", signed(w[1]) == want, f"{signed(w[1])}")
+            check(f"{name}: the session ends with {want}", signed(w[1]) == want,
+                  f"{signed(w[1])}" + (f", {client.error}" if client is not None else ""))
             if phase is not None:
-                check(f"{name}: the phase {phase}", w[2] == phase, f"{w[2]}")
+                check(f"{name}: in the phase {phase}", w[2] == phase, f"{w[2]}")
             check(f"{name}: at most {SV_STEPS} steps in a call ({w[3]}, {w[4]} in all)",
                   w[3] <= SV_STEPS)
-            rkey, wkey, sid = as_bytes(w[5:21]), as_bytes(w[21:37]), as_bytes(w[37:45])
-            client = clients.get(k)
-            if want == HANDSHAKE and client is not None:
-                check(f"{name}: the client's checks", client.error is None, f"{client.error}")
-                check(f"{name}: SERVICE_ACCEPT", client.accepted, f"{client.messages}")
-                keys = client.next_keys or (b"", b"")
-                check(f"{name}: the keys and the session's identifier are the client's",
-                      rkey == keys[0] and wkey == keys[1] and sid == client.h,
-                      f"{rkey.hex()[:16]} {keys[0].hex()[:16]}")
-            elif want != HANDSHAKE:
-                check(f"{name}: the secrets cleared", not any(w[5:45]))
+            check(f"{name}: MON_TCP_FREE after the close", w[6] == 0, f"{signed(w[6])}")
+            check(f"{name}: the secrets cleared", w[68] == 0)
+            check(f"{name}: ssh_send on the free block", signed(w[69]) == E_THANDLE,
+                  f"{signed(w[69])}")
+            end = 0 if want == ABORTED or good and mode != "close" else want
+            user = as_bytes(w[8:25]).split(b"\0")[0]
+            check(f"{name}: ssh_info's result and end", w[7] == 0 and signed(w[27]) == end,
+                  f"{signed(w[7])} {signed(w[27])}")
+            if client is not None and want not in (ABORTED, PEER_CLOSED) or mode in (
+                    "drop", "disconnect"):
                 check(f"{name}: the server closed the connection",
                       client is not None and client.got_fin)
+            if mode == "abort":
+                check(f"{name}: the server reset the connection",
+                      client is not None and any(c.reset and c.bport == 2200 + k for c in peer.conns))
+            if not good and want != ABORTED:
+                continue
+            check(f"{name}: the user's name", user == (client.user[:64] if client else b"test"),
+                  f"{user!r}")
+            if client is None:
+                continue
+            check(f"{name}: the terminal's size", (w[25], w[26]) == client.size,
+                  f"{w[25]} {w[26]}")
+            check(f"{name}: the client's checks", client.error is None, f"{client.error}")
+            keys = client.first_keys or (b"", b"")
+            check(f"{name}: the keys and the session's identifier are the client's",
+                  as_bytes(w[28:44]) == keys[0] and as_bytes(w[44:60]) == keys[1]
+                  and as_bytes(w[60:68]) == client.sid, f"{as_bytes(w[28:32]).hex()}")
+            if want == ABORTED:
+                continue
+            check(f"{name}: {len(client.data)} bytes echoed", client.echo == client.data
+                  and w[5] == len(client.data), f"{len(client.echo)} {w[5]}")
+            check(f"{name}: the channel's end", client.done, f"{client.closing}")
+            if mode == "rekey":
+                check(f"{name}: new keys", client.rekeys == 1 and client.next_keys != keys)
+            if mode == "requests":
+                kinds = [r[0] for r in client.replies]
+                check(f"{name}: the replies", kinds == [82, 99, 100, 100, 92, 92, 3, 99, 99]
+                      and client.replies[4][1:9] == u32(8, 1)
+                      and client.replies[5][1:9] == u32(9, 3), f"{client.replies}")
+            if mode == "password":
+                check(f"{name}: the method refused once", len(client.replies) == 3,
+                      f"{client.replies}")
         lines = [
             ("ssh: the exchange", "kex: algorithm: curve25519-sha256"),
             ("ssh: the host key", "Server host key: ssh-ed25519 " + fp),
@@ -222,6 +283,12 @@ def main() -> None:
             ("ssh: strict KEX", "will use strict KEX ordering"),
             ("ssh: SERVICE_ACCEPT", "SSH2_MSG_SERVICE_ACCEPT received"),
         ]
+        assert openssh is not None
+        check("ssh: exit status 0", openssh.proc.returncode == 0, f"{openssh.proc.returncode}")
+        echo = open(openssh.out, "rb").read()
+        check(f"ssh: {len(openssh.data)} bytes echoed", echo == openssh.data, f"{len(echo)}")
+        rekeys = log.count("SSH2_MSG_NEWKEYS received") - 1
+        check(f"ssh: key exchanges again ({rekeys})", rekeys >= 2)
         for name, text in lines:
             check(name, text in log, log[-1500:] if name == lines[-1][0] else "")
     print(f"{passed}/{passed + failed} passed")

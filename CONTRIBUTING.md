@@ -1383,19 +1383,24 @@ as on the Nexys4DDR.
 (issue #245, [doc/SSH.md](doc/SSH.md)). It runs `tls/test/sshnet.nasm`
 under the ROM of the tests in `niceemu` with `--eth-udp`, with a card
 whose `NICE/SSH/HOSTKEY` is a key that `ssh-keygen` makes. The program
-listens on a port for each case, and calls `ssh_state` until the
-handshake is done. The clients of `tools/lib/sshpeer.py`, on the ports
-of `tcppeer.py`, check the server's signature and its keys, which must
-be theirs, and ask for `ssh-userauth`: in one piece, in pieces of 7
-bytes, with a guessed packet that the server drops, and with a version
-line that ends in LF alone. Others break the protocol: an algorithm
-missing, no strict KEX, no `ssh-ed25519`, a changed byte, a packet too
-long, a message out of place, a version line of SSH 1, a drop in the
-middle, a point of a small order, a disconnect, and a client that stops,
-which ends the handshake after 30 seconds. Each must end with its error,
-the connection closed, and the secrets cleared. OpenSSH's `ssh`, through
-a bridge from a port of the PC, must reach `SERVICE_ACCEPT`, with the
-key's fingerprint and strict KEX in its log. Each call of `ssh_state`
+serves 28 sessions, a port for each, 4 at once, and echoes what comes
+until the client's EOF. The clients of `tools/lib/sshpeer.py`, on the
+ports of `tcppeer.py`, check the server's signature and its keys, which
+must be theirs, log in with `none`, open a shell, get their bytes back,
+and see the exit status and the channel's close: 64 KB in one piece, in
+pieces of 7 bytes, with a guessed packet that the server drops, a
+version line that ends in LF alone, a window of 1000 bytes, a key
+exchange again, requests that the server refuses, a password first, and
+a name too long. Others break the protocol: an algorithm missing, no
+strict KEX, no `ssh-ed25519`, a changed byte, a packet too long, a
+message out of place, a version line of SSH 1, a drop in the middle, a
+point of a small order, a disconnect, data past the window, on another
+channel, or before there is one, and two key exchanges at once. Two
+stop, before the key exchange and before the shell, which ends the
+handshake after 30 seconds. Each must end with its error, the connection
+closed, and the secrets cleared. OpenSSH's `ssh`, through a bridge from a
+port of the PC, must get 64 KB back with `RekeyLimit=16K`, and end with
+the exit status 0. Each call of an entry
 must take at most 1.2M steps of the CPU. It needs Python's
 `cryptography`, `ssh`, `ssh-keygen`, `mkfs.fat`, and mtools, and takes
 about 40 seconds.

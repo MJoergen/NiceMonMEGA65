@@ -230,7 +230,7 @@ enum {
     MON_E_SSHTAG = -72, MON_E_SSHTIME = -73,
 };
 // The words of a session block of mon_ssh_listen, in the program's RAM
-enum { MON_SSH_WORDS = 1688 };
+enum { MON_SSH_WORDS = 2259 };
 
 // A connection opened to a port of an IP address, with the rings of
 // MON_TCP_SIZES(rx, tx) bytes, each 64 or more, in the control block cb. Waits
@@ -541,12 +541,41 @@ MON_ENTRY(sha384_end) int mon_sha384_end(mon_sha384_ctx *c,
 MON_ENTRY(ssh_listen) int mon_ssh_listen(int h, unsigned *block,
                                          const char *path);
 
-// The handshake of the block's session, by a step of some 10 ms at each
-// call: MON_TCP_LISTEN until a client connects, MON_TCP_HANDSHAKE during
-// the handshake, or once the session ended, its error, MON_E_SSHPROTO to
-// MON_E_SSHTIME or one of TCP, or MON_TCP_PEER_CLOSED. MON_E_THANDLE for a
-// block that holds no session. Entry 64.
+// The state of the block's session, after a step of it of some 10 ms, as
+// mon_ssh_send and mon_ssh_recv take one: MON_TCP_LISTEN until a client
+// connects, MON_TCP_HANDSHAKE until its shell is open, MON_TCP_OPEN, and
+// MON_TCP_PEER_CLOSED after its EOF. Once the session ended, its error,
+// MON_E_SSHPROTO to MON_E_SSHTIME or one of TCP, or MON_TCP_PEER_CLOSED
+// after the client's close, until mon_ssh_close; then MON_TCP_CLOSING until
+// the TCP handle is free, and MON_TCP_FREE, as for a block that holds no
+// session. The TCP control block stays the ROM's until then too. Entry 64.
 MON_ENTRY(ssh_state) int mon_ssh_state(unsigned *block);
+
+// Bytes of the session's channel, as mon_tcp_send: the bytes taken, 0 when
+// none fit, or while the handshake or a key exchange runs, MON_E_TCLOSED
+// once the session ended, or its error. Up to 1024 bytes a call. Entry 65.
+MON_ENTRY(ssh_send) int mon_ssh_send(unsigned *block, const void *p, int n);
+
+// The bytes of the session's channel, as mon_tcp_recv: the bytes copied, 0
+// when none wait, MON_E_TEOF after the client's EOF or close once every byte
+// is read, MON_E_TCLOSED after mon_ssh_close, or the session's error. Entry 66.
+MON_ENTRY(ssh_recv) int mon_ssh_recv(unsigned *block, void *p, int n);
+
+// The end of the session: with abort 0, the exit status 0 and the channel's
+// close after the bytes that wait, then TCP's close; with 1, a RST, and the
+// block is free at once. 0, or MON_E_THANDLE. Entry 67.
+MON_ENTRY(ssh_close) int mon_ssh_close(unsigned *block, int abort);
+
+// What the block knows of its session: the user's name of the login, the
+// terminal's size, 0 until the client sends one, and the session's end, its
+// error or MON_TCP_PEER_CLOSED, 0 while it runs. 0, or MON_E_THANDLE. Entry
+// 68.
+typedef struct {
+    char user[68];                  // up to 64 bytes and a 0
+    int cols, rows;
+    int end;
+} mon_ssh_info_t;
+MON_ENTRY(ssh_info) int mon_ssh_info(unsigned *block, mon_ssh_info_t *info);
 
 // The fingerprint of the block's host key, SHA-256 of its public key's
 // blob, written to fp, at a multiple of 4: ssh-keygen -l prints it in
