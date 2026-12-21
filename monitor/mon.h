@@ -563,7 +563,7 @@ MON_ENTRY(ssh_recv) int mon_ssh_recv(unsigned *block, void *p, int n);
 
 // The end of the session: with abort 0, the exit status 0 and the channel's
 // close after the bytes that wait, then TCP's close; with 1, a RST, and the
-// block is free at once. 0, or MON_E_THANDLE. Entry 67.
+// block is free at once, also when its session failed or closes. 0, or MON_E_THANDLE. Entry 67.
 MON_ENTRY(ssh_close) int mon_ssh_close(unsigned *block, int abort);
 
 // What the block knows of its session: the user's name of the login, the

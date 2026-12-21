@@ -364,9 +364,10 @@ tlstest: $(EMU) build/rom_test.bin build/rom_test_32k.bin
 
 # The SSH server in niceemu against tools/lib/sshpeer.py and OpenSSH's ssh
 # (doc/SSH.md, issue #245)
-sshtest: $(EMU) build/rom_test.bin
+sshtest: $(EMU) build/rom_test.bin build/rom_test_32k.bin
 	$(MAKE) -C tls build/sshnet.bin
 	$(PYTHON) tools/sshtest.py
+	$(PYTHON) basic/test/ssh.py $(EMU) build/rom_test.bin build/rom_test_32k.bin
 
 # The ECMA-55 conformance suite on BASIC in niceemu (basic/Makefile)
 ecma55: $(EMU) build/rom_test.bin

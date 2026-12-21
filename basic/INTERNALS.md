@@ -183,7 +183,7 @@ used.
 | `0xFFFFE911` | `V_SNEXT` | `basic_snd` | The sound: the earliest end of a note, in the low word of `TI` |
 | `0xFFFFE912` | `V_SON` | `basic_snd` | The channels whose note has an end, a bit each, and `SND_FEED` while `SAMPLE` has words left |
 | `0xFFFFE913` | `V_VOL` | `basic_snd` | `VOL`, 0 to 15 |
-| `0xFFFFE914`–`E917` | `V_TCH` | `basic_net` | TCP: the block of each of the 4 channels (`TCH_N`) on the heap, or 0 while it is closed |
+| `0xFFFFE914`–`E917` | `V_TCH` | `basic_net` | TCP: the block of each of the 4 channels (`TCH_N`) on the heap, or 0 while it is closed. The block's first word is the monitor's handle, or with SSH the address of the session block, after the rings (#245) |
 | `0xFFFFE918`–`E91F` | `V_SEND` | `basic_snd` | The end of each channel's note |
 | `0xFFFFE920`–`E923` | `V_ENT` | `basic` | `DIR`: an entry of `fs_readname` |
 | `0xFFFFE924`–`EA23` | `V_NAME` | `basic` | `DIR`: the entry's name, 256 words |
@@ -196,6 +196,7 @@ used.
 | `0xFFFFEAA4` | `FIND_PAT` | `basic_edit` | In `V_TBUF`: the text that `FIND` searches and a 0, then `CHANGE`'s new text and a 0 |
 | `0xFFFFEAA4`–`EAD3` | `V_NTPQ` | `basic` | In `V_TBUF`: `NTP`'s query |
 | `0xFFFFEAD4`–`EB03` | `V_NTPA` | `basic` | In `V_TBUF`: `NTP`'s answer |
+| `0xFFFFEBA4`–`EBB7` | `V_TINF` | `basic_net` | In `V_TBUF`: what `ssh_info` writes for `TCPUSER$`, `TCPCOLS`, and `TCPROWS`, 20 words, and `ssh_hostkey` for `SSHKEY$` (#245) |
 | `0xFFFFECA8`–`ECA9` | `V_TSRC` | `basic` | TFTP: the packet's source, its IP address and port |
 | `0xFFFFECAA` | `V_LBEG` | `basic` | `LOAD` from a file: the line, `V_LINE` or `V_BLINE` |
 | `0xFFFFECAB` | `V_LLIM` | `basic` | `LOAD` from a file: the word after the line's last character |

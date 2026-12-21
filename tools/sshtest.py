@@ -34,7 +34,7 @@ from typing import Dict, List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib.tcppeer import Peer  # noqa: E402
-from lib.sshpeer import Bridge, Ssh, host_card, public_raw, u32  # noqa: E402
+from lib.sshpeer import OpenSsh, Ssh, host_card, public_raw, u32  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NICEEMU = os.path.join(REPO, "nice_cpu", "emulator", "zig-out", "bin", "niceemu")
@@ -109,48 +109,6 @@ def free_port(kind: int = socket.SOCK_DGRAM) -> int:
 
 def as_bytes(words: List[int]) -> bytes:
     return b"".join(w.to_bytes(4, "little") for w in words)
-
-
-class OpenSsh:
-    """OpenSSH's ssh, run on a port of the PC whose connection a Bridge
-    takes to the board's port."""
-
-    def __init__(self, tmp: str, peer: Peer, board_port: int, pub: str, data: bytes) -> None:
-        self.listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.listener.bind(("127.0.0.1", 0))
-        self.listener.listen(1)
-        port = self.listener.getsockname()[1]
-        known = os.path.join(tmp, "known_hosts")
-        with open(known, "w") as f:
-            f.write(f"[127.0.0.1]:{port} " + " ".join(open(pub).read().split()[:2]) + "\n")
-        self.port = port
-        self.log = os.path.join(tmp, "ssh.log")
-        self.data = data
-        self.out = os.path.join(tmp, "ssh.out")
-        stdin = os.path.join(tmp, "ssh.in")
-        with open(stdin, "wb") as g:
-            g.write(data)
-        self.proc = subprocess.Popen(
-            ["ssh", "-F", "/dev/null", "-T", "-vvv", "-p", str(port), "-o", "BatchMode=yes",
-             "-o", "StrictHostKeyChecking=yes", "-o", f"UserKnownHostsFile={known}",
-             "-o", "GlobalKnownHostsFile=/dev/null", "-o", "IdentitiesOnly=yes",
-             "-o", "IdentityFile=/dev/null", "-o", "RekeyLimit=16K", "test@127.0.0.1"],
-            stdin=open(stdin, "rb"), stdout=open(self.out, "wb"), stderr=open(self.log, "w"))
-
-        def accept() -> None:
-            sock, _ = self.listener.accept()
-            with peer.lock:
-                peer.connect(board_port, Bridge(sock))
-        threading.Thread(target=accept, daemon=True).start()
-
-    def stop(self) -> str:
-        try:
-            self.proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            self.proc.kill()
-        self.proc.wait()
-        self.listener.close()
-        return open(self.log, errors="replace").read()
 
 
 def run(tmp: str, peer: Peer, card: str) -> Tuple[Dict[int, int], int]:

@@ -4,8 +4,8 @@ This is the design note of issue #245: an SSH server in the TLS image,
 for the BBS of #208, whose request is MJoergen/nice_bbs#1. It is built
 on the pieces of the TLS image ([TLS.md](TLS.md)): SHA-256, ChaCha20
 and Poly1305, X25519, SHA-384's SHA-512, and the random words. Stages 0
-to 4, the frame, the pieces, the host key, the transport, and the
-channel, are written.
+to 5, the frame, the pieces, the host key, the transport, the channel,
+and BASIC's statements, are written.
 
 ## Contents
 
@@ -144,7 +144,7 @@ Table 1.14, entries 63 to 72, after `ecdsa_verify`. Each fails with
 | `ssh_state` | R1 the session block. As `tcp_state`, on the block's handle, and goes on with the handshake by a step. `MON_TCP_LISTEN` until a client connects, `MON_TCP_HANDSHAKE`, a new state, from the TCP connection until the shell is open, then `MON_TCP_OPEN`. `MON_TCP_PEER_CLOSED` after the client's EOF, the channel's close, or its disconnect. A session that failed gives its error until `ssh_close`. After `ssh_close`, `MON_TCP_CLOSING`, then `MON_TCP_FREE`, as for a block with no session. |
 | `ssh_send` | As `tcp_send`, with the block in R1, on the session's channel. Takes what the client's window and the TCP ring let go. Goes on with the handshake or a new key exchange by a step. |
 | `ssh_recv` | As `tcp_recv`, with the block in R1, on the session's channel. Gives the bytes of the channel's data, and answers the rest. Goes on by a step. |
-| `ssh_close` | R1 the block, R2 0 or 1. With 0, sends `exit-status` 0, EOF, and the channel's close after the bytes that wait, then closes TCP. With 1, aborts TCP, and the block is free at once. |
+| `ssh_close` | R1 the block, R2 0 or 1. With 0, sends `exit-status` 0, EOF, and the channel's close after the bytes that wait, then closes TCP. With 1, aborts TCP, and the block is free at once, also when its session failed or closes. Once the block is free, its secrets and its host key are cleared. |
 | `ssh_info` | R1 the block, R2 the word address of 20 words. Writes the user's name, up to 64 bytes and a 0, packed, 17 words, the terminal's columns and rows, and the session's end, 0 while it runs. |
 | `ssh_hostkey` | R1 a session block that `ssh_listen` filled, R2 the word address of 8 words. Writes the fingerprint's 32 bytes. → R1 0, or `MON_E_SSHKEY` for a block with no key. |
 | `sha512_init`, `sha512_end` | As `sha384_init` and `sha384_end`, with `sha384_add` between. `sha512_end` writes 16 words. |
@@ -233,10 +233,19 @@ step of the CPU takes a cycle, which stage 6 measures.
   `TCPROWS(N)`, the terminal's size.
 - `SSHKEY$`, the host key's fingerprint, `SHA256:` and its base64, for
   the card's key.
-- The failures are `ER` 113 with new `DS` values after TLS's 80: `No
-  SSH host key`, `SSH protocol error`, `No SSH algorithm in common`,
+- The failures are `ER` 113 with the `DS` values 81 to 85, after TLS's
+  80: `No SSH host key`, `SSH protocol error`, `No SSH algorithm in common`,
   `Bad SSH packet`, and `SSH handshake too slow`.
-- `HELP`, and `basic/README.md`'s sections of TCP.
+- A failure closes the channel, and is raised once, by the function or
+  the statement on that channel that meets it, never by one on another
+  channel. The channel can listen again once `TCPSTATE` is 0.
+- The session block is in the channel's block of the heap, after the
+  rings. Its address stands in the place of the TCP handle, which is how
+  BASIC knows a channel with SSH, and the block itself keeps the handle.
+  The monitor may give the handle of a session that ended to a new
+  channel, so `TCP LISTEN` and `TCP OPEN` set it to -1 in a block that
+  still has it.
+- `HELP`, and `basic/README.md`'s section on SSH.
 
 ## Testing
 
@@ -338,9 +347,15 @@ after each step.
 
 ### Stage 5: BASIC
 
-1. [ ] `TCP LISTEN ..., SSH`, the functions, the `DS` values, and
-       `HELP`. Test: `basic/test/ssh.py`, with the errors trapped, in
-       `make sshtest`.
+1. [x] `TCP LISTEN ..., SSH`, the functions, the `DS` values, and
+       `HELP`. Test: `basic/test/ssh.py`, 47 checks, in `make sshtest`:
+       an echo on 4 channels at once, of `sshpeer.py`'s clients and of
+       OpenSSH's `ssh`, 4 clients that fail, with the errors trapped, a
+       close, a reset of a channel that closes, the handle of an ended
+       session used again, the heap's words after it all, a card with no
+       key, and the ROM with no TLS image. The step also made
+       `ssh_close` with 1 free a session that failed or closes, whose
+       TCP the monitor still used, and clear the host key.
 
 ### Stage 6: the board
 

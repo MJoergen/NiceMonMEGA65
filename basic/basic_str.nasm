@@ -650,7 +650,7 @@ s_num_arg
 SFNS
                 .DAT    f_chr, f_str, f_hex, f_left, f_mid, f_right, f_time, f_err, f_ds, f_http, f_url
                 .DAT    f_dirs, f_udps, f_udpip, f_string, f_upper, f_lower, f_trim, f_bin
-                .DAT    f_tcps, f_tcpip, f_unpack
+                .DAT    f_tcps, f_tcpip, f_unpack, f_tcpus, f_sshk
 
 ; CHR$(N): the character of code N, 0 to 255
 f_chr
@@ -996,7 +996,7 @@ p_snum
                 JMP     @SNUMS[R1]
 SNUMS
                 .DAT    f_len, f_asc, f_val, f_instr, f_usr, f_rplay, f_bget, f_eof, f_lof
-                .DAT    f_tcpst, f_rinstr, f_pack
+                .DAT    f_tcpst, f_rinstr, f_pack, f_tcpcol, f_tcprow
 
 ; LEN(A$): its characters
 f_len

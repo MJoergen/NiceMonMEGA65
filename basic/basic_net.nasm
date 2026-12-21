@@ -7,9 +7,10 @@
 ; reads one from the card, and DIR "IP", its listing (issue #84); and
 ; SAVE "NAME", "IP" and BSAVE "NAME", A, N, "IP", which write a file to
 ; the server (issue #155); UDP OPEN, UDP SEND, UDP CLOSE, UDP$,
-; UDPIP$, and UDPPORT, a program's datagrams (issue #194); and TCP
-; LISTEN, TCP OPEN, TCP SEND, TCP CLOSE, TCP$, TCPSTATE, and TCPIP$, a
-; program's connections (issue #207). They reach the monitor through the
+; UDPIP$, and UDPPORT, a program's datagrams (issue #194); TCP LISTEN,
+; TCP OPEN, TCP SEND, TCP CLOSE, TCP$, TCPSTATE, and TCPIP$, a program's
+; connections (issue #207); and with SSH, TCPUSER$, TCPCOLS, TCPROWS, and
+; SSHKEY$ (issue #245). They reach the monitor through the
 ; entries of the dispatch table alone (issue #152).
 ;
 ; The statements are routines as those of basic_cmd.nasm are, which
@@ -215,22 +216,37 @@ prog_drop
 ; gone or aborted. A failure of TLS on the channel, MON_E_NOTLS to
 ; MON_E_TLSCERT, which tls_fail gives the numbers E_TLSNO to E_TLSCERT,
 ; resets it, and is raised, with the alert's number in V_HSTAT.
+;
+; A channel of TCP LISTEN with SSH (issue #245, doc/SSH.md) has a session
+; block of MON_SSH_WORDS words after its rings, and the first word of its
+; block is the address of the session block, PROGRAM or above, in the
+; place of the handle: its TCP, SEND, TCP$, TCPSTATE, and CLOSE go to the
+; entries 64 to 67, ssh_state to ssh_close, and each of them takes the
+; handshake a step further. A failure of SSH on the channel,
+; MON_E_SSHPROTO to MON_E_SSHTIME, closes it, and is raised by the
+; statement or the function on that channel that meets it, not by one on
+; another. TCP$ gives the bytes that came before it first.
 V_TCH           .EQU    0xFFFFE914      ; the block of each channel, or 0, TCH_N words
 V_TLSCH         .EQU    0xFFFFE7DD      ; the word of V_TCH of the channel with TLS, -1 for HTTP$, or 0
 TCH_N           .EQU    4               ; the channels, as many as the monitor's connections
 TCP_CB          .EQU    32              ; the words of the monitor's control block before its rings
 TCH_RIP         .EQU    6               ; in a block: the peer's IP address, the control block's word 5
+SSH_H           .EQU    1               ; in a session block: its TCP handle, or -1 (ssh_server.nasm's SB_HANDLE)
+V_TINF          .EQU    V_TBUF+256      ; what ssh_info and ssh_hostkey write, 20 words,
+TINF_COLS       .EQU    17              ; and in it the terminal's columns,
+TINF_ROWS       .EQU    18              ; and its rows
 TCH_RINGS       .EQU    0x02000200      ; the rings without R and S, 512 bytes each
 TCH_WAIT        .EQU    10000000        ; the microseconds that TCP SEND waits for a peer that takes nothing
 TS_LISTEN       .EQU    5               ; the state of a handle that listens
 T_LISTEN        .EQU    K_SEP*K+10      ; the tokens of LISTEN,
 T_TLS           .EQU    K_SEP*K+11      ; of TLS,
+T_SSH           .EQU    T_TLS+1         ; of SSH,
 T_TCPS          .EQU    K_SFN*K+19      ; of TCP$,
 T_TCPIPS        .EQU    K_SFN*K+20      ; of TCPIP$,
 T_TCPSTATE      .EQU    K_SNUM*K+9      ; and of TCPSTATE
 
-; TCP LISTEN#N, P [, R, S], TCP OPEN#N, H$, P [, R, S] [, TLS], TCP
-; SEND#N, A$ [, K], and TCP CLOSE [#N [, 1]], each a routine below
+; TCP LISTEN#N, P [, R, S] [, SSH], TCP OPEN#N, H$, P [, R, S] [, TLS],
+; TCP SEND#N, A$ [, K], and TCP CLOSE [#N [, 1]], each a routine below
 st_tcp
                 MOVE    R1, @R8++
                 CMP     R1, T_LISTEN
@@ -270,7 +286,7 @@ st_tcp
 ; tch_close: tcp_close of the channel R7 of the block R6, with R8 0 to
 ; close, or 1 to reset, which closes the channel too. With TLS, a close
 ; is tls_close, which sends close_notify first, and a reset frees the TLS
-; area, then resets. Uses R1-R6.
+; area, then resets. With SSH, either is ssh_close. Uses R1-R6.
 tch_close
                 TST     R8
         ?!Z     CLR     @R7
@@ -287,7 +303,9 @@ tch_close
 :
                 MOVE    R1, @R6
                 MOVE    R2, R8
-                JMP     TCP_CLOSE       ; which returns to the caller
+                CMP     R1, PROGRAM
+        ?C      JMP     TCP_CLOSE       ; which returns to the caller
+                JMP     SSH_CLOSE
 
 ; tch_gone: the channel's word R2 cleared, as its handle is gone, and the
 ; TLS area freed when it is the channel with TLS. Keeps R1, R2, and R6.
@@ -308,7 +326,9 @@ tch_gone
                 RET
 
 ; TCP LISTEN: tcp_listen, entry 31, of a new block for channel N, on port
-; P; R10 is P
+; P, and with SSH, ssh_listen, entry 63, which reads the host key from
+; the card; R10 is P, R11 not 0 for SSH, and R12 the session block's
+; offset in the block
 tcp_listen
                 CALL    tch_hash        ; N
                 PUSH    R1
@@ -317,8 +337,11 @@ tcp_listen
                 CALL    eval_word       ; P
                 PUSH    R1
                 CALL    tch_rings
-                TST     R3
-        ?!Z     JMP     err_syntax      ; no TLS for a server
+                CMP     R3, 1
+        ?Z      JMP     err_syntax      ; no TLS for a server
+                CLR     R12
+                MOVE[M] R11, R3
+        ?!Z     MOVE    R12, MON_SSH_WORDS
                 MOVE    R2, R1
                 POP     R10
                 POP     R1
@@ -329,11 +352,26 @@ tcp_listen
                 MOVE    R2, R10
                 CALL    TCP_LISTEN
                 POP     R6
+                CALL    tch_done
+                TST     R11
+        ?Z      RET
+                MOVE    R1, @R6         ; SSH
+                ADD     R2, R6, R12
+                CLR     R3
+                CALL    SSH_LISTEN
+                TST     R1
+        ?!Z     JMP     tch_undo
+                MOVE    R6, @R7         ; which the entry changed
+                ADD     @R6, R6, R12
+                RET
+
 ; tch_done: the end of TCP LISTEN and TCP OPEN, with R1 the handle or the
 ; failure, raised with io_fail, R7 the channel's word, and R6 its block:
 ; the handle to the block, and the block to the channel. Any other
 ; channel whose block has that handle is closed first: its handle was
-; freed in the entry's poll, after tch_all (issue #243). Uses R1-R6.
+; freed in the entry's poll, after tch_all (issue #243). One with SSH
+; only loses the handle, as its session may still have bytes for TCP$, and
+; its end for TCPSTATE. Uses R1-R6.
 tch_done
                 TST     R1
         ?N      JMP     io_fail
@@ -341,15 +379,23 @@ tch_done
                 MOVE    R2, V_TCH       ; R7's word is 0 still
 :
                 MOVE[M] R3, @R2
-        ?Z      JMP     :+              ; closed
-                CMP     @R3, R1
-        ?Z      CALL    tch_gone        ; the same handle: freed
+        ?Z      JMP     td_next         ; closed
+                MOVE    R3, @R3
+                CMP     R3, PROGRAM
+        ?C      JMP     :+
+                CMP     @SSH_H[R3], R1  ; SSH
+        ?Z      MOVE    @SSH_H[R3], 0xFFFFFFFF
+                JMP     td_next
 :
+                CMP     R3, R1
+        ?Z      CALL    tch_gone        ; the same handle: freed
+td_next
                 MOVE    R2++, R2
                 CMP     R2, V_TCH+TCH_N
         ?!Z     JMP     :--
                 MOVE    @R7, R6
                 RET
+
 
 ; TCP OPEN: tcp_open, entry 26, of a new block for channel N, to port P
 ; of H$, a name or an IP address, which dns_lookup, entry 25, looks up
@@ -369,7 +415,10 @@ tcp_open
                 CALL    eval_word       ; P
                 PUSH    R1
                 CALL    tch_rings
+                CMP     R3, 2
+        ?Z      JMP     err_syntax      ; no SSH for a client
                 MOVE    R11, R3
+                CLR     R12
                 MOVE    R2, R1
                 POP     R9
                 POP     R10
@@ -396,11 +445,14 @@ tcp_open
                 MOVE    R2, R10
                 CALL    TLS_OPEN
                 TST     R1
-        ?!Z     JMP     :+
+        ?!Z     JMP     tch_undo
                 MOVE    @V_TLSCH, R7
                 RET
-:
-                PUSH    R1              ; a failure, the channel reset
+
+; tch_undo: the failure R1 of tls_open, with R2 its alert, or of
+; ssh_listen, on the new channel R7, which is reset, raised with tls_fail
+tch_undo
+                PUSH    R1
                 PUSH    R2
                 MOVE    R6, @R7         ; which the entry changed
                 CLR     @R7
@@ -412,20 +464,21 @@ tcp_open
                 JMP     tls_fail
 
 ; tls_fail: the failure R1 of an entry of TLS, with R2 the alert's number,
-; raised with io_fail: MON_E_NOTLS to MON_E_TLSCERT as E_TLSNO to
-; E_TLSCERT, after BASIC's errors of HTTP$, and the alert kept in V_HSTAT
-; for DS$
+; or of SSH, raised with io_fail: MON_E_NOTLS to MON_E_TLSCERT as E_TLSNO
+; to E_TLSCERT, after BASIC's errors of HTTP$, and MON_E_SSHKEY to
+; MON_E_SSHTIME, which follow, as E_SSHKEY and on, and the alert kept in
+; V_HSTAT for DS$
 tls_fail
                 MOVE    @V_HSTAT, R2
-                SUB     R2, R1, MON_E_TLSCERT
-                CMP     R2, MON_E_NOTLS-MON_E_TLSCERT+1
+                SUB     R2, R1, MON_E_SSHTIME
+                CMP     R2, MON_E_NOTLS-MON_E_SSHTIME+1
         ?C      ADD     R1, R1, E_TLSNO-MON_E_NOTLS
                 JMP     io_fail
 
-; tch_rings: [, R, S] [, TLS] and the end of the statement: R1 the sizes
-; of the rings as tcp_open takes them, R to receive in bits 31..16 and S
-; to send in 15..0, TCH_RINGS without them, each 64 to 65535, else an
-; Illegal quantity, and R3 1 with TLS, else 0
+; tch_rings: [, R, S] [, TLS | SSH] and the end of the statement: R1 the
+; sizes of the rings as tcp_open takes them, R to receive in bits 31..16
+; and S to send in 15..0, TCH_RINGS without them, each 64 to 65535, else
+; an Illegal quantity, and R3 1 with TLS, 2 with SSH, else 0
 tch_rings
                 MOVE    R1, TCH_RINGS
                 PUSH    R1
@@ -434,6 +487,7 @@ tch_rings
                 CMP     @R8++, T_COMMA
         ?!Z     JMP     err_syntax
                 CMP     @R8, T_TLS
+        ?!Z     CMP     @R8, T_SSH
         ?Z      JMP     tr_tls
                 CALL    tch_ring        ; R
                 PUSH    R1
@@ -448,12 +502,14 @@ tch_rings
                 CMP     @R8++, T_COMMA
         ?!Z     JMP     err_syntax
                 CMP     @R8, T_TLS
+        ?!Z     CMP     @R8, T_SSH
         ?!Z     JMP     err_syntax
 tr_tls
-                MOVE    R8++, R8
+                SUB     R3, @R8++, T_TLS-1
+                PUSH    R3
                 CALL    stmt_end
+                POP     R3
                 POP     R1
-                ONE     R3
                 RET
 tr_end
                 CALL    stmt_end
@@ -470,8 +526,9 @@ tch_ring
 ; tch_new: for TCP LISTEN and TCP OPEN, R1 the number of a channel, and
 ; R2 the sizes of its rings: every channel whose handle is free closed,
 ; File open when that channel is not closed, and else a new block for
-; it, pinned, after a sweep: R6 the block, R7 the channel's word, and R2
-; the sizes. Uses R1-R7.
+; it, with R12 words after its rings, pinned, after a sweep: R6 the block,
+; R7 the channel's word, R2 the sizes, and R12 the offset of those words.
+; Uses R1-R7.
 ;
 ; The sweep leaves the room above a pinned block one dead block, a hole,
 ; and moves the live blocks below into it where they fit (issue #239),
@@ -500,6 +557,9 @@ tch_new
                 SHR     R2, R2, 2
                 ADD     R1, R1, R2
                 ADD     R1, R1, TCP_CB+1  ; and the handle and the control block
+                MOVE    R2, R12
+                MOVE    R12, R1
+                ADD     R1, R1, R2
                 ADD     R2, R7, TAG_PIN-V_TCH
                 CALL    gc
                 MOVE    R3, @V_STOP
@@ -546,8 +606,8 @@ tn_end
 ; with poll_tick, up to the end of the connection, or for TCH_WAIT
 ; microseconds with no byte taken, after which the connection is reset;
 ; but no wait for a handle that listens, whose bytes go to its peer once
-; one connects. With K, no wait, and K the bytes taken. A closed channel
-; takes none. R9 is K's address, or 0, R10 the next byte of A$, R11 the
+; one connects, but with SSH, which takes none before the shell is open.
+; With K, no wait, and K the bytes taken. A closed channel takes none. R9 is K's address, or 0, R10 the next byte of A$, R11 the
 ; bytes left, and R12 the bytes taken.
 tcp_send
                 CALL    tch_hash        ; N
@@ -592,8 +652,7 @@ tsend_more
                 TST     R9
         ?!Z     JMP     tsend_end       ; K: no wait
                 MOVE    R6, @R7
-                MOVE    R1, @R6
-                CALL    TCP_STATE
+                CALL    tch_state
                 CMP     R1, TS_LISTEN
         ?Z      JMP     tsend_end
                 SUB     R1, @io.us, @V_TTIME
@@ -613,13 +672,33 @@ tsend_end
                 MOVE    R1, R9
                 JMP     store_var       ; which returns to the caller
 
-; tch_send: tcp_send of R1, R2, and R3, or tls_send on the channel R7
-; with TLS, whose failure tch_tls raises. Uses R1-R6.
+; tch_send: tcp_send of R1, R2, and R3, or on the channel R7 with TLS
+; tls_send, whose failure tch_tls raises, or with SSH ssh_send, whose
+; failure tch_ssh raises. Uses R1-R6.
 tch_send
                 CMP     R7, @V_TLSCH
-        ?!Z     JMP     TCP_SEND        ; which returns to the caller
+        ?Z      JMP     :+
+                CMP     R1, PROGRAM
+        ?C      JMP     TCP_SEND        ; which returns to the caller
+                CALL    SSH_SEND
+                JMP     tch_ssh
+:
                 CALL    TLS_SEND
                 JMP     tch_tls
+
+; tch_ssh: the result R1 of an entry of SSH on the channel R7, kept, but a
+; failure of SSH, which closes the channel and is raised with tls_fail.
+; Uses R1-R6.
+tch_ssh
+                SUB     R2, R1, MON_E_SSHTIME
+                CMP     R2, MON_E_SSHPROTO-MON_E_SSHTIME+1
+        ?!C     RET
+                PUSH    R1
+                MOVE    R6, @R7
+                CLR     R8
+                CALL    tch_close
+                POP     R1
+                JMP     tls_fail
 
 ; tch_tls: the result R1 of an entry of TLS on the channel R7, kept, but
 ; a failure of TLS, which resets the channel and is raised with tls_fail,
@@ -644,7 +723,8 @@ tch_tls
 ; TCP$(N [, M]): up to M bytes that came on channel N, 0 to 255, and 255
 ; without M, by tcp_recv, entry 29, which does not wait, into V_TBUF, as
 ; a string, or "" when none wait, or when the channel is closed or the
-; connection ended; with TLS, by tls_recv. Uses R1-R7.
+; connection ended; with TLS, by tls_recv, and with SSH by ssh_recv. Uses
+; R1-R7.
 f_tcps
                 CMP     @R8++, T_LPAR
         ?!Z     JMP     err_syntax
@@ -675,10 +755,16 @@ f_tcps
                 CALL    TLS_RECV
                 CALL    tch_tls
                 POP     R8
-                JMP     :++
+                JMP     ft_got
 :
+                CMP     R1, PROGRAM
+        ?!C     JMP     :+
                 CALL    TCP_RECV
+                JMP     ft_got
 :
+                CALL    SSH_RECV
+                CALL    tch_ssh
+ft_got
                 MOVE    R2, R1
                 MOVE    R1, V_TBUF
                 DEC     R3, R2
@@ -688,15 +774,17 @@ f_tcps
                 JMP     s_push
 
 ; TCPSTATE(N): the state of channel N, tch's R1, for p_snum, or with
-; TLS, tls_state's, which is 3 after the server's close_notify. Uses
-; R1-R7.
+; TLS, tls_state's, which is 3 after the server's close_notify. A
+; failure of SSH is raised. Uses R1-R7.
 f_tcpst
                 CALL    paren_word
                 CALL    tch
-                CMP     R7, @V_TLSCH
-        ?!Z     JMP     :+
                 TST     R6
         ?Z      JMP     :+
+                CMP     @R6, PROGRAM
+        ?!C     CALL    tch_ssh
+                CMP     R7, @V_TLSCH
+        ?!Z     JMP     :+
                 PUSH    R8
                 MOVE    R1, @R6
                 CALL    TLS_STATE
@@ -717,6 +805,113 @@ f_tcpip
         ?!Z     MOVE    R5, @TCH_RIP[R6]
                 JMP     s_ip
 
+; TCPUSER$(N): the user's name of the login on channel N with SSH, as the
+; client sent it, up to 64 bytes, or "" before it and on any other
+; channel. TCPCOLS(N) and TCPROWS(N): the size of its terminal, likewise,
+; or 0, for p_snum. Use R1-R7.
+f_tcpus
+                CALL    tch_info
+                CLR     R2
+:
+                CALL    tinf_byte
+                TST     R3
+        ?Z      JMP     :+
+                MOVE    @V_TBUF[R2], R3
+                MOVE    R2++, R2
+                JMP     :-
+:
+                MOVE    R1, V_TBUF
+                TST     R2
+        ?Z      JMP     s_push
+                JMP     s_text
+f_tcpcol
+                CALL    tch_info
+                MOVE    @FPU_X_W, @V_TINF+TINF_COLS
+                RET
+f_tcprow
+                CALL    tch_info
+                MOVE    @FPU_X_W, @V_TINF+TINF_ROWS
+                RET
+
+; tch_info: (N), and ssh_info, entry 68, of channel N into V_TINF, or 20
+; words of 0 when it has no SSH. Uses R1-R7.
+tch_info
+                CALL    paren_word
+                CALL    tch
+                MOVE    R2, V_TINF
+:
+                CLR     @R2++
+                CMP     R2, V_TINF+20
+        ?!Z     JMP     :-
+                TST     R6
+        ?Z      RET                     ; closed
+                MOVE    R1, @R6
+                CMP     R1, PROGRAM
+        ?C      RET
+                MOVE    R2, V_TINF
+                JMP     SSH_INFO        ; which returns to the caller
+
+; tinf_byte: R3 = the byte R2 of V_TINF, packed, the first in bits 7..0.
+; Uses R4.
+tinf_byte
+                SHR     R3, R2, 2
+                MOVE    R3, @V_TINF[R3]
+                AND     R4, R2, 3
+                SHL     R4, R4, 3
+                SHR     R3, R3, R4
+                AND     R3, R3, 0xFF
+                RET
+
+; SSHKEY$: the fingerprint of the card's host key, as ssh-keygen -l
+; prints it: SHA256: and its 32 bytes in base64, without the = at the end.
+; ssh_listen, entry 63, reads the key, with no handle, into a session
+; block in the heap that is dead from the start, so that the next sweep
+; takes it, ssh_hostkey, entry 69, gives the bytes, and ssh_close clears
+; the key. R5 is the bit of the bytes that the next character starts at.
+; Uses R1-R7.
+f_sshk
+                MOVE    R1, MON_SSH_WORDS
+                MOVE    R2, 0xFFFFFFFF
+                CALL    salloc
+                MOVE    R7, R1
+                MOVE    R2, R1
+                MOVE    R1, 0xFFFFFFFF
+                CLR     R3
+                CALL    SSH_LISTEN
+                TST     R1
+        ?!Z     JMP     tls_fail
+                MOVE    R1, R7
+                MOVE    R2, V_TINF
+                CALL    SSH_HOSTKEY
+                CLR     @V_TINF+8       ; the byte after them
+                MOVE    R1, R7
+                ONE     R2
+                CALL    SSH_CLOSE
+                MOVE    @V_SPOS, V_FBUF  ; which putc takes, for its 50 characters
+                MOVE    R1, S_SHA
+                CALL    io_b
+                CLR     R5
+:
+                SHR     R2, R5, 3       ; 2 bytes from there,
+                CALL    tinf_byte
+                SHL     R6, R3, 8
+                MOVE    R2++, R2
+                CALL    tinf_byte
+                OR      R6, R6, R3
+                AND     R2, R5, 7       ; and 6 bits of them
+                SUB     R2, 10, R2
+                SHR     R6, R6, R2
+                AND     R6, R6, 0x3F
+                MOVE    R1, @TEXT_B+4*S_B64[R6]
+                CALL    putc
+                ADD     R5, R5, 6
+                CMP     R5, 43*6
+        ?!Z     JMP     :-
+                SUB     R2, @V_SPOS, V_FBUF
+                CLR     @V_SPOS
+                MOVE    R1, V_FBUF
+                JMP     s_text
+
 ; tch_hash: # and the number at R8, R1, for tch
 tch_hash
                 CMP     @R8++, T_HASH
@@ -725,8 +920,8 @@ tch_hash
 
 ; tch: R1 the number of a channel, 1 to 4, else an Illegal quantity: R7
 ; its word of V_TCH, R6 its block, or 0 when it is closed, and R1 its
-; state, as tcp_state, entry 27, gives it, after a poll, or 0 when it is
-; closed. A channel whose handle is free is closed here, its block back
+; state, as tcp_state, entry 27, or with SSH ssh_state, entry 64, gives
+; it, after a poll, or 0 when it is closed. A channel whose handle is free is closed here, its block back
 ; to the heap. tch_at: the same for the channel's word R7. Uses R1-R6.
 tch
                 DEC     R7, R1
@@ -736,8 +931,7 @@ tch
 tch_at
                 MOVE[M] R6, @R7
         ?Z      JMP     :+
-                MOVE    R1, @R6
-                CALL    TCP_STATE
+                CALL    tch_state
                 MOVE    R6, @R7
                 TST     R1
         ?!Z     RET
@@ -747,6 +941,13 @@ tch_at
                 CLR     R6
                 CLR     R1
                 RET
+
+; tch_state: tcp_state or ssh_state of the block R6. Uses R1-R6.
+tch_state
+                MOVE    R1, @R6
+                CMP     R1, PROGRAM
+        ?C      JMP     TCP_STATE       ; which returns to the caller
+                JMP     SSH_STATE
 
 ; tch_all: tch_at for every channel, so that each whose handle is free is
 ; closed. Uses R1-R7.
@@ -1439,6 +1640,8 @@ E_HSTATUS       .EQU    -69             ; and a status other than 200
 E_TLSNO         .EQU    -70
 E_TLSALERT      .EQU    -74
 E_TLSCERT       .EQU    -80
+E_SSHKEY        .EQU    -81             ; those of SSH: no host key, the protocol, no
+                ; algorithm, a tag, and the handshake's time, -85
 f_http
                 PUSH    R9
                 PUSH    R10
@@ -2171,6 +2374,20 @@ S_TLSDATE
                 .ASCII_B 'Certificate out of date'
 S_TLSCERT
                 .ASCII_B 'Bad certificate'
+S_SSHKEY
+                .ASCII_B 'No SSH host key'
+S_SSHPROTO
+                .ASCII_B 'SSH protocol error'
+S_SSHALG
+                .ASCII_B 'No SSH algorithm in common'
+S_SSHTAG
+                .ASCII_B 'Bad SSH packet'
+S_SSHTIME
+                .ASCII_B 'SSH handshake too slow'
+; What SSHKEY$ writes first, and the characters of base64
+S_SHA           .ASCII_B 'SHA256:'
+S_B64           .ASCII_B 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+                .DAT    0
 ; The failures of the network, and their texts, which io_fail's
 ; io_text shows (basic_trap.nasm), and a 0
 IO_TEXTS
@@ -2185,4 +2402,6 @@ IO_TEXTS
                 .DAT    E_TLSNO, S_TLSNO, E_TLSNO-1, S_TLSBUSY, E_TLSNO-2, S_TLSCLOCK
                 .DAT    E_TLSNO-3, S_TLSPROTO, E_TLSALERT, S_TLSALERT, E_TLSNO-5, S_TLSTAG
                 .DAT    E_TLSNO-6, S_TLSROOT, E_TLSNO-7, S_TLSSIG, E_TLSNO-8, S_TLSNAME
-                .DAT    E_TLSNO-9, S_TLSDATE, E_TLSCERT, S_TLSCERT, 0
+                .DAT    E_TLSNO-9, S_TLSDATE, E_TLSCERT, S_TLSCERT
+                .DAT    E_SSHKEY, S_SSHKEY, E_SSHKEY-1, S_SSHPROTO, E_SSHKEY-2, S_SSHALG
+                .DAT    E_SSHKEY-3, S_SSHTAG, E_SSHKEY-4, S_SSHTIME, 0

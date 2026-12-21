@@ -370,7 +370,7 @@ and a worked example.
   `LOCAL`.
 - `test/`: the tests of the statements, with the ECMA-55 suite's
   runner, `ecma55.py`, and those of the network against
-  `tools/lib/tcppeer.py` and `tlspeer.py`, `tcp.py`, `tls.py`,
+  `tools/lib/tcppeer.py` and `tlspeer.py`, `tcp.py`, `tls.py`, `ssh.py`,
   `tcpsoak.py`, `tcprace.py`, and `tcpstates.py`. `bench/`: the
   benchmarks.
 

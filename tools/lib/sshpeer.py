@@ -19,7 +19,8 @@ window or before the channel, two key exchanges at once, and a client
 that stops. It keeps what it saw and the keys it made, for the checks.
 
 Bridge joins a socket of the PC, from OpenSSH's ssh, to a connection to
-the board, so that a real client talks to the server.
+the board, so that a real client talks to the server, and OpenSsh runs
+that client.
 
 It needs Python's cryptography package, for X25519, Ed25519, ChaCha20,
 and Poly1305.
@@ -40,7 +41,7 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms
 from cryptography.hazmat.primitives.poly1305 import Poly1305
 from cryptography.hazmat.primitives import serialization
 
-from lib.tcppeer import Conn, Script
+from lib.tcppeer import Conn, Peer, Script
 
 VERSION = b"SSH-2.0-sshpeer_1.0"
 SERVER_VERSION = b"SSH-2.0-NiceMon_V4.0.2"
@@ -499,3 +500,45 @@ class Bridge(Script):
         except OSError:
             pass
         c.close()
+
+
+class OpenSsh:
+    """OpenSSH's ssh, run on a port of the PC whose connection a Bridge
+    takes to the board's port."""
+
+    def __init__(self, tmp: str, peer: Peer, board_port: int, pub: str, data: bytes) -> None:
+        self.listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.listener.bind(("127.0.0.1", 0))
+        self.listener.listen(1)
+        port = self.listener.getsockname()[1]
+        known = os.path.join(tmp, "known_hosts")
+        with open(known, "w") as f:
+            f.write(f"[127.0.0.1]:{port} " + " ".join(open(pub).read().split()[:2]) + "\n")
+        self.port = port
+        self.log = os.path.join(tmp, "ssh.log")
+        self.data = data
+        self.out = os.path.join(tmp, "ssh.out")
+        stdin = os.path.join(tmp, "ssh.in")
+        with open(stdin, "wb") as g:
+            g.write(data)
+        self.proc = subprocess.Popen(
+            ["ssh", "-F", "/dev/null", "-T", "-vvv", "-p", str(port), "-o", "BatchMode=yes",
+             "-o", "StrictHostKeyChecking=yes", "-o", f"UserKnownHostsFile={known}",
+             "-o", "GlobalKnownHostsFile=/dev/null", "-o", "IdentitiesOnly=yes",
+             "-o", "IdentityFile=/dev/null", "-o", "RekeyLimit=16K", "test@127.0.0.1"],
+            stdin=open(stdin, "rb"), stdout=open(self.out, "wb"), stderr=open(self.log, "w"))
+
+        def accept() -> None:
+            sock, _ = self.listener.accept()
+            with peer.lock:
+                peer.connect(board_port, Bridge(sock))
+        threading.Thread(target=accept, daemon=True).start()
+
+    def stop(self) -> str:
+        try:
+            self.proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+        self.proc.wait()
+        self.listener.close()
+        return open(self.log, errors="replace").read()

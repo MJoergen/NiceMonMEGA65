@@ -43,7 +43,8 @@
 ;   K_PRT    TAB and SPC, which only PRINT takes
 ;   K_SEP    THEN, ELSE, TO, STEP, WHILE, UNTIL, OFF, and UDP's OPEN, SEND,
 ;            and CLOSE, which TCP takes too, with LISTEN (issue #207), and
-;            TLS, after TCP OPEN (issue #235)
+;            TLS, after TCP OPEN (issue #235), and SSH, after TCP LISTEN
+;            (issue #245)
 ;   K_LINE   a line number after GOTO, GOSUB, RUN, RESTORE, THEN, ELSE,
 ;            TRAP, or RESUME, or in ON's list, in
 ;            bits 23..0, and the address of its line in the word after,
@@ -58,13 +59,14 @@
 ;            (basic_str.nasm) in bits 7..0: CHR$, STR$, HEX$, LEFT$, MID$,
 ;            RIGHT$, TIME$, ERR$, DS$, HTTP$, URL$, DIR$, UDP$, UDPIP$,
 ;            STRING$, UPPER$, LOWER$, TRIM$, and BIN$ (issue #206), and
-;            TCP$ and TCPIP$ (issue #207), and UNPACK$ (issue #225)
+;            TCP$ and TCPIP$ (issue #207), and UNPACK$ (issue #225),
+;            and TCPUSER$ and SSHKEY$ (issue #245)
 ;   K_SNUM   a function of strings that gives a number, its index in
 ;            SNUMS: LEN, ASC, VAL, INSTR, RINSTR, and PACK (issue #225),
 ;            and USR, which calls a
 ;            routine with words (basic_mach.nasm), RPLAY, BGET, EOF,
-;            and LOF of the files (basic_file.nasm), and TCPSTATE
-;            (basic_net.nasm)
+;            and LOF of the files (basic_file.nasm), and TCPSTATE,
+;            TCPCOLS, and TCPROWS (basic_net.nasm)
 ;   K_DATA   the text of DATA, as K_REM has it, up to the end of the line
 ;            or a colon that is not in quotes
 ;   K_UFN    a function of DEF FN, as K_VAR (basic_struct.nasm)
@@ -262,6 +264,7 @@ KW_TOK
                 .DAT    K_SFN*K+14, K_SFN*K+15, K_SFN*K+16, K_SFN*K+17, K_SFN*K+18, T_POINTER
                 .DAT    T_LISTEN, T_TCPS, T_TCPSTATE, T_TCPIPS, T_RDOT
                 .DAT    K_SNUM*K+10, T_WADD, T_ROR, T_FRAMEL, K_SNUM*K+11, K_SFN*K+21, T_TLS
+                .DAT    T_SSH, K_SFN*K+22, K_SNUM*K+12, K_SNUM*K+13, K_SFN*K+23
 KW_TOK_END
 
 ; The characters of one-character tokens, each with its token

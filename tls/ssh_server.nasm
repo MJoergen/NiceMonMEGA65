@@ -50,7 +50,7 @@
 ; needs not the client's line.
 
 SB_MAGIC        .EQU    0               ; SSH_MAGIC while the block holds a session,
-SB_HANDLE       .EQU    1               ; its TCP handle,
+SB_HANDLE       .EQU    1               ; its TCP handle, or -1 once it is free, as BASIC sets it too,
 SB_KEY          .EQU    2               ; 16: the host key's seed, then its public key,
 SB_PHASE        .EQU    18              ; the phase, PH_START to PH_CLOSE,
 SB_END          .EQU    19              ; 0, or what ssh_state gives once the session ended:
@@ -326,8 +326,12 @@ sv_do_state
 sv_poll
                 CMP     @SB_PHASE[R12], PH_CLOSE
         ?Z      JMP     sv_closing
-                MOVE[M] R1, @SB_END[R12]
-        ?!Z     RET
+                TST     @SB_END[R12]
+        ?Z      JMPR    :+
+                CALL    sv_tcp
+                MOVE    R1, @SB_END[R12]
+                RET
+:
                 MOVE    R1, @SB_HANDLE[R12]
                 CALL    TCP_STATE
                 CMP     R1, SV_LISTEN
@@ -383,15 +387,38 @@ sv_closing_close
                 CALL    TCP_CLOSE
                 CALL    sv_clear
 sv_closing_tcp
-                MOVE    R1, @SB_HANDLE[R12]
+                CALL    sv_tcp
+                CMP     R1, SV_CLOSING
+        ?Z      RET
+                JMPR    sv_free
+sv_closing_wait
+                MOVE    R1, SV_CLOSING
+                RET
+
+; sv_tcp: the TCP connection of the block at R12 after its close: R1 =
+; MON_TCP_CLOSING while the monitor closes it, or 0 once its handle is
+; free, which the block forgets then, as the monitor may give it to
+; another connection. Uses R2-R6.
+sv_tcp
+                MOVE[M] R1, @SB_HANDLE[R12]
+        ?N      CLR     R1
+        ?N      RET
                 CALL    TCP_STATE
                 CMP     R1, SV_CLOSING
         ?Z      RET
-                CLR     @SB_MAGIC[R12]
+                MOVE    @SB_HANDLE[R12], 0xFFFFFFFF
                 CLR     R1
                 RET
-sv_closing_wait
-                MOVE    R1, SV_CLOSING
+
+; sv_free: the block at R12 holds no session: its secrets and its host
+; key cleared. R1 = 0. Uses R2.
+sv_free
+                CALL    sv_clear
+                ADD     R1, R12, SB_KEY
+                MOVE    R2, 16
+                CALL    sv_zero
+                CLR     @SB_MAGIC[R12]
+                CLR     R1
                 RET
 
 ; sv_bye: the packets of ssh_close's end of the channel: the exit-status
@@ -574,13 +601,30 @@ sv_adjust
 ; abort. A close sends the exit-status 0, EOF, and the channel's close
 ; after the packets that wait, once the shell is open, then closes the
 ; TCP connection, and ssh_state gives MON_TCP_CLOSING until its handle is
-; free; an abort sends a RST and frees the block at once. Either clears
-; the secrets. R1 = 0, or MON_E_THANDLE for a block that holds no
+; free; an abort sends a RST and frees the block at once, also one whose
+; session failed or closes, which TCP may still use. Either clears the
+; secrets. R1 = 0, or MON_E_THANDLE for a block that holds no
 ; session.
 t_ssh_close
                 MOVE    R4, sv_do_close
                 JMP     sv_entry
 sv_do_close
+                TST     R2
+        ?Z      JMPR    sv_close_soft
+                TST     @SB_END[R12]    ; the connection closed already:
+        ?!Z     JMPR    :+
+                AND[M]  R0, @SB_FLAGS[R12], F_TCPDONE
+        ?Z      JMPR    sv_close_abort
+:
+                CALL    sv_tcp          ; is its handle still its own?
+                TST     R1
+        ?Z      JMPR    sv_free
+sv_close_abort
+                MOVE    R1, @SB_HANDLE[R12]
+                MOVE    R2, 1
+                CALL    TCP_CLOSE
+                JMPR    sv_free
+sv_close_soft
                 CLR     R1
                 CMP     @SB_PHASE[R12], PH_CLOSE
         ?Z      RET
@@ -588,16 +632,6 @@ sv_do_close
         ?Z      JMPR    :+
                 OR      @SB_FLAGS[R12], @SB_FLAGS[R12], F_TCPDONE
                 JMPR    sv_close_set
-:
-                TST     R2
-        ?Z      JMPR    :+
-                MOVE    R1, @SB_HANDLE[R12]
-                MOVE    R2, 1
-                CALL    TCP_CLOSE
-                CALL    sv_clear
-                CLR     @SB_MAGIC[R12]
-                CLR     R1
-                RET
 :
                 CMP     @SB_PHASE[R12], PH_OPEN
         ?!Z     JMPR    sv_close_set

@@ -1403,7 +1403,11 @@ port of the PC, must get 64 KB back with `RekeyLimit=16K`, and end with
 the exit status 0. Each call of an entry
 must take at most 1.2M steps of the CPU. It needs Python's
 `cryptography`, `ssh`, `ssh-keygen`, `mkfs.fat`, and mtools, and takes
-about 40 seconds.
+about 40 seconds. Then it runs `basic/test/ssh.py`, BASIC's `TCP LISTEN`
+with `SSH` and `SSHKEY$`, for some 40 seconds more: a program that echoes
+on 4 channels at once, one of them to OpenSSH's `ssh`, clients that fail,
+each with its `DS`, a close, resets, and the heap's words after them, a
+card with no key, and `build/rom_test_32k.bin`, whose `DS` is 70.
 
 `make sdtest` runs `tools/sdtest.py`. It makes images of a card with
 `mkfs.fat`, `sfdisk`, and `mtools`: FAT32 on the whole card, with a
