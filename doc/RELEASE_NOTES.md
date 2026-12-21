@@ -21,6 +21,43 @@ The release candidates pinned these:
 
 nice_cpu's `RC01` and `RC03` have no tag here.
 
+## V4.0.2 (unreleased)
+
+**Upgrade notes.**
+
+- `SSH`, `TCPUSER$`, `TCPCOLS`, `TCPROWS`, and `SSHKEY$` are new
+  keywords of BASIC, so a saved program with a variable of one of those
+  names gets a `Syntax error`
+  ([#245](https://github.com/MJoergen/NiceMonMEGA65/issues/245)).
+- `BASIC-V4.0.2.ROM` calls the monitor's new entries, so it needs a core
+  of V4.0.2: an older core passes over it and runs its own BASIC. A
+  card's `BASIC-V4.0.1.ROM` replaces the BASIC of a core of V4.0.2, and
+  knows no SSH: replace it, or delete it.
+
+**New.**
+
+- A BASIC program on the MEGA65 serves clients of SSH, such as OpenSSH's
+  `ssh` and PuTTY: `TCP LISTEN#N, P, SSH` listens for one, and the TCP
+  statements then work on its channel, encrypted, on up to 4 channels at
+  once. `TCPSTATE` is 6 until the client's shell is open. `TCPUSER$`
+  gives the name that the client logged in with, `TCPCOLS` and `TCPROWS`
+  the size of its terminal, and `SSHKEY$` the fingerprint of the board's
+  host key. The key is a file of `ssh-keygen -t ed25519` on the card, as
+  `NICE/SSH/HOSTKEY`. Every client gets in with no password, so a program
+  that wants one asks for it. The failures are `DS` 81 to 85, such as `No
+  SSH host key`. A client needs strict key exchange, as OpenSSH has since
+  9.6 and PuTTY since 0.80. A program in C or assembly reaches the server
+  through the monitor's new entries 63 to 69, table 1.14, and its pieces,
+  SHA-512 and Ed25519's signature, through 70 to 72. The Nexys4DDR has no
+  SSH
+  ([#245](https://github.com/MJoergen/NiceMonMEGA65/issues/245)).
+
+**Fixed.**
+
+- With 3 or 4 TCP connections at once, one whose ring received has more
+  than about 2 KB now receives data. Before, the board kept its window
+  shut, so the peer could send it nothing.
+
 ## V4.0.1 (2026-12-19)
 
 **Upgrade notes.**

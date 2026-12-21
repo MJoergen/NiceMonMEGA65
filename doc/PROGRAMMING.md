@@ -177,7 +177,7 @@ The emulator, `niceemu`, has all of them, with the differences that
 `--sd0 FILE` and `--sd1 FILE`, and its frames come from a file,
 `--eth-in`, or from UDP, `--eth-udp`.
 
-**The ROM.** The monitor gives a program at `0x40000` sixty-three routines.
+**The ROM.** The monitor gives a program at `0x40000` seventy-three routines.
 The program calls them through the dispatch table, a row of jumps at
 fixed addresses at the start of the ROM
 ([monitor/README.md](../monitor/README.md#the-dispatch-table)). BASIC,
@@ -587,6 +587,60 @@ int main(void)
 }
 ```
 
+On the MEGA65, a program serves clients of SSH as well, with the `ssh_*`
+entries on a handle of `mon_tcp_listen`
+([monitor/README.md](../monitor/README.md#ssh)). This one greets a client
+by its user's name, and sends back what it types, up to a `Q`:
+
+```c
+// Serves one client of ssh -p 2222, with the key NICE/SSH/HOSTKEY.
+#include <stdio.h>
+#include "mon.h"
+
+#define SIZES MON_TCP_SIZES(512, 512)
+static unsigned cb[MON_TCP_CB_WORDS(512, 512)];
+static unsigned block[MON_SSH_WORDS];
+static mon_ssh_info_t info;
+
+// Sends all of it, as mon_ssh_send takes only what fits.
+static int put(const char *p, int n)
+{
+    int r = 0;
+    while (n > 0 && (r = mon_ssh_send(block, p, n)) >= 0) {
+        p += r;
+        n -= r;
+    }
+    return r;
+}
+
+int main(void)
+{
+    char buf[80];
+    int h = mon_tcp_listen(cb, 2222, SIZES);
+    int r = h < 0 ? h : mon_ssh_listen(h, block, 0);
+    if (r < 0) {
+        printf("Error %d\n", r);
+        return r;               // the return closes the handle
+    }
+    while ((r = mon_ssh_state(block)) == MON_TCP_LISTEN
+           || r == MON_TCP_HANDSHAKE)
+        ;                       // a step of the handshake at each call
+    if (r == MON_TCP_OPEN) {
+        mon_ssh_info(block, &info);
+        put(buf, sprintf(buf, "Hello, %s\r\n", info.user));
+        while ((r = mon_ssh_recv(block, buf, sizeof buf)) >= 0) {
+            put(buf, r);
+            if (r > 0 && buf[r - 1] == 'Q')
+                break;
+        }
+    }
+    mon_ssh_close(block, 0);
+    while (mon_ssh_state(block) != MON_TCP_FREE)
+        ;
+    return 0;
+}
+```
+
 A program on its own has no monitor to call. It drives the hardware
 itself, and a program under the monitor may do so too:
 
@@ -690,6 +744,17 @@ their own:
 | -66 | `MON_E_TLSNAME` | The certificate is not for the host name |
 | -67 | `MON_E_TLSDATE` | A certificate is not valid at the time of the clock |
 | -68 | `MON_E_TLSCERT` | A certificate cannot be parsed, has a critical extension that the client does not know, or has a key that is neither RSA's nor ECDSA's on P-256 or P-384; the server's certificate is not for signatures or not for a server, by its `keyUsage` or `extendedKeyUsage`; or the server sent more than 15 KB of certificates |
+
+The entries of SSH, 63 to 72 ([SSH](../monitor/README.md#ssh)), return
+-58 too, and those of the server also the errors of TCP and their own:
+
+| Error | Name | Meaning |
+|---|---|---|
+| -69 | `MON_E_SSHKEY` | No host key on the card, or one that is no Ed25519 key, has a passphrase, or is damaged |
+| -70 | `MON_E_SSHPROTO` | The client broke the protocol, or sent a packet too long |
+| -71 | `MON_E_SSHALG` | The client and the server have no algorithm in common, or the client has no strict key exchange |
+| -72 | `MON_E_SSHTAG` | A packet's tag does not fit: it was changed on the way |
+| -73 | `MON_E_SSHTIME` | The handshake, or a later key exchange, took more than 30 seconds |
 
 `MON_E_PORT`, -41, is also a port of `tcp_listen` that is 0, past 65535, or
 4510, the port of remote control.

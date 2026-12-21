@@ -480,6 +480,17 @@ The other tools take `--eth 192.168.1.65` too
 [SYSTEM.md](doc/SYSTEM.md#the-ethernet-station) describes the
 Ethernet station.
 
+### Logging in to a BASIC program
+
+A BASIC program on the MEGA65 can serve `ssh` or PuTTY, such as a
+bulletin board that people log in to. The connection is encrypted, and the
+PC's terminal shows what the program sends. The board first needs a host
+key of its own on the card, which `ssh-keygen` makes on the PC. The
+program then listens with `TCP LISTEN#1, 2222, SSH`, and
+`ssh -p 2222 anna@192.168.1.65` on the PC connects to it. Every client
+gets in, so the program itself asks for a password, if it wants one.
+[basic/README.md](basic/README.md#ssh) has the steps and a program.
+
 ### One connection at a time
 
 The board serves one PC at a time. While a PC is connected, it has the

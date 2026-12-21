@@ -360,9 +360,11 @@ after each step.
 ### Stage 6: the board
 
 1. [ ] The R6 with OpenSSH and PuTTY, with the times, and `make hwtest`.
-2. [ ] The docs: `tls/README.md`, `monitor/README.md`'s table 1.14,
-       `basic/README.md`, SYSTEM.md, PROGRAMMING.md, the release notes,
-       and CLAUDE.md.
+2. [x] The docs: `tls/README.md`, `monitor/README.md`'s table 1.14 and
+       its section on SSH, `basic/README.md`, PROGRAMMING.md, with a
+       server in C, README.md, the release notes, and CLAUDE.md. SYSTEM.md
+       needs no change, as a session is in the program's RAM. The times
+       on the R6 come with the first step.
 
 ## Not included
 

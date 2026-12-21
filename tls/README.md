@@ -2,10 +2,10 @@
 
 The TLS image is the third image of the ROM, at `0x8000`, after the
 monitor's and BASIC's. It holds a TLS 1.3 client, for HTTPS, the
-pieces that the client is built of, and those of an SSH server,
-[doc/SSH.md](../doc/SSH.md), whose stages are being written. Only the MEGA65's ROM has it: the
-Nexys4DDR's ROM ends at `0x7FFF`. [doc/TLS.md](../doc/TLS.md) has its
-design and its stages.
+pieces that the client is built of, and an SSH server. Only the MEGA65's
+ROM has it: the Nexys4DDR's ROM ends at `0x7FFF`.
+[doc/TLS.md](../doc/TLS.md) has the design of the client, and
+[doc/SSH.md](../doc/SSH.md) that of the server.
 
 A program reaches it through the monitor's entries 46 to 72
 ([monitor/README.md](../monitor/README.md#the-dispatch-table)), of which
@@ -13,7 +13,8 @@ A program reaches it through the monitor's entries 46 to 72
 `ssh_state` goes on with the session, a step at each call, from the
 handshake to the client's shell, `ssh_send` and `ssh_recv` carry its
 bytes, `ssh_close` ends it, `ssh_info` gives the user's name and the
-terminal's size, and `ssh_hostkey` the key's fingerprint. Each entry fails with `MON_E_NOTLS` on a board without the image.
+terminal's size, and `ssh_hostkey` the key's fingerprint. Each entry
+fails with `MON_E_NOTLS` on a board without the image.
 
 ## The client
 
