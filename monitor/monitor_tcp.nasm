@@ -962,18 +962,22 @@ tcp_win
 ; tcp_wcalc: R1 = the right edge of the window that the connection R7
 ; could announce: RCV.NXT, plus the free room of the ring received, at most
 ; its share of the budget, T_SHARE of the connections, and 65535; R2 =
-; the least move of the edge, the smaller of half the ring and TCP_MSS.
+; the least move of the edge, the smaller of TCP_MSS and half of the most
+; that the window can be, its share or the ring: a share smaller than the
+; least move would keep the window shut.
 ; Uses R1-R4.
 tcp_wcalc
                 CALL    tcp_count
                 MOVE    R2, @T_SHARE[R1]
+                CMP     R2, @CB_RXSZ[R7]
+        ?!C     MOVE    R2, @CB_RXSZ[R7]
                 SUB     R1, @CB_RXSZ[R7], @CB_RXLEN[R7]
                 CMP     R1, R2
         ?!C     MOVE    R1, R2
                 CMP     R1, 0x10000
         ?!C     MOVE    R1, 0xFFFF
                 ADD     R1, R1, @CB_RNXT[R7]
-                SHR     R2, @CB_RXSZ[R7], 1
+                SHR     R2, R2, 1
                 CMP     R2, TCP_MSS
         ?!C     MOVE    R2, TCP_MSS
                 RET
