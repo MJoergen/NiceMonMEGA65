@@ -17,8 +17,11 @@ the ball comes down farthest from the computer's player. The game's
 random turns of the ball, of up to 2 degrees, are all that it does not
 know.
 
-The checks: the player moves as the keys say, 4 pixels a frame, the bot
-wins the game, and the rows of the score and of the keys read as the
+Between the points it holds Up too, so that the player jumps.
+
+The checks: the player moves as the keys say, 4 pixels a frame, it jumps
+50 pixels high, only with Up, and lands on the ground, the computer jumps
+too, and as high, the bot wins the game, and the rows of the score and of the keys read as the
 score of the end says. A failure prints what it got, and the status is 1.
 """
 
@@ -43,10 +46,10 @@ GAME = os.path.join(REPO, "examples_basic", "tennis.bas")
 SPRITES = 0xFFFD0000        # a position and a control word of each sprite
 KEYS_2 = 0xFFFC0002         # the keys held down 0x40 to 0x5F
 SCREEN = 0xFFFF0000
-LEFT, RIGHT = 1 << 16, 1 << 15      # 0x50 and 0x4F in KEYS_2
+LEFT, RIGHT, UP = 1 << 16, 1 << 15, 1 << 18     # 0x50, 0x4F, and 0x52 in KEYS_2
 
-# The game's constants (tennis.bas, lines 110 to 170), in pixels and frames
-GRAV, SPEED, AIM = 0.08, 4, 6
+# The game's constants (tennis.bas, lines 110 to 165), in pixels and frames
+GRAV, SPEED, AIM, JUMP = 0.08, 4, 6, 50
 BALL, PLAYER = 8, 16
 WALL_L, WALL_R, CEILING, GROUND = 8, 632, 32, 480
 NET_L, NET_R, NET_TOP, MIDDLE = 312, 328, 384, 320
@@ -155,6 +158,26 @@ def plan(b: Ball, px: float, cx: float) -> Optional[float]:
     return target
 
 
+class Jumps:
+    """The jumps of one player, from its height in each frame."""
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+        self.count = 0
+        self.top = self.was = GROUND
+
+    def frame(self, y: int) -> Optional[str]:
+        """Takes the height, and returns what is wrong with a jump that ends."""
+        if y < GROUND and self.was == GROUND:
+            self.count += 1
+            self.top = y
+        self.top, landed = min(self.top, y), y == GROUND and self.was < GROUND
+        self.was = y
+        if y > GROUND or landed and abs(GROUND - JUMP - self.top) > 1:
+            return f"{self.name} jumped to {self.top} and came down to {y}"
+        return None
+
+
 class Bot:
     """It sees the ball once a frame, in whole pixels, and gives the keys."""
 
@@ -211,10 +234,11 @@ def play(link: Link) -> list[str]:
     link.control(RAM | HOLD)
     bot, wrong = Bot(), []
     keys, px_was, moves = 0, 0, 0
+    you, cpu = Jumps("the player"), Jumps("the computer")
     for frame in range(MAX_FRAMES):
         next_stop(link)
         words = link.read(SPRITES, 6)
-        (bx, by), (px, _), (cx, _) = [
+        (bx, by), (px, py), (cx, cy) = [
             ((w & 0xFFFF) + 16, (w >> 16) + 16) for w in words[::2]]
         ball = (bx, by) if words[1] >> 31 else None
         if frame and px != px_was:
@@ -222,12 +246,16 @@ def play(link: Link) -> list[str]:
             if abs(px - px_was) > SPEED + 1:    # in whole pixels
                 wrong.append(f"frame {frame}: the player went from {px_was} to {px}")
         px_was = px
+        if py < GROUND and you.was == GROUND and not keys & UP:
+            wrong.append(f"frame {frame}: the player jumped without the key")
+        wrong += [f"frame {frame}: {w}" for w in (you.frame(py), cpu.frame(cy)) if w]
         if ball is None:
             m = re.search(r"(YOU|CPU) WINS? (\d)-(\d)", row(link, 0))
             if m:
                 print(f"tennis: {m.group(0)} after {frame} frames")
+                wrong += [f"{j.name} never jumped" for j in (you, cpu) if not j.count]
                 return wrong + check_end(link, m, moves)
-        now = bot.keys(ball, px, cx)
+        now = bot.keys(ball, px, cx) | (UP if ball is None else 0)
         if now != keys:
             keys = now
             link.write(KEYS_2, [keys])
@@ -245,7 +273,7 @@ def check_end(link: Link, m: re.Match[str], moves: int) -> list[str]:
     top, keys = row(link, 0), row(link, 31)
     if not top.startswith(f" YOU {you} ") or not top.rstrip().endswith(f" {cpu} CPU"):
         wrong.append(f"the row of the score: {top!r}")
-    if not re.match(r" HOLD .* OR A D: MOVE    P: PAUSE    M: MUSIC", keys):
+    if not re.match(r" HOLD .* OR A D: MOVE  . OR W: JUMP  P: PAUSE  M: MUSIC", keys):
         wrong.append(f"the row of the keys: {keys!r}")
     if moves < 100:
         wrong.append(f"the player moved in {moves} frames only")

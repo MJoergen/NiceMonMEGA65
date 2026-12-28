@@ -61,6 +61,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   16 balls and physics alone, a port of a game in Ruby. The cursor keys
   turn the aim, and SPACE, held and released, shoots
   ([#259](https://github.com/MJoergen/NiceMonMEGA65/issues/259)).
+- In `examples_basic/tennis.bas`, you jump with W or the cursor key up,
+  and the computer jumps too. It still runs on V3.3.1 or later
+  ([#254](https://github.com/MJoergen/NiceMonMEGA65/issues/254)).
 
 **Fixed.**
 

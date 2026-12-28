@@ -1154,6 +1154,7 @@ play, as it covers the bottom of the court. The keys:
 |---|---|
 | ← or A, held | Move left |
 | → or D, held | Move right |
+| ↑ or W | Jump, and again at each landing while it is held |
 | P | Pause, and again to go on |
 | M | Turn the music off or on |
 | N | Start a new game |
@@ -1162,7 +1163,10 @@ play, as it covers the bottom of the court. The keys:
 
 The ball bounces off your semicircle in a direction that depends on
 where it hits you and on how you move. Moving toward the ball sends it
-away faster. A player cannot jump.
+away faster, and so does jumping into it. A jump is 50 pixels high, about
+half the height of the net, and you can move in the air. The ball also
+bounces off your flat side from below while you are in the air. The
+computer jumps too, at some of the balls that fall on it.
 
 ### How it works
 
@@ -1190,14 +1194,19 @@ so that the fastest ball, 16 pixels a frame, moves at most 1.6 pixels
 a step and never passes through the net. Every bounce is elastic: the
 ball is put back to touch what it hit, and its speed relative to that
 is reflected about the normal, which `HYPOT` gives. The net's top
-corners are points, off which the ball bounces as off a circle. After
-each bounce the ball turns by a random angle of up to 2°, and after a
-player's hit it speeds up by up to 3%, so no two rallies are alike.
+corners are points, off which the ball bounces as off a circle. A
+player in the air falls under a gravity of its own, twice the ball's,
+in the same 10 steps, and the ball bounces off its flat side as off
+the nearest point of it. After each bounce the ball turns by a random
+angle of up to 2°, and after a player's hit it speeds up by up to 3%,
+so no two rallies are alike.
 
 **The computer** moves at the same speed as you, 4 pixels a frame. It
 aims a little to the right of the ball, so that it hits the ball back
 to the left, over the net, and waits in the middle of its half while
-the ball is on yours.
+the ball is on yours. When the ball falls past a height of 90 pixels
+above the ground, right over the computer's player, it jumps, with a
+chance of 3 in 10.
 
 **The sound** is the synthesizer's. The music is two voices of `PLAY`,
 whose next phrase the game queues when `RPLAY(1)` says that fewer than
@@ -1205,15 +1214,17 @@ whose next phrase the game queues when `RPLAY(1)` says that fewer than
 music leaves free: a blip when a player hits the ball, a click off a
 wall or the net, three notes for a point, and a tune at the game's end.
 
-On the MEGA65 R6, the work of a frame takes 2.5 ms on average and
-under 6 ms at most, well within the 16.7 ms of a frame.
+On the MEGA65 R6, the work of a frame took 2.5 ms on average and
+under 6 ms at most before the players could jump, well within the
+16.7 ms of a frame.
 
 `make -C examples_basic test` runs `test/tennis.py`, which plays the game
 in `niceemu` and must win it. The script types the program into BASIC,
 stops the game once a frame over the debug link, reads where the sprites
 are, and holds the keys down with a write to `0xFFFC0002`. It computes
 where the ball comes down with the game's own physics, and hits it to
-where the computer's player cannot be in time.
+where the computer's player cannot be in time. Between the points it
+jumps, and it checks the height of each jump, the computer's too.
 
 ## A maze in BASIC
 
