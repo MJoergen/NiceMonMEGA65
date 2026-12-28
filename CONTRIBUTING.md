@@ -1625,7 +1625,9 @@ examples that run in `niceemu`:
   `--link`, and `examples_basic/test/tennis.py` plays a whole game
   against the computer, which it must win: it stops the game once a
   frame with a watchpoint on a sprite's position, reads the sprites, and
-  holds the keys down over the link. `examples_basic/test/billiard.py`
+  holds the keys down over the link. Then it plays a game of two
+  players, and checks that the keys of each move that player alone.
+  `examples_basic/test/billiard.py`
   shoots at the balls of `examples_basic/billiard.bas` the same way, and
   compares where they are in each frame with its own model of the
   physics, and the lines of the aim too. Last, it types

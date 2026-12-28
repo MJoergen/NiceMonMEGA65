@@ -21,7 +21,7 @@ alone in [examples_nasm/](../examples_nasm/README.md).
 | `mandelbrot.bas` | The Mandelbrot set in the chunky mode, 160×128 pixels, with `GRAPHIC` and `DOT` ([The Mandelbrot set](#the-mandelbrot-set), below). |
 | `mandelfn.bas` | The same picture, with its inner loop a function that `COMPILE` turns into machine code ([The Mandelbrot set, compiled](#the-mandelbrot-set-compiled), below). |
 | `mandelc.bas`, `mandelc.c` | The same picture, with its inner loop in C, a routine, `mandelc.bin`, built from `mandelc.c` through WebAssembly, that the program loads beside it and calls with `USR` ([BASIC with C](#basic-with-c), below). |
-| `tennis.bas` | A tennis game against the computer, with sprites, the keys held down, and sound ([Tennis in BASIC](#tennis-in-basic), below). |
+| `tennis.bas` | A tennis game against the computer, or for two players, with sprites, the keys held down, and sound ([Tennis in BASIC](#tennis-in-basic), below). |
 | `maze.bas` | A game in a maze, against the clock, in three levels, with a sprite for the player and bricks of its own font ([A maze in BASIC](#a-maze-in-basic), below). |
 | `billiard.bas` | A billiard table with 16 balls and physics alone, with sprites on a picture of the bitmap mode ([Billiard in BASIC](#billiard-in-basic), below). |
 
@@ -1126,12 +1126,13 @@ The C may use what a program in C uses, with these differences:
 
 ## Tennis in BASIC
 
-`tennis.bas` is a tennis game against the computer. Two players, each a
-semicircle on the ground, hit a ball over a net. You move the one on
-the left, and the computer the one on the right. The ball falls under
-gravity and bounces off the players, the walls, the ceiling, and the
-net. When it touches the ground on your side, the computer gets a
-point, and on its side, you do. The first to 7 points wins. It follows
+`tennis.bas` is a tennis game against the computer, or for two players
+on one keyboard. Two players, each a semicircle on the ground, hit a
+ball over a net. You move the one on the left, and the computer, or
+player 2, the one on the right. The ball falls under gravity and
+bounces off the players, the walls, the ceiling, and the net. When it
+touches the ground on your side, the computer gets a point, and on its
+side, you do. The first to 7 points wins. It follows
 [`tennis.c`](https://github.com/sy2002/QNICE-FPGA/blob/dev_V2.0/c/test_programs/tennis.c)
 of QNICE-FPGA.
 
@@ -1155,11 +1156,16 @@ play, as it covers the bottom of the court. The keys:
 | ← or A, held | Move left |
 | → or D, held | Move right |
 | ↑ or W | Jump, and again at each landing while it is held |
+| 2 | Start a new game of two players |
+| 1 | Start a new game against the computer |
 | P | Pause, and again to go on |
 | M | Turn the music off or on |
-| N | Start a new game |
+| N | Start a new game, for as many players as before |
 | Q | Quit: hide the sprites, stop the sound, clear the screen, and end |
 | F | Show in row 31 the time of the last frame's work and the frames missed, or the keys again |
+
+With two players, player 1 on the left has A, D, and W, and player 2 on
+the right ←, →, and ↑. The scores are then `P1` and `P2`.
 
 The ball bounces off your semicircle in a direction that depends on
 where it hits you and on how you move. Moving toward the ball sends it
@@ -1224,7 +1230,9 @@ stops the game once a frame over the debug link, reads where the sprites
 are, and holds the keys down with a write to `0xFFFC0002`. It computes
 where the ball comes down with the game's own physics, and hits it to
 where the computer's player cannot be in time. Between the points it
-jumps, and it checks the height of each jump, the computer's too.
+jumps, and it checks the height of each jump, the computer's too. Then
+it plays a game of two players, and checks that the keys of each move
+that player alone.
 
 ## A maze in BASIC
 

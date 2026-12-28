@@ -22,7 +22,12 @@ Between the points it holds Up too, so that the player jumps.
 The checks: the player moves as the keys say, 4 pixels a frame, it jumps
 50 pixels high, only with Up, and lands on the ground, the computer jumps
 too, and as high, the bot wins the game, and the rows of the score and of the keys read as the
-score of the end says. A failure prints what it got, and the status is 1.
+score of the end says.
+
+Then it presses 2 and plays a game of two players, in which player 1 runs
+away from each ball and player 2 stands still. Each player's keys move
+that player alone, and player 2 wins 7 to 0. Last, it presses 1, and the
+computer plays again. A failure prints what it got, and the status is 1.
 """
 
 import math
@@ -44,9 +49,11 @@ NICEEMU = os.path.join(REPO, "nice_cpu", "emulator", "zig-out", "bin", "niceemu"
 GAME = os.path.join(REPO, "examples_basic", "tennis.bas")
 
 SPRITES = 0xFFFD0000        # a position and a control word of each sprite
+KEYS_0 = 0xFFFC0000         # the keys held down 0x00 to 0x1F
 KEYS_2 = 0xFFFC0002         # the keys held down 0x40 to 0x5F
 SCREEN = 0xFFFF0000
 LEFT, RIGHT, UP = 1 << 16, 1 << 15, 1 << 18     # 0x50, 0x4F, and 0x52 in KEYS_2
+KEY_A, KEY_D, KEY_W, KEY_1, KEY_2 = 1 << 4, 1 << 7, 1 << 26, 1 << 30, 1 << 31
 
 # The game's constants (tennis.bas, lines 110 to 165), in pixels and frames
 GRAV, SPEED, AIM, JUMP = 0.08, 4, 6, 50
@@ -218,8 +225,8 @@ def next_stop(link: Link) -> None:
     n = len(link.watches)
     link.control(RAM)
     while len(link.watches) == n:
-        if not link.poll(60.0) and len(link.watches) == n:
-            sys.exit("FAIL tennis: no frame in a minute")
+        if not link.poll(20.0) and len(link.watches) == n:
+            sys.exit("FAIL tennis: no frame in 20 seconds")
 
 
 def row(link: Link, n: int) -> str:
@@ -237,10 +244,7 @@ def play(link: Link) -> list[str]:
     you, cpu = Jumps("the player"), Jumps("the computer")
     for frame in range(MAX_FRAMES):
         next_stop(link)
-        words = link.read(SPRITES, 6)
-        (bx, by), (px, py), (cx, cy) = [
-            ((w & 0xFFFF) + 16, (w >> 16) + 16) for w in words[::2]]
-        ball = (bx, by) if words[1] >> 31 else None
+        ball, (px, py), (cx, cy) = positions(link)
         if frame and px != px_was:
             moves += 1
             if abs(px - px_was) > SPEED + 1:    # in whole pixels
@@ -264,6 +268,73 @@ def play(link: Link) -> list[str]:
     return wrong + [f"no end of the game in {MAX_FRAMES} frames: {row(link, 0)}"]
 
 
+def positions(link: Link) -> tuple[Optional[tuple[int, int]], tuple[int, int], tuple[int, int]]:
+    """Where the ball, or None, and the two players are at a stop"""
+    words = link.read(SPRITES, 6)
+    ball, p1, p2 = [((w & 0xFFFF) + 16, (w >> 16) + 16) for w in words[::2]]
+    return ball if words[1] >> 31 else None, p1, p2
+
+
+def hold(link: Link, letters: int, cursor: int, frames: int) -> None:
+    """Holds these keys alone, for so many frames"""
+    link.write(KEYS_0, [letters])
+    link.write(KEYS_2, [cursor])
+    for _ in range(frames):
+        next_stop(link)
+
+
+def two_players(link: Link) -> list[str]:
+    """A game of two players after the first game, and then one player again"""
+    wrong = []
+    hold(link, KEY_2, 0, 3)
+    hold(link, 0, 0, 3)
+    top, keys = row(link, 0), row(link, 31)
+    if not top.startswith(" P1 0 ") or not top.rstrip().endswith(" 0 P2"):
+        wrong.append(f"the row of the score for two: {top!r}")
+    if not keys.startswith(" P1: A D W  P2: ...  1 2: PLAYERS"):
+        wrong.append(f"the row of the keys for two: {keys!r}")
+    # The keys, and how they move player 1 and player 2 in x, and in y
+    for name, letters, cursor, want in (
+            ("A", KEY_A, 0, (-1, 0, 0, 0)), ("D", KEY_D, 0, (1, 0, 0, 0)),
+            ("W", KEY_W, 0, (0, -1, 0, 0)), ("Left", 0, LEFT, (0, 0, -1, 0)),
+            ("Right", 0, RIGHT, (0, 0, 1, 0)), ("Up", 0, UP, (0, 0, 0, -1)),
+            ("A, W, Right, and Up", KEY_A | KEY_W, RIGHT | UP, (-1, -1, 1, -1))):
+        hold(link, 0, 0, 60)            # until both stand on the ground
+        _, p1, p2 = positions(link)
+        hold(link, letters, cursor, 8)
+        _, q1, q2 = positions(link)
+        got = tuple((b > a) - (b < a) for a, b in zip(p1 + p2, q1 + q2))
+        if got != want:
+            wrong.append(f"{name} moved the players by {got}, not {want}")
+    hold(link, KEY_2, 0, 3)             # from 0 to 0 again
+    hold(link, 0, 0, 3)
+    for frame in range(MAX_FRAMES):
+        ball, (x, _), _ = positions(link)
+        m = re.search(r"(P1|P2) WINS (\d)-(\d)", row(link, 0)) if ball is None else None
+        if m:
+            print(f"tennis: {m.group(0)} after {frame} frames")
+            if m.groups() != ("P2", "7", "0"):
+                wrong.append(f"player 1 ran away, and {m.group(0)}")
+            break
+        # To the middle between the points, and then to the farther end
+        aim = (P1_L + P1_R) // 2 if ball is None else P1_R if ball[0] < 160 else P1_L
+        hold(link, KEY_A if x - aim > 2 else KEY_D if aim - x > 2 else 0, 0, 1)
+    else:
+        wrong.append(f"no end of the game of two: {row(link, 0)}")
+    hold(link, KEY_1, 0, 3)
+    hold(link, 0, 0, 3)
+    top = row(link, 0)
+    if not top.startswith(" YOU 0 ") or not top.rstrip().endswith(" 0 CPU"):
+        wrong.append(f"the row of the score for one again: {top!r}")
+    seen = set()
+    for _ in range(600):
+        next_stop(link)
+        seen.add(positions(link)[2][0])
+    if len(seen) < 2:
+        wrong.append("the computer does not move after 1")
+    return wrong
+
+
 def check_end(link: Link, m: re.Match[str], moves: int) -> list[str]:
     wrong = []
     you, cpu = m.group(2), m.group(3)
@@ -273,7 +344,7 @@ def check_end(link: Link, m: re.Match[str], moves: int) -> list[str]:
     top, keys = row(link, 0), row(link, 31)
     if not top.startswith(f" YOU {you} ") or not top.rstrip().endswith(f" {cpu} CPU"):
         wrong.append(f"the row of the score: {top!r}")
-    if not re.match(r" HOLD .* OR A D: MOVE  . OR W: JUMP  P: PAUSE  M: MUSIC", keys):
+    if not re.match(r" .. A D: MOVE  . W: JUMP  1 2: PLAYERS  N: NEW GAME  P: PAUSE  M: MUSIC  Q: QUIT$", keys):
         wrong.append(f"the row of the keys: {keys!r}")
     if moves < 100:
         wrong.append(f"the player moved in {moves} frames only")
@@ -299,6 +370,7 @@ def main() -> None:
             link = Link(Tcp(int(m.group(1))))
             try:
                 wrong = play(link)
+                wrong += two_players(link)
             finally:
                 link.close()
         finally:

@@ -141,7 +141,7 @@ are in [examples_basic/](examples_basic/README.md):
 | `mandelbrot.bas` | The Mandelbrot set in the MEGA65's chunky mode, 160×128 pixels |
 | `mandelfn.bas` | The same picture, 5 times as fast, with its inner loop a function that `COMPILE` turns into machine code |
 | `mandelc.bas` | The same picture, 6 times as fast, with its inner loop in C, `mandelc.bin`, that it calls with `USR` |
-| `tennis.bas` | A tennis game against the computer, with sprites, on the MEGA65 |
+| `tennis.bas` | A tennis game against the computer, or for two players, with sprites, on the MEGA65 |
 | `maze.bas` | A game in a maze, against the clock, in three levels, after QNICE-FPGA's `maze2d.c` |
 | `billiard.bas` | A billiard table with 16 balls, on the MEGA65: aim, shoot, and pot them |
 | `weather.bas` | A weather display, which fetches the weather of a place from the Internet with `HTTP$`, with the news of the BBC under it, over HTTPS |

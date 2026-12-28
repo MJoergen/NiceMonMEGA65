@@ -63,7 +63,10 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ([#259](https://github.com/MJoergen/NiceMonMEGA65/issues/259)).
 - In `examples_basic/tennis.bas`, you jump with W or the cursor key up,
   and the computer jumps too. It still runs on V3.3.1 or later
-  ([#254](https://github.com/MJoergen/NiceMonMEGA65/issues/254)).
+  ([#254](https://github.com/MJoergen/NiceMonMEGA65/issues/254)). The
+  key 2 starts a game of two players on one keyboard, with A, D, and W,
+  and the cursor keys, and 1 a game against the computer
+  ([#253](https://github.com/MJoergen/NiceMonMEGA65/issues/253)).
 
 **Fixed.**
 

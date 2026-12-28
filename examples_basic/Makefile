@@ -82,10 +82,11 @@
 # card, as sieve.bas, and compares what it prints, its time, with
 # test/mandelc.expected.
 #
-# tennis.bas is a tennis game with sprites, against the computer.
+# tennis.bas is a tennis game with sprites, against the computer or
+# for two players.
 # test/tennis.py types it into BASIC in niceemu --link, stops it once a
 # frame, and plays it, with the keys held down over the link. It must win
-# the game.
+# the game. Then it plays a game of two players.
 #
 # maze.bas is a game in a maze, after maze2d.c of QNICE-FPGA. The test
 # types it into BASIC in niceemu, with the Nexys4DDR's 64K words of RAM,
