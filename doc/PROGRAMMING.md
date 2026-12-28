@@ -275,6 +275,29 @@ The input types `SYS 0x40000`, which runs the program at `0x40000`, and
 card. A program built for the monitor that runs alone in `niceemu`
 jumps into an empty dispatch table.
 
+**Tests in the emulator.** A program's tests can run it the same way
+with no checkout of this repository. Each release from `V4.0.2` on has
+the ROM as a file, `rom_test-V4.0.2.bin`, with the monitor, BASIC, and
+the TLS client. It takes the place of `build/rom.bin` above, and
+differs from it in two ways that suit a test:
+
+- Its version is `V9.9` in every release, so the banner stays the same.
+- It never loads a BASIC from the card, as the board's ROM does with a
+  `BASIC*.ROM` in the folder `NICE`.
+
+`make build/rom_test.bin` builds the same file here. A test can check:
+
+- The text that the program prints with `mon_putc`, or with C's
+  `printf`. It goes to the screen and to the console, so it is in
+  `niceemu`'s output, unless the program turned the console off with
+  `mon_out`.
+- The value that the program returns, in the line `Returned 0000002A`
+  after it, in hex.
+- The files that it wrote, in the card's image, such as with mtools'
+  `mdir` and `mtype`.
+- What it writes to the screen's memory itself, which is not in the
+  console's text, with `niceemu --screen`.
+
 ## C
 
 C goes through WebAssembly, with the tools of the nice_cpu submodule: clang

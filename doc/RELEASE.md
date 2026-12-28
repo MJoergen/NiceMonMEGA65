@@ -45,6 +45,11 @@ and keep their names.
     the layout of its RAM is another or it lacks entries that this
     BASIC calls, and runs its own BASIC.
     Its version is the tag, and it has no flag "keep".
+  - `rom_test-V1.0.bin`, the ROM of the tests, `build/rom_test.bin`,
+    on which other repositories test their programs in `niceemu`
+    ([PROGRAMMING.md](PROGRAMMING.md#three-levels)). Its version is
+    `V9.9` in every release, so only its name has the tag. It is not
+    for a board.
   - `demo.bin`, the demo of `demo/`, a program under the monitor,
     with the tag in its title bar.
   - `weather.bin`, the weather display of `examples_c/`, a program
@@ -209,7 +214,7 @@ The core files have the version `V1.0.1`, which MEGAFLASH shows.
       gh release create V1.0 --verify-tag --title V1.0 \
          --notes-file build/release/V1.0/notes.md build/release/V1.0/*.bit \
          build/release/V1.0/*.cor build/release/V1.0/BASIC-V1.0.ROM \
-         build/release/V1.0/demo.bin \
+         build/release/V1.0/rom_test-V1.0.bin build/release/V1.0/demo.bin \
          build/release/V1.0/weather.bin build/release/V1.0/examples-V1.0.zip \
          build/release/V1.0/verified.json
 

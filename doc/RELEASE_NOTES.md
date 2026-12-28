@@ -51,6 +51,12 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   SHA-512 and Ed25519's signature, through 70 to 72. The Nexys4DDR has no
   SSH
   ([#245](https://github.com/MJoergen/NiceMonMEGA65/issues/245)).
+- The release has the ROM as a file, `rom_test-V4.0.2.bin`, so that
+  another repository can test a program for the monitor in `niceemu`,
+  its files on a card's image among them, with no checkout of this one.
+  [PROGRAMMING.md](PROGRAMMING.md#three-levels) says how. It is not for
+  a board
+  ([#252](https://github.com/MJoergen/NiceMonMEGA65/issues/252)).
 
 **Fixed.**
 
