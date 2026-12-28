@@ -39,11 +39,13 @@
 ; dead block, a hole, and the sweep goes on below it (issue #207). So is
 ; the code of a compiled function (issue #219), and PROFILE's table
 ; (issue #229). A live block below a
-; pinned block goes into the top of the last hole above one, when it
-; fits exactly or leaves 2 words or more, which stay a hole, and else
-; up to the blocks that went before it. So the room that strings left
-; above a pinned block is lost only until the next sweep (issue #239).
-; A block that
+; pinned block goes into the top of the longest hole so far above one,
+; when it fits exactly or leaves 2 words or more, which stay a hole, and
+; else up to the blocks that went before it. So the room that strings
+; left above a pinned block is lost only until the next sweep (issue
+; #239). The hole is the longest, and not the last: a short hole that no
+; block below fits would else keep the blocks out of a long one above
+; it, sweep after sweep (issue #257). A block that
 ; does not fit the heap, which a program that SYS ran may leave, ends
 ; the sweep, and the blocks below it stay where they are.
 ;
@@ -190,10 +192,21 @@ room
 ; gc: the sweep, with every register kept. R1 is the end of the next
 ; block down, and R2 where the live blocks go; R5 the block's first word,
 ; R4 its length, R6 its back word, R7 its owner's descriptor, and R8 how
-; far it moves. R12 is the end of the hole above the last pinned block
-; that had one, or 0: a dead block, the top of which a live block below
-; takes when it fits (issue #239).
+; far it moves. R12 is the end of the longest hole so far above a pinned
+; block, or 0: a dead block, the top of which a live block below takes
+; when it fits (issues #239 and #257).
+;
+; gc_holes: the sweep that moves no block into a hole, so that each hole
+; is all the room above its pinned block, for tch_new, which looks for a
+; hole next (issue #257). The word pushed first says which sweep it is,
+; 0 for gc and 1 for gc_holes, which gc_hole reads at GC_WHICH.
+GC_WHICH        .EQU    13              ; from gc_hole's SP: past its return, and the 12 registers
+gc_holes
+                PUSH    1
+                JMP     :+
 gc
+                PUSH    R0
+:
                 PUSH    R1
                 PUSH    R2
                 PUSH    R3
@@ -312,17 +325,27 @@ gc_done
                 POP     R3
                 POP     R2
                 POP     R1
+                ADD     SP, SP, 1       ; the word that says which sweep
                 RET
 
 ; gc_hole: the room from the block that ends at R1 up to R2, where the
-; live blocks went, one dead block, and R12 its end. Uses R3.
+; live blocks went, one dead block, and R12 its end when it is longer
+; than the hole that R12 had, but not in gc_holes, which keeps R12 0.
+; Uses R3.
 gc_hole
                 SUB[M]  R3, R2, R1
         ?Z      RET
-                MOVE    R12, R2
                 SUB     R3, R3, 2
                 MOVE    @-2[R2], R3
                 MOVE    @-1[R2], 0xFFFFFFFF
+                TST     @GC_WHICH[SP]
+        ?!Z     RET                     ; gc_holes
+                TST     R12
+        ?Z      JMP     :+
+                CMP     @-2[R12], R3
+        ?!C     RET                     ; the hole from before is as long, and stays the one
+:
+                MOVE    R12, R2
                 RET
 
 ; gc_live: Z when the block at R5, of R4 characters, with the back word

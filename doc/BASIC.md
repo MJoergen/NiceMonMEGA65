@@ -1621,6 +1621,24 @@ monitor had the entries, 26 to 31, since #111.
   the heap's bottom cannot move past it, so a `DIM`, a new variable,
   or a longer program can be `Out of memory` while a channel is open.
   So a program should `DIM` its arrays before it listens.
+- **The hole that the sweep fills is the longest so far** (decided on
+  2026-12-28, #257), and not the last that it made. A short hole above
+  a lower pinned block, which no string below fit, kept the strings out
+  of a long hole above the next pinned block up, sweep after sweep. A
+  BBS with a log of 100 lines lost the size of its log that way, about
+  5400 words, until two connections overlapped. And `TCP LISTEN` and
+  `TCP OPEN` sweep without the fill before they look for a hole. With
+  it, the strings below took a part of the room that a closed channel
+  left, so the new block fit it no more, and went to the bottom, below
+  them, which cost up to the block's size. When no hole fits, a second
+  sweep, with the fill, and a second look come next, as a string that
+  went up into one hole left its room to the hole below it. Only then
+  does the block go to the bottom, as high as it can, so where the
+  first look finds no hole, the block goes where it went before. `FRE`
+  still does not count the holes, and got no argument for them: what
+  stays is the room above a pinned block that no string below fits,
+  such as a closed channel's between two that wait, about a block for
+  each channel at most.
 - **`TCP SEND`** waits, without `K`, with `poll_tick`, as `PLAY`
   does, so the tick of the sound and the break key go on. It counts 10
   seconds from the last byte that the ring took, and then resets the

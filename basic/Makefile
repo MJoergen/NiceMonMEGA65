@@ -577,6 +577,18 @@ LOAD_TAIL = \rload\r41001 7\003sys 0x40000\rdump 0x41000, 4\rdump 0x5C7FF, 1\rha
 # channel closed, a function compiled below them, and the strings again.
 # FRE stays the same after each round, as the sweep moves the new
 # strings up past the block, into the room that the old ones left.
+# Then a second program (issue #257), which prints how FRE changed and
+# the words of the holes, which it finds with PEEK, in four parts. Two
+# channels with a string above each, of 200 and of 41 characters, and
+# four strings of 48 below them: with the two gone, the sweep moves the
+# four into the longer hole, so FRE rises by 200, and 45 words stay in
+# holes. A channel above another, with a string below them, that closes
+# and listens again takes its room again, once, and five times more with
+# a new string each time: FRE changes by 0 and by -50, with no holes. A
+# third channel that fits no hole goes below the strings, which the
+# sweep moved into the hole first: -191, and no holes. And a third
+# channel fits a hole of 245 words only after the sweep moved the string
+# above it into a hole higher up: 0, and 14 words in holes.
 # wadd: WADD and ROR (issue #224), test/wadd.bas typed line by line, with
 # --step-time. Sums past a word, counts of 0, 32, 64, and below 0,
 # numbers rounded toward zero, and their errors; PACK and UNPACK$

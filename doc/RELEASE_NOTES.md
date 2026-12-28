@@ -63,6 +63,17 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   first bytes, as the board asked for segments as long as its ring.
 - At the end of a TCP connection that both sides close at once, the
   board acknowledges the peer's FIN. Before, the peer could get a RST.
+- A BASIC program with open TCP channels gets back the room of the
+  strings that it replaces. Before, a short gap above one channel's
+  block, too short for the program's strings, could keep the sweep from
+  the longer room above the next channel's block. `FRE` then fell by
+  the size of the strings that the program replaced, about 5000 words
+  for a BBS with a log of 100 lines, until two connections overlapped,
+  and a program with more strings could end with `Out of memory`. And
+  a channel that closes and listens again takes its old room, also
+  with strings below it. Before, its block could go below them, which
+  cost up to the block's size
+  ([#257](https://github.com/MJoergen/NiceMonMEGA65/issues/257)).
 
 ## V4.0.1 (2026-12-19)
 

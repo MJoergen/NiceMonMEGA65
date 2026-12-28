@@ -555,13 +555,19 @@ tch_ring
 ; The sweep leaves the room above a pinned block one dead block, a hole,
 ; and moves the live blocks below into it where they fit (issue #239),
 ; but a new block goes at V_SBOT. So the new block goes into the first
-; hole from the top that it fits, exactly or with 2 words or more left
-; over, which stay a hole below it, and only else at V_SBOT (issue
-; #237). A channel that
+; hole from the top that it fits, tn_hole, and only else at V_SBOT
+; (issue #237). A channel that
 ; closes leaves its room in the hole above the next pinned block below
 ; it, so channels with rings of the same sizes that take turns take the
-; same room again, and the heap's bottom stays where it is. R3 is the
-; end of the next block down, R5 its length, and R6 its first word.
+; same room again, and the heap's bottom stays where it is.
+;
+; The sweep before the first look is gc_holes, which moves no block into
+; a hole: a hole that the strings below took a part of would fit the new
+; block no more, and the block would go below them (issue #257). When no
+; hole fits, gc moves the strings into the holes, which may leave a hole
+; that fits, as a string that goes up into one hole leaves its room to
+; the hole below it. So tch_new looks again, and the block goes to
+; V_SBOT, as high as it can, only when no hole fits then either.
 tch_new
                 PUSH    R2
                 PUSH    R1
@@ -583,16 +589,33 @@ tch_new
                 MOVE    R12, R1
                 ADD     R1, R1, R2
                 ADD     R2, R7, TAG_PIN-V_TCH
-                CALL    gc
+                CALL    gc_holes
+                CALL    tn_hole
+        ?Z      JMP     tn_end
+                CALL    gc              ; none fits: the strings into the holes,
+                CALL    tn_hole         ; another look,
+        ?!Z     CALL    salloc          ; and else the block at the heap's bottom
+tn_end
+                MOVE    R6, R1
+                POP     R2
+                RET
+
+; tn_hole: a new block of R1 words, with the back word R2, at the top of
+; the first hole from the heap's top that it fits, exactly or with 2
+; words or more left over, which stay a hole below it: Z, and R1 the
+; block's first word, or not Z when no hole fits, with R1 and R2 as they
+; were. R3 is the end of the next block down, R5 its length, and R6 its
+; first word. Uses R3-R6.
+tn_hole
                 MOVE    R3, @V_STOP
 tn_next
                 SUB     R4, R3, @V_SBOT
                 CMP     R4, 2
-        ?C      JMP     tn_new          ; no hole that fits
+        ?C      JMP     tn_none         ; no hole that fits
                 MOVE    R5, @-2[R3]
                 SUB     R4, R4, 2
                 CMP     R4, R5
-        ?C      JMP     tn_new          ; a block that ended the sweep
+        ?C      JMP     tn_none         ; a block that ended the sweep
                 SUB     R6, R3, R5
                 SUB     R6, R6, 2
                 CMP     @-1[R3], 0xFFFFFFFF
@@ -612,15 +635,13 @@ tn_fit
                 MOVE    @-1[R3], R2
                 SUB     R1, R3, R1
                 SUB     R1, R1, 2
-                JMP     tn_end
+                CMP     R0, R0          ; Z
+                RET
 tn_down
                 MOVE    R3, R6
                 JMP     tn_next
-tn_new
-                CALL    salloc
-tn_end
-                MOVE    R6, R1
-                POP     R2
+tn_none
+                CMP     R0, 1           ; not Z
                 RET
 
 ; TCP SEND: tcp_send, entry 28, of A$'s characters, a byte each, to

@@ -304,6 +304,10 @@ exact.
   one with `%`, and a string its characters and two more. `X` is not
   used, so `FRE(0)` is the usual form. The sweep comes first, so a
   game calls `FRE` at a quiet moment, and not in the middle of a frame.
+  While channels of TCP are open, some free room may lie between them
+  and the strings: what a closed channel or old strings left. The next
+  channel and the strings that fit it take it, but `FRE` does not count
+  it.
 - **`RND(X)`** is a random number from 0 to below 1, with 53 random
   bits, all a double holds: each multiple of 2^-53 in that range is as
   likely as the others. `RND` of a positive `X` gives the next number. A negative `X`
@@ -2741,6 +2745,7 @@ make names the target that failed. These are the steps:
 | `compile4` | The ROM, with `--step-time` and `test/compile4.bas` typed | `COMPILE` of functions whose variables with `%` are words (#223): limits, steps, sums, and comparisons at the ends of a word, as lines and compiled; a `FOR` whose `STEP` is a variable with `%`, above 0, below, and 0, read once, and past a word up and down, and one whose `STEP` has no `%` (#241); each error, trapped, with the variables that it leaves, and `RESUME`; a `LOCAL` around the call, `PEEK` and `POKE`, the sieve in fewer steps, and CTRL-C in a loop without end. |
 | `compile5` | The ROM, with `--step-time` and `test/compile5.bas` typed | `COMPILE` of procedures (#231): `ENDPROC` in an `IF`, a `DO`, and a `FOR`, and `LOCAL` with and without `%`, also after an assignment, as lines and compiled; an error, trapped, with `RESUME` and `RESUME NEXT`, and the parameter and the `LOCAL` set back; calls from a function, a `FOR`, and an expression; what does not compile, with its line; a procedure in fewer steps; and CTRL-C in a loop without end, with the `LOCAL` set back. |
 | `wadd` | The ROM, with `--step-time` and `test/wadd.bas` typed | `WADD` and `ROR` (#224): sums past a word, counts of 0, 32, 64, and below 0, rounding, their errors, and `LIST`; `PACK` and `UNPACK$` (#225): strings of 0 to 5 characters, a position at and past the end, the characters 0, 128, and 255, the largest and the smallest word, the round trip both ways, and their errors; SHA-256 of `abc`, as lines and compiled, which must take less than a tenth of the steps; and expressions whose operands wait on the stack or go through the FPU, and errors, as lines and compiled. |
+| `heap` | The ROM alone, with `test/heap.bas` typed | The room above a pinned block (#239): 41 strings of 200 characters, a channel of TCP below them, and the strings assigned again four times, then the channel closed, a function compiled below them, and the strings again, with `FRE` the same after each round. The holes (#257), which a second program finds with `PEEK`: strings below two channels that go into the longer of the holes above them; a channel that closes and listens again, with strings below it, which takes its room again; a channel that fits no hole, which goes below the strings that the sweep moved into the hole first; and a channel that fits a hole once the sweep moved the string above it into a hole higher up. |
 | `arr` | The ROM alone, with `test/arr.bas` typed | `DIM`, the elements, their errors, `LET`, `INPUT`, and `GET` of an element, `INPUT` of an element outside, `CLR` and an edit with arrays, `HIMEM` read and set, too low and too high, and below the arrays, which its `CLR` frees, the layout of an array in memory, and `LOAD` below and above `HIMEM`, in a line and in a program. |
 | `load` | The ROM, with 128K words of RAM, as on the MEGA65 | `LOAD` with the monitor's `build/hello.bin` pasted: CR LF and LF line ends, tabs, blank lines, skipped lines, a line too long, blanks after a line's 76 characters, a DEL that takes back the key after them, an address given twice, and CTRL-C. Then `SYS 0x40000` runs it. |
 | `load_64k` | The ROM, with 64K words, as on the Nexys4DDR | `HIMEM`, a line at `0x40000`, `LOAD` at the ends of that RAM's range, with the addresses that it skips, and its `NEW` after a word at `0x40000`, but not after one above a lower `HIMEM`. |
@@ -2792,9 +2797,10 @@ LISTEN`, it checks with `PEEK` that no two channels have one handle,
 and that each handle that the monitor has in use is in the block of
 one open channel. The test checks that each connection got back its
 own bytes, that `FRE(0)` does not fall, and that the holes of the
-heap after a sweep stay small. `SEED` chooses the connections, 1 by
-default. It caught the bugs of #237, #239, and #243 on the ROMs from
-before their fixes, and `tools/release.py` runs it.
+heap after a sweep stay small, both their median and the most that
+they were. `SEED` chooses the connections, 1 by default. It caught the
+bugs of #237, #239, #243, and #257 on the ROMs from before their fixes,
+and `tools/release.py` runs it.
 
 ## Its words
 
@@ -2817,11 +2823,11 @@ table, and `make romsize` writes it again.
 | `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1717 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1891 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1293 | 308 |
-| `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2318 | 333 |
+| `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2325 | 333 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 192 | 44 |
 | `basic_dis.nasm` | The disassembler of `DIS` | 744 | 81 |
 | `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1162 | 5 |
-| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1362 | 11 |
+| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1375 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 877 | 45 |
 | `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 1059 | 11 |
 | `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 500 | 20 |
@@ -2835,5 +2841,5 @@ table, and `make romsize` writes it again.
 | `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1503 | 1503 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 21375 | 2837 |
+| In all | | 21395 | 2837 |
 <!-- /romsize basic -->

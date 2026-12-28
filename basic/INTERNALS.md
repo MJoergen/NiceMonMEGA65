@@ -541,12 +541,16 @@ never freed. When the room runs out, one sweep goes down the heap and
 moves each live block up, a block whose owner still points to it, and
 sets its owner's address again. The blocks of TCP, of compiled
 functions, and of `PROFILE` stay in their place. The room above one is a
-dead block, a hole, and the sweep moves the live blocks below into its
-top, where they fit exactly or leave 2 words or more, and the rest of
-them up as far as the pinned block. So the room above a pinned block is
-lost only until the next sweep, and its own room until a sweep after it
-is gone. `CLR`, `RUN`, `NEW`, and `HIMEM` empty the heap. An edit keeps
-it, but drops `PROFILE`'s table.
+dead block, a hole, and the sweep moves the live blocks below into the
+top of the longest hole that it has made so far, where they fit exactly
+or leave 2 words or more, and the rest of them up as far as the pinned
+block. So the room above a pinned block is lost only until the next
+sweep, and its own room until a sweep after it is gone. A new channel
+of TCP takes the first hole from the top that it fits, after a sweep
+that moves no block into a hole. When none fits, it looks again after
+a sweep that does, and goes to the heap's bottom only when none fits
+then either. `FRE` does not count the holes. `CLR`, `RUN`, `NEW`, and
+`HIMEM` empty the heap. An edit keeps it, but drops `PROFILE`'s table.
 
 ### Compiled functions
 

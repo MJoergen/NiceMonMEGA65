@@ -43,9 +43,13 @@ of the program that is not a count. The checks:
 - FRE(0) has no downward trend: its median over the last quarter of
   the listens is within SLACK words of that of the first quarter,
   after the first tenth (#237);
-- the median of the holes is at most HOLES words (#239). A hole may be
-  larger for a while, when no block below its pinned block fits in it,
-  so their maximum is printed, and not checked.
+- the median of the holes is at most HOLES words (#239);
+- the most that the holes are is at most HOLES_MOST words (#257). They
+  may be more than their median for a while, when no block below a
+  pinned block fits the hole above it, and when channels wait with no
+  string below them. On the ROMs before #257's fix a short hole kept
+  the strings out of a longer one, and the most was 3700 to 5300
+  words, with the seeds 1 to 6; after it, it is 850 to 1550.
 
 The run takes about half a minute, as the peer's times are the host's.
 It is not one of the tests of make test. make tcpsoak runs it, and so
@@ -73,7 +77,8 @@ PORT = 6600
 AT_ONCE = 4                             # the connections at once, one more than the channels
 TIMEOUT = 60.0                          # the seconds a connection may take
 SLACK = 1500                            # the words that FRE(0)'s median may fall
-HOLES = 1500                            # the words of the holes' median at most
+HOLES = 1500                            # the words of the holes' median at most,
+HOLES_MOST = 2500                       # and of the most that they are
 V_TCH = 0xFFFFE914 - 0x100000000        # BASIC's word of each channel, as PEEK takes it
 V_TCB = 0xFFFFF3A0 - 0x100000000        # the monitor's control block of each handle
 V_SBOT = 0xFFFFE849 - 0x100000000       # the heap's bottom,
@@ -294,8 +299,10 @@ def main() -> None:
         check("FRE(0) has enough samples", False, f"{len(frees)}")
     if holes:
         mid = statistics.median(holes)
-        check(f"the holes after a sweep: median {mid}, max {max(holes)}", mid <= HOLES,
+        check(f"the holes after a sweep: median {mid}", mid <= HOLES,
               f"more than {HOLES} words")
+        check(f"the holes after a sweep: {max(holes)} at most", max(holes) <= HOLES_MOST,
+              f"more than {HOLES_MOST} words")
     print(f"{passed} of {passed + failed} checks passed")
     sys.exit(1 if failed else 0)
 

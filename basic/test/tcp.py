@@ -30,12 +30,14 @@ prints with ER, DS, and DS$. It listens with rings of 64 bytes, which
 FRE measures before any channel is open, for a peer whose window stays
 0: TCP SEND with K takes 64 bytes, and without K waits 10 seconds and
 resets. It sweeps the heap while a channel is open, with a hole above
-the block and strings below it, which the bytes after it show unmoved,
+the block and a string below it, which the bytes after it show unmoved,
 and which the sweep moves up into the hole (issue #239), so that FRE
-stays the same, and again after the channel closed, with the code of a
-function of COMPILE (issue #219) above the block and of another below
-it, whose values are right after it. The second is pinned too, but the
-strings below it move up past it, so only 16 words stay taken. Two channels
+falls by the block's 291 words alone, and again after the channel
+closed, with the code of a function of COMPILE (issue #219) above the
+block and of another below it, whose values are right after it. The
+second is pinned too, so the room of the closed channel stays a hole
+above it, which FRE does not count, 307 words with the code's own 16
+(issue #257), and which the next channel takes. Two channels
 that close and listen again by turns take the room that the other left
 (issue #237), and so do a block with a smaller ring, and one of the old
 size after it, so that FRE stays the same. With all four channels open HTTP$ fails, and TCP CLOSE alone
@@ -110,8 +112,8 @@ PROGRAM = [
     '420 TCP SEND#NC, STRING$(100, "Z"), K: PRINT K',
     '430 T = TI: TCP SEND#NC, "Y": PRINT TCPSTATE(NC); " "; INT((TI - T) / 1000000)',
     '440 A$ = STRING$(40, "A"): X$ = STRING$(20, "X"): B$ = "": COMPILE FNC: F = FRE(0)',
-    '450 TCP LISTEN#NC, 6515: X$ = "": B$ = STRING$(40, "B")',
-    '460 G = FRE(0): PRINT F - G; " "; A$ = STRING$(40, "A"); " "; B$ = STRING$(40, "B")',
+    '450 TCP LISTEN#NC, 6515: X$ = "": B$ = STRING$(20, "B")',
+    '460 G = FRE(0): PRINT F - G; " "; A$ = STRING$(40, "A"); " "; B$ = STRING$(20, "B")',
     '465 COMPILE FND',
     '470 C$ = "CQ 6515 1": GOSUB 820: N = NC: W = 2: GOSUB 800: L = 2: GOSUB 810',
     '480 TCP SEND#NC, M$ + "!": PRINT M$; " "; TCPIP$(NC)',
@@ -184,9 +186,9 @@ WANT = [
     "E 14 46 No DNS server; DHCP gets one",
     "64",
     "0 10",
-    "0 -1 -1",
+    "291 -1 -1",
     "PQ 10.0.0.2",
-    "0 16",
+    "0 307",
     "10 15",
     "0 0",
     "E 113 51 Network error 51",
