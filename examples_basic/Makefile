@@ -96,11 +96,18 @@
 # glyph of the bricks in the font RAM, and the player's sprite with
 # test/maze.expected.
 #
+# billiard.bas is a billiard table with sprites, on a picture of the
+# bitmap mode, after the game in Ruby. test/billiard.py types it into
+# BASIC in niceemu --link, stops it once a frame, holds the keys down
+# over the link, as tennis.py does, and compares the balls in each frame
+# with its own model of the physics.
+#
 # make          builds build/sieve.bin and build/mandelc.bin
 # make test     runs sieve.bas, chess.bas twice, connect4.bas twice,
 #               gomoku.bas twice,
 #               twinkle.bas, tunes.bas, mandelbrot.bas, mandelfn.bas,
-#               mandelc.bas, tennis.bas, and maze.bas in niceemu
+#               mandelc.bas, tennis.bas, maze.bas, and billiard.bas in
+#               niceemu
 # make clean    removes build/ and test/build/
 #
 # Needs Python 3, and for mandelc.bin clang with the wasm32 target and
@@ -218,6 +225,7 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST) $(RAM_64K)
 	@if cmp -s test/mandelc.expected test/build/mandelc.out; then echo "PASS mandelc"; \
 	else echo "FAIL mandelc"; diff test/mandelc.expected test/build/mandelc.out; exit 1; fi
 	$(PYTHON) test/tennis.py $(ROM_TEST)
+	$(PYTHON) test/billiard.py $(ROM_TEST)
 	{ cat maze.bas; printf '30 SEED = RND(-1)\n$(MAZE_EXIT)\nRUN\n2GXWDAS'; } \
 	  | tr '\n' '\r' > test/build/maze.in
 	$(EMU) --step-time -s -n 60000000 -d 0xFFFF0000:2560 -d 0xFFFE1800:32 -d 0xFFFD0000:2 \

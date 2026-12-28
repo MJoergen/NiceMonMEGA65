@@ -57,6 +57,10 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   [PROGRAMMING.md](PROGRAMMING.md#three-levels) says how. It is not for
   a board
   ([#252](https://github.com/MJoergen/NiceMonMEGA65/issues/252)).
+- `examples_basic/billiard.bas` is a billiard table for the MEGA65, with
+  16 balls and physics alone, a port of a game in Ruby. The cursor keys
+  turn the aim, and SPACE, held and released, shoots
+  ([#259](https://github.com/MJoergen/NiceMonMEGA65/issues/259)).
 
 **Fixed.**
 

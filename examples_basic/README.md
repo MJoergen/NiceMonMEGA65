@@ -23,6 +23,7 @@ alone in [examples_nasm/](../examples_nasm/README.md).
 | `mandelc.bas`, `mandelc.c` | The same picture, with its inner loop in C, a routine, `mandelc.bin`, built from `mandelc.c` through WebAssembly, that the program loads beside it and calls with `USR` ([BASIC with C](#basic-with-c), below). |
 | `tennis.bas` | A tennis game against the computer, with sprites, the keys held down, and sound ([Tennis in BASIC](#tennis-in-basic), below). |
 | `maze.bas` | A game in a maze, against the clock, in three levels, with a sprite for the player and bricks of its own font ([A maze in BASIC](#a-maze-in-basic), below). |
+| `billiard.bas` | A billiard table with 16 balls and physics alone, with sprites on a picture of the bitmap mode ([Billiard in BASIC](#billiard-in-basic), below). |
 
 Each section of a program starts with a line marked `REM ##`. On a
 board with V3.4 or later, `LISTO 7` before `LIST` shows an empty line
@@ -33,8 +34,8 @@ which `LOAD` passes over.
 
 `sieve.bas`, `mandelfn.bas`, and `maze.bas` use `COMPILE`, so they
 need V3.4 or later, and on an older version they stop with a `Syntax
-error`. `chess.bas`, `connect4.bas`, and `gomoku.bas` compile
-procedures too, so they need V3.5 or later.
+error`. `chess.bas`, `connect4.bas`, `gomoku.bas`, and `billiard.bas`
+compile procedures too, so they need V3.5 or later.
 `tennis.bas` needs V3.3.1 or later, and `weather.bas` V4.0.1 or later.
 
 ## The tools
@@ -135,8 +136,10 @@ ends with `HALT`, which stops the emulator when the program ends, and
 runs `sieve.bas`, with `sieve.bin` on a card, `chess.bas`,
 `connect4.bas`, `gomoku.bas`, `twinkle.bas`, `tunes.bas`,
 `mandelbrot.bas`, `mandelfn.bas`, `mandelc.bas`, with `mandelc.bin` on
-a card, `tennis.bas`, and `maze.bas` in `niceemu`, and compares what
-each prints, or for `maze.bas` its screen, with its file in `test/`. A script plays `tennis.bas`, and must win. It
+a card, `tennis.bas`, `maze.bas`, and `billiard.bas` in `niceemu`, and
+compares what each prints, or for `maze.bas` its screen, with its file in
+`test/`. A script plays `tennis.bas`, and must win, and another shoots
+in `billiard.bas`, and checks where the balls go. It
 needs mtools and `mkfs.fat` for the card. `make weathertest` at the top
 runs it, and `weather.bas` against a server of the test
 ([CONTRIBUTING.md](../CONTRIBUTING.md#the-examples)).
@@ -1293,3 +1296,115 @@ It keeps no records of the best times yet.
 `niceemu`, with the exit put next to the start. It plays level 2 with
 a hint until it escapes, and compares the screen, the bricks in the
 font RAM, and the sprite with `test/maze.expected`.
+
+## Billiard in BASIC
+
+`billiard.bas` is a billiard table with physics alone, and no turns or
+rules. You shoot the cue ball at 15 others, which roll, hit each other
+and the rails, and fall into the six pockets. A ball in a pocket goes to
+the tray above the table, and the cue ball goes back to its spot. It is
+a port of
+[Billiard](https://github.com/MJoergen/ruby/tree/master/Billiard), a
+game in Ruby.
+
+![The screen of billiard.bas with the cue drawn back](images/billiard.png)
+
+The picture is the screen in `niceemu`, after a first shot that potted
+ball 4, with the cue drawn back for the second. The white line is the
+way of the cue ball to the ball that it meets, which is green. The blue
+spot is where the two touch, and the short white line the way of the cue
+ball after it. The red line is how far the cue is drawn back.
+
+The game needs the sprites and the bitmap mode of the MEGA65. The
+Nexys4DDR has neither, and there the game prints `THIS NEEDS THE SPRITES
+AND THE BITMAP MODE OF THE MEGA65.` and ends.
+
+### Running it
+
+Copy it to the card and type `RUN "BILLIARD"`, or load it from the PC,
+as `twinkle.bas` above. A screen of text lists the keys, and any key
+starts the game. The keys are those of the board's own keyboard:
+
+| Key | What it does |
+|---|---|
+| ← or →, held | Turn the aim, faster while the key is held |
+| SHIFT with ← or → | Turn it in fine steps, 0.02° a frame |
+| SPACE, held | Draw the cue back, for up to 2 seconds: the longer, the harder the shot |
+| ↓ with SPACE | Let the cue forward again, all the way for no shot |
+| SPACE, released | Shoot |
+| Z | Start again |
+| P | Pause, and again to go on |
+| Q | Move the balls one step of 1/120 second, such as in a pause |
+| ESC | Quit: hide the sprites, clear the screen, and end |
+
+The aim shows while the cue ball is at rest, and while SPACE is held. As
+in the Ruby game, you may shoot while the balls still roll, and a shot
+adds to the speed that the cue ball has.
+
+### How it works
+
+**The scale.** The program computes in the lengths of the Ruby game,
+where the cloth is 800 by 400 and a ball has a radius of 11. The screen
+shows them 8/11 as large on the sprites' grid of 640×512, so the table
+with its rails fills the width, and a ball is 16 pixels across.
+
+**The table** is a picture in the bitmap mode, whose pixels are two of
+the grid each way. `PROCTABLE` computes the color of each pixel from how
+far it is past the edge of the cloth, the same for each quarter of the
+table, and writes 4 pixels with each `POKE`. The cloth is color 0, so
+the shadows of the balls, sprites behind the picture, show on the cloth
+alone, and not on the rails.
+
+**The balls** are 16 sprites, each with a bitmap that `PROCBALL` draws:
+the ball, its light, the white around its number, the stripe of balls 9
+to 15, and the number, whose digits are 3 by 5 pixels. Their shadows are
+16 sprites more, which share one bitmap.
+
+**The physics** is `PROCSTEP`, which runs twice a frame, 120 times a
+second, as in the Ruby game. Each ball that rolls moves by its speed.
+Near the edge it is checked against the rails, the 12 lines and the 12
+corners of the pockets' jaws, and the 6 pockets. Then each of the 120
+pairs of balls is checked, and two that touch and approach exchange
+their speeds along the line between them. A compiled procedure calls no
+other, so the bounce is written out in each place that needs it.
+
+**The aim** is `PROCAIM`, which finds the first ball or rail on the way
+of the cue ball, and the way after it. `PROCLINE` draws a line with
+sprites that all show one bitmap, a piece of the line 24 pixels long. So
+a turn of the aim draws one small bitmap again and moves the sprites,
+which are finer than the pixels of the picture.
+
+**The frames.** The main loop, from line 220, waits for `FRAME` to
+change, then moves the sprites, draws the aim, reads the keys with
+`KEY(N)`, and computes the next frame. `PROCINPUT`, line 430, alone reads
+the controls of the cue, so other controls need a change there alone.
+
+**The sound** is a click with `SOUND`, at the pitch of the Ruby game's
+sample, for the hardest hit of the frame. `VOL` before it makes a harder
+hit louder.
+
+`COMPILE` turns the six procedures that do the most into machine code.
+On the MEGA65 R6, the two steps of the physics take 0.8 ms on average
+in the first 15 seconds of a hard first shot, and 1.5 ms at most. The
+whole work of a frame takes 2.6 ms at most then, and the aim 2.3 ms more
+when it shows, well within the 16.7 ms of a frame. The table and the
+bitmaps take 0.65 seconds at the start.
+
+It differs from the Ruby game in these ways:
+
+- The keys aim and shoot, and not the mouse. The aim shows before SPACE
+  is held too, so that it can be turned first.
+- The camera does not move, as the whole table is on the screen.
+- A ball that would roll on for less than 0.01 stops. In the Ruby game
+  it rolls on for ever, slower and slower.
+- One hit sounds in each frame, the hardest.
+- A cue ball that touches a rail, and is aimed away from it, shows its
+  way across the table. In the Ruby game the line ends at that rail.
+
+`make -C examples_basic test` runs `test/billiard.py`, which plays the
+game in `niceemu`. The script types the program into BASIC, stops the
+game once a frame over the debug link, and holds the keys down with
+writes to `0xFFFC0000`. It has a model of the physics, and each ball must
+be where the model has it, to the pixel, in every frame of two shots, one
+that pots a ball and one that pots the cue ball. It checks the lines of
+the aim, the pause, the step, a new start, and the end as well.

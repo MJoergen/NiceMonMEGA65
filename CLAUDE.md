@@ -440,6 +440,11 @@ its tests, and `doc/TLS.md` its design.
     - `maze.bas`, a game in a maze after QNICE-FPGA's `maze2d.c`,
       carved and drawn by compiled functions, with a sprite for the
       player.
+    - `billiard.bas`, a billiard table with physics alone, a port of
+      Billiard of the ruby repository (#259): sprites on a table in the
+      bitmap mode, with the physics compiled, which the test's bot,
+      `test/billiard.py`, checks against its own model in every frame.
+      `PROCINPUT` alone reads the controls of the cue.
 
 ## Rules and pitfalls
 
