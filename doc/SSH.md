@@ -5,8 +5,7 @@ for the BBS of #208, whose request is MJoergen/nice_bbs#1. It is built
 on the pieces of the TLS image ([TLS.md](TLS.md)): SHA-256, ChaCha20
 and Poly1305, X25519, SHA-384's SHA-512, and the random words. Stages 0
 to 5, the frame, the pieces, the host key, the transport, the channel,
-and BASIC's statements, are written, and stage 6 has the board but
-PuTTY.
+and BASIC's statements, are written, and so is stage 6, the board.
 
 ## Contents
 
@@ -389,7 +388,9 @@ after each step.
        server in C, README.md, the release notes, and CLAUDE.md. SYSTEM.md
        needs no change, as a session is in the program's RAM. The times
        on the R6 came with the first step.
-3. [ ] PuTTY 0.80 or later, which this computer does not have.
+3. [x] PuTTY: `plink` 0.81 logs in to the R6 with strict key
+       exchange, gets the greeting and its keys back, and ends with the
+       status 0, its access granted 0.28 s after it connected.
 
 ## Not included
 
