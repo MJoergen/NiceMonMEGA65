@@ -5,7 +5,8 @@ for the BBS of #208, whose request is MJoergen/nice_bbs#1. It is built
 on the pieces of the TLS image ([TLS.md](TLS.md)): SHA-256, ChaCha20
 and Poly1305, X25519, SHA-384's SHA-512, and the random words. Stages 0
 to 5, the frame, the pieces, the host key, the transport, the channel,
-and BASIC's statements, are written.
+and BASIC's statements, are written, and stage 6 has the board but
+PuTTY.
 
 ## Contents
 
@@ -197,7 +198,11 @@ RFC 4251 to RFC 4254, and OpenSSH's `PROTOCOL` and
   `SSH_MSG_IGNORE`, `DEBUG`, and `UNIMPLEMENTED` are dropped, and a
   message that is not known gets `UNIMPLEMENTED`.
 - **The end**: `ssh_close` sends no `SSH_MSG_DISCONNECT`, as the
-  channel's close is what makes `ssh` end with the exit status, 0.
+  channel's close is what makes `ssh` end with the exit status, 0. Then
+  the server waits up to 2 seconds for the client's FIN, as OpenSSH
+  answers with its own close and its DISCONNECT, which must not meet a
+  connection that is gone. BASIC's `TCP CLOSE` goes on with those steps
+  itself, up to 3 seconds, so that a program may end after it.
 - **The packets**: up to 4096 bytes received, and up to 1024 sent, as
   the windows and the largest packet keep the channel's data within
   them. The client's KEXINIT is the longest packet of a handshake.
@@ -206,7 +211,7 @@ RFC 4251 to RFC 4254, and OpenSSH's `PROTOCOL` and
 
 The entries `ssh_state`, `ssh_send`, and `ssh_recv` each go on with
 the handshake by a step, and return. A step is the work on one packet
-received, or a slice of a long operation, each of about 10 ms on the
+received, or a slice of a long operation, each of about 11 ms on the
 R6:
 
 - X25519 runs its ladder in slices of 48 bits, and Ed25519's r B in
@@ -220,8 +225,10 @@ The time of a handshake is the sum of its steps, but a program that
 polls its 4 channels in a loop waits no more than a step for each. In
 `make sshtest` on 2026-12-20, a handshake with OpenSSH took 11.6M steps
 in the calls of `ssh_state`, and a call took at most 1M: the last slice
-of r B with the signature's end. So a step is some 10 ms on the R6, if a
-step of the CPU takes a cycle, which stage 6 measures.
+of r B with the signature's end. On the R6 on 2026-12-28, OpenSSH 9.6
+had its shell 0.26 s after it connected, from BASIC and from C alike:
+some 110 calls of `ssh_state`, 21 of them slices of 11.4 ms, the
+longest 24.4 ms, and the rest some 1.5 ms of packets in all.
 
 ## BASIC
 
@@ -359,12 +366,30 @@ after each step.
 
 ### Stage 6: the board
 
-1. [ ] The R6 with OpenSSH and PuTTY, with the times, and `make hwtest`.
+1. [x] The R6 with OpenSSH 9.6, with the times, and `make hwtest`,
+       which now logs in with `ssh` when the card has a key, and checks
+       `No SSH host key` when it has none. The R6 found three faults:
+       - The handshake took 0.88 s, not 0.26 s, with BASIC's rings of
+         512 bytes: the SYN asked for segments of 512 bytes, and Linux
+         sends only whole segments while the largest window is at most
+         536 bytes, so after the 43 bytes of its version line it waited
+         for its probe of the window, 200 ms each time. The SYN now asks
+         for half the ring at most, and `tcppeer.py` sends as Linux does.
+       - `ssh` ended with `Broken pipe` and the status 255: the server
+         closed TCP right after its close of the channel, so the
+         client's answer met a RST. The server now waits for the
+         client's FIN, up to 2 s, and BASIC's `TCP CLOSE` goes on with
+         the close until the session is free, up to 3 s, as `END` resets
+         the channels.
+       - The monitor freed a handle in CLOSING before it sent the ACK of
+         the peer's FIN, when the ACK of its own FIN came in the same
+         poll, so the peer sent its FIN again, and got a RST.
 2. [x] The docs: `tls/README.md`, `monitor/README.md`'s table 1.14 and
        its section on SSH, `basic/README.md`, PROGRAMMING.md, with a
        server in C, README.md, the release notes, and CLAUDE.md. SYSTEM.md
        needs no change, as a session is in the program's RAM. The times
-       on the R6 come with the first step.
+       on the R6 came with the first step.
+3. [ ] PuTTY 0.80 or later, which this computer does not have.
 
 ## Not included
 
@@ -382,10 +407,9 @@ after each step.
 - **Packets of 4096 bytes** received, where RFC 4253 §6.1 asks for
   35000. A client's KEXINIT that is longer fails. OpenSSH's, PuTTY's,
   and paramiko's are measured in stage 3.
-- **The times** are guesses: X25519 takes some 2.9M steps, and
-  Ed25519's signature 4.3M more, so a handshake is about 0.1 s of
-  work on the R6, in some 10 steps.
-- **A flood of connections** costs that 0.1 s each, and the BBS's
+- **The times**, measured on the R6: a handshake is 0.26 s of work,
+  in some 110 steps of at most 25 ms.
+- **A flood of connections** costs that 0.26 s each, and the BBS's
   limits hold it.
 - **Strict KEX refused** turns away an old client, before OpenSSH 9.6
   and PuTTY 0.80. It is the safe choice against Terrapin.

@@ -236,6 +236,8 @@ V_TINF          .EQU    V_TBUF+256      ; what ssh_info and ssh_hostkey write, 2
 TINF_COLS       .EQU    17              ; and in it the terminal's columns,
 TINF_ROWS       .EQU    18              ; and its rows
 TCH_RINGS       .EQU    0x02000200      ; the rings without R and S, 512 bytes each
+TCH_CLOSING     .EQU    4               ; MON_TCP_CLOSING, of tcp_state and ssh_state
+TCH_BYE         .EQU    3000000         ; the longest that TCP CLOSE of SSH goes on with its close, 3 s
 TCH_WAIT        .EQU    10000000        ; the microseconds that TCP SEND waits for a peer that takes nothing
 TS_LISTEN       .EQU    5               ; the state of a handle that listens
 T_LISTEN        .EQU    K_SEP*K+10      ; the tokens of LISTEN,
@@ -286,7 +288,10 @@ st_tcp
 ; tch_close: tcp_close of the channel R7 of the block R6, with R8 0 to
 ; close, or 1 to reset, which closes the channel too. With TLS, a close
 ; is tls_close, which sends close_notify first, and a reset frees the TLS
-; area, then resets. With SSH, either is ssh_close. Uses R1-R6.
+; area, then resets. With SSH, either is ssh_close, and a close goes on
+; with the session's end here, up to TCH_BYE, while ssh_state gives
+; MON_TCP_CLOSING: its last packets, and the wait for the client's close,
+; which an END right after it would cut off. Uses R1-R6.
 tch_close
                 TST     R8
         ?!Z     CLR     @R7
@@ -305,7 +310,24 @@ tch_close
                 MOVE    R2, R8
                 CMP     R1, PROGRAM
         ?C      JMP     TCP_CLOSE       ; which returns to the caller
-                JMP     SSH_CLOSE
+                TST     R8
+        ?!Z     JMP     SSH_CLOSE       ; a reset, which returns to the caller
+                PUSH    R7
+                PUSH    R8
+                MOVE    R8, R1
+                CALL    SSH_CLOSE
+                ADD     R7, @TIME_LO, TCH_BYE
+:
+                MOVE    R1, R8
+                CALL    SSH_STATE
+                CMP     R1, TCH_CLOSING
+        ?!Z     JMP     :+
+                SUB[M]  R0, @TIME_LO, R7
+        ?N      JMP     :-
+:
+                POP     R8
+                POP     R7
+                RET
 
 ; tch_gone: the channel's word R2 cleared, as its handle is gone, and the
 ; TLS area freed when it is the channel with TLS. Keeps R1, R2, and R6.

@@ -541,7 +541,7 @@ MON_ENTRY(sha384_end) int mon_sha384_end(mon_sha384_ctx *c,
 MON_ENTRY(ssh_listen) int mon_ssh_listen(int h, unsigned *block,
                                          const char *path);
 
-// The state of the block's session, after a step of it of some 10 ms, as
+// The state of the block's session, after a step of it of at most 25 ms, as
 // mon_ssh_send and mon_ssh_recv take one: MON_TCP_LISTEN until a client
 // connects, MON_TCP_HANDSHAKE until its shell is open, MON_TCP_OPEN, and
 // MON_TCP_PEER_CLOSED after its EOF. Once the session ended, its error,
@@ -562,8 +562,9 @@ MON_ENTRY(ssh_send) int mon_ssh_send(unsigned *block, const void *p, int n);
 MON_ENTRY(ssh_recv) int mon_ssh_recv(unsigned *block, void *p, int n);
 
 // The end of the session: with abort 0, the exit status 0 and the channel's
-// close after the bytes that wait, then TCP's close; with 1, a RST, and the
-// block is free at once, also when its session failed or closes. 0, or MON_E_THANDLE. Entry 67.
+// close after the bytes that wait, then up to 2 s for the client to close its
+// side, and TCP's close; with 1, a RST, and the block is free at once, also
+// when its session failed or closes. 0, or MON_E_THANDLE. Entry 67.
 MON_ENTRY(ssh_close) int mon_ssh_close(unsigned *block, int abort);
 
 // What the block knows of its session: the user's name of the login, the

@@ -1257,7 +1257,14 @@ answers, and `UDP$` must take the answer (#194). A program of `TCP
 LISTEN` that it types must echo 3000 bytes that a socket of this
 computer sends to port 6511, and `TCP OPEN` must connect to a socket
 that listens on this computer, send to it, and take its answer (#207).
-A firewall of this computer that blocks UDP or TCP from the board fails
+On the MEGA65, `SSHKEY$` must give the fingerprint of the card's
+`NICE/SSH/HOSTKEY`, and a program of `TCP LISTEN` with `SSH` must serve
+OpenSSH's `ssh` of this computer on port 6512, on a terminal of 80 by
+24: `ssh` must see the same fingerprint, log in, get its keys back, and
+end with the status 0, and `TCPCOLS` and `TCPROWS` must give the size.
+A card with no key must give `No SSH host key`, and the summary names
+the login after NOT COVERED; the Nexys4DDR must say that it has no TLS
+(#245). A firewall of this computer that blocks UDP or TCP from the board fails
 these checks. It pauses the monitor over the link on TCP and reads the address again.
 `sim/udp.nasm`, loaded over TCP, must answer a UDP datagram to port 4511
 through the port for Ethernet frames. Then it runs the programs above,

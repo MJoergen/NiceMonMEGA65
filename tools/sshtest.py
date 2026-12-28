@@ -223,6 +223,8 @@ def main() -> None:
             check(f"{name}: {len(client.data)} bytes echoed", client.echo == client.data
                   and w[5] == len(client.data), f"{len(client.echo)} {w[5]}")
             check(f"{name}: the channel's end", client.done, f"{client.closing}")
+            check(f"{name}: no RST of the server after its close",
+                  not any(c.reset and c.bport == 2200 + k for c in peer.conns))
             if mode == "rekey":
                 check(f"{name}: new keys", client.rekeys == 1 and client.next_keys != keys)
             if mode == "requests":

@@ -116,11 +116,16 @@ class Ssh(Script):
     """A client of raw packets, whose mode says how it goes, or "" for
     the plain way. It sends the bytes of data to the shell. done is True
     once the server closed the channel as it should; error is what went
-    wrong on the client's side, or None."""
+    wrong on the client's side, or None. It sends as Linux does, and
+    closes its side of TCP after the channel's close, as OpenSSH does,
+    and after the server's FIN, unless closes is False."""
+
+    whole = True
 
     def __init__(self, host_key: bytes, mode: str = "", data: bytes = b"", user: bytes = b"test",
-                 size: Tuple[int, int] = (80, 24)) -> None:
+                 size: Tuple[int, int] = (80, 24), closes: bool = True) -> None:
         self.host_key = host_key
+        self.closes = closes
         self.mode = mode
         self.data = data
         self.user = user
@@ -216,7 +221,8 @@ class Ssh(Script):
     # Receiving
     def on_fin(self, c: Conn) -> None:
         self.got_fin = True
-        c.close()
+        if self.closes:
+            c.close()
 
     def on_data(self, c: Conn, data: bytes) -> None:
         self.buf += data
@@ -386,6 +392,8 @@ class Ssh(Script):
             if kind == CLOSE:
                 if self.mode != "close":
                     self.packet(c, bytes([CLOSE]) + u32(0))
+                if self.closes:
+                    c.close()                   # as OpenSSH does once no channel is left
                 self.done = self.closing == ([bytes([CLOSE]) + u32(CHANNEL)] if self.mode == "close"
                                              else [bytes([CH_REQUEST]) + u32(CHANNEL)
                                                    + string(b"exit-status") + b"\0" + u32(0),
@@ -466,7 +474,10 @@ class Ssh(Script):
 
 class Bridge(Script):
     """A connection to the board for a socket of the PC: the bytes of each
-    go to the other, and a close to the other's close."""
+    go to the other, and a close to the other's close. It sends as Linux
+    does."""
+
+    whole = True
 
     def __init__(self, sock: socket.socket) -> None:
         self.sock = sock

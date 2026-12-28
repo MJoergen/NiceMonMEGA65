@@ -262,6 +262,7 @@ class Client(Script):
 class Echo(Script):
     """A server that sends back what it gets, and that answers a SYN once
     the datagram O has come."""
+    whole = True                        # sends as Linux does
     answers = False
 
     def on_syn(self, c: Conn, s: Segment) -> bool:

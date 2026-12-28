@@ -1679,11 +1679,14 @@ The first two give `""` and 0 for a channel without SSH.
   channel: each `TCPSTATE`, `TCP$`, or `TCP SEND` of the channel does a
   small part of the work, and returns. So a program with more channels
   goes round them, and none waits for another. A client that is not done
-  after 30 seconds fails.
+  after 30 seconds fails. On the R6, `ssh` has its shell about a quarter
+  of a second after it connects, and each look at a channel takes at
+  most 25 ms.
 - Every client gets in, with any name and no password. The program asks
   for a password itself, if it wants one.
 - `TCP CLOSE#N` sends what waits, and ends the client's `ssh` with the
-  status 0.
+  status 0. It waits for the client to close too, up to 3 seconds, so
+  that the program may end right after it.
 - `TCP SEND` before the shell is open waits for it, but sends nothing
   while the channel listens.
 - The client's terminal sends each key as it is typed, and shows only
@@ -2814,7 +2817,7 @@ table, and `make romsize` writes it again.
 | `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1717 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1891 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1293 | 308 |
-| `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2300 | 333 |
+| `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2318 | 333 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 192 | 44 |
 | `basic_dis.nasm` | The disassembler of `DIS` | 744 | 81 |
 | `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1162 | 5 |
@@ -2832,5 +2835,5 @@ table, and `make romsize` writes it again.
 | `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1503 | 1503 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 21357 | 2837 |
+| In all | | 21375 | 2837 |
 <!-- /romsize basic -->

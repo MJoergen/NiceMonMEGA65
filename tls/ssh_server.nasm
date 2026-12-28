@@ -110,6 +110,7 @@ F_SHELL         .EQU    64              ; and its shell,
 F_EOF           .EQU    128             ; the client sent its EOF,
 F_BYE           .EQU    256             ; ssh_close's packets wait to be built,
 F_TCPDONE       .EQU    512             ; and the TCP connection is closed
+F_LINGER        .EQU    1024            ; ssh_close awaits the client's close of TCP
 
 PH_START        .EQU    0               ; the phases: the TCP connection is open,
 PH_VERSION      .EQU    1               ; the client's version line,
@@ -159,6 +160,7 @@ SV_LISTEN       .EQU    5               ; MON_TCP_LISTEN,
 SV_HANDSHAKE    .EQU    6               ; and MON_TCP_HANDSHAKE
 SV_US           .EQU    0xFFFFFF44      ; the microseconds since the reset
 SV_WAIT         .EQU    30000000        ; the handshake's limit, 30 s
+SV_LINGER       .EQU    2000000         ; the wait for the client's close after ssh_close's, 2 s
 SV_RMAX         .EQU    4*SB_RWORDS-20  ; the most bytes of a packet's length
 SV_XBITS        .EQU    48              ; the bits of X25519's ladder in a step,
 SV_EBITS        .EQU    32              ; and of Ed25519's r B
@@ -361,10 +363,12 @@ sv_poll_step
                 RET
 
 ; sv_closing: the close of ssh_close by a step: the packets that wait
-; sent, then those of ssh_close built and sent, then the TCP connection
-; closed, and the secrets cleared. R1 = MON_TCP_CLOSING until the TCP
-; handle is free, then MON_TCP_FREE, and the block holds no session. Uses
-; R1-R11.
+; sent, then those of ssh_close built and sent; for a session that was
+; open, the client's answer awaited, its own close of the channel and of
+; its side of TCP, whose bytes are dropped, for up to SV_LINGER after
+; ssh_close's packets, so that its close does not meet a connection that
+; is gone; then the TCP connection closed, and the secrets cleared. R1 = MON_TCP_CLOSING until the TCP handle is free, then
+; MON_TCP_FREE, and the block holds no session. Uses R1-R11.
 sv_closing
                 AND[M]  R0, @SB_FLAGS[R12], F_TCPDONE
         ?!Z     JMPR    sv_closing_tcp
@@ -374,12 +378,32 @@ sv_closing
                 TST     R1
         ?N      JMPR    sv_closing_close  ; an error of TCP
                 AND[M]  R0, @SB_FLAGS[R12], F_BYE
-        ?Z      JMPR    sv_closing_close
+        ?Z      JMPR    sv_closing_linger
                 AND     @SB_FLAGS[R12], @SB_FLAGS[R12], 0xFFFFFFFF-F_BYE
+                ADD     @SB_DEAD[R12], @SV_US, SV_LINGER
                 CALL    sv_bye
                 CALL    sv_flush
                 CMP     R1, 1
         ?Z      JMPR    sv_closing_wait
+                TST     R1
+        ?N      JMPR    sv_closing_close
+sv_closing_linger
+                AND[M]  R0, @SB_FLAGS[R12], F_LINGER
+        ?Z      JMPR    sv_closing_close
+                MOVE    R1, @SB_HANDLE[R12]
+                CALL    TCP_STATE
+                CMP     R1, SV_OPEN     ; the client has not closed
+        ?!Z     JMPR    sv_closing_close
+                SUB     R2, @SV_US, @SB_DEAD[R12]
+                TST     R2
+        ?!N     JMPR    sv_closing_close  ; nor in time
+                MOVE    R1, SB_RBUF     ; its bytes dropped, so that its
+                CALL    sv_ba           ; FIN finds room
+                MOVE    R2, R1
+                MOVE    R1, @SB_HANDLE[R12]
+                MOVE    R3, 256
+                CALL    TCP_RECV
+                JMPR    sv_closing_wait
 sv_closing_close
                 OR      @SB_FLAGS[R12], @SB_FLAGS[R12], F_TCPDONE
                 MOVE    R1, @SB_HANDLE[R12]
@@ -599,9 +623,9 @@ sv_adjust
 
 ; t_ssh_close: entry 67. R1 a session block, R2 0 to close, or 1 to
 ; abort. A close sends the exit-status 0, EOF, and the channel's close
-; after the packets that wait, once the shell is open, then closes the
-; TCP connection, and ssh_state gives MON_TCP_CLOSING until its handle is
-; free; an abort sends a RST and frees the block at once, also one whose
+; after the packets that wait, once the shell is open, waits up to 2 s
+; for the client to close its side, then closes the TCP connection, and
+; ssh_state gives MON_TCP_CLOSING until its handle is free; an abort sends a RST and frees the block at once, also one whose
 ; session failed or closes, which TCP may still use. Either clears the
 ; secrets. R1 = 0, or MON_E_THANDLE for a block that holds no
 ; session.
@@ -635,6 +659,8 @@ sv_close_soft
 :
                 CMP     @SB_PHASE[R12], PH_OPEN
         ?!Z     JMPR    sv_close_set
+                OR      @SB_FLAGS[R12], @SB_FLAGS[R12], F_LINGER
+                ADD     @SB_DEAD[R12], @SV_US, SV_LINGER
                 AND[M]  R0, @SB_FLAGS[R12], F_CHAN
         ?!Z     OR      @SB_FLAGS[R12], @SB_FLAGS[R12], F_BYE
 sv_close_set

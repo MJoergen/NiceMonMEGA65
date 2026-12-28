@@ -57,6 +57,12 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - With 3 or 4 TCP connections at once, one whose ring received has more
   than about 2 KB now receives data. Before, the board kept its window
   shut, so the peer could send it nothing.
+- A PC with Linux sends quickly to a TCP connection whose ring received
+  has 536 bytes or fewer, as a BASIC channel has without `R` and `S`.
+  Before, it sent the ring's bytes once every 200 ms at most, after the
+  first bytes, as the board asked for segments as long as its ring.
+- At the end of a TCP connection that both sides close at once, the
+  board acknowledges the peer's FIN. Before, the peer could get a RST.
 
 ## V4.0.1 (2026-12-19)
 

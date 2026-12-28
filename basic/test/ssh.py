@@ -12,8 +12,10 @@ its RUN, prints SSHKEY$, which must be what ssh-keygen -l prints. Then it
 serves an echo on all 4 channels at once, first to three clients of raw
 packets, one with a long name and a key exchange again, and to ssh, then
 to four that fail, whose errors its TRAP keeps. It closes a session of
-its own, listens again while an ended session has not been closed, whose
-TCP handle the new channel takes, resets a channel that closes, checks
+its own, which TCP CLOSE ends as the client closes too, listens again
+while an ended session has not been closed, whose TCP handle the new
+channel takes, resets a channel that still closes after TCP CLOSE's 3
+seconds, as its client keeps its side of TCP open, checks
 that the heap has all its words again, and ends with a session open,
 which END resets. The checks read what RUN prints, a line each, and what
 the clients saw.
@@ -100,7 +102,7 @@ WANT = [
     "3 1 0 113 82 SSH protocol error",
     "4 1 0 113 85 SSH handshake too slow",
     "2 QUIT 10.0.0.2",
-    "3 4",
+    "3 0",
     "CLOSED",
     "3 2 0",
     "0 2",
@@ -204,7 +206,7 @@ def main() -> None:
             2213: Ssh(host, "slow"),
             2220: Ssh(host, "", b"QUIT"),
             2221: Ssh(host, "close", b"x" * 100),
-            2222: Ssh(host, "", b"QUIT"),
+            2222: Ssh(host, "", b"QUIT", closes=False),
             2223: Ssh(host, "", b"QUIT"),
         }
         peer = new_peer()

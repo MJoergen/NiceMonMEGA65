@@ -94,6 +94,7 @@ class Echo(Script):
     """Sends back what it takes; its FIN half a second after the board's,
     so that the program sees TCP_CLOSING."""
 
+    whole = True                        # sends as Linux does
     fin_at = 0.0
 
     def on_data(self, c: Conn, data: bytes) -> None:
@@ -616,10 +617,10 @@ def checks(r: Results) -> None:
     r.expect("A: the handle frees itself", 0)
     a = conn(2001)
     check("A: the peer received the 3000 bytes", a.received == DATA[2001])
-    check("A: the SYN has an MSS of 1024, its ring, and a window of 1024",
-          a.log[0].mss() == 1024 and a.log[0].win == 1024 and a.log[0].flags == SYN,
+    check("A: the SYN has an MSS of 512, half its ring, and a window of 1024",
+          a.log[0].mss() == 512 and a.log[0].win == 1024 and a.log[0].flags == SYN,
           f"{a.log[0]} {a.log[0].options.hex()}")
-    check("M: the SYN has an MSS of 1460, less than its ring of 4096",
+    check("M: the SYN has an MSS of 1460, less than half its ring of 4096",
           conn(2013).log[0].mss() == 1460)
     check("A: the board's FIN came, and it ACKed the peer's",
           a.got_fin and a.acks()[-1] == a.snd_nxt and not a.reset)
@@ -776,8 +777,8 @@ def listening(r: Results) -> None:
     r.expect("T: the peer's 1000 bytes read to E_TEOF; TCP_PEER_CLOSED; closed and freed",
              1000, hash31(LDATA["T"]), EOF, 3, 0, 0)
     t = L["T"]
-    check("T: the SYN-ACK has an MSS of 1460, the least of it and the ring of 2048",
-          t.log[0].flags == SYN | ACK and t.log[0].mss() == 1460, f"{t.log[:1]}")
+    check("T: the SYN-ACK has an MSS of 1024, half the ring of 2048",
+          t.log[0].flags == SYN | ACK and t.log[0].mss() == 1024, f"{t.log[:1]}")
     check("T: the 5 bytes taken while listening came after the handshake, then the FIN",
           t.received == b"ABCDE" and t.got_fin and not t.reset, f"{t.received!r}")
     rst = [sg for sg in peer.no_conn if sg.dport == 41000]
@@ -990,7 +991,7 @@ def timers(tmp: str) -> None:
             check("timers 6: the SYN-ACK, and again after 1, 2, 4, and 8 seconds, and "
                   "nothing at the close", len(segs) == 4 and
                   all(x.flags == SYN | ACK and x.seq == segs[0].seq and x.ack == PEER_ISS + 1
-                      and x.mss() == 1024 for x in segs), f"{segs}")
+                      and x.mss() == 512 for x in segs), f"{segs}")
         elif case == 7:
             check("timers 7: segments with an IP length of 0, 19, and 20 are passed over at "
                   "once: TCP_LISTEN still, after polls of 0.1 seconds that take that",

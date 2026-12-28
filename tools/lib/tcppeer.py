@@ -140,6 +140,12 @@ class Script:
     window = 8192                       # the window that the peer announces
     syn_retry = 0.3                     # of a connection the peer opens: the SYN again after it
     data_in_ack = False                 # and the ACK of the board's SYN-ACK left to on_open's data
+    # Sends as Linux does: only whole segments while more bytes wait, of
+    # the board's MSS, at most half the largest window that the board
+    # announced, or that window while it is at most 536 bytes; with no
+    # probe of the window, so a board whose window never opens by a whole
+    # segment gets nothing more
+    whole = False
 
     def on_syn(self, c: "Conn", s: Segment) -> bool:
         """The board's first SYN: True to answer it with the SYN-ACK."""
@@ -191,7 +197,9 @@ class Conn:
         self.out = b""                   # the bytes to send, from SND.UNA
         self.fin_queued = False          # a FIN after self.out
         self.fin_sent = False
+        self.max_win = 0                 # the largest window that the board announced
         self.board_win = s.win
+        self.max_win = max(self.max_win, s.win)
         self.board_mss = s.mss() or 536
         self.window = script.window
         self.received = b""              # the bytes from the board, in order
@@ -239,8 +247,12 @@ class Conn:
             off = (self.snd_nxt - self.snd_una) & 0xFFFFFFFF
             room = self.board_win - off
             if off < len(self.out):
-                n = min(len(self.out) - off, max(room, 0), self.board_mss)
-                if n <= 0:
+                mss = self.board_mss
+                if self.script.whole:
+                    cut = self.max_win if self.max_win <= 536 else self.max_win // 2
+                    mss = min(mss, max(cut, 68))
+                n = min(len(self.out) - off, max(room, 0), mss)
+                if n <= 0 or self.script.whole and n < min(len(self.out) - off, mss):
                     break
                 self.segment(ACK | PSH, self.snd_nxt, self.out[off:off + n])
                 self.snd_nxt = (self.snd_nxt + n) & 0xFFFFFFFF
@@ -274,6 +286,7 @@ class Conn:
                 self.state = "ESTABLISHED"
                 self.snd_una = self.snd_nxt = s.ack
                 self.board_win = s.win
+                self.max_win = max(self.max_win, s.win)
                 self.opened = time.monotonic()
                 self.script.on_open(self)
             else:
@@ -289,6 +302,7 @@ class Conn:
                 self.last_send = time.monotonic()
             if d <= 0x7FFFFFFF:
                 self.board_win = s.win
+                self.max_win = max(self.max_win, s.win)
         if s.data or s.flags & FIN:
             if s.seq == self.rcv_nxt:
                 if s.data:
@@ -320,7 +334,7 @@ class Conn:
         c.iss = 3_000_000 + 100_000 * len(peer.conns)
         c.snd_una = c.snd_nxt = c.iss
         c.out, c.fin_queued, c.fin_sent = b"", False, False
-        c.board_win, c.board_mss = 0, 536
+        c.board_win, c.board_mss, c.max_win = 0, 536, 0
         c.window = script.window
         c.received, c.got_fin, c.reset = b"", False, False
         c.state = "SYN-SENT"
@@ -342,6 +356,7 @@ class Conn:
         self.rcv_nxt = (s.seq + 1) & 0xFFFFFFFF
         self.snd_una = self.snd_nxt = s.ack
         self.board_win = s.win
+        self.max_win = max(self.max_win, s.win)
         self.board_mss = s.mss() or 536
         self.state = "ESTABLISHED"
         self.opened = time.monotonic()

@@ -284,6 +284,13 @@ Checks, in this order:
       computer sends to port 6511, and TCPIP$ shows the socket's
       address; and TCP OPEN connects to a socket that listens on this
       computer, sends to it, and TCP$ takes its answer (issue #207)
+    - BASIC's SSH server on the MEGA65 (issue #245): SSHKEY$ gives the
+      fingerprint of the card's host key, and a program of TCP LISTEN
+      with SSH serves ssh of this computer on port 6512, which sees the
+      same fingerprint, logs in, gets its keys back, and ends with the
+      status 0; a card with no NICE/SSH/HOSTKEY must give No SSH host
+      key, and names the login after NOT COVERED, and the Nexys4DDR
+      must say that it has no TLS
     - the link over TCP to that address pauses the monitor and reads the
       address, while the monitor still has it
     - sim/udp.nasm, loaded over TCP, answers a UDP datagram to port 4511
@@ -328,14 +335,18 @@ Notes:
 
 import argparse
 import calendar
+import fcntl
 import glob
 import math
 import os
 import re
+import select
+import shutil
 import socket
 import struct
 import subprocess
 import sys
+import termios
 import tempfile
 import termios
 import threading
@@ -409,6 +420,23 @@ BAS_TCP_ECHO = [
     '30 DO: A$ = TCP$(1): N = N + LEN(A$): IF A$ <> "" THEN TCP SEND#1, A$',
     "40 LOOP UNTIL TCPSTATE(1) <> 2",
     '50 PRINT "TCP "; N; " "; TCPIP$(1); " "; TCPSTATE(1): TCP CLOSE#1',
+]
+# BASIC's SSH server (issue #245), typed over the UART: it greets the
+# client by its user's name and sends back what comes, up to a Q, which
+# may come with the keys before it in one packet, on
+# BAS_SSH_PORT; the user's name and the keys of OpenSSH's ssh, and the
+# longest that its login may take, after the 30 s of the server's limit
+BAS_SSH_PORT = 6512
+BAS_SSH_USER = "hwtest"
+BAS_SSH_KEYS = b"hello Q"
+BAS_SSH_TIME = 40.0
+BAS_SSH_SIZE = (80, 24)                 # the columns and rows of ssh's terminal
+BAS_SSH = [
+    f"10 TCP LISTEN#1, {BAS_SSH_PORT}, SSH",
+    "20 DO: S = TCPSTATE(1): LOOP UNTIL S = 2 OR S < 0",
+    '30 TCP SEND#1, "Hello, " + TCPUSER$(1) + CHR$(13) + CHR$(10)',
+    '40 DO: A$ = TCP$(1): TCP SEND#1, A$: LOOP UNTIL RIGHT$(A$, 1) = "Q" OR TCPSTATE(1) <> 2',
+    '50 PRINT "SSH"; TCPCOLS(1); "X"; TCPROWS(1): TCP CLOSE#1',
 ]
 # The port's status, 0 while it is disabled
 ETH_CSR = 0xFFFFFFC0
@@ -4051,6 +4079,118 @@ def test_eth_basic_tcp(link: Link, ip: str) -> None:
           f"TCP BACK {mine}" in rows, repr(said))
 
 
+def test_eth_ssh(link: Link, ip: str, board: str, tmp: str) -> None:
+    """BASIC's SSH server (issue #245), typed over the UART. With a host
+    key on the card, SSHKEY$ gives its fingerprint, BAS_SSH serves
+    OpenSSH's ssh of this computer, which must see the same fingerprint,
+    log in, and get back the greeting and its keys, and the session ends
+    with the status 0. A card with no key must give No SSH host key, and
+    leaves the login uncovered, as does a computer with no ssh, or a
+    card's BASIC*.ROM that knows no SSH. The Nexys4DDR must say that it
+    has no TLS."""
+    if board == "nexys4ddr":
+        said = basic_says(link, f"TCP LISTEN#1, {BAS_SSH_PORT}, SSH", 5.0)
+        check("eth: BASIC's TCP LISTEN with SSH says that the board has no TLS",
+              "No TLS on this board" in said, repr(said))
+        return
+    said = basic_says(link, 'PRINT "["; SSHKEY$; "]"', 10.0)
+    loaded = boot_load()
+    if loaded is not None and "Syntax error" in said:
+        print(f"  BASIC is {loaded[0]} of card {loaded[1]}, which knows no "
+              "SSH", flush=True)
+        uncovered.append(f"SSH, as BASIC is {loaded[0]} of card {loaded[1]}")
+        return
+    if "No SSH host key" in said:
+        said = basic_says(link, f"TCP LISTEN#1, {BAS_SSH_PORT}, SSH", 10.0)
+        check("eth: BASIC's TCP LISTEN with SSH says that the card has no host key",
+              "No SSH host key" in said, repr(said))
+        uncovered.append("an SSH login, as the card has no NICE/SSH/HOSTKEY")
+        return
+    key = re.search(r"\[(SHA256:[A-Za-z0-9+/]{43})\]", said)
+    if not check("eth: BASIC's SSHKEY$ gives the fingerprint of the card's "
+                 "host key", key is not None, repr(said)):
+        return
+    assert key is not None
+    if shutil.which("ssh") is None:
+        uncovered.append("an SSH login, as this computer has no ssh")
+        return
+    basic_says(link, "NEW", TFTP_TIME)
+    for line in BAS_SSH:
+        text = line.encode()
+        link.send_console(text + b"\r")
+        console_until(link, lambda t: text + b"\r\n" in t, 5.0)
+    link.send_console(b"RUN\r")
+    console_until(link, lambda t: b"RUN\r\n" in t, 5.0)
+    known = os.path.join(tmp, "ssh_known_hosts")
+    if os.path.exists(known):
+        os.remove(known)
+    out, log, rc, took = ssh_session(ip, known)
+    said = console_until(link, lambda t: READY in t, TFTP_TIME).decode("latin-1")
+    seen = re.search(r"Server host key: ssh-ed25519 (SHA256:\S+)", log)
+    check("eth: ssh of this computer sees the fingerprint of SSHKEY$",
+          seen is not None and seen[1] == key[1],
+          f"{seen[1] if seen else None} {key[1]}")
+    want = f"Hello, {BAS_SSH_USER}\r\n".encode() + BAS_SSH_KEYS
+    tail = "\n".join(log.splitlines()[-5:])
+    check(f"eth: BASIC's TCP LISTEN with SSH serves ssh, which logs in, "
+          f"gets its keys back, and ends with the status 0, in {took:.1f} s",
+          rc == 0 and out.startswith(want), f"{rc} {out!r} {tail!r} {said!r}")
+    rows = [r for r in said.split("\r\n") if r]
+    size = [tuple(int(x) for x in m.groups())
+            for m in (re.fullmatch(r"SSH *(\d+) *X *(\d+) *", r) for r in rows) if m]
+    check(f"eth: TCPCOLS and TCPROWS give the size of ssh's terminal, "
+          f"{BAS_SSH_SIZE[0]} by {BAS_SSH_SIZE[1]}", size == [BAS_SSH_SIZE], repr(said))
+
+
+def ssh_session(ip: str, known: str) -> tuple[bytes, str, int | None, float]:
+    """OpenSSH's ssh to BAS_SSH_PORT of ip as BAS_SSH_USER, on a terminal
+    of its own of BAS_SSH_SIZE, a pseudo-terminal, which takes
+    BAS_SSH_KEYS once the greeting has come: what the terminal showed,
+    ssh's log, its exit status, or None when it did not end within
+    BAS_SSH_TIME, and the seconds that it took."""
+    master, slave = os.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ,
+                struct.pack("HHHH", BAS_SSH_SIZE[1], BAS_SSH_SIZE[0], 0, 0))
+    start = time.monotonic()
+    proc = subprocess.Popen(
+        ["ssh", "-F", "/dev/null", "-v", "-p", str(BAS_SSH_PORT),
+         "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new",
+         "-o", f"UserKnownHostsFile={known}",
+         "-o", "GlobalKnownHostsFile=/dev/null",
+         "-o", "IdentitiesOnly=yes", "-o", "IdentityFile=/dev/null",
+         f"{BAS_SSH_USER}@{ip}"],
+        stdin=slave, stdout=slave, stderr=subprocess.PIPE, start_new_session=True)
+    os.close(slave)
+    out = b""
+    sent = False
+    end = start + BAS_SSH_TIME
+    while time.monotonic() < end:
+        ready, _, _ = select.select([master], [], [], 0.1)
+        if ready:
+            try:
+                chunk = os.read(master, 4096)
+            except OSError:             # the terminal's end, once ssh is gone
+                break
+            if not chunk:
+                break
+            out += chunk
+        if not sent and b"\r\n" in out:
+            os.write(master, BAS_SSH_KEYS)
+            sent = True
+        if proc.poll() is not None and not ready:
+            break
+    took = time.monotonic() - start
+    try:
+        rc: int | None = proc.wait(timeout=max(end - time.monotonic(), 0.1))
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+        rc = None
+    os.close(master)
+    assert proc.stderr is not None
+    return out, proc.stderr.read().decode("latin-1"), rc, took
+
+
 def test_eth_frames(link: Link, udp: str, ip: str) -> None:
     """Loads sim/udp.nasm, which answers one UDP datagram to UDP_PORT
     through the port for Ethernet frames, sends it one, up to three times
@@ -4395,6 +4535,7 @@ def test_eth(port: str, baud: int, eth: str,
             test_eth_tftp(link, ip, tmp)
             test_eth_udp(link, ip)
             test_eth_basic_tcp(link, ip)
+            test_eth_ssh(link, ip, board, tmp)
         finally:
             link.close()
         # The UART's link bytes are dropped while this connection is open

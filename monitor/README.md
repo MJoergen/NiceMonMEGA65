@@ -239,7 +239,7 @@ in the next program.
 | 64 | `80` | `ssh_state` | R1 a session block. Goes on with the session by a step. → R1 `MON_TCP_LISTEN` until a client connects, `MON_TCP_HANDSHAKE`, 6, until its shell is open, then as `tcp_state`: `MON_TCP_OPEN`, `MON_TCP_PEER_CLOSED`, `MON_TCP_CLOSING` after `ssh_close`, and `MON_TCP_FREE` for a block with no session. A session that failed gives its error until `ssh_close`; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
 | 65 | `82` | `ssh_send` | As `tcp_send`, with a session block in R1. Goes on by a step, and takes up to 1024 bytes. Does not wait. → R1 the bytes taken, 0 when none fit or while a handshake or a key exchange runs, or an error; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
 | 66 | `84` | `ssh_recv` | As `tcp_recv`, with a session block in R1. Goes on by a step. Does not wait. → R1 the bytes copied, 0 when none wait, `MON_E_TEOF` once the client ended and every byte is read, or an error; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
-| 67 | `86` | `ssh_close` | R1 a session block, R2 0 to end the client's shell with the status 0, after the bytes that wait, then close the TCP connection, or 1 to reset it, which frees the block and the handle at once. → R1 0, or `MON_E_THANDLE` for a block with no session; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
+| 67 | `86` | `ssh_close` | R1 a session block, R2 0 to end the client's shell with the status 0, after the bytes that wait, then, after up to 2 seconds for the client to close its side, close the TCP connection, or 1 to reset it, which frees the block and the handle at once. → R1 0, or `MON_E_THANDLE` for a block with no session; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
 | 68 | `88` | `ssh_info` | R1 a session block, R2 the word address of 20 words. Writes the user's name of the login, up to 64 bytes and a 0, packed, 17 words, the columns and the rows of the terminal, and the session's end, 0 while it runs. → R1 0, or `MON_E_THANDLE`; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
 | 69 | `8A` | `ssh_hostkey` | R1 a session block that `ssh_listen` filled, R2 the word address of 8 words. Writes the fingerprint of the host key, 32 bytes, 4 a word. → R1 0, or `MON_E_SSHKEY` for a block with no key; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
 | 70 | `8C` | `sha512_init` | R1 the word address of a context of 50 words. Starts a hash of SHA-512 in it, to which `sha384_add` adds the bytes. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
@@ -709,7 +709,9 @@ read three of its words, to know whom it talks to:
   `MON_E_TTIMEOUT`. `tcp_recv` takes from the ring received. Each
   connection announces a window of at most the free room of its ring,
   and 4096 bytes divided by the number of connections, so that together
-  they announce about 4096 bytes. The window opens in moves of at least
+  they announce about 4096 bytes. Its SYN asks for segments of at most
+  half the ring, and 1460 bytes, so that the window opens by whole
+  segments. The window opens in moves of at least
   half the most it can be, or 1460 bytes. These fill about half of the queue,
   so that it has room for the short frames of the other peers too.
 - **Closing.** `tcp_close` with 0 ends both directions: the bytes that
@@ -842,8 +844,10 @@ sessions run at once, as many as the TCP handles.
 Nothing waits. Each call of `ssh_state`, `ssh_send`, or `ssh_recv` does a
 step of the work, on one packet or on a part of the arithmetic, of at
 most about a million instructions, and a handshake takes some 12 million
-in all. So a program with more sessions calls each in turn, until its
-state is `MON_TCP_OPEN`. `net_poll` alone takes no step. A handshake, or
+in all. On the R6, a step takes at most 25 ms, most of them about 11 ms,
+and a client of OpenSSH has its shell 0.26 seconds after it connects. So
+a program with more sessions calls each in turn, until its state is
+`MON_TCP_OPEN`. `net_poll` alone takes no step. A handshake, or
 a key exchange that a client asks for later, ends with `MON_E_SSHTIME`
 after 30 seconds.
 
@@ -857,7 +861,11 @@ OpenSSH has since 9.6 and PuTTY since 0.80, that takes
 
 A session that fails closes its TCP connection. Its state is then the
 error, or `MON_TCP_PEER_CLOSED` when the client ended it, until the
-program calls `ssh_close`.
+program calls `ssh_close`. After `ssh_close` with 0, the program calls
+`ssh_state` until it gives `MON_TCP_FREE`: the session's last packets go
+out in those steps, and the client, which answers with its own close,
+finds the connection still open. A program that ends first resets it,
+and `ssh` then says `Broken pipe`.
 
 The entries 70 to 72 are pieces of the server that a program may call on
 their own, with their buffers as those of TLS. SHA-512 takes a context as

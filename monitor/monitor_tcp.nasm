@@ -1006,7 +1006,10 @@ tcp_count
 ; the flags in bits 23..16 of R4 and the window in bits 15..0, and R5
 ; bytes of data from the ring to send of the control block R1, from the
 ; byte of the sequence number R2. A SYN has one option, the MSS, the
-; smaller of TCP_MSS and the ring received. IPv4 from E_IP, with no
+; smaller of TCP_MSS and half the ring received, so that the window opens
+; by a whole segment: a sender that sends only whole segments, as Linux
+; does while the window is at most 536 bytes, waits for its probe of the
+; window otherwise. IPv4 from E_IP, with no
 ; options, TTL 64, DF clear, and the identification of ip_ident. The
 ; headers are built at V_TCH, then written with the data to the send
 ; buffer, after the frame before has gone, with the TCP checksum summed
@@ -1030,7 +1033,7 @@ tcp_emit
         ?Z      JMP     :+
                 MOVE    R9, 15
                 MOVE    R10, 0x60000000
-                MOVE    R1, @CB_RXSZ[R7]
+                SHR     R1, @CB_RXSZ[R7], 1
                 CMP     R1, TCP_MSS
         ?!C     MOVE    R1, TCP_MSS
                 OR      @V_TCH+14, R1, 0x02040000  ; the MSS, kind 2, 4 bytes
@@ -1573,7 +1576,8 @@ tpeer_no
 ; longer give up; the congestion window grows by one segment, up to the
 ; larger of the peer's window and its MSS (RFC 5681). The ACK of our FIN
 ; takes FIN-WAIT-1 to FIN-WAIT-2, whose deadline is TCP_FW2TIME away, and
-; frees the handle in CLOSING and LAST-ACK. Uses R1-R6.
+; frees the handle in CLOSING and LAST-ACK, after the ACK that is owed of
+; the peer's FIN. Uses R1-R6.
 tcp_acked
                 MOVE    R6, R1
                 SUB[M]  R2, R6, @CB_SEQ0[R7]
@@ -1615,7 +1619,15 @@ tack_una
                 CMP     R1, 1
         ?!Z     RET                     ; not the FIN's
                 CMP     @CB_STATE[R7], TS_FINW1
-        ?!Z     JMP     tcp_drop        ; CLOSING or LAST-ACK, which returns to the caller
+        ?Z      JMP     :+
+                AND[M]  R0, @CB_FLAGS[R7], TF_ACK
+        ?Z      JMP     tcp_drop        ; CLOSING or LAST-ACK, which returns to the caller
+                MOVE    R2, @CB_NXT[R7]  ; the ACK owed of the peer's FIN, in
+                MOVE    R4, TH_ACK      ; CLOSING, sent first, as the handle
+                CLR     R5              ; is gone when the poll's would go
+                CALL    tcp_seg
+                JMP     tcp_drop
+:
                 MOVE    @CB_STATE[R7], TS_FINW2
                 OR      @CB_FLAGS[R7], @CB_FLAGS[R7], TF_FW2
                 CALL    net_clock
