@@ -444,6 +444,9 @@ square, for the castling rights, and for the file of en passant.
 
 The board is drawn after each move, with white at the bottom, or black
 when you play black, and the two squares of the last move in yellow.
+White's pieces and the text are a light yellow and the squares brown,
+with little blue, so that they are easy on the eyes at night. After
+CTRL-C, `FOREGROUND 1` makes the text white again.
 The moves and the lines of the search are listed to the right of the
 board, and you type your move below them. At the end of a game, a key
 clears the screen. The picture is the screen after three moves of

@@ -108,6 +108,8 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ([#265](https://github.com/MJoergen/NiceMonMEGA65/issues/265)).
 - `examples_basic/weather.bas` has softer colors, orange, brown, and
   yellow with little blue, which are easy on the eyes at night.
+  `examples_basic/chess.bas` has light yellow for white's pieces and the
+  text, on darker brown squares.
 - A BASIC program draws its own characters without `POKE`, on every
   board. `FONT CLR` copies the character ROM to the font RAM, `CHARDEF
   C, R, N [, N ...]` sets rows of 16 pixels of character `C`, from row
