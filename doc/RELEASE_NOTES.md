@@ -62,7 +62,7 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   turn the aim, and SPACE, held and released, shoots
   ([#259](https://github.com/MJoergen/NiceMonMEGA65/issues/259)).
 - In `examples_basic/tennis.bas`, you jump with W or the cursor key up,
-  and the computer jumps too. It still runs on V3.3.1 or later
+  and the computer jumps too. It now needs V4.0 or later
   ([#254](https://github.com/MJoergen/NiceMonMEGA65/issues/254)). The
   key 2 starts a game of two players on one keyboard, with A, D, and W,
   and the cursor keys, and 1 a game against the computer

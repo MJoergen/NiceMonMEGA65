@@ -36,7 +36,7 @@ which `LOAD` passes over.
 need V3.4 or later, and on an older version they stop with a `Syntax
 error`. `chess.bas`, `connect4.bas`, `gomoku.bas`, and `billiard.bas`
 compile procedures too, so they need V3.5 or later.
-`tennis.bas` needs V3.3.1 or later, and `weather.bas` V4.0.1 or later.
+`tennis.bas` needs V4.0 or later, and `weather.bas` V4.0.1 or later.
 
 ## The tools
 
@@ -1143,7 +1143,7 @@ The picture is the screen in the middle of a rally, in `niceemu`. The
 two semicircles and the ball are sprites, and everything else is text.
 
 The game needs the sprites of the MEGA65. The Nexys4DDR has none, and
-there the game prints `THIS NEEDS NICEMONMEGA65 V3.3.1 WITH SPRITES.`
+there the game prints `THIS NEEDS NICEMONMEGA65 V4.0 WITH SPRITES.`
 and ends.
 
 ### Running it
