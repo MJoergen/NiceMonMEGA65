@@ -807,16 +807,19 @@ their own:
 | -67 | `MON_E_TLSDATE` | A certificate is not valid at the time of the clock |
 | -68 | `MON_E_TLSCERT` | A certificate cannot be parsed, has a critical extension that the client does not know, or has a key that is neither RSA's nor ECDSA's on P-256 or P-384; the server's certificate is not for signatures or not for a server, by its `keyUsage` or `extendedKeyUsage`; or the server sent more than 15 KB of certificates |
 
-The entries of SSH, 63 to 72 ([SSH](../monitor/README.md#ssh)), return
--58 too, and those of the server also the errors of TCP and their own:
+The entries of SSH, 63 to 72 and 77 to 79
+([SSH](../monitor/README.md#ssh)), return -58 too, and those of the server
+and the client also the errors of TCP and their own:
 
 | Error | Name | Meaning |
 |---|---|---|
 | -69 | `MON_E_SSHKEY` | No host key on the card, or one that is no Ed25519 key, has a passphrase, or is damaged |
-| -70 | `MON_E_SSHPROTO` | The client broke the protocol, or sent a packet too long |
-| -71 | `MON_E_SSHALG` | The client and the server have no algorithm in common, or the client has no strict key exchange |
+| -70 | `MON_E_SSHPROTO` | The other side broke the protocol, or sent a packet too long |
+| -71 | `MON_E_SSHALG` | The client and the server have no algorithm in common, or the other side has no strict key exchange |
 | -72 | `MON_E_SSHTAG` | A packet's tag does not fit: it was changed on the way |
 | -73 | `MON_E_SSHTIME` | The handshake, or a later key exchange, took more than 30 seconds |
+| -77 | `MON_E_SSHSIG` | A signature of Ed25519 does not fit, or the key is none: of `ed25519_verify`, or of the host that the client connects to |
+| -78 | `MON_E_SSHAUTH` | The host refused the client's login, its channel, or its shell, or the user's name is empty or longer than 64 bytes |
 
 The entries of HTTP, 73 to 76 ([HTTP](../monitor/README.md#http)), return
 those of DNS, TCP, and TLS, and their own:
@@ -826,13 +829,6 @@ those of DNS, TCP, and TLS, and their own:
 | -74 | `MON_E_HTTPURL` | The URL is not `http://` or `https://`, has no host or a port that is none, or is longer than 527 bytes |
 | -75 | `MON_E_HTTPBAD` | The answer is not HTTP, or its chunks are damaged |
 | -76 | `MON_E_HTTPSHORT` | The server closed before the end of the headers or the body |
-
-The entry `ed25519_verify`, 79 ([SSH](../monitor/README.md#ssh)), returns
--58 too, and its own:
-
-| Error | Name | Meaning |
-|---|---|---|
-| -77 | `MON_E_SSHSIG` | A signature of Ed25519 does not fit, or the key is none |
 
 `MON_E_PORT`, -41, is also a port of `tcp_listen` that is 0, past 65535, or
 4510, the port of remote control.

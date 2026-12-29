@@ -58,6 +58,7 @@ TLS_H_LENGTH    .EQU    TLS_BASE+2      ; the words of the image,
 TLS_H_VECTORS   .EQU    TLS_BASE+3      ; and the number of its vectors,
 TLS_VECTORS     .EQU    TLS_BASE+4      ; which follow, 2 words each, in the order of the entries 46 to 58, then the reset, then 59 to 72
 TLS_MAGIC       .EQU    0x534C544E      ; NTLS in packed ASCII
+SSH_RAM         .EQU    0x4C400         ; the SSH client's image, SSH.BIN, in a program's RAM, for a board without the TLS image (doc/SSH.md)
 TLS_WORDS       .EQU    0x1400          ; the TLS area, below the stack's room, which no load writes and HIMEM leaves too, where the image is
 PROGRAM         .EQU    0x40000         ; where a program is: the RAM's first word, under the ROM (nice_cpu's runtime/ABI.md, issue #238)
 RAM_WORDS       .EQU    0xFFFFFF9E      ; the words of the RAM, 0 in niceemu, where there is no limit

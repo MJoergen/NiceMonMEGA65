@@ -2,15 +2,18 @@
 
 The TLS image is the third image of the ROM, at `0x8000`, after the
 monitor's and BASIC's. It holds a TLS 1.3 client, for HTTPS, the
-pieces that the client is built of, and an SSH server. Only the MEGA65's
+pieces that the client is built of, and an SSH server and an SSH client. Only the MEGA65's
 ROM has it: the Nexys4DDR's ROM ends at `0x7FFF`.
 [doc/TLS.md](../doc/TLS.md) has the design of the client, and
-[doc/SSH.md](../doc/SSH.md) that of the server.
+[doc/SSH.md](../doc/SSH.md) that of SSH. This folder also builds
+`build/ssh.bin`, `SSH.BIN`, the SSH client alone for a program's RAM, which
+is how the Nexys4DDR has it.
 
 A program reaches it through the monitor's entries 46 to 72,
 77, and 79
 ([monitor/README.md](../monitor/README.md#the-dispatch-table)), of which
-63 to 69 are the SSH server's. Of these, `ssh_listen` reads the host key,
+63 to 69 are the SSH server's. The client's is `ssh_connect`, 77, and
+64 to 69 serve both. Of these, `ssh_listen` reads the host key,
 `ssh_state` goes on with the session, a step at each call, from the
 handshake to the client's shell, `ssh_send` and `ssh_recv` carry its
 bytes, `ssh_close` ends it, `ssh_info` gives the user's name and the
@@ -77,7 +80,7 @@ ECDSA's have no secret.
 
 ## Build and tests
 
-    make            # build/tls_image.bin, which make build/rom.bin at the top joins
+    make            # build/tls_image.bin, which make build/rom.bin at the top joins, and build/ssh.bin
     make test       # the layout of the sources, and the tests in niceemu (some 20 s)
     make slow       # X25519's 1000 iterations of RFC 7748 §5.2 (some 100 s)
 
@@ -88,7 +91,14 @@ The image is `tls.nasm`, then the pieces, `tls_lib.nasm` to
 `build/tls_roots.nasm`, then its copies of the monitor's `common.nasm`
 and of its parts of `monlib.nasm` and `mon.nasm`, and `tls_end.nasm`,
 whose label ends it. `roots.py` needs `x509.py` beside it, and Python's
-standard library alone. `../rom.mk` joins it into `build/rom.bin` and
+standard library alone.
+
+`SSH.BIN` is `ssh_ram.nasm`, its header and vectors, at `0x4C400`, then the
+pieces that SSH's client needs, `SSH_SOURCES` of `../rom.mk`, and the same
+end. `../tools/ssh_image.py` adds its checksum. It has some 5650 words, of
+the 6144 that fit below the stack's room.
+
+`../rom.mk` joins the ROM's image into `build/rom.bin` and
 `build/rom_test.bin`, and leaves it out of `build/rom_32k.bin` and
 `build/rom_test_32k.bin`, the ROMs of 32K words for the Nexys4DDR's
 tests.
@@ -102,6 +112,10 @@ The tests are:
   that is not open, with the alert written through C's pointer.
 - `test/gate.nasm` under the ROM without the image, where each entry
   gives `MON_E_NOTLS`.
+- `test/sshimg.nasm` under that ROM with `SSH.BIN` in RAM: `ssh_image`
+  takes the image, and none that is changed, of another version, of a
+  wrong length, or at another address, and `ed25519_verify` works only
+  while one is known.
 - The units of the pieces, which `test/vectors.py` writes into `build/`:
   a program for each, `sha`, `sha384`, `sha512`, `ed25519`, `edverify`, `sshkey`,
   `sshcipher`, `hmac`,

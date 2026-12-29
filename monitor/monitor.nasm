@@ -1087,16 +1087,8 @@ bin_line
                 POP     R1
                 CALL    net_waddr
                 MOVE    R8, R1
-                MOVE    R6, :+
-                JMP     bas_ram         ; R2 the words of BASIC's RAM
-:
-                ADD     R2, R2, MON_VARS+STACK_ROOM  ; the monitor's, and the stack's room,
-                CMP     @TLS_H_MAGIC, TLS_MAGIC
-        ?Z      ADD     R2, R2, TLS_WORDS  ; and the TLS area, where the TLS image is
-                MOVE[M] R3, @RAM_WORDS
-        ?Z      ADD     R3, R2, SCREEN-PROGRAM  ; no limit
-                ADD     R3, R3, PROGRAM  ; the RAM from its first word
-                SUB     @6[R7], R3, R2
+                CALL    prog_end
+                MOVE    @6[R7], R3
                 ADD     @5[R7], @5[R7], 1
                 MOVE    R1, R8
                 CALL    bin_parse
@@ -1131,6 +1123,22 @@ bin_blank
 bin_end
                 POP     R8
                 POP     R7
+                RET
+
+; prog_end: R3 = the end of a program's RAM, as bin_line has it: that of
+; the RAM, less BASIC's RAM, the monitor's, the stack's room, and the TLS
+; area, where the TLS image is. Uses R2, R3, and R6.
+prog_end
+                MOVE    R6, :+
+                JMP     bas_ram         ; R2 the words of BASIC's RAM
+:
+                ADD     R2, R2, MON_VARS+STACK_ROOM  ; the monitor's, and the stack's room,
+                CMP     @TLS_H_MAGIC, TLS_MAGIC
+        ?Z      ADD     R2, R2, TLS_WORDS  ; and the TLS area
+                MOVE[M] R3, @RAM_WORDS
+        ?Z      ADD     R3, R2, SCREEN-PROGRAM  ; no limit
+                ADD     R3, R3, PROGRAM  ; the RAM from its first word
+                SUB     R3, R3, R2
                 RET
 
 ; bin_parse: the line at R1, one character a word up to a 0 word, as a

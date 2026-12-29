@@ -74,6 +74,8 @@ describes.
 | `httptest.py` | Checks the monitor's HTTP client in `niceemu` against `tcppeer.py` and the TLS servers of `tlspeer.py`, without a board. It needs Python's `cryptography`. |
 | `tlstest.py` | Checks the ROM's TLS client, and BASIC's TLS, in `niceemu` against the TLS servers of `tlspeer.py`, without a board. It needs Python's `cryptography`. |
 | `sshtest.py` | Checks the ROM's SSH server in `niceemu` against the SSH clients of `sshpeer.py` and OpenSSH's `ssh`, without a board. It needs Python's `cryptography`, `ssh`, `ssh-keygen`, and mtools. |
+| `sshcltest.py` | Checks the ROM's SSH client in `niceemu` against the SSH hosts of `sshpeer.py` and OpenSSH's `sshd`, without a board. `make sshtest` runs it too. |
+| `ssh_image.py` | Adds the checksum to `SSH.BIN`, the SSH client for the Nexys4DDR, after assembly, and checks one. |
 | `weathertest.py` | Checks the weather display, `examples_c/weather.c`, and its BASIC version, `examples_basic/weather.bas`, in `niceemu` against `tcppeer.py`, without a board. |
 | `cosimtest.py` | Checks `nicemon.py run` and the RTL on `make cosim` against plain `niceemu`, without a board. |
 | `romsize.py` | Measures the words of the ROM and of the demo, and writes or checks their tables in `monitor/INTERNALS.md`, `basic/README.md`, and `demo/README.md`. |

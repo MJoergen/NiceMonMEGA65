@@ -1448,6 +1448,15 @@ on 4 channels at once, one of them to OpenSSH's `ssh`, clients that fail,
 each with its `DS`, a close, resets, and the heap's words after them, a
 card with no key, and `build/rom_test_32k.bin`, whose `DS` is 70.
 
+It also runs `tools/sshcltest.py`, the test of the SSH client (issue
+#250), some 40 seconds: `sshnet.nasm` built as `sshcl.bin`, whose 34
+sessions connect to the hosts of `sshpeer.py`. They echo as above, with a
+banner, lines before the version, and a key exchange again, and break the
+protocol: a signature that does not fit, another key in a later exchange,
+a login, a channel, or a shell refused, a changed byte, a packet too long,
+and a stop in each phase. OpenSSH's `sshd` must get through the exchange,
+with its key's fingerprint, up to its refusal of the login.
+
 `make sdtest` runs `tools/sdtest.py`. It makes images of a card with
 `mkfs.fat`, `sfdisk`, and `mtools`: FAT32 on the whole card, with a
 short file, an empty one, a long name, a file of 40 clusters, a

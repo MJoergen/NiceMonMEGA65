@@ -612,6 +612,7 @@ net_close
                 CALL    tcp_close_all
                 CMP     @TLS_H_MAGIC, TLS_MAGIC  ; and TLS's connection, where the image is
         ?Z      CALL    TLS_VECTORS+26
+                CLR     @V_SSHRAM       ; and the image in RAM forgotten
                 CLR     @V_UPORT
                 CLR     @V_ULEN
                 CLR     @V_NWAIT

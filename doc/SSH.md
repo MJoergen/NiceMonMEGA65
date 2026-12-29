@@ -475,8 +475,9 @@ key's file, and the server.
 - **`ssh_image` checks** the magic word, the interface, so that a file
   of another version is refused, the length, that all of it is in the
   program's RAM, and the checksum. It keeps the address in a word of the
-  monitor's variables. The checksum of 5300 words takes about a
+  monitor's variables. The checksum of its 5650 words takes about a
   millisecond, so BASIC has it checked at each `TCP OPEN ..., SSH`.
+  An image longer than its 6K words is refused before that.
 - **The gate**, `tls_gate`, takes the ROM's image, or else the one that
   is known while its magic word is still there, or else gives
   `MON_E_NOTLS`.
@@ -595,7 +596,8 @@ can go out without it. Each stage has its tests, as those above.
        passes as before.
 3. [x] `ssh_client.nasm` and `ssh_connect`, in the TLS image, against
        `sshpeer.py`, our server, and `sshd`.
-4. [ ] `SSH.BIN`, `ssh_image`, and the gate, under the ROM of 32K words.
+4. [x] `SSH.BIN`, `ssh_image`, and the gate, under the ROM of 32K words:
+       5650 words.
 5. [ ] BASIC's `TCP OPEN ..., SSH` and `TCPKEY$`, `HELP`, the C stubs, the
        documents, and both boards with their times.
 6. [ ] The release: `SSH-TAG.BIN` as an asset, and in `make tftpd`'s
@@ -612,8 +614,8 @@ can go out without it. Each stage has its tests, as those above.
 
 ### The client's risks
 
-- **The room in RAM**: `SSH.BIN` must stay within 6K words. The estimate
-  is 5000 to 5300, and stage 4 measures it.
+- **The room in RAM**: `SSH.BIN` must stay within 6K words. It has
+  5650.
 - **The monitor calls code in RAM** for the first time. A program's stray
   write into the image is found by the checksum at the next `TCP OPEN`,
   and not before.

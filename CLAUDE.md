@@ -110,7 +110,7 @@ their history, so read the code and the READMEs for what is current.
     make tcptest          # the monitor's TCP in niceemu against tools/lib/tcppeer.py, and its timers with --step-time, no board
     make httptest         # the monitor's HTTP client in niceemu against tools/lib/tcppeer.py and tlspeer.py, no board (needs cryptography)
     make tlstest          # the TLS client and BASIC's TLS in niceemu against tools/lib/tlspeer.py, no board (needs cryptography)
-    make sshtest          # the SSH server in niceemu against tools/lib/sshpeer.py's clients and OpenSSH's ssh, no board (needs cryptography, ssh, mtools)
+    make sshtest          # the SSH server and client in niceemu against tools/lib/sshpeer.py and OpenSSH's ssh and sshd, no board (needs cryptography, ssh, mtools)
     make tcpsoak [CONNS=2000] [SEED=1] # BASIC's TCP channels, overlapping, with the channels' and the heap's rules checked (#244), no board
     make weathertest      # examples_c/weather.c (#128) on the host and in niceemu against tools/lib/tcppeer.py, weather.bas likewise, and make -C examples_nasm test and make -C examples_basic test, no board
     make sdcard CMD=ls    # the board's SD card over the link: ls [PATH], get NAME [DEST], put SRC [NAME], del NAME, mkdir [PATH], --slot N format (ETH= or PORT=); a NAME may be a path, GAMES/CHESS.BIN (#168)
@@ -280,7 +280,7 @@ The other commands in `tools/`:
   `tcptest.py` (the monitor's TCP, against `tcppeer.py`), `httptest.py`
   (the monitor's HTTP client), `tlstest.py`
   (the TLS client, against `tlspeer.py`), `sshtest.py` (the SSH server,
-  against `sshpeer.py`), `weathertest.py` (the weather
+  against `sshpeer.py`) and `sshcltest.py` (the SSH client, #250), `weathertest.py` (the weather
   display against `tcppeer.py`, #128), `cosimtest.py`,
   `screenshottest.py` (`screenshot.py` against niceemu's `--snap`), and
   `viewtest.py` (`nicemon.py view`, with `viewtest.nasm` and
@@ -294,6 +294,7 @@ The other commands in `tools/`:
   of BASIC's `HELP`, `basic/help.txt`, encoded by pairs for its image),
   and `ram_map.py` (the tables of the monitor's RAM and BASIC's in
   their `INTERNALS.md`, checked against the `.EQU`s).
+- `ssh_image.py`: the checksum of `SSH.BIN` (#250).
 - `screenshot.py`: a program's screen in niceemu, or a board's over the
   link, as a PNG, in its mode and with its sprites (#199).
 - `noise.py`: the raw samples of the board's source of noise, the XADC
@@ -414,6 +415,9 @@ its tests, and `doc/TLS.md` its design.
   the client (#250) share, `ssh_client.nasm`, the client, and `ssh_server.nasm`, the server,
   whose handshake goes on by a step at each call of `ssh_state`, in a
   session block of the program's.
+- `ssh_ram.nasm`: the header of `SSH.BIN`, the SSH client for a
+  program's RAM at `0x4C400` (#250), built of the pieces above into
+  `build/ssh.bin`, for the Nexys4DDR; `ssh_image`, entry 78, checks it.
 - The anchors: `build/tls_roots.nasm`, which `roots.py` writes from
   `roots/*.der` with `x509.py`, the same parse in Python.
 - `test/`: the units, which `vectors.py` writes, with the hosts'

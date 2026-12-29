@@ -241,7 +241,7 @@ in the next program.
 | 66 | `84` | `ssh_recv` | As `tcp_recv`, with a session block in R1. Goes on by a step. Does not wait. → R1 the bytes copied, 0 when none wait, `MON_E_TEOF` once the client ended and every byte is read, or an error; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
 | 67 | `86` | `ssh_close` | R1 a session block, R2 0 to end the client's shell with the status 0, after the bytes that wait, then, after up to 2 seconds for the client to close its side, close the TCP connection, or 1 to reset it, which frees the block and the handle at once. → R1 0, or `MON_E_THANDLE` for a block with no session; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
 | 68 | `88` | `ssh_info` | R1 a session block, R2 the word address of 20 words. Writes the user's name of the login, up to 64 bytes and a 0, packed, 17 words, the columns and the rows of the terminal, and the session's end, 0 while it runs. → R1 0, or `MON_E_THANDLE`; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
-| 69 | `8A` | `ssh_hostkey` | R1 a session block that `ssh_listen` filled, R2 the word address of 8 words. Writes the fingerprint of the host key, 32 bytes, 4 a word. → R1 0, or `MON_E_SSHKEY` for a block with no key; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
+| 69 | `8A` | `ssh_hostkey` | R1 a session block, R2 the word address of 8 words. Writes the fingerprint of the host key, 32 bytes, 4 a word: the board's own of `ssh_listen`, or that of the host of `ssh_connect`, once its signature fits. → R1 0, or `MON_E_SSHKEY` for a block with no key, or not yet; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
 | 70 | `8C` | `sha512_init` | R1 the word address of a context of 50 words. Starts a hash of SHA-512 in it, to which `sha384_add` adds the bytes. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
 | 71 | `8E` | `sha512_end` | R1 a context of `sha512_init`, R2 the word address of 16 words. Writes the hash's 64 bytes to them, 4 a word. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
 | 72 | `90` | `ed25519_sign` | R1 the word address of an Ed25519 block. Signs a message with Ed25519 of RFC 8032. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
@@ -250,7 +250,7 @@ in the next program.
 | 75 | `96` | `http_info` | R1 a session block, R2 the word address of 6 words. Writes the status, 0 until the headers are read, `Content-Length` or -1, the redirects followed, the alert's number, and the byte addresses, in the block, of the URL, which a redirect changes, and of the last `Location`, each up to a 0. → R1 0, or `MON_E_THANDLE` for a block with no session. Table 1.15, HTTP below. |
 | 76 | `98` | `http_close` | R1 a session block. Drops its connection, and gives the block back to the program. → R1 0, or `MON_E_THANDLE` for a block with no session. Table 1.15, HTTP below. |
 | 77 | `9A` | `ssh_connect` | R1 a TCP handle that `tcp_open` gave, R2 the word address of a session block, as for `ssh_listen`, R3 the byte address of the user's name, 1 to 64 bytes and a 0, R4 the terminal's columns in bits 31..16 and its rows in 15..0. Keeps them in the block, for a client's session. Does not wait. → R1 0, `MON_E_TSIZE` for a block out of its place, or `MON_E_SSHAUTH` for a name that is empty or too long; `MON_E_NOTLS` with no TLS image. Table 1.16, SSH below. |
-| 78 | `9C` | `ssh_image` | Kept for the SSH client's image in RAM, which is not written yet. R1 the image's address, or 0. → R1 0 with the TLS image in the ROM or for an address of 0, or else `MON_E_NOTLS`. Table 1.16. |
+| 78 | `9C` | `ssh_image` | R1 the word address of `SSH.BIN`, the SSH client for a board without the TLS image, in the program's RAM, or 0 to forget it. Checks it, and the entries of the client then work through it until the program ends. Does not wait. → R1 0, also with the TLS image in the ROM, or `MON_E_NOTLS` for an image that is damaged or of another version. Table 1.16, SSH below. |
 | 79 | `9E` | `ed25519_verify` | R1 the word address of a block for the check of Ed25519. Checks a signature of Ed25519 of RFC 8032. → R1 0 when it fits, or `MON_E_SSHSIG`; `MON_E_NOTLS` with no TLS image. Table 1.16, SSH below. |
 
 By the table's own rule, it has no `mon_getc` or `mon_getc_nb`, as the
@@ -836,7 +836,8 @@ The entries 63 to 69, table 1.14, are an SSH server: a program serves
 OpenSSH's `ssh`, PuTTY, and other clients, each with a terminal, over an
 encrypted connection. A program that needs them checks that
 `mon_version` is `0x0001000E` or more. Their code is in the TLS image, so
-on the Nexys4DDR each gives `MON_E_NOTLS`. [doc/SSH.md](../doc/SSH.md)
+on the Nexys4DDR each gives `MON_E_NOTLS`, but for the client, below.
+[doc/SSH.md](../doc/SSH.md)
 has the design, and [basic/README.md](../basic/README.md#ssh) how to make
 a host key and put it on the card.
 
@@ -874,6 +875,35 @@ program calls `ssh_close`. After `ssh_close` with 0, the program calls
 out in those steps, and the client, which answers with its own close,
 finds the connection still open. A program that ends first resets it,
 and `ssh` then says `Broken pipe`.
+
+### The SSH client
+
+`ssh_connect`, entry 77 of table 1.16, is the other side: the program
+opens a TCP connection with `tcp_open`, and gives `ssh_connect` its
+handle, a session block, the user's name, and the size of the terminal.
+The entries 64 to 69 then work as on a session of `ssh_listen`. The state
+is `MON_TCP_CONNECTING`, 1, until TCP is open, then `MON_TCP_HANDSHAKE`
+until the shell is, and a handshake takes some 11 million instructions.
+
+The client checks that the host has the key that it shows, but it cannot
+know whether that is the right host's key. `ssh_hostkey` gives the key's
+fingerprint from the check on, and `MON_E_SSHKEY` before it. A program
+compares it with the one it knows, before it sends a password. A host
+whose signature is wrong ends the session with `MON_E_SSHSIG`.
+
+The client logs in with no password, the method `none`, which this ROM's
+server takes and OpenSSH's `sshd` refuses as a rule. The session then ends
+with `MON_E_SSHAUTH`. The host must take the same algorithms as above, with
+strict key exchange and a host key of `ssh-ed25519`.
+
+The Nexys4DDR's ROM has no TLS image, so there the client is a file,
+`SSH.BIN`, of the same version as the core. A program loads it at
+`0x4C400`, where it takes up to 6K words, up to the stack's room, and
+calls `ssh_image` with that address. The entries 51 to 56, 58 to 61, 64 to
+72, 77, and 79 then work there. The others, `ssh_listen` among them, still
+give `MON_E_NOTLS`. The image is forgotten at the program's end. On the
+MEGA65 `ssh_image` gives 0 and changes nothing, so one program runs on
+both boards.
 
 The entries 70 to 72 are pieces of the server that a program may call on
 their own, with their buffers as those of TLS. SHA-512 takes a context as

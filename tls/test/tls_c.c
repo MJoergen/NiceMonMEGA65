@@ -130,6 +130,7 @@ int main(void)
     printf("ed25519_verify %d\n", mon_ed25519_verify(&ec));
     static unsigned block[MON_SSH_WORDS];
     static char name[66];
+    printf("ssh_image %d\n", mon_ssh_image(0x4C400));
     printf("ssh_connect %d\n", mon_ssh_connect(0, block, name, 80 << 16 | 28));
     for (int i = 0; i < 65; i++)
         name[i] = 'a';

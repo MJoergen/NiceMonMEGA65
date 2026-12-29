@@ -63,6 +63,10 @@ TLS_ROOTS = $(ROOT)/tls/build/tls_roots.nasm
 TLS_SOURCES = $(ROOT)/tls/tls.nasm $(TLS_LIB) $(ROOT)/tls/tls_client.nasm $(ROOT)/tls/ssh_common.nasm $(ROOT)/tls/ssh_server.nasm \
               $(ROOT)/tls/ssh_client.nasm $(TLS_ROOTS) \
               $(ROOT)/monitor/common.nasm $(TLS_PARTS) $(ROOT)/tls/tls_end.nasm
+# The SSH client for a program's RAM (doc/SSH.md, issue #250)
+SSH_SOURCES = $(addprefix $(ROOT)/tls/,ssh_ram.nasm tls_lib.nasm tls_sha.nasm tls_sha512.nasm tls_aead.nasm tls_bn.nasm \
+                tls_x25519.nasm tls_ed25519.nasm tls_rand.nasm ssh_names.nasm ssh_cipher.nasm ssh_common.nasm \
+                ssh_client.nasm) $(ROOT)/monitor/common.nasm $(TLS_PARTS) $(ROOT)/tls/tls_end.nasm
 
 VERSION ?= $(shell git -C $(ROOT) describe --tags --always --dirty 2>/dev/null || echo unknown)
 # The folder of the card's root directory that holds NiceMon's files

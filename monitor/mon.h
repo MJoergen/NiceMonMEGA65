@@ -631,6 +631,15 @@ MON_ENTRY(ed25519_sign) int mon_ed25519_sign(const struct mon_ed25519 *e);
 MON_ENTRY(ssh_connect) int mon_ssh_connect(int h, unsigned *block,
                                            const char *user, unsigned size);
 
+// The image of the SSH client at the word address, SSH.BIN, which the
+// program loaded into its RAM at 0x4C400, for a board whose ROM has no
+// TLS image, or 0 to forget it. The entries of the client and of the
+// pieces it is built of then work there too. 0, also with the TLS image
+// in the ROM, or MON_E_NOTLS for one that is not whole, or is of another
+// version. A program's end forgets it. Entry 78.
+__attribute__((import_name("mon_ssh_image")))
+int mon_ssh_image(unsigned address);
+
 // The check of Ed25519's signature sig, 64 bytes, of the message msg, of
 // len bytes, with the public key pub, 32 bytes. pub and sig at a multiple
 // of 4. 0, or MON_E_SSHSIG when it does not fit. Entry 79, table 1.16.

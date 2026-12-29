@@ -35,13 +35,20 @@ TRIM = sed -e '/^Halted (HALT)/,$$d' $(1)
 
 .PHONY: all test slow fmt clean
 
-all: $(BUILD)/tls_image.bin
+all: $(BUILD)/tls_image.bin $(BUILD)/ssh.bin
 
 $(BUILD)/tls_image.bin: $(TLS_SOURCES) $(ROM_TOOLS) | $(BUILD)
 	@$(CHECK_TEXTS) $(filter-out $(SHARED),$(TLS_SOURCES))
 	@cat $(TLS_SOURCES) > $(BUILD)/tls_all.nasm
 	@$(ASM) -o $@ $(BUILD)/tls_all.nasm
 	@$(CHECK_END) $@ $(TLS_END)
+
+# SSH.BIN, the SSH client for a program's RAM, with its checksum
+$(BUILD)/ssh.bin: $(SSH_SOURCES) $(ROOT)/tools/ssh_image.py $(ROM_TOOLS) | $(BUILD)
+	@$(CHECK_TEXTS) $(ROOT)/tls/ssh_ram.nasm
+	@cat $(SSH_SOURCES) > $(BUILD)/ssh_all.nasm
+	@$(ASM) -o $(BUILD)/ssh_asm.bin $(BUILD)/ssh_all.nasm
+	@$(PYTHON) $(ROOT)/tools/ssh_image.py fill $(BUILD)/ssh_asm.bin $@
 
 # A program of test/ at 0x40000, built as the monitor's test programs
 # are: nice_cpu's start_mon.nasm before it, and monlib.nasm, mon.nasm, and
@@ -68,13 +75,14 @@ $(BUILD)/tls_c.bin: test/tls_c.c $(MON)/mon.h $(MON)/mon.nasm $(MON)/mon_c.nasm 
 
 # The layout of the sources, as nice_cpu's nicefmt checks it
 fmt:
-	@$(FMT) $(filter-out $(SHARED),$(TLS_SOURCES)) $(wildcard test/*.nasm)
+	@$(FMT) $(filter-out $(SHARED),$(TLS_SOURCES)) ssh_ram.nasm $(wildcard test/*.nasm)
 
 # A test: the program build/T.bin under the ROM ROM_T, which SYS runs, and
 # its output compared with test/T.expected. entries runs test/entries.nasm
 # with the image, tls_c test/tls_c.c, and gate_32k test/gate.nasm without
-# the image, as on the Nexys4DDR.
-TESTS   = entries gate_32k tls_c
+# the image, as on the Nexys4DDR. sshimg_32k is test/sshimg.nasm there,
+# with SSH.BIN in RAM.
+TESTS   = entries gate_32k tls_c sshimg_32k
 UNITS   = sha sha384 sha512 ed25519 edverify sshkey sshcipher hmac aead bn x25519 random rsa2048 rsa4096 x509 p256 p384
 ROM_entries  = $(ROM_TEST)
 PROG_entries = $(BUILD)/entries.bin
@@ -82,6 +90,8 @@ ROM_tls_c    = $(ROM_TEST)
 PROG_tls_c   = $(BUILD)/tls_c.bin
 ROM_gate_32k  = $(ROM_TEST_32K)
 PROG_gate_32k = $(BUILD)/gate.bin
+ROM_sshimg_32k  = $(ROM_TEST_32K)
+PROG_sshimg_32k = $(BUILD)/sshimg.bin $(BUILD)/ssh.bin
 
 test: fmt $(TESTS:%=test-%) $(UNITS:%=unit-%) test-chain test-sshcard
 
