@@ -71,10 +71,8 @@ syn region nicebasicString start=+"+ end=+"+ end=+$+ oneline
 syn keyword nicebasicStatement DATA nextgroup=nicebasicData
 syn match   nicebasicData  +\([^":]\|"[^"]*\("\|$\)\)\++ contained
 
-" REM and the rest of the line. A section of LISTO 4 starts with a line
-" whose REM has 1 to 4 hashtags after it, and a blank or the end after them.
+" REM and the rest of the line, a section's REM ## of LISTO 4 too
 syn match nicebasicComment "\<REM\>.*$" contains=nicebasicTodo
-syn match nicebasicSection "\(^\s*\d\+\s*\)\@<=REM\s*#\{1,4}\(\s.*\)\=$"
 syn keyword nicebasicTodo  TODO FIXME XXX contained
 
 hi def link nicebasicVariable    Identifier
@@ -89,7 +87,6 @@ hi def link nicebasicFunction    Type
 hi def link nicebasicString      String
 hi def link nicebasicData        String
 hi def link nicebasicComment     Comment
-hi def link nicebasicSection     Title
 hi def link nicebasicTodo        Todo
 
 let b:current_syntax = "nicebasic"

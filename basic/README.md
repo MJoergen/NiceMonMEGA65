@@ -1217,7 +1217,7 @@ one before it, until `RENUMBER`.
 
 `nicebasic.vim`, in this folder, is a Vim syntax file for `.bas` files.
 It shows the parts of a line in colors of their own, as `LIST` does, and
-the functions and the lines that start a section too. Copy it to
+the functions too. Copy it to
 `~/.vim/syntax/nicebasic.vim` and add this line to `~/.vimrc`, after any
 `filetype on`, because Vim takes `*.bas` for other BASICs:
 
