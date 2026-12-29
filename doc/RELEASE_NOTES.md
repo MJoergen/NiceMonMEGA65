@@ -109,7 +109,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - `examples_basic/weather.bas` has softer colors, orange, brown, and
   yellow with little blue, which are easy on the eyes at night.
   `examples_basic/chess.bas` has light yellow for white's pieces and the
-  text, on darker brown squares.
+  text, on darker brown squares, `connect4.bas` a brown board in place
+  of the blue one, and `gomoku.bas` light yellow stones for white, both
+  with light yellow text.
 - A BASIC program draws its own characters without `POKE`, on every
   board. `FONT CLR` copies the character ROM to the font RAM, `CHARDEF
   C, R, N [, N ...]` sets rows of 16 pixels of character `C`, from row

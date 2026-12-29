@@ -631,7 +631,8 @@ The board is drawn after each move, and the disc falls into its
 column. The four discs that win have a light background. The moves
 and the computer's search are listed to the right of the board, and
 the question of the next move is below it. The picture is the screen
-at the end of a game in `niceemu`, whose seconds are the PC's.
+at the end of the test's game in `niceemu`, whose seconds are its steps,
+a million a second.
 
 A cell is 6 by 3 characters, 96 by 96 pixels, and its disc 18 characters
 of a font of the program's own. At its start, the program copies the
@@ -640,9 +641,11 @@ character ROM to the font RAM with `FONT CLR`, draws a disc there with
 shows the font RAM with `FONT ON`
 ([basic/README.md](../basic/README.md#characters-of-your-own)). The disc
 is a circle, which the program computes a row at a time with `SQR`. The
-color of a character makes it red, yellow, or a black hole in the blue
-board. BASIC shows the character ROM again when the program ends, or
-stops at CTRL-C.
+color of a character makes it red, yellow, or a black hole in the brown
+board. The text is a light yellow, and no color has much blue, so that
+they are easy on the eyes at night. After CTRL-C, `FOREGROUND 1` makes
+the text white again. BASIC shows the character ROM again when the
+program ends, or stops at CTRL-C.
 
 Line 40 chooses the board, as in `chess.bas`:
 
@@ -769,12 +772,14 @@ right half of a cell, with or without the line across, which the
 edges have on one side only, and with the line up and down, down
 only, or up only. The stone is a circle, which the program computes a
 row at a time with `SQR`, and the color of its characters makes it
-black or white. The last move has a light background, and the five
-that wins a blue one. The moves and the computer's search are listed
-to the right of the board, and the question of the next move is below
-it. The picture is the screen at the end of the test's game in
-`niceemu`, whose seconds are its steps, a million a second. BASIC shows
-the character ROM again when the program ends, or stops at CTRL-C.
+black or white, a light yellow, as the text, which is easy on the eyes
+at night. The last move has a light background, and the five that wins
+a red one. After CTRL-C, `FOREGROUND 1` makes the text white again. The
+moves and the computer's search are listed to the right of the board,
+and the question of the next move is below it. The picture is the
+screen at the end of the test's game in `niceemu`, whose seconds are
+its steps, a million a second. BASIC shows the character ROM again when
+the program ends, or stops at CTRL-C.
 
 Line 50 chooses the board, as in `chess.bas`:
 
