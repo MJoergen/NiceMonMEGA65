@@ -519,6 +519,7 @@ def test_keys() -> None:
     cases = [("a", "", b"a"), ("A", "", b"A"), ("c", "c", b"\x03"),
              ("Z", "c", b"\x1a"), ("1", "c", b""), ("@", "ca", b"@"),
              ("a", "a", b"a"), ("r", "m", b""), ("\u00e9", "", b""),
+             ("\u00df", "c", b""), ("\u01f0", "c", b""), ("\u0131", "c", b""),
              ("Enter", "", b"\r"), ("F5", "", b"\x1b[15~"),
              ("Pause", "", b"\x03"), ("Help", "", b""), ("Shift", "", b"")]
     bad = [(key, mods) for key, mods, want in cases

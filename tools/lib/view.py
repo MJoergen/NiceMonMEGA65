@@ -155,14 +155,16 @@ KEY_BYTES = {
 def key_bytes(key: str, ctrl: bool, alt: bool, meta: bool) -> bytes:
     """The console bytes of a key that is pressed or repeats, by its
     KeyboardEvent.key and the modifiers. CTRL with ALT is AltGr, which
-    types the characters of many keyboards."""
+    types the characters of many keyboards. CTRL with a letter of ASCII
+    is its control character, and with any other key nothing: the letter
+    itself is tested, as the capital of one such as ß is two characters."""
     if meta:
         return b""          # a shortcut of the PC
     if len(key) != 1:
         return KEY_BYTES.get(key, b"")
     if ctrl and not alt:
-        return (bytes([ord(key.upper()) - 0x40])
-                if "A" <= key.upper() <= "Z" else b"")
+        return (bytes([ord(key) & 0x1F])
+                if key.isascii() and key.isalpha() else b"")
     return text_bytes(key)
 
 
