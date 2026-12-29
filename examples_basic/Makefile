@@ -51,11 +51,11 @@
 # test/gomoku_board.expected. BASIC keeps 31 keys typed ahead while a
 # program runs, so the keys of each test after RUN are 31 at most.
 #
-# twinkle.bas plays Twinkle, Twinkle, Little Star on two voices with
+# twinkle.bas plays Twinkle, Twinkle, Little Star on three voices with
 # PLAY. The test types it into BASIC in niceemu, with --step-time and
 # --wav, compares the verse that it prints with test/twinkle.expected,
-# and checks that the sound lasts 19 to 21 seconds: 6 lines of 8 quarter
-# notes of 0.4 seconds at TEMPO 12.
+# and checks that the sound lasts 21 to 23 seconds: 6 lines of 8 quarter
+# notes of 0.4 seconds at TEMPO 12, and the time to type the program.
 #
 # tunes.bas plays two tunes on three voices, The Wellerman and Ievan
 # Polkka, and is tested as twinkle.bas is, with test/tunes.expected, and
@@ -199,7 +199,7 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST) $(RAM_64K)
 	  $(ROM_TEST) | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' > test/build/twinkle.out
 	@if cmp -s test/twinkle.expected test/build/twinkle.out && \
 	  $(PYTHON) -c 'import sys, wave; w = wave.open(sys.argv[1]); \
-	    sys.exit(not 19 <= w.getnframes() / w.getframerate() <= 21)' test/build/twinkle.wav; \
+	    sys.exit(not 21 <= w.getnframes() / w.getframerate() <= 23)' test/build/twinkle.wav; \
 	then echo "PASS twinkle"; \
 	else echo "FAIL twinkle"; diff test/twinkle.expected test/build/twinkle.out; exit 1; fi
 	{ cat tunes.bas; printf 'RUN\nHALT\n'; } | tr '\n' '\r' > test/build/tunes.in

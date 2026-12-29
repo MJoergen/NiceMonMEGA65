@@ -1680,7 +1680,7 @@ examples that run in `niceemu`:
   Then it plays
   `examples_basic/twinkle.bas` in `niceemu` with `--wav`, compares the
   verse that it prints with `examples_basic/test/twinkle.expected`, and
-  checks that its sound lasts 19 to 21 seconds, and
+  checks that its sound lasts 21 to 23 seconds, and
   `examples_basic/tunes.bas` as well, with
   `examples_basic/test/tunes.expected` and 48 to 52 seconds. Last, it
   runs `examples_basic/mandelbrot.bas` in `niceemu` with `--step-time`,

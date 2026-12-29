@@ -16,7 +16,7 @@ alone in [examples_nasm/](../examples_nasm/README.md).
 | `chess.bas` | A chess program in BASIC alone, which plays a legal game against a player or against itself on a board drawn with pieces of its own font ([Chess in BASIC](#chess-in-basic), below). |
 | `connect4.bas` | Connect Four in BASIC alone, for two players, or a player against the computer, on a board drawn with discs of its own font ([Connect Four in BASIC](#connect-four-in-basic), below). |
 | `gomoku.bas` | Gomoku, five in a row on a board of 15 by 15, in BASIC alone, for two players, or a player against the computer, on a board drawn with stones of its own font ([Gomoku in BASIC](#gomoku-in-basic), below). |
-| `twinkle.bas` | Twinkle, Twinkle, Little Star on two voices, with `PLAY`, and its verse on the screen ([A tune in BASIC](#a-tune-in-basic), below). |
+| `twinkle.bas` | Twinkle, Twinkle, Little Star on two voices and a bass drum, with `PLAY`, and its verse on the screen ([A tune in BASIC](#a-tune-in-basic), below). |
 | `tunes.bas` | Two tunes on two voices and a bass drum, The Wellerman and Ievan Polkka, with `PLAY` ([Two more tunes](#two-more-tunes), below). |
 | `mandelbrot.bas` | The Mandelbrot set in the chunky mode, 160×128 pixels, with `GRAPHIC` and `DOT` ([The Mandelbrot set](#the-mandelbrot-set), below). |
 | `mandelfn.bas` | The same picture, with its inner loop a function that `COMPILE` turns into machine code ([The Mandelbrot set, compiled](#the-mandelbrot-set-compiled), below). |
@@ -933,23 +933,30 @@ program from the PC instead.
 
 `PLAY` takes a string of notes for each voice, and plays them while the
 program goes on ([basic/README.md](../basic/README.md#music)). Voice 1 has the tune on
-the piano, instrument 0, and voice 2 a bass line an octave lower on the
-guitar, instrument 5, a little softer, `U11`. Line 120 sets them, and
-each voice keeps them for the rest of the tune.
+a piano, instrument 10, voice 2 a bass line an octave lower on a guitar,
+instrument 11, a little softer, `U13`, and voice 3 a bass drum,
+instrument 12, on every second beat. Line 120 sets them, and each voice
+keeps them for the rest of the tune.
+
+Instruments 10 to 15 are a program's own. Lines 112 to 118 read three of
+them from the `DATA` at line 430 and set them with `INSTRUMENT`. The
+first two are the ROM's piano and guitar, instruments 0 and 5, but their
+notes fade faster, so that two notes of the same pitch in a row are heard
+as two.
 
 Each `DATA` line has a line of the verse, the tune's notes for it, and
 the bass's. `Q` makes the notes that follow quarter notes and `H` half
 notes, and `O2` and `O3` change the octave. The `M` at the end of
-each string waits until both voices have come to it, so they stay
+each string waits until all the voices have come to it, so they stay
 together. The loop prints a line of the verse, plays its notes, and
-waits with `RPLAY` until both voices have ended, before the next line.
+waits with `RPLAY` until all of them have ended, before the next line.
 `TEMPO 12` makes a quarter note 0.4 seconds; a larger number plays
 faster.
 
 `make -C examples_basic test` types the program into BASIC in `niceemu`, with
 `--step-time` and `--wav`, compares the verse that it prints with
-`test/twinkle.expected`, and checks that the sound lasts 19 to 21
-seconds.
+`test/twinkle.expected`, and checks that the sound lasts 21 to 23
+seconds, with the time to type the program.
 
 ## Two more tunes
 

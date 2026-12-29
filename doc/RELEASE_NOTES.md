@@ -123,7 +123,8 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   showed half a ball beside the player after `tennis.bas`.
 - `examples_basic/tunes.bas` has a bass drum on every second beat, its
   two tunes are equally loud, and its notes fade, so that two of the same
-  pitch in a row are heard as two.
+  pitch in a row are heard as two. `examples_basic/twinkle.bas` has the
+  drum and the fading notes too.
 - `examples_basic/chess.bas` has a broader opening book: 8 first moves
   for white, where it had 4, and replies to all 20 of white's first
   moves, where it had replies to 4.
