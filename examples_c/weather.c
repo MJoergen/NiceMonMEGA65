@@ -133,11 +133,16 @@ static void text(int col, int row, unsigned color, const char *s)
         put(col++, row, color, *s++);
 }
 
-// A row cleared, with s in its middle.
+// A row with s in its middle, and blanks around it. Each cell is written
+// once, so a row drawn again each second never shows blank between.
 static void center(int row, unsigned color, const char *s)
 {
-    clear_row(row, C_TEXT);
-    text((COLS - (int)strlen(s)) / 2, row, color, s);
+    int n = (int)strlen(s), at = (COLS - n) / 2;
+    for (int c = 0; c < COLS; c++)
+        if (c >= at && c < at + n)
+            put(c, row, color, s[c - at]);
+        else
+            put(c, row, C_TEXT, ' ');
 }
 
 // ---- The large clock: digits of 5 by 7 dots, two dots to a cell

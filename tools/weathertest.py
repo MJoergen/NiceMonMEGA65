@@ -468,7 +468,15 @@ CHAR_ROM = 0xFFFE2000
 # sprites, 2 to 23, their bitmaps, and the character ROM that they come from
 TICKER_DUMPS = ["-d", f"{SPRITES:#x}:48", "-d", f"{PALETTES:#x}:384",
                 "-d", f"{BITMAPS:#x}:3072", "-d", f"{CHAR_ROM:#x}:8192"]
-NEWS_KEYS = BAS_KEYS + '120 NEWS$ = "10.0.0.2": NPATH$ = "/news/rss.xml": NPORT = 443\rRUN\r'
+NEWS_SET = BAS_KEYS + '120 NEWS$ = "10.0.0.2": NPATH$ = "/news/rss.xml": NPORT = 443\r'
+NEWS_KEYS = NEWS_SET + "RUN\r"
+# The same, ended by HALT in the handler of the frames, line 5150, right
+# after the ticker's 45th move, as a dump at any other time may catch the
+# sprites half moved. The ticker has then gone on by 45 pixels, no multiple
+# of 8, so 77 of its characters are whole inside the box, and not 78. The
+# steps are only the limit of a run whose ticker does not move.
+TICKER_KEYS = NEWS_SET + "125 TT = 0\r5150 PROCTMOVE: TT += 1: IF TT = 45 THEN HALT: ELSE RETURN\rRUN\r"
+TICKER_STEPS = 10 * STEPS
 
 
 def cell(rows: List[int]) -> int:
@@ -554,9 +562,10 @@ def news_cases(tmp: str) -> None:
     certs = make_certs(tmp, "news.test")
     ctx = server_context(certs["leaf.pem"], certs["key.pem"])
     requests: List[bytes] = []
-    r = Run(tmp, NEWS_KEYS, None, answer("ok.http"), basic=True,
+    r = Run(tmp, TICKER_KEYS, None, answer("ok.http"), TICKER_STEPS, basic=True,
             news=lambda: Tls(ctx, TlsHttp({"/news/rss.xml": FEED}, requests)),
             root=certs["root.der"], opts=TICKER_DUMPS)
+    check("weather.bas, the news: the ticker moves", "Halted (HALT)" in r.out, r.out[:200])
     check("weather.bas, the news: the weather too", r.row(ROW_PLACE) == "Copenhagen",
           r.row(ROW_PLACE))
     check("weather.bas, the news: the request over TLS",
