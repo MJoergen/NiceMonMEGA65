@@ -369,8 +369,9 @@ def run_program(bridge: View) -> None:
     page.key("KeyA", "a", False)
     page.key("ArrowUp", "ArrowUp", False)
     page.key("ShiftLeft", "Shift", False)
-    page.text("b\n")
-    check("the keys are released, and text is typed", shows(b"b\r", 0))
+    page.text("b\u00e6\u20ac\n")
+    check("the keys are released, and text is typed, a letter of ISO "
+          "8859-1 as its byte", shows(b"b\xe6\r", 0))
     page.key("Space", " ", True)
     down = shows(b" ", bits("Space"))
     page.send({"type": "release"})
@@ -518,7 +519,10 @@ def test_keys() -> None:
         0x52, 0x59, 0x62, 0x68, 0x75, 0xE0, 0xE7])
     cases = [("a", "", b"a"), ("A", "", b"A"), ("c", "c", b"\x03"),
              ("Z", "c", b"\x1a"), ("1", "c", b""), ("@", "ca", b"@"),
-             ("a", "a", b"a"), ("r", "m", b""), ("\u00e9", "", b""),
+             ("a", "a", b"a"), ("r", "m", b""), ("\u00e9", "", b"\xe9"),
+             ("\u00e6", "", b"\xe6"), ("\u00d8", "", b"\xd8"),
+             ("\u00b5", "ca", b"\xb5"), ("\u00e6", "c", b""),
+             ("\u20ac", "ca", b""), ("\u0142", "", b""),
              ("\u00df", "c", b""), ("\u01f0", "c", b""), ("\u0131", "c", b""),
              ("Enter", "", b"\r"), ("F5", "", b"\x1b[15~"),
              ("Pause", "", b"\x03"), ("Help", "", b""), ("Shift", "", b"")]
@@ -526,6 +530,10 @@ def test_keys() -> None:
            if view.key_bytes(key, "c" in mods, "a" in mods, "m" in mods)
            != want]
     check("the bytes of the keys", not bad, f"{bad or ''}")
+    text = view.text_bytes("A\u00e6e\u0301\u20ac\u0080\r\nb\n\x7f")
+    check("typed text is ASCII and the letters of ISO 8859-1, a byte each, "
+          "with an accent that came apart joined to its letter",
+          text == b"A\xe6\xe9\rb\r", f"{text!r}")
 
     emu, port = start_emu()
     link = Link(Tcp(int(port)))

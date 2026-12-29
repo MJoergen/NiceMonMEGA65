@@ -62,6 +62,7 @@ import struct
 import sys
 import threading
 import time
+import unicodedata
 from collections import deque
 from http.server import BaseHTTPRequestHandler
 from types import FrameType
@@ -169,10 +170,15 @@ def key_bytes(key: str, ctrl: bool, alt: bool, meta: bool) -> bytes:
 
 
 def text_bytes(text: str) -> bytes:
-    """Typed text as console bytes: printable ASCII, and CR for the end of
-    a line. The other characters give nothing."""
+    """Typed text as console bytes: printable ASCII, the characters of ISO
+    8859-1 from 0xA0, a byte each, as the boards' keyboards give them and
+    BASIC and the font take them, and CR for the end of a line. A letter
+    that comes with its accent apart, as two characters, is joined first.
+    The other characters give nothing."""
+    text = unicodedata.normalize("NFC", text)
     text = text.replace("\r\n", "\r").replace("\n", "\r")
-    return bytes(ord(c) for c in text if " " <= c <= "~" or c == "\r")
+    return bytes(ord(c) for c in text
+                 if " " <= c <= "~" or "\xa0" <= c <= "\xff" or c == "\r")
 
 
 def update(records: Records) -> bytes:

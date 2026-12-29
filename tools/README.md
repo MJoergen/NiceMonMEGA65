@@ -862,8 +862,10 @@ a new one takes over from the old one.
 The keys go to the board while the page has the focus, and the line under
 the picture is then white. Each key types what it types on the PC, with
 your layout, and a program also sees it held down
-([doc/SYSTEM.md](../doc/SYSTEM.md#the-keys-held-down)). The keys that the
-MEGA65 names in another way:
+([doc/SYSTEM.md](../doc/SYSTEM.md#the-keys-held-down)). A character
+of ISO 8859-1, such as `æ` or `é`, types its one byte, as BASIC's
+strings and the font have it. A character that ISO 8859-1 lacks, such
+as `€`, types nothing. The keys that the MEGA65 names in another way:
 
 | MEGA65 | PC, or the page |
 |---|---|

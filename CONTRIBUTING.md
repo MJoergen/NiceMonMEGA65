@@ -1584,7 +1584,8 @@ screenshottest` run on `niceemu --link` under the bridge, and for each
 case the picture of the words that the page gets, and the page's own
 drawing in Node.js, must be the frame of `niceemu --snap` in every pixel.
 Then `tools/viewtest.nasm` shows the bytes and the keys that it gets, and
-the test checks the keys and their release, a font that a program
+the test checks the keys and their release, typed text with a letter of
+ISO 8859-1, a font that a program
 selects, the display offset, a hidden page, a second page, the share of
 the pauses, and the end by a signal. Last come the tables of the keys,
 the frames of the WebSocket, and the handshakes, of which those of other
