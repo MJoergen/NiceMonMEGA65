@@ -153,6 +153,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 **Fixed.**
 
+- The news ticker of `examples_basic/weather.bas` no longer has stray
+  letters in its headlines, such as `criceket` for `cricket`. They came
+  when the ticker moved while the clock was drawn.
 - On the Nexys4DDR, `KEY(N)` and the keys held down at `0xFFFC0000` show
   the cursor keys left, up, and down. Before, they showed the keypad's
   4, 8, and 2 in their place, so the cursor keys but right did nothing

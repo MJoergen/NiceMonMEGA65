@@ -478,11 +478,15 @@ TICKER_DUMPS = ["-d", f"{SPRITES:#x}:48", "-d", f"{PALETTES:#x}:384",
 NEWS_SET = BAS_KEYS + '120 NEWS$ = "10.0.0.2": NPATH$ = "/news/rss.xml": NPORT = 443\r'
 NEWS_KEYS = NEWS_SET + "RUN\r"
 # The same, ended by HALT in the handler of the frames, line 5150, right
-# after the ticker's 45th move, as a dump at any other time may catch the
-# sprites half moved. The ticker has then gone on by 45 pixels, no multiple
-# of 8, so 77 of its characters are whole inside the box, and not 78. The
-# steps are only the limit of a run whose ticker does not move.
-TICKER_KEYS = NEWS_SET + "125 TT = 0\r5150 PROCTMOVE: TT += 1: IF TT = 45 THEN HALT: ELSE RETURN\rRUN\r"
+# after the ticker's 301st move, as a dump at any other time may catch the
+# sprites half moved. The ticker has then gone on by 301 pixels, no multiple
+# of 8, so 77 of its characters are whole inside the box, and not 78, and
+# the handler has written 9 sprites anew. Line 490 draws the clock all the
+# time, so that the handler mostly runs inside its procedures, whose LOCAL
+# variables must not have the names of the ticker's. The steps are only the
+# limit of a run whose ticker does not move.
+TICKER_KEYS = (NEWS_SET + "125 TT = 0\r490 PROCCLOCK(T$)\r"
+               "5150 PROCTMOVE: TT += 1: IF TT = 301 THEN HALT: ELSE RETURN\rRUN\r")
 TICKER_STEPS = 10 * STEPS
 
 
