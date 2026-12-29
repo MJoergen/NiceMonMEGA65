@@ -197,6 +197,15 @@ class Run:
         return self.words[80 * r + i] >> 8 if i >= 0 else -1
 
 
+def warm(name: str, r: Run) -> None:
+    """Every color seen on the screen has little blue, and none looks green."""
+    shades = {w >> 20 for w in r.words}
+    shades |= {w >> 8 & 0xFFF for w in r.words if w & 0xFF not in (0, 32)}
+    check(f"{name}, ok.http: no color with much blue, and none more green than red",
+          all(c & 15 <= 9 and c & 15 <= c >> 8 >= c >> 4 & 15 for c in shades),
+          repr([hex(c) for c in sorted(shades)]))
+
+
 def char(w: int) -> str:
     c = w & 0xFF
     if 0x80 <= c < 0x90:
@@ -230,8 +239,7 @@ CFG = "# the peer of the test\nplace Copenhagen\nserver 10.0.0.2\nunits m\n"
 KEYS = 'IP "10.0.0.9"\rSYS 0x40000\r'
 ROW_CLOCK, ROW_DATE, ROW_PLACE, ROW_COND, ROW_VALUES = 3, 8, 11, 13, 15
 ROW_STATUS, ROW_ERROR, ROW_CFG, ROW_KEYS = 18, 19, 21, ROWS - 1
-C_ERR = 0x000F66
-BAS_ERR = 0x000F42  # weather.bas has warm shades of its own
+C_ERR = 0x000F42
 
 
 def again(r: Run, text: str) -> bool:
@@ -268,6 +276,7 @@ def cases(tmp: str) -> None:
     check("ok.http: the status", r.row(ROW_STATUS) == "Fetched less than a minute ago",
           r.row(ROW_STATUS))
     check("ok.http: no error", r.row(ROW_ERROR) == "", r.row(ROW_ERROR))
+    warm("weather.bin", r)
     check("ok.http: the keys", r.row(ROW_KEYS) == "R fetch now    Q back to the monitor",
           r.row(ROW_KEYS))
     clock = r.rows[ROW_CLOCK:ROW_CLOCK + 4]
@@ -369,10 +378,7 @@ def basic_cases(tmp: str) -> None:
     check("weather.bas, ok.http: the status",
           r.row(ROW_STATUS) == "Fetched less than a minute ago", r.row(ROW_STATUS))
     check("weather.bas, ok.http: no error", r.row(ROW_ERROR) == "", r.row(ROW_ERROR))
-    shades = [w >> k & 0xFFF for w in r.words for k in (8, 20)]
-    check("weather.bas, ok.http: no color with much blue, and none more green than red",
-          all(c & 15 <= 9 and c & 15 <= c >> 8 >= c >> 4 & 15 for c in shades),
-          repr([hex(c) for c in sorted(set(shades))]))
+    warm("weather.bas", r)
     check("weather.bas, ok.http: the keys",
           r.row(ROW_KEYS) == "R fetch now    Q back to BASIC", r.row(ROW_KEYS))
     clock = r.rows[ROW_CLOCK:ROW_CLOCK + 4]
@@ -393,7 +399,7 @@ def basic_cases(tmp: str) -> None:
         r = Run(tmp, BAS_RUN, None, answer(name) if name.endswith(".http") else NOT_FOLLOWED,
                 basic=True)
         check(f"weather.bas, {name}: the error, in red, and no weather",
-              again(r, want) and r.color(ROW_ERROR, want[:4]) == BAS_ERR
+              again(r, want) and r.color(ROW_ERROR, want[:4]) == C_ERR
               and r.row(ROW_STATUS) == "No weather yet",
               f"{r.row(ROW_ERROR)!r} {r.row(ROW_STATUS)!r}")
 

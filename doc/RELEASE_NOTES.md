@@ -106,8 +106,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ticker is written with `SPRCHAR` and moved with `MOVSPR`. It needs
   V4.0.2 or later
   ([#265](https://github.com/MJoergen/NiceMonMEGA65/issues/265)).
-- `examples_basic/weather.bas` has softer colors, orange, brown, and
-  yellow with little blue, which are easy on the eyes at night.
+- `examples_basic/weather.bas` and `weather.bin` have softer colors,
+  orange, brown, and yellow with little blue, which are easy on the eyes
+  at night.
   `examples_basic/chess.bas` has light yellow for white's pieces and the
   text, on darker brown squares, `connect4.bas` a brown board in place
   of the blue one, and `gomoku.bas` light yellow stones for white, both

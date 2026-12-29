@@ -24,14 +24,16 @@
 #define RETRY_AFTER 60      // seconds after an error
 #define FETCH_TIMEOUT 20    // seconds for the answer
 
-// The colors, bits 31..8 of a screen word, from mon.h
-#define C_TEXT (MON_FG_WHITE | MON_BG_BLACK)
-#define C_DIM (MON_FG_GRAY | MON_BG_BLACK)
-#define C_BAR (MON_FG_WHITE | MON_BG_DARK_BLUE)
-#define C_CLOCK (MON_FG_LIGHT_BLUE | MON_BG_BLACK)
-#define C_PLACE (MON_FG_YELLOW | MON_BG_BLACK)
-#define C_OK (MON_FG_LIGHT_GREEN | MON_BG_BLACK)
-#define C_ERR (MON_FG_LIGHT_RED | MON_BG_BLACK)
+// The colors, 0xBBBFFF00, the background and the foreground as RGB of 4
+// bits each: warm ones with little blue, easy on the eyes at night, those
+// of examples_basic/weather.bas
+#define C_TEXT 0x000DB800u      // sand
+#define C_DIM 0x00086400u       // brown
+#define C_BAR 0x520FD900u       // light yellow on dark brown
+#define C_CLOCK 0x000E8200u     // orange
+#define C_PLACE 0x000FC500u     // amber
+#define C_OK 0x000C9500u        // light brown
+#define C_ERR 0x000F4200u       // red
 
 #define COLS NICE_SCREEN_COLS
 #define ROW_CLOCK 3             // 4 rows

@@ -212,7 +212,9 @@ only the whole lines in those bytes count.
 The top row shows the server and the board's IP address. Under the large
 clock and the date are the place, the weather, the temperature, the
 wind, and the humidity. The arrow of the wind points the way the wind
-blows. The green line says how old the weather is.
+blows. The line below them says how old the weather is. The colors are
+orange, brown, and yellow with little blue, so that they are easy on
+the eyes at night.
 
 When a fetch fails, a red line says why, such as `Error -47, no answer
 from the DNS server`, and when the next try is, a minute later. The

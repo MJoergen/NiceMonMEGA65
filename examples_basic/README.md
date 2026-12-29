@@ -325,9 +325,9 @@ pixels a second, 7.5 characters, and 2 half as fast. `SAVE
 "WEATHER"` keeps the changes on the card.
 
 The screen is that of `weather.bin`, but for the texts of the errors,
-which are BASIC's `DS$`, such as `The server refused the connection`,
-and for the colors, orange, brown, and yellow with little blue, so that
-they are easy on the eyes at night. Lines 220 to 235 set them.
+which are BASIC's `DS$`, such as `The server refused the connection`.
+The colors are orange, brown, and yellow with little blue, so that they
+are easy on the eyes at night. Lines 220 to 235 set them.
 Under it, a box shows the first nine headlines of the feed in a
 ticker: one line that moves smoothly to the left, with the headlines
 one after the other and `+++` between them, and around again. On the
@@ -368,7 +368,7 @@ else.
 
 The program writes its texts with `CHAR`, which cuts them at the
 screen's edges. Its colors are words of the screen, such as
-`0x036FFF00` for white on blue, as `weather.bin` has them, and
+`0x520FD900` for light yellow on brown, as `weather.bin` has them, and
 `PROCCOLOR` turns one into `BACKGROUND` and `FOREGROUND`. The clock's
 large digits are written with `CHAR` too, a string of blocks and
 blanks for each row of a digit. The clock's blocks and the wind's
