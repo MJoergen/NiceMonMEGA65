@@ -412,9 +412,11 @@ weathertest: $(EMU) build/rom_test.bin build/rom_test_32k.bin
 	$(PYTHON) tools/weathertest.py
 
 # The system in GHDL, its debug UART on a TCP port of 127.0.0.1, for the
-# tools' --cosim (sim/Makefile)
+# tools' --cosim (sim/Makefile). A ROM's path is made absolute here, as
+# the boards' targets do, so that ROM=build/rom.bin is not looked for in
+# sim/
 cosim:
-	$(MAKE) -C sim cosim
+	$(MAKE) -C sim cosim $(if $(ROM),ROM=$(abspath $(ROM)))
 
 # The comparison of hwtest on the simulated system, which needs no board
 cosimtest: $(EMU)
