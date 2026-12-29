@@ -123,72 +123,18 @@ NICEEMU = f"{REPO}/nice_cpu/emulator/zig-out/bin/niceemu"
 
 sys.path.insert(0, f"{REPO}/nice_cpu/assembler")
 import nicedis  # noqa: E402
-from lib.boardlink import (CONTROL, HALT_REASON, HALTED, HOLD,  # noqa: E402
-                           PAUSE, RAM, REGS, Link, LinkError, add_arguments,
-                           fail, open_link)
+from lib.boardlink import (LinkError, add_arguments, fail,  # noqa: E402
+                           open_link)
+from lib.screen import (BEHIND, BIT8, BITMAP_COLS, CHUNKY_COLS,  # noqa: E402
+                        COLS, FONT_BASE, FONT_RAM, FONT_ROM, FONT_WORDS, H,
+                        HEIGHT, MAGNIFY_X, MAGNIFY_Y, MIRROR_X, MIRROR_Y,
+                        MODE, MODE_BITMAP, MODE_CHUNKY, PALETTE,
+                        PALETTE_WORDS, PIC_WORDS, ROWS, SCR_REGS, SCREEN,
+                        SHOW, SPR_BMP, SPR_PAL, SPRITE_BLOCK, SPRITE_COUNT,
+                        SPRITE_SIZE, SPRITES, UNDER_ROWS, UNDERLINE, W, WIDTH,
+                        Stop, mode_of, read_link)
 
-COLS = 80
-ROWS = 32
 STRIP_ROWS = 4  # the debugger's, over the screen's last rows
-W    = 16
-H    = 32
-WIDTH  = COLS * W
-HEIGHT = ROWS * H
-
-# The screen, and its registers from the cursor's state at 0xFFFFFF80 to
-# the mode word: the cursor at REGS_BASE to + 2, the font base, and the
-# mode word (DEVICES.md sections 1.4, 1.8, and 1.10)
-SCREEN      = 0xFFFF0000
-PIC_WORDS   = 20480  # the words of a picture of the chunky or bitmap mode
-SCR_REGS    = 0xFFFFFF80
-SCR_OFFS    = 0xFFFFFF85
-MODE        = 0xFFFFFF87
-# Bit 10 of the cursor's state turns the display offset on, and the
-# offset keeps 15 bits at most, those of a screen of 32768 words
-OFFSET_ON   = 0x400
-OFFSET_MASK = 0x7FFF
-
-# The fonts (DEVICES.md section 1.8): the font RAM, the character ROM, each
-# 256 glyphs of H rows, and the font base, whose value FONT_RAM selects the
-# RAM
-FONT_RAM   = 0xFFFE0000
-FONT_ROM   = 0xFFFE2000
-FONT_WORDS = 256 * H
-FONT_BASE  = 0xFFFFFF86
-
-# The modes of the mode word's bits 7-0, its bit 8, the sprites, and its
-# bit 9, the attributes of the text (DEVICES.md sections 1.1, 1.10, 1.12,
-# and 13), and the bit of a word that underlines, in two rows of its cell
-MODE_TEXT, MODE_CHUNKY, MODE_BITMAP = 0, 1, 2
-MODE_SPRITES = 0x100
-MODE_ATTRS   = 0x200
-UNDERLINE    = 0x100
-UNDER_ROWS   = (28, 29)
-CHUNKY_COLS  = 160  # each pixel 8x8 of the picture
-BITMAP_COLS  = 320  # each pixel 4x4, 4 a word, the leftmost in bits 7-0
-
-# The block for video (DEVICES.md sections 1.12 and 13): the bitmap mode's
-# palette, and the sprites' positions and control words, their palettes
-# of 16 colors, and the 128 bitmaps of 32 rows of 4 words. A sprite's
-# pixel is 2x2 pixels of the picture. A sprite with BIT8 has 8 bits a
-# pixel, in the colors of the bitmap mode's palette: its image is the two
-# bitmaps from its own with bit 0 cleared, 8 words a row, the leftmost
-# pixel of a word in bits 7-0.
-PALETTE      = 0xFFFD2000
-PALETTE_WORDS = 256
-SPRITES      = 0xFFFD0000
-SPRITE_COUNT = 128
-SPR_PAL      = 0xFFFD1000
-SPR_BMP      = 0xFFFD4000
-SPRITE_SIZE  = 32
-SPRITE_BLOCK = 2
-SHOW         = 1 << 31
-BIT8         = 1 << 13
-BEHIND       = 1 << 12
-MAGNIFY_Y    = 1 << 11
-MAGNIFY_X    = 1 << 10
-MIRROR_Y     = 1 << 9
-MIRROR_X     = 1 << 8
 
 # The strip: its colors and the layout of its rows, dbg.vhd's C_COLOR,
 # C_COL_*, and C_STATE_LEN. The flags are bits 25 to 31 of R14.
@@ -200,20 +146,7 @@ FLAG_CHARS = "XCZNV01"  # F0 and F1 as 0 and 1, as dbg.vhd shows them
 KEYS_ROW   = (" F1 step F3 pause/go F4 restart F5 link F8 top F11 page"
               " F12 keep strip: off")
 # niceemu's halt reasons, and their numbers in DEBUG.md section 6
-# A stop: ("PAUSED", 0) at the step limit, or ("HALTED", reason)
-Stop = tuple[str, int]
 HALT_REASONS = {"HALT": 1, "reserved control instruction": 2}
-
-
-def mode_of(word: int) -> tuple[int, bool, bool]:
-    """The mode of the mode word, whether it shows the sprites, and whether
-    the text has its attributes, which the other modes have not. A word
-    that is no mode shows the text, as in niceemu; a board keeps none."""
-    if word & ~(MODE_SPRITES | MODE_ATTRS) > MODE_BITMAP:
-        return MODE_TEXT, False, False
-    mode = word & 0xFF
-    return (mode, bool(word & MODE_SPRITES),
-            mode == MODE_TEXT and bool(word & MODE_ATTRS))
 
 
 def font_at(mem: dict[int, int], base: int) -> list[int]:
@@ -263,30 +196,6 @@ def run(args: argparse.Namespace, dumps: tuple[str, ...] | list[str] = ()
     return mem, [regs.get(i, 0) for i in range(16)], stop
 
 
-def screen_size(link: Link, offs: int) -> int:
-    """The words of the screen's memory, from the bits of the display
-    offset that the board keeps, as the monitor finds them: 0xFFFFFFFF
-    is written to the offset, and offs, the offset, back after the
-    read."""
-    try:
-        link.write(SCR_OFFS, [0xFFFFFFFF])
-        kept = link.read_word(SCR_OFFS)
-    finally:
-        link.write(SCR_OFFS, [offs])
-    return (kept & OFFSET_MASK) + 1
-
-
-def read_shown(link: Link, offs: int, n: int) -> list[int]:
-    """The n words of the screen that the display shows from the offset
-    offs: word i is word (offs + i) mod size of the screen."""
-    size = screen_size(link, offs)
-    words: list[int] = []
-    while len(words) < n:
-        addr = (offs + len(words)) % size
-        words += link.read(SCREEN + addr, min(n - len(words), size - addr))
-    return words
-
-
 def read_board(args: argparse.Namespace
                ) -> tuple[dict[int, int], list[int], Stop | None,
                           dict[int, int]]:
@@ -299,83 +208,6 @@ def read_board(args: argparse.Namespace
         fail(str(e))
     finally:
         link.close()
-
-
-def read_link(link: Link, debugger: bool = False
-              ) -> tuple[dict[int, int], list[int], Stop | None,
-                         dict[int, int]]:
-    """Reads the words that picture() draws from a board over the link:
-    the screen's registers, then the screen that the display shows, from
-    the display offset when it is on, and the fonts, the palette, or the
-    sprites that they show. A running processor is paused for the reads,
-    and goes on after them, also when they fail or CTRL-C ends them.
-    With debugger, it also returns R0-R15, the stop: ("PAUSED", 0) for a
-    running or paused processor, or ("HALTED", reason), and the words at
-    the PC, apart from the screen's, which the offset moves."""
-    regs: list[int] = []
-    code: dict[int, int] = {}
-    stop: Stop | None = None
-    ctl = 0
-    paused_here = False
-    try:
-        ctl = link.read_word(CONTROL)
-        if debugger and ctl & HOLD:
-            fail("the processor is held, so it has no registers to show")
-        if not ctl & (HOLD | HALTED | PAUSE):
-            paused_here = True
-            link.control(PAUSE | (ctl & RAM))
-        mem: dict[int, int] = {}
-
-        def get(addr: int, n: int) -> None:
-            for i, word in enumerate(link.read(addr, n)):
-                mem[(addr + i) & 0xFFFFFFFF] = word
-
-        get(SCR_REGS, 8)
-        mode, sprites, _ = mode_of(mem[MODE])
-        shown = COLS * ROWS if mode == MODE_TEXT else PIC_WORDS
-        if mem[SCR_REGS] & OFFSET_ON:
-            for i, word in enumerate(read_shown(link, mem[SCR_OFFS], shown)):
-                mem[SCREEN + i] = word
-        else:
-            get(SCREEN, shown)
-        if mode == MODE_TEXT and mem[FONT_BASE] == FONT_RAM:
-            get(FONT_RAM, FONT_WORDS)
-        if mode == MODE_TEXT or debugger:
-            get(FONT_ROM, FONT_WORDS)
-        if mode == MODE_BITMAP:
-            get(PALETTE, PALETTE_WORDS)
-        if sprites:
-            # The palettes and bitmaps of the sprites shown alone
-            get(SPRITES, 2 * SPRITE_COUNT)
-            for n in range(SPRITE_COUNT):
-                ctl_n = mem[SPRITES + 2 * n + 1]
-                if ctl_n & SHOW and ctl_n & BIT8:
-                    if PALETTE not in mem:
-                        get(PALETTE, PALETTE_WORDS)
-                    if SPR_BMP + 128 * (ctl_n & 0x7E) not in mem:
-                        get(SPR_BMP + 128 * (ctl_n & 0x7E), 256)
-                elif ctl_n & SHOW:
-                    get(SPR_PAL + 16 * n, 16)
-                    if SPR_BMP + 128 * (ctl_n & 0x7F) not in mem:
-                        get(SPR_BMP + 128 * (ctl_n & 0x7F), 128)
-        if debugger:
-            regs = link.read(REGS, 16)
-            code = {(regs[15] + i) & 0xFFFFFFFF: word
-                    for i, word in enumerate(link.read(regs[15], 4))}
-            stop = (("HALTED", link.read_word(HALT_REASON))
-                    if ctl & HALTED else ("PAUSED", 0))
-        if paused_here:
-            link.control(ctl & RAM)
-            paused_here = False
-    finally:
-        # After an error of the link or CTRL-C, the processor goes on too,
-        # when the link still takes the write
-        try:
-            if paused_here:
-                link.control(ctl & RAM)
-        except (LinkError, OSError):
-            pass
-    return mem, regs, stop, code
 
 
 def screen_rows(mem: dict[int, int]) -> list[list[int]]:

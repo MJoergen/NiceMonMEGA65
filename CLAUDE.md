@@ -47,8 +47,8 @@ The root keeps only `README.md`, `CONTRIBUTING.md`, and this file.
   of the three folders of examples.
 
 The design notes each keep their decisions and their stages. Every
-stage of each is written; the notes keep their history, so read the
-code and the READMEs for what is current.
+stage of each is written, but for those of `doc/VIEW.md`; the notes keep
+their history, so read the code and the READMEs for what is current.
 
 - `doc/DEBUGGER.md`: the on-board debugger, mon.py in the FPGA with the
   MEGA65's keyboard and a strip on the screen, stages 1 to 10, with the
@@ -72,6 +72,9 @@ code and the READMEs for what is current.
 - `doc/TLS.md`: HTTPS (#235), the TLS 1.3 client in the ROM's third
   image, with ECDSA and SHA-384 in its section of #246, and the
   `extendedKeyUsage` of #248.
+- `doc/VIEW.md`: the screen in a browser, `nicemon.py view` (#249), with
+  its decisions, its messages, and its stages, of which #261 to #263 are
+  to come.
 - `doc/SSH.md`: the SSH server for the BBS (#245), on the TLS image's
   pieces, with Ed25519, its decisions, and its stages.
 
@@ -93,6 +96,7 @@ code and the READMEs for what is current.
     make load FILE=p.bin  # load and start a program on the board (ETH=IP or PORT=/dev/ttyUSB1, one needed); ARGS=--monitor for one at 0x40000 under the ROM's monitor, ARGS=--bas for a BASIC program's text, typed and RUN (#167), ARGS=--basic for an image of BASIC into the ROM (#153)
     make run FILE=p.bin   # run it and print what niceemu prints, for diffing
     make mon [FILE=p.bin] # interactive shell on the link: memory, pause, step, breakpoints, disassembly, --symbols
+    make view [FILE=p.bin] # the board's screen and keyboard in a web browser, http://localhost:8080 (#249); ARGS='--share 20' for more pictures a second and more pauses
     make bump TAG=V1.0    # nice_cpu to the tag, R6 and Nexys4DDR bitstreams, badge-mega65.json, badge-nexys4ddr.json, and verified.json, committed (--push with ARGS)
     make release TAG=V1.0 # after the bump: gates, three bitstreams, two .cor, hwtest, tcpsoak, nice_bbs's tests, staged with BASIC-TAG.ROM (#153), rom_test-TAG.bin (#252), demo.bin, weather.bin, and the examples' zip; ARGS=--publish tags and releases (doc/RELEASE.md); TAG=V1.0.1 keeps nice_cpu at V1.0
     make hwtest [ETH=IP]  # check the FPGA, program it with openFPGALoader, and test the board (ETH: its Ethernet too)
@@ -110,6 +114,7 @@ code and the READMEs for what is current.
     make sdnbd            # the board's SD card as a disk over NBD, for nbd-client and a mount on Linux; holds the core until Ctrl-C (ETH= or PORT=)
     make sdtest           # nicemon.py sd and nbd on niceemu --link with images that mtools made, no board
     make screenshottest   # tools/screenshot.py against niceemu --snap in every mode with the sprites, and over niceemu --link, no board (#199)
+    make viewtest         # nicemon.py view on niceemu --link with a WebSocket client, its page's drawing in Node.js against niceemu --snap, no board (#249)
     make ecma55           # the ECMA-55 suite (bas55 2.0's programs, fetched once) on BASIC in niceemu, against basic/test/ecma55.expected
     make cosim            # the RTL in GHDL, its debug UART on TCP, for the tools' --cosim PORT
     make cosimtest        # nicemon.py run --cosim on make cosim against plain niceemu, no board (under an hour on each core)
@@ -135,8 +140,8 @@ CI (`.github/workflows/ci.yml`, on Ubuntu 24.04) builds niceemu and runs
 examples`, `make -C demo test`, `make -C monitor test`, `make -C basic
 -j4 test`, `make -C tls test`, `make linktest`, `make tftptest`, `make
 tcptest`, `make tlstest`, `make sshtest`, `make tcpsoak`, `make weathertest`, `make
-sdtest`, `make screenshottest`, `make -j4 formal`, `make lint`, and
-`make typecheck`.
+sdtest`, `make screenshottest`, `make viewtest`, `make -j4 formal`, `make
+lint`, and `make typecheck`.
 
 ## Layout
 
@@ -229,7 +234,7 @@ sdtest`, `make screenshottest`, `make -j4 formal`, `make lint`, and
 ### `tools/`
 
 `tools/README.md` describes every tool. `nicemon.py` is the one command
-that users run, with the subcommands `load`, `run`, `mon`, `sd`, `nbd`,
+that users run, with the subcommands `load`, `run`, `mon`, `view`, `sd`, `nbd`,
 `flash`, and `tftpd`, each a module of `tools/lib/` that it imports when
 it runs (#156; V3.1 removed the old names, `load.py` and the others,
 #159).
@@ -247,6 +252,10 @@ and `from lib import cli`:
 - `load.py` (around nice_cpu's `nicebin.py`, with the board's memory),
   `run.py`, and `mon.py` (nice_cpu's `nicedbg.py` with the board's
   hooks).
+- `view.py`, the bridge between the link and a web browser, with its
+  page in `tools/view/` (`draw.mjs` the drawing, `page.mjs` the rest),
+  `websock.py`, its WebSocket, and `screen.py`, the screen's words and
+  their reads over the link, which `screenshot.py` shares (#249).
 - `flash.py`, with `jtag.py`, the JTAG cable of the board's UART, which
   hwtest shares, and `spiflash.py`, the MEGA65's flash through
   openFPGALoader's bridge with pyftdi, which clears the sectors' DYB
@@ -268,8 +277,10 @@ The other commands in `tools/`:
   `tcptest.py` (the monitor's TCP, against `tcppeer.py`), `tlstest.py`
   (the TLS client, against `tlspeer.py`), `sshtest.py` (the SSH server,
   against `sshpeer.py`), `weathertest.py` (the weather
-  display against `tcppeer.py`, #128), `cosimtest.py`, and
-  `screenshottest.py` (`screenshot.py` against niceemu's `--snap`).
+  display against `tcppeer.py`, #128), `cosimtest.py`,
+  `screenshottest.py` (`screenshot.py` against niceemu's `--snap`), and
+  `viewtest.py` (`nicemon.py view`, with `viewtest.nasm` and
+  `viewdraw.mjs`).
 - The release: `bump.py` and `release.py`.
 - The build: `romsize.py` (the tables of the ROM's words in
   `monitor/INTERNALS.md` and `basic/README.md` and the demo's in

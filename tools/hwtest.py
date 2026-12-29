@@ -365,6 +365,7 @@ import screenshot
 from lib.load import (BAS_LINE, BAS_RUN, MAX_RAM_WORDS, MON_VARS, PROGRAM,
                       RAM_SIZE, basic_image, load_basic, load_words, read_bas,
                       read_bin, read_part, start)
+from lib import screen
 from lib.boardlink import (BAUD, BAUDS, BRK_COUNT, BRK_EN, CONTROL,
                            DEFAULT_BAUD, ETH_PORT,
                            FREE, HOLD, NET_IP, NET_RX_GOOD, NET_STATUS, NET_TX,
@@ -2230,7 +2231,7 @@ def test_screen_offset(link: Link, board: str) -> None:
               and wr(link, SCR_OFFS, offs) and wr(link, SCR_STATE, 0x400))
         check(f"W {name} from the offset {offs:#x}", ok)
         try:
-            mem = screenshot.read_link(link)[0]
+            mem = screen.read_link(link)[0]
             shown = screenshot.picture(mem, None)
         except LinkError as e:
             check(f"screenshot.py reads {name} from the offset", False,
@@ -2242,7 +2243,7 @@ def test_screen_offset(link: Link, board: str) -> None:
         # The same words at 0, with the offset off but not 0
         ok = (wr_words(link, SCREEN, words) and wr(link, SCR_STATE, 0))
         try:
-            mem = screenshot.read_link(link)[0]
+            mem = screen.read_link(link)[0]
             plain = screenshot.picture(mem, None)
         except LinkError as e:
             check(f"screenshot.py reads {name} at 0", False, str(e))

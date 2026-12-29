@@ -67,6 +67,12 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   key 2 starts a game of two players on one keyboard, with A, D, and W,
   and the cursor keys, and 1 a game against the computer
   ([#253](https://github.com/MJoergen/NiceMonMEGA65/issues/253)).
+- `tools/nicemon.py view` shows the board's screen in a web browser of a
+  PC, the text and the graphics with the sprites, and types on the board
+  from there. It needs no new core. It pauses the program for 5% of the
+  time to read the screen, which `--share` changes, and plays no sound.
+  [tools/README.md](../tools/README.md#nicemonpy-view) has the rest
+  ([#249](https://github.com/MJoergen/NiceMonMEGA65/issues/249)).
 
 **Fixed.**
 

@@ -74,6 +74,8 @@ jobs:
       - run: make -C tls test
       - run: make linktest
       - run: make screenshottest
+      # The page's drawing runs in the Node.js of the image
+      - run: make viewtest
       - run: make tftptest
       - run: make tcptest
       # The TLS servers of tools/lib/tlspeer.py, for tlstest and

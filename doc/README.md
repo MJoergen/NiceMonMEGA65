@@ -41,6 +41,8 @@ More are beside their code:
 
 Design notes, which record how a part came to be as it is:
 
+- [VIEW.md](VIEW.md) is the design note of `nicemon.py view`, the
+  board's screen in a web browser.
 - [DEBUGGER.md](DEBUGGER.md) is the design note of the on-board debugger,
   the functions of `nicemon.py mon` with the MEGA65's own keyboard and
   screen, of which stages 1 to 10 are written.

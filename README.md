@@ -481,6 +481,19 @@ The other tools take `--eth 192.168.1.65` too
 [SYSTEM.md](doc/SYSTEM.md#the-ethernet-station) describes the
 Ethernet station.
 
+### The screen in a web browser
+
+A PC on the network can show the board's screen in a web browser, and
+type on the board, from another room:
+
+    tools/nicemon.py view --eth 192.168.1.65
+
+Then open `http://localhost:8080` on that PC. The page shows the text and
+the graphics, but plays no sound. The tool pauses the program for about a
+hundredth of a second, some 6 times a second, to read the screen.
+[tools/README.md](tools/README.md#nicemonpy-view) has the keys and the
+options.
+
 ### Logging in to a BASIC program
 
 A BASIC program on the MEGA65 can serve `ssh` or PuTTY, such as a

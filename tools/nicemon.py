@@ -4,6 +4,7 @@
     tools/nicemon.py load  (link) [--hold] [(--monitor | --bas) [--rom FILE] | --basic] FILE
     tools/nicemon.py run   (link) [--input FILE] [--dump ADDR:N]... [--screen] ... FILE
     tools/nicemon.py mon   (link) [--symbols FILE] [FILE]
+    tools/nicemon.py view  (link) [--share PERCENT] [--listen [HOST:]PORT] [FILE]
     tools/nicemon.py sd    (link) [--slot N] ... (ls | get | put | del | mkdir | format)
     tools/nicemon.py nbd   (link) [--slot N] [--read-only] [--hold] [--listen ...]
     tools/nicemon.py flash --port DEVICE (--bit FILE [--erase] | --cor FILE --flash-slot N)
@@ -15,8 +16,8 @@ go after the subcommand. "nicemon.py SUBCOMMAND --help" lists a
 subcommand's options, and tools/README.md describes each.
 
 Each subcommand is a module of tools/lib/, a library that the others
-import too: load.py, run.py, mon.py, sdcard.py, sdnbd.py, flash.py, and
-tftpd.py (issue #166). A module gives its options to the parser that
+import too: load.py, run.py, mon.py, view.py, sdcard.py, sdnbd.py,
+flash.py, and tftpd.py (issue #166). A module gives its options to the parser that
 this front end builds, with add_options(parser), and runs on the parsed
 options, with command(parser, args); mon.py gives nice_cpu's
 debugger/nicedbg.py its options and runs it on the parsed ones. A module
@@ -60,6 +61,8 @@ SUBCOMMANDS = {
     "run": Subcommand("run", "run a program on the board as niceemu runs "
                       "it"),
     "mon": Subcommand("mon", "an interactive shell on the debug link"),
+    "view": Subcommand("view", "the board's screen and keyboard in a web "
+                       "browser"),
     "sd": Subcommand("sdcard", "list, copy, write, and delete the files of "
                      "the SD card"),
     "nbd": Subcommand("sdnbd", "serve the SD card over NBD, for a mount on "

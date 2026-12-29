@@ -17,7 +17,7 @@ EMU     = nice_cpu/emulator/zig-out/bin/niceemu
 ROOT    = .
 include rom.mk
 
-.PHONY: help test formal lint typecheck diagrams romsize examples demo rom r3 r6 nexys4ddr cor bump release load run mon sdcard sdnbd flash hwtest linktest sdtest ecma55 tcpsoak tftpd tftptest tcptest tlstest sshtest weathertest screenshottest cosim cosimtest clean
+.PHONY: help test formal lint typecheck diagrams romsize examples demo rom r3 r6 nexys4ddr cor bump release load run mon view sdcard sdnbd flash hwtest linktest sdtest ecma55 tcpsoak tftpd tftptest tcptest tlstest sshtest weathertest screenshottest viewtest cosim cosimtest clean
 
 # Every target but these needs the nice_cpu submodule
 ifeq ($(wildcard nice_cpu/hdl/src/nice_pkg.vhd),)
@@ -86,6 +86,9 @@ help:
 	@echo "  make mon [FILE=prog.bin] (ETH=IP | PORT=/dev/ttyUSB1)"
 	@echo "                  an interactive shell on the debug link: read and write"
 	@echo "                  memory, pause, step, breakpoints, and the console"
+	@echo "  make view [FILE=prog.bin] (ETH=IP | PORT=/dev/ttyUSB1) [ARGS='--share 20']"
+	@echo "                  show the board's screen in a web browser, at"
+	@echo "                  http://localhost:8080, and type on the board from there"
 	@echo "  make sdcard CMD='ls [PATH] | get NAME [DEST] | put SRC [NAME] | del NAME | mkdir [PATH] | --slot N format' (ETH=IP | PORT=/dev/ttyUSB1)"
 	@echo "                  list, copy, write, or delete the files of the folder NICE"
 	@echo "                  of the board's SD card, over the debug link"
@@ -111,6 +114,8 @@ help:
 	@echo "  make screenshottest  check tools/screenshot.py against niceemu --snap, in"
 	@echo "                  every mode and with the sprites, and over niceemu --link,"
 	@echo "                  without a board"
+	@echo "  make viewtest   check tools/nicemon.py view, and its page's drawing in"
+	@echo "                  Node.js, on niceemu --link, without a board"
 	@echo "  make sdtest     check tools/nicemon.py sd and tools/nicemon.py nbd on niceemu --link"
 	@echo "                  with images of a card, without a board"
 	@echo "  make ecma55     run the ECMA-55 conformance suite on BASIC in niceemu, and"
@@ -299,6 +304,11 @@ run:
 mon:
 	$(PYTHON) tools/nicemon.py mon $(LINK) $(ARGS) $(FILE)
 
+# The board's screen and keyboard in a web browser (tools/nicemon.py
+# view), until Ctrl-C
+view:
+	$(PYTHON) tools/nicemon.py view $(LINK) $(ARGS) $(FILE)
+
 # The files of the board's SD card over the link (tools/nicemon.py sd)
 sdcard:
 	@test -n "$(CMD)" || (echo "Give the command with CMD='ls [PATH]', CMD='get NAME', CMD='put SRC', CMD='del NAME', CMD='mkdir [PATH]', or CMD='--slot N format'"; exit 1)
@@ -336,6 +346,11 @@ linktest: $(EMU)
 # which needs no board (issue #199)
 screenshottest: $(EMU)
 	$(PYTHON) tools/screenshottest.py
+
+# nicemon.py view on niceemu --link, with its page's drawing in Node.js,
+# which needs no board (issue #249)
+viewtest: $(EMU)
+	$(PYTHON) tools/viewtest.py
 
 # nicemon.py sd and nbd on niceemu --link with images of a card, which needs no board
 sdtest: $(EMU) build/rom_test.bin

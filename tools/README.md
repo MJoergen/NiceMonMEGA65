@@ -33,6 +33,7 @@ each tool, which has a section of its own below, in this order:
     tools/nicemon.py load  --eth 192.168.1.65 --bas prog.bas
     tools/nicemon.py run   --eth 192.168.1.65 prog.bin
     tools/nicemon.py mon   --eth 192.168.1.65 [prog.bin]
+    tools/nicemon.py view  --eth 192.168.1.65 [prog.bin]
     tools/nicemon.py sd    --eth 192.168.1.65 ls
     tools/nicemon.py nbd   --eth 192.168.1.65
     tools/nicemon.py flash --port /dev/ttyUSB1 (--bit f.bit | --cor f.cor --flash-slot N)
@@ -43,6 +44,8 @@ each tool, which has a section of its own below, in this order:
 - [nicemon.py run](#nicemonpy-run) runs a program on the board and
   prints what `niceemu` prints, for diffing.
 - [nicemon.py mon](#nicemonpy-mon) is an interactive shell on the link.
+- [nicemon.py view](#nicemonpy-view) shows the board's screen in a web
+  browser, and types on the board from there.
 - [nicemon.py sd](#nicemonpy-sd) lists, copies, writes, and deletes
   the files of the board's SD card.
 - [nicemon.py nbd](#nicemonpy-nbd) serves the board's SD card as a disk
@@ -64,6 +67,7 @@ describes.
 | `hwtest.py` | Programs the FPGA with openFPGALoader and tests the system on the board. |
 | `linktest.py` | Checks `nicemon.py run` and `mon`, and the link on `niceemu --link` against plain `niceemu`, without a board. |
 | `screenshottest.py` | Checks `screenshot.py` against `niceemu --snap`, in each mode and with the sprites, and its pictures of a board on `niceemu --link`, without a board. |
+| `viewtest.py` | Checks `nicemon.py view` and its page's drawing on `niceemu --link`, without a board. It needs Node.js for the drawing. |
 | `sdtest.py` | Checks `nicemon.py sd` and `nbd` on `niceemu --link` with images of a card, without a board. |
 | `tftptest.py` | Checks `nicemon.py tftpd`, and BASIC's TFTP in `niceemu` against it, without a board. |
 | `tcptest.py` | Checks the monitor's TCP in `niceemu` against `tcppeer.py`, and its timers with `--step-time`, without a board. |
@@ -123,7 +127,7 @@ same link, so the tools drive the emulator as they drive the board.
 When they connect, the tools read the link's version, and stop on a
 major other than 1, which they do not know ([DEBUG.md §9](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEBUG.md#9-versions)).
 
-`load`, `run`, `mon`, `sd`, and `nbd` take the line as an option, shown
+`load`, `run`, `mon`, `view`, `sd`, and `nbd` take the line as an option, shown
 as `(link)` in their usage, one of:
 
 - `--eth HOST[:PORT]` for the board's Ethernet port (see
@@ -140,8 +144,8 @@ as `(link)` in their usage, one of:
 tests the Ethernet port beside it.
 
 `make` has a target for each subcommand, which runs `nicemon.py`:
-`make load`, `make run`, `make mon`, `make sdcard`, `make sdnbd`,
-`make flash`, and `make tftpd`. Those of the line take
+`make load`, `make run`, `make mon`, `make view`, `make sdcard`,
+`make sdnbd`, `make flash`, and `make tftpd`. Those of the line take
 `ETH=192.168.1.65` for the Ethernet port, or `PORT=/dev/ttyUSB1` for
 the serial port, and one of the two. They pass `ARGS=` on to the
 subcommand, and `ARGS="--tcp 4000"` drives `niceemu --link 4000`
@@ -815,6 +819,84 @@ The third line comes from the performance counters, and the numbers are
 from the board with the pipelined core, where the 43723 cycles at 100 MHz
 take about 0.44 ms.
 
+## nicemon.py view
+
+`nicemon.py view` shows the board's screen in a web browser, and types on
+the board with the PC's keyboard, as a remote desktop does. It serves
+the page itself, so the PC needs only Python and a browser:
+
+    tools/nicemon.py view --eth 192.168.1.65
+
+Then open `http://localhost:8080`. The page shows the text, the chunky
+mode, or the bitmap mode, with the sprites and the cursor, as the
+display does. What the program prints also goes to the tool's stdout.
+Ctrl-C ends it, and the program runs on.
+
+    tools/nicemon.py view (link) [--share PERCENT] [--listen [HOST:]PORT] [(--monitor | --bas) [--rom FILE]] [FILE]
+
+- `FILE` is optional. It is loaded and started first, as `nicemon.py
+  load` does it, with the same `--monitor`, `--bas`, and `--rom`. Without
+  it, the program on the board runs on.
+- `--share PERCENT` is how much of the time the core may be paused for
+  the picture (see [The pauses](#the-pauses)).
+- `--listen [HOST:]PORT` is where the page is served, `127.0.0.1:8080` by
+  default, which only this PC reaches. Port 0 picks a free one, printed
+  on stderr. There is no password, so listen on another address only in
+  a network you trust, and open the page there by the PC's IP address,
+  or by the HOST that you gave. Over SSH,
+  `ssh -L 8080:localhost:8080 HOST` brings the page of another computer
+  to yours.
+
+`make view (ETH=IP | PORT=DEVICE)` runs it, and takes `FILE=` and
+`ARGS=`.
+
+The board takes one host at a time, so no other tool can connect
+meanwhile ([The line](#the-line)). One page at a time shows the screen:
+a new one takes over from the old one.
+
+### The keys of the page
+
+The keys go to the board while the page has the focus, and the line under
+the picture is then white. Each key types what it types on the PC, with
+your layout, and a program also sees it held down
+([doc/SYSTEM.md](../doc/SYSTEM.md#the-keys-held-down)). The keys that the
+MEGA65 names in another way:
+
+| MEGA65 | PC, or the page |
+|---|---|
+| RUN/STOP | Pause, or the button |
+| CLR/HOME | Home |
+| INST/DEL | Backspace |
+| NO SCROLL | Scroll Lock |
+| HELP, F13 | The buttons |
+| MEGA | The left Windows or Command key |
+
+The browser keeps some keys for itself, such as Ctrl-W and Ctrl-T. MEGA
+with HELP, for the on-board debugger, works on the board's own keyboard
+alone.
+
+### The pauses
+
+The tool can read the screen only while the core is paused, so it pauses
+it again and again, for about 10 ms over Ethernet. `--share` says how much
+of the time that may take: 5 percent by default, which gives about 6
+pictures a second of text, and one of the chunky or the bitmap mode every
+2 seconds. `--share 40` gives about 10 of those a second, and slows the program down by
+as much. The page shows the share and the pictures a second, and while no
+page is open, or it is hidden, nothing is paused.
+
+A program cannot tell that it was paused from its counters, but its
+sound, and a game that counts the frames of the display, may stumble.
+
+Over the serial port a picture takes far longer, so the share is 50
+percent by default. At 230400 baud a text screen then comes about every 4
+seconds. A higher baud rate
+([doc/DEBUG_LINK.md](../doc/DEBUG_LINK.md#the-baud-rate)) is faster.
+
+A font, a palette, or a sprite's image that a program changes while it
+shows may come some seconds late. The page has no sound.
+[doc/VIEW.md](../doc/VIEW.md) has the design.
+
 ## nicemon.py sd
 
 `nicemon.py sd` reads and writes the board's SD card over the link, so a
@@ -1178,11 +1260,13 @@ and niceemu first, and runs it.
   ([RELEASE.md](../doc/RELEASE.md)).
 - `tools/linktest.py`, `tools/sdtest.py`, `tools/tftptest.py`,
   `tools/tcptest.py`, `tools/tlstest.py`, `tools/sshtest.py`, `tools/weathertest.py`,
-  `tools/screenshottest.py`, and `tools/cosimtest.py` take no options,
+  `tools/screenshottest.py`, `tools/viewtest.py`, and
+  `tools/cosimtest.py` take no options,
   but for `tcptest.py`, whose `--clients` and `--timers` run one of its
   two parts alone. They need niceemu, and `make linktest`, `make
   sdtest`, `make tftptest`, `make tcptest`, `make tlstest`, `make
-  sshtest`, `make weathertest`, `make screenshottest`, and `make cosimtest`, which runs
+  sshtest`, `make weathertest`, `make screenshottest`, `make
+  viewtest`, and `make cosimtest`, which runs
   on `make cosim`, build it first
   ([CONTRIBUTING.md](../CONTRIBUTING.md#the-tools-and-niceemu)).
 - `tools/romsize.py` is run by `make romsize`, which writes the tables
