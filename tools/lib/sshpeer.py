@@ -37,6 +37,7 @@ import socket
 import struct
 import subprocess
 import threading
+import time
 from typing import List, Optional, Tuple
 
 from cryptography.exceptions import InvalidSignature
@@ -789,6 +790,13 @@ class Sshd:
         self.proc = subprocess.Popen(["/usr/sbin/sshd", "-D", "-ddd", "-p", str(self.port),
                                       "-f", conf], stderr=open(self.log, "w"),
                                      stdout=subprocess.DEVNULL)
+        # Its log says when it listens; a connection to see it would be its one
+        end = time.monotonic() + 20
+        while "Server listening" not in open(self.log, errors="replace").read():
+            if self.proc.poll() is not None or time.monotonic() > end:
+                self.proc.kill()
+                raise RuntimeError("sshd does not listen:\n" + self.stop())
+            time.sleep(0.05)
 
     def bridge(self) -> Bridge:
         return Bridge(socket.create_connection(("127.0.0.1", self.port), timeout=10))
