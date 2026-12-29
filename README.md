@@ -137,7 +137,7 @@ are in [examples_basic/](examples_basic/README.md):
 | `connect4.bas` | Connect Four in BASIC alone, for two players, or against the computer |
 | `gomoku.bas` | Gomoku, five in a row on a board of 15 by 15, in BASIC alone, for two players, or against the computer |
 | `twinkle.bas` | Twinkle, Twinkle, Little Star on two voices and a bass drum, with `PLAY`, and its verse on the screen |
-| `tunes.bas` | Two more tunes on two voices, The Wellerman and Ievan Polkka |
+| `tunes.bas` | Two more tunes on two voices and a bass drum, The Wellerman and Ievan Polkka |
 | `mandelbrot.bas` | The Mandelbrot set in the MEGA65's chunky mode, 160×128 pixels |
 | `mandelfn.bas` | The same picture, 5 times as fast, with its inner loop a function that `COMPILE` turns into machine code |
 | `mandelc.bas` | The same picture, 6 times as fast, with its inner loop in C, `mandelc.bin`, that it calls with `USR` |
