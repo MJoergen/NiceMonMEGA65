@@ -1652,12 +1652,16 @@ examples that run in `niceemu`:
   frame with a watchpoint on a sprite's position, reads the sprites, and
   holds the keys down over the link. Then it plays a game of two
   players, and checks that the keys of each move that player alone.
+  At the same time, `tennis.py --font` plays both games as a board
+  without sprites draws them, with the Nexys4DDR's size of the RAM, and
+  checks each pixel of the ball and the players in the font RAM.
   `examples_basic/test/tennis_online.py` plays the online game on two
   `niceemu`s with `--eth-udp`, and is the wire between them: it steps
   both a frame at a time, and passes the datagrams on, or drops or delays
   them. Its parts, on boards of their own, run side by side, one for two
   processors: that the guest shows the host's pictures, that each
-  player's keys, P, and N work, also with a tenth of the datagrams lost,
+  player's keys, P, and N work, for a board without sprites as the host
+  and as the guest too, also with a tenth of the datagrams lost,
   that a silence of 2 seconds stops the game and one of 10 ends it, that
   a player leaves and comes back, a board that answers no ARP, and the
   messages for the same MAC address, the same IP address, and none.

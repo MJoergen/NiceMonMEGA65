@@ -452,7 +452,8 @@ its tests, and `doc/TLS.md` its design.
     - `tennis.bas`, tennis against the computer with sprites, from
       nice_tennis, which the test's bot, `test/tennis.py`, plays over
       the link (#216), and online between two boards over UDP, which
-      `test/tennis_online.py` plays on two niceemus (#260).
+      `test/tennis_online.py` plays on two niceemus (#260). On the
+      Nexys4DDR it draws with glyphs of the font RAM (#264).
     - `maze.bas`, a game in a maze after QNICE-FPGA's `maze2d.c`,
       carved and drawn by compiled functions, with a sprite for the
       player.

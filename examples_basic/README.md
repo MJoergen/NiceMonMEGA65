@@ -21,7 +21,7 @@ alone in [examples_nasm/](../examples_nasm/README.md).
 | `mandelbrot.bas` | The Mandelbrot set in the chunky mode, 160×128 pixels, with `GRAPHIC` and `DOT` ([The Mandelbrot set](#the-mandelbrot-set), below). |
 | `mandelfn.bas` | The same picture, with its inner loop a function that `COMPILE` turns into machine code ([The Mandelbrot set, compiled](#the-mandelbrot-set-compiled), below). |
 | `mandelc.bas`, `mandelc.c` | The same picture, with its inner loop in C, a routine, `mandelc.bin`, built from `mandelc.c` through WebAssembly, that the program loads beside it and calls with `USR` ([BASIC with C](#basic-with-c), below). |
-| `tennis.bas` | A tennis game against the computer, or for two players, on one MEGA65 or on two over the network, with sprites, the keys held down, and sound ([Tennis in BASIC](#tennis-in-basic), below). |
+| `tennis.bas` | A tennis game against the computer, or for two players, on one board or on two over the network, with sprites on the MEGA65, the keys held down, and sound ([Tennis in BASIC](#tennis-in-basic), below). |
 | `maze.bas` | A game in a maze, against the clock, in three levels, with a sprite for the player and bricks of its own font ([A maze in BASIC](#a-maze-in-basic), below). |
 | `billiard.bas` | A billiard table with 16 balls and physics alone, with sprites on a picture of the bitmap mode ([Billiard in BASIC](#billiard-in-basic), below). |
 
@@ -1137,8 +1137,8 @@ The C may use what a program in C uses, with these differences:
 ## Tennis in BASIC
 
 `tennis.bas` is a tennis game against the computer, or for two players
-on one keyboard, or on two MEGA65s over the network. Two players, each a semicircle on the ground, hit a
-ball over a net. You move the one on the left, and the computer, or
+on one keyboard, or on two boards over the network. Two players, each a
+semicircle on the ground, hit a ball over a net. You move the one on the left, and the computer, or
 player 2, the one on the right. The ball falls under gravity and
 bounces off the players, the walls, the ceiling, and the net. When it
 touches the ground on your side, the computer gets a point, and on its
@@ -1151,9 +1151,10 @@ of QNICE-FPGA.
 The picture is the screen in the middle of a rally, in `niceemu`. The
 two semicircles and the ball are sprites, and everything else is text.
 
-The game needs the sprites of the MEGA65. The Nexys4DDR has none, and
-there the game prints `THIS NEEDS NICEMONMEGA65 V4.0.2 WITH SPRITES.`
-and ends.
+The Nexys4DDR plays it too, with a PS/2 keyboard. It has no sprites, so
+there the ball and the players are characters, which move as smoothly,
+but have no darker edge. Where the ball touches a player, a part of the
+player takes the ball's color.
 
 ### Running it
 
@@ -1168,7 +1169,7 @@ play, as it covers the bottom of the court. The keys:
 | ↑ or W | Jump, and again at each landing while it is held |
 | 2 | Start a new game of two players |
 | 1 | Start a new game against the computer |
-| O | Look for another MEGA65 on the network, and start an online game with it |
+| O | Look for another board on the network, and start an online game with it |
 | P | Pause, and again to go on |
 | M | Turn the music off or on |
 | N | Start a new game, for as many players as before |
@@ -1180,19 +1181,20 @@ the right ←, →, and ↑. The scores are then `P1` and `P2`.
 
 ### Playing online
 
-Two MEGA65s on one network, such as two on the same switch or router,
+Two boards on one network, such as two on the same switch or router,
 play one game, with a player at each:
 
 1. Give each board an IP address with BASIC's `DHCP`, or with `IP`. The
    ROM does so on its own after a reset when the network has a DHCP
    server.
-2. Two R6s have the same MAC address after a reset, and so have two R3s.
-   Give one of them another, and then an address:
+2. Two R6s have the same MAC address after a reset, and so have two R3s,
+   and two Nexys4DDRs. Give one of them another, and then an address:
 
        MAC "02:4E:49:12:34:56"
        DHCP
 
-   An R3 and an R6 differ, and need no `MAC`.
+   Boards of two kinds, such as an R6 and a Nexys4DDR, differ, and need
+   no `MAC`.
 3. Run the game on both, and press O on both. They find each other, with
    no address to type, and start a new game.
 
@@ -1240,6 +1242,19 @@ player, and simulates one frame. It writes the new positions into the
 set of `SX()` and `SY()` that the handler does not show, then switches
 `SB` to it in one statement. So the handler never moves a sprite to a
 position half written.
+
+**Without sprites,** the first `SPRITE` of the game is an error, whose
+handler sets `HSPRITE` to 0. The game then copies the character ROM into
+the font RAM, and shows the ball and the players with characters whose
+glyphs it writes anew when they move, from line 6000. The ball covers up
+to 3 by 2 characters, and a player 5 by 2. `PROCSHAPE` computes both
+shapes once, for each of the 8 places in a character where they may
+start. In each frame `PROCGLYPHS` copies them into the glyphs, at their
+height. There are two sets of 26 codes, from `0xA0` on, so the glyphs on
+the screen never change: the handler calls `PROCSHOW`, which puts the
+other set's characters there. A character has one color, so where the
+ball shares one with a player, its glyph has both, in the ball's color.
+`COMPILE` turns these procedures into machine code.
 
 **The physics.** BASIC's numbers are doubles, so the positions and the
 speeds are fractions of a pixel. Each frame is simulated in 10 steps,
@@ -1297,8 +1312,9 @@ under 6 ms at most before the players could jump, well within the
 16.7 ms of a frame. In `niceemu`, a frame of the online game took the
 host at most a fifth more steps than one of two players on one keyboard,
 but for the sweeps, and the guest less than half as many. The guest's
-picture was 0 to 2 frames behind the host's there. Neither has been
-measured on two boards.
+picture was 0 to 3 frames behind the host's there. Without sprites, a
+frame takes about a third more steps than with them. None of this has
+been measured on boards.
 
 `make -C examples_basic test` runs `test/tennis.py`, which plays the game
 in `niceemu` and must win it. The script types the program into BASIC,
@@ -1308,11 +1324,15 @@ where the ball comes down with the game's own physics, and hits it to
 where the computer's player cannot be in time. Between the points it
 jumps, and it checks the height of each jump, the computer's too. Then
 it plays a game of two players, and checks that the keys of each move
-that player alone. `test/tennis_online.py` plays the online game on two
+that player alone. With `--font` it does the same with the characters of
+a board without sprites, and the Nexys4DDR's 64K words of RAM, and
+compares each pixel of the ball and the players with their places.
+`test/tennis_online.py` plays the online game on two
 `niceemu`s, and passes their Ethernet frames on itself, a frame of the
 screen at a time, so that it can lose some and delay others. It checks
 that both show the same game, the keys of each, the silences, the ends,
-and the messages about the addresses.
+the messages about the addresses, and a board without sprites against
+one with them.
 
 ## A maze in BASIC
 

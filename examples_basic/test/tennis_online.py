@@ -20,7 +20,8 @@ silence of 2 seconds stops the game, which then goes on, and one of 10
 seconds ends it on both, as does a board that no longer answers ARP. A
 player who leaves ends it for the other at once, and both find each other
 again. Two boards of the same MAC address, or of the same IP address, and
-a board with none, say so. Each part of this has two boards of its own, and
+a board with none, say so. A board without sprites, as the Nexys4DDR, plays
+as the host and as the guest of one with them. Each part of this has two boards of its own, and
 the parts run side by side. A failure prints what it got, and the status is 1.
 """
 
@@ -40,8 +41,8 @@ from multiprocessing import get_context
 from typing import Callable, Optional
 
 import tennis
-from tennis import (GAME, KEY_1, KEY_A, KEY_D, KEY_W, KEYS_0, NICEEMU, P1_L, P1_R, SPRITES,
-                    STEP_RATE, positions, row)
+from tennis import (FONT_STEP_RATE, KEY_1, KEY_A, KEY_D, KEY_W, KEYS_0, NICEEMU, P1_L, P1_R, SPRITES,
+                    STEP_RATE, picture, positions, row, typed_game)
 # After tennis, which puts tools/ and nice_cpu's debugger/ on the path
 from lib.boardlink import HOLD, PAUSE, RAM, Link, Tcp
 from nicelink import WCH_WRITE
@@ -141,14 +142,14 @@ class Wire:
 class Board:
     """A niceemu with the game, stopped at its first frame."""
 
-    def __init__(self, rom: str, wire: Wire, i: int, setup: list[str]) -> None:
-        with open(GAME, "rb") as f:
-            text = "\n".join(setup).encode() + b"\n" + f.read() + b"RUN\n"
+    def __init__(self, rom: str, wire: Wire, i: int, setup: list[str], font: bool) -> None:
+        self.font = font            # a board without sprites
+        text = "\n".join(setup).encode() + b"\n" + typed_game(font) + b"RUN\n"
         with tempfile.NamedTemporaryFile(suffix=".in") as typed:
             typed.write(text.replace(b"\n", b"\r"))
             typed.flush()
             self.emu = subprocess.Popen(
-                [NICEEMU, "--link", "0", "--step-rate", STEP_RATE, "--input", typed.name,
+                [NICEEMU, "--link", "0", "--step-rate", FONT_STEP_RATE if font else STEP_RATE, "--input", typed.name,
                  "--eth-udp", f"127.0.0.1:{wire.ports[i]}",
                  "--eth-peer", f"127.0.0.1:{wire.socks[i].getsockname()[1]}", rom],
                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -191,10 +192,10 @@ class Board:
 class Pair:
     """Two boards on a wire, which go on a frame at a time together."""
 
-    def __init__(self, rom: str, setup_a: list[str], setup_b: list[str]) -> None:
+    def __init__(self, rom: str, setup_a: list[str], setup_b: list[str], font: str) -> None:
         self.wire = Wire()
-        self.a = Board(rom, self.wire, 0, setup_a)
-        self.b = Board(rom, self.wire, 1, setup_b)
+        self.a = Board(rom, self.wire, 0, setup_a, font == "A")
+        self.b = Board(rom, self.wire, 1, setup_b, font == "B")
 
     def frames(self, n: int, keys_a: int = 0, keys_b: int = 0) -> None:
         self.a.hold(keys_a)
@@ -259,6 +260,10 @@ def same_picture(p: Pair) -> None:
         p.frames(1, a, b)
         shown.insert(0, positions(p.a.link))
         got = positions(p.b.link)
+        for x in (p.a, p.b):
+            if x.font and n % 10 == 0:
+                for w in picture(x.link):
+                    check(f"frame {n} in the font RAM", False, w)
         if n >= LATE:
             lag = next((k for k in range(LATE) if shown[k] == got), None)
             if lag is None:
@@ -410,27 +415,30 @@ def refused(p: Pair, want: str, boards: int) -> None:
 
 
 # The parts of the test, each on two boards of its own, with the MAC and
-# the IP address of the second
-PARTS: list[tuple[Callable[[Pair], None], str, str]] = [
-    (lossy_game, MAC_B, IP_B), (no_arp, MAC_B, IP_B), (pictures, MAC_B, IP_B),
-    (leaves, MAC_B, IP_B), (silences, MAC_B, IP_B), (same_mac, MAC_A, IP_A),
-    (same_ip, MAC_B, IP_A), (no_ip, MAC_B, "")]
+# the IP address of the second, and the board that has no sprites, as the
+# Nexys4DDR, if one has not: the host, A, or the guest, B
+PARTS: list[tuple[Callable[[Pair], None], str, str, str]] = [
+    (lossy_game, MAC_B, IP_B, ""), (no_arp, MAC_B, IP_B, ""), (pictures, MAC_B, IP_B, ""),
+    (pictures, MAC_B, IP_B, "A"), (pictures, MAC_B, IP_B, "B"), (leaves, MAC_B, IP_B, ""),
+    (silences, MAC_B, IP_B, ""), (same_mac, MAC_A, IP_A, ""), (same_ip, MAC_B, IP_A, ""),
+    (no_ip, MAC_B, "", "")]
 
 
 def run_part(rom: str, n: int) -> list[str]:
     """Runs a part, in a process of its own, and returns what is wrong."""
-    part, mac, ip = PARTS[n]
+    part, mac, ip, font = PARTS[n]
+    name = part.__name__ + (f", {font} without sprites" if font else "")
     began = time.time()
     try:
-        p = Pair(rom, [f'MAC "{MAC_A}"', f'IP "{IP_A}"'], [f'MAC "{mac}"'] + ([f'IP "{ip}"'] if ip else []))
+        p = Pair(rom, [f'MAC "{MAC_A}"', f'IP "{IP_A}"'], [f'MAC "{mac}"'] + ([f'IP "{ip}"'] if ip else []), font)
         try:
             part(p)
         finally:
             p.close()
     except SystemExit as stopped:
         wrong.append(str(stopped))
-    print(f"tennis_online: {part.__name__} took {time.time() - began:.0f} s", flush=True)
-    return [f"{part.__name__}: {w}" for w in wrong[:10]]
+    print(f"tennis_online: {name} took {time.time() - began:.0f} s", flush=True)
+    return [f"{name}: {w}" for w in wrong[:10]]
 
 
 def main() -> None:

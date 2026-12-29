@@ -83,7 +83,8 @@
 # test/mandelc.expected.
 #
 # tennis.bas is a tennis game with sprites, against the computer or
-# for two players.
+# for two players. On the Nexys4DDR, characters of the font RAM stand for
+# the sprites, which test/tennis.py plays too, with --font.
 # test/tennis.py types it into BASIC in niceemu --link, stops it once a
 # frame, and plays it, with the keys held down over the link. It must win
 # the game. Then it plays a game of two players. test/tennis_online.py
@@ -226,7 +227,8 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST) $(RAM_64K)
 	  $(ROM_TEST) | sed -e '/^Halted/,$$d' > test/build/mandelc.out
 	@if cmp -s test/mandelc.expected test/build/mandelc.out; then echo "PASS mandelc"; \
 	else echo "FAIL mandelc"; diff test/mandelc.expected test/build/mandelc.out; exit 1; fi
-	$(PYTHON) test/tennis.py $(ROM_TEST)
+	$(PYTHON) test/tennis.py $(ROM_TEST) & sprites=$$!; \
+	  $(PYTHON) test/tennis.py --font $(RAM_64K); font=$$?; wait $$sprites && exit $$font
 	$(PYTHON) test/tennis_online.py $(ROM_TEST)
 	$(PYTHON) test/billiard.py $(ROM_TEST)
 	{ cat maze.bas; printf '30 SEED = RND(-1)\n$(MAZE_EXIT)\nRUN\n2GXWDAS'; } \
