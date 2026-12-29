@@ -88,7 +88,7 @@ Illegal quantity
 READY.
 SOUND 0, 440, 0.1,
 Syntax error
-SOUND C, F, D [, I] F Hz on channel C, 0-7, for D seconds, 0 held; instrument I
+SOUND C, F, D [, I]  F Hz on channel C, 0-7, D seconds, 0 held; instrument I
 SOUND [C, 0]        release channel C, or every channel
 READY.
 ENVELOPE 10, 1, 2, 3, 4: ? PEEK(0xFFFFE008), PEEK(0xFFFFE008 + 13), PEEK(0xFFFFE008 + 25)
@@ -167,7 +167,7 @@ Screen:
 |Halted
 U at the halt 000000
 exit 0
-wav: 55930 Hz, 397200 samples, the first sound at sample 236583
+wav: 55930 Hz, 397180 samples, the first sound at sample 236563
      0 ms peak 11104,   420 Hz
     50 ms peak 10624,   440 Hz
    100 ms peak 10144,   440 Hz

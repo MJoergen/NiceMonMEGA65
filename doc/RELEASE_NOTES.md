@@ -212,6 +212,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   character`. The text is ISO 8859-1, so an editor on a PC must save it
   so, not as UTF-8
   ([#268](https://github.com/MJoergen/NiceMonMEGA65/issues/268)).
+- `HELP` shows the texts of `SOUND C, F, D [, I]` and of `SAMPLE A, N,
+  R [, M]` as texts. Before, it took each of the two lines for syntax to
+  its end, and gave the words of the text the color of a name.
 
 ## V4.0.1 (2026-12-19)
 
