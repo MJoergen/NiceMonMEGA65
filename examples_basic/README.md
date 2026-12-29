@@ -1259,9 +1259,12 @@ ball shares one with a player, its glyph has both, in the ball's color.
 **The physics.** BASIC's numbers are doubles, so the positions and the
 speeds are fractions of a pixel. Each frame is simulated in 10 steps,
 so that the fastest ball, 16 pixels a frame, moves at most 1.6 pixels
-a step and never passes through the net. Every bounce is elastic: the
-ball is put back to touch what it hit, and its speed relative to that
-is reflected about the normal, which `HYPOT` gives. The net's top
+a step and never passes through the net. At every bounce the ball is
+put back to touch what it hit, and its speed is reflected about the
+normal, which `HYPOT` gives. A player that moves into the ball adds to
+its speed, but only half of what an elastic bounce would add, or the
+ball would be too fast: `PUSH`, in line 117, is that part. The ball
+never leaves slower than the player moves toward it. The net's top
 corners are points, off which the ball bounces as off a circle. A
 player in the air falls under a gravity of its own, twice the ball's,
 in the same 10 steps, and the ball bounces off its flat side as off
