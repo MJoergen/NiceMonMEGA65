@@ -498,8 +498,10 @@ nodes, and the seconds so far:
 Its first move as white, and its answer to white's first move, come
 from a small opening book instead, chosen at random, so that the games
 differ. It prints such a move as `BOOK, e7e5`. The book is the `DATA`
-lines before the pieces': a move, and the replies to choose from. A
-move that the book has no line for is searched.
+lines before the pieces': a move, and the replies to choose from. It
+opens with one of 8 moves as white, such as `f2f4`, and has replies to
+each of white's 20 first moves, `d7d6` always among them. A move whose
+line you take out is searched instead.
 
 ### How it works
 

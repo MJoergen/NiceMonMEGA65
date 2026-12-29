@@ -602,13 +602,30 @@
 6900 DATA -30, -10, 30, 40, 40, 30, -10, -30, -30, -10, 20, 30, 30, 20, -10, -30
 6910 DATA -30, -30, 0, 0, 0, 0, -30, -30, -50, -30, -30, -30, -30, -30, -30, -50
 
-7000 REM ## THE OPENING BOOK: A MOVE, AND THE REPLIES TO IT
-7010 DATA "", "e2e4 d2d4 c2c4 g1f3"
-7020 DATA "e2e4", "e7e5 c7c5 e7e6 c7c6"
-7030 DATA "d2d4", "d7d5 g8f6 e7e6"
-7040 DATA "c2c4", "e7e5 g8f6 c7c5"
-7050 DATA "g1f3", "d7d5 g8f6 c7c5"
-7060 DATA "*", ""
+7000 REM ## THE OPENING BOOK: A MOVE, "" FOR NONE YET, AND THE REPLIES TO IT.
+7005 REM IT HAS A LINE FOR EACH OF WHITE'S 20 FIRST MOVES
+7010 DATA "", "e2e4 d2d4 c2c4 g1f3 f2f4 b2b3 g2g3 b1c3"
+7014 DATA "e2e4", "e7e5 c7c5 e7e6 c7c6 d7d6 d7d5 g8f6 g7g6 b8c6"
+7018 DATA "d2d4", "d7d5 g8f6 e7e6 d7d6 f7f5 c7c5 g7g6"
+7022 DATA "c2c4", "e7e5 g8f6 c7c5 e7e6 c7c6 d7d6 g7g6"
+7026 DATA "g1f3", "d7d5 g8f6 c7c5 d7d6 e7e6 g7g6 f7f5"
+7030 DATA "f2f4", "d7d5 g8f6 c7c5 d7d6 e7e6 g7g6"
+7034 DATA "b2b3", "e7e5 d7d5 g8f6 c7c5 d7d6"
+7038 DATA "g2g3", "d7d5 e7e5 g8f6 c7c5 d7d6 g7g6"
+7042 DATA "b1c3", "d7d5 e7e5 g8f6 c7c5 d7d6"
+7046 DATA "b2b4", "e7e5 d7d5 g8f6 e7e6 d7d6"
+7050 DATA "e2e3", "d7d5 g8f6 e7e5 c7c5 d7d6"
+7054 DATA "d2d3", "d7d5 e7e5 g8f6 c7c5 d7d6"
+7058 DATA "c2c3", "d7d5 e7e5 g8f6 d7d6"
+7062 DATA "a2a3", "d7d5 e7e5 g8f6 d7d6"
+7066 DATA "h2h3", "d7d5 e7e5 g8f6 d7d6"
+7070 DATA "a2a4", "e7e5 d7d5 g8f6 d7d6"
+7074 DATA "h2h4", "e7e5 d7d5 d7d6"
+7078 DATA "f2f3", "e7e5 d7d5 d7d6"
+7082 DATA "g2g4", "d7d5 e7e5 d7d6"
+7086 DATA "b1a3", "e7e5 d7d5 d7d6"
+7090 DATA "g1h3", "d7d5 e7e5 d7d6"
+7094 DATA "*", ""
 
 7100 REM ## THE PIECES, PAWN TO KING, FROM DEJAVU SANS: 1 WHEN THE RIGHT HALF
 7110 REM IS THE LEFT'S MIRROR IMAGE, THE TOP ROW, A RUN OF N PIXELS AS CHR$(48

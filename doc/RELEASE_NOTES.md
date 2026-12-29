@@ -116,6 +116,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   orange and red. `billiard.bas` has a brown cloth in a dark room.
   `mandelbrot.bas`, `mandelfn.bas`, and `mandelc.bas` go from dark red
   through orange to light yellow.
+- `examples_basic/chess.bas` has a broader opening book: 8 first moves
+  for white, where it had 4, and replies to all 20 of white's first
+  moves, where it had replies to 4.
 - A BASIC program draws its own characters without `POKE`, on every
   board. `FONT CLR` copies the character ROM to the font RAM, `CHARDEF
   C, R, N [, N ...]` sets rows of 16 pixels of character `C`, from row
