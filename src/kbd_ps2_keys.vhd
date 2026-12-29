@@ -7,7 +7,11 @@
 -- a key's code when it is pressed, again while it repeats, and F0 and the
 -- code when it is released, with E0 before the code of some keys. A table
 -- gives the HID ID of each code without E0, and another of each code with
--- E0. A code sets the bit of its ID, or clears it after F0, so a repeat
+-- E0. The Nexys4DDR's PIC24, which turns a USB keyboard into PS/2, sends
+-- Left, Down, and Up as the keypad's 4, 2, and 8, 6B, 72, and 75 without
+-- E0, so those codes give the IDs of the cursor keys too, whatever Num Lock
+-- is, and the IDs of the keypad's 4, 2, and 8 do not occur.
+-- A code sets the bit of its ID, or clears it after F0, so a repeat
 -- changes nothing. E0 12 and E0 F0 12, which come around a few keys of the
 -- E0 codes, have no ID, and Pause, E1 and its 7 bytes, sets and clears
 -- Left Ctrl and Num Lock at once. AA, which the keyboard sends after its
@@ -57,9 +61,9 @@ architecture synthesis of kbd_ps2_keys is
       16#4A# => 16#38#, 16#4B# => 16#0F#, 16#4C# => 16#33#, 16#4D# => 16#13#,
       16#4E# => 16#2D#, 16#52# => 16#34#, 16#54# => 16#2F#, 16#55# => 16#2E#,
       16#58# => 16#39#, 16#59# => 16#E5#, 16#5A# => 16#28#, 16#5B# => 16#30#,
-      16#5D# => 16#31#, 16#66# => 16#2A#, 16#69# => 16#59#, 16#6B# => 16#5C#,
-      16#6C# => 16#5F#, 16#70# => 16#62#, 16#71# => 16#63#, 16#72# => 16#5A#,
-      16#73# => 16#5D#, 16#74# => 16#5E#, 16#75# => 16#60#, 16#76# => 16#29#,
+      16#5D# => 16#31#, 16#66# => 16#2A#, 16#69# => 16#59#, 16#6B# => 16#50#,
+      16#6C# => 16#5F#, 16#70# => 16#62#, 16#71# => 16#63#, 16#72# => 16#51#,
+      16#73# => 16#5D#, 16#74# => 16#5E#, 16#75# => 16#52#, 16#76# => 16#29#,
       16#77# => 16#53#, 16#78# => 16#44#, 16#79# => 16#57#, 16#7A# => 16#5B#,
       16#7B# => 16#56#, 16#7C# => 16#55#, 16#7D# => 16#61#, 16#7E# => 16#47#,
       16#83# => 16#40#,

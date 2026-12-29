@@ -438,10 +438,21 @@ begin
       assert keys(16#50#) = '0' and keys(16#E1#) = '1'
          report "tb_ps2: E0 F0 6B did not release Left"
          severity failure;
-      press(X"6B");                  -- the keypad's 4, without E0
+      press(X"72");                  -- the PIC24's Down, without E0
+      assert keys(16#51#) = '1' and keys(16#5A#) = '0'
+         report "tb_ps2: 72 without E0 is not Down, 0x51"
+         severity failure;
+      lift(X"72");
+      press(X"75");                  -- the PIC24's Up
+      assert keys(16#52#) = '1' and keys(16#60#) = '0' and keys(16#51#) = '0'
+         report "tb_ps2: 75 without E0 is not Up, 0x52, or Down stayed"
+         severity failure;
+      lift(X"75");
+      press(X"6B");                  -- the PIC24's Left
       press(X"59");                  -- Right Shift
-      assert keys(16#5C#) = '1' and keys(16#E5#) = '1' and keys(16#50#) = '0'
-         report "tb_ps2: the keypad's 4 and Right Shift are not 0x5C and 0xE5"
+      assert keys(16#50#) = '1' and keys(16#E5#) = '1' and keys(16#5C#) = '0' and
+             keys(16#52#) = '0'
+         report "tb_ps2: 6B without E0 and Right Shift are not 0x50 and 0xE5"
          severity failure;
       send(X"AA");                   -- a keyboard plugged in releases all
       send(X"FA");
@@ -452,7 +463,7 @@ begin
       lift(X"6B");
       lift(X"59");
       expect_cmds(X"ED00");          -- the LEDs again, after AA
-      expect("aa" & C_ESC & "[D" & C_ESC & "[D");
+      expect("aa" & C_ESC & "[D" & C_ESC & "[B" & C_ESC & "[A" & C_ESC & "[D");
 
       report "tb_ps2: keys without a byte, and answers from the keyboard";
       tap(X"7E");                    -- Scroll Lock

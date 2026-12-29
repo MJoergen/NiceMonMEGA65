@@ -117,6 +117,11 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 **Fixed.**
 
+- On the Nexys4DDR, `KEY(N)` and the keys held down at `0xFFFC0000` show
+  the cursor keys left, up, and down. Before, they showed the keypad's
+  4, 8, and 2 in their place, so the cursor keys but right did nothing
+  in a game such as `examples_basic/tennis.bas`. The keypad's own 4, 8,
+  and 2 now show as the cursor keys.
 - With 3 or 4 TCP connections at once, one whose ring received has more
   than about 2 KB now receives data. Before, the board kept its window
   shut, so the peer could send it nothing.

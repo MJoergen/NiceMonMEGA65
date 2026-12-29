@@ -577,7 +577,9 @@ same legend, or else of the PC key in its place:
 
 Each key sets its own bit alone: CRSR← is 0x50, not SHIFT with CRSR→.
 RESTORE has no bit. The Nexys4DDR's PS/2 keyboard gives the ID of each
-key of a PC keyboard, the keypad's and the right modifiers' too.
+key of a PC keyboard, the keypad's and the right modifiers' too, but for
+the keypad's 2, 4, and 8, which give those of Down, Left, and Up, also
+with Num Lock on: the board's PIC24 sends the cursor keys as these.
 
 A keyboard may not show every set of keys held at once: a matrix may
 show a key that is not held, and a PS/2 keyboard has limits of its own.
