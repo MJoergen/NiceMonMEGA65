@@ -45,6 +45,10 @@ and keep their names.
     the layout of its RAM is another or it lacks entries that this
     BASIC calls, and runs its own BASIC.
     Its version is the tag, and it has no flag "keep".
+  - `SSH-V1.0.BIN`, the SSH client for the Nexys4DDR, `tls/build/ssh.bin`,
+    which its BASIC loads from the card as `SSH.BIN`
+    ([basic/README.md](../basic/README.md#calling-a-host)). It works with
+    the core of the same release.
   - `rom_test-V1.0.bin`, the ROM of the tests, `build/rom_test.bin`,
     on which other repositories test their programs in `niceemu`
     ([PROGRAMMING.md](PROGRAMMING.md#three-levels)). Its version is
@@ -56,7 +60,8 @@ and keep their names.
     under the monitor ([examples_c/README.md](../examples_c/README.md)).
   - `examples-V1.0.zip`, the examples as `make examples` gathers them
     in `build/examples/`: the C examples and the examples in assembly
-    as `.bin` files, and the BASIC programs as `.bas` files, among them
+    as `.bin` files, `ssh.bin` again, and the BASIC programs as `.bas`
+    files, among them
     `sieve.bas` with its routine of machine code, `sieve.bin`, and the
     weather display in BASIC, `weather.bas`
     ([examples_c/README.md](../examples_c/README.md),
@@ -214,6 +219,7 @@ The core files have the version `V1.0.1`, which MEGAFLASH shows.
       gh release create V1.0 --verify-tag --title V1.0 \
          --notes-file build/release/V1.0/notes.md build/release/V1.0/*.bit \
          build/release/V1.0/*.cor build/release/V1.0/BASIC-V1.0.ROM \
+         build/release/V1.0/SSH-V1.0.BIN \
          build/release/V1.0/rom_test-V1.0.bin build/release/V1.0/demo.bin \
          build/release/V1.0/weather.bin build/release/V1.0/examples-V1.0.zip \
          build/release/V1.0/verified.json

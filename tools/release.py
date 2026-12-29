@@ -30,7 +30,7 @@ crash is built once more. Each must meet timing, and a board that fails
 or misses timing ends the others' builds. It makes the core files of the R3 and the R6, with the tag as
 their version, which MEGAFLASH shows. Last it runs make hwtest on the R6
 bitstream, or on the R3's with --board r3, so that MEGA65 must be on PORT, and with --eth IP its Ethernet port on this computer's network. It copies the bitstreams, the core files, BASIC's image for a card,
-BASIC-V1.0.ROM, the ROM of the tests, rom_test-V1.0.bin (issue #252), the
+BASIC-V1.0.ROM, the SSH client for the Nexys4DDR, SSH-V1.0.BIN (issue #250), the ROM of the tests, rom_test-V1.0.bin (issue #252), the
 demo, demo.bin, the weather display, weather.bin, a zip of the examples, and
 verified.json to build/release/V1.0, with notes.md, the release notes, and
 release.json, the commit they were built from. The notes start with the
@@ -98,6 +98,9 @@ EXAMPLES = os.path.join(REPO, "build", "examples")
 # BASIC's image as a card's file (#153), an asset as BASIC-<tag>.ROM, which
 # the monitor of V2.5 and later loads from the folder NICE at power-up
 BASIC = os.path.join(REPO, "basic", "build", "basic.rom")
+# The SSH client for a program's RAM (#250), an asset as SSH-<tag>.BIN,
+# which the Nexys4DDR's BASIC loads as SSH.BIN
+SSH = os.path.join(REPO, "tls", "build", "ssh.bin")
 # The ROM of the tests, an asset as rom_test-<tag>.bin, on which the tests of
 # other repositories run their programs in niceemu (#252)
 ROM_TEST = os.path.join(REPO, "build", "rom_test.bin")
@@ -256,7 +259,11 @@ def notes(tag: str, v: Record, results: dict[str, Record], body: str,
         "that BASIC alone, for a MEGA65 with the core of `V4.0.1` or later:",
         "copied into the folder `NICE` of an SD card, it runs at power-up in",
         "place of the core's own BASIC (README.md, \"A new BASIC\"). An",
-        "older core refuses it and runs its own. `rom_test-%s.bin` is for" % tag,
+        "older core refuses it and runs its own. `SSH-%s.BIN` is the SSH" % tag,
+        "client for the Nexys4DDR: copied into `NICE` as `SSH.BIN`, a BASIC",
+        "program loads it before `TCP OPEN` with `SSH` (basic/README.md,",
+        "\"Calling a host\"). It needs the core of the same release.",
+        "`rom_test-%s.bin` is for" % tag,
         "the tests of programs in `niceemu`, not for a board: the monitor,",
         "BASIC, and the TLS client, with the version `V9.9` in every release",
         "(doc/PROGRAMMING.md, \"Tests in the emulator\"). `demo.bin` is the",
@@ -338,6 +345,8 @@ def stage(tag: str, bbs: Optional[str]) -> tuple[Record, str, dict[str, Record],
     run(["make", "rom", "VERSION=" + tag])
     run(["make", "build/rom_test.bin"])
     check_basic(tag)
+    run(["make", "-C", "tls", "build/ssh.bin"])
+    run([sys.executable, "tools/ssh_image.py", "check", SSH])
     run(["make", "-C", "demo", "VERSION=" + tag])
     check_downstream(bbs)
     # The three at once, as they share nothing (#175)
@@ -366,6 +375,9 @@ def write_stage(tag: str, v: Record, head: str, results: dict[str, Record],
         files.append(name)
     name = "BASIC-%s.ROM" % tag
     shutil.copy(BASIC, os.path.join(out, name))
+    files.append(name)
+    name = "SSH-%s.BIN" % tag
+    shutil.copy(SSH, os.path.join(out, name))
     files.append(name)
     name = "rom_test-%s.bin" % tag
     shutil.copy(ROM_TEST, os.path.join(out, name))
