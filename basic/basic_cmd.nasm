@@ -442,7 +442,9 @@ bin_init
 ; the line at V_LPOS. CR, LF, or CR LF ends a line, which bin_eol takes.
 ; TAB is a blank, and a byte that is no character, any other control
 ; code, DEL, or one from 0x80, is kept as 0x7F, so that bin_line skips
-; its line, as niceemu rejects it, and the tokenizer fails it. In a
+; its line, as niceemu rejects it, and bas_eol fails it. But a program's
+; text keeps the bytes from 0xA0, the letters of ISO 8859-1, as gl_ins
+; takes them and SAVE writes them (issue #268). In a
 ; program's text, the blanks before a line's number, and all but one
 ; after it, which LIST puts there with LISTO's bit 0, are dropped, so
 ; that they do not count toward the limit. The blanks
@@ -471,7 +473,10 @@ bin_char
         ?C      JMP     :+              ; a character
                 TST     @V_TLIST
         ?!Z     RET                     ; none, of a listing: dropped
-                MOVE    R1, 0x7F        ; no character: the line skipped
+                TST     @V_LBAS         ; no character: the line skipped,
+        ?Z      MOVE    R1, 0x7F        ; but from 0xA0 in a program's text
+                CMP     R1, 0xA0
+        ?C      MOVE    R1, 0x7F
 :
                 TST     @V_LBAS
         ?Z      JMP     bc_keep

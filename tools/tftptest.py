@@ -441,11 +441,11 @@ def test_monitor(server_port: int, folder: str, readonly: str, ro_port: int,
     thread = threading.Thread(target=bridge.run, daemon=True)
     thread.start()
     inp = os.path.join(tmp, "input")
-    with open(inp, "w") as f:
+    with open(inp, "w", encoding="latin-1") as f:
         f.write('IP "10.0.0.9"\rDIR "10.0.0.2"\rLOAD "PROG.BIN", "10.0.0.2"\r'
                 'DUMP 0x41000, 4\rDUMP 0x4112B, 1\rLOAD "nosuch.bin", "10.0.0.2"\r'
                 'LOAD "lines.bin", "10.0.0.2"\rDUMP 0x42000, 8\rNEW\r'
-                '10 PRINT "SAVED"\r20 END\rSAVE "hi", "10.0.0.2"\r'
+                '10 PRINT "SAVED"\r20 END\r30 REM \xe6\xf8\xe5\rSAVE "hi", "10.0.0.2"\r'
                 'BSAVE "words", 0x41000, 300, "10.0.0.2"\r'
                 'BSAVE "w256", 0x41000, 256, "10.0.0.2"\rBSAVE "w0", 0x41000, 0, "10.0.0.2"\r'
                 f'SAVE "ro", "10.0.0.2:{ro_port}"\rNEW\rLOAD "hi", "10.0.0.2"\rLIST\r'
@@ -483,12 +483,14 @@ def test_monitor(server_port: int, folder: str, readonly: str, ro_port: int,
                  "20 END"):
         check(f"monitor: {line}", line in lines, out[-600:])
     words = b"".join(f"{0x41000 + i:08x} {i * 3:08x}\n".encode() for i in range(300))
-    for name, content in (("hi.BAS", b'10 PRINT "SAVED"\n20 END\n'), ("words.BIN", words),
+    for name, content in (("hi.BAS", b'10 PRINT "SAVED"\n20 END\n30 REM \xe6\xf8\xe5\n'), ("words.BIN", words),
                           ("w256.BIN", words[:256 * 18]), ("w0.BIN", b"")):
         path = os.path.join(folder, name)
         got = open(path, "rb").read() if os.path.exists(path) else None
         check(f"monitor: SAVE and BSAVE {name}, {len(content)} bytes, on the host",
               got == content, str(got)[:80])
+    check("monitor: LOAD of a program with letters of ISO 8859-1",
+          lines.count("30 REM \xe6\xf8\xe5") == 2, out[-600:])     # typed, and listed
     check("monitor: SAVE to the server without --write: no file",
           not any(n.lower().startswith("ro.") for n in os.listdir(readonly)))
     check("monitor: LOAD lines.bin skips 5 lines from line 2",

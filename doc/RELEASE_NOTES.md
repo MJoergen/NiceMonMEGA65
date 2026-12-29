@@ -143,6 +143,12 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   with strings below it. Before, its block could go below them, which
   cost up to the block's size
   ([#257](https://github.com/MJoergen/NiceMonMEGA65/issues/257)).
+- `LOAD` and `RUN` take a BASIC program with letters such as `æ`, `ø`,
+  and `é`, from the card and from a TFTP server. Before, `SAVE` wrote
+  such a program, and `LOAD` refused it with `A byte that is no
+  character`. The text is ISO 8859-1, so an editor on a PC must save it
+  so, not as UTF-8
+  ([#268](https://github.com/MJoergen/NiceMonMEGA65/issues/268)).
 
 ## V4.0.1 (2026-12-19)
 

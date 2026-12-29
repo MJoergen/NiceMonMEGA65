@@ -242,6 +242,28 @@ READY.
 LIST
 10 PRINT "BEFORE"
 READY.
+LOAD "LATIN"
+READY.
+LIST
+10 A$ = "blåbær": PRINT A$; LEN(A$)
+20 REM Øl
+30 PRINT ASC(" "); " "; ASC("ÿ")
+READY.
+RUN
+blåbær6
+160 255
+READY.
+SAVE "LATIN2"
+READY.
+NEW
+READY.
+LOAD "LATIN2"
+READY.
+LIST
+10 A$ = "blåbær": PRINT A$; LEN(A$)
+20 REM Øl
+30 PRINT ASC(" "); " "; ASC("ÿ")
+READY.
 NEW
 READY.
 DIR
@@ -253,26 +275,26 @@ NONUM.BAS                         38
 LONG.BAS                         232
 WIDE.BAS                         301
 HIGH.BAS                          13
+LATIN.BAS                         79
 PROG.BAS                         225
 T.TXT                             16
 EMPTY.BAS                          0
 IND.BAS                          316
 BRK.BAS                            0
-Files: 12, directories: 0
+LATIN2.BAS                        79
+Files: 14, directories: 0
 READY.
 HALT
 Halted
 Screen:
-| 30 END
-|100 PRINT ER, EL, DS, ERR$(ER): PRINT DS$: RESUME NEXT
+|NEW
 |READY.
-|10 TRAP 100: LOAD "BAD": PRINT "NOT HERE"
-|RUN
-|Line without a number
-|PRINT "NO NUMBER"
+|LOAD "LATIN2"
 |READY.
 |LIST
-|10 PRINT "BEFORE"
+|10 A$ = "bl b r": PRINT A$; LEN(A$)
+|20 REM  l
+|30 PRINT ASC(" "); " "; ASC(" ")
 |READY.
 |NEW
 |READY.
@@ -285,21 +307,23 @@ Screen:
 |LONG.BAS                         232
 |WIDE.BAS                         301
 |HIGH.BAS                          13
+|LATIN.BAS                         79
 |PROG.BAS                         225
 |T.TXT                             16
 |EMPTY.BAS                          0
 |IND.BAS                          316
 |BRK.BAS                            0
-|Files: 12, directories: 0
+|LATIN2.BAS                        79
+|Files: 14, directories: 0
 |READY.
 |HALT
 |Halted
 U at the halt 000000
 exit 0
 fsck.fat -n:
-Free cluster summary uninitialized (should be 128987)
-IMAGE: 13 files, 35/129022 clusters
-Files in NICE: HELLO.BIN PC.BAS BAD.BAS NONUM.BAS LONG.BAS WIDE.BAS HIGH.BAS PROG.BAS T.TXT EMPTY.BAS IND.BAS BRK.BAS
+Free cluster summary uninitialized (should be 128985)
+IMAGE: 15 files, 37/129022 clusters
+Files in NICE: HELLO.BIN PC.BAS BAD.BAS NONUM.BAS LONG.BAS WIDE.BAS HIGH.BAS LATIN.BAS PROG.BAS T.TXT EMPTY.BAS IND.BAS BRK.BAS LATIN2.BAS
 PROG.BAS:
    1   0       R   E   M       S   T   A   G   E       4   :    
    "   Q   U   O   T   E   S   "       A   N   D       ?       S
@@ -340,3 +364,9 @@ IND.BAS:
    I   N   T       1   :       P   R   I   N   T       1  \n    
    3   0   0           L   O   O   P       U   N   T   I   L    
    1  \n   1   0   0   0       N   E   X   T  \n
+LATIN2.BAS:
+   1   0       A   $       =       "   b   l 345   b 346   r   "
+   :       P   R   I   N   T       A   $   ;       L   E   N   (
+   A   $   )  \n   2   0       R   E   M     330   l  \n   3   0
+       P   R   I   N   T       A   S   C   (   " 240   "   )   ;
+       "       "   ;       A   S   C   (   " 377   "   )  \n

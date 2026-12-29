@@ -15,7 +15,10 @@ as a PC writes them:
   is not blank, and a line after it, which LOAD does not reach.
 - LONG.BAS: a line of 213 characters, whose tokens do not fit.
 - WIDE.BAS: a line of 300 characters, more than a line of a file has.
-- HIGH.BAS: a line with a byte from 0x80 in its string.
+- HIGH.BAS: a line with the byte 0x9F, the last that is no character, in
+  its string.
+- LATIN.BAS: letters of ISO 8859-1 in a string and a REM, and the bytes
+  0xA0 and 0xFF, the first and the last that a program's text keeps.
 Only the Python standard library is used.
 """
 
@@ -31,7 +34,9 @@ FILES = {
     "NONUM.BAS": b"  \nPRINT \"NO NUMBER\"\n20 PRINT \"AFTER\"\n",
     "LONG.BAS": b"5 PRINT \"FIRST\"\n10 ? " + b".5," * 70 + b"\n",
     "WIDE.BAS": b"10 REM " + b"X" * 293 + b"\n",
-    "HIGH.BAS": b"10 PRINT \"\xe9\"\n",
+    "HIGH.BAS": b"10 PRINT \"\x9f\"\n",
+    "LATIN.BAS": b"10 A$ = \"bl\xe5b\xe6r\": PRINT A$; LEN(A$)\n20 REM \xd8l\n"
+                 b"30 PRINT ASC(\"\xa0\"); \" \"; ASC(\"\xff\")\n",
 }
 
 

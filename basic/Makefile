@@ -245,7 +245,8 @@ FUNCS = ? SIN(0), COS(0), TAN(0), ATAN(1) * 4, PI\r? ASIN(1), ACOS(-1), LOG(EXP(
 # TRAP takes, with the program kept; LOAD of NONUM.BAS, whose first line
 # that is not blank has no number, which it takes too, as the NEW has
 # not come; and LOAD of BAD.BAS, which fails after its first line, and
-# which it does not take. DIR lists the files.
+# which it does not take. LATIN.BAS, with letters of ISO 8859-1, loads,
+# runs, and is saved and loaded again (issue #268). DIR lists the files.
 # dir: the colors of DIR, test/dir.bas typed line by line, on a copy of
 # super.img with the files of test/dir_card.py. A program lists the
 # folder KINDS and reads with PEEK the colors on the screen of each row's
@@ -1219,7 +1220,7 @@ $(BASIC_TESTS:%=test-%): test-%:
 	  if [ $$t = snd ] || [ $$t = inst ] || [ $$t = play ] || [ $$t = loop ] || [ $$t = sample ] || [ $$t = wav ] || [ $$t = compile2 ]; then $(PYTHON) test/wav.py $(BUILD)/$$t.wav; fi; \
 	  if [ $$t = files ]; then \
 	    $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/files0.img; \
-	    for f in PROG.BAS T.TXT EMPTY.BAS IND.BAS; do echo "$$f:"; \
+	    for f in PROG.BAS T.TXT EMPTY.BAS IND.BAS LATIN2.BAS; do echo "$$f:"; \
 	      mtype -i $(BUILD)/files0.img ::NICE/$$f | od -An -c; done; fi; \
 	  if [ $$t = sect ]; then \
 	    $(PYTHON) $(MON_TEST)/fat_check.py $(BUILD)/sect0.img; \
