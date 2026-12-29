@@ -46,7 +46,7 @@ Taken on 2026-12-18.
 | The roots | A fixed set in the image, and more as DER files in `NICE/ROOTS` on the card, read at `tls_open`. | |
 | No clock | `tls_open` fails with `MON_E_TLSCLOCK` while the clock is not set. BASIC's `DHCP` sets it with NTP. | A certificate's dates cannot be checked without it. |
 | ECDSA P-256 and SHA-384 | A new issue, #246, [below](#ecdsa-and-sha-384). | example.com and the sites behind Cloudflare need them, and none of the three hosts here does. |
-| Redirects and chunked bodies | A new issue, #247, an HTTP client in the monitor. | HTTP/1.0 serves the feeds here. |
+| Redirects and chunked bodies | A new issue, #247, an HTTP client in the monitor ([HTTP.md](HTTP.md)). | HTTP/1.0 serves the feeds here. |
 | A SHA-256 device in RTL | None. All is software on the MPU. | The gain is words alone, and words are no longer short. |
 | The news in `weather.bas` | Three titles of the BBC's feed in a box under the weather, the next three every 10 s, fetched again with the weather. Plain text, so it works with `GRAPHIC = 0` and in the tests. Left out on the Nexys4DDR. | |
 | Hosts for the tests on the R6 | `feeds.bbci.co.uk`, `wttr.in`, `feeds.arstechnica.com`, and others found on the way, noted here. | |

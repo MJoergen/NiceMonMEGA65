@@ -98,7 +98,7 @@ used.
 | `0xFFFFE500`–`E6FF` | `V_WBUF` | `basic_snd` | The bytes read from a WAV file, one a word, 512 words |
 | `0xFFFFE700`–`E7DB` | `V_CBUF` | `basic_file` | The buffers of the channels 1 and 2, 110 bytes (`CBUF`) each, one a word |
 | `0xFFFFE7DC` | `V_PTAB` | `basic_dbg` | `PROFILE`'s table in the heap, or 0 (#229) |
-| `0xFFFFE7DD` | `V_TLSCH` | `basic_net` | The TLS channel: the address of its word of `V_TCH`, -1 for `HTTP$`, or 0 for none (#235) |
+| `0xFFFFE7DD` | `V_TLSCH` | `basic_net` | The TLS channel: the address of its word of `V_TCH`, or 0 for none (#235) |
 | `0xFFFFE7DE` | `V_WIN` | `basic_mach` | The `WINDOW`: its left column plus 0x80, its right column times 0x100, its top row times 0x10000, and its bottom row times 0x1000000, or 0 for none (#227) |
 | `0xFFFFE7DF` | `V_WCUR` | `basic_mach` | The window's cursor: its column plus its row times 0x10000, on the screen |
 | `0xFFFFE7E0`–`E7EF` | `V_CH` | `basic_file` | The channels' states, 8 words (`CH_WORDS`) each: the handle plus 1, the mode, the next byte, the end of the bytes, the buffer, a word not used, and `PRINT#`'s column |
@@ -170,13 +170,13 @@ used.
 | `0xFFFFE8A5` | `V_TEND` | `basic` | TFTP: the bytes of the `DATA`'s block, or of an `ERROR` |
 | `0xFFFFE8A6` | `V_TPORT` | `basic` | TFTP: the server's port for the RRQ or the WRQ |
 | `0xFFFFE8A7` | `V_TOP` | `basic` | TFTP: the request's opcode, 1 for an RRQ or 2 for a WRQ |
-| `0xFFFFE8A8` | `V_HBODY` | `basic` | `HTTP$`, with TFTP's server, TID, time, and port: the body's first character |
-| `0xFFFFE8A9` | `V_HN` | `basic` | `HTTP$`: the body's characters, or the request's end until it is sent |
+| `0xFFFFE8A8` | `V_HBODY` | `basic` | `HTTP$`: the body's first character |
+| `0xFFFFE8A9` | `V_HN` | `basic` | `HTTP$`: the body's characters |
 | `0xFFFFE8AA` | `V_HCP` | `basic` | `HTTP$`: the code point of a sequence of UTF-8 |
 | `0xFFFFE8AB` | `V_HNEED` | `basic` | `HTTP$`: the sequence's bytes still to come |
-| `0xFFFFE8AC` | `V_HLINE` | `basic` | `HTTP$`: the characters of a header's line at `V_TPKT`, or -1 in the body |
-| `0xFFFFE8AD` | `V_HCL` | `basic` | `HTTP$`: the bytes of the body that Content-Length leaves, or -1 |
-| `0xFFFFE8AE` | `V_HSTAT` | `basic` | `HTTP$`: the status, or 0 before the status line |
+| `0xFFFFE8AC` | `V_HBLK` | `basic` | `HTTP$`: the address of its session block (#247) |
+| `0xFFFFE8AD` | `V_HTIME` | `basic` | `HTTP$`: the microseconds when it was connected |
+| `0xFFFFE8AE` | `V_HSTAT` | `basic` | `HTTP$`: the status, or 0 until the headers are read; after a failure of TLS, its alert |
 | `0xFFFFE8AF` | `V_HDS` | `basic` | `HTTP$`: the characters of the text for `DS$` at `V_HDST` |
 | `0xFFFFE8B0`–`E90F` | `V_TPKT` | `basic` | TFTP and `HTTP$`: the packet sent, a byte a word, 96 words (`TFTP_PKT`), or in a write the one received |
 | `0xFFFFE910` | `V_NTPIP` | `basic` | `NTP`: the server's IP address, which `dns_lookup` writes |
@@ -188,8 +188,8 @@ used.
 | `0xFFFFE920`–`E923` | `V_ENT` | `basic` | `DIR`: an entry of `fs_readname` |
 | `0xFFFFE924`–`EA23` | `V_NAME` | `basic` | `DIR`: the entry's name, 256 words |
 | `0xFFFFE924` | `V_BLINE` | `basic` | In `V_NAME`: for `LOAD` and `SAVE` of a program's text, the name, then a line of the file |
-| `0xFFFFE924`–`ECA7` | `V_REQ` | `basic_net` | Over `V_NAME`, `V_FBUF`, and `V_TBUF`: `HTTP$`'s request, a byte a word, 900 words |
-| `0xFFFFE924` | `V_HDST` | `basic_net` | Over `V_NAME`: after the request is sent, the text of `DS$` for a status |
+| `0xFFFFE924`–`ECA7` | `V_REQ` | `basic_net` | Over `V_NAME`, `V_FBUF`, and `V_TBUF`: `HTTP$`'s URL, a byte a word, 900 words |
+| `0xFFFFE924` | `V_HDST` | `basic_net` | Over `V_NAME`: once `http_open` has the URL, the text of `DS$` for a status |
 | `0xFFFFE924` | `FIND_TXT` | `basic_edit` | Over `V_NAME` and `V_FBUF`: the line that `FIND` lists, up to `V_FBUF`'s end, where `putc` cuts it |
 | `0xFFFFEA24`–`EAA3` | `V_FBUF` | `basic` | `LOAD` and `SAVE`: the bytes of `fs_read` and `fs_write`, 128 words (`FBUF_BYTES`) |
 | `0xFFFFEAA4`–`ECA7` | `V_TBUF` | `basic` | TFTP: a packet that `udp_recv` copied, or in a write the one sent, 516 words (`TFTP_MAX`) |

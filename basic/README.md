@@ -1447,8 +1447,12 @@ the body of the answer:
   a `/`, or it is an `Illegal quantity`. `URL$` encodes a part of it,
   such as a name with blanks.
 - The request is `GET` with HTTP/1.0, with the headers `Host`,
-  `User-Agent: NiceMon-BASIC/` and the version, and `Connection:
-  close`. `Host` has the server without `https://`.
+  `User-Agent: NiceMon/` and the version, and `Connection: close`.
+  `Host` has the server without `https://`.
+- A redirect is followed, up to 5 of them, so a page that moved, or a
+  server that answers `http://` with its `https://`, gives the page
+  itself. One from `https://` to `http://` is not followed, nor one to
+  another scheme, such as `ftp://`.
 - The text is decoded from UTF-8 to the characters of the screen: ISO
   8859-1 as it is, the arrows ← to ↙ and the blocks ▀ to ▏ as the codes
   `0x90` to `0x99` and `0x80` to `0x8F` of their glyphs
@@ -1458,7 +1462,9 @@ the body of the answer:
 - The text has 255 characters at most, or it is `String too long`.
 - `HTTP$` waits 20 seconds for the whole answer at most, and CTRL-C
   stops it. A name that needs a lookup, and the server's address, may
-  take up to 12 seconds more, which CTRL-C does not stop.
+  take up to 12 seconds more, and TLS up to 10, which CTRL-C does not
+  stop. So may those of each redirect.
+- It needs 866 words of the heap while it runs.
 
 A failure is an error, with `DS` and `DS$`
 ([Failures](#failures-of-the-files-and-the-network)), so a `TRAP`
@@ -1469,12 +1475,12 @@ takes it:
 | 53 | `The server refused the connection` | Nothing listens on the port. |
 | 55 | `No answer from the server` | No answer within 20 seconds. |
 | 67 | `Not an HTTP server` | The answer is not HTTP. |
-| 68 | `The answer of the server was cut short` | The server closed before the end of the headers, or of `Content-Length`. |
-| 69 | `HTTP status 404, No such page` | A status other than 200, with the `Location` of a redirect, or the first line of the text. 404 is `ER` 4, `File not found`, and the others are 113. |
+| 68 | `The answer of the server was cut short` | The server closed before the end of the headers, of `Content-Length`, or of the chunks. |
+| 69 | `HTTP status 404, No such page` | A status other than 200, with the `Location` of a redirect that was not followed, or the first line of the text. 404 is `ER` 4, `File not found`, and the others are 113. |
 | 70 to 80 | The failures of TLS | `https://` or port 443, as [TCP](#tcp)'s table shows. |
 
-Many servers answer plain HTTP with a redirect to `https://`, which
-`DS$` then shows. A program that runs on an older core, whose character
+Many servers answer plain HTTP with a redirect to `https://`. On the
+Nexys4DDR that is `DS` 70, `No TLS on this board`. A program that runs on an older core, whose character
 ROM has no blocks and arrows, reads `PEEK(0xFFFE3000)`, which is 0
 there, and draws them in the font RAM.
 
@@ -2693,11 +2699,12 @@ make names the target that failed. These are the steps:
    waits would go to the keys typed ahead. It covers a body with
    UTF-8, the arrows, and the blocks, `Content-Length`, also one with
    no digits, line ends inside the body and at its end, a body of 255 characters and two
-   longer, the statuses 404, 301 with a `Location`, and 500, answers
+   longer, the statuses 404 and 500, redirects that are followed, and two that
+   are not, chunks, answers
    that are not HTTP or are cut short, bytes that are no UTF-8, an
    empty body, a refused port, a name with no DNS server, and a path
    and a port that are an `Illegal quantity`, each through a `TRAP`,
-   and the request that the server got. Its 18 connections, more than
+   and the request that the server got. Its connections, more than
    the 4 handles of TCP, show that each frees its handle.
 10. **UDP.** `test/udp.py` runs `UDP OPEN`, `UDP SEND`, `UDP CLOSE`,
     `UDP$`, `UDPIP$`, and `UDPPORT` against the peer of
@@ -2877,7 +2884,7 @@ table, and `make romsize` writes it again.
 | `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1719 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1895 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1304 | 308 |
-| `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2327 | 333 |
+| `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2029 | 309 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 192 | 44 |
 | `basic_dis.nasm` | The disassembler of `DIS` | 744 | 81 |
 | `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1162 | 5 |
@@ -2895,5 +2902,5 @@ table, and `make romsize` writes it again.
 | `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1524 | 1524 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 21512 | 2862 |
+| In all | | 21214 | 2838 |
 <!-- /romsize basic -->

@@ -232,6 +232,13 @@ enum {
 // The words of a session block of mon_ssh_listen, in the program's RAM
 enum { MON_SSH_WORDS = 2259 };
 
+// The errors of HTTP's entries, table 1.15 (doc/HTTP.md)
+enum {
+    MON_E_HTTPURL = -74, MON_E_HTTPBAD = -75, MON_E_HTTPSHORT = -76,
+};
+// The words of a session block of mon_http_open, in the program's RAM
+enum { MON_HTTP_WORDS = 864 };
+
 // A connection opened to a port of an IP address, with the rings of
 // MON_TCP_SIZES(rx, tx) bytes, each 64 or more, in the control block cb. Waits
 // up to 3 seconds for ARP, sends the SYN, and does not wait for the
@@ -605,5 +612,47 @@ struct mon_ed25519 {
     unsigned char *sig;
 };
 MON_ENTRY(ed25519_sign) int mon_ed25519_sign(const struct mon_ed25519 *e);
+
+// The HTTP client, table 1.15 (doc/HTTP.md, issue #247), which fetches a
+// URL with GET, follows redirects, and gives the body in pieces. A session
+// lives in a block of MON_HTTP_WORDS words in the program's RAM, which the
+// program gives, and leaves alone up to mon_http_close. A program checks
+// that mon_version is 0x0001000F or more.
+
+// The URL, http://HOST[:PORT]/PATH, or https:// with TLS, up to 527 bytes,
+// connected to. A session that the block has is closed first. Waits for DNS,
+// up to 9 seconds, for ARP, up to 3, and for TLS's handshake, up to 10. 0,
+// or an error of DNS, TCP, or TLS, or MON_E_HTTPURL for a URL that cannot be
+// used. After an error too, mon_http_info works, and mon_http_close frees
+// the block. Entry 73.
+MON_ENTRY(http_open) int mon_http_open(unsigned *block, const char *url);
+
+// Up to n bytes of the body copied to buf, after a step of the session: the
+// bytes copied, 0 when none wait, or while the answer has not come,
+// MON_E_TEOF once every byte is read, or an error: MON_E_HTTPBAD for an
+// answer that is not HTTP, MON_E_HTTPSHORT for one cut short, or one of DNS,
+// TCP, or TLS. Does not wait, but at a redirect as mon_http_open does. It has
+// no timeout of its own once connected. The body comes for every status, so
+// a program checks mon_http_info's. Entry 74.
+MON_ENTRY(http_recv) int mon_http_recv(unsigned *block, void *buf, unsigned n);
+
+// What the block knows of its session. The status is 0 until the headers of
+// the last answer are read. That of a redirect, such as 301, stays when it is
+// not followed: the sixth, one from https:// to http://, or one whose
+// Location is no URL of the two. 0, or MON_E_THANDLE for a block with no
+// session. Entry 75.
+typedef struct {
+    int status;             // such as 200, or 0
+    int length;             // Content-Length, or -1 when it is not known
+    int redirects;          // followed, up to 5
+    int alert;              // the alert's number, after an error of TLS
+    const char *url;        // in the block: the URL, after the redirects,
+    const char *location;   // and the last answer's Location, or ""
+} mon_http_info_t;
+MON_ENTRY(http_info) int mon_http_info(unsigned *block, mon_http_info_t *info);
+
+// The end of the session, at any time, which drops its connection. 0, or
+// MON_E_THANDLE for a block with no session. Entry 76.
+MON_ENTRY(http_close) int mon_http_close(unsigned *block);
 
 #endif

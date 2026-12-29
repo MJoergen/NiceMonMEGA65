@@ -1,8 +1,9 @@
-// A weather display (issue #128): the weather of a place from wttr.in over
-// plain HTTP, fetched again every 10 minutes, and the date and the time,
+// A weather display (issue #128): the weather of a place from wttr.in, fetched
+// again every 10 minutes, and the date and the time,
 // large, from the clock of the time of day. It runs under the monitor,
-// at 0x40000, and uses the network of the ROM from C: DNS, a TCP
-// connection, and the poll (monitor/README.md, "TCP and DNS"). R fetches
+// at 0x40000, and uses the network of the ROM from C: its HTTP
+// client (doc/HTTP.md, issue #247), which follows a redirect to https://,
+// DHCP, and the poll. R fetches
 // at once, and Q returns to the monitor. The blocks of the clock and the
 // arrows of the wind are the character ROM's, so it needs the core of
 // V2.6 or later.
@@ -22,9 +23,6 @@
 #define FETCH_EVERY 600     // seconds between two fetches
 #define RETRY_AFTER 60      // seconds after an error
 #define FETCH_TIMEOUT 20    // seconds for the answer
-
-#define RX 512
-#define TX 256
 
 // The colors, bits 31..8 of a screen word, from mon.h
 #define C_TEXT (MON_FG_WHITE | MON_BG_BLACK)
@@ -50,7 +48,7 @@
 #define FONT_BASE 0xFFFFFF86u
 #define SCR_STATE 0xFFFFFF80u
 
-static unsigned cb[MON_TCP_CB_WORDS(RX, TX)];
+static unsigned block[MON_HTTP_WORDS];  // the session of the HTTP client
 static struct cfg cfg;
 static struct weather weather;      // the last one fetched
 static int have_weather;
@@ -59,11 +57,9 @@ static unsigned long long weather_at;   // micros of the fetch
 // The fetch, a step at each turn of the main loop.
 enum { F_IDLE, F_RECV };
 static int fstate = F_IDLE;
-static int handle;
 static unsigned long long fetch_start, next_fetch;
-static char req[REQ_SIZE];
-static unsigned req_n, req_sent;
-static char ans[2048];
+static char url[URL_SIZE];
+static char ans[1024];              // the body
 static unsigned ans_n;
 static int last_error;              // of the last fetch, 0 when it worked
 static char error_text[96];
@@ -295,9 +291,14 @@ static const char *error_name(int e)
     case MON_E_TREFUSED: return "the server refused the connection";
     case MON_E_TRESET: return "the server reset the connection";
     case MON_E_TTIMEOUT: return "no answer from the server";
-    case W_SHORT: return "the answer was cut short";
-    case W_NOHTTP: return "the answer is not HTTP";
-    default: return "error";
+    case MON_E_NOTLS: return "no TLS on this board, for https://";
+    case MON_E_TLSCLOCK: return "the clock is not set, for https://";
+    case MON_E_TLSROOT: return "no trusted root, for https://";
+    case MON_E_TLSNAME: return "the certificate is for another name";
+    case MON_E_TLSDATE: return "the certificate is out of date";
+    case MON_E_HTTPBAD: return "the answer is not HTTP";
+    case MON_E_HTTPSHORT: return "the answer was cut short";
+    default: return e <= MON_E_NOTLS && e >= MON_E_TLSCERT ? "the TLS of https:// failed" : "error";
     }
 }
 
@@ -404,11 +405,12 @@ static void fail(int e, unsigned long long now)
     fstate = F_IDLE;
 }
 
-// The lookup and the connection, which wait, then the rest in fetch_step.
+// The lookup and the connection, which wait, then the rest in fetch_step,
+// where the monitor's client waits once more at a redirect.
 static void fetch_start_now(void)
 {
     char buf[96];
-    unsigned c[4], ip;
+    unsigned c[4];
     int r;
     mon_net_config(c);
     if (c[0] == 0) {
@@ -420,29 +422,20 @@ static void fetch_start_now(void)
             return;
         }
     }
-    fmt(buf, sizeof buf, "Looking up %s...", cfg.host);
+    fmt(buf, sizeof buf, "Fetching from %s...", cfg.host);
     status(C_DIM, buf);
-    r = mon_dns_lookup(cfg.host, &ip);
+    r = mon_http_open(block, url);
     if (r == MON_E_NODNS) {
         status(C_DIM, "Asking for a DNS server (DHCP)...");
         r = mon_net_dhcp();
         draw_bar();
         if (r >= 0)
-            r = mon_dns_lookup(cfg.host, &ip);
+            r = mon_http_open(block, url);
     }
     if (r < 0) {
         fail(r, micros());
         return;
     }
-    fmt(buf, sizeof buf, "Fetching from %s...", cfg.host);
-    status(C_DIM, buf);
-    r = mon_tcp_open(cb, ip, cfg.port, MON_TCP_SIZES(RX, TX));
-    if (r < 0) {
-        fail(r, micros());
-        return;
-    }
-    handle = r;
-    req_sent = 0;
     ans_n = 0;
     fetch_start = micros();
     fstate = F_RECV;
@@ -451,13 +444,16 @@ static void fetch_start_now(void)
 static void fetch_done(unsigned long long now)
 {
     struct weather w;
-    struct answer a;
-    int r = weather_parse(ans, ans_n, &w, &a);
+    mon_http_info_t a;
+    char text[W_TEXT];
+    mon_http_info(block, &a);
+    int r = weather_parse(a.status, a.location, ans, ans_n, &w, text);
+    mon_http_close(block);              // after which a.location is no more
     if (r != W_OK) {
         if (r == W_STATUS)
-            fmt(error_text, sizeof error_text, "HTTP status %d %s", a.status, a.text);
+            fmt(error_text, sizeof error_text, "HTTP status %d %s", a.status, text);
         else if (r == W_FIELDS)
-            fmt(error_text, sizeof error_text, "Not the weather: %s", a.text);
+            fmt(error_text, sizeof error_text, "Not the weather: %s", text);
         fail(r, now);
         return;
     }
@@ -472,37 +468,25 @@ static void fetch_done(unsigned long long now)
 
 static void fetch_step(unsigned long long now)
 {
-    int r;
-    if (req_sent < req_n) {
-        r = mon_tcp_send(handle, req + req_sent, req_n - req_sent);
-        if (r < 0) {
-            mon_tcp_close(handle, 1);
-            fail(r, now);
-            return;
-        }
-        req_sent += (unsigned)r;
-    }
-    r = 0;
+    int r = MON_E_TEOF;                 // more than the weather: enough of it
     if (ans_n < sizeof ans)
-        r = mon_tcp_recv(handle, ans + ans_n, sizeof ans - ans_n);
+        r = mon_http_recv(block, ans + ans_n, sizeof ans - ans_n);
     if (r > 0)
         ans_n += (unsigned)r;
-    if (r == MON_E_TEOF || ans_n == sizeof ans) {
-        mon_tcp_close(handle, r == MON_E_TEOF ? 0 : 1);
+    else if (r == 0 && now - fetch_start > FETCH_TIMEOUT * 1000000ull)
+        r = MON_E_TTIMEOUT;
+    if (r == MON_E_TEOF)
         fetch_done(now);
-    } else if (r < 0) {
-        mon_tcp_close(handle, 1);
+    else if (r < 0) {
+        mon_http_close(block);
         fail(r, now);
-    } else if (now - fetch_start > FETCH_TIMEOUT * 1000000ull) {
-        mon_tcp_close(handle, 1);
-        fail(MON_E_TTIMEOUT, now);
     }
 }
 
 int main(void)
 {
-    if (mon_version() < 0x00010005) {
-        nice_print("The weather needs the monitor's dispatch table 1.5 or later\n");
+    if (mon_version() < 0x0001000F) {
+        nice_print("The weather needs the monitor's dispatch table 1.15 or later\n");
         return 1;
     }
     // The glyphs of weather_parse.h are the character ROM's, which has
@@ -518,7 +502,7 @@ int main(void)
     cfg_parse(&cfg, "", 0);
     draw_bar();
     int quit = settings();
-    req_n = weather_request(&cfg, req, sizeof req);
+    weather_url(&cfg, url, sizeof url);
     long long shown = -2;
     int was = -1;
     unsigned long long tick = 0;
@@ -550,7 +534,7 @@ int main(void)
             was = -1;                   // a fetch ended: drawn at once
     }
     if (fstate == F_RECV)
-        mon_tcp_close(handle, 1);
+        mon_http_close(block);
     mon_scr_cls();
     return 0;
 }

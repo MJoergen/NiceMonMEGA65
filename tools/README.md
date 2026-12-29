@@ -71,6 +71,7 @@ describes.
 | `sdtest.py` | Checks `nicemon.py sd` and `nbd` on `niceemu --link` with images of a card, without a board. |
 | `tftptest.py` | Checks `nicemon.py tftpd`, and BASIC's TFTP in `niceemu` against it, without a board. |
 | `tcptest.py` | Checks the monitor's TCP in `niceemu` against `tcppeer.py`, and its timers with `--step-time`, without a board. |
+| `httptest.py` | Checks the monitor's HTTP client in `niceemu` against `tcppeer.py` and the TLS servers of `tlspeer.py`, without a board. It needs Python's `cryptography`. |
 | `tlstest.py` | Checks the ROM's TLS client, and BASIC's TLS, in `niceemu` against the TLS servers of `tlspeer.py`, without a board. It needs Python's `cryptography`. |
 | `sshtest.py` | Checks the ROM's SSH server in `niceemu` against the SSH clients of `sshpeer.py` and OpenSSH's `ssh`, without a board. It needs Python's `cryptography`, `ssh`, `ssh-keygen`, and mtools. |
 | `weathertest.py` | Checks the weather display, `examples_c/weather.c`, and its BASIC version, `examples_basic/weather.bas`, in `niceemu` against `tcppeer.py`, without a board. |
@@ -1259,12 +1260,12 @@ and niceemu first, and runs it.
   `ARGS="--board r3"`, or `ARGS=--publish` the rest
   ([RELEASE.md](../doc/RELEASE.md)).
 - `tools/linktest.py`, `tools/sdtest.py`, `tools/tftptest.py`,
-  `tools/tcptest.py`, `tools/tlstest.py`, `tools/sshtest.py`, `tools/weathertest.py`,
+  `tools/tcptest.py`, `tools/httptest.py`, `tools/tlstest.py`, `tools/sshtest.py`, `tools/weathertest.py`,
   `tools/screenshottest.py`, `tools/viewtest.py`, and
   `tools/cosimtest.py` take no options,
   but for `tcptest.py`, whose `--clients` and `--timers` run one of its
   two parts alone. They need niceemu, and `make linktest`, `make
-  sdtest`, `make tftptest`, `make tcptest`, `make tlstest`, `make
+  sdtest`, `make tftptest`, `make tcptest`, `make httptest`, `make tlstest`, `make
   sshtest`, `make weathertest`, `make screenshottest`, `make
   viewtest`, and `make cosimtest`, which runs
   on `make cosim`, build it first

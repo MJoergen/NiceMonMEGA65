@@ -48,7 +48,7 @@ SHARED   = $(addprefix $(ROOT)/monitor/,common.nasm monlib.nasm mon.nasm) $(MON_
            $(ROOT)/tls/build/tls_roots.nasm
 MON_SOURCES = $(addprefix $(ROOT)/monitor/,monitor.nasm monitor_sd.nasm monitor_fat.nasm \
                 monitor_eth.nasm monitor_tcp.nasm monitor_clock.nasm monitor_basic.nasm \
-                monitor_tls.nasm common.nasm monlib.nasm) $(MON_PARTS)
+                monitor_tls.nasm monitor_http.nasm common.nasm monlib.nasm) $(MON_PARTS)
 BAS_SOURCES = $(addprefix $(ROOT)/basic/,basic.nasm basic_expr.nasm basic_prog.nasm basic_cmd.nasm basic_net.nasm \
                 basic_time.nasm basic_dis.nasm basic_edit.nasm basic_str.nasm basic_struct.nasm basic_mach.nasm \
                 basic_trap.nasm basic_snd.nasm basic_file.nasm basic_dbg.nasm basic_comp.nasm) \

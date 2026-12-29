@@ -1,4 +1,4 @@
-// The text of the weather display: the settings, the request, and the
+// The text of the weather display: the settings, the URL, and the
 // parse of the answer (weather_parse.h).
 #include <string.h>
 #include "weather_parse.h"
@@ -63,6 +63,13 @@ static int cfg_line(struct cfg *cfg, const char *s, unsigned n)
     }
     if (is_key(s + i, k - i, "server")) {
         unsigned c, port = 0;
+        char tls = 0;
+        if (e - v > 7 && is_key(s + v, 7, "http://"))
+            v += 7;
+        else if (e - v > 8 && is_key(s + v, 8, "https://")) {
+            v += 8;
+            tls = 1;
+        }
         for (c = v; c < e && s[c] != ':'; c++)
             ;
         if (c == v)
@@ -82,7 +89,8 @@ static int cfg_line(struct cfg *cfg, const char *s, unsigned n)
         }
         if (!copy(cfg->host, CFG_HOST, s + v, c - v))
             return 0;
-        cfg->port = port ? port : 80;
+        cfg->port = port;
+        cfg->tls = tls;
         return 1;
     }
     return 0;
@@ -93,7 +101,6 @@ int cfg_parse(struct cfg *cfg, const char *text, unsigned n)
     int bad = 0, line = 1;
     memset(cfg, 0, sizeof *cfg);
     strcpy(cfg->host, "wttr.in");
-    cfg->port = 80;
     for (unsigned i = 0; i < n; line++) {
         unsigned e = i;
         while (e < n && text[e] != '\n')
@@ -117,14 +124,26 @@ static int put(char *buf, unsigned size, unsigned *n, const char *s)
     return 1;
 }
 
-unsigned weather_request(const struct cfg *cfg, char *buf, unsigned size)
+unsigned weather_url(const struct cfg *cfg, char *buf, unsigned size)
 {
     static const char hex[] = "0123456789ABCDEF";
     unsigned n = 0;
     if (size == 0)
         return 0;
     buf[0] = 0;
-    if (!put(buf, size, &n, "GET /"))
+    if (!put(buf, size, &n, cfg->tls ? "https://" : "http://") || !put(buf, size, &n, cfg->host))
+        return 0;
+    if (cfg->port) {
+        char p[8];
+        unsigned i = sizeof p - 1;
+        p[i] = 0;
+        for (unsigned v = cfg->port; v; v /= 10)
+            p[--i] = (char)('0' + v % 10);
+        p[--i] = ':';
+        if (!put(buf, size, &n, p + i))
+            return 0;
+    }
+    if (!put(buf, size, &n, "/"))
         return 0;
     // The place in the path: a blank as +, and every byte but a letter, a
     // digit, and -._~ as %XX, so that UTF-8 goes as it is.
@@ -148,23 +167,6 @@ unsigned weather_request(const struct cfg *cfg, char *buf, unsigned size)
         return 0;
     // The wind in m/s (#138), unless the units are those of the USA, mph
     if (cfg->units != 'u' && !put(buf, size, &n, "&M"))
-        return 0;
-    if (!put(buf, size, &n, " HTTP/1.0\r\nHost: ") || !put(buf, size, &n, cfg->host))
-        return 0;
-    // The port in the Host, as the connection goes to it, unless it is 80
-    if (cfg->port != 80) {
-        char p[8];
-        unsigned i = sizeof p - 1;
-        p[i] = 0;
-        for (unsigned v = cfg->port; v; v /= 10)
-            p[--i] = (char)('0' + v % 10);
-        p[--i] = ':';
-        if (!put(buf, size, &n, p + i))
-            return 0;
-    }
-    // curl's user agent, without which wttr.in answers with its page of
-    // HTML; and the close, which ends the answer at the end of its body.
-    if (!put(buf, size, &n, "\r\nUser-Agent: curl/8\r\nConnection: close\r\n\r\n"))
         return 0;
     return n;
 }
@@ -212,87 +214,25 @@ void utf8_to_screen(const char *s, unsigned n, char *out, unsigned size)
     out[o] = 0;
 }
 
-// The value of the header name in the headers h of n bytes, which start
-// after the status line, to *v and *vn. 1 when it is there.
-static int header(const char *h, unsigned n, const char *name, const char **v, unsigned *vn)
-{
-    unsigned k = (unsigned)strlen(name);
-    for (unsigned i = 0; i < n;) {
-        unsigned e = i;
-        while (e < n && h[e] != '\n')
-            e++;
-        if (e - i > k && h[i + k] == ':' && is_key(h + i, k, name)) {
-            unsigned b = i + k + 1, t = e;
-            while (b < t && is_blank(h[b]))
-                b++;
-            while (t > b && is_blank(h[t - 1]))
-                t--;
-            *v = h + b;
-            *vn = t - b;
-            return 1;
-        }
-        i = e + 1;
-    }
-    return 0;
-}
-
-// The first line of the body, to a->text.
-static void first_line(const char *b, unsigned n, struct answer *a)
+// The first line of the body, to text.
+static void first_line(const char *b, unsigned n, char *text)
 {
     unsigned e = 0;
     while (e < n && b[e] != '\n')
         e++;
-    utf8_to_screen(b, e, a->text, sizeof a->text);
+    utf8_to_screen(b, e, text, W_TEXT);
 }
 
-int weather_parse(const char *buf, unsigned n, struct weather *w, struct answer *a)
+int weather_parse(int status, const char *location, const char *b, unsigned len,
+                  struct weather *w, char *text)
 {
-    unsigned i, hdr, body;
     memset(w, 0, sizeof *w);
-    memset(a, 0, sizeof *a);
-    // The status line: HTTP/1.x, a blank, and three digits.
-    if (n < 12 || memcmp(buf, "HTTP/1.", 7) != 0 || buf[8] != ' ')
-        return W_NOHTTP;
-    for (i = 9; i < 12; i++) {
-        if (buf[i] < '0' || buf[i] > '9')
-            return W_NOHTTP;
-        a->status = a->status * 10 + (buf[i] - '0');
-    }
-    for (hdr = 12; hdr < n && buf[hdr] != '\n'; hdr++)
-        ;
-    hdr++;
-    // The headers end at an empty line, CR LF or LF alone.
-    int ended = 0;
-    for (body = hdr; body < n && !ended;) {
-        unsigned e = body;
-        while (e < n && buf[e] != '\n')
-            e++;
-        if (e == n)
-            return W_SHORT;
-        ended = e == body || (e == body + 1 && buf[body] == '\r');
-        body = e + 1;
-    }
-    if (!ended)
-        return W_SHORT;
-    const char *v;
-    unsigned vn, len = n - body;
-    if (header(buf + hdr, body - hdr, "content-length", &v, &vn)) {
-        unsigned cl = 0;
-        for (i = 0; i < vn && v[i] >= '0' && v[i] <= '9'; i++)
-            cl = cl * 10 + (unsigned)(v[i] - '0');
-        if (i == 0 || i != vn)
-            return W_NOHTTP;
-        if (len < cl)
-            return W_SHORT;
-        len = cl;
-    }
-    const char *b = buf + body;
-    if (a->status != 200) {
-        if (a->status >= 300 && a->status < 400 &&
-            header(buf + hdr, body - hdr, "location", &v, &vn))
-            utf8_to_screen(v, vn, a->text, sizeof a->text);
+    text[0] = 0;
+    if (status != 200) {
+        if (location[0])
+            utf8_to_screen(location, (unsigned)strlen(location), text, W_TEXT);
         else
-            first_line(b, len, a);
+            first_line(b, len, text);
         return W_STATUS;
     }
     // The 5 fields, on the first line of the body.
@@ -307,7 +247,7 @@ int weather_parse(const char *buf, unsigned n, struct weather *w, struct answer 
         }
     if (k != 4 || (e < len && b[e] == '|')) {
         memset(w, 0, sizeof *w);
-        first_line(b, len, a);
+        first_line(b, len, text);
         return W_FIELDS;
     }
     utf8_to_screen(b + s, e - s, f[4], W_TEXT);

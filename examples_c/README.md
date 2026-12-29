@@ -153,7 +153,8 @@ screen, and fetches the weather again every 10 minutes. It can stay on
 for days, as a display on a desk.
 
 The weather comes from [wttr.in](https://wttr.in), a free weather service,
-over plain HTTP, on the board's Ethernet port. The date and the time come
+over HTTP, on the board's Ethernet port, or over HTTPS on the MEGA65,
+with `https://` in the settings. The date and the time come
 from the board's clock, which BASIC's `NTP` sets. The clock keeps
 local time, so `NTP "", "+01:00"` sets it to Central European Time.
 On the MEGA65 the clock keeps running when the power is off. On the
@@ -176,9 +177,10 @@ address yet, the program asks for one by itself, as BASIC's `DHCP`
 does, and so it does when the board has an address but no DNS server,
 the service that turns the name `wttr.in` into an address.
 
-The program needs the core of V2.6 or later, whose font has the blocks
-of the clock and the arrows of the wind. On an older core it says so,
-and returns.
+The program needs the core of V4.0.2 or later, whose monitor has the
+HTTP client that it calls
+([monitor/README.md](../monitor/README.md#http)). On an older core it
+says that it needs the dispatch table 1.15, and returns.
 
 | Key | What it does |
 |---|---|
@@ -198,7 +200,7 @@ comment. For example:
 |---|---|
 | `place NAME` | The place, such as `Copenhagen`, `New York`, or an airport's code, such as `CPH`. Without it, wttr.in guesses the place from the address that the request comes from. |
 | `units m` or `units u` | Metric units (°C), or those of the USA (°F, and the wind in mph). Without it, wttr.in chooses the temperature's unit by the place. The wind is in m/s, unless the units are `u`. |
-| `server NAME[:PORT]` | Another server than `wttr.in`, with port 80 unless one is given. It must answer as wttr.in does (below). |
+| `server [https://]NAME[:PORT]` | Another server than `wttr.in`, with port 80 unless one is given, or with `https://` before it 443, over TLS, on the MEGA65 alone. `server https://wttr.in` fetches from wttr.in with TLS. It must answer as wttr.in does (below). |
 
 A line that the program does not understand is shown in red at the
 start, and the other lines still count. The program reads the first
@@ -223,12 +225,11 @@ know.
 ### When wttr.in changes
 
 wttr.in is a service run by one person, and it may be slow or down at
-times. The program needs plain HTTP, as the board has no encryption
-(HTTPS). If wttr.in ever sends the program to HTTPS, the red line
-shows `HTTP status 301` and the new address. Then a small proxy on a
-computer of the local network can fetch the weather over HTTPS, and
-answer the board over plain HTTP, with the `server` setting pointing to
-it. The proxy gets the request
+times. If it ever sends the program to HTTPS, the program follows, on
+the MEGA65, whose ROM has TLS. The clock must be set for it. On the
+Nexys4DDR the red line then shows `Error -58, no TLS on this board`.
+
+Another server, given with the `server` setting, gets the request
 
     GET /PLACE?format=%l|%C|%t|%w|%h HTTP/1.0
 
@@ -241,7 +242,7 @@ one line of five fields, separated by `|`, as wttr.in does:
 ### Building and testing it
 
 `weather.c` is the program: the screen, the keys, the fetch, and the
-settings. `weather_parse.c` is the text: the settings, the request, and
+settings. `weather_parse.c` is the text: the settings, the URL, and
 the answer, which `make -C examples_c test` checks on the host with the
 answers in `test/`. `make weathertest` at the top runs that, and then
 the whole program in the emulator against a server of the test

@@ -17,7 +17,7 @@ EMU     = nice_cpu/emulator/zig-out/bin/niceemu
 ROOT    = .
 include rom.mk
 
-.PHONY: help test formal lint typecheck diagrams romsize examples demo rom r3 r6 nexys4ddr cor bump release load run mon view sdcard sdnbd flash hwtest linktest sdtest ecma55 tcpsoak tftpd tftptest tcptest tlstest sshtest weathertest screenshottest viewtest cosim cosimtest clean
+.PHONY: help test formal lint typecheck diagrams romsize examples demo rom r3 r6 nexys4ddr cor bump release load run mon view sdcard sdnbd flash hwtest linktest sdtest ecma55 tcpsoak tftpd tftptest tcptest httptest tlstest sshtest weathertest screenshottest viewtest cosim cosimtest clean
 
 # Every target but these needs the nice_cpu submodule
 ifeq ($(wildcard nice_cpu/hdl/src/nice_pkg.vhd),)
@@ -129,6 +129,9 @@ help:
 	@echo "                  against it, without a board"
 	@echo "  make tcptest    check the monitor's TCP in niceemu against tools/lib/tcppeer.py,"
 	@echo "                  and its timers with --step-time, without a board"
+	@echo "  make httptest   check the monitor's HTTP client in niceemu against"
+	@echo "                  tools/lib/tcppeer.py and tlspeer.py, without a board"
+	@echo "                  (needs cryptography)"
 	@echo "  make tlstest    check the ROM's TLS client, and BASIC's TLS, in niceemu against"
 	@echo "                  the TLS servers of tools/lib/tlspeer.py, without a board"
 	@echo "                  (needs cryptography)"
@@ -371,6 +374,12 @@ tcptest: $(EMU) build/rom_test.bin
 	$(MAKE) -C monitor build/tcp.bin build/tcpt.bin build/tcp_c.bin \
 	  build/tcphw.bin
 	$(PYTHON) tools/tcptest.py
+
+# The monitor's HTTP client in niceemu against tools/lib/tcppeer.py and
+# tools/lib/tlspeer.py (doc/HTTP.md, issue #247)
+httptest: $(EMU) build/rom_test.bin build/rom_test_32k.bin
+	$(MAKE) -C monitor build/http_c.bin
+	$(PYTHON) tools/httptest.py
 
 tlstest: $(EMU) build/rom_test.bin build/rom_test_32k.bin
 	$(MAKE) -C tls build/tlsnet.bin

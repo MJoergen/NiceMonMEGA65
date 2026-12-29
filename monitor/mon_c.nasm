@@ -149,6 +149,33 @@ _c_sha512_end
                 ADD     R2, R2, 0x10000000+4*___wasm_memory
                 JMP     SHA512_END
 
+_c_http_open
+                ADD     R1, R1, 0x10000000+4*___wasm_memory
+                ADD     R2, R2, 0x20000000+4*___wasm_memory
+                JMP     HTTP_OPEN
+_c_http_recv
+                ADD     R1, R1, 0x10000000+4*___wasm_memory
+                ADD     R2, R2, 0x20000000+4*___wasm_memory
+                JMP     HTTP_RECV
+_c_http_close
+                ADD     R1, R1, 0x10000000+4*___wasm_memory
+                JMP     HTTP_CLOSE
+; http_info writes the addresses of two texts, words 4 and 5, which the
+; stub turns into C pointers, unless the entry failed
+_c_http_info
+                ADD     R1, R1, 0x10000000+4*___wasm_memory
+                ADD     R2, R2, 0x10000000+4*___wasm_memory
+                PUSH    R2
+                CALL    HTTP_INFO
+                POP     R2
+                TST     R1
+        ?!Z     RET
+                ADD     R2, R2, 16
+                SUB     @R2, @R2, 0x20000000+4*___wasm_memory
+                ADD     R2, R2, 4
+                SUB     @R2, @R2, 0x20000000+4*___wasm_memory
+                RET
+
 ; The control blocks of aead_seal, aead_open, rsa_verify,
 ; ecdsa_verify, and ed25519_sign hold C pointers: the stub copies the block to the stack, each pointer turned
 ; into the address of a window, by a mask of the words that are

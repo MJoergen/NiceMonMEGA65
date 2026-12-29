@@ -1,6 +1,6 @@
 ; The monitor, the program of the ROM at 0x0000 (README.md). The core boots
 ; from it at reset. It gives the programs at 0x40000 a hardware abstraction
-; layer, the HAL: sixty-three routines, called through the dispatch table at
+; layer, the HAL: seventy-six routines, called through the dispatch table at
 ; the start of the ROM, and its main loop is BASIC's (issue #54), whose
 ; statements are typed on the keyboard or sent over the line, and shown
 ; on the screen and the line.
@@ -31,7 +31,7 @@
 ; does, and the monitor knows of BASIC only its two vectors, so neither
 ; reaches a label of the other.
 ;
-; The monitor is this file and seven more, which the Makefile joins after
+; The monitor is this file and nine more, which the Makefile joins after
 ; it, in this order, so that the dispatch table is at 0:
 ;
 ; - monitor_sd.nasm: the SD cards below the file system, the sector
@@ -53,6 +53,10 @@
 ; - monitor_basic.nasm: the loader of BASIC's image from a card, which
 ;   the cold start runs before it locks BASIC's part of the ROM (issue
 ;   #153, doc/BASIC_ROM.md).
+; - monitor_tls.nasm: the entries 46 to 72 of TLS and SSH, which go to the
+;   TLS image's vectors (issues #235, #245, and #246).
+; - monitor_http.nasm: the HTTP client, the entries 73 to 76 (issue #247,
+;   doc/HTTP.md).
 ; - common.nasm: what both images share, each with a copy of its own:
 ;   the addresses of the devices that both use, BASIC's vectors, the
 ;   packed texts of puts_b, IP addresses, and the conversions of a date
@@ -250,7 +254,7 @@ V_T             .EQU    0xFFFFFEE0      ; 24 words for TAB, to 0xFFFFFEF7
 COLOR           .EQU    MON_FG_WHITE+MON_BG_BLACK  ; the color at the cold start
 OUT_LINE        .EQU    1
 OUT_SCREEN      .EQU    2
-TABLE_VERSION   .EQU    0x0001000E      ; what mon_version returns: 1.14
+TABLE_VERSION   .EQU    0x0001000F      ; what mon_version returns: 1.15
 PAGE            .EQU    ROWS-1          ; the rows of a Page Up or Page Down
 LINKS           .EQU    0xFFFFFFFE      ; scr_links's bits, 1 to ROWS-1
 SCR_MAX         .EQU    0x7FFF          ; the largest display offset
@@ -336,6 +340,10 @@ SCR_MAX         .EQU    0x7FFF          ; the largest display offset
                 MOVE    PC, sha512_init  ; 70 at 0x8C, monitor_tls.nasm
                 MOVE    PC, sha512_end  ; 71 at 0x8E, monitor_tls.nasm
                 MOVE    PC, ed25519_sign  ; 72 at 0x90, monitor_tls.nasm
+                MOVE    PC, http_open   ; 73 at 0x92, monitor_http.nasm
+                MOVE    PC, http_recv   ; 74 at 0x94, monitor_http.nasm
+                MOVE    PC, http_info   ; 75 at 0x96, monitor_http.nasm
+                MOVE    PC, http_close  ; 76 at 0x98, monitor_http.nasm
 
 ; mon_reset: the cold start, entry 0, which reset runs and a program may
 ; call. F1, F0, and U of the SR are cleared, the FPU's stack emptied and

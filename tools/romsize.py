@@ -79,6 +79,7 @@ ROM_PARTS = {
     "monitor_clock.nasm": "The clock: `clock_set`, the dates of files, and the real-time clock",
     "monitor_basic.nasm": "The loader of BASIC's image from a card",
     "monitor_tls.nasm": "The entries of TLS, which go to the TLS image",
+    "monitor_http.nasm": "The HTTP client",
     "tls.nasm": "The header, the vectors, and the TLS area",
     "tls_lib.nasm": "The MPU's names and the word addresses of the entries",
     "tls_sha.nasm": "SHA-256",

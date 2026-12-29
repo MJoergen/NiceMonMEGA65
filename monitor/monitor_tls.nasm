@@ -91,9 +91,10 @@ ed25519_sign
                 MOVE    R6, TLS_VECTORS+54
 
 ; tls_gate: to the vector at R6, when the TLS image is there, and else
-; R1 = MON_E_NOTLS
+; R1 = MON_E_NOTLS, and R2 = 0, no alert, for tls_open and tls_state
 tls_gate
                 CMP     @TLS_H_MAGIC, TLS_MAGIC
         ?Z      JMP     R6
                 MOVE    R1, MON_E_NOTLS
+                CLR     R2
                 RET

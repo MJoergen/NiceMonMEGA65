@@ -1182,7 +1182,7 @@ files_end
                 CLR     @V_OPEN
                 CMP     R1, 0xFFFFFFFE
         ?Z      JMP     tput_abort      ; which returns to the caller
-                CMP     R1, HTTP_OPEN
+                CMP     R1, OPEN_HTTP
         ?Z      JMP     h_close         ; which returns to the caller
                 TST     R1
         ?N      JMP     udp_end         ; which returns to the caller, basic_net.nasm

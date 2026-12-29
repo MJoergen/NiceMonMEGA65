@@ -220,8 +220,8 @@ prog_drop
 ; A channel of TCP OPEN with TLS (issue #235, doc/TLS.md) is the one
 ; whose word V_TLSCH has: its TCP, SEND, TCP$, TCPSTATE, and CLOSE go to
 ; the entries 47 to 50, tls_send to tls_close. One connection of TLS is
-; open at a time, as the monitor has one TLS area: V_TLSCH is -1 while
-; HTTP$ has it. Each way that a channel closes, or that BASIC forgets
+; open at a time, as the monitor has one TLS area, which HTTP$ takes for
+; its call through the monitor's HTTP client. Each way that a channel closes, or that BASIC forgets
 ; it, frees the TLS area too, with tls_close of -1 where the handle is
 ; gone or aborted. A failure of TLS on the channel, MON_E_NOTLS to
 ; MON_E_TLSCERT, which tls_fail gives the numbers E_TLSNO to E_TLSCERT,
@@ -237,7 +237,7 @@ prog_drop
 ; statement or the function on that channel that meets it, not by one on
 ; another. TCP$ gives the bytes that came before it first.
 V_TCH           .EQU    0xFFFFE914      ; the block of each channel, or 0, TCH_N words
-V_TLSCH         .EQU    0xFFFFE7DD      ; the word of V_TCH of the channel with TLS, -1 for HTTP$, or 0
+V_TLSCH         .EQU    0xFFFFE7DD      ; the word of V_TCH of the channel with TLS, or 0
 TCH_N           .EQU    4               ; the channels, as many as the monitor's connections
 TCP_CB          .EQU    32              ; the words of the monitor's control block before its rings
 TCH_RIP         .EQU    6               ; in a block: the peer's IP address, the control block's word 5
@@ -1656,34 +1656,27 @@ tput_abort
 ; #170, doc/BASIC.md, "HTTP"), which sprimary calls through SFNS with R8
 ; after the token.
 ;
-; HTTP$ fetches http://H$P$ with GET and HTTP/1.0, and gives the body,
-; decoded from UTF-8 to the codes of the screen. H$ is a name or an IP
-; address, which dns_lookup takes, with :PORT or not, 80 by default, and
-; P$ starts with a /. With https:// before the name, in either case, the
-; port is 443 by default, and then, or on port 443, the connection has TLS
-; (issue #235): tls_open after tcp_open, the entries of TLS for the
-; bytes, and V_TLSCH -1 while it is open. The connection is a TCP connection of the entries
-; 26 to 30, whose control block is a block of the heap, with no owner,
-; for the call alone: no block is made while the ROM has it, as a sweep
-; would move it, so the body's block, of HTTP_BODY characters, is made
-; first, in the slot of the result. V_OPEN is HTTP_OPEN while it is
-; open, so that files_end closes it after an error or the break key,
-; and every way out closes it with an abort, which frees the handle at
-; once. The answer is read in parts of up to HTTP_RX bytes into V_TBUF,
-; and each byte goes to h_byte: the status line, the headers, whose
-; Content-Length and Location it keeps, and the body. The whole exchange
-; waits HTTP_WAIT microseconds at most, and polls the console, so that
-; CTRL-C breaks it. The registers R9-R12 are kept, which the expression
-; that calls it may hold.
-HTTP_RX         .EQU    512             ; the bytes of the ring received,
-HTTP_RINGS      .EQU    0x02000100      ; and the rings as tcp_open takes them, 512 and 256
-HTTP_CB         .EQU    224             ; the words of the control block: 32, and the rings packed
+; HTTP$ fetches http://H$P$ with the monitor's HTTP client, http_open to
+; http_close (issue #247, doc/HTTP.md), which follows redirects and joins
+; chunks, and gives the body, decoded from UTF-8 to the codes of the
+; screen. H$ is a name or an IP address, with :PORT or not, or with
+; https:// before it, in either case, for TLS (issue #235), and P$ starts
+; with a /. The client's session block is a block of the heap, with no
+; owner, for the call alone: no block is made while the ROM has it, as a
+; sweep would move it, so the body's block, of HTTP_BODY characters, is
+; made first, in the slot of the result. V_OPEN is OPEN_HTTP while the
+; block has a session, so that files_end closes it after an error or the
+; break key. The body is read in parts of up to HTTP_RX bytes into V_TBUF,
+; and each byte goes to h_byte. The exchange waits HTTP_WAIT microseconds
+; at most, and polls the console, so that CTRL-C breaks it, but while the
+; client looks up a name or shakes hands. The registers R9-R12 are kept,
+; which the expression that calls it may hold.
+HTTP_RX         .EQU    512             ; the bytes read at once, up to TFTP_MAX
 HTTP_BODY       .EQU    257             ; the characters of the body's block: a string, and a CR LF
 HTTP_WAIT       .EQU    20000000        ; the microseconds of the exchange at most
-HTTP_LINE       .EQU    95              ; the characters of a header's line kept at V_TPKT
-HTTP_OPEN       .EQU    0xFFFFFFFD      ; V_OPEN while the connection is open, -3
-V_REQ           .EQU    V_NAME          ; the request, a byte a word, up to V_TSRC, 900 words,
-V_HDST          .EQU    V_NAME          ; and after it is sent, the text of DS$ for a status
+OPEN_HTTP       .EQU    0xFFFFFFFD      ; V_OPEN while the session is open, -3
+V_REQ           .EQU    V_NAME          ; the URL, a byte a word, up to V_TSRC, 900 words,
+V_HDST          .EQU    V_NAME          ; and once http_open has it, the text of DS$ for a status
 E_HNOTHTTP      .EQU    -67             ; the errors of HTTP$, which no entry returns: not HTTP,
 E_HSHORT        .EQU    -68             ; an answer cut short,
 E_HSTATUS       .EQU    -69             ; and a status other than 200
@@ -1710,10 +1703,10 @@ f_http
         ?!Z     JMP     err_syntax
                 CALL    sexpr           ; P$
                 CALL    rpar
-                MOVE    R1, HTTP_CB
+                MOVE    R1, MON_HTTP_WORDS
                 NOT     R2, R0          ; a block with no owner
                 CALL    salloc
-                MOVE    R11, R1         ; the control block
+                MOVE    @V_HBLK, R1     ; the session's block
 ; From here on no block is made, and no string moves
                 CALL    s_top
                 MOVE    R9, R3          ; P$'s entry, after H$'s and the body's
@@ -1722,164 +1715,64 @@ f_http
                 CMP     @R1, 0x2F       ; /
         ?!Z     JMP     err_quant
                 MOVE    @V_HBODY, @-4[R3]
+; The URL, H$ with http:// before it, but with its own https://, and P$
                 MOVE    R4, V_REQ
-                MOVE    R1, TEXT_B+4*S_HGET
-                CALL    h_text
+                CALL    h_https
+        ?Z      JMP     :++
+                MOVE    R1, TEXT_B+4*S_HTTP
+:
+                MOVE[M] @R4++, @R1++
+        ?!Z     JMP     :-
+                DEC     R4, R4
+:
+                MOVE    R1, @-2[R9]
+                MOVE    R2, @-1[R9]
+                CALL    s_copy          ; H$
                 MOVE    R1, @R9
                 MOVE    R2, @1[R9]
                 CALL    s_copy          ; P$
-                MOVE    R1, TEXT_B+4*S_HHOST
-                CALL    h_text
-                MOVE    R10, R4         ; the host's first character
-                MOVE    R1, @-2[R9]
-                MOVE    R2, @-1[R9]
-                CALL    h_https
-                PUSH    R3              ; the port by default
-                CALL    s_copy          ; H$
-                MOVE    R12, R4         ; the word after it
-                MOVE    R1, TEXT_B+4*S_HAGENT
-                CALL    h_text
-                MOVE    R1, TEXT_B+4*VERSION
-                CALL    h_text
-                MOVE    R1, TEXT_B+4*S_HEND
-                CALL    h_text
-                MOVE    @V_HN, R4       ; the request's end, until it is sent
-; The port after a colon, which ends the host
-                POP     R1
-                MOVE    @V_TPORT, R1
-                MOVE    R1, R10
-:
-                CMP     R1, R12
-        ?Z      JMP     h_host          ; no port
-                CMP     @R1++, 0x3A     ; :
-        ?!Z     JMP     :-
-                DEC     R5, R1          ; the colon
-                CMP     R1, R12
-        ?Z      JMP     err_quant       ; a port without digits
-                CLR     R2
-:
-                CMP     R1, R12
-        ?Z      JMP     :+
-                SUB     R3, @R1++, 0x30
-                CMP     R3, 10
-        ?!C     JMP     err_quant       ; no digit
-                ADD     R2, R2, R2      ; R2 is 10 * R2 + the digit
-                ADD     R3, R3, R2
-                SHL     R2, R2, 2
-                ADD     R2, R2, R3
-                CMP     R2, 0x10000
-        ?!C     JMP     err_quant
-                JMP     :-
-:
-                TST     R2
-        ?Z      JMP     err_quant       ; port 0
-                MOVE    @V_TPORT, R2
-                MOVE    R12, R5
-h_host
-                CMP     R10, R12
-        ?Z      JMP     err_quant       ; no host
-                MOVE    R6, @R12        ; the host with a 0 after it, for dns_lookup
-                PUSH    R6
-                CLR     @R12
-                MOVE    R1, R10
-                MOVE    R2, V_TSRV
-                CALL    DNS_LOOKUP
-                POP     R6
-                MOVE    @R12, R6
-                TST     R1
-        ?!Z     JMP     io_fail
-                MOVE    R1, R11
-                MOVE    R2, @V_TSRV
-                MOVE    R3, @V_TPORT
-                MOVE    R4, HTTP_RINGS
-                CALL    TCP_OPEN
-                TST     R1
-        ?N      JMP     io_fail
-                MOVE    @V_TTID, R1     ; the handle
-                MOVE    @V_OPEN, HTTP_OPEN
-                MOVE    @V_TTIME, @io.us
-                MOVE    R1, @-2[R9]     ; TLS after https://, or on port 443
-                MOVE    R2, @-1[R9]
-                CALL    h_https
-                CMP     R3, 443
-        ?Z      JMP     h_tls
-                CMP     @V_TPORT, 443
-        ?!Z     JMP     :+
-h_tls
-                MOVE    R6, @R12        ; the host with a 0 after it
-                PUSH    R6
-                CLR     @R12
-                MOVE    R1, @V_TTID
-                MOVE    R2, R10
-                CALL    TLS_OPEN
-                POP     R6
-                MOVE    @R12, R6
-                TST     R1
-        ?!Z     JMP     h_tlsfail
-                MOVE    @V_TLSCH, 0xFFFFFFFF
-:
-; The request, in the parts that the ring to send takes
-                MOVE    R9, V_REQ
-                SUB     R10, @V_HN, R9
-h_send
-                MOVE    R1, @V_TTID
-                MOVE    R2, R9
-                MOVE    R3, R10
-                CALL    h_tsend
-                TST     R1
-        ?N      JMP     h_fail
-                ADD     R9, R9, R1
-                SUB[M]  R10, R10, R1
-        ?Z      JMP     :+
-                CALL    h_wait
-                JMP     h_send
-; The answer
-:
+                CLR     @R4
                 CLR     @V_HN
                 CLR     @V_HNEED
-                CLR     @V_HLINE
-                NOT     @V_HCL, R0
                 CLR     @V_HSTAT
                 CLR     @V_HDS
+                MOVE    @V_OPEN, OPEN_HTTP
+                MOVE    R1, @V_HBLK
+                MOVE    R2, V_REQ
+                CALL    HTTP_OPEN
+                TST     R1
+        ?!Z     JMP     h_fail
+                MOVE    @V_HTIME, @io.us
 h_recv
-                MOVE    R1, @V_TTID
+                MOVE    R1, @V_HBLK
                 MOVE    R2, V_TBUF
                 MOVE    R3, HTTP_RX
-                CALL    h_trecv
-                TST     R1
+                CALL    HTTP_RECV
+                MOVE[M] R10, R1
         ?Z      JMP     h_idle
+        ?!N     JMP     :+
                 CMP     R1, MON_E_TEOF
-        ?Z      JMP     h_end
-                TST     R1
-        ?N      JMP     h_fail
-                MOVE    R9, V_TBUF
-                ADD     R10, R9, R1
+        ?!Z     JMP     h_fail
+                CLR     R10             ; the end, with no byte
 :
-                CMP     R9, R10
-        ?Z      JMP     h_recv
+                TST     @V_HSTAT
+        ?Z      CALL    h_info
+                TST     R10
+        ?Z      JMP     h_end
+                MOVE    R9, V_TBUF
+                ADD     R10, R10, R9
+:
                 MOVE    R1, @R9++
                 CALL    h_byte
-                TST     @V_HCL
+                CMP     R9, R10
         ?!Z     JMP     :-
-                CMP     @V_HLINE, 0xFFFFFFFF
-        ?!Z     JMP     :-
-                JMP     h_end           ; the body's bytes of Content-Length
+                JMP     h_recv
 h_idle
                 CALL    h_wait
                 JMP     h_recv
 ; The end of the answer: the body, without a line end at its end, in
 ; the slot of the result, or the error
 h_end
-                MOVE    R1, E_HNOTHTTP
-                TST     @V_HSTAT
-        ?Z      JMP     h_fail          ; no status line
-                MOVE    R1, E_HSHORT
-                CMP     @V_HLINE, 0xFFFFFFFF
-        ?!Z     JMP     h_fail          ; in the headers
-                MOVE[M] R2, @V_HCL
-        ?N      JMP     :+
-        ?!Z     JMP     h_fail          ; fewer bytes than Content-Length
-:
                 CMP     @V_HSTAT, 200
         ?!Z     JMP     h_status
                 TST     @V_HNEED
@@ -1909,94 +1802,87 @@ h_end
                 POP     R10
                 POP     R9
                 RET
+; h_status: a status other than 200, and h_raise: the failure R1, raised
+; with io_fail once the session is closed
 h_status
                 MOVE    R1, E_HSTATUS
-; h_fail: the connection closed, and the failure R1 raised with io_fail,
-; or with tls_fail for one of TLS, with the alert of tls_state
+h_raise
+                PUSH    R1
+                CALL    h_close
+                POP     R1
+                JMP     io_fail
+; h_fail: the failure R1 of an entry of HTTP, with R2 the alert of TLS: an
+; Illegal quantity for a URL that cannot be used, or raised as BASIC's own
+; error, or with tls_fail
 h_fail
-                CMP     @V_TLSCH, 0xFFFFFFFF
-        ?!Z     JMP     :+
-                SUB     R2, R1, MON_E_TLSCERT
-                CMP     R2, MON_E_NOTLS-MON_E_TLSCERT+1
-        ?!C     JMP     :+
-                MOVE    R1, @V_TTID
-                CALL    TLS_STATE
-h_tlsfail
+                CMP     R1, MON_E_HTTPURL
+        ?Z      JMP     h_quant
+                SUB     R3, R1, MON_E_HTTPSHORT
+                CMP     R3, MON_E_HTTPBAD-MON_E_HTTPSHORT+1
+        ?C      ADD     R1, R1, E_HSHORT-MON_E_HTTPSHORT
+        ?C      JMP     h_raise
                 PUSH    R1
                 PUSH    R2
                 CALL    h_close
                 POP     R2
                 POP     R1
                 JMP     tls_fail
-:
-                PUSH    R1
+h_quant
                 CALL    h_close
-                POP     R1
-                JMP     io_fail
+                JMP     err_quant
 h_long
                 CALL    h_close
                 JMP     err_strlong
-h_nothttp
-                MOVE    R1, E_HNOTHTTP
-                JMP     h_fail
 
-; h_close: the connection of HTTP$ aborted, which frees its handle at
-; once, also for files_end, and its TLS area. Uses R1-R6.
+; h_close: the session of HTTP$ closed, also for files_end. Uses R1-R6.
 h_close
                 CLR     @V_OPEN
-                CMP     @V_TLSCH, 0xFFFFFFFF
-        ?!Z     JMP     :+
-                CLR     @V_TLSCH
-                MOVE    R1, 0xFFFFFFFF
-                CALL    TLS_CLOSE
-:
-                MOVE    R1, @V_TTID
-                ONE     R2
-                JMP     TCP_CLOSE       ; which returns to the caller
+                MOVE    R1, @V_HBLK
+                JMP     HTTP_CLOSE      ; which returns to the caller
 
-; h_tsend and h_trecv: tcp_send and tcp_recv of R1, R2, and R3, or
-; tls_send and tls_recv while HTTP$ has TLS. Use R1-R6.
-h_tsend
-                CMP     @V_TLSCH, 0xFFFFFFFF
-        ?Z      JMP     TLS_SEND        ; which returns to the caller
-                JMP     TCP_SEND
-h_trecv
-                CMP     @V_TLSCH, 0xFFFFFFFF
-        ?Z      JMP     TLS_RECV        ; which returns to the caller
-                JMP     TCP_RECV
-
-; h_https: R1 and R2 a string's first character and its length: past
-; https://, in either case, with R3 443, the port by default, else as
-; they are, with R3 80. Uses R3, R5, and R6.
+; h_https: Z when H$, whose entry is before R9's, starts with https://, in
+; either case. Uses R1-R3 and R5.
 h_https
-                MOVE    R3, 80
-                CMP     R2, 8
-        ?C      RET
-                PUSH    R4
-                MOVE    R5, R1
-                MOVE    R6, h_pfx
+                CMP     @-1[R9], 8
+        ?C      RET                     ; not Z
+                MOVE    R1, @-2[R9]
+                MOVE    R2, TEXT_B+4*S_HTTPS
 :
-                MOVE[M] R3, @R6++
-        ?Z      JMP     :+              ; all 8
-                OR      R4, @R5++, 0x20
-                CMP     R4, R3
+                MOVE[M] R3, @R2++
+        ?Z      RET
+                OR      R5, @R1++, 0x20
+                CMP     R5, R3
         ?Z      JMP     :-
-                MOVE    R3, 80
-                POP     R4
                 RET
+
+; h_info: once the headers are read, the status, and for one other than 200
+; the text for DS$: the Location, if there is one, with which the status is
+; raised at once, as the client did not follow it. Uses R1-R6.
+h_info
+                MOVE    R1, @V_HBLK
+                MOVE    R2, V_TPKT
+                CALL    HTTP_INFO
+                MOVE    @V_HSTAT, @V_TPKT
+                CMP     @V_TPKT, 200
+        ?Z      RET
+                MOVE    R1, @V_TPKT+5
+                MOVE    R4, V_HDST
 :
-                ADD     R1, R1, 8
-                SUB     R2, R2, 8
-                MOVE    R3, 443
-                POP     R4
-                RET
-h_pfx           .DAT    0x68, 0x74, 0x74, 0x70, 0x73, 0x3A, 0x2F, 0x2F, 0  ; https://
+                MOVE[M] R2, @R1++
+        ?Z      JMP     :+
+                MOVE    @R4++, R2
+                CMP     R4, V_HDST+DSS_MAX
+        ?!Z     JMP     :-
+:
+                SUB[M]  @V_HDS, R4, V_HDST
+        ?Z      RET
+                JMP     h_status
 
 ; h_wait: the timeout of HTTP$, MON_E_TTIMEOUT, when the exchange took
 ; HTTP_WAIT microseconds; else the console polled, so that CTRL-C is a
 ; break, at the statement, which CONT runs again. Uses R1-R6.
 h_wait
-                SUB     R1, @io.us, @V_TTIME
+                SUB     R1, @io.us, @V_HTIME
                 CMP     R1, HTTP_WAIT
         ?!C     JMP     :+
                 PUSH    R8
@@ -2006,133 +1892,12 @@ h_wait
                 RET
 :
                 MOVE    R1, MON_E_TTIMEOUT
-                JMP     h_fail
+                JMP     h_raise
 
-; h_text: the packed text at the byte address R1, up to its 0, to the
-; words from R4, a byte a word, with CR LF for each |. Uses R1-R3.
-h_text
-                MOVE[M] R2, @R1++
-        ?Z      RET
-                CMP     R2, 0x7C        ; |
-        ?Z      MOVE    @R4++, 13
-        ?Z      MOVE    R2, 10
-                MOVE    @R4++, R2
-                JMP     h_text
-
-; h_byte: the byte R1 of the answer, in the status line or a header, or
-; in the body: of a status of 200 decoded from UTF-8 into the body, else
-; its first line kept for DS$, after which the status is raised. Uses
-; R1-R7.
+; h_byte: the byte R1 of the body: of a status of 200 decoded from UTF-8
+; into the body's block, else its first line kept for DS$, after which the
+; status is raised. Uses R1-R7.
 h_byte
-                MOVE[M] R2, @V_HLINE
-        ?N      JMP     h_body
-                CMP     R1, 10          ; LF
-        ?Z      JMP     :+
-                CMP     R2, HTTP_LINE
-        ?!C     RET                     ; past what is kept
-                MOVE    @V_TPKT[R2], R1
-                ADD     @V_HLINE, R2, 1
-                RET
-:
-                CLR     @V_HLINE
-                TST     R2
-        ?Z      JMP     :+
-                CMP     @V_TPKT-1[R2], 13  ; CR
-        ?Z      DEC     R2, R2
-:
-                TST     @V_HSTAT
-        ?Z      JMP     h_first
-                TST     R2
-        ?Z      JMP     h_hend
-                MOVE    R1, TEXT_B+4*S_HLEN
-                CALL    h_hdr
-        ?Z      JMP     h_clen
-                MOVE    R1, TEXT_B+4*S_HLOC
-                CALL    h_hdr
-        ?!Z     RET
-                MOVE    R4, V_HDST      ; Location: its value, for DS$
-:
-                CMP     R3, R2
-        ?Z      JMP     :+
-                MOVE    @R4++, @V_TPKT[R3]
-                MOVE    R3++, R3
-                JMP     :-
-:
-                SUB     @V_HDS, R4, V_HDST
-                RET
-h_clen
-                CLR     R4              ; Content-Length: its digits, from
-                MOVE    R6, R3          ; the first
-:
-                CMP     R3, R2
-        ?Z      JMP     :+
-                SUB     R5, @V_TPKT[R3], 0x30
-                CMP     R5, 10
-        ?!C     JMP     :+
-                CMP     R4, 0x1000000
-        ?!C     JMP     :+              ; more than any body
-                ADD     R4, R4, R4
-                ADD     R5, R5, R4
-                SHL     R4, R4, 2
-                ADD     R4, R4, R5
-                MOVE    R3++, R3
-                JMP     :-
-:
-                CMP     R3, R6
-        ?!Z     MOVE    @V_HCL, R4      ; with no digit, as with no header
-                RET
-; The status line, HTTP/ and the version, a blank, and the 3 digits
-h_first
-                MOVE    R1, TEXT_B+4*S_HTTP
-                CLR     R3
-:
-                MOVE[M] R4, @R1++
-        ?Z      JMP     :+
-                CMP     R3, R2
-        ?Z      JMP     h_nothttp
-                CMP     @V_TPKT[R3], R4
-        ?!Z     JMP     h_nothttp
-                MOVE    R3++, R3
-                JMP     :-
-:
-                CMP     R3, R2
-        ?Z      JMP     h_nothttp
-                CMP     @V_TPKT[R3], 0x20
-                MOVE    R3++, R3
-        ?!Z     JMP     :-
-                CLR     R4
-                MOVE    R5, 3
-:
-                CMP     R3, R2
-        ?Z      JMP     h_nothttp
-                SUB     R6, @V_TPKT[R3], 0x30
-                CMP     R6, 10
-        ?!C     JMP     h_nothttp
-                ADD     R4, R4, R4
-                ADD     R6, R6, R4
-                SHL     R4, R4, 2
-                ADD     R4, R4, R6
-                MOVE    R3++, R3
-                DEC[M]  R5, R5
-        ?!Z     JMP     :-
-                TST     R4
-        ?Z      JMP     h_nothttp
-                MOVE    @V_HSTAT, R4
-                RET
-; The empty line after the headers: the body, or for another status
-; with a Location, that status
-h_hend
-                NOT     @V_HLINE, R0
-                CMP     @V_HSTAT, 200
-        ?Z      RET
-                TST     @V_HDS
-        ?Z      RET
-                JMP     h_status
-h_body
-                MOVE[M] R2, @V_HCL
-        ?N      JMP     :+
-                DEC     @V_HCL, R2
-:
                 CMP     @V_HSTAT, 200
         ?Z      JMP     h_utf8
                 CMP     R1, 10          ; the end of another status's first line
@@ -2220,38 +1985,6 @@ h_put
                 ADD     R3, R2, @V_HBODY
                 MOVE    @R3, R1
                 ADD     @V_HN, R2, 1
-                RET
-
-; h_hdr: Z when the line at V_TPKT, of R2 characters, is the header of
-; the name at the byte address R1, in lower case with its colon, in any
-; case, with R3 at its value, after the blanks. Uses R1 and R3-R6.
-h_hdr
-                CLR     R3
-:
-                MOVE[M] R4, @R1++
-        ?Z      JMP     :+
-                CMP     R3, R2
-        ?Z      JMP     :++             ; the line is shorter
-                MOVE    R5, @V_TPKT[R3]
-                SUB     R6, R5, 0x41
-                CMP     R6, 26
-        ?C      ADD     R5, R5, 0x20    ; in lower case
-                CMP     R5, R4
-        ?!Z     RET
-                MOVE    R3++, R3
-                JMP     :-
-:
-                CMP     R3, R2
-        ?Z      RET                     ; Z
-                CMP     @V_TPKT[R3], 0x20
-        ?!Z     JMP     h_yes
-                MOVE    R3++, R3
-                JMP     :-
-:
-                CMP     R0, 1           ; not Z
-                RET
-h_yes
-                CMP     R0, R0          ; Z
                 RET
 
 ; URL$(S$): S$ percent-encoded for the path of a URL: a letter, a digit,
@@ -2382,17 +2115,9 @@ S_NTPBAD
                 .DAT    0
 S_NTPKOD
                 .ASCII_B 'The time server refused: '
-S_HGET          .ASCII_B 'GET '
+S_HTTP          .ASCII_B 'http://'
+S_HTTPS         .ASCII_B 'https://'
                 .DAT    0
-S_HHOST         .ASCII_B ' HTTP/1.0|Host: '
-                .DAT    0
-S_HAGENT
-                .ASCII_B '|User-Agent: NiceMon-BASIC/'
-S_HEND          .ASCII_B '|Connection: close||'
-                .DAT    0
-S_HTTP          .ASCII_B 'HTTP/'
-S_HLEN          .ASCII_B 'content-length:'
-S_HLOC          .ASCII_B 'location:'
 S_HNOT          .ASCII_B 'Not an HTTP server'
 S_HSHORT
                 .ASCII_B 'The answer of the server was cut short'

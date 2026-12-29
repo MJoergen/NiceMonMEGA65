@@ -444,7 +444,8 @@ a server by its name:
     PRINT HTTP$("wttr.in", "/Copenhagen?format=3")
 
 shows the weather of Copenhagen in one line. The first string is the
-server, and the second the path of the page. With `https://` before
+server, and the second the path of the page. A page that moved is
+fetched from its new address. With `https://` before
 the server, as in `HTTP$("https://wttr.in", "/Oslo?format=3")`, the
 page comes encrypted over HTTPS, on the MEGA65. HTTPS checks the
 server's certificates against the roots that the ROM trusts, which

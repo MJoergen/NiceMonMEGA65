@@ -11,12 +11,13 @@ BASIC's IP "10.0.0.9" gives the address, and PROGRAM, typed before its
 RUN, fetches the paths: a body in UTF-8 with the arrows and the blocks,
 Content-Length shorter than what the server sends, and one with no
 digits, which counts as none, line ends inside the body and at its end,
-the longest body and two too long, the statuses 404, 301 with a
-Location, and 500 with a line of text, answers that are not HTTP or are
+the longest body and two too long, the statuses 404, and 500 with a
+line of text, redirects that the client follows, and two that it does not
+(issue #247), chunks, one of which ends inside a character of UTF-8, answers that are not HTTP or are
 cut short, bytes that are no UTF-8, an empty body, a refused port, a
 name with no DNS server, URL$, and a path and a port that are an Illegal
 quantity. Its TRAP prints each error's ER, DS, and DS$, and goes on
-after it. Its 18 connections, more than the 4 handles of TCP, show that
+after it. Its connections, more than the 4 handles of TCP, show that
 each frees its handle. The checks read what RUN prints, a line each, and
 the requests that the peer got.
 
@@ -47,7 +48,12 @@ ANSWERS: Dict[str, bytes] = {
     "/256": OK + b"x" * 256,
     "/long": OK + b"x" * 300,
     "/404": b"HTTP/1.0 404 Not Found\r\n\r\nNo such page\n",
-    "/301": b"HTTP/1.1 301 Moved Permanently\r\nLocation: https://example.com/x\r\n\r\nMoved",
+    "/301": b"HTTP/1.1 301 Moved Permanently\r\nLocation: /ok\r\n\r\nMoved",
+    "/dir/302": b"HTTP/1.1 302 Found\r\nLocation: ../len\r\n\r\nMoved",
+    "/ftp": b"HTTP/1.1 302 Found\r\nLocation: ftp://example.com/x\r\n\r\nMoved",
+    "/loop": b"HTTP/1.1 302 Found\r\nLocation: /loop\r\n\r\nMoved",
+    "/chunks": b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+               b"3\r\n8 \xc2\r\n3\r\n\xb0C\n\r\n0\r\n\r\n",
     "/500": b"HTTP/1.1 500 Internal Server Error\r\n\r\nUnknown location; please try again\n",
     "/nothttp": b"SSH-2.0-OpenSSH\r\n",
     "/short": b"HTTP/1.0 200 OK\r\nContent-Length: 10\r\n\r\nabc",
@@ -69,7 +75,11 @@ PROGRAM = [
     '70 PRINT HTTP$("10.0.0.2", "/256")',
     '80 PRINT HTTP$("10.0.0.2", "/long")',
     '90 PRINT HTTP$("10.0.0.2", "/404")',
-    '100 PRINT HTTP$("10.0.0.2", "/301")',
+    '100 PRINT "["; HTTP$("10.0.0.2", "/301"); "]"',
+    '102 PRINT "["; HTTP$("10.0.0.2", "/dir/302"); "]"',
+    '104 PRINT HTTP$("10.0.0.2", "/ftp")',
+    '106 PRINT HTTP$("10.0.0.2", "/loop")',
+    '108 PRINT "["; HTTP$("10.0.0.2", "/chunks"); "]"',
     '110 PRINT HTTP$("10.0.0.2", "/500")',
     '120 PRINT HTTP$("10.0.0.2", "/nothttp")',
     '130 PRINT HTTP$("10.0.0.2", "/short")',
@@ -98,7 +108,11 @@ WANT = [
     "E 23 0 ",
     "E 23 0 ",
     "E 4 69 HTTP status 404, No such page",
-    "E 113 69 HTTP status 301, https://example.com/x",
+    "[Copenhagen: +8\xb0C]",
+    "[Hello]",
+    "E 113 69 HTTP status 302, ftp://example.com/x",
+    "E 113 69 HTTP status 302, /loop",
+    "[8 \xb0C]",
     "E 113 69 HTTP status 500, Unknown location; please try again",
     "E 113 67 Not an HTTP server",
     "E 113 68 The answer of the server was cut short",
@@ -181,9 +195,9 @@ def main() -> None:
         line = got[k] if k < len(got) else "(none)"
         check(f"line {k + 1} of RUN: {want!r}", line == want, line)
     ok = [r for r in requests if r.startswith(b"GET /ok ")]
-    request = (b"GET /ok HTTP/1.0\r\nHost: 10.0.0.2\r\nUser-Agent: NiceMon-BASIC/V9.9\r\n"
+    request = (b"GET /ok HTTP/1.0\r\nHost: 10.0.0.2\r\nUser-Agent: NiceMon/V9.9\r\n"
             b"Connection: close\r\n\r\n")
-    check("the request of /ok", ok == [request], repr(ok))
+    check("the request of /ok", ok[:1] == [request], repr(ok))
     glyphs = [r for r in requests if r.startswith(b"GET /glyphs ")]
     check("the Host of /glyphs has the port", len(glyphs) == 1
           and b"\r\nHost: 10.0.0.2:80\r\n" in glyphs[0], repr(glyphs))

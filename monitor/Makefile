@@ -185,6 +185,10 @@ $(BUILD)/hello_c.bin: test/hello.c mon.h mon.nasm $(TOOLS) | $(BUILD)
 $(BUILD)/tcp_c.bin: test/tcp_c.c mon.h mon.nasm mon_c.nasm $(TOOLS) | $(BUILD)
 	@$(NICEBUILD) --monitor --asm mon.nasm --asm mon_c.nasm -I . -o $@ test/tcp_c.c
 
+# The test of the HTTP client's entries from C, which tools/httptest.py runs
+$(BUILD)/http_c.bin: test/http_c.c mon.h mon.nasm mon_c.nasm $(TOOLS) | $(BUILD)
+	@$(NICEBUILD) --monitor --asm mon.nasm --asm mon_c.nasm -I . -o $@ test/http_c.c
+
 RUN  = sys 0x40000\rhalt\r
 # hal16: sys 0x40000 runs test/hal16.nasm, whose con_getline reads the
 # line after it: 12, a DEL, 345678x9, of which the 9 does not fit, and a

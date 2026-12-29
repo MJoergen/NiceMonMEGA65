@@ -86,7 +86,11 @@ SSH_HOSTKEY     .EQU    0x8A
 SHA512_INIT     .EQU    0x8C
 SHA512_END      .EQU    0x8E
 ED25519_SIGN    .EQU    0x90
-MON_ENTRIES     .EQU    73              ; the number of the entries above, in BASIC's header
+HTTP_OPEN       .EQU    0x92
+HTTP_RECV       .EQU    0x94
+HTTP_INFO       .EQU    0x96
+HTTP_CLOSE      .EQU    0x98
+MON_ENTRIES     .EQU    77              ; the number of the entries above, in BASIC's header
 
 ; The outputs of mon_out, as in mon.h
 MON_OUT_LINE    .EQU    1
@@ -132,6 +136,12 @@ MON_E_SSHALG    .EQU    -71
 MON_E_SSHTAG    .EQU    -72
 MON_E_SSHTIME   .EQU    -73
 MON_SSH_WORDS   .EQU    2259            ; the words of a session block, as in mon.h
+
+; The errors of HTTP's entries (doc/HTTP.md), as in mon.h
+MON_E_HTTPURL   .EQU    -74
+MON_E_HTTPBAD   .EQU    -75
+MON_E_HTTPSHORT .EQU    -76
+MON_HTTP_WORDS  .EQU    864             ; the words of a session block, as in mon.h
 
 ; Colors for scr_color, as in mon.h: a foreground and a background,
 ; added, with no blanks, such as MON_FG_YELLOW+MON_BG_BLUE. A color left
@@ -339,6 +349,14 @@ _mon_sha512_end
                 JMP     SHA512_END
 _mon_ed25519_sign
                 JMP     ED25519_SIGN
+_mon_http_open
+                JMP     HTTP_OPEN
+_mon_http_recv
+                JMP     HTTP_RECV
+_mon_http_info
+                JMP     HTTP_INFO
+_mon_http_close
+                JMP     HTTP_CLOSE
 _mon_scr_getx
 _scr_getx
                 JMP     SCR_GETXY

@@ -114,13 +114,13 @@ V_TTIME         .EQU    0xFFFFE8A4      ; the microseconds when it was sent,
 V_TEND          .EQU    0xFFFFE8A5      ; the bytes of the DATA's block, or of an ERROR,
 V_TPORT         .EQU    0xFFFFE8A6      ; the server's port for the RRQ or the WRQ,
 V_TOP           .EQU    0xFFFFE8A7      ; the request's opcode, 1 for an RRQ or 2 for a WRQ,
-V_HBODY         .EQU    0xFFFFE8A8      ; for HTTP$, with TFTP's server, TID, time, and port: the body's first character,
-V_HN            .EQU    0xFFFFE8A9      ; its characters, or the request's end until it is sent,
+V_HBODY         .EQU    0xFFFFE8A8      ; for HTTP$: the body's first character,
+V_HN            .EQU    0xFFFFE8A9      ; its characters,
 V_HCP           .EQU    0xFFFFE8AA      ; the code point of a sequence of UTF-8,
 V_HNEED         .EQU    0xFFFFE8AB      ; and its bytes still to come,
-V_HLINE         .EQU    0xFFFFE8AC      ; the characters of a header's line at V_TPKT, or -1 in the body,
-V_HCL           .EQU    0xFFFFE8AD      ; the bytes of the body that Content-Length leaves, or -1,
-V_HSTAT         .EQU    0xFFFFE8AE      ; the status, or 0 before the status line,
+V_HBLK          .EQU    0xFFFFE8AC      ; the address of its session block,
+V_HTIME         .EQU    0xFFFFE8AD      ; the microseconds when it was connected,
+V_HSTAT         .EQU    0xFFFFE8AE      ; the status, or 0 until the headers are read,
 V_HDS           .EQU    0xFFFFE8AF      ; and the characters of the text for DS$ at V_HDST
 V_TPKT          .EQU    0xFFFFE8B0      ; and the packet sent, a byte per word, up to TFTP_PKT, or in a write the one received
 V_NTPIP         .EQU    0xFFFFE910      ; for NTP: the server's IP address, which dns_lookup writes

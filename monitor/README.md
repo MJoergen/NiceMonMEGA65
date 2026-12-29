@@ -174,7 +174,7 @@ in the next program.
 |---|---|---|---|
 | 0 | `00` | `mon_reset` | Cold start: F1, F0, and U of the SR, the FPU, the sound, the font base, and the mode word cleared, the stack, the variables, the screen, the clock of the time of day from the MEGA65's real-time clock while it is not set, the banner, BASIC's main loop. The RAM from `0x40000` is left alone. |
 | 1 | `02` | `mon_exit` | R1 a status. Back to BASIC's main loop with a fresh stack, with F1, F0, and U of the SR, the FPU, the sound, the font base, and the mode word cleared, the cursor shown and blinking, the display offset off, and the status printed where the program left the cursor, on a new line if that is not column 0; for a program that has not kept the SP of its entry. A program with the runtime's start-up code returns or calls `exit` instead, which lands here too. |
-| 2 | `04` | `mon_version` | → R1 the version of the table, major in bits 31..16, minor in 15..0: `0x0001000E`, 1.14. |
+| 2 | `04` | `mon_version` | → R1 the version of the table, major in bits 31..16, minor in 15..0: `0x0001000F`, 1.15. |
 | 3 | `06` | `mon_putc` | R1 a character, to the outputs `mon_out` selects. On the screen it goes at the cursor, which moves on, to the next row after the last column; CR moves the cursor to column 0, LF to column 0 of the next row, BS one back, and TAB to the next multiple of 8; the other control codes and `0x7F` do nothing, and `0x80` to `0x9F` go on the screen as any character, the blocks and arrows of the character ROM at `0x80` to `0x99`, blank at `0x9A` to `0x9F`, and drawn from the font RAM when a program selected it; past the last row the rows move up by one, by copying, so the rows shown are always the 2560 words at `0xFFFF0000`, as in `niceemu`. It keeps the word of `scr_links`: a wrap past the last column links the next row to its row, and a LF does not. A character that goes to column 0 of a row makes that row a line of its own, unless the cursor came there by that wrap: so a row written again from its start, after `scr_moveto` or a CR, is not part of the line above it. On the line every byte goes as it is. |
 | 4 | `08` | `mon_out` | R1 the outputs: bit 0 the line, bit 1 the screen; both at reset. → R1 the old ones. |
 | 5 | `0A` | `scr_cls` | Clears the screen in the current color, cursor home, shown and blinking, display offset 0, and the word of `scr_links`. |
@@ -245,6 +245,10 @@ in the next program.
 | 70 | `8C` | `sha512_init` | R1 the word address of a context of 50 words. Starts a hash of SHA-512 in it, to which `sha384_add` adds the bytes. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
 | 71 | `8E` | `sha512_end` | R1 a context of `sha512_init`, R2 the word address of 16 words. Writes the hash's 64 bytes to them, 4 a word. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
 | 72 | `90` | `ed25519_sign` | R1 the word address of an Ed25519 block. Signs a message with Ed25519 of RFC 8032. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
+| 73 | `92` | `http_open` | R1 the word address of a session block of 864 words, `MON_HTTP_WORDS`, at `0x40000` or above, R2 the byte address of a URL, `http://` or `https://`, up to 527 bytes and a 0. Closes a session that the block has, and connects. Waits up to 9 seconds for DNS, 3 for ARP, and 10 for TLS. → R1 0, or an error, `MON_E_HTTPURL` for a URL that cannot be used, R2 the alert's number after an error of TLS. Table 1.15, HTTP below. |
+| 74 | `94` | `http_recv` | R1 a session block, R2 the byte address of a buffer, R3 its bytes. Goes on by a step, and copies bytes of the body. Waits only at a redirect, as `http_open` does. → R1 the bytes copied, 0 when none wait or the answer has not come, `MON_E_TEOF` once every byte is read, or an error, which stays, R2 the alert's number after an error of TLS. Table 1.15, HTTP below. |
+| 75 | `96` | `http_info` | R1 a session block, R2 the word address of 6 words. Writes the status, 0 until the headers are read, `Content-Length` or -1, the redirects followed, the alert's number, and the byte addresses, in the block, of the URL, which a redirect changes, and of the last `Location`, each up to a 0. → R1 0, or `MON_E_THANDLE` for a block with no session. Table 1.15, HTTP below. |
+| 76 | `98` | `http_close` | R1 a session block. Drops its connection, and gives the block back to the program. → R1 0, or `MON_E_THANDLE` for a block with no session. Table 1.15, HTTP below. |
 
 By the table's own rule, it has no `mon_getc` or `mon_getc_nb`, as the
 console at `0xFFFFFF00` is the same on every board and in the emulator,
@@ -596,7 +600,8 @@ settings, DHCP, DNS, and TCP: up to 4 connections at once, which the
 board opens to a server, or which a peer opens to a port where the
 board listens. A program that needs them checks that `mon_version` is
 `0x00010005` or more at its start, and stops with a message on an
-older monitor. Libraries such as HTTP or JSON are the program's.
+older monitor. [HTTP](#http) below fetches a page over them. Libraries
+such as JSON are the program's.
 
 **The addresses.** These entries take addresses through the byte
 windows ([SYSTEM.md](../doc/SYSTEM.md#the-byte-windows)), so that a
@@ -878,6 +883,44 @@ instructions.
 The errors are -69 to -73
 ([doc/PROGRAMMING.md](../doc/PROGRAMMING.md#the-monitors-error-codes)).
 
+## HTTP
+
+The entries 73 to 76, table 1.15, fetch a page of the web: a program
+gives a URL, and gets the bytes of the page. They look up the name,
+connect, with TLS for `https://`, send the request, read the headers,
+follow redirects, and take the body out of its chunks, if the server
+sends it in them. A program that needs them checks that `mon_version` is
+`0x0001000F` or more. [doc/HTTP.md](../doc/HTTP.md) has the design, and
+[doc/PROGRAMMING.md](../doc/PROGRAMMING.md#c) a program in C.
+
+A session is in a block of `MON_HTTP_WORDS` words, which the program
+gives, and which is the ROM's from `http_open` to `http_close`. It takes
+one of the 4 TCP handles, and with `https://` the one connection of TLS.
+
+1. `http_open` connects. After an error too, `http_info` works, and the
+   block may be opened again.
+2. `http_recv`, called again and again, gives the body in pieces of any
+   size, and `MON_E_TEOF` at its end. It gives 0 while no bytes wait, and
+   then the program may do other work, or give up after a time of its
+   own.
+3. `http_info` gives the status, once the first bytes or the end came. A
+   page that is not there has a body too, so a program checks for 200.
+4. `http_close` ends the session, at any time.
+
+A redirect, a status of 301, 302, 303, 307, or 308, is followed up to 5
+times, to a whole URL, a path, or a relative path. One from `https://`
+to `http://` is not, nor one to another scheme, such as `ftp://`: the
+status is then that of the redirect, and `http_info` has its `Location`.
+
+On the Nexys4DDR, `https://` gives `MON_E_NOTLS`, also after a redirect.
+The clock must be set for TLS ([TLS](#tls)).
+
+The entries take 30 words of the program's stack at most, and 205 when
+they open a connection of TLS, as measured in `niceemu`.
+
+The errors are -74 to -76, and those of DNS, TCP, and TLS
+([doc/PROGRAMMING.md](../doc/PROGRAMMING.md#the-monitors-error-codes)).
+
 ## Programs
 
 - A program for the monitor is assembled at `0x40000`, with nice_cpu's
@@ -908,9 +951,9 @@ The errors are -69 to -73
   them. BASIC's own program is from `0x40000` too. A program learns
   the size of the RAM from `0xFFFFFF9E`
   ([SYSTEM.md](../doc/SYSTEM.md#io-registers)), which reads 0 in
-  `niceemu`, where the memory has no limit. The monitor's routines use
-  at most 36 words of the stack when a program calls them, with the
-  return address, as measured in `niceemu`: `fs_complete` takes that
+  `niceemu`, where the memory has no limit. The monitor's routines,
+  but for those of TLS, use at most 36 words of the stack when a program
+  calls them, with the return address, as measured in `niceemu`: `fs_complete` takes that
   many for a name down a path, and so does `con_getline` when a TAB
   completes one. The stack is
   in use before the program runs: `SYS` takes the top 2 words, from

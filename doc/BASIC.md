@@ -1406,6 +1406,10 @@ after it, and parsed the answer with `PEEK`, the status line, the
 headers, `Content-Length`, and UTF-8, a byte at a time. Every
 program that reads a web service would have had them again.
 
+Since V4.0.2 the request and the parse of the answer are the monitor's
+HTTP client, which follows redirects (#247, [HTTP.md](HTTP.md)). This is
+the design of V2.6, where they were BASIC's own.
+
 - **`HTTP$(HOST$, PATH$)`** is a function. It fetches
   `http://HOST$PATH$` with `GET` and HTTP/1.0, and gives the body as a
   string. `HOST$` is a name or an IP address, with `:PORT` or not, 80

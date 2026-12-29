@@ -36,6 +36,13 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   of V4.0.2: an older core passes over it and runs its own BASIC. A
   card's `BASIC-V4.0.1.ROM` replaces the BASIC of a core of V4.0.2, and
   knows no SSH: replace it, or delete it.
+- `HTTP$` follows a redirect, where it failed with `HTTP status 301`
+  before. Its `User-Agent` is `NiceMon/` and the version, where it was
+  `NiceMon-BASIC/`, and it needs 866 words of the heap while it runs,
+  where it needed 226
+  ([#247](https://github.com/MJoergen/NiceMonMEGA65/issues/247)).
+- `weather.bin` needs a core of V4.0.2, as it calls the monitor's new HTTP
+  client.
 
 **New.**
 
@@ -54,6 +61,15 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   SHA-512 and Ed25519's signature, through 70 to 72. The Nexys4DDR has no
   SSH
   ([#245](https://github.com/MJoergen/NiceMonMEGA65/issues/245)).
+- The monitor has an HTTP client, for BASIC and for programs in C and
+  assembly: the new entries 73 to 76, table 1.15, `http_open` to
+  `http_close`, fetch a URL of `http://`, or on the MEGA65 of `https://`,
+  follow up to 5 redirects, take a body in chunks, and give it in pieces
+  of any size. BASIC's `HTTP$` is built on it, so it fetches a page that
+  moved, such as to `https://`. The weather display `weather.bin` is too,
+  so it follows wttr.in to HTTPS, and takes `https://` in its `server`
+  setting. [HTTP.md](HTTP.md) has the design
+  ([#247](https://github.com/MJoergen/NiceMonMEGA65/issues/247)).
 - The release has the ROM as a file, `rom_test-V4.0.2.bin`, so that
   another repository can test a program for the monitor in `niceemu`,
   its files on a card's image among them, with no checkout of this one.

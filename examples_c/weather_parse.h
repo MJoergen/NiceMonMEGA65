@@ -1,5 +1,5 @@
 // The text of the weather display (weather.c): its settings file, the
-// request to wttr.in, and the parse of the answer. It calls nothing of
+// URL of wttr.in, and the parse of the answer. It calls nothing of
 // the board, so that test/weather_test.c checks it on the host
 // (Makefile, make test).
 #ifndef WEATHER_PARSE_H
@@ -24,27 +24,28 @@ enum {
 struct cfg {
     char place[CFG_PLACE]; // empty: wttr.in guesses from the address
     char host[CFG_HOST];   // wttr.in, or another server
-    unsigned port;         // 80
+    unsigned port;         // 0 the one of http:// or https://, 80 or 443
+    char tls;              // 1 for https://
     char units;            // 0 the server's choice, 'm' metric, 'u' USCS
 };
 
 // The settings of a file of lines "key value", with the keys place,
-// server (a name or an address, with :port or without), and units (m or
-// u); # starts a comment, and blanks around a value are dropped. cfg
+// server (a name or an address, with :port or without, and with http://
+// or https:// before it or without), and units (m or u); # starts a comment, and blanks around a value are dropped. cfg
 // first gets the defaults. Returns 0, or the number of the first line
 // that is not understood, whose setting is left out.
 int cfg_parse(struct cfg *cfg, const char *text, unsigned n);
 
-// The bytes of the longest request, with its 0: a place of 63 bytes that
-// are all escaped, units with the wind in m/s, and a server's name of 63 bytes with a port of
-// 5 digits.
-#define REQ_SIZE 350
+// The bytes of the longest URL, with its 0: https://, a server's name of 63
+// bytes with a port of 5 digits, a place of 63 bytes that are all escaped,
+// and units with the wind in m/s.
+#define URL_SIZE 294
 
-// The HTTP request for the weather, with a 0 at its end, in buf of size
-// bytes. Returns its length, or 0 when it does not fit. REQ_SIZE bytes
-// hold every request. It asks for the wind in m/s, unless the units are
-// 'u', which have it in mph. The Host has the port, unless it is 80.
-unsigned weather_request(const struct cfg *cfg, char *buf, unsigned size);
+// The URL of the weather, with a 0 at its end, in buf of size bytes.
+// Returns its length, or 0 when it does not fit. URL_SIZE bytes hold every
+// URL. It asks for the wind in m/s, unless the units are 'u', which have it
+// in mph.
+unsigned weather_url(const struct cfg *cfg, char *buf, unsigned size);
 
 #define W_TEXT 40     // the bytes of each field, with its 0
 
@@ -60,24 +61,17 @@ struct weather {
 // The errors of weather_parse, below 0 and below the monitor's.
 enum {
     W_OK = 0,
-    W_SHORT = -100,     // no end of the headers, or a body cut short
-    W_NOHTTP = -101,    // no status line of HTTP
-    W_STATUS = -102,    // a status other than 200; see status and text
+    W_STATUS = -102,    // a status other than 200; see text
     W_FIELDS = -103,    // a body that is not 5 fields; see text
 };
 
-// The result of the parse of an answer.
-struct answer {
-    int status;            // the status of HTTP, such as 200
-    char text[W_TEXT];     // with W_STATUS the Location of a redirect,
-                           // or else the start of the body; with
-                           // W_FIELDS the start of the body
-};
-
-// The whole answer of the server, n bytes: the status line, the headers,
-// and the body, which is the 5 fields of the request separated by |.
-// Returns W_OK with w filled, or an error with a filled.
-int weather_parse(const char *buf, unsigned n, struct weather *w, struct answer *a);
+// The answer of the server, whose status, Location, or "", and body of n
+// bytes the monitor's HTTP client gave: the body is the 5 fields of the URL
+// separated by |. Returns W_OK with w filled, or an error with text, of
+// W_TEXT bytes, filled: with W_STATUS the Location of a redirect that was
+// not followed, or else the start of the body, as with W_FIELDS.
+int weather_parse(int status, const char *location, const char *body, unsigned n,
+                  struct weather *w, char *text);
 
 // Bytes of UTF-8 to the codes of the screen, ISO 8859-1, and the arrows
 // to G_ARROW + k, up to size - 1 codes and a 0. Blanks at both ends are

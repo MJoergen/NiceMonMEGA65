@@ -511,10 +511,10 @@ counts its words). The demo is not in it: it is a program,
 <!-- romsize layout -->
 | Part | Address | Words |
 |---|---|---:|
-| The monitor | `0x0000`–`0x1BF7` | 7160 |
-| Free | `0x1BF8`–`0x27FF` | 3080 |
-| BASIC | `0x2800`–`0x7C07` | 21512 |
-| Free | `0x7C08`–`0x7FFF` | 1016 |
+| The monitor | `0x0000`–`0x1F5D` | 8030 |
+| Free | `0x1F5E`–`0x27FF` | 2210 |
+| BASIC | `0x2800`–`0x7ADD` | 21214 |
+| Free | `0x7ADE`–`0x7FFF` | 1314 |
 | TLS, the MEGA65's alone | `0x8000`–`0xA9D1` | 10706 |
 | Free | `0xA9D2`–`0xFFFF` | 22062 |
 <!-- /romsize layout -->
@@ -529,20 +529,21 @@ ROM is built:
 <!-- romsize monitor -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 808 | 0 |
+| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 816 | 0 |
 | `monitor_sd.nasm` | The sector routines | 48 | 0 |
 | `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2062 | 0 |
 | `monitor_eth.nasm` | The network, and its entries | 1537 | 10 |
 | `monitor_tcp.nasm` | TCP | 1588 | 0 |
 | `monitor_clock.nasm` | The clock: `clock_set`, the dates of files, and the real-time clock | 220 | 0 |
 | `monitor_basic.nasm` | The loader of BASIC's image from a card | 509 | 51 |
-| `monitor_tls.nasm` | The entries of TLS, which go to the TLS image | 59 | 0 |
+| `monitor_tls.nasm` | The entries of TLS, which go to the TLS image | 60 | 0 |
+| `monitor_http.nasm` | The HTTP client | 861 | 37 |
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 171 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `build/folder.nasm` | The folder's name | 3 | 3 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 7160 | 69 |
+| In all | | 8030 | 106 |
 <!-- /romsize monitor -->
 
 
@@ -914,7 +915,8 @@ stands: check it, then copy it to `test/NAME.expected`.
 `make tftptest`, in the repository's root, runs the monitor against
 `tools/nicemon.py tftpd`, and `make tcptest` runs `test/tcp.nasm`,
 `test/tcpt.nasm`, `test/tcp_c.c`, and `test/tcphw.nasm` against
-`tools/lib/tcppeer.py` (CONTRIBUTING.md).
+`tools/lib/tcppeer.py`, and `make httptest` runs `test/http_c.c`
+(CONTRIBUTING.md).
 
 ### On a board
 

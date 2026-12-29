@@ -511,8 +511,47 @@ gives the address of an array of `unsigned` words of the program, so
 `name`, one character per word up to a 0 word. `examples_c/weather.c` reads its
 settings so.
 
-A client, which fetches a page over plain HTTP and prints it. Each call
-of `mon_tcp_send`, `mon_tcp_recv`, and `mon_tcp_state` polls, so the
+A page of the web, which the monitor's HTTP client fetches
+([monitor/README.md](../monitor/README.md#http)), following redirects:
+
+```c
+// Fetches the page at http://example.com/ and prints it.
+#include <stdio.h>
+#include "mon.h"
+
+static unsigned block[MON_HTTP_WORDS];
+
+int main(void)
+{
+    if (mon_version() < 0x0001000F) {
+        printf("Needs the dispatch table 1.15\n");
+        return 1;
+    }
+    char buf[256];
+    int r = mon_http_open(block, "http://example.com/");
+    while (r >= 0) {            // 0 while no bytes wait
+        r = mon_http_recv(block, buf, sizeof buf);
+        for (int i = 0; i < r; i++)
+            putchar(buf[i]);
+    }
+    if (r == MON_E_TEOF) {      // the end of the page, else an error
+        mon_http_info_t info;
+        mon_http_info(block, &info);
+        printf("\nStatus %d from %s\n", info.status, info.url);
+        r = 0;
+    } else
+        printf("Error %d\n", r);
+    mon_http_close(block);
+    return r;
+}
+```
+
+With `https://` in the URL, the page comes over TLS, on the MEGA65, with
+the clock set. The program may count the time with `nice_micros` and stop
+when the server takes too long.
+
+A client of TCP, which does the same by hand, for a protocol of its own.
+Each call of `mon_tcp_send`, `mon_tcp_recv`, and `mon_tcp_state` polls, so the
 loops need no `mon_net_poll` of their own:
 
 ```c
@@ -778,6 +817,15 @@ The entries of SSH, 63 to 72 ([SSH](../monitor/README.md#ssh)), return
 | -71 | `MON_E_SSHALG` | The client and the server have no algorithm in common, or the client has no strict key exchange |
 | -72 | `MON_E_SSHTAG` | A packet's tag does not fit: it was changed on the way |
 | -73 | `MON_E_SSHTIME` | The handshake, or a later key exchange, took more than 30 seconds |
+
+The entries of HTTP, 73 to 76 ([HTTP](../monitor/README.md#http)), return
+those of DNS, TCP, and TLS, and their own:
+
+| Error | Name | Meaning |
+|---|---|---|
+| -74 | `MON_E_HTTPURL` | The URL is not `http://` or `https://`, has no host or a port that is none, or is longer than 527 bytes |
+| -75 | `MON_E_HTTPBAD` | The answer is not HTTP, or its chunks are damaged |
+| -76 | `MON_E_HTTPSHORT` | The server closed before the end of the headers or the body |
 
 `MON_E_PORT`, -41, is also a port of `tcp_listen` that is 0, past 65535, or
 4510, the port of remote control.

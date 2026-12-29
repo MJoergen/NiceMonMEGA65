@@ -90,6 +90,8 @@ or, in an existing clone:
   niceemu](#the-tools-and-niceemu)).
 - `make tcptest` checks the monitor's TCP, and its timers, without a
   board (see [The tools and niceemu](#the-tools-and-niceemu)).
+- `make httptest` checks the monitor's HTTP client, without a board (see
+  [The tools and niceemu](#the-tools-and-niceemu)).
 - `make tcpsoak` runs 2000 connections against BASIC's TCP channels in
   `niceemu`, with up to four at once, and checks the channels' rules
   and the heap's, without a board (see
@@ -161,7 +163,7 @@ The rules that every change follows are in [CLAUDE.md](CLAUDE.md), under
 | [examples_c/](examples_c/README.md) | Example C programs, with the weather display, `weather.c`, its test on the host, and the Makefile that builds them, nice_cpu's benchmark among them. |
 | [examples_nasm/](examples_nasm/README.md) | Example programs in NICE assembly, the tests of the sound by ear, `sound.nasm` and `hightone.nasm`, with the Makefile that assembles and tests them. |
 | [examples_basic/](examples_basic/README.md) | Example BASIC programs, `sieve.bas`, with its routine of machine code, `sieve.nasm`, the example of BASIC with assembly, `weather.bas`, `chess.bas`, `connect4.bas`, `gomoku.bas`, `twinkle.bas`, `tunes.bas`, `mandelbrot.bas`, `mandelc.bas`, with its routine in C, `mandelc.c`, `tennis.bas`, `maze.bas`, and `billiard.bas`, with the Makefile that assembles `sieve.nasm`, builds `mandelc.c`, and tests them in `niceemu`. |
-| [tools/](tools/) | The commands, and in `lib/` the modules that are not commands, which [tools/lib/README.md](tools/lib/README.md) lists (issue #166): `lib/boardlink.py`, the debug link of nice_cpu's `debugger/nicelink.py`, over the board's UART or TCP to `niceemu --link`, with the board's Ethernet port and the simulated system of `make cosim`, `lib/cli.py`, the messages and exit codes that they share, and the tools that use it, which `nicemon.py` runs as its subcommands, with one name and the options after the subcommand (issue #156): `lib/load.py`, `nicemon.py load`, which loads a program into the MEGA65 or Nexys4DDR, `lib/run.py`, `nicemon.py run`, which runs a program on the board as `niceemu` runs it, `lib/mon.py`, `nicemon.py mon`, an interactive shell on the link, nice_cpu's `nicedbg.py` with the board's links, `lib/view.py`, `nicemon.py view`, which shows the board's screen in a web browser, with its page in `view/`, `lib/websock.py`, its WebSocket, and `lib/screen.py`, the reads of the screen, which `screenshot.py` shares, `lib/sdcard.py`, `nicemon.py sd`, which lists the files of the board's SD card, copies them to and from the host, deletes them, makes folders, and formats a card, `lib/sdnbd.py`, `nicemon.py nbd`, which serves the card as a block device for a mount on the host, `hwtest.py`, which tests the system on the board, `lib/flash.py`, `nicemon.py flash`, which writes the Nexys4DDR's flash or a slot of the MEGA65's, with `lib/jtag.py`, which finds the JTAG cable of the board's UART and checks the board, for `hwtest.py` too, and `lib/spiflash.py`, which clears the protection of the sectors of the MEGA65's flash, `bump.py`, which records the timing of the MEGA65 and the Nexys4DDR for a nice_cpu tag, `release.py`, which builds and publishes a release, `linktest.py`, which checks `nicemon.py run` and `mon` on `niceemu --link`, `lib/tftpd.py`, `nicemon.py tftpd`, a TFTP server for BASIC's `LOAD` and `DIR`, with listings, and with `--write` for its `SAVE` and `BSAVE`, `tftptest.py`, which checks it, `tcptest.py`, which checks the monitor's TCP against `lib/tcppeer.py`, a scripted peer, `tlstest.py`, which checks the TLS client against `lib/tlspeer.py`, TLS servers on it, `sshtest.py`, which checks the SSH server against `lib/sshpeer.py`, SSH clients on it, and OpenSSH's `ssh`, `weathertest.py`, which checks the weather display, in C and in BASIC, against it, `sdtest.py`, which checks `lib/sdcard.py` and `lib/sdnbd.py`, `cosimtest.py`, which checks `nicemon.py run` on the simulated system, `romsize.py`, which measures the ROM's words and the demo's for the tables of `monitor/INTERNALS.md`, `basic/README.md`, and `demo/README.md`, `basic_rom.py`, which fills in and checks the header of BASIC's image, for the ROM and for a card's file, `ram_map.py`, which checks the tables of the monitor's RAM and BASIC's in their `INTERNALS.md` against the sources, `screenshot.py`, which draws a program's screen in `niceemu`, or a board's over the link, as a PNG picture, `screenshottest.py`, which checks it against `niceemu --snap`, `viewtest.py`, which checks `nicemon.py view`, with `viewtest.nasm` and `viewdraw.mjs`, and `noise.py`, which records the raw samples of the board's source of noise with `noise.nasm`, and estimates their min-entropy. |
+| [tools/](tools/) | The commands, and in `lib/` the modules that are not commands, which [tools/lib/README.md](tools/lib/README.md) lists (issue #166): `lib/boardlink.py`, the debug link of nice_cpu's `debugger/nicelink.py`, over the board's UART or TCP to `niceemu --link`, with the board's Ethernet port and the simulated system of `make cosim`, `lib/cli.py`, the messages and exit codes that they share, and the tools that use it, which `nicemon.py` runs as its subcommands, with one name and the options after the subcommand (issue #156): `lib/load.py`, `nicemon.py load`, which loads a program into the MEGA65 or Nexys4DDR, `lib/run.py`, `nicemon.py run`, which runs a program on the board as `niceemu` runs it, `lib/mon.py`, `nicemon.py mon`, an interactive shell on the link, nice_cpu's `nicedbg.py` with the board's links, `lib/view.py`, `nicemon.py view`, which shows the board's screen in a web browser, with its page in `view/`, `lib/websock.py`, its WebSocket, and `lib/screen.py`, the reads of the screen, which `screenshot.py` shares, `lib/sdcard.py`, `nicemon.py sd`, which lists the files of the board's SD card, copies them to and from the host, deletes them, makes folders, and formats a card, `lib/sdnbd.py`, `nicemon.py nbd`, which serves the card as a block device for a mount on the host, `hwtest.py`, which tests the system on the board, `lib/flash.py`, `nicemon.py flash`, which writes the Nexys4DDR's flash or a slot of the MEGA65's, with `lib/jtag.py`, which finds the JTAG cable of the board's UART and checks the board, for `hwtest.py` too, and `lib/spiflash.py`, which clears the protection of the sectors of the MEGA65's flash, `bump.py`, which records the timing of the MEGA65 and the Nexys4DDR for a nice_cpu tag, `release.py`, which builds and publishes a release, `linktest.py`, which checks `nicemon.py run` and `mon` on `niceemu --link`, `lib/tftpd.py`, `nicemon.py tftpd`, a TFTP server for BASIC's `LOAD` and `DIR`, with listings, and with `--write` for its `SAVE` and `BSAVE`, `tftptest.py`, which checks it, `tcptest.py`, which checks the monitor's TCP against `lib/tcppeer.py`, a scripted peer, `httptest.py`, which checks the monitor's HTTP client, `tlstest.py`, which checks the TLS client against `lib/tlspeer.py`, TLS servers on it, `sshtest.py`, which checks the SSH server against `lib/sshpeer.py`, SSH clients on it, and OpenSSH's `ssh`, `weathertest.py`, which checks the weather display, in C and in BASIC, against it, `sdtest.py`, which checks `lib/sdcard.py` and `lib/sdnbd.py`, `cosimtest.py`, which checks `nicemon.py run` on the simulated system, `romsize.py`, which measures the ROM's words and the demo's for the tables of `monitor/INTERNALS.md`, `basic/README.md`, and `demo/README.md`, `basic_rom.py`, which fills in and checks the header of BASIC's image, for the ROM and for a card's file, `ram_map.py`, which checks the tables of the monitor's RAM and BASIC's in their `INTERNALS.md` against the sources, `screenshot.py`, which draws a program's screen in `niceemu`, or a board's over the link, as a PNG picture, `screenshottest.py`, which checks it against `niceemu --snap`, `viewtest.py`, which checks `nicemon.py view`, with `viewtest.nasm` and `viewdraw.mjs`, and `noise.py`, which records the raw samples of the board's source of noise with `noise.nasm`, and estimates their min-entropy. |
 | [README.md](README.md) | For those who use the core files and write programs for them: on its own, over Ethernet, and over the serial port. |
 | [SYSTEM.md](doc/SYSTEM.md) | The system that programs and the link see: the address map, the screen and the font, the keyboard, the Nexys4DDR's devices, the Ethernet station, the SD card slots, and the I2C bus with the MEGA65's real-time clock. |
 | [DEBUG_LINK.md](doc/DEBUG_LINK.md) | The debug link: its words, how a host loads, pauses, steps, and stops a program, its version, the control register, the UART's baud rate, and the link over TCP. |
@@ -180,7 +182,7 @@ The rules that every change follows are in [CLAUDE.md](CLAUDE.md), under
 | [vsg.yml](vsg.yml) | The configuration of `make lint`, which checks the VHDL against [CODING_STYLE.md](doc/CODING_STYLE.md). |
 | [mypy.ini](mypy.ini) | The configuration of `make typecheck`, `mypy --strict` on the Python files that it lists: `tools/`, `font/`, `sim/gen_decode.py`, and scripts of `monitor/test/` and `basic/test/`. |
 | [CLAUDE.md](CLAUDE.md) | Instructions for Claude Code: the commands, the layout, and the pitfalls. |
-| [.github/workflows/ci.yml](.github/workflows/ci.yml) | The CI: `make -C sim test` and `make cosimtest` on both cores, with niceemu built for its step counts, `make examples`, the tests of the demo, the monitor, and BASIC, `make linktest`, `make tftptest`, `make tcptest`, `make tlstest`, `make sshtest`, `make tcpsoak`, `make weathertest`, `make sdtest`, `make screenshottest`, `make viewtest`, `make formal`, `make lint`, and `make typecheck`. It cannot run `make hwtest` or build a bitstream. |
+| [.github/workflows/ci.yml](.github/workflows/ci.yml) | The CI: `make -C sim test` and `make cosimtest` on both cores, with niceemu built for its step counts, `make examples`, the tests of the demo, the monitor, and BASIC, `make linktest`, `make tftptest`, `make tcptest`, `make httptest`, `make tlstest`, `make sshtest`, `make tcpsoak`, `make weathertest`, `make sdtest`, `make screenshottest`, `make viewtest`, `make formal`, `make lint`, and `make typecheck`. It cannot run `make hwtest` or build a bitstream. |
 
 ### What is in src/
 
@@ -1363,6 +1365,24 @@ and its servers, the entries 26 to 31 (issue #111). It has two parts.
   headers, which the monitor must pass over at once: the case has a
   step limit of its own, which a sum over a wrong length runs into.
 
+`make httptest` runs `tools/httptest.py`, the test of the monitor's HTTP
+client, the entries 73 to 76 (issue #247, [doc/HTTP.md](doc/HTTP.md)). It
+runs `monitor/test/http_c.c` under the ROM of the tests in `niceemu` with
+`--eth-udp`, against the peer of `tools/lib/tcppeer.py`, with servers of
+HTTP on two ports, and of `tools/lib/tlspeer.py`, with HTTP over TLS on
+two. The program reads some 80 URLs, fetches each, and prints the
+result, the status, the length, the redirects, the alert, the URL at the
+end, the `Location`, and the body with a sum of its bytes, which must be
+what the case says. The cases are pages up to the close and up to
+`Content-Length`, 20000 bytes read 700 and 7 at a time, long headers, a
+status of 100 before the answer, chunks of many sizes, and damaged or
+cut short, answers that are not HTTP, each form of a `Location`, from
+`//HOST` to `../`, five redirects and a sixth, those that are not
+followed, among them one from `https://` to `http://`, and URLs that
+cannot be used. Then it runs some of them on `build/rom_test_32k.bin`,
+where `https://` fails, as on the Nexys4DDR. It needs Python's
+`cryptography`, and takes about five seconds.
+
 `make tlstest` runs `tools/tlstest.py`, the test of the TLS client, the
 entries 46 to 50 (issue #235). It runs `tls/test/tlsnet.nasm` under the
 ROM of the tests in `niceemu` with `--eth-udp`, as `make tcptest` does,
@@ -1600,9 +1620,10 @@ examples that run in `niceemu`:
   host's `cc`, and checks the parse of `weather_parse.c` with the
   answers of `examples_c/test/*.http`, two of which wttr.in gave (a good
   one, and a place it does not know), and the others written by hand:
-  a place with a `ü`, a redirect, lines that end in LF alone, a body
-  shorter than its `Content-Length`, no end of the headers, a text that
-  is not the weather, and an answer that is not HTTP. It checks the settings, the request, and the UTF-8 too.
+  a place with a `ü`, a redirect, lines that end in LF alone, and a text
+  that is not the weather. It checks the settings, the URL, and the UTF-8
+  too. The other answers there, cut short or not HTTP, are for
+  `tools/weathertest.py`.
 - `make -C examples_nasm test` runs `examples_nasm/sound.nasm` and
   `hightone.nasm` under the monitor of the tests in `niceemu`, with
   `--step-time` and `--pcm-wav`, and checks that each returns, and that
@@ -1681,8 +1702,8 @@ examples that run in `niceemu`:
   to a step limit, and the script reads the screen's words, so that the
   codes of the blocks and the arrows are checked too: the weather, with
   the font RAM shown before the start, which the program changes to the
-  character ROM, a redirect, a status of 500, an answer of another
-  format, a refused connection, a line of the settings not understood,
+  character ROM, a redirect to `ftp://`, a status of 500, an answer of
+  another format, cut short, or not HTTP, a refused connection, a line of the settings not understood,
   a settings file of more than 1024 bytes, and one of 1024, the place
   typed when there is no file, ESC and Q back to the monitor, and a
   character ROM with no blocks, `niceemu --no-font`, where the program
@@ -1695,13 +1716,16 @@ examples that run in `niceemu`:
   too long for a string, a server's name with no DNS server, for which
   the program runs `DHCP`, the answers with lines that end in LF alone
   and with a `ü` in the place, a place in UTF-8 with the units `u`,
-  another port, and Q back to BASIC. Last come the news, from a TLS
+  another port, and Q back to BASIC. Then come the news, from a TLS
   server of `tools/lib/tlspeer.py` on port 443 with a feed of RSS in
   the form of the BBC's: the request, and the ticker's text, which it
   reads back from the sprites' words, the headlines out of `CDATA`,
   with entities, and with UTF-8's quotes and dash, one after the
   other, and its colors, and on `build/rom_test_32k.bin`, with no TLS image,
-  the weather with `No TLS on this board` in the box. It needs
+  the weather with `No TLS on this board` in the box. Last, both
+  programs follow a redirect to `https://`, and `weather.bin` has
+  `https://` in its settings, also with no root on the card, and with no
+  TLS image. It needs
   Python's `cryptography`, and takes about 150 seconds, in real time.
 
 `make examples` also builds `examples_c/build/bench.bin` from nice_cpu's

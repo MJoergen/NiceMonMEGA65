@@ -72,6 +72,8 @@ their history, so read the code and the READMEs for what is current.
 - `doc/TLS.md`: HTTPS (#235), the TLS 1.3 client in the ROM's third
   image, with ECDSA and SHA-384 in its section of #246, and the
   `extendedKeyUsage` of #248.
+- `doc/HTTP.md`: the monitor's HTTP client (#247), with redirects,
+  chunks, and a session block, which `HTTP$` and `weather.c` call.
 - `doc/VIEW.md`: the screen in a browser, `nicemon.py view` (#249), with
   its decisions, its messages, and its stages, of which #261 to #263 are
   to come.
@@ -106,6 +108,7 @@ their history, so read the code and the READMEs for what is current.
     make tftpd [TFTP_DIR=d] [TFTP_PORT=69] # tools/nicemon.py tftpd for BASIC's LOAD and DIR, with listings for DIR "IP", "*.BIN"; ARGS=--write for SAVE and BSAVE (#155)
     make tftptest         # nicemon.py tftpd, and BASIC's TFTP in niceemu --eth-udp against it, no board
     make tcptest          # the monitor's TCP in niceemu against tools/lib/tcppeer.py, and its timers with --step-time, no board
+    make httptest         # the monitor's HTTP client in niceemu against tools/lib/tcppeer.py and tlspeer.py, no board (needs cryptography)
     make tlstest          # the TLS client and BASIC's TLS in niceemu against tools/lib/tlspeer.py, no board (needs cryptography)
     make sshtest          # the SSH server in niceemu against tools/lib/sshpeer.py's clients and OpenSSH's ssh, no board (needs cryptography, ssh, mtools)
     make tcpsoak [CONNS=2000] [SEED=1] # BASIC's TCP channels, overlapping, with the channels' and the heap's rules checked (#244), no board
@@ -139,7 +142,7 @@ CI (`.github/workflows/ci.yml`, on Ubuntu 24.04) builds niceemu and runs
 `make -C sim -j4 test` and `make cosimtest` on both cores, `make
 examples`, `make -C demo test`, `make -C monitor test`, `make -C basic
 -j4 test`, `make -C tls test`, `make linktest`, `make tftptest`, `make
-tcptest`, `make tlstest`, `make sshtest`, `make tcpsoak`, `make weathertest`, `make
+tcptest`, `make httptest`, `make tlstest`, `make sshtest`, `make tcpsoak`, `make weathertest`, `make
 sdtest`, `make screenshottest`, `make viewtest`, `make -j4 formal`, `make
 lint`, and `make typecheck`.
 
@@ -274,7 +277,8 @@ and `from lib import cli`:
 The other commands in `tools/`:
 
 - The tests: `hwtest.py`, `linktest.py`, `sdtest.py`, `tftptest.py`,
-  `tcptest.py` (the monitor's TCP, against `tcppeer.py`), `tlstest.py`
+  `tcptest.py` (the monitor's TCP, against `tcppeer.py`), `httptest.py`
+  (the monitor's HTTP client), `tlstest.py`
   (the TLS client, against `tlspeer.py`), `sshtest.py` (the SSH server,
   against `sshpeer.py`), `weathertest.py` (the weather
   display against `tcppeer.py`, #128), `cosimtest.py`,
@@ -326,6 +330,8 @@ tests.
 - `monitor_eth.nasm`, the network; `monitor_tcp.nasm`, TCP (#111);
   `monitor_tls.nasm`, the entries of TLS, which go to the TLS image's
   vectors.
+- `monitor_http.nasm`, the HTTP client (#247), the entries 73 to 76 of
+  table 1.15.
 - `monitor_clock.nasm` (#148): `clock_set`, the dates of files (#109),
   and the clock from the real-time clock at the cold start (#105).
 - `monitor_basic.nasm`, the loader of BASIC's image from a card's

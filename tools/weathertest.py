@@ -19,7 +19,7 @@ instead, and the monitor of the tests alone: the keys load the program,
 type its line of the server, 10.0.0.2, and RUN it. The screen is that
 of weather.c, but for the row of the keys and the settings, which the
 program's lines hold, and the texts of the errors, which are BASIC's
-DS$. The request is HTTP$'s, with BASIC's User-Agent. Its news come
+DS$. Its news come
 from a server of TLS of lib/tlspeer.py on port 443, with a feed of RSS
 made up in the form of the BBC's, and with the ROM of the tests without
 its TLS image, build/rom_test_32k.bin, which has no TLS. The headlines
@@ -72,7 +72,7 @@ DHCP_STEPS = 40_500_000
 # the low byte of their code points, U+2580 to U+258F and U+2190 to U+2199
 
 REQUEST = ("GET /Copenhagen?format=%l|%C|%t|%w|%h&m&M HTTP/1.0\r\nHost: 10.0.0.2\r\n"
-           "User-Agent: curl/8\r\nConnection: close\r\n\r\n").encode()
+           "User-Agent: NiceMon/V9.9\r\nConnection: close\r\n\r\n").encode()
 
 passed = 0
 failed = 0
@@ -221,6 +221,11 @@ def answer(name: str) -> bytes:
         return f.read()
 
 
+# The redirects of the tests, redirect.http with other addresses: one that
+# the monitor's client does not follow, and one to the peer's port 443
+NOT_FOLLOWED = answer("redirect.http").replace(b"https://", b"ftp://")
+FOLLOWED = answer("redirect.http").replace(b"wttr.in/", b"10.0.0.2/")
+
 CFG = "# the peer of the test\nplace Copenhagen\nserver 10.0.0.2\nunits m\n"
 KEYS = 'IP "10.0.0.9"\rSYS 0x40000\r'
 ROW_CLOCK, ROW_DATE, ROW_PLACE, ROW_COND, ROW_VALUES = 3, 8, 11, 13, 15
@@ -271,11 +276,20 @@ def cases(tmp: str) -> None:
         r"(Sun|Mon|Tues|Wednes|Thurs|Fri|Satur)day \d{1,2} [A-Z][a-z]+ \d{4}",
         r.row(ROW_DATE)) is not None, r.row(ROW_DATE))
 
-    r = Run(tmp, KEYS, CFG, answer("redirect.http"))
-    want = "HTTP status 301 https://wttr.in/Copenhagen?format=%l|%C"
-    check("redirect.http: the status and the Location, in red",
+    r = Run(tmp, KEYS, CFG, NOT_FOLLOWED)
+    want = "HTTP status 301 ftp://wttr.in/Copenhagen?format=%l|%C|%"
+    check("a redirect to ftp://: the status and the Location, in red",
           again(r, want) and r.color(ROW_ERROR, "HTTP") == C_ERR, r.row(ROW_ERROR))
-    check("redirect.http: no weather", r.row(ROW_STATUS) == "No weather yet", r.row(ROW_STATUS))
+    check("a redirect to ftp://: no weather", r.row(ROW_STATUS) == "No weather yet",
+          r.row(ROW_STATUS))
+
+    for name in ("short.http", "cut.http"):
+        r = Run(tmp, KEYS, CFG, answer(name))
+        check(f"{name}: the answer cut short", again(r, "Error -76, the answer was cut short"),
+              r.row(ROW_ERROR))
+    r = Run(tmp, KEYS, CFG, answer("nohttp.http"))
+    check("nohttp.http: not HTTP", again(r, "Error -75, the answer is not HTTP"),
+          r.row(ROW_ERROR))
 
     r = Run(tmp, KEYS, CFG, answer("unknown.http"))
     want = "HTTP status 500 location not found: location not found"
@@ -335,16 +349,14 @@ def cases(tmp: str) -> None:
 # of the settings for the place, and those of the server and the units
 BAS_KEYS = 'IP "10.0.0.9"\rLOAD "WEATHER"\r100 SERVER$ = "10.0.0.2": PORT = 80\r'
 BAS_RUN = BAS_KEYS + "RUN\r"
-# HTTP$'s request, with the version of the ROM of the tests
-BAS_REQUEST = REQUEST.replace(b"curl/8", b"NiceMon-BASIC/V9.9")
 
 
 def basic_cases(tmp: str) -> None:
     r = Run(tmp, BAS_RUN, None, answer("ok.http"), basic=True)
     script = r.script
     assert script is not None
-    check("weather.bas, ok.http: the request of HTTP$, as weather.c's but for its User-Agent",
-          script.request == BAS_REQUEST, repr(script.request))
+    check("weather.bas, ok.http: the request of HTTP$, as weather.c's",
+          script.request == REQUEST, repr(script.request))
     check("weather.bas, ok.http: the bar shows the IP address",
           r.rows[0].endswith("IP 10.0.0.9"), r.rows[0])
     check("weather.bas, ok.http: the place", r.row(ROW_PLACE) == "Copenhagen", r.row(ROW_PLACE))
@@ -366,14 +378,15 @@ def basic_cases(tmp: str) -> None:
         r.row(ROW_DATE)) is not None, r.row(ROW_DATE))
 
     for name, want in (
-            ("redirect.http",
-             "HTTP status 301, https://wttr.in/Copenhagen?format=%l|%C|%t|%w|%h"),
+            ("a redirect to ftp://",
+             "HTTP status 301, ftp://wttr.in/Copenhagen?format=%l|%C|%t|%w|%h"),
             ("unknown.http", "HTTP status 500, location not found: location not found"),
             ("fields.http", "Not the weather: Sorry, we are running out of queries"),
             ("short.http", "The answer of the server was cut short"),
             ("cut.http", "The answer of the server was cut short"),
             ("nohttp.http", "Not an HTTP server")):
-        r = Run(tmp, BAS_RUN, None, answer(name), basic=True)
+        r = Run(tmp, BAS_RUN, None, answer(name) if name.endswith(".http") else NOT_FOLLOWED,
+                basic=True)
         check(f"weather.bas, {name}: the error, in red, and no weather",
               again(r, want) and r.color(ROW_ERROR, want[:4]) == C_ERR
               and r.row(ROW_STATUS) == "No weather yet",
@@ -415,7 +428,7 @@ def basic_cases(tmp: str) -> None:
     script = r.script
     assert script is not None
     want_req = ("GET /St.%20Z%C3%BCrich%2Fa~b%09c?format=%l|%C|%t|%w|%h&u HTTP/1.0\r\n"
-                "Host: 10.0.0.2\r\nUser-Agent: NiceMon-BASIC/V9.9\r\n"
+                "Host: 10.0.0.2\r\nUser-Agent: NiceMon/V9.9\r\n"
                 "Connection: close\r\n\r\n").encode()
     check("weather.bas: a place with a blank, a slash, a u with umlaut, in UTF-8, and a "
           "TAB, as %09, and the units u, without &M", script.request == want_req,
@@ -498,6 +511,42 @@ def ticker(r: Run, text: str) -> List[tuple[str, int]]:
     return [(c, k) for _, c, k in sorted(cells)]
 
 
+def https_cases(tmp: str) -> None:
+    """The weather over TLS, from a server of tlspeer.py on port 443: after
+    a redirect from port 80, as a server that moves to https:// sends, for
+    both programs, and with https:// in the settings of weather.c, and on
+    the ROM without the TLS image (issue #247)."""
+    from lib.tlspeer import Http as TlsHttp, Tls, make_certs, server_context
+    certs = make_certs(tmp, "weather.test")
+    ctx = server_context(certs["leaf.pem"], certs["key.pem"])
+    path = REQUEST.split()[1].decode()
+    # redirect.http's Location has no units
+    pages = {path: answer("ok.http"), path.replace("&m&M", ""): answer("ok.http")}
+    want = "Temperature +8°C    Wind →5m/s    Humidity 77%"
+    for name, keys, cfg, basic in (("weather.c", KEYS, CFG, False),
+                                   ("weather.bas", BAS_RUN, None, True)):
+        r = Run(tmp, keys, cfg, FOLLOWED, basic=basic, root=certs["root.der"],
+                news=lambda: Tls(ctx, TlsHttp(pages, [])))
+        check(f"{name}: a redirect to https:// is followed", r.row(ROW_VALUES) == want,
+              f"{r.row(ROW_VALUES)!r} {r.row(ROW_ERROR)!r}")
+    https = CFG.replace("server ", "server https://")
+    requests: List[bytes] = []
+    r = Run(tmp, KEYS, https, None, root=certs["root.der"],
+            news=lambda: Tls(ctx, TlsHttp(pages, requests)))
+    check("weather.c: a server with https:// in the settings",
+          r.row(ROW_VALUES) == want and requests == [REQUEST],
+          f"{r.row(ROW_VALUES)!r} {r.row(ROW_ERROR)!r} {requests!r}")
+    r = Run(tmp, KEYS, https, None, news=lambda: Tls(ctx, TlsHttp(pages, [])))
+    check("weather.c: https:// with no root of the server's on the card",
+          again(r, "Error -64, no trusted root, for https://"), r.row(ROW_ERROR))
+    r = Run(tmp, KEYS, https, None, rom=MONITOR_32K)
+    check("weather.c: https:// without the TLS image",
+          again(r, "Error -58, no TLS on this board, for https://"), r.row(ROW_ERROR))
+    r = Run(tmp, KEYS, CFG, answer("ok.http"), rom=MONITOR_32K)
+    check("weather.c: http:// without the TLS image", r.row(ROW_VALUES) == want,
+          f"{r.row(ROW_VALUES)!r} {r.row(ROW_ERROR)!r}")
+
+
 def news_cases(tmp: str) -> None:
     """weather.bas's news, over TLS, from a server of tlspeer.py on port
     443, and on the ROM without the TLS image."""
@@ -560,6 +609,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         cases(tmp)
         basic_cases(tmp)
+        https_cases(tmp)
     print(f"{passed} of {passed + failed} checks passed")
     sys.exit(1 if failed else 0)
 

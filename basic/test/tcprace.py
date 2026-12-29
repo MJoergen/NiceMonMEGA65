@@ -17,8 +17,8 @@ go to the peer of tools/lib/tcppeer.py. The program listens on channels
 1 and 2, which take the handles 0 and 1. The peer connects to channel 1
 and closes, and the program closes it too: channel 1 is in LAST-ACK,
 and the peer holds the board's FIN, without its ACK. The program waits
-for a key. The test sets a breakpoint at the entry, TCP_LISTEN or
-TCP_OPEN of the dispatch table, and types the key. At the breakpoint,
+for a key. The test sets a breakpoint at the entry, TCP_LISTEN,
+TCP_OPEN, or HTTP_OPEN of the dispatch table, and types the key. At the breakpoint,
 after tch_all, the peer sends its ACK of the FIN, and the processor
 goes on, so that the entry's poll frees handle 0, and gives it out.
 Then the program prints channel 1's word of V_TCH, which must be 0
@@ -50,6 +50,7 @@ from nicelink import RAM, Link, Tcp, wait_boot  # noqa: E402
 
 TCP_OPEN = 0x34                         # the entries of the dispatch table (monitor/mon.nasm)
 TCP_LISTEN = 0x3E
+HTTP_OPEN = 0x92
 V_TCH = 0xFFFFE914 - 0x100000000        # BASIC's word of channel 1, as PEEK takes it
 WAIT = 20.0                             # the seconds that a step of a case may take
 # The cases: the statement of line 50, the entry of its breakpoint, the
@@ -60,7 +61,7 @@ WAIT = 20.0                             # the seconds that a step of a case may 
 CASES = [
     ("TCP LISTEN", "TCP LISTEN#3, 6603: R$ = STR$(TCPSTATE(3))", TCP_LISTEN, 2, "0 0 5"),
     ("TCP OPEN", 'TCP OPEN#3, "10.0.0.2", 7: R$ = STR$(TCPSTATE(3))', TCP_OPEN, 0, "0 0 1"),
-    ("HTTP$", 'R$ = HTTP$("10.0.0.2", "/")', TCP_OPEN, 0, "* 0 OK"),
+    ("HTTP$", 'R$ = HTTP$("10.0.0.2", "/")', HTTP_OPEN, 0, "* 0 OK"),
 ]
 
 passed = 0

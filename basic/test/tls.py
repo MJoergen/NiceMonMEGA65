@@ -207,7 +207,7 @@ def main() -> None:
         }
         lines(os.path.basename(rom), run(emu, rom, PROGRAM, scripts, tmp), WANT)
         ok = [r for r in requests if r.startswith(b"GET /ok ")]
-        request = (b"GET /ok HTTP/1.0\r\nHost: 10.0.0.2\r\nUser-Agent: NiceMon-BASIC/V9.9\r\n"
+        request = (b"GET /ok HTTP/1.0\r\nHost: 10.0.0.2\r\nUser-Agent: NiceMon/V9.9\r\n"
                    b"Connection: close\r\n\r\n")
         check("the request of /ok, its Host without https://", bool(ok) and ok[0] == request,
               repr(ok[:1]))

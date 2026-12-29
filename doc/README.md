@@ -58,6 +58,8 @@ Design notes, which record how a part came to be as it is:
 - [BASIC_ROM.md](BASIC_ROM.md) is the design of BASIC's image from a
   card's `BASIC*.ROM`, which replaces BASIC's part of the ROM at the
   first cold start.
+- [HTTP.md](HTTP.md) is the design of the monitor's HTTP client, which
+  BASIC's `HTTP$` and programs in C call.
 
 For those who change this repository:
 
