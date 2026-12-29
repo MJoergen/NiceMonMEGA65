@@ -32,13 +32,13 @@ before each, and `RENUMBER` keeps their round numbers
 versions take the marks as remarks. The files have the empty lines too,
 which `LOAD` passes over.
 
-`sieve.bas`, `mandelfn.bas`, and `maze.bas` use `COMPILE`, so they
-need V3.4 or later, and on an older version they stop with a `Syntax
-error`. `chess.bas`, `connect4.bas`, `gomoku.bas`, and `billiard.bas`
-compile procedures too, so they need V3.5 or later.
-`tennis.bas` and `weather.bas` read the board's addresses with `IP$`
-and `MAC$`, and `weather.bas` writes its ticker with `SPRCHAR`, so they
-need V4.0.2 or later.
+`sieve.bas` and `mandelfn.bas` use `COMPILE`, so they need V3.4 or
+later, and on an older version they stop with a `Syntax error`.
+`billiard.bas` compiles procedures too, so it needs V3.5 or later.
+`chess.bas`, `connect4.bas`, `gomoku.bas`, `maze.bas`, and `tennis.bas`
+draw characters of their own with `FONT`, `tennis.bas` and `weather.bas`
+read the board's addresses with `IP$` and `MAC$`, and `weather.bas`
+writes its ticker with `SPRCHAR`, so these six need V4.0.2 or later.
 
 ## The tools
 
@@ -450,12 +450,12 @@ each side, in `niceemu`.
 A square is 4 by 2 characters, 64 by 64 pixels, and its piece 8
 characters of a font of the program's own, drawn from the chess symbols
 of the font DejaVu Sans. At its start, the program copies the character
-ROM to the font RAM ([SYSTEM.md](../doc/SYSTEM.md#the-font)) with
-`FNCOPY`, which `COMPILE` turns into machine code, 8 times as fast as
-the loop in BASIC, draws the pieces there over the codes `0xC0` to
-`0xEF`, the letters `À` to `ï`, and shows the font RAM. So while it
-runs, those letters show as pieces. The end of a game shows the
-character ROM again; after CTRL-C, `POKE 0xFFFFFF86, 0` does.
+ROM to the font RAM with `FONT CLR`, draws the pieces there with
+`CHARDEF` over the codes `0xC0` to `0xEF`, the letters `À` to `ï`, and
+shows the font RAM with `FONT ON`
+([basic/README.md](../basic/README.md#characters-of-your-own)). So while
+it runs, those letters show as pieces. BASIC shows the character ROM
+again when the program ends, or stops at CTRL-C.
 
 `chess_pieces.py` draws the pieces from the font and writes them as the
 `DATA` lines at the end of `chess.bas`: `python3 chess_pieces.py
@@ -509,8 +509,7 @@ variables instead, as `LOCAL` takes time.
 
 Line 60 compiles the generator of the moves, `PROCGENPIECES`, and the
 functions of the search that compute with numbers alone, `FNATTACKED`,
-`FNEXPOSED`, `FNEVALUATE`, `FNFROM`, `FNTO`, and `FNREPEATS`, and
-`FNCOPY` and `FNCLEAR`, which copy and clear words, with `COMPILE`
+`FNEXPOSED`, `FNEVALUATE`, `FNFROM`, `FNTO`, and `FNREPEATS`, with `COMPILE`
 ([basic/README.md](../basic/README.md#compiled-functions-and-procedures)).
 A compiled procedure calls no other, so `PROCGENPIECES` adds each move
 itself and has the pawns' moves in its lines, and `PROCGENERATE` calls
@@ -631,14 +630,14 @@ at the end of a game in `niceemu`, whose seconds are the PC's.
 
 A cell is 6 by 3 characters, 96 by 96 pixels, and its disc 18 characters
 of a font of the program's own. At its start, the program copies the
-character ROM to the font RAM ([SYSTEM.md](../doc/SYSTEM.md#the-font))
-with `FNCOPY`, which `COMPILE` turns into machine code, 8 times as fast
-as the loop in BASIC, draws a disc there over the codes `0xC0` to
-`0xD1`, the letters `À` to `Ñ`, and shows the font RAM. The disc is a
-circle, which the program computes a row at a time with `SQR`. The color
-of a character makes it red, yellow, or a black hole in the blue board.
-The end of the program shows the character ROM again; after CTRL-C,
-`POKE 0xFFFFFF86, 0` does.
+character ROM to the font RAM with `FONT CLR`, draws a disc there with
+`CHARDEF` over the codes `0xC0` to `0xD1`, the letters `À` to `Ñ`, and
+shows the font RAM with `FONT ON`
+([basic/README.md](../basic/README.md#characters-of-your-own)). The disc
+is a circle, which the program computes a row at a time with `SQR`. The
+color of a character makes it red, yellow, or a black hole in the blue
+board. BASIC shows the character ROM again when the program ends, or
+stops at CTRL-C.
 
 Line 40 chooses the board, as in `chess.bas`:
 
@@ -757,11 +756,10 @@ the screen.
 
 A cell is 2 by 1 characters, 32 by 32 pixels, with the lines of the
 grid through its middle, and a stone over them. At its start, the
-program copies the character ROM to the font RAM
-([SYSTEM.md](../doc/SYSTEM.md#the-font)) with `FNCOPY`, which `COMPILE`
-turns into machine code, 8 times as fast as the loop in BASIC, draws the
-lines and the stone there over the codes `0xC0` to `0xCD`, the letters `À` to `Í`,
-and shows the font RAM. The lines come in 12 glyphs, the left and the
+program copies the character ROM to the font RAM with `FONT CLR`, draws
+the lines and the stone there with `CHARDEF` over the codes `0xC0` to
+`0xCD`, the letters `À` to `Í`, and shows the font RAM with `FONT ON`
+([basic/README.md](../basic/README.md#characters-of-your-own)). The lines come in 12 glyphs, the left and the
 right half of a cell, with or without the line across, which the
 edges have on one side only, and with the line up and down, down
 only, or up only. The stone is a circle, which the program computes a
@@ -770,9 +768,8 @@ black or white. The last move has a light background, and the five
 that wins a blue one. The moves and the computer's search are listed
 to the right of the board, and the question of the next move is below
 it. The picture is the screen at the end of the test's game in
-`niceemu`, whose seconds are its steps, a million a second. The end of
-the program shows the character ROM again; after CTRL-C,
-`POKE 0xFFFFFF86, 0` does.
+`niceemu`, whose seconds are its steps, a million a second. BASIC shows
+the character ROM again when the program ends, or stops at CTRL-C.
 
 Line 50 chooses the board, as in `chess.bas`:
 
@@ -1245,7 +1242,7 @@ position half written.
 
 **Without sprites,** the first `SPRITE` of the game is an error, whose
 handler sets `HSPRITE` to 0. The game then copies the character ROM into
-the font RAM, and shows the ball and the players with characters whose
+the font RAM with `FONT CLR`, and shows the ball and the players with characters whose
 glyphs it writes anew when they move, from line 6000. The ball covers up
 to 3 by 2 characters, and a player 5 by 2. `PROCSHAPE` computes both
 shapes once, for each of the 8 places in a character where they may
@@ -1402,8 +1399,8 @@ from `TI`. The handler runs while `GETKEY` waits for a key, so the
 clock and the flame go on between moves.
 
 **The walls** are glyph `0xC0` of the font RAM, a pattern of bricks,
-which the program writes after it copies the character ROM there with
-a compiled `FNCOPY`. Each level has the color of `maze2d.c`'s:
+which the program writes with `CHARDEF` after it copies the character
+ROM there with `FONT CLR`. Each level has the color of `maze2d.c`'s:
 light green, yellow, and orange.
 
 **The sound** is `SOUND` with the ROM's effects: a blip for a step, a

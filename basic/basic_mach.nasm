@@ -59,6 +59,15 @@
 ; and STEP, and main's gr_text clears what a line typed showed. A board
 ; without the modes, the Nexys4DDR, keeps 0 in the mode word, which
 ; GRAPHIC and PALETTE try, and which is the error No graphics.
+;
+; FONT and CHARDEF (issue #270) are a program's own characters, on every
+; board: FONT ON and OFF choose the font RAM or the character ROM, FONT
+; CLR copies the ROM to the RAM, and CHARDEF writes a glyph's rows.
+; gr_stop shows the ROM again at the end of a run, so that the prompt is
+; readable whatever the font RAM holds, with the font shown in bit 8 of
+; V_GMODE for CONT and STEP. main shows the ROM after a program that ended
+; without gr_stop, past its last line or in NEW, and leaves the font after
+; a line typed, so that a FONT ON typed stays.
 
 TIME_LO         .EQU    0xFFFFFF44      ; the microsecond counter, bits 31..0, which a read snaps
 TIME_HI         .EQU    0xFFFFFF45      ; and bits 63..32 of the snapshot
@@ -87,7 +96,8 @@ FONT_ROM        .EQU    0xFFFE2000      ; 32 rows of 16 pixels, the leftmost in 
 GR_MODES        .EQU    0xFF            ; the mode word's bits of the mode: 0 the text, 1 the chunky mode, 2 the bitmap mode
 GR_KEEP         .EQU    0x300           ; and those that a change of the mode keeps: bit 8, the sprites, and bit 9, the attributes of the text
 GR_PAL          .EQU    0xFFFD2000      ; the bitmap mode's palette, 256 words of 0x00RRGGBB
-V_GMODE         .EQU    0xFFFFEE3D      ; the mode at the last stop, which CONT and STEP show again
+V_GMODE         .EQU    0xFFFFEE3D      ; the mode at the last stop, which CONT and STEP show again,
+GF_FONT         .EQU    0x100           ; and this bit of it, for the font RAM shown then
 V_WIN           .EQU    0xFFFFE7DE      ; the WINDOW, its corners, or 0 for none (issue #227)
 V_WCUR          .EQU    0xFFFFE7DF      ; the window's cursor: its column plus its row times 0x10000
 USR_ARGS        .EQU    4               ; USR's words after A, in R1 to R4
@@ -1097,6 +1107,70 @@ spc_row
 
 S_NOSPR         .ASCII_B 'No sprites'
 
+; FONT ON: the font RAM shown; FONT OFF: the character ROM shown; FONT
+; CLR: the character ROM's glyphs copied to the font RAM, with the font
+; shown as it was (issue #270)
+st_font
+                MOVE    R10, @R8++
+                CALL    stmt_end
+                CMP     R10, T_OFF
+        ?Z      CLR     @SCR_FONT
+        ?Z      RET
+                AND     R10, R10, 0xFFFFFF00
+                CMP     R10, K_KW*K+I_ON*0x100
+        ?Z      MOVE    @SCR_FONT, FONT_RAM
+        ?Z      RET
+                CMP     R10, K_KW*K+I_CLR*0x100
+        ?!Z     JMP     err_syntax
+                MOVE    R1, FONT_ROM-FONT_RAM
+:
+                DEC     R1, R1
+                MOVE    @FONT_RAM[R1], @FONT_ROM[R1]
+                TST     R1
+        ?!Z     JMP     :-
+                RET
+
+; CHARDEF C, R, N [, N ...]: row R, 0 to 31 from the top, of the glyph
+; of code C, 0 to 255, in the font RAM, its 16 pixels in N, 0 to 0xFFFF,
+; the leftmost in bit 15, and each further N the row after (issue #270).
+; A number past its limits, and a row past 31, is an Illegal quantity,
+; and nothing is written then: the rows are pushed until the statement's
+; end. R10 is the first row's word in the font, R11 the word after the
+; last row's, and R12 the rows left in the glyph.
+st_chardef
+                CALL    eval_word       ; C
+                CMP     R1, 256
+        ?!C     JMP     err_quant
+                SHL     R10, R1, 5
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    eval_word       ; R
+                CMP     R1, 32
+        ?!C     JMP     err_quant
+                ADD     R10, R10, R1
+                MOVE    R11, R10
+                SUB     R12, 32, R1
+                CMP     @R8, T_COMMA
+        ?!Z     JMP     err_syntax
+:
+                MOVE    R8++, R8        ; the comma
+                CALL    eval_word       ; N
+                CMP     R1, 0x10000
+        ?!C     JMP     err_quant
+                DEC[M]  R12, R12
+        ?N      JMP     err_quant       ; past row 31
+                PUSH    R1
+                MOVE    R11++, R11
+                CMP     @R8, T_COMMA
+        ?Z      JMP     :-
+                CALL    stmt_end
+:
+                DEC     R11, R11
+                POP     @FONT_RAM[R11]
+                CMP     R11, R10
+        ?!Z     JMP     :-
+                RET
+
 ; GRAPHIC N [, CLR]: mode N of the mode word shown, 0 the text, 1 the
 ; chunky mode, 2 the bitmap mode, and the bits of GR_KEEP, the sprites'
 ; and the attributes', kept. A mode that does not read back is the error
@@ -1175,13 +1249,18 @@ gr_try
                 RET
 
 ; gr_stop: at a run's end or stop, before its message, no WINDOW, the
-; mode in V_GMODE for CONT and STEP, and gr_text. gr_text: the text shown and
+; mode and the font in V_GMODE for CONT and STEP, the character ROM shown,
+; and gr_text. gr_text: the text shown and
 ; cleared, if a picture is, the bits of GR_KEEP kept, for main. gr_cls: the
 ; text cleared, as CLS does, but with the cursor as it was. Uses R1 and
 ; R3.
 gr_stop
                 CLR     @V_WIN          ; no WINDOW, which CONT does not bring back
-                AND     @V_GMODE, @SCR_MODE, GR_MODES
+                AND     R1, @SCR_MODE, GR_MODES
+                CMP     @SCR_FONT, FONT_RAM
+        ?Z      OR      R1, R1, GF_FONT
+                MOVE    @V_GMODE, R1
+                CLR     @SCR_FONT       ; the character ROM
 gr_text
                 AND[M]  R0, @SCR_MODE, GR_MODES
         ?Z      RET
@@ -1192,10 +1271,16 @@ gr_cls
                 POP     @SCR_CTL
                 RET
 
-; gr_cont: the mode of the last stop shown again, for CONT. Uses R1.
+; gr_cont: the mode and the font of the last stop shown again, for CONT.
+; Uses R1 and R2.
 gr_cont
+                MOVE    R2, @V_GMODE
+                CLR     @SCR_FONT
+                AND[M]  R0, R2, GF_FONT
+        ?!Z     MOVE    @SCR_FONT, FONT_RAM
+                AND     R2, R2, GR_MODES
                 AND     R1, @SCR_MODE, GR_KEEP
-                OR      @SCR_MODE, R1, @V_GMODE
+                OR      @SCR_MODE, R1, R2
                 RET
 
 ; DOT X, Y, C: the pixel at column X and row Y of the picture shown set

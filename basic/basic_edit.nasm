@@ -1262,6 +1262,8 @@ st_change
                 TST     R12
         ?Z      JMP     :+
                 CALL    drop_run        ; CHANGE edits: no CONT,
+                TST     @V_CUR
+        ?!Z     CLR     @SCR_FONT       ; the character ROM, when a program ends in it,
                 CLR     @V_CUR          ; and no line that runs, as they move
 :
                 MOVE    @V_FNUM, R10

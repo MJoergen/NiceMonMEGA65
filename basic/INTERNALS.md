@@ -250,7 +250,7 @@ used.
 | `0xFFFFEE3A` | `V_FDEP` | `basic_edit` | `FIND`: `LIST`'s `V_LDEP` before the line |
 | `0xFFFFEE3B` | `V_FLEN` | `basic_edit` | `FIND`: the characters of the text searched |
 | `0xFFFFEE3C` | `V_FNEW` | `basic_edit` | `CHANGE`: its new text, in `FIND_PAT` |
-| `0xFFFFEE3D` | `V_GMODE` | `basic_mach` | The mode word's bits 7..0 at the last stop, which `CONT` and `STEP` show again (#204) |
+| `0xFFFFEE3D` | `V_GMODE` | `basic_mach` | The mode word's bits 7..0 at the last stop, and in bit 8 whether it showed the font RAM, which `CONT` and `STEP` show again (#204, #270) |
 | `0xFFFFEE3E`–`EE3F` | `V_RND` | `basic_prog` | The state of `RND`'s generator, low word first, never 0 |
 | `0xFFFFEE40`–`EF3E` | `V_LINE` | `basic_prog` | The line typed, 254 characters (`EDIT_MAX`) and a 0, or `LOAD`'s line of a `.bin` file, 76 (`LINE_MAX`), one over, and a 0 |
 | `0xFFFFEF3F` | `V_EFR` | `basic_trap` | Not 0 while the frames are those that an error kept, up to the next typed line (#236) |

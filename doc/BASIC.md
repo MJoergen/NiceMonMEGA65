@@ -1217,6 +1217,25 @@ BASIC uses the FPU's.
   ticker's handler, which was compiled, now runs as lines, with a
   `MOVSPR` for each of its 22 sprites: some 14,000 instructions a frame
   in `niceemu` where it had 4,000.
+- **`FONT ON`, `FONT OFF`, `FONT CLR`, and `CHARDEF C, R, N [, N ...]`**
+  (#270, written on 2026-12-29) are a program's own characters without
+  `POKE`. Five of the examples each copied the character ROM with a
+  compiled loop, wrote glyphs, and wrote the font base. `FONT CLR` is
+  that copy, and `FONT ON` does not make it: an empty font RAM is not
+  cheap to tell from one with a program's glyphs. `CHARDEF` takes
+  several rows, as glyphs in `DATA` are its main use. It pushes them and
+  writes them after the statement's end, so an error in a later `N`, or
+  a row past 31, writes nothing, as in `SPRDEF` and `SPRCHAR`. That
+  costs a few words, as the stack has room for the 32 rows. `gr_stop`
+  shows the character ROM at a run's end or stop, so that a message is
+  readable whatever the font RAM holds, and keeps the font in bit 8 of
+  `V_GMODE`, for `CONT` and `STEP`. A program that runs past its last
+  line, or ends in `NEW` or `CHANGE`, does not come through `gr_stop`,
+  so `main` and `CHANGE` show the ROM when a program was running. After
+  a line typed, `main` leaves the font, so a `FONT ON` typed stays.
+  `COMPILE` does not take `CHARDEF`: `tennis.bas` alone would use it,
+  and it reads glyphs with `PEEK` too. Two new keywords, in 104 words
+  with their help (measured 2026-12-29).
 
 ### Sound
 
@@ -2808,7 +2827,8 @@ Each has an issue, under #54.
     `RENUMBER`, #221, as [Listings](#listings) has them; and `WADD`
     and `ROR`, #224, `SCROLL` and `RINSTR`, #226, and `FRAMELINE`,
     #228, in V3.4, and `PACK` and `UNPACK$`, #225, and `WINDOW`,
-    #227, in V3.5; and `SPRCHAR`, `IP$`, and `MAC$`, #265, in V4.0.2.
+    #227, in V3.5; and `SPRCHAR`, `IP$`, and `MAC$`, #265, and
+    `FONT` and `CHARDEF`, #270, in V4.0.2.
 
 ## What the stages need of the monitor
 

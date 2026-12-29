@@ -382,7 +382,7 @@ and a worked example.
 - `basic_mach.nasm`: `TI`, `SLEEP`, the colors, and the cursor (#121),
   `USR` (#179), the sprites (#192), with `SPRCHAR` (#265), `CHAR`,
   `SCRCHR`, and `SCRCOL` (#196), and `GRAPHIC`, `DOT`, `RDOT`, and
-  `PALETTE` (#204).
+  `PALETTE` (#204), and `FONT` and `CHARDEF` (#270).
 - `basic_snd.nasm`: the sound (#178), `OPM` to `RSAMPLE`, and its tick.
 - `basic_file.nasm`: the data files (#180, #186), `DOPEN#` to `DIR$`.
 - `basic_dbg.nasm`: `TRACE`, `STEP`, `VARS`, `WHERE`, and `BREAK`

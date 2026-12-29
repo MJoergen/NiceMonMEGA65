@@ -32,6 +32,11 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - `IP$`, `MAC$`, and `SPRCHAR` are new keywords of BASIC too, with the
   same effect on a variable of one of those names
   ([#265](https://github.com/MJoergen/NiceMonMEGA65/issues/265)).
+- `FONT` and `CHARDEF` are new keywords of BASIC as well, with the same
+  effect. When a program ends or stops, BASIC now shows the character
+  ROM, where a program that wrote the font base with `POKE` left its own
+  font on the screen
+  ([#270](https://github.com/MJoergen/NiceMonMEGA65/issues/270)).
 - `BASIC-V4.0.2.ROM` calls the monitor's new entries, so it needs a core
   of V4.0.2: an older core passes over it and runs its own BASIC. A
   card's `BASIC-V4.0.1.ROM` replaces the BASIC of a core of V4.0.2, and
@@ -101,6 +106,17 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ticker is written with `SPRCHAR` and moved with `MOVSPR`. It needs
   V4.0.2 or later
   ([#265](https://github.com/MJoergen/NiceMonMEGA65/issues/265)).
+- A BASIC program draws its own characters without `POKE`, on every
+  board. `FONT CLR` copies the character ROM to the font RAM, `CHARDEF
+  C, R, N [, N ...]` sets rows of 16 pixels of character `C`, from row
+  `R` on, and `FONT ON` and `FONT OFF` choose the font shown. At the end
+  of a program, at a stop, and at an error, BASIC shows the character
+  ROM again, so that its messages can be read, and `CONT` shows the
+  program's font. `chess.bas`, `connect4.bas`, `gomoku.bas`,
+  `maze.bas`, and `tennis.bas` of `examples_basic` use them, so all five
+  need V4.0.2 or later
+  ([basic/README.md](../basic/README.md#characters-of-your-own),
+  [#270](https://github.com/MJoergen/NiceMonMEGA65/issues/270)).
 - In `examples_basic/tennis.bas`, you jump with W or the cursor key up,
   and the computer jumps too
   ([#254](https://github.com/MJoergen/NiceMonMEGA65/issues/254)). The

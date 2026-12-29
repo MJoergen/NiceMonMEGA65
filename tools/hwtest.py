@@ -202,6 +202,8 @@ Checks, in this order:
       the chunky mode and the bitmap mode and read the pixels and the
       palette back on the MEGA65, and give No graphics on the
       Nexys4DDR; on both, READY. shows the text again
+    - BASIC's FONT and CHARDEF (#270) copy the character ROM to the font
+      RAM, write two rows of a glyph there, and choose the font shown
     - BASIC's STR$ with decimals: a line typed prints 0.05 with one
       decimal as 0.1, as C does, the number just below it as 0.0, and a
       true half, 0.5 with none, as 0, which BASIC tells apart by the
@@ -3186,6 +3188,27 @@ def test_basic_graphic(link: Link, board: str) -> None:
           rows[:1] == ["MODE 0"], repr(said))
 
 
+# A glyph of the character ROM in the font RAM, two rows of a program's
+# own, and the font base of each font (#270)
+FONT_LINE = ('FONT CLR: CHARDEF 0xC0, 30, 0xFFFF, 0x8001: FONT ON: '
+             'PRINT "FONT "; HEX$(PEEK(0xFFFFFF86)); " "; '
+             'PEEK(0xFFFE0829) = PEEK(0xFFFE2829); " "; '
+             'HEX$(PEEK(0xFFFE181E)); " "; HEX$(PEEK(0xFFFE181F)): '
+             'FONT OFF: PRINT HEX$(PEEK(0xFFFFFF86))')
+
+
+def test_basic_font(link: Link) -> None:
+    """BASIC's FONT and CHARDEF (#270), with BASIC at READY.: FONT_LINE
+    prints the font base after FONT ON, whether a row of A is the
+    character ROM's after FONT CLR, the two rows that CHARDEF wrote,
+    and the font base after FONT OFF."""
+    said = basic_says(link, FONT_LINE, 5.0)
+    rows = [r for r in said.split("\r\n") if r]
+    check("BASIC's FONT and CHARDEF write the font RAM and the font base",
+          rows[:2] == ["FONT FFFE0000 -1 0000FFFF 00008001", "00000000"],
+          repr(said))
+
+
 # Numbers at a half of their last decimal, and beside it: 0.05 is above
 # the half of 0.1 in binary, the number below it is not, 0.5 is a half,
 # which rounds to the even 0, and 5E-16 takes the largest scale, 10^16
@@ -4812,6 +4835,7 @@ def main() -> None:
                 test_basic_frame(link)
                 test_basic_char(link)
                 test_basic_graphic(link, board)
+                test_basic_font(link)
                 test_basic_str(link)
                 test_basic_addr(link)
                 test_basic_loop(link)

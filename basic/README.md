@@ -2036,6 +2036,51 @@ The MEGA65's other keys are in
 keys of its window are held, and without the window none is. `KEY` is
 a keyword, so it is no name of a variable.
 
+### Characters of your own
+
+The screen draws its characters from one of two fonts of 256: the
+character ROM, whose characters never change, and the font RAM, whose
+characters a program draws, such as the pieces of a game. Every board
+has both.
+
+| Statement | What it does |
+|---|---|
+| `FONT ON` | Shows the font RAM. |
+| `FONT OFF` | Shows the character ROM. |
+| `FONT CLR` | Copies the ROM's characters to the font RAM, all 256. It does not change which font is shown. |
+| `CHARDEF C, R, N [, N ...]` | Sets row `R`, 0 to 31 from the top, of character `C`, 0 to 255, in the font RAM. The bits of `N`, 0 to `0xFFFF`, are its 16 pixels, the leftmost in bit 15: 1 is the foreground color and 0 the background. Each further `N` sets the next row. |
+
+The font RAM is empty at power-up, and `FONT ON` alone then shows a
+blank screen, so a program starts with `FONT CLR`, and then changes the
+characters it wants. This draws a triangle and a box, and shows them:
+
+```
+10 FONT CLR
+20 FOR R = 0 TO 31: CHARDEF 0xC0, R, 0xFFFF >> (R DIV 2): NEXT R
+30 CHARDEF 0xC1, 0, 0xFFFF, 0x8001, 0x8001, 0xFFFF
+40 FONT ON: PRINT CHR$(0xC0); CHR$(0xC1): SLEEP 5
+```
+
+Line 30 sets the top 4 rows of the character, and the others keep those
+of the ROM's `Á`. The codes from `0xC0` on are letters such as `À`, which
+few programs print.
+
+A number past its limits, and a row past 31, is an `Illegal quantity`,
+and then `CHARDEF` sets no row at all. A set bit 31, as `NOT X` gives,
+is past the limits too: `NOT X AND 0xFFFF` is not. A character that is
+on the screen changes with its `CHARDEF`.
+
+When a program ends, stops, or has an error, BASIC shows the character
+ROM, so that its message can be read. So a program needs no `FONT OFF`
+at its end, and what it printed with its own characters shows as the
+ROM's from then on. The font RAM keeps its characters: `CONT` and `STEP`
+show the font of the stop again, and `FONT ON` typed at `READY.` shows
+the font RAM, until an error or the end of the next program.
+
+`COMPILE` takes neither statement, so a compiled procedure writes the
+font RAM with `POKE` ([SYSTEM.md](../doc/SYSTEM.md#the-font)). `FONT` and
+`CHARDEF` are keywords.
+
 ### Pictures
 
 Besides the text, the MEGA65 shows two kinds of picture: the chunky
@@ -2842,6 +2887,7 @@ make names the target that failed. These are the steps:
 | `char` | The ROM, with `test/char.bas` typed | `CHAR` with `CHR$(0)` and `CHR$(13)`, the cursor left where it was, its colors, the columns and rows off the screen, and the last row, which does not scroll; `SCRCHR` and `SCRCOL`; `SCROLL` of a rectangle, whose colors move too, with what is around it, the cursor kept, one cell, and the last column; their errors and `LIST`. |
 | `window` | The ROM, with `test/window.bas` typed | `WINDOW` (#227): a line past the right edge, the scroll of the window alone, the commas, `TAB`, `SPC`, `CHR$(9)`, and `CHR$(8)` in it, `CURSOR` and `INPUT` outside it, which leave its cursor alone, `CLS` of the window in a color, `WINDOW` alone, the end at `STOP` with no window after `CONT`, the end at `READY.`, the errors of the corners and the arguments, and `LIST`. The screen at the end is compared too. |
 | `graphic` | The ROM, with `test/graphic.bas` typed | `GRAPHIC`, `DOT`, `RDOT`, and `PALETTE` in each mode, read back from the screen's words, the palette, and the mode word; `GRAPHIC 2, CLR`'s palette; the pixels off the picture; the sprites' bit and the attributes' kept; the text at `READY.`; their errors; a program that stops in the chunky mode, `CONT`, `END` in the bitmap mode, and `LIST`; an error that `TRAP` takes, which keeps the picture; and CTRL-C in a picture. |
+| `font` | The ROM, with `test/font.bas` typed | `FONT CLR`, `FONT ON`, and `FONT OFF`, and `CHARDEF` of one, three, and all 32 rows, read back from the font RAM and the font base; their errors, which write no row; the character ROM after an error, `STOP`, `END`, CTRL-C, a program with no `END`, and one that ends in `NEW` or `CHANGE`; the font of the stop after `CONT` and `STEP`; an error that `TRAP` takes, which keeps the font; and a `FONT ON` typed, which stays. |
 | `kw` | The ROM alone, with `test/kw.bas` typed | A keyword where a variable's name goes, named in its `Syntax error`, at the start of a statement, in a direct line and in a program, and in `FOR`, `NEXT`'s list, `READ`, `INPUT`, `DIM`, `GET`, `LET`, `RCURSOR`, a `DEF`'s parameters, and `LOCAL`; a number, a `+`, and an item of `DATA` that does not fit, which name none; and one trapped, as error 11. |
 | `sfn` | The ROM alone, with `test/sfn.bas` typed | `STRING$`, `UPPER$`, `LOWER$`, `TRIM$`, and `STR$` with a width and decimals, rounded as C's `printf`, with 0.05 to one decimal, which is above the half in binary, their errors, `LIST` of them, and a loop under a low `HIMEM` whose sweeps come while they make their strings. |
 | `swap` | The ROM, with `--step-time` and `test/swap.bas` typed | `+=` and `-=` of numbers, elements, and strings, `SWAP` of each, their errors, a sweep after `SWAP`, a loop of both under a low `HIMEM`, `LIST` of them, and `GETKEY`, typed ahead and with a wait, in which `ON FRAME`'s handler runs and CTRL-C breaks, after which `CONT` waits again. |
@@ -2925,17 +2971,17 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 997 | 313 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 1003 | 316 |
 | `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1720 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1897 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1307 | 308 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2112 | 322 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 192 | 44 |
 | `basic_dis.nasm` | The disassembler of `DIS` | 744 | 81 |
-| `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1162 | 5 |
+| `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1164 | 5 |
 | `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1378 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 877 | 45 |
-| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 1130 | 11 |
+| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 1202 | 11 |
 | `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 500 | 20 |
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 1950 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 714 | 22 |
@@ -2944,8 +2990,8 @@ table, and `make romsize` writes it again.
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
-| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1535 | 1535 |
+| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1559 | 1559 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 21317 | 2864 |
+| In all | | 21421 | 2891 |
 <!-- /romsize basic -->

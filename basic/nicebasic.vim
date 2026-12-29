@@ -43,7 +43,7 @@ syn keyword nicebasicStatement OPM SOUND VOL ENVELOPE INSTRUMENT PLAY TEMPO
 syn keyword nicebasicStatement SAMPLE
 syn keyword nicebasicStatement DOPEN DCLOSE LINE SEEK BPUT APPEND
 syn keyword nicebasicStatement SPRITE MOVSPR SPRCOLOR SPRDEF SPRCHAR
-syn keyword nicebasicStatement CHAR SCROLL WINDOW GRAPHIC DOT PALETTE
+syn keyword nicebasicStatement CHAR SCROLL WINDOW GRAPHIC DOT PALETTE FONT CHARDEF
 syn keyword nicebasicStatement UDP TCP OPEN SEND CLOSE LISTEN TLS SSH
 syn match   nicebasicStatement "?"
 

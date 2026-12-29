@@ -832,6 +832,21 @@ PACK_TAIL = 4 DATA \351\377z\rRESTORE 4: READ Q$$: PRINT ASC(Q$$); ASC(MID$$(Q$$
 # error, and LIST of the tokens; a stop and CONT with bit 9 set, which
 # both keep; an error that TRAP takes, whose handler keeps the picture;
 # and CTRL-C in a picture, after which the text shows Break at its top.
+# font: FONT and CHARDEF (issue #270), test/font.bas typed line by line.
+# FONT CLR, whose copy is read back at 26 words, with the font left as
+# it was; FONT ON, which stays at READY., and FONT OFF; CHARDEF of a
+# glyph's first and last rows, of three rows, of the font's last, and of
+# all 32. Then the errors, after which a dump shows that no row was
+# written: a code, a row, and a value past their limits, in a later N
+# too, a row past 31, an N that is a string, and Syntax errors of both;
+# and an error, after which the character ROM is shown. A program that
+# stops with the font RAM shown, with the ROM, and in the chunky mode:
+# the ROM at each READY., and CONT, after END and a FONT ON typed too,
+# with the font of the stop; an error that TRAP takes, which keeps the
+# font, and one that ends the program; STEP; programs that run past
+# their last line, into a NEW, and into a CHANGE, which typed leaves the
+# font of a FONT ON typed; and FONT_TAIL: CTRL-C in a loop.
+FONT_TAIL = \003PRINT HEX$$(PEEK(0xFFFFFF86))\rHALT\r
 # frame: ON FRAME GOSUB and FRAME (issue #193), test/frame.bas typed
 # line by line, with --step-time, so that FRAME counts once in 16667
 # steps. FRAME, which counts; a handler that counts the frames, ON FRAME
@@ -1072,7 +1087,7 @@ ecma55: $(ROM_TEST)
 SCRIPT_TESTS = header dis numbers functions compiled bench ntp tftp web udp tcp tcprace tcpstates
 BASIC_TESTS  = cmds basic expr funcs prog keys edit long move view redo \
                lines arr str struct proc mach frame snd inst play loop \
-               sample wav snd_none trap int kw sfn swap spr char window graphic dbg \
+               sample wav snd_none trap int kw sfn swap spr char window graphic font dbg \
                find pack listo sect usr load load_emu load_64k time files prof \
                dir data cd enter compile compile2 compile3 compile4 compile5 wadd heap
 TESTS        = $(SCRIPT_TESTS) $(BASIC_TESTS) $(TESTS_64K:%=%_64k)
@@ -1136,6 +1151,7 @@ INPUT_load_emu = printf '$(LOAD_EMU)'
 INPUT_load_64k = printf '$(LOAD_64K)'
 INPUT_snd_none = printf '$(SND_NONE)'
 INPUT_dbg = $(TYPED); printf '$(DBG_TAIL)'
+INPUT_font = $(TYPED); printf '$(FONT_TAIL)'
 INPUT_find = $(TYPED); printf '$(FIND_TAIL)'
 INPUT_pack = $(TYPED); printf '$(PACK_TAIL)'
 INPUT_mach = $(TYPED); printf '$(MACH_TAIL)'

@@ -492,6 +492,10 @@ the ROM into the RAM, 8192 words, changes the glyphs it wants, and writes
             ?!Z     JMP     COPY
                     MOVE    @0xFFFFFF86, 0xFFFE0000  ; show the font RAM
 
+BASIC's `FONT CLR`, `CHARDEF`, and `FONT ON` do this in a program in
+BASIC, and at its end BASIC shows Spleen again
+([basic/README.md](../basic/README.md#characters-of-your-own)).
+
 The monitor writes 0 to the base at its start and when a program returns
 to it, so its text is in Spleen whatever the program did, and the
 program's font stays in the RAM. The font RAM is 0 at power-up and after
