@@ -177,7 +177,8 @@ _c_http_info
                 RET
 
 ; The control blocks of aead_seal, aead_open, rsa_verify,
-; ecdsa_verify, and ed25519_sign hold C pointers: the stub copies the block to the stack, each pointer turned
+; ecdsa_verify, ed25519_sign, and ed25519_verify hold C pointers: the
+; stub copies the block to the stack, each pointer turned
 ; into the address of a window, by a mask of the words that are
 ; pointers, bit i for word i, those of bytes in the byte window, the
 ; others in the word window, and calls the entry with the copy.
@@ -202,6 +203,12 @@ _c_ed25519_sign
                 MOVE    R3, 5           ; the words, the pointers 0, 1, 2,
                 MOVE    R4, 0x17        ; and 4, and of them 2 of bytes
                 MOVE    R5, 0x04
+                JMPR    _c_block
+_c_ed25519_verify
+                MOVE    R2, ED25519_VERIFY
+                MOVE    R3, 4           ; the words, the pointers 0, 1, and
+                MOVE    R4, 0x0B        ; 3, and of them 1 of bytes
+                MOVE    R5, 0x02
                 JMPR    _c_block
 _c_rsa_verify
                 MOVE    R2, RSA_VERIFY

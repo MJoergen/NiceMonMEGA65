@@ -1,6 +1,6 @@
 ; The test of TLS's entries in the ROM (doc/TLS.md, stage 1): a program
-; at 0x40000 that calls each of the entries 46 to 72 through the dispatch
-; table, as a program does. tls_open to tls_close, with the handle 0,
+; at 0x40000 that calls each of the entries 46 to 79, but the monitor's
+; own 73 to 76, through the dispatch table, as a program does. tls_open to tls_close, with the handle 0,
 ; which is free, give MON_E_THANDLE, -50, as no connection holds the TLS
 ; area: tools/tlstest.py tests the client. The others get a vector each:
 ; SHA-256 of "abc"
@@ -9,9 +9,10 @@
 ; signature of Wycheproof's rsa_signature_2048_sha256_test.json, test
 ; 1, random_fill of 4 words, SHA-384 of "abc", and a valid signature of
 ; Wycheproof's ecdsa_secp256r1_sha256_test.json, test 1, SHA-512 of
-; "abc", and Ed25519's signature of RFC 8032 §7.1, test 1. SSH's
-; entries, 63 to 69, with R1 to R4 0, give MON_E_SSHPROTO, -70, until
-; their stages of doc/SSH.md write them. Each line is the entry and the
+; "abc", Ed25519's signature of RFC 8032 §7.1, test 1, and its check, 0,
+; and with a bit changed MON_E_SSHSIG, -77. SSH's entries, 63 to 69, with
+; R1 to R4 0, give MON_E_TSIZE, ssh_connect MON_E_SSHPROTO, -70, until
+; its stage of doc/SSH.md writes it, and ssh_image 0. Each line is the entry and the
 ; words that it gives. test/vectors.py's units test the pieces in full.
 ; The Makefile joins nice_cpu's start_mon.nasm before it, and the
 ; monitor's monlib.nasm, mon.nasm, and nice_cpu's lib.nasm after it.
@@ -136,6 +137,16 @@ _main           MOVE    R1, ent.stub    ; tls_open to tls_close
                 MOVE    R1, ent.out
                 MOVE    R2, 16
                 CALL    ent.dump
+                MOVE    R1, ED25519_VERIFY  ; its check, and with a byte of
+                CALL    ent.head        ; the signature changed
+                MOVE    R1, ent.edv
+                CALL    ED25519_VERIFY
+                CALL    ent.word
+                XOR     @ent.out, @ent.out, 1
+                MOVE    R1, ent.edv
+                CALL    ED25519_VERIFY
+                CALL    ent.word
+                CALL    _io_crlf
                 MOVE    R1, ent.ssh     ; SSH's entries, with a block out of
                 CALL    ent.zeros       ; its place
                 CLR     R1
@@ -199,11 +210,13 @@ ent.stub
                 .DAT    TLS_OPEN, TLS_SEND, TLS_RECV, TLS_STATE, TLS_CLOSE, 0
 ent.ssh
                 .DAT    SSH_LISTEN, SSH_STATE, SSH_SEND, SSH_RECV, SSH_CLOSE
-                .DAT    SSH_INFO, SSH_HOSTKEY, 0
+                .DAT    SSH_INFO, SSH_HOSTKEY, SSH_CONNECT, SSH_IMAGE, 0
 ent.ctx         .BLK    50
 ent.out         .BLK    16
 ent.ed
                 .DAT    ent.seed, ent.pub, 0x20000000+4*ent.abc, 0, ent.out
+ent.edv
+                .DAT    ent.pub, 0x20000000+4*ent.abc, 0, ent.out
 ent.seed
                 .DAT    0x9DB1619D, 0x605AFDEF, 0xF44A84BA, 0xC42CEC92, 0x69C54944, 0x1969327B, 0x03AC3B70, 0x607FAE1C
 ent.pub

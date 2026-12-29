@@ -1,5 +1,6 @@
 ; The entries 46 to 58 of TLS (doc/TLS.md, issue #235), 59 to 62
-; (issue #246), and 63 to 72 of SSH (doc/SSH.md, issue #245): TLS 1.3
+; (issue #246), 63 to 72 of SSH (doc/SSH.md, issue #245), and 77 to 79
+; of SSH's client (issue #250), of which 78 has its code here: TLS 1.3
 ; on a TCP connection, an SSH server, and the pieces they are built of,
 ; which a program may call too. Their code is the TLS image at TLS_BASE (common.nasm), which the
 ; MEGA65's ROM has, assembled apart from the files of ../tls/, as BASIC's
@@ -89,6 +90,12 @@ sha512_end
                 JMP     tls_gate
 ed25519_sign
                 MOVE    R6, TLS_VECTORS+54
+                JMP     tls_gate
+ssh_connect
+                MOVE    R6, TLS_VECTORS+56
+                JMP     tls_gate
+ed25519_verify
+                MOVE    R6, TLS_VECTORS+58
 
 ; tls_gate: to the vector at R6, when the TLS image is there, and else
 ; R1 = MON_E_NOTLS, and R2 = 0, no alert, for tls_open and tls_state
@@ -97,4 +104,16 @@ tls_gate
         ?Z      JMP     R6
                 MOVE    R1, MON_E_NOTLS
                 CLR     R2
+                RET
+
+; ssh_image: entry 78. R1 the address of an image in RAM, or 0 to forget
+; the one that is known. R1 = 0 with the TLS image in the ROM, which needs
+; no other, and for 0, or else MON_E_NOTLS, until stage 4 of doc/SSH.md's
+; client takes one.
+ssh_image
+                TST     R1
+        ?Z      RET
+                CMP     @TLS_H_MAGIC, TLS_MAGIC
+                CLR     R1
+        ?!Z     MOVE    R1, MON_E_NOTLS
                 RET

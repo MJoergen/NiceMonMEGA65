@@ -88,7 +88,7 @@ ROM_PARTS = {
     "tls_aead.nasm": "ChaCha20, Poly1305, and their AEAD",
     "tls_bn.nasm": "The products of numbers of many words",
     "tls_x25519.nasm": "X25519 and its field",
-    "tls_ed25519.nasm": "Ed25519's signature, in slices",
+    "tls_ed25519.nasm": "Ed25519's signature and its check, in slices",
     "tls_rsa.nasm": "RSA's check of a signature, PKCS#1 v1.5 and PSS",
     "tls_ec.nasm": "ECDSA's check of a signature, on P-256 and P-384",
     "tls_rand.nasm": "`random_fill`",

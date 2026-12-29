@@ -14,7 +14,7 @@
 # that its header lists, its copies of the monitor's common.nasm, and of
 # its parts of monlib.nasm and mon.nasm, and tls_end.nasm). It starts at
 # TLS_BASE, 0x8000, with the header and the vectors that the monitor's
-# entries 46 to 72 go to. The image is the same in the ROM and in the
+# entries 46 to 72, 77, and 79 go to. The image is the same in the ROM and in the
 # ROM of the tests, as it has no version text.
 
 PYTHON  ?= python3
@@ -67,7 +67,7 @@ fmt:
 # with the image, tls_c test/tls_c.c, and gate_32k test/gate.nasm without
 # the image, as on the Nexys4DDR.
 TESTS   = entries gate_32k tls_c
-UNITS   = sha sha384 sha512 ed25519 sshkey sshcipher hmac aead bn x25519 random rsa2048 rsa4096 x509 p256 p384
+UNITS   = sha sha384 sha512 ed25519 edverify sshkey sshcipher hmac aead bn x25519 random rsa2048 rsa4096 x509 p256 p384
 ROM_entries  = $(ROM_TEST)
 PROG_entries = $(BUILD)/entries.bin
 ROM_tls_c    = $(ROM_TEST)

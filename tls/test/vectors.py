@@ -250,27 +250,73 @@ ED_L = 2**252 + 27742317777372353535851937790883648493
 ED_D = -121665 * pow(121666, P25519 - 2, P25519) % P25519
 
 
-def ed_point(k: int) -> bytes:
-    """The encoding of k B on Ed25519, of RFC 8032 §5.1, by Python's integers."""
-    p = P25519
-    y = 4 * pow(5, p - 2, p) % p
-    x = pow((y * y - 1) * pow(ED_D * y * y + 1, p - 2, p), (p + 3) // 8, p)
-    if (ED_D * y * y + 1) * x * x % p != (y * y - 1) % p:
-        x = x * pow(2, (p - 1) // 4, p) % p
-    if x & 1:
-        x = p - x
+# A point of Ed25519 in extended coordinates, X, Y, Z, and T = XY / Z
+EdPoint = Tuple[int, int, int, int]
 
-    def add(a: Tuple[int, int], b: Tuple[int, int]) -> Tuple[int, int]:
-        t = ED_D * a[0] * b[0] * a[1] * b[1] % p
-        return ((a[0] * b[1] + a[1] * b[0]) * pow(1 + t, p - 2, p) % p,
-                (a[1] * b[1] + a[0] * b[0]) * pow(1 - t, p - 2, p) % p)
-    r, q = (0, 1), (x, y)
+
+def ed_add(a: EdPoint, b: EdPoint) -> EdPoint:
+    """The sum of two points, of RFC 8032 §5.1.4."""
+    p = P25519
+    e = (a[1] - a[0]) * (b[1] - b[0]) % p
+    f = (a[1] + a[0]) * (b[1] + b[0]) % p
+    g = 2 * a[3] * b[3] * ED_D % p
+    h = 2 * a[2] * b[2] % p
+    e, h, f, g = f - e, f + e, h - g, h + g
+    return e * f % p, g * h % p, f * g % p, e * h % p
+
+
+def ed_mul(k: int, q: EdPoint) -> EdPoint:
+    """The product k q."""
+    r: EdPoint = (0, 1, 1, 0)
     while k:
         if k & 1:
-            r = add(r, q)
-        q = add(q, q)
+            r = ed_add(r, q)
+        q = ed_add(q, q)
         k >>= 1
-    return (r[1] | (r[0] & 1) << 255).to_bytes(32, "little")
+    return r
+
+
+def ed_decode(key: bytes) -> Optional[EdPoint]:
+    """The point of an encoding, of RFC 8032 §5.1.3, or None."""
+    p = P25519
+    y = int.from_bytes(key, "little")
+    sign, y = y >> 255, y & (2**255 - 1)
+    if y >= p:
+        return None
+    x2 = (y * y - 1) * pow(ED_D * y * y + 1, p - 2, p) % p
+    x = pow(x2, (p + 3) // 8, p)
+    if x * x % p != x2:
+        x = x * pow(2, (p - 1) // 4, p) % p
+    if x * x % p != x2 or (x == 0 and sign):
+        return None
+    x = p - x if x & 1 != sign else x
+    return x, y, 1, x * y % p
+
+
+def ed_encode(q: EdPoint) -> bytes:
+    """The encoding of a point."""
+    inv = pow(q[2], P25519 - 2, P25519)
+    x, y = q[0] * inv % P25519, q[1] * inv % P25519
+    return (y | (x & 1) << 255).to_bytes(32, "little")
+
+
+ED_B = ed_decode((4 * pow(5, P25519 - 2, P25519) % P25519).to_bytes(32, "little")) or (0, 1, 1, 0)
+
+
+def ed_verify(pub: bytes, msg: bytes, sig: bytes) -> bool:
+    """The check of a signature, of RFC 8032 §5.1.7, with no cofactor: R is
+    S B - h A, encoded."""
+    a, s = ed_decode(pub), int.from_bytes(sig[32:], "little")
+    if a is None or s >= ED_L:
+        return False
+    h = int.from_bytes(hashlib.sha512(sig[:32] + pub + msg).digest(), "little") % ED_L
+    minus = (-a[0], a[1], a[2], -a[3])
+    return ed_encode(ed_add(ed_mul(s, ED_B), ed_mul(h, minus))) == sig[:32]
+
+
+def ed_point(k: int) -> bytes:
+    """The encoding of k B on Ed25519, of RFC 8032 §5.1, by Python's integers."""
+    return ed_encode(ed_mul(k, ED_B))
 
 
 def ed_sign(seed: bytes, msg: bytes) -> Tuple[bytes, bytes]:
@@ -414,6 +460,76 @@ def ed25519_unit() -> Unit:
         u.ins("MOVE R2, %s" % lv)
         u.ins("CALL ed_modl")
         u.dump(sig, 8)
+    return u
+
+
+def edverify_unit() -> Unit:
+    u = Unit("edverify", "ed25519_verify of vectors/ed25519.json, Wycheproof's: 0 for a\n"
+             "valid signature, and MON_E_SSHSIG for any other. Then a signature\n"
+             "with a bit changed in R, S, the key, and the message, S + L, keys\n"
+             "that are no encoding, with y not on the curve, p + 1, and x of 0\n"
+             "with the sign 1, keys of the orders 1 and 2, messages of each\n"
+             "length about SHA-512's blocks, and the slices, 1, 7, and 64 bits at\n"
+             "a time.")
+    cases: List[Tuple[bytes, bytes, bytes]] = []
+    for g in json.load(open(os.path.join(HERE, "vectors", "ed25519.json")))["groups"]:
+        for t in g["tests"]:
+            case = (bytes.fromhex(g["key"]), bytes.fromhex(t["msg"]), bytes.fromhex(t["sig"]))
+            # A key of a small order is acceptable: RFC 8032 takes it
+            assert t["result"] == "acceptable" or ed_verify(*case) == (t["result"] == "valid"), t["id"]
+            cases.append(case)
+    rnd = random.Random(8032)
+
+    def flip(data: bytes, bit: int) -> bytes:
+        return (int.from_bytes(data, "little") ^ 1 << bit).to_bytes(len(data), "little")
+
+    good: List[Tuple[bytes, bytes, bytes]] = []
+    for n in (0, 1, 47, 48, 63, 64, 100, 175, 176, 200):
+        msg = rnd.randbytes(n)
+        pub, sig = ed_sign(rnd.randbytes(32), msg)
+        good.append((pub, msg, sig))
+    cases += good
+    pub, msg, sig = good[4]
+    for bit in (0, 100, 254, 255):
+        cases += [(pub, msg, flip(sig, bit)), (pub, msg, flip(sig, 256 + bit - 4 * (bit > 251))),
+                  (flip(pub, bit), msg, sig), (pub, flip(msg, bit), sig)]
+    s = int.from_bytes(sig[32:], "little")
+    cases.append((pub, msg, sig[:32] + (s + ED_L).to_bytes(32, "little")))
+    big = ed_point(s)
+    for y in (0, 1, 2, 7, P25519 - 1, P25519, P25519 + 1, 2**255 - 1):
+        for sign in (0, 1):
+            key = (y | sign << 255).to_bytes(32, "little")
+            cases.append((key, msg, big + sig[32:]))
+    found = [ed_verify(*c) for c in cases]
+    # The key of the order 1 takes any S with R = S B, as h A is 0
+    assert ed_verify((1).to_bytes(32, "little"), msg, big + sig[32:])
+    runs = []
+    for (pub, msg, sig), ok in zip(cases, found):
+        lp, lm, ls = u.buf(pub), baddr(u.buf(msg)), u.buf(sig)
+        runs.append((lp, lm, len(msg), ls))
+        u.check("00000000" if ok else "FFFFFFB3")
+        u.ins("MOVE R1, %s" % u.block([lp, lm, str(len(msg)), ls]))
+        u.ins("CALL t_ed25519v")
+        u.dump_r1()
+    frame = u.buf(b"", 205)
+    first = len(cases) - 16 - 17 - len(good)
+    for slice_bits, (lp, lm, n, ls) in zip((1, 7, 64), runs[first:]):
+        u.check("00000000")
+        u.ins("PUSH R12")
+        u.ins("MOVE R12, %s" % frame)
+        u.ins("MOVE @ES_PUB[R12], %s" % lp)
+        u.ins("MOVE @ES_MSG[R12], %s" % lm)
+        u.ins("MOVE @ES_LEN[R12], %d" % n)
+        u.ins("MOVE @ES_SIG[R12], %s" % ls)
+        u.ins("CALL ed_vfy_start")
+        u.code.append(":")
+        u.ins("MOVE R1, %d" % slice_bits)
+        u.ins("CALL ed_vfy_slice")
+        u.ins("CMP R1, 0")
+        u.ins("?!Z JMPR :-")
+        u.ins("CALL ed_vfy_end")
+        u.ins("POP R12")
+        u.dump_r1()
     return u
 
 
@@ -1159,7 +1275,7 @@ t_rel
 """
 
 
-UNITS: List[Callable[[], Unit]] = [sha_unit, sha384_unit, lambda: sha384_unit(512), ed25519_unit, sshkey_unit, sshcipher_unit, hmac_unit, aead_unit, bn_unit, x25519_unit, random_unit,
+UNITS: List[Callable[[], Unit]] = [sha_unit, sha384_unit, lambda: sha384_unit(512), ed25519_unit, edverify_unit, sshkey_unit, sshcipher_unit, hmac_unit, aead_unit, bn_unit, x25519_unit, random_unit,
          x509_unit, chain_unit,
          lambda: rsa_unit("2048", [("rsa_pkcs1_2048.json", 0), ("rsa_pss_2048.json", 1),
                                    ("rsa_pkcs1_2048_sha384.json", 2)]),

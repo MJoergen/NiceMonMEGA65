@@ -91,8 +91,8 @@ SB_WKEY         .EQU    SB_RKEY+16      ; 16: and of those sent,
 SB_NKEY         .EQU    SB_WKEY+16      ; 32: the new keys, the client's, then the server's,
 SB_HV           .EQU    SB_NKEY+32      ; SHA_WORDS: the hash after the version lines,
 SB_HASH         .EQU    SB_HV+SHA_WORDS  ; SHA_WORDS: the exchange hash's,
-SB_FRAME        .EQU    SB_HASH+SHA_WORDS  ; ES_WORDS: a scalar product's frame,
-SB_WBUF         .EQU    SB_FRAME+ES_WORDS  ; SB_WWORDS: the packets to send,
+SB_FRAME        .EQU    SB_HASH+SHA_WORDS  ; EK_WORDS: a scalar product's frame,
+SB_WBUF         .EQU    SB_FRAME+EK_WORDS  ; SB_WWORDS: the packets to send,
 SB_WWORDS       .EQU    288
 SB_DATA         .EQU    SB_WBUF+SB_WWORDS  ; SV_WIN/4: the client's data, a ring,
 SB_RBUF         .EQU    SB_WORDS-SB_RWORDS  ; SB_RWORDS: the packet received, at the end
@@ -254,6 +254,12 @@ sv_listen_end
                 POP     R9
                 POP     R8
                 POP     R7
+                RET
+
+; t_ssh_connect: entry 77, SSH's client. R1 = MON_E_SSHPROTO until stage
+; 3 of doc/SSH.md's client writes it.
+t_ssh_connect
+                MOVE    R1, MON_E_SSHPROTO
                 RET
 
 ; t_ssh_hostkey: entry 69. R1 a session block that ssh_listen filled, R2

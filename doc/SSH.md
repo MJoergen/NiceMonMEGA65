@@ -111,7 +111,7 @@ The caller gives the block, `MON_SSH_WORDS` words, at `ssh_listen`, in
 its RAM at `0x40000` or above, and leaves it alone until `ssh_state`
 gives `MON_TCP_FREE`. A block below `0x40000` gives `MON_E_TSIZE`, as a
 TCP control block does. The TCP control block stays the ROM's until then
-too. The block has 2259 words, as `ssh_server.nasm`'s `SB_` names lay it
+too. The block has 2283 words, as `ssh_server.nasm`'s `SB_` names lay it
 out:
 
 | Part | Words |
@@ -122,18 +122,18 @@ out:
 | The session's identifier | 8 |
 | The keys of the two ways, 64 bytes each | 32 |
 | Two SHA-256 contexts | 52 |
-| The slices of a scalar product: the points or the ladder, and the scalar | 181 |
+| The slices of a scalar product: the points or the ladder, and the scalar | 205 |
 | The packets to send, 1152 bytes, packed | 288 |
 | The client's data that waits, its window of 2048 bytes, packed | 512 |
 | The packet received, up to 4096 bytes, packed | 1024 |
-| In all | 2259 |
+| In all | 2283 |
 
 The client's data has a ring of its own, and does not wait in the packet
 received: a program that sends and does not receive would else never see
 the growth of the client's window behind that data, and both sides would
 wait for ever.
 
-Four sessions take about 9000 words of BASIC's heap, with their TCP
+Four sessions take about 9100 words of BASIC's heap, with their TCP
 rings beside them.
 
 ## The entries
@@ -447,7 +447,7 @@ Table 1.16, entries 77 to 79.
 |---|---|
 | `ssh_connect` | R1 a TCP handle that `tcp_open` gave, R2 the word address of a session block, R3 the byte address of the user's name, 1 to 64 bytes and a 0, R4 the terminal's columns in bits 31..16 and its rows in 15..0. Keeps the handle in the block. Does not wait. → R1 0, or an error: `MON_E_NOTLS`, `MON_E_TSIZE`, or `MON_E_SSHAUTH` for a name that is empty or too long. |
 | `ssh_image` | R1 the address of an image in RAM, or 0 to forget the one that is known. → R1 0, or `MON_E_NOTLS` when the ROM has no image and the words at R1 are not a whole one. With an image in the ROM it does nothing, and gives 0. |
-| `ed25519_verify` | R1 the word address of a block: the public key, 8 words, the message's byte address and its bytes, and the signature, 16 words. → R1 0, or `MON_E_SSHSIG`. #251 needs it too. |
+| `ed25519_verify` | R1 the word address of a block of 4 words: the word address of the public key's 32 bytes, the byte address of the message, and its bytes, and the word address of the signature's 64 bytes, each packed, as `ed25519_sign` takes them. → R1 0, or `MON_E_SSHSIG`. #251 needs it too. |
 
 `ssh_state`, `ssh_send`, `ssh_recv`, `ssh_close`, and `ssh_info` serve
 both sides, as the block knows its own. `ssh_state` gives
@@ -518,7 +518,7 @@ the look.
 | Step | Steps of the CPU |
 |---|---:|
 | X25519, twice | 5.8M |
-| Ed25519's check: S B - H(R, A, M) A in one pass over the bits of both, with A from its 32 bytes (an estimate) | 4.5M |
+| Ed25519's check: S B - H(R, A, M) A in one pass over the bits of both, with A from its 32 bytes | 4.7M |
 | The hashes and the packets (an estimate) | 0.5M |
 | **In all** | **about 11M** |
 
@@ -528,9 +528,15 @@ MEGA65 should open its shell in 0.5 to 0.6 s. The check runs in slices,
 as the signature does. It may branch on its numbers, as all of them are
 public.
 
-The check needs more words in the frame of a scalar product than the
-signature does, so `MON_SSH_WORDS` may grow from 2259. It is in no
-release yet, so it is best settled before V4.0.2 is.
+The check takes 0.53M steps to start, 14.8K for each of the 253 bits, and
+0.47M to end. It needs 24 words more in the frame of a scalar product
+than the signature does, for the numbers of A, so `MON_SSH_WORDS` grew
+from 2259 to 2283, while it was in no release yet.
+
+It takes a signature when S B - h A, encoded, is R, byte for byte, with
+no cofactor, as OpenSSL's check does. A key of a small order passes, as
+RFC 8032 has no rule against it. Such a key is no danger here: its
+fingerprint is not the one that the program knows.
 
 ### BASIC's client
 
@@ -581,8 +587,9 @@ A program for both boards:
 The work stays on a branch of its own until stage 5 is done, so V4.0.2
 can go out without it. Each stage has its tests, as those above.
 
-1. [ ] Ed25519's check, `ed25519_verify`, and the size of the session
-       block.
+1. [x] Ed25519's check, `ed25519_verify`, and the size of the session
+       block. `ssh_connect` and `ssh_image` have their places in the
+       table, and no code yet.
 2. [ ] `ssh_server.nasm` split into the shared part, `ssh_common.nasm`,
        and the server, with no change of what it does: `make sshtest`
        passes as before.

@@ -313,8 +313,8 @@ their programs in C, and mtools, `mkfs.fat`, and `sfdisk`.
   entries of the dispatch table alone, as a program does.
 - The TLS image at `0x8000`, `TLS_BASE`, on the MEGA65 alone, whose
   header and vectors are all the monitor knows of it. Its entries, 46
-  to 58 of table 1.12, 59 to 62 of table 1.13, and SSH's 63 to 72 of
-  table 1.14, fail with `MON_E_NOTLS` without it. Its TLS area of 5K words below the stack's
+  to 58 of table 1.12, 59 to 62 of table 1.13, SSH's 63 to 72 of
+  table 1.14, and 77 and 79 of table 1.16, fail with `MON_E_NOTLS` without it. Its TLS area of 5K words below the stack's
   room lowers BASIC's `HIMEM` to `0x5C800`. `build/rom_32k.bin` and
   `build/rom_test_32k.bin` are the ROMs without it, for the
   Nexys4DDR's tests in niceemu and `make cosim`.
@@ -407,8 +407,8 @@ its tests, and `doc/TLS.md` its design.
 - `tls_x509.nasm`, the certificates' fields, and `tls_client.nasm`, the
   client, with the check of the chain, the name, the dates, the keys'
   uses, and CertificateVerify.
-- SSH's (#245, `doc/SSH.md`): `tls_ed25519.nasm`, Ed25519's signature in
-  slices, `ssh_key.nasm`, OpenSSH's key file, `ssh_cipher.nasm`,
+- SSH's (#245, `doc/SSH.md`): `tls_ed25519.nasm`, Ed25519's signature and
+  its check in slices, `ssh_key.nasm`, OpenSSH's key file, `ssh_cipher.nasm`,
   `chacha20-poly1305@openssh.com`, and `ssh_server.nasm`, the server,
   whose handshake goes on by a step at each call of `ssh_state`, in a
   session block of the program's.

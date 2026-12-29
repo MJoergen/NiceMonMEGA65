@@ -1722,7 +1722,7 @@ The first two give `""` and 0 for a channel without SSH.
 - The client's terminal sends each key as it is typed, and shows only
   what the program sends: a new line is `CHR$(13) + CHR$(10)`, and Enter
   comes as `CHR$(13)`.
-- A channel with SSH takes 2259 words more of the program's memory than
+- A channel with SSH takes 2283 words more of the program's memory than
   another, and `SSHKEY$` needs as many for a moment.
 - `SSH`, `TCPUSER$`, `TCPCOLS`, `TCPROWS`, and `SSHKEY$` are keywords, so
   they are no names of variables.

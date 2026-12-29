@@ -1,6 +1,6 @@
 ; The test of the gates of TLS's entries (doc/TLS.md, stage 0): a
-; program at 0x40000 that calls each of the entries 46 to 72, with R1
-; to R4 0, and prints what each gives in R1, one entry a line, under the
+; program at 0x40000 that calls each of the entries 46 to 72, 77, and
+; 79, with R1 to R4 0, and prints what each gives in R1, one entry a line, under the
 ; ROM without the TLS image, as on the Nexys4DDR, where each gives
 ; MON_E_NOTLS, -58, and reads no argument. entries.nasm calls them with
 ; the image. The Makefile joins
@@ -33,4 +33,5 @@ gate.list
                 .DAT    AEAD_OPEN, X25519, RSA_VERIFY, RANDOM_FILL, SHA384_INIT
                 .DAT    SHA384_ADD, SHA384_END, ECDSA_VERIFY, SSH_LISTEN
                 .DAT    SSH_STATE, SSH_SEND, SSH_RECV, SSH_CLOSE, SSH_INFO
-                .DAT    SSH_HOSTKEY, SHA512_INIT, SHA512_END, ED25519_SIGN, 0
+                .DAT    SSH_HOSTKEY, SHA512_INIT, SHA512_END, ED25519_SIGN
+                .DAT    SSH_CONNECT, ED25519_VERIFY, 0

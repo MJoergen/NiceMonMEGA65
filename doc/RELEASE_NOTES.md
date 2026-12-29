@@ -58,7 +58,8 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   SSH host key`. A client needs strict key exchange, as OpenSSH has since
   9.6 and PuTTY since 0.80. A program in C or assembly reaches the server
   through the monitor's new entries 63 to 69, table 1.14, and its pieces,
-  SHA-512 and Ed25519's signature, through 70 to 72. The Nexys4DDR has no
+  SHA-512 and Ed25519's signature, through 70 to 72, and Ed25519's check
+  through 79, table 1.16. The Nexys4DDR has no
   SSH
   ([#245](https://github.com/MJoergen/NiceMonMEGA65/issues/245)).
 - The monitor has an HTTP client, for BASIC and for programs in C and

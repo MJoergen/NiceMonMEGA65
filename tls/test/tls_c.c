@@ -124,6 +124,10 @@ int main(void)
     struct mon_ed25519 ed = {edseed, edpub, &"x\x72"[1], 1, out6};
     printf("ed25519 %d\n", mon_ed25519_sign(&ed));
     hex("sig", out6, 64);
+    struct mon_ed25519_check ec = {edpub, &"x\x72"[1], 1, out6};
+    printf("ed25519_verify %d\n", mon_ed25519_verify(&ec));
+    ec.msg = "x";
+    printf("ed25519_verify %d\n", mon_ed25519_verify(&ec));
     static unsigned block[MON_SSH_WORDS];
     printf("ssh_listen %d\n", mon_ssh_listen(0, block, 0));
     printf("ssh_listen %d\n", mon_ssh_listen(0, block, "/SSH/KEY"));

@@ -355,30 +355,44 @@ fe_frz1
 ; fe_inv: the 8 words at R1 = 1 / those at R2, mod p, which may not be the
 ; same: R2 to the power p - 2, 2^255 - 21, whose bits are 1 but bits 2,
 ; 4, and 255, by squares and products. Uses R1-R6, and keeps R7-R12.
+; fe_p58: likewise R2 to the power (p - 5) / 8, 2^252 - 3, whose bits are
+; 1 up to bit 251 but bit 1, for the check of Ed25519.
+fe_p58
+                MOVE    R4, 251
+                MOVE    R5, 0x02        ; the bits below 32 that are 0
+                JMPR    :+
 fe_inv
+                MOVE    R4, 254
+                MOVE    R5, 0x14
+:
                 PUSH    R7
                 PUSH    R8
                 PUSH    R9
+                PUSH    R10
+                MOVE    R7, R4
+                MOVE    R10, R5
                 MOVE    R8, R1
                 MOVE    R9, R2
                 CALL    fe_one
-                MOVE    R7, 254
 :
                 MOVE    R1, R8
                 MOVE    R2, R8
                 MOVE    R3, R8
                 CALL    fe_mul
-                CMP     R7, 2
-        ?Z      JMPR    :+
-                CMP     R7, 4
-        ?Z      JMPR    :+
+                CMP     R7, 32
+        ?!C     JMPR    :+
+                SHR     R1, R10, R7
+                AND[M]  R0, R1, 1
+        ?!Z     JMPR    :++
+:
                 MOVE    R1, R8
                 MOVE    R2, R8
                 MOVE    R3, R9
                 CALL    fe_mul
 :
                 SUB[M]  R7, R7, 1
-        ?!N     JMPR    :--
+        ?!N     JMPR    :---
+                POP     R10
                 POP     R9
                 POP     R8
                 POP     R7

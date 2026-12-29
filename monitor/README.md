@@ -174,7 +174,7 @@ in the next program.
 |---|---|---|---|
 | 0 | `00` | `mon_reset` | Cold start: F1, F0, and U of the SR, the FPU, the sound, the font base, and the mode word cleared, the stack, the variables, the screen, the clock of the time of day from the MEGA65's real-time clock while it is not set, the banner, BASIC's main loop. The RAM from `0x40000` is left alone. |
 | 1 | `02` | `mon_exit` | R1 a status. Back to BASIC's main loop with a fresh stack, with F1, F0, and U of the SR, the FPU, the sound, the font base, and the mode word cleared, the cursor shown and blinking, the display offset off, and the status printed where the program left the cursor, on a new line if that is not column 0; for a program that has not kept the SP of its entry. A program with the runtime's start-up code returns or calls `exit` instead, which lands here too. |
-| 2 | `04` | `mon_version` | → R1 the version of the table, major in bits 31..16, minor in 15..0: `0x0001000F`, 1.15. |
+| 2 | `04` | `mon_version` | → R1 the version of the table, major in bits 31..16, minor in 15..0: `0x00010010`, 1.16. |
 | 3 | `06` | `mon_putc` | R1 a character, to the outputs `mon_out` selects. On the screen it goes at the cursor, which moves on, to the next row after the last column; CR moves the cursor to column 0, LF to column 0 of the next row, BS one back, and TAB to the next multiple of 8; the other control codes and `0x7F` do nothing, and `0x80` to `0x9F` go on the screen as any character, the blocks and arrows of the character ROM at `0x80` to `0x99`, blank at `0x9A` to `0x9F`, and drawn from the font RAM when a program selected it; past the last row the rows move up by one, by copying, so the rows shown are always the 2560 words at `0xFFFF0000`, as in `niceemu`. It keeps the word of `scr_links`: a wrap past the last column links the next row to its row, and a LF does not. A character that goes to column 0 of a row makes that row a line of its own, unless the cursor came there by that wrap: so a row written again from its start, after `scr_moveto` or a CR, is not part of the line above it. On the line every byte goes as it is. |
 | 4 | `08` | `mon_out` | R1 the outputs: bit 0 the line, bit 1 the screen; both at reset. → R1 the old ones. |
 | 5 | `0A` | `scr_cls` | Clears the screen in the current color, cursor home, shown and blinking, display offset 0, and the word of `scr_links`. |
@@ -235,7 +235,7 @@ in the next program.
 | 60 | `78` | `sha384_add` | R1 a context, R2 the byte address of bytes, R3 their number. Adds them to the hash. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.13, TLS below. |
 | 61 | `7A` | `sha384_end` | R1 a context, R2 the word address of 12 words. Writes the hash's 48 bytes to them, 4 a word. → R1 0; `MON_E_NOTLS` with no TLS image. Table 1.13, TLS below. |
 | 62 | `7C` | `ecdsa_verify` | R1 the word address of an ECDSA block. Checks a signature of ECDSA on P-256 or P-384. → R1 0 when it fits, `MON_E_TLSSIG` when it does not or cannot be read, or `MON_E_TLSCERT` for a curve or a key that cannot be used; `MON_E_NOTLS` with no TLS image. Table 1.13, TLS below. |
-| 63 | `7E` | `ssh_listen` | R1 a handle that `tcp_listen` gave, R2 the word address of a session block of 2259 words, `MON_SSH_WORDS`, at `0x40000` or above, R3 the byte address of the path of the host key's file inside `NICE`, up to a 0 byte, or 0 for `/SSH/HOSTKEY`. Reads the key, and keeps the handle in the block. → R1 0, `MON_E_TSIZE` for a block out of its place, or `MON_E_SSHKEY` for a key that is not there or cannot be read; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
+| 63 | `7E` | `ssh_listen` | R1 a handle that `tcp_listen` gave, R2 the word address of a session block of 2283 words, `MON_SSH_WORDS`, at `0x40000` or above, R3 the byte address of the path of the host key's file inside `NICE`, up to a 0 byte, or 0 for `/SSH/HOSTKEY`. Reads the key, and keeps the handle in the block. → R1 0, `MON_E_TSIZE` for a block out of its place, or `MON_E_SSHKEY` for a key that is not there or cannot be read; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
 | 64 | `80` | `ssh_state` | R1 a session block. Goes on with the session by a step. → R1 `MON_TCP_LISTEN` until a client connects, `MON_TCP_HANDSHAKE`, 6, until its shell is open, then as `tcp_state`: `MON_TCP_OPEN`, `MON_TCP_PEER_CLOSED`, `MON_TCP_CLOSING` after `ssh_close`, and `MON_TCP_FREE` for a block with no session. A session that failed gives its error until `ssh_close`; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
 | 65 | `82` | `ssh_send` | As `tcp_send`, with a session block in R1. Goes on by a step, and takes up to 1024 bytes. Does not wait. → R1 the bytes taken, 0 when none fit or while a handshake or a key exchange runs, or an error; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
 | 66 | `84` | `ssh_recv` | As `tcp_recv`, with a session block in R1. Goes on by a step. Does not wait. → R1 the bytes copied, 0 when none wait, `MON_E_TEOF` once the client ended and every byte is read, or an error; `MON_E_NOTLS` with no TLS image. Table 1.14, SSH below. |
@@ -249,6 +249,9 @@ in the next program.
 | 74 | `94` | `http_recv` | R1 a session block, R2 the byte address of a buffer, R3 its bytes. Goes on by a step, and copies bytes of the body. Waits only at a redirect, as `http_open` does. → R1 the bytes copied, 0 when none wait or the answer has not come, `MON_E_TEOF` once every byte is read, or an error, which stays, R2 the alert's number after an error of TLS. Table 1.15, HTTP below. |
 | 75 | `96` | `http_info` | R1 a session block, R2 the word address of 6 words. Writes the status, 0 until the headers are read, `Content-Length` or -1, the redirects followed, the alert's number, and the byte addresses, in the block, of the URL, which a redirect changes, and of the last `Location`, each up to a 0. → R1 0, or `MON_E_THANDLE` for a block with no session. Table 1.15, HTTP below. |
 | 76 | `98` | `http_close` | R1 a session block. Drops its connection, and gives the block back to the program. → R1 0, or `MON_E_THANDLE` for a block with no session. Table 1.15, HTTP below. |
+| 77 | `9A` | `ssh_connect` | Kept for the SSH client, which is not written yet. → R1 `MON_E_SSHPROTO`; `MON_E_NOTLS` with no TLS image. Table 1.16. |
+| 78 | `9C` | `ssh_image` | Kept for the SSH client's image in RAM, which is not written yet. R1 the image's address, or 0. → R1 0 with the TLS image in the ROM or for an address of 0, or else `MON_E_NOTLS`. Table 1.16. |
+| 79 | `9E` | `ed25519_verify` | R1 the word address of a block for the check of Ed25519. Checks a signature of Ed25519 of RFC 8032. → R1 0 when it fits, or `MON_E_SSHSIG`; `MON_E_NOTLS` with no TLS image. Table 1.16, SSH below. |
 
 By the table's own rule, it has no `mon_getc` or `mon_getc_nb`, as the
 console at `0xFFFFFF00` is the same on every board and in the emulator,
@@ -880,7 +883,13 @@ address of the message, and its bytes, and the word address of 64 bytes
 for the signature, each packed. A signature takes some 4.3M
 instructions.
 
-The errors are -69 to -73
+The entry 79, table 1.16, checks such a signature. Its block is 4 words:
+the word address of the public key, the byte address of the message, and
+its bytes, and the word address of the signature. A check takes some
+4.7M instructions. A program that needs it checks that `mon_version` is
+`0x00010010` or more.
+
+The errors are -69 to -73, and -77 of the check
 ([doc/PROGRAMMING.md](../doc/PROGRAMMING.md#the-monitors-error-codes)).
 
 ## HTTP

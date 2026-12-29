@@ -9,8 +9,9 @@
 ; The image starts with its header, and the vectors of the monitor's
 ; entries 46 to 58 (../monitor/monitor_tls.nasm), which go to them when
 ; the magic word is there, of the image's reset, which the monitor's
-; net_close calls, of the entries 59 to 62, table 1.13, and of the
-; entries 63 to 72 of SSH, table 1.14. Each vector is the long form of a jump, two
+; net_close calls, of the entries 59 to 62, table 1.13, of the entries
+; 63 to 72 of SSH, table 1.14, and of 77 and 79 of SSH's client, table
+; 1.16. Each vector is the long form of a jump, two
 ; words, as the dispatch table's entries are. The image calls the monitor
 ; through the entries of the dispatch table alone, their .EQUs in
 ; mon.nasm, as a program does, and knows nothing of BASIC.
@@ -19,7 +20,8 @@
 ; in this order: the pieces, tls_lib.nasm, tls_sha.nasm (SHA-256),
 ; tls_sha512.nasm (SHA-384 and SHA-512), tls_hmac.nasm (HMAC and HKDF),
 ; tls_aead.nasm (ChaCha20-Poly1305), tls_bn.nasm (the numbers of many
-; words), tls_x25519.nasm, tls_ed25519.nasm (Ed25519's signature),
+; words), tls_x25519.nasm, tls_ed25519.nasm (Ed25519's signature
+; and its check),
 ; tls_rsa.nasm, tls_ec.nasm (ECDSA), tls_rand.nasm (random_fill),
 ; tls_x509.nasm, and ssh_key.nasm (SSH's host key), the client,
 ; tls_client.nasm (tls_open to tls_close), the SSH server,
@@ -38,7 +40,7 @@ PC              .EQU    R15
                 .DAT    TLS_MAGIC       ; +0: the magic word, NTLS in packed ASCII
                 .DAT    65536*MON_LAYOUT+MON_ENTRIES  ; +1: the interface
                 .DAT    tls_end-TLS_BASE  ; +2: the length in words, from TLS_BASE
-                .DAT    28              ; +3: the vectors that follow
+                .DAT    30              ; +3: the vectors that follow
                 MOVE    PC, t_open      ; +4: tls_open, entry 46
                 MOVE    PC, t_send      ; +6: tls_send, entry 47
                 MOVE    PC, t_recv      ; +8: tls_recv, entry 48
@@ -67,6 +69,8 @@ PC              .EQU    R15
                 MOVE    PC, t_sha512_init  ; +54: sha512_init, entry 70
                 MOVE    PC, t_sha512_end  ; +56: sha512_end, entry 71
                 MOVE    PC, t_ed25519   ; +58: ed25519_sign, entry 72
+                MOVE    PC, t_ssh_connect  ; +60: ssh_connect, entry 77
+                MOVE    PC, t_ed25519v  ; +62: ed25519_verify, entry 79
 
 ; tls_area: R1 = the address of the TLS area in the program's RAM, below
 ; 0x04000000, where the byte windows reach it: TLS_WORDS words below the

@@ -511,12 +511,12 @@ counts its words). The demo is not in it: it is a program,
 <!-- romsize layout -->
 | Part | Address | Words |
 |---|---|---:|
-| The monitor | `0x0000`–`0x1F5D` | 8030 |
-| Free | `0x1F5E`–`0x27FF` | 2210 |
+| The monitor | `0x0000`–`0x1F6F` | 8048 |
+| Free | `0x1F70`–`0x27FF` | 2192 |
 | BASIC | `0x2800`–`0x7AE0` | 21217 |
 | Free | `0x7AE1`–`0x7FFF` | 1311 |
-| TLS, the MEGA65's alone | `0x8000`–`0xA9D1` | 10706 |
-| Free | `0xA9D2`–`0xFFFF` | 22062 |
+| TLS, the MEGA65's alone | `0x8000`–`0xAB11` | 11026 |
+| Free | `0xAB12`–`0xFFFF` | 21742 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order
@@ -529,21 +529,21 @@ ROM is built:
 <!-- romsize monitor -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 816 | 0 |
+| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 822 | 0 |
 | `monitor_sd.nasm` | The sector routines | 48 | 0 |
 | `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2062 | 0 |
 | `monitor_eth.nasm` | The network, and its entries | 1537 | 10 |
 | `monitor_tcp.nasm` | TCP | 1588 | 0 |
 | `monitor_clock.nasm` | The clock: `clock_set`, the dates of files, and the real-time clock | 220 | 0 |
 | `monitor_basic.nasm` | The loader of BASIC's image from a card | 509 | 51 |
-| `monitor_tls.nasm` | The entries of TLS, which go to the TLS image | 60 | 0 |
+| `monitor_tls.nasm` | The entries of TLS, which go to the TLS image | 72 | 0 |
 | `monitor_http.nasm` | The HTTP client | 861 | 37 |
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 171 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `build/folder.nasm` | The folder's name | 3 | 3 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 8030 | 106 |
+| In all | | 8048 | 106 |
 <!-- /romsize monitor -->
 
 

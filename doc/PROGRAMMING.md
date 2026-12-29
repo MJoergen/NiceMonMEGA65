@@ -827,6 +827,13 @@ those of DNS, TCP, and TLS, and their own:
 | -75 | `MON_E_HTTPBAD` | The answer is not HTTP, or its chunks are damaged |
 | -76 | `MON_E_HTTPSHORT` | The server closed before the end of the headers or the body |
 
+The entry `ed25519_verify`, 79 ([SSH](../monitor/README.md#ssh)), returns
+-58 too, and its own:
+
+| Error | Name | Meaning |
+|---|---|---|
+| -77 | `MON_E_SSHSIG` | A signature of Ed25519 does not fit, or the key is none |
+
 `MON_E_PORT`, -41, is also a port of `tcp_listen` that is 0, past 65535, or
 4510, the port of remote control.
 

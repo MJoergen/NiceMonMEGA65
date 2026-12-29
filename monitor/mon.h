@@ -230,7 +230,7 @@ enum {
     MON_E_SSHTAG = -72, MON_E_SSHTIME = -73,
 };
 // The words of a session block of mon_ssh_listen, in the program's RAM
-enum { MON_SSH_WORDS = 2259 };
+enum { MON_SSH_WORDS = 2283 };
 
 // The errors of HTTP's entries, table 1.15 (doc/HTTP.md)
 enum {
@@ -238,6 +238,11 @@ enum {
 };
 // The words of a session block of mon_http_open, in the program's RAM
 enum { MON_HTTP_WORDS = 864 };
+
+// The errors of the entries of SSH's client, table 1.16 (doc/SSH.md)
+enum {
+    MON_E_SSHSIG = -77, MON_E_SSHAUTH = -78,
+};
 
 // A connection opened to a port of an IP address, with the rings of
 // MON_TCP_SIZES(rx, tx) bytes, each 64 or more, in the control block cb. Waits
@@ -612,6 +617,17 @@ struct mon_ed25519 {
     unsigned char *sig;
 };
 MON_ENTRY(ed25519_sign) int mon_ed25519_sign(const struct mon_ed25519 *e);
+
+// The check of Ed25519's signature sig, 64 bytes, of the message msg, of
+// len bytes, with the public key pub, 32 bytes. pub and sig at a multiple
+// of 4. 0, or MON_E_SSHSIG when it does not fit. Entry 79, table 1.16.
+struct mon_ed25519_check {
+    const unsigned char *pub;
+    const void *msg;
+    unsigned len;
+    const unsigned char *sig;
+};
+MON_ENTRY(ed25519_verify) int mon_ed25519_verify(const struct mon_ed25519_check *e);
 
 // The HTTP client, table 1.15 (doc/HTTP.md, issue #247), which fetches a
 // URL with GET, follows redirects, and gives the body in pieces. A session

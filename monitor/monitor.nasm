@@ -53,8 +53,9 @@
 ; - monitor_basic.nasm: the loader of BASIC's image from a card, which
 ;   the cold start runs before it locks BASIC's part of the ROM (issue
 ;   #153, doc/BASIC_ROM.md).
-; - monitor_tls.nasm: the entries 46 to 72 of TLS and SSH, which go to the
-;   TLS image's vectors (issues #235, #245, and #246).
+; - monitor_tls.nasm: the entries 46 to 72 and 77 to 79 of TLS and SSH,
+;   which go to the TLS image's vectors (issues #235, #245, #246, and
+;   #250).
 ; - monitor_http.nasm: the HTTP client, the entries 73 to 76 (issue #247,
 ;   doc/HTTP.md).
 ; - common.nasm: what both images share, each with a copy of its own:
@@ -254,7 +255,7 @@ V_T             .EQU    0xFFFFFEE0      ; 24 words for TAB, to 0xFFFFFEF7
 COLOR           .EQU    MON_FG_WHITE+MON_BG_BLACK  ; the color at the cold start
 OUT_LINE        .EQU    1
 OUT_SCREEN      .EQU    2
-TABLE_VERSION   .EQU    0x0001000F      ; what mon_version returns: 1.15
+TABLE_VERSION   .EQU    0x00010010      ; what mon_version returns: 1.16
 PAGE            .EQU    ROWS-1          ; the rows of a Page Up or Page Down
 LINKS           .EQU    0xFFFFFFFE      ; scr_links's bits, 1 to ROWS-1
 SCR_MAX         .EQU    0x7FFF          ; the largest display offset
@@ -344,6 +345,9 @@ SCR_MAX         .EQU    0x7FFF          ; the largest display offset
                 MOVE    PC, http_recv   ; 74 at 0x94, monitor_http.nasm
                 MOVE    PC, http_info   ; 75 at 0x96, monitor_http.nasm
                 MOVE    PC, http_close  ; 76 at 0x98, monitor_http.nasm
+                MOVE    PC, ssh_connect  ; 77 at 0x9A, monitor_tls.nasm
+                MOVE    PC, ssh_image   ; 78 at 0x9C, monitor_tls.nasm
+                MOVE    PC, ed25519_verify  ; 79 at 0x9E, monitor_tls.nasm
 
 ; mon_reset: the cold start, entry 0, which reset runs and a program may
 ; call. F1, F0, and U of the SR are cleared, the FPU's stack emptied and

@@ -7,7 +7,8 @@ ROM has it: the Nexys4DDR's ROM ends at `0x7FFF`.
 [doc/TLS.md](../doc/TLS.md) has the design of the client, and
 [doc/SSH.md](../doc/SSH.md) that of the server.
 
-A program reaches it through the monitor's entries 46 to 72
+A program reaches it through the monitor's entries 46 to 72,
+77, and 79
 ([monitor/README.md](../monitor/README.md#the-dispatch-table)), of which
 63 to 69 are the SSH server's. Of these, `ssh_listen` reads the host key,
 `ssh_state` goes on with the session, a step at each call, from the
@@ -61,7 +62,7 @@ entries do:
 | `tls_aead.nasm` | ChaCha20, Poly1305, and their AEAD, of RFC 8439 | Some 26 a byte |
 | `tls_bn.nasm` | The product of two numbers of many words, on the MPU | |
 | `tls_x25519.nasm` | X25519 of RFC 7748, and its field mod 2^255 - 19, with its ladder in slices of bits, for the SSH server's steps | Some 2.9M a call: 9.4K a bit of the ladder's 255, and 0.5M to end |
-| `tls_ed25519.nasm` | Ed25519's signature of RFC 8032, on X25519's field, with its scalar product r B in slices of bits, for the SSH server's steps | Some 4.3M a signature: 83K to start, 14.4K a bit of r B's 253, and 564K to end |
+| `tls_ed25519.nasm` | Ed25519's signature of RFC 8032 and its check, on X25519's field, each with its scalar products in slices of bits, for the steps of SSH | Some 4.3M a signature: 83K to start, 14.4K a bit of r B's 253, and 564K to end. Some 4.7M a check: 533K to start, 14.8K a bit, and 466K to end |
 | `tls_rsa.nasm` | RSA's check with SHA-256, PKCS#1 v1.5 and PSS, and with SHA-384, PKCS#1 v1.5, by Montgomery's products | Some 1.8M at 2048 bits, 7.5M at 4096 |
 | `tls_ec.nasm` | ECDSA's check on P-256 and P-384, of FIPS 186-5, on the products of `tls_rsa.nasm` | Some 7.5M on P-256, 23M on P-384 |
 | `tls_rand.nasm` | `random_fill` | Some 32K for 8 words |
@@ -101,7 +102,8 @@ The tests are:
 - `test/gate.nasm` under the ROM without the image, where each entry
   gives `MON_E_NOTLS`.
 - The units of the pieces, which `test/vectors.py` writes into `build/`:
-  a program for each, `sha`, `sha384`, `sha512`, `ed25519`, `sshkey`, `sshcipher`, `hmac`,
+  a program for each, `sha`, `sha384`, `sha512`, `ed25519`, `edverify`, `sshkey`,
+  `sshcipher`, `hmac`,
   `aead`, `bn`, `x25519`, `random`, `rsa2048`, `rsa4096`, `p256`,
   `p384`, and `x509`, joined
   with the pieces and run in niceemu with no ROM, and the lines that it
@@ -111,7 +113,10 @@ The tests are:
   with RFC 8032's tests 1 to 3 and with seeds and messages of Python's
   `random`, through the entry and through slices of 1, 7, and 64 bits,
   against RFC 8032's §5.1.6 in Python, and takes numbers near L and
-  2^512 mod L. `sshkey` parses OpenSSH's key files of Ed25519, which
+  2^512 mod L. `edverify` checks signatures: Wycheproof's 198 cases of 64
+  bytes, `random`'s, one with a bit changed in each part, S of L or
+  more, and keys that are no point or are of a small order, against
+  §5.1.7 in Python, and through slices as above. `sshkey` parses OpenSSH's key files of Ed25519, which
   `vectors.py` writes byte for byte as `ssh-keygen` does, 4 good and 8
   broken: a passphrase, an RSA key, check words or keys that differ, a
   bad character, a file cut short, another first line, and none.
@@ -188,15 +193,15 @@ at the top writes:
 <!-- romsize tls -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `tls.nasm` | The header, the vectors, and the TLS area | 75 | 0 |
+| `tls.nasm` | The header, the vectors, and the TLS area | 79 | 0 |
 | `tls_lib.nasm` | The MPU's names and the word addresses of the entries | 9 | 0 |
 | `tls_sha.nasm` | SHA-256 | 450 | 0 |
 | `tls_sha512.nasm` | SHA-384 and SHA-512 | 566 | 0 |
 | `tls_hmac.nasm` | HMAC-SHA256 and HKDF | 170 | 0 |
 | `tls_aead.nasm` | ChaCha20, Poly1305, and their AEAD | 783 | 0 |
 | `tls_bn.nasm` | The products of numbers of many words | 57 | 0 |
-| `tls_x25519.nasm` | X25519 and its field | 446 | 0 |
-| `tls_ed25519.nasm` | Ed25519's signature, in slices | 494 | 0 |
+| `tls_x25519.nasm` | X25519 and its field | 455 | 0 |
+| `tls_ed25519.nasm` | Ed25519's signature and its check, in slices | 799 | 0 |
 | `tls_rsa.nasm` | RSA's check of a signature, PKCS#1 v1.5 and PSS | 564 | 0 |
 | `tls_ec.nasm` | ECDSA's check of a signature, on P-256 and P-384 | 724 | 0 |
 | `tls_rand.nasm` | `random_fill` | 61 | 0 |
@@ -204,11 +209,11 @@ at the top writes:
 | `ssh_key.nasm` | SSH's host key: OpenSSH's key file, and its fingerprint | 219 | 21 |
 | `ssh_cipher.nasm` | SSH's cipher, `chacha20-poly1305@openssh.com` | 166 | 0 |
 | `tls_client.nasm` | The client of TLS 1.3, `tls_open` to `tls_close`, and the check of the certificates | 2109 | 76 |
-| `ssh_server.nasm` | The SSH server, its entries `ssh_listen` to `ssh_hostkey`, and the session in steps | 1912 | 66 |
+| `ssh_server.nasm` | The SSH server, its entries `ssh_listen` to `ssh_hostkey`, and the session in steps | 1914 | 66 |
 | `build/tls_roots.nasm` | The anchors, which `roots.py` writes from `roots/*.der` | 917 | 0 |
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `tls_end.nasm` | The label of the image's end | 0 | 0 |
-| In all | | 10706 | 166 |
+| In all | | 11026 | 166 |
 <!-- /romsize tls -->
