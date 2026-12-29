@@ -972,8 +972,9 @@ fourth from its usual D minor, the tune in eighths and sixteenths (`I`
 and `S`) on an accordion and a quarter note of bass on each beat on
 a piano, four bars a line. A dotted eighth is `.A` after an `I`.
 
-Voice 3 is a bass drum on every quarter note of both tunes, with each
-second beat a little softer. The five instruments are the program's own,
+Voice 3 is a bass drum on every second quarter note of both tunes, the
+first and the third beat of a bar of The Wellerman, and the first of a
+bar of Ievan Polkka. The five instruments are the program's own,
 10 to 14, which `INSTRUMENT` sets from the `DATA` at line 930. Four of
 them are the ROM's flute, accordion, guitar, and piano, but their notes
 fade faster, as `PLAY` starts each note right at the end of the one
