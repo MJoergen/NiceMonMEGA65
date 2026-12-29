@@ -32,7 +32,8 @@ or `make r6` in the top directory, and likewise for `r3` and `nexys4ddr`.
 The bitstream is `synth/r6/build/top.bit`, with timing and utilization
 reports next to it. Built in `synth/r6`, it has no ROM, and its core
 waits, held, for a host on the debug link. `make r6` in the top directory
-builds the ROM first, the monitor and BASIC, and puts it in the ROM,
+builds the ROM first, the monitor, BASIC, and on the MEGA65 the TLS
+image, and puts it in the ROM,
 `build/rom.bin`, unless `ROM=` gives another
 file, or none when empty. The ROM is assembly, so that needs
 Python alone ([monitor/](../monitor/INTERNALS.md#building-and-testing)). With
@@ -55,7 +56,8 @@ about a minute, with no synthesis, placement, or routing:
 
     make r6 ROMPATCH=build/rom.bin
 
-The ROM's words are the initial contents of its 32 block RAMs, and
+The ROM's words are the initial contents of its block RAMs, 64 on the
+MEGA65 and 32 on the Nexys4DDR, and
 timing does not depend on them. So [rompatch.tcl](rompatch.tcl) opens
 the routed checkpoint of the last build, `build/top.dcp`, sets the
 words, and writes `build/top.bit`, which meets timing as the build did.
@@ -86,12 +88,13 @@ directives, with which the MEGA65 met 100 MHz until nice_cpu V2.0.
 with directives for timing: `synth_design -directive
 PerformanceOptimized -retiming`, `opt_design -directive Explore`,
 `place_design -directive ExtraTimingOpt`, or the `PLACE_TIMING` of the
-board's Makefile, `AltSpreadLogic_high` on the R6 and the Nexys4DDR, and `AggressiveExplore`
+board's Makefile, `AltSpreadLogic_high` on the R6, and `AggressiveExplore`
 for `phys_opt_design` and `route_design`, with `phys_opt_design` again
 after routing ([Makefile.inc](Makefile.inc)). Every board's Makefile
-sets `FLOW=timing`: the Nexys4DDR's slower part needs it, and the
-MEGA65 misses 100 MHz without it since nice_cpu V2.0 (see
-[Timing](#timing)).
+sets `FLOW=timing`: the MEGA65 misses 100 MHz without it since nice_cpu
+V2.0, and the Nexys4DDR's slower part meets 90 MHz by hundredths of a
+nanosecond at best, in some builds without it and in others with it
+alone (see [Timing](#timing)).
 
 Every registered pin carries `IOB TRUE` in the board's XDC, with a plain
 register in front of the pin and no logic between them, so that Vivado
@@ -362,10 +365,13 @@ of 2026-12-15, with nice_cpu V3.4. All have
 compares all the bits of the address above it (issue #210), and the
 XADC as the source of noise (issue #230). Neither is in the worst
 paths. The multi-cycle ones are older
-and have no FPU. The pipelined core meets its clock on
-every board with `FLOW=timing` only, by less than a fifth of a
+and have no FPU. With `FLOW=timing`, the pipelined core meets its
+clock on every board, by less than a fifth of a
 nanosecond. In the default flow, the R6 misses by about 0.15 ns
 inside the core, in the check of a store into fetched code (issue #107).
+The Nexys4DDR met 90 MHz there by 0.039 ns without a ROM, at the bump to
+nice_cpu V4.0 ([verified.json](../verified.json)), and missed it in
+other builds ([HISTORY.md](HISTORY.md)).
 
 The R6's worst path is into the core, from the SD card's buffer into
 WRITE's register file. With nice_cpu V3.5 it was out of the core, from

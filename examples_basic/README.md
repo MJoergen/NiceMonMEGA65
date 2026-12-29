@@ -32,12 +32,15 @@ before each, and `RENUMBER` keeps their round numbers
 versions take the marks as remarks. The files have the empty lines too,
 which `LOAD` passes over.
 
-`sieve.bas` and `mandelfn.bas` use `COMPILE`, so they need V3.4 or
-later, and on an older version they stop with a `Syntax error`.
+`mandelfn.bas` uses `COMPILE`, so it needs V3.4 or
+later, and on an older version it stops with a `Syntax error`.
 `billiard.bas` compiles procedures too, so it needs V3.5 or later.
+`sieve.bas` and `mandelc.bas` load their routines at `0x4B000`, so they
+need V4.0 or later.
 `chess.bas`, `connect4.bas`, `gomoku.bas`, `maze.bas`, and `tennis.bas`
-draw characters of their own with `FONT`, `tennis.bas` and `weather.bas`
-read the board's addresses with `IP$` and `MAC$`, and `weather.bas`
+draw characters of their own with `FONT`, `tennis.bas` reads the
+board's addresses with `IP$` and `MAC$`, and `weather.bas` reads its
+address with `IP$` and
 writes its ticker with `SPRCHAR`, so these six need V4.0.2 or later.
 
 ## The tools
@@ -139,9 +142,10 @@ ends with `HALT`, which stops the emulator when the program ends, and
 runs `sieve.bas`, with `sieve.bin` on a card, `chess.bas`,
 `connect4.bas`, `gomoku.bas`, `twinkle.bas`, `tunes.bas`,
 `mandelbrot.bas`, `mandelfn.bas`, `mandelc.bas`, with `mandelc.bin` on
-a card, `tennis.bas`, `maze.bas`, and `billiard.bas` in `niceemu`, and
+a card, and `maze.bas` in `niceemu`, and
 compares what each prints, or for `maze.bas` its screen, with its file in
-`test/`. A script plays `tennis.bas`, and must win, one plays its online
+`test/`. A script plays `tennis.bas` in `niceemu`, and must win, one
+plays its online
 game on two `niceemu`s, and another shoots
 in `billiard.bas`, and checks where the balls go. It
 needs mtools and `mkfs.fat` for the card. `make weathertest` at the top
@@ -1022,7 +1026,7 @@ The picture takes 8.1 seconds on the MEGA65 R6, and 295 seconds in
 | | Time |
 |---|---:|
 | MEGA65 R6 | 8101 ms |
-| `niceemu`, a microsecond an instruction | 294936 ms |
+| `niceemu`, a microsecond an instruction | 295218 ms |
 
 Nearly all of it is the inner loop, lines 290 to 330, which
 `mandelc.bas` below does in C.
@@ -1047,8 +1051,8 @@ The picture takes 1.6 seconds on the MEGA65 R6, 5 times as fast as
 
 | Inner loop | MEGA65 R6 | `niceemu`, a microsecond an instruction |
 |---|---:|---:|
-| BASIC, `mandelbrot.bas` | 8101 ms | 294936 ms |
-| Compiled, `mandelfn.bas` | 1611 ms | 38650 ms |
+| BASIC, `mandelbrot.bas` | 8101 ms | 295218 ms |
+| Compiled, `mandelfn.bas` | 1611 ms | 38752 ms |
 | C, `mandelc.bas`, below | 1280 ms | 35944 ms |
 
 `make -C examples_basic test` runs it as `mandelbrot.bas`, with
@@ -1068,7 +1072,7 @@ each pixel with `POKE`, which takes 1.4 seconds more in `niceemu` and
 
 | Inner loop | MEGA65 R6 | `niceemu`, a microsecond an instruction |
 |---|---:|---:|
-| BASIC, `mandelbrot.bas` | 8101 ms | 294936 ms |
+| BASIC, `mandelbrot.bas` | 8101 ms | 295218 ms |
 | C, `mandelc.bas` | 1280 ms | 35944 ms |
 | NICE assembly by hand | 999 ms | 28267 ms |
 

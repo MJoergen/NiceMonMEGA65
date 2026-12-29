@@ -18,7 +18,9 @@ A program reaches it through the monitor's entries 46 to 72,
 handshake to the client's shell, `ssh_send` and `ssh_recv` carry its
 bytes, `ssh_close` ends it, `ssh_info` gives the user's name and the
 terminal's size, and `ssh_hostkey` the key's fingerprint. Each entry
-fails with `MON_E_NOTLS` on a board without the image.
+fails with `MON_E_NOTLS` on a board without the image, but for those
+that `SSH.BIN` has, once a program has loaded it
+([monitor/README.md](../monitor/README.md#the-ssh-client)).
 
 ## The client
 
@@ -52,7 +54,7 @@ are the anchors of the image and the card's:
 ## The pieces
 
 The image's entries 51 to 62 are the pieces that the client is built
-of, and 70 to 72 those of the SSH server, which a program may call on its own
+of, and 70 to 72 and 79 those of SSH, which a program may call on its own
 ([monitor/README.md](../monitor/README.md#tls) has their buffers and
 blocks). Each piece is a file, and its routines keep R7 to R12, as the
 entries do:
@@ -64,7 +66,7 @@ entries do:
 | `tls_hmac.nasm` | HMAC-SHA256 of RFC 2104, HKDF of RFC 5869 | Those of SHA-256 |
 | `tls_aead.nasm` | ChaCha20, Poly1305, and their AEAD, of RFC 8439 | Some 26 a byte |
 | `tls_bn.nasm` | The product of two numbers of many words, on the MPU | |
-| `tls_x25519.nasm` | X25519 of RFC 7748, and its field mod 2^255 - 19, with its ladder in slices of bits, for the SSH server's steps | Some 2.9M a call: 9.4K a bit of the ladder's 255, and 0.5M to end |
+| `tls_x25519.nasm` | X25519 of RFC 7748, and its field mod 2^255 - 19, with its ladder in slices of bits, for the steps of SSH | Some 2.9M a call: 9.4K a bit of the ladder's 255, and 0.5M to end |
 | `tls_ed25519.nasm` | Ed25519's signature of RFC 8032 and its check, on X25519's field, each with its scalar products in slices of bits, for the steps of SSH | Some 4.3M a signature: 83K to start, 14.4K a bit of r B's 253, and 564K to end. Some 4.7M a check: 533K to start, 14.8K a bit, and 466K to end |
 | `tls_rsa.nasm` | RSA's check with SHA-256, PKCS#1 v1.5 and PSS, and with SHA-384, PKCS#1 v1.5, by Montgomery's products | Some 1.8M at 2048 bits, 7.5M at 4096 |
 | `tls_ec.nasm` | ECDSA's check on P-256 and P-384, of FIPS 186-5, on the products of `tls_rsa.nasm` | Some 7.5M on P-256, 23M on P-384 |

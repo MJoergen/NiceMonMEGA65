@@ -613,8 +613,8 @@ def add_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--share", type=share_type, metavar="PERCENT",
                         help="how much of the time the core may be paused "
                         f"for the picture (default {SHARE:g}, or "
-                        f"{SHARE_SERIAL:g} with --port); more gives more "
-                        "pictures a second")
+                        f"{SHARE_SERIAL:g} with --port or --cosim); more "
+                        "gives more pictures a second")
     parser.add_argument("--listen", default=f"127.0.0.1:{VIEW_PORT}",
                         type=cli.listen_type("127.0.0.1"),
                         metavar="[HOST:]PORT",

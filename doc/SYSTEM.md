@@ -137,8 +137,9 @@ and its data from 0 up, and the runtime's start-up code sets SP to
 | `0x1FF00`–`0x1FFFF` | `0xFF00`–`0xFFFF` | The words behind the I/O page. A program reaches those at `0xFFFFFF02`–`07`, `11`–`1F`, and `D0`–`FF`, where it has no registers. |
 
 A program under the monitor starts at `0x40000`, the RAM's first word,
-above the ROM, whose images are the monitor's at `0x0000` and BASIC's
-at `0x2800`, and shares the monitor's stack. The monitor keeps the top 4K
+above the ROM, whose images are the monitor's at `0x0000`, BASIC's
+at `0x2800`, and, on the MEGA65, the TLS image at `0x8000`, and shares
+the monitor's stack. The monitor keeps the top 4K
 words for itself, and BASIC the words below them, as many as its image
 says, 4K for the core's own BASIC. So the stack grows down from
 `0xFFFFE000` ([monitor/README.md](../monitor/README.md)):
@@ -151,8 +152,8 @@ says, 4K for the core's own BASIC. So the stack grows down from
 | `0x1E000`–`0x1EFFF` | `0xE000`–`0xEFFF` | `0xFFFFE000`–`EFFF` | BASIC's variables ([basic/INTERNALS.md](../basic/INTERNALS.md#basics-ram)). |
 | `0x1F000`–`0x1F3FF` | `0xF000`–`0xF3FF` | `0xFFFFF000`–`F3FF` | The monitor's variables ([monitor/INTERNALS.md](../monitor/INTERNALS.md#the-monitors-ram)). |
 | `0x1F400`–`0x1F70D` | `0xF400`–`0xF70D` | `0xFFFFF400`–`F70D` | The state of the loader of BASIC's image from a card, at the cold start ([monitor/INTERNALS.md](../monitor/INTERNALS.md#the-loader-of-basic)). |
-| `0x1F70E`–`0x1F97F` | `0xF70E`–`0xF97F` | `0xFFFFF70E`–`F97F` | Kept for the monitor, and not used. |
-| `0x1F980`–`0x1FEFF` | `0xF980`–`0xFEFF` | `0xFFFFF980`–`FEFF` | FAT32's state: the volume, the caches of the FAT and of the files, and the names ([monitor/INTERNALS.md](../monitor/INTERNALS.md#fat32)). |
+| `0x1F70E`–`0x1F87F` | `0xF70E`–`0xF87F` | `0xFFFFF70E`–`F87F` | Kept for the monitor, and not used. |
+| `0x1F880`–`0x1FEFF` | `0xF880`–`0xFEFF` | `0xFFFFF880`–`FEFF` | FAT32's state: the current folder, the volume, the caches of the FAT and of the files, and the names ([monitor/INTERNALS.md](../monitor/INTERNALS.md#fat32)). |
 
 The heap of a C program is in its wasm linear memory, after its static
 data and its C stack, which are there too: `malloc` takes more of the
@@ -584,6 +585,7 @@ RESTORE has no bit. The Nexys4DDR's PS/2 keyboard gives the ID of each
 key of a PC keyboard, the keypad's and the right modifiers' too, but for
 the keypad's 2, 4, and 8, which give those of Down, Left, and Up, also
 with Num Lock on: the board's PIC24 sends the cursor keys as these.
+Pause has no ID of its own.
 
 A keyboard may not show every set of keys held at once: a matrix may
 show a key that is not held, and a PS/2 keyboard has limits of its own.
@@ -1045,7 +1047,8 @@ nobody knows:
 - each key of the keyboard,
 - each Ethernet frame received, whoever it is for,
 - each bit that an SD card answers,
-- on the MEGA65, each bit that the real-time clock answers,
+- each bit that a chip on the I2C bus answers, the MEGA65's real-time
+  clock or the Nexys4DDR's temperature sensor,
 - on the Nexys4DDR, its buttons and switches.
 
 **The first words.** The XADC starts when the FPGA does, and reads the

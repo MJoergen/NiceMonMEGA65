@@ -25,7 +25,7 @@ These words are used here and in the other documents and sources:
 | Hold | Bit 0 of the control register at `0xFFFFFFF0` is 1: the core is in reset, and the link reaches all of memory. Without a ROM, the core is held at power-up. |
 | Start | Bit 0 goes from 1 to 0: the devices are reset, and the core runs from address 0. |
 | Hide | Bit 3 of the control register is 1: the ROM is out of the way, so the RAM is at 0, as in the emulator. |
-| Clear | A write with bit 2 set fills the RAM, the screen, and the font RAM with 0, and sets the screen's registers as a reset does. |
+| Clear | A write with bit 2 set fills the RAM, the screen, the font RAM, and on the MEGA65 the sprites' memories and the bitmap mode's palette with 0, and sets the screen's registers as a reset does. |
 | Pause | Bit 4 of the control register is 1: the core stops between two instructions, and the link reaches all of memory and the core's registers. Writing 0 to bit 4 makes the program go on. |
 | Step | Bits 4 and 5 written to a paused core: it runs one instruction, and pauses again. |
 | Notice | A packet that the board sends on its own, such as `h` when the core halts (see [The line](#the-line)). |
@@ -181,7 +181,7 @@ has the versions, and the rules that a host follows.
 |---|---|---|
 | 0 | Hold | 1 holds the core in reset. A write of 0 starts it. |
 | 1 | Halted | Read only. 1 after a halt, and stays 1 while the core is held in reset, until the next start or clear. |
-| 2 | Clear | A write with bit 2 set first clears the RAM, the screen, and the font RAM to 0, with the core held, and is answered when the memory is clear, after 1.3 ms on the MEGA65 and 0.73 ms on the Nexys4DDR. Bit 3 takes effect when the clear starts, and bit 0 when it ends. |
+| 2 | Clear | A write with bit 2 set first clears the RAM, the screen, the font RAM, and on the MEGA65 the block for video at `0xFFFD0000` to 0, with the core held, and is answered when the memory is clear, after 1.3 ms on the MEGA65 and 0.73 ms on the Nexys4DDR. Bit 3 takes effect when the clear starts, and bit 0 when it ends. |
 | 3 | Hide | 1 hides the ROM, so that the RAM is at 0. Reset clears it in a bitstream with a ROM; in one without a ROM it reads 1. |
 | 4 | Pause | A write of 1 pauses the core at the next step boundary, and the link sends `p`. It reads 1 while the core is paused, and a write of 0 makes the program go on. A start with bit 4 set pauses before the first instruction. |
 | 5 | Step | A write with bits 4 and 5 set to a paused core runs one step, and the link sends `p` again, or `h`. It reads 0. |

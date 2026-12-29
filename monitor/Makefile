@@ -11,7 +11,7 @@
 #               compares the output with test/*.expected
 # make clean    removes build/
 #
-# ../rom.mk has the ROM: its two images, assembled apart (issue #152),
+# ../rom.mk has the ROM: its three images, assembled apart (issue #152),
 # their sources, VERSION, and FOLDER. This image is the cat of
 # MON_SOURCES (monitor.nasm, the files that its header lists,
 # common.nasm, monlib.nasm, and its part of mon.nasm), build/version.nasm, and

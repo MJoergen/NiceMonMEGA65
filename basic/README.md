@@ -1299,11 +1299,12 @@ failed, as BASIC 65's disk status does:
 | 113 | `Network error` | Any other failure of the network. |
 
 `DS` is the number of the error that the monitor gives: 1 to 8 are the
-SD card's, 16 to 32 the files', and 40 to 57 the network's. BASIC's own
+SD card's, 16 to 33 the files', and 40 to 57 the network's. BASIC's own
 are 60 to 62 for `NTP`, 63 and 64 for TFTP, no answer and an error of
-the server, 65 for a TFTP server that is no `IP[:PORT]`, and 66 for an
-offset of `NTP` that is no `+HH:MM` or `-HH:MM`, and 67 to 69 for
-`HTTP$` ([HTTP](#http)).
+the server, 65 for a TFTP server that is no `IP[:PORT]`, 66 for an
+offset of `NTP` that is no `+HH:MM` or `-HH:MM`, 67 to 69 for
+`HTTP$` ([HTTP](#http)), 70 to 80 for TLS ([TCP](#tcp)), and 81 to 87
+for SSH ([Failures of SSH](#failures-of-ssh)).
 
 A program that tries a second server when the first does not answer:
 
@@ -1464,7 +1465,8 @@ the body of the answer:
   stops it. A name that needs a lookup, and the server's address, may
   take up to 12 seconds more, and TLS up to 10, which CTRL-C does not
   stop. So may those of each redirect.
-- It needs 866 words of the heap while it runs.
+- It needs 866 words of the heap while it runs, beside the 259 of its
+  result.
 
 A failure is an error, with `DS` and `DS$`
 ([Failures](#failures-of-the-files-and-the-network)), so a `TRAP`
@@ -1726,7 +1728,8 @@ The first two give `""` and 0 for a channel without SSH.
   what the program sends: a new line is `CHR$(13) + CHR$(10)`, and Enter
   comes as `CHR$(13)`.
 - A channel with SSH takes 2284 words more of the program's memory than
-  another, and `SSHKEY$` needs as many for a moment.
+  another, or 2301 for one of `TCP OPEN`, and `SSHKEY$` needs 2284 for a
+  moment.
 - `SSH`, `TCPUSER$`, `TCPCOLS`, `TCPROWS`, `SSHKEY$`, and `TCPKEY$` are
   keywords, so they are no names of variables.
 
@@ -1767,7 +1770,7 @@ characters:
 
 A client that breaks off is no error, as on another channel. But the
 failures below are errors, `ER` 113, for `TRAP`. 70 comes from the
-statement that opens the channel, and 81 from
+statement that opens the channel and from `SSHKEY$`, and 81 from
 `TCP LISTEN` and `SSHKEY$`. The others come from the `TCPSTATE`, `TCP$`,
 or `TCP SEND` that meets them, which then closes the channel: it can
 listen again once `TCPSTATE` is 0.
@@ -2697,7 +2700,7 @@ make names the target that failed. These are the steps:
    file, and the rows cover the 4K words with no gap and no overlap.
 2. **The header.** `tools/basic_rom.py check` reads the header of
    the tests' image of BASIC, `build/basic_image_test.bin`, and must
-   show its version, 9.9.0, the layout, the 73 entries of the
+   show its version, 9.9.0, the layout, the 80 entries of the
    dispatch table that it needs, its RAM of 4096 words, and the flag
    "keep" ([doc/BASIC_ROM.md](../doc/BASIC_ROM.md)).
 3. **The disassembler.** `test/dis.py` runs `DIS` over `test/dis.nasm`,

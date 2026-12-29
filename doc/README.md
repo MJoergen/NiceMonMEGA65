@@ -58,8 +58,12 @@ Design notes, which record how a part came to be as it is:
 - [BASIC_ROM.md](BASIC_ROM.md) is the design of BASIC's image from a
   card's `BASIC*.ROM`, which replaces BASIC's part of the ROM at the
   first cold start.
+- [TLS.md](TLS.md) is the design of HTTPS, the TLS 1.3 client in the
+  ROM's third image, on the MEGA65.
 - [HTTP.md](HTTP.md) is the design of the monitor's HTTP client, which
   BASIC's `HTTP$` and programs in C call.
+- [SSH.md](SSH.md) is the design of the SSH server and the SSH client,
+  which BASIC's `TCP LISTEN` and `TCP OPEN` reach with `SSH`.
 
 For those who change this repository:
 
@@ -70,6 +74,9 @@ For those who change this repository:
 - [basic/INTERNALS.md](../basic/INTERNALS.md) has how BASIC keeps a
   program in memory: the lines, their tokens, the variables, and the
   strings, and every word of BASIC's own RAM.
+- [tls/README.md](../tls/README.md) has the TLS image, the ROM's third
+  image, with TLS and SSH: its pieces, its build, its tests, and its
+  words.
 - [src/README.md](../src/README.md) and
   [src/eth/README.md](../src/eth/README.md) are block diagrams of the
   system and of its Ethernet station.

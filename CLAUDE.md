@@ -84,13 +84,13 @@ their history, so read the code and the READMEs for what is current.
 ## Commands
 
     make                  # lists the targets
-    make -j test          # GHDL: synth checks, tb_hello, tb_nicemon, tb_kbd, tb_ps2, tb_ps2_nicemon, tb_text, tb_dbg, tb_dbg_host, tb_dbg_decode, tb_board_io, tb_snd, tb_rmii_rx, tb_rx_fcs, tb_eth_rx_fifo, tb_eth_tx_fifo, tb_rmii_tx, tb_eth, tb_eth_tcp, tb_eth_tcp_random, tb_sd, tb_i2c, tb_basload, check-steps, check-font, check-fmt (NICE=multi for the multi-cycle core); then the demo, the monitor, and BASIC in niceemu
+    make -j test          # GHDL: synth checks, tb_hello, tb_nicemon, tb_kbd, tb_ps2, tb_ps2_nicemon, tb_text, tb_dbg, tb_dbg_host, tb_dbg_decode, tb_board_io, tb_snd, tb_rmii_rx, tb_rx_fcs, tb_eth_rx_fifo, tb_eth_tx_fifo, tb_rmii_tx, tb_eth, tb_eth_tcp, tb_eth_tcp_random, tb_sd, tb_i2c, tb_basload, check-steps, check-font, check-fmt (NICE=multi for the multi-cycle core); then the demo, the monitor, BASIC, and the TLS image in niceemu
     make -j formal        # SymbiYosys jobs in formal/, each task in a work directory of its own
     make lint             # vsg against doc/CODING_STYLE.md; line-length warnings are tolerated
     make typecheck        # mypy --strict on the Python files that mypy.ini lists
-    make romsize          # the tables of the ROM's words in monitor/INTERNALS.md and basic/README.md and the demo's in demo/README.md, which make -C monitor test and make -C demo test check
+    make romsize          # the tables of the ROM's words in monitor/INTERNALS.md, basic/README.md, and tls/README.md and the demo's in demo/README.md, which make -C monitor test and make -C demo test check
     make diagrams         # src/system.tex and src/eth/eth.tex -> the PNGs of their READMEs (pdflatex)
-    make examples         # examples_c (clang wasm32, lld, llvm), examples_nasm, and examples_basic's sieve.nasm and mandelc.c -> their build/*.bin, gathered with examples_basic/*.bas in build/examples, which make tftpd serves and the release zips
+    make examples         # examples_c (clang wasm32, lld, llvm), examples_nasm, and examples_basic's sieve.nasm and mandelc.c -> their build/*.bin, gathered with examples_basic/*.bas and tls/build/ssh.bin in build/examples, which make tftpd serves and the release zips
     make demo             # nice_cpu's demo at 0x40000 -> demo/build/demo.bin, a release asset, not in the ROM (#129); make -C demo test runs it under the monitor in niceemu
     make rom [FOLDER=NICE] # the ROM -> build/rom.bin (rom.mk), the three images joined, and BASIC's as a card's file, basic/build/basic.rom, with its header (tools/basic_rom.py, #153), its files in the card's folder FOLDER; make -C monitor test, make -C basic test, and make -C tls test run build/rom_test.bin in niceemu
     make r6 [ROM=f.bin]   # Vivado bitstream, synth/r6/build/top.bit, the ROM (build/rom.bin) in the ROM unless ROM= (none) or ROM=f.bin; make r3 and make nexys4ddr likewise
@@ -101,7 +101,7 @@ their history, so read the code and the READMEs for what is current.
     make mon [FILE=p.bin] # interactive shell on the link: memory, pause, step, breakpoints, disassembly, --symbols
     make view [FILE=p.bin] # the board's screen and keyboard in a web browser, http://localhost:8080 (#249); ARGS='--share 20' for more pictures a second and more pauses
     make bump TAG=V1.0    # nice_cpu to the tag, R6 and Nexys4DDR bitstreams, badge-mega65.json, badge-nexys4ddr.json, and verified.json, committed (--push with ARGS)
-    make release TAG=V1.0 # after the bump: gates, three bitstreams, two .cor, hwtest, tcpsoak, nice_bbs's tests, staged with BASIC-TAG.ROM (#153), SSH-TAG.BIN (#250), rom_test-TAG.bin (#252), demo.bin, weather.bin, and the examples' zip; ARGS=--publish tags and releases (doc/RELEASE.md); TAG=V1.0.1 keeps nice_cpu at V1.0
+    make release TAG=V1.0 # after the bump: gates, tcpsoak, nice_bbs's tests, three bitstreams, two .cor, hwtest, staged with BASIC-TAG.ROM (#153), SSH-TAG.BIN (#250), rom_test-TAG.bin (#252), demo.bin, weather.bin, and the examples' zip; ARGS=--publish tags and releases (doc/RELEASE.md); TAG=V1.0.1 keeps nice_cpu at V1.0
     make hwtest [ETH=IP]  # check the FPGA, program it with openFPGALoader, and test the board (ETH: its Ethernet too)
     make flash [BIT=f.bit] # write the Nexys4DDR's flash (default its top.bit), verify, wait for the start; ARGS=--erase
     make flash COR=f.cor SLOT=1 # write a slot (1-7, --flash-slot) of the MEGA65's flash over JTAG, no MEGAFLASH; checks slot 0's revision
@@ -111,7 +111,7 @@ their history, so read the code and the READMEs for what is current.
     make tcptest          # the monitor's TCP in niceemu against tools/lib/tcppeer.py, and its timers with --step-time, no board
     make httptest         # the monitor's HTTP client in niceemu against tools/lib/tcppeer.py and tlspeer.py, no board (needs cryptography)
     make tlstest          # the TLS client and BASIC's TLS in niceemu against tools/lib/tlspeer.py, no board (needs cryptography)
-    make sshtest          # the SSH server and client in niceemu against tools/lib/sshpeer.py and OpenSSH's ssh and sshd, no board (needs cryptography, ssh, mtools)
+    make sshtest          # the SSH server and client in niceemu against tools/lib/sshpeer.py and OpenSSH's ssh and sshd, no board (needs cryptography, ssh, sshd, ssh-keygen, mtools)
     make tcpsoak [CONNS=2000] [SEED=1] # BASIC's TCP channels, overlapping, with the channels' and the heap's rules checked (#244), no board
     make weathertest      # examples_c/weather.c (#128) on the host and in niceemu against tools/lib/tcppeer.py, weather.bas likewise, and make -C examples_nasm test and make -C examples_basic test, no board
     make sdcard CMD=ls    # the board's SD card over the link: ls [PATH], get NAME [DEST], put SRC [NAME], del NAME, mkdir [PATH], --slot N format (ETH= or PORT=); a NAME may be a path, GAMES/CHESS.BIN (#168)
@@ -272,8 +272,8 @@ and `from lib import cli`:
   listings (#95), and with `--write` for its `SAVE` and `BSAVE` (#155).
 - `tcppeer.py`: a scripted peer on niceemu's frames (#111),
   `tlspeer.py`, TLS servers on it, of Python's `ssl` and of raw records
-  (#235), and `sshpeer.py`, SSH clients on it, and a bridge for
-  OpenSSH's `ssh` (#245).
+  (#235), and `sshpeer.py`, SSH clients and hosts on it, and a bridge
+  for OpenSSH's `ssh` and `sshd` (#245, #250).
 
 The other commands in `tools/`:
 
@@ -288,7 +288,8 @@ The other commands in `tools/`:
   `viewdraw.mjs`).
 - The release: `bump.py` and `release.py`.
 - The build: `romsize.py` (the tables of the ROM's words in
-  `monitor/INTERNALS.md` and `basic/README.md` and the demo's in
+  `monitor/INTERNALS.md`, `basic/README.md`, and `tls/README.md` and
+  the demo's in
   `demo/README.md`, which the tests of the monitor and the demo check),
   `basic_rom.py` (the header of BASIC's image, filled in and checked,
   for the ROM and for a card's file, #153), `basic_help.py` (the lines

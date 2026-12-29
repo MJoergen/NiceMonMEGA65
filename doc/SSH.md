@@ -295,8 +295,10 @@ longest 24.4 ms, and the rest some 1.5 ms of packets in all.
   needed.
 - **The R6** by hand, with OpenSSH and PuTTY, and the times of the
   handshake and of each step.
-- **`make hwtest`** writes no card, so it checks that `TCP LISTEN ...,
-  SSH` fails with no host key, and the Nexys4DDR that it has no TLS.
+- **`make hwtest`** writes no card. With a host key on the MEGA65's
+  card, it logs in with `ssh` of the PC, and with none it checks that
+  `TCP LISTEN ..., SSH` fails with `No SSH host key`. On the Nexys4DDR it
+  checks that the statement says that the board has no TLS.
 
 ## Stages
 
@@ -449,7 +451,7 @@ below were taken with the user on 2026-12-29.
 | The code on the Nexys4DDR | A file, `SSH.BIN`, in RAM at `0x4C400`, up to 6K words, to `0x4DBFF`, just below the stack's room. | The ROM has no room for some 5000 to 5300 words, and the block RAMs are taken. A fixed address needs no relocation. |
 | How it is loaded | The program sets `HIMEM = 0x4C400` and does `LOAD "SSH.BIN"`, as `sieve.bas` does with its routine. | No new statement, and the card and TFTP both work. |
 | How the monitor finds it | A new entry, `ssh_image`, takes its address, checks it, and keeps it. BASIC calls it itself at `TCP OPEN ..., SSH`. | The program needs to know no entry. |
-| `SSH` with no image | The error `DS` 70, `No TLS on this board`, with a text that names SSH too. No load by itself. | A load would move `HIMEM`, which clears the variables. |
+| `SSH` with no image | The error `DS` 70, with a text that names SSH too, `No TLS or SSH on this board`. No load by itself. | A load would move `HIMEM`, which clears the variables. |
 | The host key | `ssh-ed25519` alone. | Our server has no other, and OpenSSH's has one as a rule. |
 | The known hosts | The program's: it reads the fingerprint once the channel is open, and compares. | A phone book is the program's already. |
 | The login | `none` alone. | The BBS asks for the name and the password in the channel. |
@@ -498,7 +500,8 @@ key's file, and the server.
   is known while its magic word is still there, or else gives
   `MON_E_NOTLS`.
 - **It is forgotten** by `net_close`, so at the cold start and after a
-  program, and by BASIC when `HIMEM` is raised over it. A program that
+  program, and by BASIC at a `TCP OPEN ..., SSH` with `HIMEM` above
+  `0x4C400`. A program that
   writes over it while a session runs breaks its own session, as one
   that writes over the session's block does.
 - **It needs no TLS area**: the SSH pieces keep their state in the
@@ -560,7 +563,7 @@ fingerprint is not the one that the program knows.
 - `TCP OPEN#N, "USER@HOST", P [, R, S], SSH`: DNS and `tcp_open` for the
   host, then `ssh_connect` with a block of the heap. The terminal's
   size is the screen's, 80 by 28. A text with no `@` is an `Illegal
-  quantity`. It is a `Syntax error` today.
+  quantity`.
 - `TCPSTATE` is 6 during the handshake, and `TCP SEND`, `TCP$`, and
   `TCP CLOSE` work as on a server's channel.
 - `TCPKEY$(N)`: the fingerprint of the host's key, `SHA256:` and 43
@@ -594,8 +597,8 @@ A program for both boards:
   changed byte, a packet too long, and a drop at each phase.
 - **Our own server**: two niceemus, as #260's test runs them, the client
   in one and the server in the other, with the ROM of each board.
-- **OpenSSH's `sshd`**, for the exchange, the host key, and an exchange
-  again. It refuses `none` as a rule, so the test ends there, with
+- **OpenSSH's `sshd`**, for the exchange, the host key, and strict key
+  exchange. It refuses `none` as a rule, so the test ends there, with
   `MON_E_SSHAUTH`, unless a test's settings of `sshd` let it in.
 - **`SSH.BIN`** under the ROM of 32K words: not loaded, cut short, one
   word changed, of another interface, and `HIMEM` raised over it.

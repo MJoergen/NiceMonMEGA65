@@ -17,12 +17,14 @@ or, in an existing clone:
 `make` in the top directory lists the targets:
 
 - `make test` runs the simulation tests, and the tests of the demo, the
-  monitor, and BASIC in `niceemu`. These also check that the tables of
-  the ROM's words in [monitor/INTERNALS.md](monitor/INTERNALS.md#the-roms-words)
-  and [basic/README.md](basic/README.md#its-words), and of the demo's in
+  monitor, BASIC, and the TLS image in `niceemu`. These also check that
+  the tables of
+  the ROM's words in [monitor/INTERNALS.md](monitor/INTERNALS.md#the-roms-words),
+  [basic/README.md](basic/README.md#its-words), and
+  [tls/README.md](tls/README.md#its-words), and of the demo's in
   [demo/README.md](demo/README.md#its-words), match the build.
 - `make romsize` writes those tables anew, after a change to the
-  monitor, BASIC, or the demo changes their words.
+  monitor, BASIC, the TLS image, or the demo changes their words.
 - `make formal` runs the formal checks (see [The formal
   checks](#the-formal-checks)).
 - `make lint` checks the VHDL style.
@@ -32,13 +34,14 @@ or, in an existing clone:
   examples in assembly of `examples_nasm/`, and the routines of
   `examples_basic/sieve.bas`, `sieve.nasm`, and of
   `examples_basic/mandelc.bas`, `mandelc.c`, and gathers them with the
-  BASIC programs of `examples_basic/` in `build/examples/`.
+  BASIC programs of `examples_basic/` and the SSH client for the
+  Nexys4DDR, `tls/build/ssh.bin`, in `build/examples/`.
 - `make demo` builds nice_cpu's demo with the board's text,
   `demo/build/demo.bin`, a program at `0x40000` under the monitor, which
   the release ships as a file of its own. BASIC's `LOAD "DEMO.BIN"`
   and `SYS 0x40000` run it.
 - `make rom` builds the ROM, `build/rom.bin`, which joins the images
-  of the monitor and BASIC (`rom.mk`, #152), and which the boards'
+  of the monitor, BASIC, and TLS (`rom.mk`, #152), and which the boards'
   targets and the release put in the ROM of the bitstreams and core
   files. `FOLDER=NAME`
   puts its files in another folder of the SD card than `NICE`, which a
@@ -64,6 +67,9 @@ or, in an existing clone:
   with the emulator](tools/README.md#comparing-with-the-emulator)).
 - `make mon` opens an interactive shell on the link (see [Using the
   interactive shell](README.md#using-the-interactive-shell)).
+- `make view` shows the board's screen in a web browser, and types on
+  the board from there (see
+  [nicemon.py view](tools/README.md#nicemonpy-view)).
 - `make sdcard CMD=ls` lists, copies, writes, and deletes the files of
   the board's SD card over the link, and `make sdnbd` serves the card
   as a disk for a mount on Linux (see
@@ -80,7 +86,8 @@ or, in an existing clone:
   the board then starts (see [synth/README.md](synth/README.md)).
 - `make bump TAG=V1.0` moves nice_cpu to a tag and records the timing
   of the MEGA65 and the Nexys4DDR (see [The timing badges](#the-timing-badges)).
-- `make release TAG=V1.0` builds, tests, and publishes a release, and
+- `make release TAG=V1.0` builds, tests, and stages a release, which
+  `ARGS=--publish` then publishes, and
   `TAG=V1.0.1` one that keeps nice_cpu at `V1.0` (see
   [RELEASE.md](doc/RELEASE.md)).
 - `make linktest` checks the tools on `niceemu --link`, without a board
@@ -92,6 +99,11 @@ or, in an existing clone:
   board (see [The tools and niceemu](#the-tools-and-niceemu)).
 - `make httptest` checks the monitor's HTTP client, without a board (see
   [The tools and niceemu](#the-tools-and-niceemu)).
+- `make tlstest` checks the ROM's TLS client, and BASIC's TLS, without a
+  board (see [The tools and niceemu](#the-tools-and-niceemu)).
+- `make sshtest` checks the ROM's SSH server and client, without a
+  board. It needs OpenSSH's `ssh`, `sshd`, and `ssh-keygen` (see [The
+  tools and niceemu](#the-tools-and-niceemu)).
 - `make tcpsoak` runs 2000 connections against BASIC's TCP channels in
   `niceemu`, with up to four at once, and checks the channels' rules
   and the heap's, without a board (see
@@ -152,7 +164,7 @@ The rules that every change follows are in [CLAUDE.md](CLAUDE.md), under
 | Path | What it is |
 |---|---|
 | [nice_cpu/](https://github.com/MJoergen/nice_cpu) | The NICE CPU, its assembler, its emulator, and `nicewasm`, a [translator](https://github.com/MJoergen/nice_cpu/tree/main/translator) from WebAssembly to NICE assembly, as a git submodule. |
-| [src/](src/) | The synthesizable VHDL, shared by both boards (see [What is in src/](#what-is-in-src)). |
+| [src/](src/) | The synthesizable VHDL, shared by the boards (see [What is in src/](#what-is-in-src)). |
 | [src/core/](src/core/) | `nice_core_pipeline.vhd` and `nice_core_multi.vhd`, the two architectures of `nice_core`. `src/nice_core.vhd` is the entity that wraps whichever of nice_cpu's cores `core.mk` selects with `NICE=pipeline` (the default) or `NICE=multi`. |
 | [src/video/](src/video/) | The text display: `text.vhd` shows the screen at `0xFFFF0000` as 80×32 characters on a video output, with a cursor and a display offset for scrolling. `pix.vhd` and `video_pkg.vhd` are from [MandelbrotMEGA65](https://github.com/MJoergen/MandelbrotMEGA65). `scr_ram.vhd` is the screen's dual-clock memory. `font.vhd` holds the fonts at `0xFFFE0000`–`3FFF`, the font RAM (`font_ram.vhd`) and the character ROM (`font_rom.vhd`), each a memory of two clocks. On the MEGA65, `vid_mem.vhd` is the block for video at `0xFFFD0000`–`7FFF`, the bitmap mode's palette and the sprites' memories, each a `vid_ram.vhd`, and `sprite.vhd` draws the sprites. `font_pkg.vhd` is the [Spleen](https://github.com/fcambus/spleen) 16×32 font of the ROM, with blocks and arrows at `0x80`–`0x99`, made by `font/gen_font_pkg.py` from niceemu's font, which `make -C sim check-font` checks. |
 | [font/](font/) | The script that makes `src/video/font_pkg.vhd` from niceemu's font, `nice_cpu/emulator/src/font.zig`, and Spleen's license (BSD 2-Clause). |
@@ -160,12 +172,13 @@ The rules that every change follows are in [CLAUDE.md](CLAUDE.md), under
 | [formal/](formal/) | The formal checks, for SymbiYosys. |
 | [synth/](synth/README.md) | The Vivado builds for the MEGA65 R3 and R6 boards, and the Nexys4DDR. |
 | [monitor/](monitor/README.md) | The monitor, the ROM's image at `0x0000`, in NICE assembly: a hardware abstraction layer for programs at `0x40000`, called through a dispatch table, the file of routines that programs join, the stubs and the header for programs, and its tests in `niceemu`. Its README has the decisions, [INTERNALS.md](monitor/INTERNALS.md) the routines with no entries, FAT32, the ROM's words, and the build and the tests. |
-| [basic/](basic/README.md) | BASIC, the ROM's image at `0x2800`, in NICE assembly, on the monitor's entries alone: its statements, its tests in `niceemu`, and its README, with the statements, the build, the tests, and its words, and [INTERNALS.md](basic/INTERNALS.md), with the lines, the tokens, and the variables in memory. `rom.mk`, at the top, joins the two images into the ROM, `build/rom.bin`. |
+| [basic/](basic/README.md) | BASIC, the ROM's image at `0x2800`, in NICE assembly, on the monitor's entries alone: its statements, its tests in `niceemu`, and its README, with the statements, the build, the tests, and its words, and [INTERNALS.md](basic/INTERNALS.md), with the lines, the tokens, and the variables in memory. |
+| [tls/](tls/README.md) | The TLS image, the ROM's image at `0x8000` on the MEGA65 alone, in NICE assembly: the TLS 1.3 client, the SSH server and client, and the pieces that they are built of, with the anchors, `SSH.BIN` for the Nexys4DDR, and its tests in `niceemu`. Its README has the pieces, the build, the tests, and its words. `rom.mk`, at the top, joins the three images into the ROM, `build/rom.bin`. |
 | [demo/](demo/README.md) | The demo, `demo.bin`, a program under the monitor that the release ships as a file of its own: nice_cpu's demo (`nice_cpu/demo`), whose function keys switch between a welcome screen that turns into a typewriter, the key codes, the characters and colors, the counters, a game, and the board, a self-test and the network station's addresses. Here are the board's text, `text.nasm`, and the test under the monitor. |
 | [examples_c/](examples_c/README.md) | Example C programs, with the weather display, `weather.c`, its test on the host, and the Makefile that builds them, nice_cpu's benchmark among them. |
 | [examples_nasm/](examples_nasm/README.md) | Example programs in NICE assembly, the tests of the sound by ear, `sound.nasm` and `hightone.nasm`, with the Makefile that assembles and tests them. |
 | [examples_basic/](examples_basic/README.md) | Example BASIC programs, `sieve.bas`, with its routine of machine code, `sieve.nasm`, the example of BASIC with assembly, `weather.bas`, `chess.bas`, `connect4.bas`, `gomoku.bas`, `twinkle.bas`, `tunes.bas`, `mandelbrot.bas`, `mandelc.bas`, with its routine in C, `mandelc.c`, `tennis.bas`, `maze.bas`, and `billiard.bas`, with the Makefile that assembles `sieve.nasm`, builds `mandelc.c`, and tests them in `niceemu`. |
-| [tools/](tools/) | The commands, and in `lib/` the modules that are not commands, which [tools/lib/README.md](tools/lib/README.md) lists (issue #166): `lib/boardlink.py`, the debug link of nice_cpu's `debugger/nicelink.py`, over the board's UART or TCP to `niceemu --link`, with the board's Ethernet port and the simulated system of `make cosim`, `lib/cli.py`, the messages and exit codes that they share, and the tools that use it, which `nicemon.py` runs as its subcommands, with one name and the options after the subcommand (issue #156): `lib/load.py`, `nicemon.py load`, which loads a program into the MEGA65 or Nexys4DDR, `lib/run.py`, `nicemon.py run`, which runs a program on the board as `niceemu` runs it, `lib/mon.py`, `nicemon.py mon`, an interactive shell on the link, nice_cpu's `nicedbg.py` with the board's links, `lib/view.py`, `nicemon.py view`, which shows the board's screen in a web browser, with its page in `view/`, `lib/websock.py`, its WebSocket, and `lib/screen.py`, the reads of the screen, which `screenshot.py` shares, `lib/sdcard.py`, `nicemon.py sd`, which lists the files of the board's SD card, copies them to and from the host, deletes them, makes folders, and formats a card, `lib/sdnbd.py`, `nicemon.py nbd`, which serves the card as a block device for a mount on the host, `hwtest.py`, which tests the system on the board, `lib/flash.py`, `nicemon.py flash`, which writes the Nexys4DDR's flash or a slot of the MEGA65's, with `lib/jtag.py`, which finds the JTAG cable of the board's UART and checks the board, for `hwtest.py` too, and `lib/spiflash.py`, which clears the protection of the sectors of the MEGA65's flash, `bump.py`, which records the timing of the MEGA65 and the Nexys4DDR for a nice_cpu tag, `release.py`, which builds and publishes a release, `linktest.py`, which checks `nicemon.py run` and `mon` on `niceemu --link`, `lib/tftpd.py`, `nicemon.py tftpd`, a TFTP server for BASIC's `LOAD` and `DIR`, with listings, and with `--write` for its `SAVE` and `BSAVE`, `tftptest.py`, which checks it, `tcptest.py`, which checks the monitor's TCP against `lib/tcppeer.py`, a scripted peer, `httptest.py`, which checks the monitor's HTTP client, `tlstest.py`, which checks the TLS client against `lib/tlspeer.py`, TLS servers on it, `sshtest.py`, which checks the SSH server against `lib/sshpeer.py`, SSH clients on it, and OpenSSH's `ssh`, `weathertest.py`, which checks the weather display, in C and in BASIC, against it, `sdtest.py`, which checks `lib/sdcard.py` and `lib/sdnbd.py`, `cosimtest.py`, which checks `nicemon.py run` on the simulated system, `romsize.py`, which measures the ROM's words and the demo's for the tables of `monitor/INTERNALS.md`, `basic/README.md`, and `demo/README.md`, `basic_rom.py`, which fills in and checks the header of BASIC's image, for the ROM and for a card's file, `ram_map.py`, which checks the tables of the monitor's RAM and BASIC's in their `INTERNALS.md` against the sources, `screenshot.py`, which draws a program's screen in `niceemu`, or a board's over the link, as a PNG picture, `screenshottest.py`, which checks it against `niceemu --snap`, `viewtest.py`, which checks `nicemon.py view`, with `viewtest.nasm` and `viewdraw.mjs`, and `noise.py`, which records the raw samples of the board's source of noise with `noise.nasm`, and estimates their min-entropy. |
+| [tools/](tools/) | The commands, and in `lib/` the modules that are not commands, which [tools/lib/README.md](tools/lib/README.md) lists (issue #166): `lib/boardlink.py`, the debug link of nice_cpu's `debugger/nicelink.py`, over the board's UART or TCP to `niceemu --link`, with the board's Ethernet port and the simulated system of `make cosim`, `lib/cli.py`, the messages and exit codes that they share, and the tools that use it, which `nicemon.py` runs as its subcommands, with one name and the options after the subcommand (issue #156): `lib/load.py`, `nicemon.py load`, which loads a program into the MEGA65 or Nexys4DDR, `lib/run.py`, `nicemon.py run`, which runs a program on the board as `niceemu` runs it, `lib/mon.py`, `nicemon.py mon`, an interactive shell on the link, nice_cpu's `nicedbg.py` with the board's links, `lib/view.py`, `nicemon.py view`, which shows the board's screen in a web browser, with its page in `view/`, `lib/websock.py`, its WebSocket, and `lib/screen.py`, the reads of the screen, which `screenshot.py` shares, `lib/sdcard.py`, `nicemon.py sd`, which lists the files of the board's SD card, copies them to and from the host, deletes them, makes folders, and formats a card, `lib/sdnbd.py`, `nicemon.py nbd`, which serves the card as a block device for a mount on the host, `hwtest.py`, which tests the system on the board, `lib/flash.py`, `nicemon.py flash`, which writes the Nexys4DDR's flash or a slot of the MEGA65's, with `lib/jtag.py`, which finds the JTAG cable of the board's UART and checks the board, for `hwtest.py` too, and `lib/spiflash.py`, which clears the protection of the sectors of the MEGA65's flash, `bump.py`, which records the timing of the MEGA65 and the Nexys4DDR for a nice_cpu tag, `release.py`, which builds and publishes a release, `linktest.py`, which checks `nicemon.py run` and `mon` on `niceemu --link`, `lib/tftpd.py`, `nicemon.py tftpd`, a TFTP server for BASIC's `LOAD` and `DIR`, with listings, and with `--write` for its `SAVE` and `BSAVE`, `tftptest.py`, which checks it, `tcptest.py`, which checks the monitor's TCP against `lib/tcppeer.py`, a scripted peer, `httptest.py`, which checks the monitor's HTTP client, `tlstest.py`, which checks the TLS client against `lib/tlspeer.py`, TLS servers on it, `sshtest.py`, which checks the SSH server against `lib/sshpeer.py`, SSH clients and hosts on it, and OpenSSH's `ssh`, `sshcltest.py`, which checks the SSH client against its hosts and OpenSSH's `sshd`, `ssh_image.py`, which adds the checksum to `SSH.BIN`, `weathertest.py`, which checks the weather display, in C and in BASIC, against it, `sdtest.py`, which checks `lib/sdcard.py` and `lib/sdnbd.py`, `cosimtest.py`, which checks `nicemon.py run` on the simulated system, `romsize.py`, which measures the ROM's words and the demo's for the tables of `monitor/INTERNALS.md`, `basic/README.md`, `tls/README.md`, and `demo/README.md`, `basic_rom.py`, which fills in and checks the header of BASIC's image, for the ROM and for a card's file, `basic_help.py`, which encodes the lines of BASIC's `HELP`, `ram_map.py`, which checks the tables of the monitor's RAM and BASIC's in their `INTERNALS.md` against the sources, `screenshot.py`, which draws a program's screen in `niceemu`, or a board's over the link, as a PNG picture, `screenshottest.py`, which checks it against `niceemu --snap`, `viewtest.py`, which checks `nicemon.py view`, with `viewtest.nasm` and `viewdraw.mjs`, and `noise.py`, which records the raw samples of the board's source of noise with `noise.nasm`, and estimates their min-entropy. |
 | [README.md](README.md) | For those who use the core files and write programs for them: on its own, over Ethernet, and over the serial port. |
 | [SYSTEM.md](doc/SYSTEM.md) | The system that programs and the link see: the address map, the screen and the font, the keyboard, the Nexys4DDR's devices, the Ethernet station, the SD card slots, and the I2C bus with the MEGA65's real-time clock. |
 | [DEBUG_LINK.md](doc/DEBUG_LINK.md) | The debug link: its words, how a host loads, pauses, steps, and stops a program, its version, the control register, the UART's baud rate, and the link over TCP. |
@@ -177,14 +190,17 @@ The rules that every change follows are in [CLAUDE.md](CLAUDE.md), under
 | [BASIC_SURVEY.md](doc/BASIC_SURVEY.md) | The survey of the BASIC dialects behind the interpreter in the ROM. |
 | [BASIC.md](doc/BASIC.md) | The design note of the BASIC interpreter in the ROM: its decisions, its internals, the room in the ROM, and its ten stages, which are all written. |
 | [BASIC_ROM.md](doc/BASIC_ROM.md) | The design of BASIC's image from a card's `BASIC*.ROM`, which replaces BASIC's part of the ROM at the first cold start. |
+| [TLS.md](doc/TLS.md) | The design of HTTPS, the TLS 1.3 client in the ROM's third image: its decisions, its pieces, and its stages. |
+| [HTTP.md](doc/HTTP.md) | The design of the monitor's HTTP client, with redirects, chunks, and a session block. |
+| [SSH.md](doc/SSH.md) | The design of the SSH server and the SSH client, on the TLS image's pieces: their decisions and their stages. |
 | [CODING_STYLE.md](doc/CODING_STYLE.md) | The style of the VHDL, which `make lint` checks as far as vsg can. |
 | [RELEASE_NOTES.md](doc/RELEASE_NOTES.md) | The releases, newest first, with what changed in each. [RELEASE.md](doc/RELEASE.md) is how to make one. |
 | [core.mk](core.mk) | Picks the source files of the core, from `NICE`, for the Makefiles of `sim/` and `synth/`. |
 | [.claude/rules/synth.md](.claude/rules/synth.md) | Notes for Claude Code on the Vivado builds: where Vivado is, how to build, and what to check after a build. |
 | [vsg.yml](vsg.yml) | The configuration of `make lint`, which checks the VHDL against [CODING_STYLE.md](doc/CODING_STYLE.md). |
-| [mypy.ini](mypy.ini) | The configuration of `make typecheck`, `mypy --strict` on the Python files that it lists: `tools/`, `font/`, `sim/gen_decode.py`, and scripts of `monitor/test/` and `basic/test/`. |
+| [mypy.ini](mypy.ini) | The configuration of `make typecheck`, `mypy --strict` on the Python files that it lists: `tools/`, `font/`, `sim/gen_decode.py`, `tls/x509.py`, `tls/roots.py`, and scripts of `examples_basic/`, `monitor/test/`, `basic/test/`, and `tls/test/`. |
 | [CLAUDE.md](CLAUDE.md) | Instructions for Claude Code: the commands, the layout, and the pitfalls. |
-| [.github/workflows/ci.yml](.github/workflows/ci.yml) | The CI: `make -C sim test` and `make cosimtest` on both cores, with niceemu built for its step counts, `make examples`, the tests of the demo, the monitor, and BASIC, `make linktest`, `make tftptest`, `make tcptest`, `make httptest`, `make tlstest`, `make sshtest`, `make tcpsoak`, `make weathertest`, `make sdtest`, `make screenshottest`, `make viewtest`, `make formal`, `make lint`, and `make typecheck`. It cannot run `make hwtest` or build a bitstream. |
+| [.github/workflows/ci.yml](.github/workflows/ci.yml) | The CI: `make -C sim test` and `make cosimtest` on both cores, with niceemu built for its step counts, `make examples`, the tests of the demo, the monitor, BASIC, and the TLS image, `make linktest`, `make tftptest`, `make tcptest`, `make httptest`, `make tlstest`, `make sshtest`, `make tcpsoak`, `make weathertest`, `make sdtest`, `make screenshottest`, `make viewtest`, `make formal`, `make lint`, and `make typecheck`. It cannot run `make hwtest` or build a bitstream. |
 
 ### What is in src/
 
@@ -258,7 +274,8 @@ target, lld, and llvm, as `make examples` does (see
 `mkfs.fat`, and `sfdisk` for their cards. `make linktest`,
 `make sdtest`, and `make weathertest` make cards with them too, and so
 does `make -C tls test`, whose card of SSH's host keys needs
-`ssh-keygen`. `make lint` needs vsg, 3.35.0 in CI, and `make typecheck` mypy.
+`ssh-keygen`. `make sshtest` needs OpenSSH's `ssh` and `sshd` too.
+`make lint` needs vsg, 3.35.0 in CI, and `make typecheck` mypy.
 `.github/workflows/ci.yml` installs them all.
 
     make -j test
@@ -267,7 +284,8 @@ It prints a `PASS` line for each testbench, and a `FAIL` line with the log
 for one that fails. If one fails, run it alone with `make -C sim <name>`,
 such as `make -C sim tb_kbd`. `make -j test` runs all the testbenches
 side by side, in the time of `tb_text`, the longest, and then runs
-the demo under the monitor, the monitor, and BASIC in `niceemu`. BASIC's
+the demo under the monitor, the monitor, BASIC, and the TLS image in
+`niceemu`. BASIC's
 tests run side by side too, and `make -C basic test-NAME` runs one of
 them ([basic/README.md](basic/README.md#testing)). `make
 -C sim test` runs the testbenches in turn. `make lint` checks the VHDL against
@@ -307,7 +325,8 @@ The testbenches are these:
   debugger's Scroll Lock detector: one pulse for a held key, and none in
   Ctrl+Break. It checks the keys held down by their HID IDs
   (`src/kbd_ps2_keys.vhd`): a key and its repeat, a key of E0 and its
-  release, the keypad's key with the same code, and the keyboard's AA,
+  release, the same codes without E0, which are Down, Up, and Left as
+  the Nexys4DDR's PIC24 sends them, and the keyboard's AA,
   which clears them. It types the keys of the Danish layout alone, with
   SHIFT, with AltGr, with CAPS LOCK, and with CTRL.
 - `sim/tb_ps2_nicemon.vhd` types on that model into the system, wired as
@@ -648,10 +667,12 @@ second, a clear of the memory about 4 s, and a load of 1000 words 40 to
 50 ms more for each byte of the request. Only small programs are practical.
 
 `make cosimtest` starts `make cosim` on a free port, with
-`build/rom_test.bin`, the monitor of the tests, in its ROM. It runs hwtest's
+`build/rom_test_32k.bin`, the ROM of the tests without the TLS image, in
+its ROM. It runs hwtest's
 checks of bad packets on it, but for the gap of 300 ms, which is far
 shorter in simulated time, and its checks of the pause, the step, the
-breakpoints, the writes of the registers, and the FPU.
+breakpoints, the watchpoints, the writes of the registers, the RAM
+under the shown ROM, and the FPU.
 Then it runs the programs that `make hwtest` compares, and under the
 monitor in the ROM, with `--monitor` and no `--rom`, the monitor's test
 program, a short program pasted into `LOAD`, and the demo, with
@@ -1182,8 +1203,9 @@ is not formatted, and a card with another file system, exFAT or NTFS,
 or a GPT, which the check does not know, are named after NOT COVERED.
 For a card with a FAT32 file system, as the monitor finds it, the script
 also lists the folder `NICE` itself from the sectors it reads, or finds
-that the root has none, and, after the primes, loads the monitor of the
-tests and types `DIR SLOT`, whose rows, or error 29, must be the same;
+that the root has none, and, after the primes, starts the monitor in
+the board's ROM and types `DIR SLOT`, whose rows, or error 29, must be
+the same;
 a card with no FAT32 is NOT COVERED there. On a card with `NICE`, TAB
 then completes a name of it: the script types `LOAD "`, the shortest
 start of a file's name that no other name has, of a file or of a
@@ -1222,7 +1244,7 @@ On the Nexys4DDR, whose ROM takes no writes, BASIC's part must drop the
 link's write, and the configuration must load no card's BASIC; the rest
 is NOT COVERED.
 
-Then it tests BASIC's programs (#114) on the monitor of the tests: it
+Then it tests BASIC's programs (#114) on the monitor in the board's ROM: it
 types each benchmark of `basic/bench/` after a `NEW`, with a line that
 keeps the cycle counter and one that prints the cycles since, and
 `LIST` and `RUN` must print what niceemu prints, but for the cycles. It
@@ -1239,6 +1261,13 @@ they say on the MEGA65, and answer `No sprites` on the Nexys4DDR.
 A line with `SPRCHAR` (#265) must write a full block and a blank of the
 character ROM into a bitmap on the MEGA65, and answer `No sprites` on
 the Nexys4DDR.
+A program with `ON FRAME GOSUB` (#193) must have its handler called 29
+or 30 times while `FRAME` counts 30, and 29 to 31 times in a `SLEEP` of
+half a second.
+A line with `CHAR`, `SCRCHR`, and `SCRCOL` (#196) must write the
+screen's words and read them back, one with `SCROLL` (#226) must move a
+rectangle of the screen up a row with its colors, and one with `WADD`
+and `ROR` (#224) must print a sum that wraps and a word turned.
 A line with `GRAPHIC`, `DOT`, `RDOT`, and `PALETTE` (#204) must read
 back a pixel of each mode and the palette's color on the MEGA65, where
 `GRAPHIC 1` and `PALETTE` must answer `No graphics` on the Nexys4DDR,
@@ -1252,11 +1281,21 @@ A line with `STR$` and decimals must print 0.05 with one decimal as
 runs on the board.
 A line with `IP$` and `MAC$` (#265) must print the addresses of the
 station's registers, which it prints in hex beside them.
+A program with loops in `PLAY` (#195) must have `RPLAY` count the notes
+and the rests of two voices, a third voice that still loops after a
+second, and the note after a loop at its time.
 A program with `COMPILE` (#219) must print the same from a function
 over lines before and after it, at least 4 times as fast after it, and
 the line of an error in the code. A sieve with `FOR`, an array, and
 `THEN N` (#222) must find 95 primes both ways, and be at least 3 times
 as fast compiled. And CTRL-C must break the code of a loop without end.
+A program with `APPEND#`, `BPUT#`, and `GET#` (#186) must lengthen a
+file of 500 bytes on the card in slot 0 to 530, and read back its last
+bytes; a card that takes no write, or has no folder, is NOT COVERED.
+The cursor keys typed as vim's (#187) must stop at the ends of a line.
+Last, with the board's own ROM started, BASIC's program must start at
+`0x40000`, with `HIMEM` at the RAM's top below the stack's room, and
+below the TLS area on the MEGA65 (#238).
 
 With `ETH=IP`, as in `make hwtest PORT=/dev/ttyUSB1 ETH=192.168.1.65`, and the board's
 Ethernet port on this computer's network, it tests the Ethernet station
@@ -1615,7 +1654,8 @@ that says how to build and run them: [examples_c/](examples_c/README.md),
 [examples_nasm/](examples_nasm/README.md), and
 [examples_basic/](examples_basic/README.md). `make examples` builds
 them, and gathers their `.bin` files with the `.bas` files of the
-third in `build/examples/`, which `make tftpd` serves and
+third, and with the SSH client for the Nexys4DDR, `ssh.bin`, in
+`build/examples/`, which `make tftpd` serves and
 `tools/release.py` zips as the release's `examples-TAG.zip`.
 
 `examples_c/Makefile` builds the C examples with the steps of

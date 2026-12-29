@@ -2,10 +2,12 @@
 # which set ROOT to this directory, as seen from where they run, and
 # PYTHON.
 #
-# The ROM is two images, assembled apart (issue #152): the monitor's at
+# The ROM is three images, assembled apart (issue #152): the monitor's at
 # 0, which monitor/Makefile builds into monitor/build/monitor_image.bin,
-# and BASIC's at BASIC_BASE, 0x2800 (monitor/common.nasm), which
-# basic/Makefile builds into basic/build/basic_image.bin. build/rom.bin
+# BASIC's at BASIC_BASE, 0x2800 (monitor/common.nasm), which
+# basic/Makefile builds into basic/build/basic_image.bin, and the TLS
+# image at TLS_BASE, 0x8000, in the MEGA65's ROM alone, which tls/Makefile
+# builds into tls/build/tls_image.bin (TLS_SOURCES below). build/rom.bin
 # joins them, and is the ROM of the boards and the tools. The tests take
 # build/rom_test.bin, which joins the images of the tests,
 # monitor_image_test.bin and basic_image_test.bin, with the version V9.9,

@@ -2,8 +2,8 @@
 -- (the Nexys4DDR): the 16 LEDs, the levels of the two RGB LEDs, the
 -- segments of the seven-segment display, the five buttons, and the 16
 -- switches. With G_I2C, the I2C master of the board's I2C bus (i2c.vhd,
--- #105). On every board, also the hiding of the ROM by the core (#177),
--- the size of the RAM, and the UART's baud rate. The network station's registers are at 0xFFFFFFB0-BF, in
+-- #105). On every board, also the size of the RAM and the UART's baud
+-- rate. The network station's registers are at 0xFFFFFFB0-BF, in
 -- src/devices.vhd.
 --
 -- THEORY OF OPERATION

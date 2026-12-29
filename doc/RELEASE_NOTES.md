@@ -88,7 +88,7 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - The release has the ROM as a file, `rom_test-V4.0.2.bin`, so that
   another repository can test a program for the monitor in `niceemu`,
   its files on a card's image among them, with no checkout of this one.
-  [PROGRAMMING.md](PROGRAMMING.md#three-levels) says how. It is not for
+  [PROGRAMMING.md](PROGRAMMING.md#programs-under-the-monitor) says how. It is not for
   a board
   ([#252](https://github.com/MJoergen/NiceMonMEGA65/issues/252)).
 - `examples_basic/billiard.bas` is a billiard table for the MEGA65, with
@@ -157,7 +157,8 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - `tools/nicemon.py view` shows the board's screen in a web browser of a
   PC, the text and the graphics with the sprites, and types on the board
   from there. It needs no new core. It pauses the program for 5% of the
-  time to read the screen, which `--share` changes, and plays no sound.
+  time to read the screen, or 50% over the serial port, which `--share`
+  changes, and plays no sound.
   [tools/README.md](../tools/README.md#nicemonpy-view) has the rest
   ([#249](https://github.com/MJoergen/NiceMonMEGA65/issues/249)).
 - On the Nexys4DDR, the USB keyboard has a Danish layout while switch 15,

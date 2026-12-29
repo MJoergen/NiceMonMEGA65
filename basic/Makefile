@@ -13,7 +13,7 @@
 # make test-dbg runs one test, here dbg, of those that TESTS below lists
 # make clean    removes build/
 #
-# ../rom.mk has the ROM: its two images, assembled apart, their sources,
+# ../rom.mk has the ROM: its three images, assembled apart, their sources,
 # VERSION, and FOLDER. This image is the cat of BAS_SOURCES (basic.nasm,
 # the files that its header lists, and its copies of the monitor's
 # common.nasm, and of its parts of monlib.nasm and mon.nasm),

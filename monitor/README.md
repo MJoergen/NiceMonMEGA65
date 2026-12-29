@@ -8,19 +8,22 @@
 - [TCP and DNS](#tcp-and-dns)
 - [TLS](#tls)
 - [SSH](#ssh)
+  - [The SSH client](#the-ssh-client)
+- [HTTP](#http)
 - [Programs](#programs)
 - [Remote control](#remote-control)
 - [The demo](#the-demo)
 
-The ROM's image, at `0x0000`–`0x7FFF`, which the core boots from, holds:
+The ROM, from address 0, which the core boots from, holds:
 
 - a hardware abstraction layer, the HAL, of eighty routines that reach
   the hardware or the state the monitor keeps, called through a dispatch
   table at the start of the ROM. It is not a library: what a program can
   do for itself stays in the program.
-- BASIC, whose stage 1 is the shell with the monitor's commands as
-  statements, an image of its own at `0x2800`, which
+- BASIC, an image of its own at `0x2800`, which
   [basic/README.md](../basic/README.md) describes.
+- on the MEGA65 alone, the TLS image at `0x8000`, with the TLS client
+  and SSH, which [tls/README.md](../tls/README.md) describes.
 
 The rest of the ROM is free. The demo is not in the ROM: it is a
 program of its own (The demo below).
@@ -75,13 +78,16 @@ routines and the ARP cache of the network, and FAT32.
 [INTERNALS.md](INTERNALS.md) describes them, with the build and the
 tests.
 
-The monitor and BASIC are in NICE assembly. The ROM is two images,
-assembled apart: the monitor's at `0x0000`, and BASIC's at
-`0x2800`, from the files of [../basic](../basic). BASIC calls the
+The monitor and BASIC are in NICE assembly. The ROM is three images,
+assembled apart: the monitor's at `0x0000`, BASIC's at
+`0x2800`, from the files of [../basic](../basic), and, on the MEGA65
+alone, the TLS image at `0x8000`, from those of
+[../tls](../tls/README.md). BASIC calls the
 monitor through the entries of the dispatch table alone, as a program
 does, and the monitor jumps to BASIC through two vectors alone, at
-`0x2800`, its cold start, and `0x2802`, its warm start. Neither image
-has a label of the other. The monitor's image is its files in this
+`0x2800`, its cold start, and `0x2802`, its warm start. The monitor
+reaches the TLS image through its header and its vectors alone. No image
+has a label of another. The monitor's image is its files in this
 order, and [INTERNALS.md](INTERNALS.md#the-roms-words) has the words of
 each, and the words that are free:
 
@@ -94,7 +100,9 @@ each, and the words that are free:
 | `monitor_tcp.nasm` | TCP |
 | `monitor_clock.nasm` | `clock_set`, the dates of files, and the real-time clock |
 | `monitor_basic.nasm` | The load of BASIC's image from a card's `BASIC*.ROM` at the first cold start |
-| `common.nasm` | What the monitor and BASIC share: the devices' addresses, the packed texts, IP addresses, and the conversions of dates |
+| `monitor_tls.nasm` | The entries of TLS and SSH, which go to the TLS image's vectors |
+| `monitor_http.nasm` | The HTTP client |
+| `common.nasm` | What the images share: the devices' addresses, the packed texts, IP addresses, and the conversions of dates |
 | `monlib.nasm` | The routines that programs join, which the monitor and BASIC's statements use too |
 | `mon.nasm` | The names of the entries, and the stubs through which a program calls them, of which the ROM has that of `mon_putc` alone |
 | `build/folder.nasm` and `build/version.nasm` | The card's folder and the version, which the Makefile writes |
@@ -111,7 +119,7 @@ BASIC's below it, at `0xFFFFE000` for 4K words.
 
 `make -C monitor` builds the monitor's image,
 `build/monitor_image.bin`, and `make rom` at the top joins it with
-BASIC's into the ROM, `build/rom.bin`. `make -C monitor test` runs the
+BASIC's and the TLS image into the ROM, `build/rom.bin`. `make -C monitor test` runs the
 ROM of the tests in `niceemu`, with the tests of the monitor's code,
 and `make -C ../basic test` with those of BASIC's statements
 ([INTERNALS.md](INTERNALS.md#building-and-testing)).
@@ -191,7 +199,7 @@ in the next program.
 | 16 | `20` | `udp_open` | R1 a local port, or 0 for one of 49152 to 65535. Opens the UDP endpoint, and enables the port for Ethernet frames (The network below). → R1 the port, or an error. Table 1.3. |
 | 17 | `22` | `udp_send` | R1 an IP address, R2 a port, R3 a buffer, R4 a number of bytes, one per word, up to 1472. Sends them as a datagram. → R1 0, or an error. Table 1.3. |
 | 18 | `24` | `udp_recv` | R1 a buffer, R2 a number of bytes, R3 the address of 2 words, or 0. Does not wait. Copies up to that many bytes of the next datagram, one per word, and its source's IP address and port to the 2 words; with R2 0 copies nothing, and leaves the datagram waiting. → R1 the bytes copied, 0 when none waits, or an error. Table 1.3. |
-| 19 | `26` | `udp_close` | Closes the endpoint, and disables the port for Ethernet frames. → R1 0. Table 1.3. |
+| 19 | `26` | `udp_close` | Closes the endpoint, and disables the port for Ethernet frames, unless a TCP handle is open. → R1 0. Table 1.3. |
 | 20 | `28` | `fs_readname` | R1 a handle of a directory, R2 a buffer of 4 words, R3 a buffer of 256 words. The next entry, as `fs_readdir` gives it, and its name in R3's buffer, one character per word up to a 0 word: its long name, or else its 8.3 name as a name, `HELLO.BIN`, in lower case where the entry says so. A character of a long name outside ASCII is `?`. → R1 1, 0 at the end, or an error. Table 1.4. |
 | 21 | `2A` | `net_config` | R1 the word address of 4 words. Writes the IP address, the mask, the gateway, and the DNS server to them, each 0 for none (TCP and DNS below). → R1 0. Table 1.5. |
 | 22 | `2C` | `net_set` | R1 the word address of 4 words, as `net_config` gives them. Sets the four, for a network with no DHCP, and forgets the lease. A new IP address breaks a host's connection over TCP, as `IP "A.B.C.D"` does, and ends every TCP connection of the program in `MON_E_TRESET`. → R1 0. Table 1.5. |
@@ -750,7 +758,9 @@ the pieces that it is built of, which a program may call on their own:
 SHA-256, ChaCha20-Poly1305, X25519, RSA's check, and random words, and
 the entries 59 to 62, table 1.13, SHA-384 and ECDSA's check. Their
 code is the TLS image of the ROM, at `0x8000`, which only the MEGA65's
-ROM has. On the Nexys4DDR each entry gives `MON_E_NOTLS`.
+ROM has. On the Nexys4DDR each entry gives `MON_E_NOTLS`, but for the
+pieces that `SSH.BIN` has, once a program has loaded it
+([The SSH client](#the-ssh-client) below).
 [tls/README.md](../tls/README.md) has the image, and
 [doc/TLS.md](../doc/TLS.md) its design.
 
@@ -919,7 +929,8 @@ its bytes, and the word address of the signature. A check takes some
 4.7M instructions. A program that needs it checks that `mon_version` is
 `0x00010010` or more.
 
-The errors are -69 to -73, and -77 of the check
+The errors are -69 to -73, -77 of the check, and -78 of the client's
+login
 ([doc/PROGRAMMING.md](../doc/PROGRAMMING.md#the-monitors-error-codes)).
 
 ## HTTP

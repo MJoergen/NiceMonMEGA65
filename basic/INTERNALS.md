@@ -42,7 +42,9 @@ first word, on both boards and in `niceemu`
 | below the frames | The strings, the heap, from `V_STOP` down to `V_SBOT` | Down |
 | below `HIMEM` | The frames of `FOR`, `GOSUB`, `DO`, `PROC`, `FN`, and `LOCAL`, 512 words, from `V_FP` up | Down, within them |
 
-Above the default `HIMEM` is the processor's stack, from SP =
+Above the default `HIMEM` is, on the MEGA65, the TLS area of 5K
+words ([doc/TLS.md](../doc/TLS.md)), and then on every board the
+processor's stack, from SP =
 `0xFFFFE000` down, the top of the RAM, whose first 1K words
 (`STACK_ROOM`) neither `HIMEM` nor a load may take
 ([doc/SYSTEM.md](../doc/SYSTEM.md)). The pointers are words of BASIC's
@@ -341,7 +343,7 @@ the `K_*` constants of `basic_expr.nasm`:
 | `K_NOT` | 10 | `NOT`'s FPU command | 0 |
 | `K_KW` | 11 | A statement: its index in bits 15..8, its ops in bits 7..0 | 0 |
 | `K_PRT` | 12 | 0 for `TAB` and 1 for `SPC`, which only `PRINT` takes | 0 |
-| `K_SEP` | 13 | Its number: `THEN` 0, `ELSE` 1, `TO` 2, `STEP` 3, `WHILE` 4, `UNTIL` 5, `OFF` 6, and `UDP`'s `OPEN` 7, `SEND` 8, and `CLOSE` 9 | 0 |
+| `K_SEP` | 13 | Its number: `THEN` 0, `ELSE` 1, `TO` 2, `STEP` 3, `WHILE` 4, `UNTIL` 5, `OFF` 6, `UDP`'s and `TCP`'s `OPEN` 7, `SEND` 8, and `CLOSE` 9, and `TCP`'s `LISTEN` 10, `TLS` 11, and `SSH` 12 | 0 |
 | `K_LINE` | 14 | The line number | 1: the address of the line, 0 until a jump finds it |
 | `K_REM` | 15 | The length n | (n + 4) / 4: the characters, four a word, and a 0 byte |
 | `K_ARR` | 16 | The array's entry, as an offset from `V_PEND` | 0 |
@@ -748,17 +750,17 @@ After `RUN` it is:
 | `4002F` | `00000801 00000042` | The length 1 with `0x800` for `%`, and `B` |
 | `40031` | `00000000 403F0000` | Offset 8: `C`, 31 |
 | `40033` | `00000001 00000043` | The length 1, and `C` |
-| `40035` | `0005D9FC 00000002` | Offset 12: `A$`, the address of its string and its length, 2 |
+| `40035` | `0005C5FC 00000002` | Offset 12: `A$`, the address of its string and its length, 2 |
 | `40037` | `00000201 00000041` | The length 1 with `0x200` for a string, and `A` |
 
-`V_VEND` is `0x8039`. The assignment copied the constant `"HI"` into a
-block of the heap, below the frames, at the top of the RAM:
+`V_VEND` is `0x40039`. The assignment copied the constant `"HI"` into a
+block of the heap, below the frames, which end at `HIMEM`, `0x5C800`:
 
 | Address | Word | What it is |
 |---|---|---|
-| `5D9FC` | `00000048 00000049` | `HI` |
-| `5D9FE` | `00000002` | The length |
-| `5D9FF` | `0000000C` | The back word: the owner is the variable at offset 12, `A$` |
+| `5C5FC` | `00000048 00000049` | `HI` |
+| `5C5FE` | `00000002` | The length |
+| `5C5FF` | `0000000C` | The back word: the owner is the variable at offset 12, `A$` |
 
 A constant too large for a word, as `1E300`, is a `K_NUM` too, with
 the exponent `0x12C`, 300, and the digits `1000000000000000`.
@@ -777,6 +779,6 @@ typed as the input show the same words, with the ROM of the tests:
     nice_cpu/emulator/zig-out/bin/niceemu -s -i in.txt build/rom_test.bin
 
 On the Nexys4DDR the program, its variables, and its arrays are where
-they are here, and the heap is `0x10000` words lower, below its
+they are here, and the heap is `0xEC00` words lower, below its
 default `HIMEM`, `0x4DC00`. The addresses of the heap differ with a
 `HIMEM` that is not the default too.

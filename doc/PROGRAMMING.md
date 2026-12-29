@@ -162,7 +162,7 @@ there in different cases:
 | Level | What it is | Where it is | In `niceemu` |
 |---|---|---|---|
 | 1. The hardware | The CPU and the I/O registers | Always | The same, but for the differences of [EMULATOR.md](EMULATOR.md) |
-| 2. The ROM | The monitor's routines, called through the dispatch table at `0x0000`: a terminal on the screen, the files of the SD card, UDP, DNS, and TCP | While the ROM is visible: for a program at `0x40000` under the monitor | Only with the monitor joined at 0 |
+| 2. The ROM | The monitor's routines, called through the dispatch table at `0x0000`: a terminal on the screen, the files of the SD card, UDP, DNS, TCP, and HTTP, and on the MEGA65 TLS and SSH | While the ROM is visible: for a program at `0x40000` under the monitor | Only with the monitor joined at 0 |
 | 3. The libraries | `monlib.nasm`, nice_cpu's runtime, and its C library | In the program's own image, joined when it is built | The same |
 
 **The hardware.** Every program has the console at `0xFFFFFF00`, the
@@ -197,6 +197,13 @@ them alone, so a program can do all that BASIC does:
 - The IP settings, `net_config`, `net_set`, `net_dhcp`, and `net_poll`,
   the names of hosts, `dns_lookup`, and up to four TCP connections,
   `tcp_open` to `tcp_listen`, as a client or a server.
+- An HTTP client, `http_open` to `http_close`, which fetches a URL.
+- On the MEGA65, TLS on a TCP connection, `tls_open` to `tls_close`,
+  an SSH server and client, `ssh_listen` and `ssh_connect` with
+  `ssh_state` to `ssh_close`, and the pieces that they are built of,
+  such as SHA-256, X25519, Ed25519, and random words. The Nexys4DDR
+  has the SSH client from a file
+  ([monitor/README.md](../monitor/README.md#the-ssh-client)).
 - The line that BASIC reads, `con_getline`, with TAB's completion of
   a file's name, `fs_complete`, a key of the console, `con_key`, the
   scrollback, `scr_back`, and the rows of the screen that go on from
@@ -278,7 +285,7 @@ jumps into an empty dispatch table.
 **Tests in the emulator.** A program's tests can run it the same way
 with no checkout of this repository. Each release from `V4.0.2` on has
 the ROM as a file, `rom_test-V4.0.2.bin`, with the monitor, BASIC, and
-the TLS client. It takes the place of `build/rom.bin` above, and
+the TLS image. It takes the place of `build/rom.bin` above, and
 differs from it in two ways that suit a test:
 
 - Its version is `V9.9` in every release, so the banner stays the same.
@@ -863,7 +870,8 @@ The layout follows QNICE-FPGA, whose monitor is in the ROM at
 `0x0000`–`0x7FFF`, but its programs load at `0x40000`, the RAM's first
 word, as nice_cpu's `runtime/ABI.md` has them.
 [`sim/rom.nasm`](../sim/rom.nasm) is a small example, a greeting, and
-the boards' ROM, `build/rom.bin`, is a larger one: two images,
+the boards' ROM, `build/rom.bin`, is a larger one: three images,
 assembled apart, the monitor's at `0x0000`
-([monitor/](../monitor/README.md)) and BASIC's at `0x2800`
-([basic/](../basic/README.md)), which `rom.mk` joins.
+([monitor/](../monitor/README.md)), BASIC's at `0x2800`
+([basic/](../basic/README.md)), and, on the MEGA65 alone, the TLS
+image at `0x8000` ([tls/](../tls/README.md)), which `rom.mk` joins.

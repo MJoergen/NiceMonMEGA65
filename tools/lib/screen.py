@@ -20,7 +20,7 @@ read_link() reads one picture in one pause, for screenshot.py. LinkSource
 reads the same words again and again for a page that shows the screen as
 it changes, and keeps each pause short (doc/VIEW.md):
 
-- A visit is one pause of at most slice_words words, and a few more. The
+- A visit is one pause of at most visit_words words, and a few more. The
   text screen fits one, and a picture of pixels takes 8.
 - What is not known, or is newly shown, is read first: the whole screen
   when the mode changes, the font RAM when the font base selects it, and

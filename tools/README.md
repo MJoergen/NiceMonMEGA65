@@ -78,13 +78,14 @@ describes.
 | `ssh_image.py` | Adds the checksum to `SSH.BIN`, the SSH client for the Nexys4DDR, after assembly, and checks one. |
 | `weathertest.py` | Checks the weather display, `examples_c/weather.c`, and its BASIC version, `examples_basic/weather.bas`, in `niceemu` against `tcppeer.py`, without a board. |
 | `cosimtest.py` | Checks `nicemon.py run` and the RTL on `make cosim` against plain `niceemu`, without a board. |
-| `romsize.py` | Measures the words of the ROM and of the demo, and writes or checks their tables in `monitor/INTERNALS.md`, `basic/README.md`, and `demo/README.md`. |
+| `romsize.py` | Measures the words of the ROM and of the demo, and writes or checks their tables in `monitor/INTERNALS.md`, `basic/README.md`, `tls/README.md`, and `demo/README.md`. |
 | `ram_map.py` | Checks the tables of the monitor's RAM and BASIC's in `monitor/INTERNALS.md` and `basic/INTERNALS.md` against the sources. |
 | `basic_rom.py` | Fills in the header of BASIC's image after assembly, and checks an image, such as a `BASIC*.ROM` file for a card. |
 | `basic_help.py` | Encodes the lines of BASIC's `HELP`, `basic/help.txt`, by pairs, as assembly for BASIC's image. |
 | `screenshot.py` | Runs a program in `niceemu` and draws its screen as a PNG picture, as the display shows it, in its mode and with its sprites, and with `--debugger` the on-board debugger's strip over its last rows. With a link option, it draws a board's screen, read over the link. |
+| `noise.py` | Records the raw samples of the board's source of noise, the XADC, and estimates their min-entropy. |
 | `bump.py` | Moves nice_cpu to a tag, builds the R6 and Nexys4DDR bitstreams, and writes the badge files and `verified.json`. |
-| `release.py` | Builds, tests, and publishes a release (see [RELEASE.md](../doc/RELEASE.md)). |
+| `release.py` | Builds, tests, and stages a release, and publishes it with `--publish` (see [RELEASE.md](../doc/RELEASE.md)). |
 
 ## nicemon.py
 
@@ -268,7 +269,8 @@ a free port, and runs on it:
   the registers, and the FPU;
 - the programs that `make hwtest` compares, with `nicemon.py run
   --cosim` and with `niceemu`, whose output and exit status must be the
-  same, and under the monitor of the tests, `build/rom_test.bin`, which
+  same, and under the monitor of the tests, `build/rom_test_32k.bin`,
+  the ROM without the TLS image, which
   the simulation has in its ROM, the monitor's test program with
   `--monitor`, BASIC's `LOAD`, and the demo;
 - the clock from the model of the R6's real-time clock at the
@@ -1273,7 +1275,8 @@ and niceemu first, and runs it.
   `ARGS="--board r3"`, or `ARGS=--publish` the rest
   ([RELEASE.md](../doc/RELEASE.md)).
 - `tools/linktest.py`, `tools/sdtest.py`, `tools/tftptest.py`,
-  `tools/tcptest.py`, `tools/httptest.py`, `tools/tlstest.py`, `tools/sshtest.py`, `tools/weathertest.py`,
+  `tools/tcptest.py`, `tools/httptest.py`, `tools/tlstest.py`, `tools/sshtest.py`,
+  `tools/sshcltest.py`, `tools/weathertest.py`,
   `tools/screenshottest.py`, `tools/viewtest.py`, and
   `tools/cosimtest.py` take no options,
   but for `tcptest.py`, whose `--clients` and `--timers` run one of its
@@ -1287,7 +1290,8 @@ and niceemu first, and runs it.
   of the ROM's words anew, and by the tests of the monitor and the
   demo, which check them
   ([monitor/INTERNALS.md](../monitor/INTERNALS.md#the-roms-words),
-  [basic/README.md](../basic/README.md#its-words), and
+  [basic/README.md](../basic/README.md#its-words),
+  [tls/README.md](../tls/README.md#its-words), and
   [demo/README.md](../demo/README.md#its-words)).
 - `tools/ram_map.py DOC HEADING FROM TO COMMON.nasm SOURCES...` checks
   the table after the line HEADING of DOC, a table of the words of the

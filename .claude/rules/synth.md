@@ -7,8 +7,8 @@ paths:
 
 - Vivado 2025.1 is at `/opt/Xilinx/2025.1/Vivado` (`VIVADO_DIR` in
   `synth/Makefile.inc`); it is not on PATH. A build is `make r6`, `make r3`,
-  or `make nexys4ddr` in the top directory, with the monitor and BASIC in
-  the ROM (`build/rom.bin`), `ROM=file.bin` for another ROM, `ROM=` for none, and `NICE=multi` for the multi-cycle core. `FLOW=timing` uses the
+  or `make nexys4ddr` in the top directory, with the monitor, BASIC, and
+  on the MEGA65 the TLS image in the ROM (`build/rom.bin`), `ROM=file.bin` for another ROM, `ROM=` for none, and `NICE=multi` for the multi-cycle core. `FLOW=timing` uses the
   directives for timing, and every board's Makefile sets it (#107);
   `FLOW=default`, Vivado's defaults, misses 100 MHz on the MEGA65 since
   nice_cpu V2.0. Each board's bitstream is `build/top.bit`

@@ -10,9 +10,10 @@ itself.
 
 - [The sector routines](#the-sector-routines)
 - [The frame routines](#the-frame-routines)
-- [FAT32](#fat32)
 - [The scrollback](#the-scrollback)
+- [The RAM under the ROM](#the-ram-under-the-rom)
 - [The loader of BASIC](#the-loader-of-basic)
+- [FAT32](#fat32)
 - [The monitor's RAM](#the-monitors-ram)
 - [The ROM's words](#the-roms-words)
   - [Keeping the tables](#keeping-the-tables)
@@ -92,7 +93,8 @@ of [DEVICES.md §7](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.m
   there, so that the wait parses it. Every other frame is released
   unread. The UDP entries, `arp_resolve`, and the waits of DHCP and DNS
   poll.
-- **The network is on** while the endpoint is open, or `net_dhcp` or
+- **The network is on** while the endpoint is open, a TCP handle is
+  taken, or `net_dhcp` or
   `dns_lookup` runs, and while `getline` waits for the first key of a
   line with DHCP in the background or a lease kept. `getline` disables
   the port again when the key comes. `con_key` enables it too, with
@@ -100,7 +102,8 @@ of [DEVICES.md §7](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.m
   and leaves it enabled, so that no frame is lost between two calls.
   `net_on` enables the port only if it is disabled, so it does not empty
   the queue of an open endpoint, and `net_off` disables it only when the
-  endpoint is closed. The cold start and `mon_exit` close it all with
+  endpoint is closed, no wait of the ROM's own runs, and no TCP handle
+  is taken. The cold start and `mon_exit` close it all with
   `net_close`.
 - **Broadcasts.** `eth_mode` sets bit 3 of `ETH_CSR`, "no broadcasts",
   unless the endpoint is open (`V_UPORT`), DHCP runs in the background
@@ -181,8 +184,8 @@ of [DEVICES.md §7](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.m
 - **DNS** (issue #111), `dns_lookup`, entry 25, builds its query in
   `V_TXF` at `0xFFFFF120`, the name packed from byte 56, with one
   question, type A, class IN, and RD set. Its ID, at `0xFFFFF388`, and
-  its local port, 49152 to 65535 and not the endpoint's, come from the
-  fine clock. The next hop's ARP, by `net_hop`, as `udp_send` finds it,
+  its local port, 49152 to 65535 and not the endpoint's, come from
+  `net_random` and `net_port` (the random numbers, above). The next hop's ARP, by `net_hop`, as `udp_send` finds it,
   writes only the first 11 words of `V_TXF`, below the message, so the
   name is checked and packed before the ARP, and a bad name sends
   nothing. The query goes again after 2 seconds, 3 times in all, with
@@ -581,19 +584,23 @@ a table differs from the build. `make romsize` writes the new tables.
 
 ### The build
 
-The ROM is two images, assembled apart (#152), which `../rom.mk` joins
+The ROM is three images, assembled apart (#152), which `../rom.mk` joins
 into `build/rom.bin` at the top, with `make rom`: the monitor's,
-`build/monitor_image.bin`, which `make -C monitor` writes, at 0, and
+`build/monitor_image.bin`, which `make -C monitor` writes, at 0,
 BASIC's, `../basic/build/basic_image.bin`, which `make -C ../basic`
-writes, at `0x2800`. `rom.mk` has the sources of both, `VERSION`, and
-`FOLDER`, which the top Makefile passes on to the two. The assembler
+writes, at `0x2800`, and the TLS image, `../tls/build/tls_image.bin`,
+which `make -C ../tls` writes, at `0x8000`
+([tls/README.md](../tls/README.md#build-and-tests)). `rom.mk` has the sources
+of all three, `VERSION`, and
+`FOLDER`, which the top Makefile passes on to them. The assembler
 has no include, so each Makefile joins the sources of its image with
 `cat` and assembles the result with `niceasm`. The monitor's, in this
 order:
 
 1. `monitor.nasm`, `monitor_sd.nasm`, `monitor_fat.nasm`,
    `monitor_eth.nasm`, `monitor_tcp.nasm`, `monitor_clock.nasm`,
-   `monitor_basic.nasm`, `common.nasm`, `monlib.nasm`, and the
+   `monitor_basic.nasm`, `monitor_tls.nasm`, `monitor_http.nasm`,
+   `common.nasm`, `monlib.nasm`, and the
    monitor's part of `mon.nasm`.
 2. `build/folder.nasm`, the card's folder (README.md, "Files"), as an
    8.3 name.

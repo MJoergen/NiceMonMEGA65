@@ -42,7 +42,7 @@ header of `nicemon.vhd` is the address map, and
   display offset, the font base, and the mode word.
 - **BOARD REGS** ([board_io.vhd](board_io.vhd)) are the Nexys4DDR's
   LEDs, display, buttons, and switches, and, on every board, the size of
-  the RAM, the UART's baud rate, the hiding of the ROM, and the I2C
+  the RAM, the UART's baud rate, and the I2C
   master ([i2c.vhd](i2c.vhd)),
   which reaches the MEGA65's real-time clock or the Nexys4DDR's
   temperature sensor.
