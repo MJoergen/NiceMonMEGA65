@@ -4,9 +4,9 @@
 // at 0x40000, and uses the network of the ROM from C: its HTTP
 // client (doc/HTTP.md, issue #247), which follows a redirect to https://,
 // DHCP, and the poll. R fetches
-// at once, and Q returns to the monitor. The blocks of the clock and the
-// arrows of the wind are the character ROM's, so it needs the core of
-// V2.6 or later.
+// at once, and Q returns to the monitor. The HTTP client is in the
+// dispatch table 1.15, so it needs the core of V4.0.2 or later. The
+// blocks of the clock and the arrows of the wind are the character ROM's.
 //
 // The settings are in WEATHER.CFG of the card's folder NICE, lines such as
 // "place Copenhagen" (weather_parse.h, cfg_parse). With no file, the
@@ -233,7 +233,7 @@ static void draw_clock(long long s)
     char buf[64];
     big_time(s);
     if (s < 0) {
-        center(ROW_DATE, C_DIM, "The clock is not set: the monitor's time ntp sets it");
+        center(ROW_DATE, C_DIM, "The clock is not set: BASIC's NTP or TIME sets it");
         return;
     }
     int d, m;
