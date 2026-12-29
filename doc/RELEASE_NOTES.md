@@ -25,7 +25,7 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 **Upgrade notes.**
 
-- `SSH`, `TCPUSER$`, `TCPCOLS`, `TCPROWS`, and `SSHKEY$` are new
+- `SSH`, `TCPUSER$`, `TCPCOLS`, `TCPROWS`, `SSHKEY$`, and `TCPKEY$` are new
   keywords of BASIC, so a saved program with a variable of one of those
   names gets a `Syntax error`
   ([#245](https://github.com/MJoergen/NiceMonMEGA65/issues/245)).
@@ -59,9 +59,18 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   9.6 and PuTTY since 0.80. A program in C or assembly reaches the server
   through the monitor's new entries 63 to 69, table 1.14, and its pieces,
   SHA-512 and Ed25519's signature, through 70 to 72, and Ed25519's check
-  through 79, table 1.16. The Nexys4DDR has no
-  SSH
+  through 79, table 1.16. The Nexys4DDR has no SSH server
   ([#245](https://github.com/MJoergen/NiceMonMEGA65/issues/245)).
+- A BASIC program calls a host of SSH, such as another board:
+  `TCP OPEN#N, "USER@HOST", P, SSH`. `TCPKEY$` gives the fingerprint of
+  the host's key, which the program compares with the one it knows. The
+  login has no password, which this system's server takes, and OpenSSH's
+  `sshd` refuses. The new failures are `DS` 86 and 87. It works on the
+  Nexys4DDR too, with the new file `SSH-V4.0.2.BIN` on the card as
+  `NICE/SSH.BIN`, which the program loads below `HIMEM`. `DS` 70 now reads
+  `No TLS or SSH on this board`. A program in C or assembly uses the
+  monitor's new entries 77, `ssh_connect`, and 78, `ssh_image`
+  ([#250](https://github.com/MJoergen/NiceMonMEGA65/issues/250)).
 - The monitor has an HTTP client, for BASIC and for programs in C and
   assembly: the new entries 73 to 76, table 1.15, `http_open` to
   `http_close`, fetch a URL of `http://`, or on the MEGA65 of `https://`,

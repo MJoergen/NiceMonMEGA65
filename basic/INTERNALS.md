@@ -196,7 +196,7 @@ used.
 | `0xFFFFEAA4` | `FIND_PAT` | `basic_edit` | In `V_TBUF`: the text that `FIND` searches and a 0, then `CHANGE`'s new text and a 0 |
 | `0xFFFFEAA4`–`EAD3` | `V_NTPQ` | `basic` | In `V_TBUF`: `NTP`'s query |
 | `0xFFFFEAD4`–`EB03` | `V_NTPA` | `basic` | In `V_TBUF`: `NTP`'s answer |
-| `0xFFFFEBA4`–`EBB7` | `V_TINF` | `basic_net` | In `V_TBUF`: what `ssh_info` writes for `TCPUSER$`, `TCPCOLS`, and `TCPROWS`, 20 words, and `ssh_hostkey` for `SSHKEY$` (#245) |
+| `0xFFFFEBA4`–`EBB7` | `V_TINF` | `basic_net` | In `V_TBUF`: what `ssh_info` writes for `TCPUSER$`, `TCPCOLS`, and `TCPROWS`, 20 words, and `ssh_hostkey` for `SSHKEY$` (#245) and `TCPKEY$` (#250) |
 | `0xFFFFECA8`–`ECA9` | `V_TSRC` | `basic` | TFTP: the packet's source, its IP address and port |
 | `0xFFFFECAA` | `V_LBEG` | `basic` | `LOAD` from a file: the line, `V_LINE` or `V_BLINE` |
 | `0xFFFFECAB` | `V_LLIM` | `basic` | `LOAD` from a file: the word after the line's last character |

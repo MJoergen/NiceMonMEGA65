@@ -108,7 +108,7 @@ WANT = [
     "0 2",
     "0",
     "0",
-    "11 |",
+    "14 |",
     "11 |00[]",
     "50[]",
     "END",
@@ -123,7 +123,7 @@ PROGRAM_NONE = [
     '900 PRINT "E "; ER; " "; DS; " "; DS$: RESUME NEXT',
 ]
 NO_KEY = ["E 113 81 No SSH host key"] * 2 + ["0", "END"]
-NO_TLS = ["E 113 70 No TLS on this board"] * 2 + ["0", "END"]
+NO_TLS = ["E 113 70 No TLS or SSH on this board"] * 2 + ["0", "END"]
 
 passed = 0
 failed = 0

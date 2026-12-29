@@ -78,7 +78,8 @@ their history, so read the code and the READMEs for what is current.
   its decisions, its messages, and its stages, of which #261 to #263 are
   to come.
 - `doc/SSH.md`: the SSH server for the BBS (#245), on the TLS image's
-  pieces, with Ed25519, its decisions, and its stages.
+  pieces, with Ed25519, and the SSH client (#250), in RAM on the
+  Nexys4DDR, their decisions, and their stages.
 
 ## Commands
 
@@ -100,7 +101,7 @@ their history, so read the code and the READMEs for what is current.
     make mon [FILE=p.bin] # interactive shell on the link: memory, pause, step, breakpoints, disassembly, --symbols
     make view [FILE=p.bin] # the board's screen and keyboard in a web browser, http://localhost:8080 (#249); ARGS='--share 20' for more pictures a second and more pauses
     make bump TAG=V1.0    # nice_cpu to the tag, R6 and Nexys4DDR bitstreams, badge-mega65.json, badge-nexys4ddr.json, and verified.json, committed (--push with ARGS)
-    make release TAG=V1.0 # after the bump: gates, three bitstreams, two .cor, hwtest, tcpsoak, nice_bbs's tests, staged with BASIC-TAG.ROM (#153), rom_test-TAG.bin (#252), demo.bin, weather.bin, and the examples' zip; ARGS=--publish tags and releases (doc/RELEASE.md); TAG=V1.0.1 keeps nice_cpu at V1.0
+    make release TAG=V1.0 # after the bump: gates, three bitstreams, two .cor, hwtest, tcpsoak, nice_bbs's tests, staged with BASIC-TAG.ROM (#153), SSH-TAG.BIN (#250), rom_test-TAG.bin (#252), demo.bin, weather.bin, and the examples' zip; ARGS=--publish tags and releases (doc/RELEASE.md); TAG=V1.0.1 keeps nice_cpu at V1.0
     make hwtest [ETH=IP]  # check the FPGA, program it with openFPGALoader, and test the board (ETH: its Ethernet too)
     make flash [BIT=f.bit] # write the Nexys4DDR's flash (default its top.bit), verify, wait for the start; ARGS=--erase
     make flash COR=f.cor SLOT=1 # write a slot (1-7, --flash-slot) of the MEGA65's flash over JTAG, no MEGAFLASH; checks slot 0's revision
@@ -368,7 +369,8 @@ and a worked example.
   `SAVE` and `LOAD` of a program's text (#60), `CD` (#217), and `MAC$`
   (#265).
 - `basic_net.nasm`: `DHCP`, `NTP`, TFTP, `HTTP$` and `URL$` (#170), UDP
-  (#194), TCP (#207), with TLS (#235), and `IP$` (#265).
+  (#194), TCP (#207), with TLS (#235) and SSH (#245, #250), and `IP$`
+  (#265).
 - `basic_time.nasm`, `TIME`; `basic_dis.nasm`, `DIS`;
   `basic_edit.nasm`, the screen editor (#118), with `FIND` and `CHANGE`
   (#162); `basic_str.nasm`, the strings (#116), with `DATA`, `READ`,
@@ -393,7 +395,7 @@ and a worked example.
 - `test/`: the tests of the statements, with the ECMA-55 suite's
   runner, `ecma55.py`, and those of the network against
   `tools/lib/tcppeer.py` and `tlspeer.py`, `tcp.py`, `tls.py`, `ssh.py`,
-  `tcpsoak.py`, `tcprace.py`, and `tcpstates.py`. `bench/`: the
+  `sshcl.py`, `tcpsoak.py`, `tcprace.py`, and `tcpstates.py`. `bench/`: the
   benchmarks.
 
 `tls/`: `tls/README.md` is its build, its pieces with their words, and

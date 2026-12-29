@@ -202,7 +202,7 @@ date, and a certificate that cannot be parsed.
   SEND`, `TCP$`, `TCPSTATE`, `TCPIP$`, and `TCP CLOSE` go to the
   `tls_*` entries on such a channel.
 - The failures are `ER` 113, `Network error`, with new `DS` values and
-  texts after HTTP's 69, among them `No TLS on this board`, `Clock not
+  texts after HTTP's 69, among them `No TLS or SSH on this board`, `Clock not
   set`, `No trusted root`, `Bad certificate signature`, `Wrong host
   name`, `Certificate out of date`, and `TLS alert N`.
 - `HELP` and `basic/README.md`'s sections of the network.

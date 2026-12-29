@@ -774,16 +774,17 @@ class OpenSsh:
 
 class Sshd:
     """OpenSSH's sshd on a port of the PC, as the user, with the host key
-    file key, for one connection, which a Bridge brings from the board."""
+    file key, for one connection, which a Bridge brings from niceemu, or
+    which a board makes itself to the PC's address."""
 
-    def __init__(self, tmp: str, key: str) -> None:
+    def __init__(self, tmp: str, key: str, address: str = "127.0.0.1") -> None:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            s.bind(("127.0.0.1", 0))
+            s.bind((address, 0))
             self.port: int = s.getsockname()[1]
         self.log = os.path.join(tmp, "sshd.log")
         conf = os.path.join(tmp, "sshd_config")
         with open(conf, "w") as f:
-            f.write(f"HostKey {key}\nPidFile none\nUsePAM no\nListenAddress 127.0.0.1\n"
+            f.write(f"HostKey {key}\nPidFile none\nUsePAM no\nListenAddress {address}\n"
                     "PasswordAuthentication no\nKbdInteractiveAuthentication no\n")
         self.proc = subprocess.Popen(["/usr/sbin/sshd", "-D", "-ddd", "-p", str(self.port),
                                       "-f", conf], stderr=open(self.log, "w"),

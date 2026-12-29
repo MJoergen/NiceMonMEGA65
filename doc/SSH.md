@@ -397,7 +397,7 @@ after each step.
 
 ## Not included
 
-- A client, #250, and `publickey`, #251.
+- `publickey`, #251. The client, #250, is below.
 - Host keys of RSA and ECDSA, and a key made on the board.
 - Ciphers but `chacha20-poly1305@openssh.com`, and a post-quantum key
   exchange, `mlkem768x25519-sha256`. A recent OpenSSH warns about it,
@@ -525,7 +525,7 @@ the look.
 
 That is about the server's 11.6M, which took 0.26 s on the R6 with
 OpenSSH. Both boards work in turn, so a call from the Nexys4DDR to the
-MEGA65 should open its shell in 0.5 to 0.6 s. The check runs in slices,
+R6 opens its shell in 0.55 s, as measured. The check runs in slices,
 as the signature does. It may branch on its numbers, as all of them are
 public.
 
@@ -548,9 +548,12 @@ fingerprint is not the one that the program knows.
 - `TCPSTATE` is 6 during the handshake, and `TCP SEND`, `TCP$`, and
   `TCP CLOSE` work as on a server's channel.
 - `TCPKEY$(N)`: the fingerprint of the host's key, `SHA256:` and 43
-  characters, or `""` before it has been checked. It is a new keyword, so
+  characters, or `""` before it has been checked, and on a channel of
+  `TCP LISTEN`. It is a new keyword, so
   a program with a variable of that name gets a `Syntax error`. #251
   suggests the same name for the user's key on a server's channel.
+- The block has 17 words more than the server's, for the user's name, as
+  the byte window does not reach BASIC's own RAM.
 - The failures `DS` 86, `Bad SSH host signature`, and 87, `SSH login
   refused`. The texts of 82 to 85 say "the client" in
   `basic/README.md`, and must serve both sides.
@@ -598,9 +601,11 @@ can go out without it. Each stage has its tests, as those above.
        `sshpeer.py`, our server, and `sshd`.
 4. [x] `SSH.BIN`, `ssh_image`, and the gate, under the ROM of 32K words:
        5650 words.
-5. [ ] BASIC's `TCP OPEN ..., SSH` and `TCPKEY$`, `HELP`, the C stubs, the
-       documents, and both boards with their times.
-6. [ ] The release: `SSH-TAG.BIN` as an asset, and in `make tftpd`'s
+5. [x] BASIC's `TCP OPEN ..., SSH` and `TCPKEY$`, `HELP`, the C stubs, the
+       documents, and both boards with their times: 0.55 s from the
+       Nexys4DDR's connection to its shell on the R6, and 10000 bytes
+       sent and echoed in pieces of 200 in 0.10 s.
+6. [x] The release: `SSH-TAG.BIN` as an asset, and in `make tftpd`'s
        folder.
 
 ### The client does not include

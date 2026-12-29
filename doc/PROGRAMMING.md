@@ -703,6 +703,14 @@ int main(void)
 }
 ```
 
+A client of SSH opens a handle with `mon_tcp_open`, and gives it to
+`mon_ssh_connect` with the block, the user's name, and the terminal's
+size, `80 << 16 | 28`. The rest is as above. Before it sends a secret, it
+compares the 32 bytes of `mon_ssh_hostkey` with the ones it knows. On the
+Nexys4DDR it first loads `SSH.BIN` at `0x4C400`, and calls
+`mon_ssh_image(0x4C400)`, so its own code, data, and stack must stay out
+of `0x4C400` to `0x4DBFF`.
+
 A program on its own has no monitor to call. It drives the hardware
 itself, and a program under the monitor may do so too:
 

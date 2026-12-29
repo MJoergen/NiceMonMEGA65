@@ -1278,7 +1278,11 @@ OpenSSH's `ssh` of this computer on port 6512, on a terminal of 80 by
 end with the status 0, and `TCPCOLS` and `TCPROWS` must give the size.
 A card with no key must give `No SSH host key`, and the summary names
 the login after NOT COVERED; the Nexys4DDR must say that it has no TLS
-(#245). A firewall of this computer that blocks UDP or TCP from the board fails
+(#245). BASIC's `TCP OPEN` with `SSH` then connects to OpenSSH's `sshd`,
+which this computer runs with a key of its own: `TCPKEY$` must give the
+key's fingerprint, and `DS$` that `sshd` refused the login. The Nexys4DDR
+loads the client, `SSH.BIN`, from `nicemon.py tftpd` first (#250). A
+computer with no `sshd` names it after NOT COVERED. A firewall of this computer that blocks UDP or TCP from the board fails
 these checks. It pauses the monitor over the link on TCP and reads the address again.
 `sim/udp.nasm`, loaded over TCP, must answer a UDP datagram to port 4511
 through the port for Ethernet frames. Then it runs the programs above,
@@ -1456,6 +1460,12 @@ protocol: a signature that does not fit, another key in a later exchange,
 a login, a channel, or a shell refused, a changed byte, a packet too long,
 and a stop in each phase. OpenSSH's `sshd` must get through the exchange,
 with its key's fingerprint, up to its refusal of the login.
+Last, `basic/test/sshcl.py` tests BASIC's `TCP OPEN` with `SSH` and
+`TCPKEY$` in some 5 seconds, on both ROMs, with `SSH.BIN` from a card on
+`build/rom_test_32k.bin`: against the hosts of `sshpeer.py`, each failure
+with its `DS`, with `SSH.BIN` not loaded, with a word changed, and with
+`HIMEM` above it, and between two `niceemu`s, the client in one, and
+BASIC's own server in the other.
 
 `make sdtest` runs `tools/sdtest.py`. It makes images of a card with
 `mkfs.fat`, `sfdisk`, and `mtools`: FAT32 on the whole card, with a
@@ -1734,7 +1744,7 @@ examples that run in `niceemu`:
   reads back from the sprites' words, the headlines out of `CDATA`,
   with entities, and with UTF-8's quotes and dash, one after the
   other, and its colors, and on `build/rom_test_32k.bin`, with no TLS image,
-  the weather with `No TLS on this board` in the box. Last, both
+  the weather with `No TLS or SSH on this board` in the box. Last, both
   programs follow a redirect to `https://`, and `weather.bin` has
   `https://` in its settings, also with no root on the card, and with no
   TLS image. It needs

@@ -23,7 +23,7 @@ after it, and a channel whose TLS failed is closed after it. The checks
 read what RUN prints, a line each, and what the servers got.
 
 With ROM_32K.bin, the ROM without the TLS image, as the Nexys4DDR's,
-TCP OPEN with TLS and HTTP$ with https:// fail with No TLS on this board.
+TCP OPEN with TLS and HTTP$ with https:// fail with No TLS or SSH on this board.
 
 It prints a line for each check, and last how many passed, and exits with
 status 1 when one fails. It needs Python's cryptography package.
@@ -117,9 +117,9 @@ PROGRAM_32K = [
     '900 PRINT "E "; ER; " "; DS; " "; DS$: RESUME NEXT',
 ]
 WANT_32K = [
-    "E 113 70 No TLS on this board",
+    "E 113 70 No TLS or SSH on this board",
     "0",
-    "E 113 70 No TLS on this board",
+    "E 113 70 No TLS or SSH on this board",
     "END",
 ]
 

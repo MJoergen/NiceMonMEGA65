@@ -233,15 +233,17 @@ diagrams: $(addsuffix .png,$(DIAGRAMS))
 # gathered in build/examples, which make tftpd serves and the release
 # zips: the .bin files of each, and the .bas files of examples_basic,
 # which need no build, beside sieve.bin and mandelc.bin, the routines
-# of sieve.bas and mandelc.bas.
+# of sieve.bas and mandelc.bas; and ssh.bin, the SSH client for the
+# Nexys4DDR's BASIC (issue #250).
 examples:
 	$(MAKE) -C examples_c
 	$(MAKE) -C examples_nasm
 	$(MAKE) -C examples_basic
+	$(MAKE) -C tls build/ssh.bin
 	rm -rf build/examples
 	mkdir -p build/examples
 	cp examples_c/build/*.bin examples_nasm/build/*.bin examples_basic/build/*.bin \
-	  examples_basic/*.bas build/examples
+	  examples_basic/*.bas tls/build/ssh.bin build/examples
 
 demo:
 	$(MAKE) -C demo
@@ -389,10 +391,11 @@ tlstest: $(EMU) build/rom_test.bin build/rom_test_32k.bin
 # The SSH server in niceemu against tools/lib/sshpeer.py and OpenSSH's ssh
 # (doc/SSH.md, issue #245)
 sshtest: $(EMU) build/rom_test.bin build/rom_test_32k.bin
-	$(MAKE) -C tls build/sshnet.bin build/sshcl.bin
+	$(MAKE) -C tls build/sshnet.bin build/sshcl.bin build/ssh.bin
 	$(PYTHON) tools/sshtest.py
 	$(PYTHON) tools/sshcltest.py
 	$(PYTHON) basic/test/ssh.py $(EMU) build/rom_test.bin build/rom_test_32k.bin
+	$(PYTHON) basic/test/sshcl.py $(EMU) build/rom_test.bin build/rom_test_32k.bin tls/build/ssh.bin
 
 # The ECMA-55 conformance suite on BASIC in niceemu (basic/Makefile)
 ecma55: $(EMU) build/rom_test.bin

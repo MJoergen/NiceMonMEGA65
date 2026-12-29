@@ -506,6 +506,11 @@ program then listens with `TCP LISTEN#1, 2222, SSH`, and
 gets in, so the program itself asks for a password, if it wants one.
 [basic/README.md](basic/README.md#ssh) has the steps and a program.
 
+A program can also be the client, and call such a program on another
+board. This works on the Nexys4DDR too, with the file `SSH.BIN` of the
+release on its card
+([basic/README.md](basic/README.md#calling-a-host)).
+
 ### One connection at a time
 
 The board serves one PC at a time. While a PC is connected, it has the

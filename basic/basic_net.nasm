@@ -10,7 +10,7 @@
 ; UDPIP$, and UDPPORT, a program's datagrams (issue #194); TCP LISTEN,
 ; TCP OPEN, TCP SEND, TCP CLOSE, TCP$, TCPSTATE, and TCPIP$, a program's
 ; connections (issue #207); and with SSH, TCPUSER$, TCPCOLS, TCPROWS, and
-; SSHKEY$ (issue #245). They reach the monitor through the
+; SSHKEY$ (issue #245), and TCPKEY$ (issue #250). They reach the monitor through the
 ; entries of the dispatch table alone (issue #152).
 ;
 ; The statements are routines as those of basic_cmd.nasm are, which
@@ -53,6 +53,7 @@ T_CLOSE         .EQU    K_SEP*K+9       ; and CLOSE,
 T_UDPS          .EQU    K_SFN*K+12      ; of UDP$,
 T_UDPIPS        .EQU    K_SFN*K+13      ; of UDPIP$,
 T_UDPPORT       .EQU    K_FN*K+0x200003  ; of UDPPORT,
+T_SSHKS         .EQU    K_SFN*K+23      ; of SSHKEY$,
 T_IPS           .EQU    K_SFN*K+24      ; of IP$,
 T_MACS          .EQU    K_SFN*K+25      ; and of MAC$ (basic_cmd.nasm)
 
@@ -235,13 +236,22 @@ prog_drop
 ; handshake a step further. A failure of SSH on the channel,
 ; MON_E_SSHPROTO to MON_E_SSHTIME, closes it, and is raised by the
 ; statement or the function on that channel that meets it, not by one on
-; another. TCP$ gives the bytes that came before it first.
+; another. TCP$ gives the bytes that came before it first. A channel of
+; TCP OPEN with SSH (issue #250) is a client's, and works likewise, with
+; the failures MON_E_SSHSIG and MON_E_SSHAUTH as well. Its code is that of
+; the TLS image, or of SSH.BIN at SSH_RAM, below which the program has set
+; HIMEM, on a board without the image.
 V_TCH           .EQU    0xFFFFE914      ; the block of each channel, or 0, TCH_N words
 V_TLSCH         .EQU    0xFFFFE7DD      ; the word of V_TCH of the channel with TLS, or 0
 TCH_N           .EQU    4               ; the channels, as many as the monitor's connections
 TCP_CB          .EQU    32              ; the words of the monitor's control block before its rings
 TCH_RIP         .EQU    6               ; in a block: the peer's IP address, the control block's word 5
 SSH_H           .EQU    1               ; in a session block: its TCP handle, or -1 (ssh_common.nasm's SB_HANDLE)
+SSH_FLAGS       .EQU    20              ; and its flags (SB_FLAGS),
+SSH_CLIENT      .EQU    2048            ; with F_CLIENT of a session of ssh_connect
+SSH_USER        .EQU    64              ; the longest name of a login,
+SSH_NAME        .EQU    17              ; whose words, with a 0 byte, follow a client's session block
+SSH_TERM        .EQU    80*65536+28     ; the terminal that TCP OPEN with SSH tells the host, the screen's size
 V_TINF          .EQU    V_TBUF+256      ; what ssh_info and ssh_hostkey write, 20 words,
 TINF_COLS       .EQU    17              ; and in it the terminal's columns,
 TINF_ROWS       .EQU    18              ; and its rows
@@ -257,7 +267,7 @@ T_TCPS          .EQU    K_SFN*K+19      ; of TCP$,
 T_TCPIPS        .EQU    K_SFN*K+20      ; of TCPIP$,
 T_TCPSTATE      .EQU    K_SNUM*K+9      ; and of TCPSTATE
 
-; TCP LISTEN#N, P [, R, S] [, SSH], TCP OPEN#N, H$, P [, R, S] [, TLS],
+; TCP LISTEN#N, P [, R, S] [, SSH], TCP OPEN#N, H$, P [, R, S] [, TLS | SSH],
 ; TCP SEND#N, A$ [, K], and TCP CLOSE [#N [, 1]], each a routine below
 st_tcp
                 MOVE    R1, @R8++
@@ -432,7 +442,10 @@ td_next
 ; TCP OPEN: tcp_open, entry 26, of a new block for channel N, to port P
 ; of H$, a name or an IP address, which dns_lookup, entry 25, looks up
 ; into V_UDST, and with TLS, tls_open, entry 46, for H$, which waits for
-; the handshake; R9 is P, R10 H$, and R11 1 for TLS
+; the handshake, or with SSH, ssh_connect, entry 77, for H$'s USER@HOST,
+; which does not wait. R8 is the user's first character, with SSH, R9 P,
+; R10 the host, R11 1 for TLS and 2 for SSH, and R12 the session block's
+; offset in the block
 tcp_open
                 CALL    tch_hash        ; N
                 PUSH    R1
@@ -447,13 +460,13 @@ tcp_open
                 CALL    eval_word       ; P
                 PUSH    R1
                 CALL    tch_rings
-                CMP     R3, 2
-        ?Z      JMP     err_syntax      ; no SSH for a client
                 MOVE    R11, R3
                 CLR     R12
                 MOVE    R2, R1
                 POP     R9
                 POP     R10
+                CMP     R11, 2
+        ?Z      CALL    tch_user
                 POP     R1
                 CALL    tch_new
                 PUSH    R6
@@ -473,6 +486,8 @@ tcp_open
                 CALL    tch_done
                 TST     R11
         ?Z      RET
+                CMP     R11, 2
+        ?Z      JMP     :+
                 MOVE    R1, @R6         ; TLS
                 MOVE    R2, R10
                 CALL    TLS_OPEN
@@ -480,9 +495,61 @@ tcp_open
         ?!Z     JMP     tch_undo
                 MOVE    @V_TLSCH, R7
                 RET
+:
+                MOVE    R1, @R6         ; SSH
+                ADD     R2, R6, R12
+                ADD     R3, R2, MON_SSH_WORDS
+                SHL     R3, R3, 2
+                ADD     R3, R3, TEXT_B
+                MOVE    R4, R3          ; the name's bytes, up to the @
+:
+                MOVE    @R4++, @R8++
+                CMP     R8, R10
+        ?!Z     JMP     :-
+                CLR     @-1[R4]
+                MOVE    R4, SSH_TERM
+                CALL    SSH_CONNECT
+                TST     R1
+        ?!Z     JMP     tch_undo
+                MOVE    R6, @R7         ; which the entry changed
+                ADD     @R6, R6, R12
+                RET
+
+; tch_user: for TCP OPEN with SSH, R10 the text USER@HOST: R8 the user's
+; first character, and R10 the host's, after the last @, else, or with a
+; name of no characters or more than SSH_USER, an Illegal quantity. R12 is
+; the words of a session block and of the name. ssh_image, entry 78, is given the image at
+; SSH_RAM, when HIMEM is not above it, or an address that is none, and its
+; failure is raised, before the network is used. Keeps R2. Uses R1-R6.
+tch_user
+                PUSH    R2
+                MOVE    R12, MON_SSH_WORDS+SSH_NAME
+                MOVE    R8, R10
+                MOVE    R1, R10
+                CLR     R10
+:
+                MOVE[M] R2, @R1++
+        ?Z      JMP     :+
+                CMP     R2, 0x40
+        ?Z      MOVE    R10, R1
+                JMP     :-
+:
+                SUB     R1, R10, R8     ; the name's characters, and the @
+                SUB     R1, R1, 2
+                CMP     R1, SSH_USER
+        ?!C     JMP     err_quant       ; none, too many, or no @
+                CALL    himem
+                MOVE    R1, SSH_RAM
+                CMP     R1, R2
+        ?C      ONE     R1
+                CALL    SSH_IMAGE
+                TST     R1
+        ?!Z     JMP     tls_fail
+                POP     R2
+                RET
 
 ; tch_undo: the failure R1 of tls_open, with R2 its alert, or of
-; ssh_listen, on the new channel R7, which is reset, raised with tls_fail
+; ssh_listen or ssh_connect, on the new channel R7, which is reset, raised with tls_fail
 tch_undo
                 PUSH    R1
                 PUSH    R2
@@ -498,10 +565,12 @@ tch_undo
 ; tls_fail: the failure R1 of an entry of TLS, with R2 the alert's number,
 ; or of SSH, raised with io_fail: MON_E_NOTLS to MON_E_TLSCERT as E_TLSNO
 ; to E_TLSCERT, after BASIC's errors of HTTP$, and MON_E_SSHKEY to
-; MON_E_SSHTIME, which follow, as E_SSHKEY and on, and the alert kept in
-; V_HSTAT for DS$
+; MON_E_SSHTIME, which follow, as E_SSHKEY and on, then MON_E_SSHSIG and
+; MON_E_SSHAUTH, past those of HTTP, and the alert kept in V_HSTAT for DS$
 tls_fail
                 MOVE    @V_HSTAT, R2
+                CMP     R1, MON_E_SSHSIG+1
+        ?C      ADD     R1, R1, E_SSHSIG-MON_E_SSHSIG
                 SUB     R2, R1, MON_E_SSHTIME
                 CMP     R2, MON_E_NOTLS-MON_E_SSHTIME+1
         ?C      ADD     R1, R1, E_TLSNO-MON_E_NOTLS
@@ -743,8 +812,8 @@ tch_send
 ; failure of SSH, which closes the channel and is raised with tls_fail.
 ; Uses R1-R6.
 tch_ssh
-                SUB     R2, R1, MON_E_SSHTIME
-                CMP     R2, MON_E_SSHPROTO-MON_E_SSHTIME+1
+                SUB     R2, R1, MON_E_SSHAUTH
+                CMP     R2, MON_E_SSHPROTO-MON_E_SSHAUTH+1
         ?!C     RET
                 PUSH    R1
                 MOVE    R6, @R7
@@ -904,6 +973,27 @@ tch_info
                 MOVE    R2, V_TINF
                 JMP     SSH_INFO        ; which returns to the caller
 
+; TCPKEY$(N): the fingerprint of the key of the host that channel N of TCP
+; OPEN with SSH connects to, as SSHKEY$, by ssh_hostkey, or "" before its
+; signature has been checked, and on any other channel. Uses R1-R7.
+f_tcpk
+                CALL    paren_word
+                CALL    tch
+                CLR     R2
+                TST     R6
+        ?Z      JMP     s_push          ; closed
+                MOVE    R1, @R6
+                CMP     R1, PROGRAM
+        ?C      JMP     s_push          ; no SSH
+                AND[M]  R0, @SSH_FLAGS[R1], SSH_CLIENT
+        ?Z      JMP     s_push          ; the board is the host
+                MOVE    R2, V_TINF
+                CALL    SSH_HOSTKEY
+                CLR     R2
+                TST     R1
+        ?Z      JMP     fsk_text
+                JMP     s_push
+
 ; tinf_byte: R3 = the byte R2 of V_TINF, packed, the first in bits 7..0.
 ; Uses R4.
 tinf_byte
@@ -936,10 +1026,11 @@ f_sshk
                 MOVE    R1, R7
                 MOVE    R2, V_TINF
                 CALL    SSH_HOSTKEY
-                CLR     @V_TINF+8       ; the byte after them
                 MOVE    R1, R7
                 ONE     R2
                 CALL    SSH_CLOSE
+fsk_text
+                CLR     @V_TINF+8       ; the byte after them
                 MOVE    @V_SPOS, V_FBUF  ; which putc takes, for its 50 characters
                 MOVE    R1, S_SHA
                 CALL    io_b
@@ -1687,7 +1778,8 @@ E_TLSNO         .EQU    -70
 E_TLSALERT      .EQU    -74
 E_TLSCERT       .EQU    -80
 E_SSHKEY        .EQU    -81             ; those of SSH: no host key, the protocol, no
-                ; algorithm, a tag, and the handshake's time, -85
+                ; algorithm, a tag, and the handshake's time, -85,
+E_SSHSIG        .EQU    -86             ; the host's signature, and the login refused, -87
 f_http
                 PUSH    R9
                 PUSH    R10
@@ -2130,7 +2222,7 @@ S_TTIME         .ASCII_B 'No answer from the server'
 S_UPORT         .ASCII_B 'Not a port: 1 to 65535'
 S_UCLOSED
                 .ASCII_B 'UDP is not open; UDP OPEN opens it'
-S_TLSNO         .ASCII_B 'No TLS on this board'
+S_TLSNO         .ASCII_B 'No TLS or SSH on this board'
                 .DAT    0
 S_TLSBUSY
                 .ASCII_B 'TLS is in use'
@@ -2162,6 +2254,10 @@ S_SSHTAG
                 .ASCII_B 'Bad SSH packet'
 S_SSHTIME
                 .ASCII_B 'SSH handshake too slow'
+S_SSHSIG
+                .ASCII_B 'Bad SSH host signature'
+S_SSHAUTH
+                .ASCII_B 'SSH login refused'
 ; What SSHKEY$ writes first, and the characters of base64
 S_SHA           .ASCII_B 'SHA256:'
 S_B64           .ASCII_B 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
@@ -2182,4 +2278,5 @@ IO_TEXTS
                 .DAT    E_TLSNO-6, S_TLSROOT, E_TLSNO-7, S_TLSSIG, E_TLSNO-8, S_TLSNAME
                 .DAT    E_TLSNO-9, S_TLSDATE, E_TLSCERT, S_TLSCERT
                 .DAT    E_SSHKEY, S_SSHKEY, E_SSHKEY-1, S_SSHPROTO, E_SSHKEY-2, S_SSHALG
-                .DAT    E_SSHKEY-3, S_SSHTAG, E_SSHKEY-4, S_SSHTIME, 0
+                .DAT    E_SSHKEY-3, S_SSHTAG, E_SSHKEY-4, S_SSHTIME
+                .DAT    E_SSHSIG, S_SSHSIG, E_SSHSIG-1, S_SSHAUTH, 0

@@ -1480,7 +1480,7 @@ takes it:
 | 70 to 80 | The failures of TLS | `https://` or port 443, as [TCP](#tcp)'s table shows. |
 
 Many servers answer plain HTTP with a redirect to `https://`. On the
-Nexys4DDR that is `DS` 70, `No TLS on this board`. A program that runs on an older core, whose character
+Nexys4DDR that is `DS` 70, `No TLS or SSH on this board`. A program that runs on an older core, whose character
 ROM has no blocks and arrows, reads `PEEK(0xFFFE3000)`, which is 0
 there, and draws them in the font RAM.
 
@@ -1561,6 +1561,7 @@ On a PC, `nc 192.168.1.66 6510` is such a peer.
 | `TCP LISTEN#N, P [, R, S], SSH` | The same, for a client of SSH ([SSH](#ssh)). |
 | `TCP OPEN#N, H$, P [, R, S]` | Opens channel `N` to port `P` of `H$`: an IP address, such as `"192.168.1.66"`, or a name, which needs a DNS server. It does not wait for the peer's answer. |
 | `TCP OPEN#N, H$, P [, R, S], TLS` | The same, encrypted with TLS, for a server of HTTPS on port 443 and others. It waits for the connection and TLS's handshake, up to 10 seconds. |
+| `TCP OPEN#N, "USER@HOST", P [, R, S], SSH` | The same, encrypted with SSH, for a host of SSH, such as another board ([below](#calling-a-host)). It does not wait. |
 | `TCP SEND#N, A$` | Sends the characters of `A$`, a byte each. It waits while they do not all fit, and after 10 seconds in which the peer takes none, it resets the connection. |
 | `TCP SEND#N, A$, K` | Sends what fits now, and `K` is the number of bytes taken. It does not wait. |
 | `TCP$(N [, M])` | Up to `M` bytes that came, 0 to 255, or 255 without `M`, as a string, or `""` when none wait. It does not wait. |
@@ -1650,7 +1651,7 @@ The failures of TLS, of `TCP OPEN` with `TLS` and of `HTTP$`:
 
 | `DS` | `DS$` | When |
 |---:|---|---|
-| 70 | `No TLS on this board` | The Nexys4DDR, whose ROM has no TLS. |
+| 70 | `No TLS or SSH on this board` | The Nexys4DDR, whose ROM has no TLS. |
 | 71 | `TLS is in use` | Another channel, or `HTTP$`, has the connection of TLS. |
 | 72 | `Clock not set` | The clock has no time, which the certificates' dates need. |
 | 73 | `TLS protocol error` | The server broke TLS's rules, or has no cipher or group in common. |
@@ -1667,7 +1668,9 @@ The failures of TLS, of `TCP OPEN` with `TLS` and of `HTTP$`:
 SSH is TCP with every byte encrypted, so that nobody on the way reads or
 changes it. With `SSH` after `TCP LISTEN`, a program serves the client
 `ssh` of a PC, or PuTTY, which shows the program's bytes on its terminal
-and sends the keys typed there. It is on the MEGA65 alone.
+and sends the keys typed there. This is on the MEGA65 alone. With `SSH`
+after `TCP OPEN`, a program is the client itself, on both boards
+([below](#calling-a-host)).
 
 The board needs a host key, by which a client knows it again. Make one on
 a PC, and put it on the board's card, as `SSH/HOSTKEY` inside `NICE`:
@@ -1686,7 +1689,7 @@ types, up to a `Q`:
 10 TCP LISTEN#1, 2222, SSH
 20 DO: LOOP UNTIL TCPSTATE(1) = 2
 30 TCP SEND#1, "Hello, " + TCPUSER$(1) + CHR$(13) + CHR$(10)
-40 DO: A$ = TCP$(1): TCP SEND#1, A$: LOOP UNTIL A$ = "Q" OR TCPSTATE(1) <> 2
+40 DO: A$ = TCP$(1): TCP SEND#1, A$: LOOP UNTIL RIGHT$(A$, 1) = "Q" OR TCPSTATE(1) <> 2
 50 TCP CLOSE#1
 ```
 
@@ -1724,23 +1727,61 @@ The first two give `""` and 0 for a channel without SSH.
   comes as `CHR$(13)`.
 - A channel with SSH takes 2284 words more of the program's memory than
   another, and `SSHKEY$` needs as many for a moment.
-- `SSH`, `TCPUSER$`, `TCPCOLS`, `TCPROWS`, and `SSHKEY$` are keywords, so
-  they are no names of variables.
+- `SSH`, `TCPUSER$`, `TCPCOLS`, `TCPROWS`, `SSHKEY$`, and `TCPKEY$` are
+  keywords, so they are no names of variables.
+
+#### Calling a host
+
+`TCP OPEN` with `SSH` calls a host, such as the program above on another
+board. The text before the `@` is the user's name for the login, up to 64
+characters:
+
+```
+10 IF HIMEM < 0x50000 THEN HIMEM = 0x4C400: LOAD "SSH.BIN"
+20 TCP OPEN#1, "anna@192.168.1.67", 2222, SSH
+30 DO: S = TCPSTATE(1): LOOP WHILE S = 1 OR S = 6
+40 IF S <> 2 THEN PRINT "No connection": END
+50 PRINT TCPKEY$(1)
+60 DO: PRINT TCP$(1);: GET A$: TCP SEND#1, A$: LOOP UNTIL TCPSTATE(1) <> 2
+```
+
+- **`SSH.BIN`** is for the Nexys4DDR, whose ROM has no room for SSH. It
+  comes with each release, as `SSH-` and the version. Copy it into `NICE`
+  on the card as `SSH.BIN`, or load it from a TFTP server. It must be of
+  the version of the core, so copy the new file when you update the core.
+  Line 10 loads it below the end of the memory, and `HIMEM` keeps it
+  there. The MEGA65 needs none, and passes over the line.
+- **`TCPKEY$(N)`** is the fingerprint of the host's key, as the host's
+  `SSHKEY$` shows it. It is `""` until the host has proved that the key is
+  its own, so it is there in state 2, and `""` on a channel of
+  `TCP LISTEN`. Compare it with the one that you know before you send a
+  password: another key means another host.
+- **The login** has no password. The program above and the bulletin
+  boards of this system take that, and ask for a password themselves. The
+  `sshd` of a PC refuses it, with `DS` 87.
+- The host sees a terminal of 80 columns and 28 rows, and `TCPUSER$`,
+  `TCPCOLS`, and `TCPROWS` give what the client sent.
+- From the Nexys4DDR to the R6, the shell is open after about 0.55 seconds.
+
+#### Failures of SSH
 
 A client that breaks off is no error, as on another channel. But the
-failures below are errors, `ER` 113, for `TRAP`. 81 comes from
+failures below are errors, `ER` 113, for `TRAP`. 70 comes from the
+statement that opens the channel, and 81 from
 `TCP LISTEN` and `SSHKEY$`. The others come from the `TCPSTATE`, `TCP$`,
 or `TCP SEND` that meets them, which then closes the channel: it can
 listen again once `TCPSTATE` is 0.
 
 | `DS` | `DS$` | When |
 |---:|---|---|
-| 70 | `No TLS on this board` | The Nexys4DDR, whose ROM has no SSH either. |
+| 70 | `No TLS or SSH on this board` | On the Nexys4DDR, `TCP LISTEN` and `SSHKEY$` always, and `TCP OPEN` when `SSH.BIN` is not loaded, `HIMEM` is above `0x4C400`, or the file is damaged or of another version than the core. |
 | 81 | `No SSH host key` | The card has no `SSH/HOSTKEY`, or it is no Ed25519 key, or has a passphrase. |
-| 82 | `SSH protocol error` | The client broke SSH's rules, or is no client of SSH. |
-| 83 | `No SSH algorithm in common` | The client is too old, before OpenSSH 9.6 or PuTTY 0.80, or its settings leave out `curve25519-sha256`, `ssh-ed25519`, or `chacha20-poly1305@openssh.com`. |
+| 82 | `SSH protocol error` | The other side broke SSH's rules, or speaks no SSH. |
+| 83 | `No SSH algorithm in common` | The other side is too old, before OpenSSH 9.6 or PuTTY 0.80, or its settings leave out `curve25519-sha256`, `ssh-ed25519`, or `chacha20-poly1305@openssh.com`. |
 | 84 | `Bad SSH packet` | A packet did not decrypt, as when it changed on the way. |
-| 85 | `SSH handshake too slow` | The client did not open its shell, or was not done with new keys, within 30 seconds. |
+| 85 | `SSH handshake too slow` | The shell was not open, or the other side was not done with new keys, within 30 seconds. |
+| 86 | `Bad SSH host signature` | The host could not prove that its key is its own, or changed the key later. |
+| 87 | `SSH login refused` | The host takes no login without a password, or gave no terminal or shell. |
 
 ## Data files
 
@@ -2738,6 +2779,10 @@ make names the target that failed. These are the steps:
     `TCP LISTEN` with `SSH`, against SSH clients of raw packets and
     OpenSSH's `ssh`, with each failure's `DS`, a card without a host
     key, and the ROM without TLS, and `make sshtest` runs it.
+    `test/sshcl.py` tests `TCP OPEN` with `SSH` and `TCPKEY$` on both
+    ROMs, with `SSH.BIN` from the card on the one without TLS, against
+    hosts of raw packets, and between two `niceemu`s, a client and our
+    own server.
 12. **The race of a handle.** `test/tcprace.py` makes the race of #243
     happen each time. Channel 1 waits in LAST-ACK for the peer's ACK of
     its FIN, which the peer holds. The test runs `niceemu --link`, and
@@ -2880,15 +2925,15 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 995 | 311 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1719 | 39 |
-| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1895 | 52 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 997 | 313 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1720 | 39 |
+| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1897 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1307 | 308 |
-| `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2029 | 309 |
+| `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2112 | 322 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 192 | 44 |
 | `basic_dis.nasm` | The disassembler of `DIS` | 744 | 81 |
 | `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1162 | 5 |
-| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1377 | 11 |
+| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1378 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 877 | 45 |
 | `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 1130 | 11 |
 | `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 500 | 20 |
@@ -2899,8 +2944,8 @@ table, and `make romsize` writes it again.
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
-| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1524 | 1524 |
+| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1535 | 1535 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 21217 | 2838 |
+| In all | | 21317 | 2864 |
 <!-- /romsize basic -->

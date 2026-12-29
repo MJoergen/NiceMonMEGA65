@@ -594,7 +594,7 @@ def news_cases(tmp: str) -> None:
     r = Run(tmp, NEWS_KEYS, None, answer("ok.http"), basic=True, rom=MONITOR_32K)
     check("weather.bas, the news without the TLS image: the weather, and why no news",
           r.row(ROW_PLACE) == "Copenhagen"
-          and r.row(ROW_NEWS + 2) == "No news: No TLS on this board",
+          and r.row(ROW_NEWS + 2) == "No news: No TLS or SSH on this board",
           f"{r.row(ROW_PLACE)!r} {r.row(ROW_NEWS + 2)!r}")
 
 

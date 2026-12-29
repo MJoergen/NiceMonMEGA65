@@ -295,6 +295,10 @@ Checks, in this order:
       status 0; a card with no NICE/SSH/HOSTKEY must give No SSH host
       key, and names the login after NOT COVERED, and the Nexys4DDR
       must say that it has no TLS
+    - BASIC's SSH client (issue #250): TCP OPEN with SSH connects to
+      OpenSSH's sshd, which this computer runs with a key of its own,
+      TCPKEY$ gives the key's fingerprint, and DS$ says that sshd refused
+      the login; the Nexys4DDR loads SSH.BIN over TFTP first
     - the link over TCP to that address pauses the monitor and reads the
       address, while the monitor still has it
     - sim/udp.nasm, loaded over TCP, answers a UDP datagram to port 4511
@@ -443,6 +447,9 @@ BAS_SSH = [
     '40 DO: A$ = TCP$(1): TCP SEND#1, A$: LOOP UNTIL RIGHT$(A$, 1) = "Q" OR TCPSTATE(1) <> 2',
     '50 PRINT "SSH"; TCPCOLS(1); "X"; TCPROWS(1): TCP CLOSE#1',
 ]
+# OpenSSH's server, and the client's image for the Nexys4DDR (issue #250)
+SSHD = "/usr/sbin/sshd"
+SSH_BIN = os.path.join(REPO, "tls", "build", "ssh.bin")
 # The port's status, 0 while it is disabled
 ETH_CSR = 0xFFFFFFC0
 # The longest that BASIC's NTP takes: ARP and DNS, 3 sends of
@@ -4137,7 +4144,7 @@ def test_eth_ssh(link: Link, ip: str, board: str, tmp: str) -> None:
     if board == "nexys4ddr":
         said = basic_says(link, f"TCP LISTEN#1, {BAS_SSH_PORT}, SSH", 5.0)
         check("eth: BASIC's TCP LISTEN with SSH says that the board has no TLS",
-              "No TLS on this board" in said, repr(said))
+              "No TLS or SSH on this board" in said, repr(said))
         return
     said = basic_says(link, 'PRINT "["; SSHKEY$; "]"', 10.0)
     loaded = boot_load()
@@ -4186,6 +4193,75 @@ def test_eth_ssh(link: Link, ip: str, board: str, tmp: str) -> None:
             for m in (re.fullmatch(r"SSH *(\d+) *X *(\d+) *", r) for r in rows) if m]
     check(f"eth: TCPCOLS and TCPROWS give the size of ssh's terminal, "
           f"{BAS_SSH_SIZE[0]} by {BAS_SSH_SIZE[1]}", size == [BAS_SSH_SIZE], repr(said))
+
+
+def test_eth_sshcl(link: Link, ip: str, board: str, tmp: str) -> None:
+    """BASIC's SSH client (issue #250), typed over the UART: TCP OPEN with
+    SSH to OpenSSH's sshd, which this computer runs for it with a key of
+    its own. TCPKEY$ must give the key's fingerprint, and sshd, which
+    takes no login without a password, must refuse the login, as DS$ then
+    says. The Nexys4DDR loads the client, SSH.BIN, from nicemon.py tftpd on
+    this computer first. A computer with no sshd, or a card's BASIC*.ROM
+    that knows no such client, leaves it uncovered."""
+    if not os.path.exists(SSHD) or shutil.which("ssh-keygen") is None:
+        uncovered.append("BASIC's SSH client, as this computer has no sshd")
+        return
+    try:
+        from lib.sshpeer import Sshd
+    except ImportError as e:
+        uncovered.append(f"BASIC's SSH client, as this computer lacks a module: {e}")
+        return
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.connect((ip, 9))
+        mine = probe.getsockname()[0]
+    himem = basic_says(link, "PRINT HIMEM", 5.0).split()[0]
+    if board == "nexys4ddr" and not load_ssh(link, mine, tmp):
+        return
+    folder = os.path.join(tmp, "sshd")
+    os.makedirs(folder, exist_ok=True)
+    key = os.path.join(folder, "hostkey")
+    if not os.path.exists(key):
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key], check=True)
+    fp = subprocess.run(["ssh-keygen", "-l", "-E", "sha256", "-f", key], check=True,
+                        capture_output=True, text=True).stdout.split()[1]
+    sshd = Sshd(folder, key, mine)
+    said = basic_says(link, f'T = TI: TCP OPEN#1, "hwtest@{mine}", {sshd.port}, SSH: '
+                      'DO: K$ = TCPKEY$(1): LOOP UNTIL K$ <> "" OR TCPSTATE(1) < 1: '
+                      'PRINT "["; K$; "] "; (TI - T) / 1000; " ms": '
+                      'DO: LOOP UNTIL TCPSTATE(1) < 1', TFTP_TIME)
+    sshd.stop()
+    basic_says(link, f"TCP CLOSE: HIMEM = {himem}", 5.0)
+    loaded = boot_load()
+    if loaded is not None and "Syntax error" in said:
+        uncovered.append(f"BASIC's SSH client, as BASIC is {loaded[0]} of card {loaded[1]}")
+        return
+    found = re.search(r"\[(SHA256:\S+)\] *(\S+) ms", said)
+    took = found[2] if found else "?"
+    check(f"eth: BASIC's TCP OPEN with SSH checks the key of sshd at {mine}, in {took} ms",
+          found is not None and found[1] == fp,
+          f"{fp} {said!r}; a firewall of this computer may block TCP from {ip}")
+    check("eth: DS$ says that sshd refused the login", "SSH login refused" in said, repr(said))
+
+
+def load_ssh(link: Link, mine: str, tmp: str) -> bool:
+    """SSH.BIN loaded by BASIC from nicemon.py tftpd at mine"""
+    folder = os.path.join(tmp, "sshbin")
+    os.makedirs(folder, exist_ok=True)
+    shutil.copy(SSH_BIN, os.path.join(folder, "SSH.BIN"))
+    server = subprocess.Popen(
+        [*NICEMON, "tftpd", "--dir", folder, "--listen", f"{mine}:0"],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    try:
+        assert server.stderr is not None
+        port = int(server.stderr.readline().split()[-1])
+        threading.Thread(target=server.stderr.read, daemon=True).start()
+        said = basic_says(link, f'HIMEM = 0x4C400: LOAD "SSH.BIN", "{mine}:{port}"', TFTP_TIME)
+    finally:
+        server.terminate()
+        server.wait()
+    with open(SSH_BIN) as f:
+        n = len(f.readlines())
+    return check("eth: BASIC loads SSH.BIN at 0x4C400", f"Words loaded: {n}" in said, repr(said))
 
 
 def ssh_session(ip: str, known: str) -> tuple[bytes, str, int | None, float]:
@@ -4509,7 +4585,7 @@ def test_eth_https(link: Link, board: str) -> None:
     said = text.partition(cmd)[2].decode("utf-8", "replace")
     if board == "nexys4ddr":
         check("eth: BASIC's HTTP$ of https:// says that the board has no TLS",
-              "No TLS on this board" in said, repr(said))
+              "No TLS or SSH on this board" in said, repr(said))
         return
     rows = [r for r in said.split("\r\n") if r and r != "["]
     first = rows[0] if rows else ""
@@ -4582,6 +4658,7 @@ def test_eth(port: str, baud: int, eth: str,
             test_eth_udp(link, ip)
             test_eth_basic_tcp(link, ip)
             test_eth_ssh(link, ip, board, tmp)
+            test_eth_sshcl(link, ip, board, tmp)
         finally:
             link.close()
         # The UART's link bytes are dropped while this connection is open

@@ -1267,6 +1267,7 @@ lt_go
         ?!Z     CMP     R1, T_UDPPORT
         ?!Z     CMP     R1, T_IPS
         ?!Z     CMP     R1, T_MACS
+        ?!Z     CMP     R1, T_SSHKS
         ?Z      JMP     :+
                 SHR     R1, R1, 24
                 SHR     R1, OPERANDS, R1

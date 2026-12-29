@@ -60,7 +60,7 @@ syn keyword nicebasicFunction LEFT$ MID$ RIGHT$ STRING$ UPPER$ LOWER$ TRIM$
 syn keyword nicebasicFunction PACK UNPACK$ TIME$ TI ER EL ERR$ DS DS$
 syn keyword nicebasicFunction BGET EOF LOF DIR$ HTTP$ URL$ IP$ MAC$
 syn keyword nicebasicFunction UDP$ UDPIP$ UDPPORT TCP$ TCPIP$ TCPSTATE TCPUSER$
-syn keyword nicebasicFunction TCPCOLS TCPROWS SSHKEY$
+syn keyword nicebasicFunction TCPCOLS TCPROWS SSHKEY$ TCPKEY$
 syn keyword nicebasicFunction RPLAY RSAMPLE KEY FRAME FRAMELINE SCRCHR SCRCOL
 syn keyword nicebasicFunction RDOT
 
