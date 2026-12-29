@@ -1213,6 +1213,18 @@ The empty lines are only between two lines that are listed, so `LIST
 passes over them. In a program numbered by more than 10, each line has
 one before it, until `RENUMBER`.
 
+### In Vim
+
+`nicebasic.vim`, in this folder, is a Vim syntax file for `.bas` files.
+It shows the parts of a line in colors of their own, as `LIST` does, and
+the functions and the lines that start a section too. Copy it to
+`~/.vim/syntax/nicebasic.vim` and add this line to `~/.vimrc`, after any
+`filetype on`, because Vim takes `*.bas` for other BASICs:
+
+```
+autocmd BufRead,BufNewFile *.bas,*.BAS set filetype=nicebasic
+```
+
 ## Errors in a program
 
 An error stops a program, unless the program has a `TRAP`. Then the

@@ -381,6 +381,8 @@ and a worked example.
 - `basic_comp.nasm`: `COMPILE` (#219, #222, #231), the functions, `FOR`,
   `GOTO`, `POKE`, the elements of arrays, and the procedures, with
   `LOCAL`.
+- `nicebasic.vim`: the Vim syntax file for `.bas` files, whose lists of
+  keywords follow `OPS` of `basic.nasm`, so a new keyword goes there too.
 - `test/`: the tests of the statements, with the ECMA-55 suite's
   runner, `ecma55.py`, and those of the network against
   `tools/lib/tcppeer.py` and `tlspeer.py`, `tcp.py`, `tls.py`, `ssh.py`,

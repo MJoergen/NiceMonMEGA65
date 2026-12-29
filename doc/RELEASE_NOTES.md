@@ -93,6 +93,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   time to read the screen, which `--share` changes, and plays no sound.
   [tools/README.md](../tools/README.md#nicemonpy-view) has the rest
   ([#249](https://github.com/MJoergen/NiceMonMEGA65/issues/249)).
+- `basic/nicebasic.vim` is a Vim syntax file for BASIC programs, `.bas`
+  files. [basic/README.md](../basic/README.md#in-vim) says how to
+  install it.
 
 **Fixed.**
 

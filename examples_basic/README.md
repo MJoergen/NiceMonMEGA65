@@ -43,7 +43,8 @@ need V4.0.2 or later.
 ## The tools
 
 A program needs nothing but a board with the core, as BASIC is in the
-ROM, and a text editor to change it. `sieve.bas` needs `sieve.bin` too,
+ROM, and a text editor to change it, for which Vim has
+[colors](../basic/README.md#in-vim). `sieve.bas` needs `sieve.bin` too,
 which nice_cpu's assembler, `nice_cpu/assembler/niceasm.py`, assembles
 from `sieve.nasm`. It needs Python 3 and the nice_cpu submodule,
 checked out with `git submodule update --init`. `mandelc.bas` needs
