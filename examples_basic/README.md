@@ -980,8 +980,9 @@ the sound lasts 46 to 50 seconds, with the time to type the program.
 MEGA65, 160×128 pixels, from -2.25 to 0.75 on the real axis and from
 -1.2 to 1.2 on the imaginary one. Each pixel takes up to 32 iterations.
 The set is black, and the points outside it have a color for the number
-of iterations that they took to escape, from dark blue through cyan and
-yellow to red. When the picture is done, a key brings back the text,
+of iterations that they took to escape, from dark red through orange to
+light yellow, with little blue, so that they are easy on the eyes at
+night. When the picture is done, a key brings back the text,
 and the program prints how long it took. Copy it to the card and type
 `RUN "MANDELBROT"`, or load it from the PC, as `twinkle.bas` above. The
 Nexys4DDR has no chunky mode, and there the program says so and ends.

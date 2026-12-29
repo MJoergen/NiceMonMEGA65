@@ -114,6 +114,8 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   with light yellow text. `maze.bas` has levels in sand, orange, and red,
   and `tennis.bas` a brown court, a light yellow net, and players in
   orange and red. `billiard.bas` has a brown cloth in a dark room.
+  `mandelbrot.bas`, `mandelfn.bas`, and `mandelc.bas` go from dark red
+  through orange to light yellow.
 - A BASIC program draws its own characters without `POKE`, on every
   board. `FONT CLR` copies the character ROM to the font RAM, `CHARDEF
   C, R, N [, N ...]` sets rows of 16 pixels of character `C`, from row
