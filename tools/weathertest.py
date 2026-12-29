@@ -231,7 +231,7 @@ KEYS = 'IP "10.0.0.9"\rSYS 0x40000\r'
 ROW_CLOCK, ROW_DATE, ROW_PLACE, ROW_COND, ROW_VALUES = 3, 8, 11, 13, 15
 ROW_STATUS, ROW_ERROR, ROW_CFG, ROW_KEYS = 18, 19, 21, ROWS - 1
 C_ERR = 0x000F66
-BAS_ERR = 0x000F73  # weather.bas has shades of its own, with little blue
+BAS_ERR = 0x000F42  # weather.bas has warm shades of its own
 
 
 def again(r: Run, text: str) -> bool:
@@ -370,8 +370,8 @@ def basic_cases(tmp: str) -> None:
           r.row(ROW_STATUS) == "Fetched less than a minute ago", r.row(ROW_STATUS))
     check("weather.bas, ok.http: no error", r.row(ROW_ERROR) == "", r.row(ROW_ERROR))
     shades = [w >> k & 0xFFF for w in r.words for k in (8, 20)]
-    check("weather.bas, ok.http: no color with much blue",
-          all(c & 15 <= 9 and c & 15 <= max(c >> 8, c >> 4 & 15) for c in shades),
+    check("weather.bas, ok.http: no color with much blue, and none more green than red",
+          all(c & 15 <= 9 and c & 15 <= c >> 8 >= c >> 4 & 15 for c in shades),
           repr([hex(c) for c in sorted(set(shades))]))
     check("weather.bas, ok.http: the keys",
           r.row(ROW_KEYS) == "R fetch now    Q back to BASIC", r.row(ROW_KEYS))
@@ -586,7 +586,7 @@ def news_cases(tmp: str) -> None:
     check("weather.bas, the news: the box's top, with the host",
           r.row(ROW_NEWS) == "News from 10.0.0.2", r.row(ROW_NEWS))
     check("weather.bas, the news: the ticker's row, in the box's color, has no text",
-          r.row(ROW_TICKER) == "" and r.words[80 * ROW_TICKER + 1] >> 8 == 0x221CC8,
+          r.row(ROW_TICKER) == "" and r.words[80 * ROW_TICKER + 1] >> 8 == 0x211DB8,
           f"{r.row(ROW_TICKER)!r} {r.words[80 * ROW_TICKER + 1] >> 8:#x}")
     # The 9 headlines kept, one after the other, from a blank at the left
     # edge, and around again
@@ -604,7 +604,7 @@ def news_cases(tmp: str) -> None:
           at >= 0 and all(k == int((colors + colors)[at + i]) or c == " "
                           for i, (c, k) in enumerate(shown)), repr(shown))
     check("weather.bas, the news: the ticker's colors, those of the box's text and its top",
-          [r.mem.get(PALETTES + 16 * 2 + i, 0) for i in (1, 2)] == [0xCCCC88, 0xEEDD66],
+          [r.mem.get(PALETTES + 16 * 2 + i, 0) for i in (1, 2)] == [0xDDBB88, 0xFFCC55],
           repr([hex(r.mem.get(PALETTES + 16 * 2 + i, 0)) for i in (1, 2)]))
     r = Run(tmp, NEWS_KEYS, None, answer("ok.http"), basic=True,
             news=lambda: Tls(ctx, TlsHttp({"/news/rss.xml": FEED}, [])))

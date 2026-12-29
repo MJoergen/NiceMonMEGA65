@@ -326,8 +326,8 @@ pixels a second, 7.5 characters, and 2 half as fast. `SAVE
 
 The screen is that of `weather.bin`, but for the texts of the errors,
 which are BASIC's `DS$`, such as `The server refused the connection`,
-and for the colors, which have little blue, so that they are easy on the
-eyes at night. Lines 220 to 235 set them.
+and for the colors, orange, brown, and yellow with little blue, so that
+they are easy on the eyes at night. Lines 220 to 235 set them.
 Under it, a box shows the first nine headlines of the feed in a
 ticker: one line that moves smoothly to the left, with the headlines
 one after the other and `+++` between them, and around again. On the
