@@ -112,6 +112,27 @@ H$ = "4.3.2.1": IP H$: IP
 IP address 4.3.2.1
 IP address 4.3.2.1
 READY.
+? IP$; " "; MAC$; LEN(IP$); LEN(MAC$)
+4.3.2.1 02:4E:49:43:45:00717
+READY.
+MAC "a:b:c:d:e:f": M$ = MAC$: MAC "02:4E:49:43:45:00": ? M$; M$ > MAC$; " "; MAC$
+MAC address 0A:0B:0C:0D:0E:0F
+MAC address 02:4E:49:43:45:00
+0A:0B:0C:0D:0E:0F-1 02:4E:49:43:45:00
+READY.
+IP "0.0.0.0": ? IP$ = "0.0.0.0"; " "; IP$ + "/" + MAC$
+IP address 0.0.0.0
+-1 0.0.0.0/02:4E:49:43:45:00
+READY.
+IP$ = "1.2.3.4"
+Syntax error; IP$ is a keyword
+READY.
+MAC$ = "X"
+Syntax error; MAC$ is a keyword
+READY.
+X = IP$: X = LEN(MAC$ + 1)
+Type mismatch
+READY.
 TIME$ = "2026-11-20 12:00:00": ? TIME$
 2026-11-20 12:00:00
 READY.
@@ -144,6 +165,7 @@ READY.
 80 DATA ,
 90 READ Z
 100 A$ = TIME$ + CHR$(65) + MID$("XYZ", 2) + STR$(-1): IF A$ <> "" THEN PRINT LEN(A$); INSTR(A$, "A") > 0; VAL("1")
+105 M$=IP$+MAC$+IP$: PRINT M$
 110 READ Z$, Z, Z$, Z$, Z$
 LIST
   5 DIM C(2)
@@ -157,6 +179,7 @@ LIST
  80 DATA ,
  90 READ Z
 100 A$ = TIME$ + CHR$(65) + MID$("XYZ", 2) + STR$(-1): IF A$ <> "" THEN PRINT LEN(A$); INSTR(A$, "A") > 0; VAL("1")
+105 M$ = IP$ + MAC$ + IP$: PRINT M$
 110 READ Z$, Z, Z$, Z$, Z$
 READY.
 RUN
@@ -171,6 +194,7 @@ READY.
 RUN 70
 [1][A,B]
 24-11
+0.0.0.002:4E:49:43:45:000.0.0.0
 Out of data in 110
 READY.
 RESTORE 60: READ Z: PRINT Z: READ Z

@@ -169,9 +169,9 @@ fails, TAB does nothing.
 | `DIS [A] [, N]` | Disassembles `N` instructions from `A`, a row each: the address, the instruction's 1 to 4 words, and its text, all in hex (The disassembler below). Without `A`, the instructions after the last shown; without `N`, 20. The address, the numbers, and the registers have colors of their own (How listings look below). |
 | `CLS` | Clears the screen. |
 | `VER` | The versions of the monitor and of BASIC, and of the dispatch table: `NiceMon V4.0.1, BASIC V4.0.1, dispatch table 1.13`. |
-| `IP ["A.B.C.D"]` | Shows the Ethernet station's IP address, `IP address 192.168.1.65`, or writes it first: four decimal numbers of 0 to 255 with dots between them, such as `IP "192.168.1.65"`. Anything else is no address, and `IP` says so and writes nothing. It sets the address with `net_set`, with no mask, no gateway, and no DNS server, and writes `0xFFFFFFB0`, `NET_IP` ([SYSTEM.md](../doc/SYSTEM.md#the-ethernet-station)), when the address is another, so a host connected over TCP loses its connection; the same address again changes nothing there. In `niceemu` it is a register that keeps what is written. |
+| `IP ["A.B.C.D"]` | Shows the Ethernet station's IP address, `IP address 192.168.1.65`, or writes it first: four decimal numbers of 0 to 255 with dots between them, such as `IP "192.168.1.65"`. Anything else is no address, and `IP` says so and writes nothing. It sets the address with `net_set`, with no mask, no gateway, and no DNS server, and writes `0xFFFFFFB0`, `NET_IP` ([SYSTEM.md](../doc/SYSTEM.md#the-ethernet-station)), when the address is another, so a host connected over TCP loses its connection; the same address again changes nothing there. In `niceemu` it is a register that keeps what is written. `IP$` gives the address to a program ([Strings](#strings)). |
 | `DHCP` | Gets the IP address from the network's DHCP server and writes it, as `IP` does, then shows it, with the mask, the gateway, the DNS server, the DHCP server, and the NTP server, if it gives one, a line each ([The network](../monitor/README.md#the-network)). Without an answer, it prints `No answer from a DHCP server` after about 8 seconds, and leaves the address as it was. |
-| `MAC ["MAC"]` | Shows the station's MAC address, `MAC address 02:4E:49:43:45:06`, or writes it first: six bytes of one or two hex digits, in either case, with colons between them, such as `MAC "02:4E:49:43:45:01"`. The first byte must be even, as an odd one makes a group address. Anything else, an empty string too, is no address, and `MAC` says so and writes nothing. It writes `0xFFFFFFB1` and `B2`, so a host connected over TCP loses its connection. Each kind of board has its own after reset: `02:4E:49:43:45:03` on the R3, `02:4E:49:43:45:06` on the R6, and `02:4E:49:43:45:0A` on the Nexys4DDR. Two boards of the same kind on one network need different MAC addresses. In `niceemu` they are registers too, `02:4E:49:43:45:00` after reset. |
+| `MAC ["MAC"]` | Shows the station's MAC address, `MAC address 02:4E:49:43:45:06`, or writes it first: six bytes of one or two hex digits, in either case, with colons between them, such as `MAC "02:4E:49:43:45:01"`. The first byte must be even, as an odd one makes a group address. Anything else, an empty string too, is no address, and `MAC` says so and writes nothing. It writes `0xFFFFFFB1` and `B2`, so a host connected over TCP loses its connection. Each kind of board has its own after reset: `02:4E:49:43:45:03` on the R3, `02:4E:49:43:45:06` on the R6, and `02:4E:49:43:45:0A` on the Nexys4DDR. Two boards of the same kind on one network need different MAC addresses. In `niceemu` they are registers too, `02:4E:49:43:45:00` after reset. `MAC$` gives the address to a program ([Strings](#strings)). |
 | `TIME ["YYYY-MM-DD HH:MM:SS"]` | Shows the clock of the time of day, `2026-11-11 14:30:00`, or sets it first to the date and the time given, two digits for each part but the year, in the years 1970 to 2105, such as `TIME "2026-11-11 14:30:00"`. The clock keeps local time, as the MEGA65's real-time clock does, and knows no time zones. After a reset of the system it is not set. The cold start sets it from the MEGA65's real-time clock, unless the real-time clock lost its time ([SYSTEM.md](../doc/SYSTEM.md#the-i2c-bus)), and leaves a clock that is set already. On the MEGA65, `TIME` with a date and a time in the years 2000 to 2099 sets the real-time clock too, so that later starts, and the MEGA65's other cores, have the time. Until the clock is set, as on the Nexys4DDR, which has no real-time clock, `TIME` prints `Clock not set`; a program, a host, `TIME`, or `NTP` sets it. A start of a program keeps it. Anything else is no time, and `TIME` says so and sets nothing. A clock that a program set past 2106-02-07 shows as `Clock past 2106`. In `niceemu` the clock is the host's time in UTC from the start. |
 | `NTP ["SERVER"] [, "+HH:MM"]` | Sets the clock from a time server on the network, and on the MEGA65 the real-time clock too, as `TIME` with a date does, and shows the time it set, the server, and how far the clock was off, such as `Clock set 2026-11-14 12:30:05 from 192.168.1.1, was 7 s behind`. SERVER is a name, such as `"pool.ntp.org"`, or an IP address. Without it, or with `""`, the server is the NTP server that `DHCP` got, or else `pool.ntp.org`. A time server gives UTC, and the clock keeps local time, so the offset is local time less UTC, `"+HH:MM"` or `"-HH:MM"` from `-12:00` to `+14:00`, such as `NTP "", "+01:00"` for Central European Time and `"+02:00"` for its summer time; without it the clock is set to UTC. It needs an IP address, and for a name a DNS server, from `DHCP`. Its errors are a line each: no IP address, no answer to ARP from the server or the gateway, no DNS server, no such name, an error of the DNS server, no answer from the DNS server or the time server after 3 tries of 2 seconds, a server that refused, and an answer that is not to be trusted ([The network](../monitor/README.md#the-network)). |
 | `BAUD [RATE]` | Shows the UART's baud rate, `Baud rate 230400`, or writes it first: 115200, 230400, 460800, 921600, 1000000, 1500000, or 2000000, such as `BAUD 921600`. Anything else is no rate, and `BAUD` says so and writes nothing. It writes `0xFFFFFF9F` ([DEBUG_LINK.md](../doc/DEBUG_LINK.md#the-baud-rate)), as the on-board debugger's settings page does. The UART takes the new rate once it has sent nothing for 1 ms, so the answer and `READY.` still come at the old rate, and a terminal on the UART then changes to the new one; only a reset brings back 230400. Over Ethernet the rate does not matter. In `niceemu` the word is memory, which reads 0 after a clear. |
@@ -1382,10 +1382,13 @@ A string where a number goes, or a number where a string goes, is a
 | `UPPER$(A$)`, `LOWER$(A$)` | `A$` with its letters in upper case, or in lower case: `A` to `Z`, and the letters of ISO 8859-1, `À` to `Þ` and `à` to `þ`, but `×` and `÷`. |
 | `URL$(A$)` | `A$` encoded for the path of a URL, such as `URL$("New York")`, `New%20York` ([HTTP](#http)). |
 | `HTTP$(H$, P$)` | The page at `http://H$P$`, from a web server ([HTTP](#http)). |
+| `IP$` | The Ethernet station's IP address, as `IP` shows it, such as `192.168.1.65`, or `0.0.0.0` while it has none. |
+| `MAC$` | The station's MAC address, as `MAC` shows it, such as `02:4E:49:43:45:06`: six bytes of two hex digits, in capitals, with colons between them. Two of them compare as their bytes do. |
 | `TIME$` | The clock's date and time, as `YYYY-MM-DD HH:MM:SS`, or `""` when it is not set. `TIME$ = A$` sets the clock, as `TIME` does, and a string that it does not take is an `Illegal quantity`. |
 
 A position below 1 and a negative count are an `Illegal quantity`.
-`PACK` and `UNPACK$` are keywords, so they are no names of variables.
+`PACK`, `UNPACK$`, `IP$`, and `MAC$` are keywords, so they are no names
+of variables.
 
 | Statement | What it does |
 |---|---|
@@ -1413,7 +1416,7 @@ or, with `https://` before the server, at `https://H$P$`, and gives its text,
 the body of the answer:
 
 ```
-10 IF PEEK(0xFFFFFFB0) = 0 THEN DHCP
+10 IF IP$ = "0.0.0.0" THEN DHCP
 20 PRINT HTTP$("wttr.in", "/" + URL$("New York") + "?format=3")
 ```
 
@@ -2039,6 +2042,7 @@ statements is the error 119, `No sprites`.
 | `SPRCOLOR N, I, R, G, B` | Sets color `I`, 1 to 15, of sprite `N`'s palette, with red, green, and blue each 0 to 255. |
 | `SPRDEF B, R, A$` | Sets row `R`, 0 to 31 from the top, of bitmap `B`, from `A$`: 32 characters, one a pixel from the left, each a hex digit `0` to `F`, the pixel's color, or `.`, which is `0`, clear. |
 | `SPRDEF B, R, A$` | With 64 characters, two a pixel, sets row `R` of a picture of 255 colors: each pair is a color of `PALETTE`, `01` to `FF`, or `00` or `..`, clear. |
+| `SPRCHAR B, C, R, A$ [, I]` | Writes the characters of `A$` into bitmap `B` as text, from column `C`, 0 to 3, of row `R`, 0 or 1, in color `I`, 1 to 15, by default 1 ([Text in a sprite](#text-in-a-sprite)). |
 
 A number past its limits, or a string of `SPRDEF` that is not 32 or 64
 such characters, is an `Illegal quantity`, and the row stays as it was. A
@@ -2077,7 +2081,40 @@ The sprites stay on the screen after a program ends, stops, or has an
 error, so that it can be looked at, until `SPRITE OFF`. A program that
 `SYS` runs, and its return to BASIC, hide them. The words of the
 sprites are in [SYSTEM.md](../doc/SYSTEM.md#the-sprites), for `POKE`.
-`SPRITE`, `MOVSPR`, `SPRCOLOR`, and `SPRDEF` are keywords.
+`SPRITE`, `MOVSPR`, `SPRCOLOR`, `SPRDEF`, and `SPRCHAR` are keywords.
+
+#### Text in a sprite
+
+`SPRCHAR` writes text into a bitmap, in the size of the text on the
+screen. A pixel of a sprite is two of the screen's each way, so a
+character takes 8 by 16 pixels of a bitmap, and a bitmap holds 2 rows
+of 4 characters:
+
+- `C` is the column of the first character, 0 to 3, and `R` its row, 0
+  or 1. The characters go on to the right, and those past column 3 are
+  dropped, as `CHAR` drops those past the screen's edge.
+- A pixel of a character gets color `I` of the sprite's palette, and
+  the pixels around it become clear. So all 8 by 16 pixels of each
+  character are written, and a blank erases what was there.
+- The characters look as those on the screen do: they come from the
+  font that the screen shows
+  ([SYSTEM.md](../doc/SYSTEM.md#the-font)), every other row and every
+  other pixel of each.
+- It is for a sprite of 15 colors. A sprite of 255 colors reads its
+  bitmaps as 8 bits a pixel, so the text does not show there.
+
+This writes two words into bitmap 0, the second in red, and lets them
+fall to the middle of the screen:
+
+```
+10 SPRCHAR 0, 0, 0, "GAME": SPRCHAR 0, 0, 1, "OVER", 2
+20 SPRCOLOR 0, 1, 255, 255, 255: SPRCOLOR 0, 2, 255, 0, 0: SPRITE 0, ON
+30 FOR Y = -32 TO 240: MOVSPR 0, 288, Y: SLEEP 0.01: NEXT
+```
+
+A text that moves by the pixel, such as the news of
+[weather.bas](../examples_basic/README.md), is a row of sprites, each
+with 4 characters of it.
 
 ### Once a frame
 
@@ -2720,7 +2757,7 @@ make names the target that failed. These are the steps:
 | `keys` | The ROM alone | `INPUT` with too few, too many, and bad numbers, a prompt, and CTRL-C; `GET`; the break key in a loop, in `CONT`, and in `LIST`; and the keys typed ahead, of which the ring keeps 31. |
 | `struct` | The ROM alone, with `test/struct.bas` typed | `DEF FN` with no, one, and two parameters, of a string, calling others and defined after its call, with its parameters kept; `ON ... GOTO` and `ON ... GOSUB` with each line, 0, past the list, a fraction, and after `THEN`; their errors and those of a `DEF`, `CLR` and an edit before a call, `LIST`, and `RENUMBER` of `ON`'s lists; `DO` and `LOOP` with `WHILE` and `UNTIL` at either end, on one line and over lines, nested, with `FOR` inside, `EXIT`, a `GOTO` back to a `DO`, and a `RETURN` out of one; block `IF`s nested, with and without `ELSE`, a number like `THEN`'s token before one, and their errors, `LIST`, and `RENUMBER`. |
 | `proc` | The ROM alone, with `test/proc.bas` typed | `PROC` with parameters of numbers and strings and `LOCAL`s, the program's variables of their names kept; `FN` over lines calling itself, with `LOCAL`s and a `FOR` loop, and one on one line with `IF` and `ELSE`; `FN`s in expressions with numbers and strings pending; a `PROC` calling itself, `ENDPROC` in an `IF`, and a `GOSUB` in a `PROC`; strings that frames keep over sweeps of a small heap; the errors of `ENDPROC`, `=`, and `LOCAL`, of the calls, and of a `FN` with no `=`, after which `CONT` cannot go on; `ENDPROC` and `=` in a subroutine; and a `FN` 30 and 31 deep. |
-| `str` | The ROM, with `--step-time` and `test/str.bas` typed | The strings: variables, `+`, each function and the edges of its arguments, the comparisons, alone and in `IF`, the errors, arrays of strings, `IP` with a string expression, `TIME$`, `GET`, `READ`, `DATA`, and `RESTORE`, with a quoted comma and empty items, `LIST` of their tokens, `INPUT` of strings, and a program that fills a small heap until it is swept, again and again. |
+| `str` | The ROM, with `--step-time` and `test/str.bas` typed | The strings: variables, `+`, each function and the edges of its arguments, the comparisons, alone and in `IF`, the errors, arrays of strings, `IP` with a string expression, `IP$` and `MAC$`, `TIME$`, `GET`, `READ`, `DATA`, and `RESTORE`, with a quoted comma and empty items, `LIST` of their tokens, `INPUT` of strings, and a program that fills a small heap until it is swept, again and again. |
 | `mach` | The ROM, with `--step-time` and `test/mach.bas` typed | `TI`; `FOREGROUND` and `BACKGROUND` by number and by red, green, and blue, read back from the screen's words; `CURSOR` to a place, its limits, `ON`, `OFF`, and the styles; `RCURSOR`; their errors and `LIST`; `KEY`, its errors, and the signature of the keys; and `SLEEP`, timed with `TI`, broken by CTRL-C and gone on with `CONT`. |
 | `dbg` | The ROM, with `--step-time` and `test/dbg.bas` typed | `TRACE ON` over `FOR`, `GOSUB`, and `STOP`, and `CONT`; `STEP` after a `STOP`, into a `GOSUB`, up to an error and `Can't continue`, and after a line typed before it; `TRACE` and `STEP`'s errors; `TRACE` with `STEP`; the reversed statement on the screen, read with `PEEK`, in `LIST`'s colors and with `LISTO 1`, and in the screen's last row, up to the line's end and over a wrap, with the cells after it not reversed; `STEP` into a `PROC` and a `TRAP`'s handler, and over a function over lines; `STOP` in a function over lines, with no line shown; the break key and `STEP`; and `ON FRAME`'s handler between the steps; `VARS` with no variables, in a program, and after a stop, with each kind, a never-assigned name and a function's parameter left out, and a long string cut, its colors with `LISTO 3` and `LISTO 1`, `VARS 1`'s `Syntax error`, and `VARS` after `CLR`; `WHERE` with no frames, in a program, in a function over lines, after an error there, with the variables of the `PROC` it shows, `RETURN` and `CONT` after it, after a typed error, with a typed `FOR`, `WHERE 1`'s `Syntax error`, after `CLR` and an edit, in a `TRAP`'s handler, and in `ON FRAME`'s handler; the frames of an error in a `PROC` that a typed line called, 40 times with no `Out of memory`, kept for `WHERE` and `VARS`, dropped by the next line with the `LOCAL`s set back, and gone on with by `ENDPROC` (#236); the frames of a typed line, with `RETURN` and `NEXT` after a typed line that took its place, or that the tokenizer did not end, and after a short one, and a typed `PROC` and a typed `LOOP` of the program's `DO`; `BREAK` set, set again, listed, and removed, at a line that is not there, a 9th, with `CONT` and `STEP` from its stop, in a `PROC` and a function over lines, with `TRACE`, after `RENUMBER` and an edit, with no number, in a program, after `NEW`, and of a deleted line, which `RENUMBER` removes. |
 | `prof` | The ROM, with `--step-time` and `test/prof.bas` typed | `PROFILE` with no counts, and its `Syntax error`s; `PROFILE ON` before `RUN`, with a function on one line, a function over lines, a `PROC`, and a `GOTO`, listed as routines and lines; the counts kept by `PROFILE OFF`, and cleared by `PROFILE ON`; the debugger's words of `PROFILE ON` and `OFF`; no counts after an edit; `PROFILE ON` and `OFF` in a program, and its counts after `CLR`, with no routines; the handler of `ON FRAME GOSUB`; a line cut to the row, and one after a `GOTO`; `PROFILE` with `TRACE`; and no time counted from a `STOP` to `CONT`. |
@@ -2737,7 +2774,7 @@ make names the target that failed. These are the steps:
 | `wav` | The ROM, with `--step-time`, `--pcm-wav`, and `test/wav.bas` typed, on a card with the files of `test/wav_card.py` | WAV files: one that is not there, one that is no WAV file, and ones of a rate below 1000, of floats, of 24 bits, and with no data, each an error; 8-bit mono longer than the FIFO, timed, with no underrun until its end; 8-bit stereo, 16-bit mono in a slot, and 16-bit stereo after another chunk, with `DIR` while it plays; 8-bit mono whose `fmt` chunk has an odd size, and so a pad byte; a file shorter than its data says; `SAMPLE` alone; `SAMPLE`s that replace one another, with no handle left open; an error that `TRAP` takes; and a file that plays on after `END`. |
 | `snd_none` | The ROM alone, with `--no-sound` | The error `No sound` of `OPM`, `SOUND`, `VOL`, and `ENVELOPE`, typed and trapped. |
 | `int` | The ROM alone, with `test/int.bas` typed | The names with `%`: a value cut toward zero, the largest and smallest word, and a value past them; `%` in a function's and a procedure's name; arrays with `%` of one and two dimensions, and their errors; `INPUT`, with a value past a word and a subscript outside, `GET`, `FOR`, `RCURSOR`, `READ`, `LOCAL`, and the parameters into them; `A`, `A%`, and `A$` side by side, `LIST`, and the layout of an array with `%` in memory. |
-| `spr` | The ROM alone, with `test/spr.bas` typed | `MOVSPR`, `SPRITE`, `SPRCOLOR`, `SPRDEF`, and `SPRITE OFF`, each read back from the words of the block for video and the mode word; their errors, which leave the words as they were; and a program whose `END` leaves its sprite shown. |
+| `spr` | The ROM alone, with `test/spr.bas` typed | `MOVSPR`, `SPRITE`, `SPRCOLOR`, `SPRDEF`, and `SPRITE OFF`, each read back from the words of the block for video and the mode word; `SPRCHAR` with characters of the ROM and of the font RAM, in each column and row, those past column 3, a blank, and an empty string, read back from the bitmaps; their errors, which leave the words as they were; and a program whose `END` leaves its sprite shown. |
 | `char` | The ROM, with `test/char.bas` typed | `CHAR` with `CHR$(0)` and `CHR$(13)`, the cursor left where it was, its colors, the columns and rows off the screen, and the last row, which does not scroll; `SCRCHR` and `SCRCOL`; `SCROLL` of a rectangle, whose colors move too, with what is around it, the cursor kept, one cell, and the last column; their errors and `LIST`. |
 | `window` | The ROM, with `test/window.bas` typed | `WINDOW` (#227): a line past the right edge, the scroll of the window alone, the commas, `TAB`, `SPC`, `CHR$(9)`, and `CHR$(8)` in it, `CURSOR` and `INPUT` outside it, which leave its cursor alone, `CLS` of the window in a color, `WINDOW` alone, the end at `STOP` with no window after `CONT`, the end at `READY.`, the errors of the corners and the arguments, and `LIST`. The screen at the end is compared too. |
 | `graphic` | The ROM, with `test/graphic.bas` typed | `GRAPHIC`, `DOT`, `RDOT`, and `PALETTE` in each mode, read back from the screen's words, the palette, and the mode word; `GRAPHIC 2, CLR`'s palette; the pixels off the picture; the sprites' bit and the attributes' kept; the text at `READY.`; their errors; a program that stops in the chunky mode, `CONT`, `END` in the bitmap mode, and `LIST`; an error that `TRAP` takes, which keeps the picture; and CTRL-C in a picture. |
@@ -2824,17 +2861,17 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 991 | 307 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1717 | 39 |
-| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1891 | 52 |
-| `basic_cmd.nasm` | The routines of the statements that were the commands | 1293 | 308 |
-| `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2325 | 333 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 995 | 311 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1719 | 39 |
+| `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1895 | 52 |
+| `basic_cmd.nasm` | The routines of the statements that were the commands | 1304 | 308 |
+| `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2327 | 333 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 192 | 44 |
 | `basic_dis.nasm` | The disassembler of `DIS` | 744 | 81 |
 | `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1162 | 5 |
-| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1375 | 11 |
+| `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1377 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 877 | 45 |
-| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 1059 | 11 |
+| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 1130 | 11 |
 | `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 500 | 20 |
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 1950 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 714 | 22 |
@@ -2843,8 +2880,8 @@ table, and `make romsize` writes it again.
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
-| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1503 | 1503 |
+| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1524 | 1524 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 21395 | 2837 |
+| In all | | 21512 | 2862 |
 <!-- /romsize basic -->

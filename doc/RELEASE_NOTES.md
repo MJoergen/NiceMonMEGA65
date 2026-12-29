@@ -29,6 +29,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   keywords of BASIC, so a saved program with a variable of one of those
   names gets a `Syntax error`
   ([#245](https://github.com/MJoergen/NiceMonMEGA65/issues/245)).
+- `IP$`, `MAC$`, and `SPRCHAR` are new keywords of BASIC too, with the
+  same effect on a variable of one of those names
+  ([#265](https://github.com/MJoergen/NiceMonMEGA65/issues/265)).
 - `BASIC-V4.0.2.ROM` calls the monitor's new entries, so it needs a core
   of V4.0.2: an older core passes over it and runs its own BASIC. A
   card's `BASIC-V4.0.1.ROM` replaces the BASIC of a core of V4.0.2, and
@@ -61,8 +64,19 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   16 balls and physics alone, a port of a game in Ruby. The cursor keys
   turn the aim, and SPACE, held and released, shoots
   ([#259](https://github.com/MJoergen/NiceMonMEGA65/issues/259)).
+- BASIC's `IP$` gives the board's IP address as text, such as
+  `192.168.1.65`, and `0.0.0.0` while it has none, and `MAC$` its MAC
+  address, such as `02:4E:49:43:45:06`, so a program needs no `PEEK`
+  for them: `IF IP$ = "0.0.0.0" THEN DHCP`. `SPRCHAR B, C, R, A$ [, I]`
+  writes text into a sprite's bitmap, in the size of the text on the
+  screen, 2 rows of 4 characters to a bitmap, for a score that moves
+  with a sprite, or a line of text that scrolls by the pixel.
+  `examples_basic/weather.bas` now has no `PEEK` and no `POKE`: its
+  ticker is written with `SPRCHAR` and moved with `MOVSPR`. It needs
+  V4.0.2 or later
+  ([#265](https://github.com/MJoergen/NiceMonMEGA65/issues/265)).
 - In `examples_basic/tennis.bas`, you jump with W or the cursor key up,
-  and the computer jumps too. It now needs V4.0 or later
+  and the computer jumps too
   ([#254](https://github.com/MJoergen/NiceMonMEGA65/issues/254)). The
   key 2 starts a game of two players on one keyboard, with A, D, and W,
   and the cursor keys, and 1 a game against the computer
@@ -70,7 +84,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   two MEGA65s on one network starts an online game between them, with
   no address to type. Two boards of one kind need different MAC
   addresses, which the game says
-  ([#260](https://github.com/MJoergen/NiceMonMEGA65/issues/260)).
+  ([#260](https://github.com/MJoergen/NiceMonMEGA65/issues/260)). The
+  game now needs V4.0.2 or later, as it reads the board's addresses
+  with `IP$` and `MAC$`.
 - `tools/nicemon.py view` shows the board's screen in a web browser of a
   PC, the text and the graphics with the sprites, and types on the board
   from there. It needs no new core. It pauses the program for 5% of the

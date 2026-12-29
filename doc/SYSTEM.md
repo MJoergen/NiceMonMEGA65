@@ -450,8 +450,8 @@ sprites' words for a row of the grid just before it shows the row, and
 for the first row at the end of the vertical blank, some 0.6 ms after
 the frame counter counts. So a program that changes its sprites right
 after the frame counter changes, within that time, has the display show
-no frame half changed. BASIC's `SPRITE`, `MOVSPR`, `SPRCOLOR`, and
-`SPRDEF` write these words
+no frame half changed. BASIC's `SPRITE`, `MOVSPR`, `SPRCOLOR`,
+`SPRDEF`, and `SPRCHAR` write these words
 ([basic/README.md](../basic/README.md#sprites)).
 
 ### The font

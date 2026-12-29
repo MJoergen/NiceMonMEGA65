@@ -15,9 +15,11 @@
 ;
 ; The statements are routines as those of basic_cmd.nasm are, which
 ; basic.nasm calls with their arguments in R1-R3. IP, which shows and
-; writes the IP address, is in basic_cmd.nasm. TFTP takes its bytes
-; with bin_char of basic_cmd.nasm, as LOAD from the card does, and gets
-; those of a write from flush, as SAVE to the card writes them.
+; writes the IP address, is in basic_cmd.nasm, with MAC and MAC$; IP$,
+; the address as a string, is here, beside UDPIP$ (issue #265). TFTP
+; takes its bytes with bin_char of basic_cmd.nasm, as LOAD from the card
+; does, and gets those of a write from flush, as SAVE to the card writes
+; them.
 
 NTP_PORT        .EQU    123             ; the time server's UDP port (RFC 4330)
 NTP_TRIES       .EQU    3               ; the queries that NTP sends
@@ -50,7 +52,9 @@ T_SEND          .EQU    K_SEP*K+8       ; SEND,
 T_CLOSE         .EQU    K_SEP*K+9       ; and CLOSE,
 T_UDPS          .EQU    K_SFN*K+12      ; of UDP$,
 T_UDPIPS        .EQU    K_SFN*K+13      ; of UDPIP$,
-T_UDPPORT       .EQU    K_FN*K+0x200003  ; and of UDPPORT
+T_UDPPORT       .EQU    K_FN*K+0x200003  ; of UDPPORT,
+T_IPS           .EQU    K_SFN*K+24      ; of IP$,
+T_MACS          .EQU    K_SFN*K+25      ; and of MAC$ (basic_cmd.nasm)
 
 ; UDP OPEN [P], UDP SEND A$, P, D$, UDP CLOSE, and UDP alone, which
 ; shows the port, or 0 while the endpoint is closed. OPEN opens it with
@@ -132,6 +136,12 @@ f_udps
         ?Z      JMP     s_push          ; "", with no block of the heap
                 MOVE    R1, V_TBUF
                 JMP     s_text
+
+; IP$: the Ethernet station's IP address, as IP shows it, with dots, or
+; 0.0.0.0 while it has none (issue #265)
+f_ips
+                MOVE    R5, @E_IP
+                JMP     s_ip
 
 ; UDPIP$: the IP address of the last datagram's source, with dots, through
 ; putc into V_SCR, or 0.0.0.0 before the first. s_ip: that of the IP

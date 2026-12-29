@@ -673,7 +673,7 @@ s_num_arg
 SFNS
                 .DAT    f_chr, f_str, f_hex, f_left, f_mid, f_right, f_time, f_err, f_ds, f_http, f_url
                 .DAT    f_dirs, f_udps, f_udpip, f_string, f_upper, f_lower, f_trim, f_bin
-                .DAT    f_tcps, f_tcpip, f_unpack, f_tcpus, f_sshk
+                .DAT    f_tcps, f_tcpip, f_unpack, f_tcpus, f_sshk, f_ips, f_macs
 
 ; CHR$(N): the character of code N, 0 to 255
 f_chr

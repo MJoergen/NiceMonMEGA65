@@ -358,9 +358,10 @@ and a worked example.
   the indent and the colors of `LISTO` (#174), and the call of
   `ON FRAME GOSUB`'s handler (#193).
 - `basic_cmd.nasm`: the statements that were the monitor's commands,
-  `SAVE` and `LOAD` of a program's text (#60), and `CD` (#217).
+  `SAVE` and `LOAD` of a program's text (#60), `CD` (#217), and `MAC$`
+  (#265).
 - `basic_net.nasm`: `DHCP`, `NTP`, TFTP, `HTTP$` and `URL$` (#170), UDP
-  (#194), and TCP (#207), with TLS (#235).
+  (#194), TCP (#207), with TLS (#235), and `IP$` (#265).
 - `basic_time.nasm`, `TIME`; `basic_dis.nasm`, `DIS`;
   `basic_edit.nasm`, the screen editor (#118), with `FIND` and `CHANGE`
   (#162); `basic_str.nasm`, the strings (#116), with `DATA`, `READ`,
@@ -370,8 +371,9 @@ and a worked example.
 - `basic_trap.nasm`: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$` (#120),
   with `DS`, `DS$`, and the failures as errors (#158).
 - `basic_mach.nasm`: `TI`, `SLEEP`, the colors, and the cursor (#121),
-  `USR` (#179), the sprites (#192), `CHAR`, `SCRCHR`, and `SCRCOL`
-  (#196), and `GRAPHIC`, `DOT`, `RDOT`, and `PALETTE` (#204).
+  `USR` (#179), the sprites (#192), with `SPRCHAR` (#265), `CHAR`,
+  `SCRCHR`, and `SCRCOL` (#196), and `GRAPHIC`, `DOT`, `RDOT`, and
+  `PALETTE` (#204).
 - `basic_snd.nasm`: the sound (#178), `OPM` to `RSAMPLE`, and its tick.
 - `basic_file.nasm`: the data files (#180, #186), `DOPEN#` to `DIR$`.
 - `basic_dbg.nasm`: `TRACE`, `STEP`, `VARS`, `WHERE`, and `BREAK`
@@ -433,7 +435,7 @@ its tests, and `doc/TLS.md` its design.
       `sieve.nasm`, above its `HIMEM` and calls it with `USR`.
     - `weather.bas`, the weather display with `HTTP$` (#170), and the
       BBC's news under it in a ticker of sprites, over `TCP OPEN`'s
-      `TLS` (#235).
+      `TLS` (#235), with no `PEEK` and no `POKE` (#265).
     - `chess.bas`, a very simple chess program after nice_chess, its
       pieces drawn from DejaVu Sans by `chess_pieces.py` (Pillow), and
       its drawn board tested under the Nexys4DDR's size of the RAM;

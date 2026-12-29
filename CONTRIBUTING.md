@@ -1226,6 +1226,9 @@ them in real time with no underrun, while the Nexys4DDR must answer
 `No sample player`. A line with `MOVSPR`, `SPRITE`, and `SPRITE OFF`
 (#192) must leave the sprites' words and bit 8 of the mode word as
 they say on the MEGA65, and answer `No sprites` on the Nexys4DDR.
+A line with `SPRCHAR` (#265) must write a full block and a blank of the
+character ROM into a bitmap on the MEGA65, and answer `No sprites` on
+the Nexys4DDR.
 A line with `GRAPHIC`, `DOT`, `RDOT`, and `PALETTE` (#204) must read
 back a pixel of each mode and the palette's color on the MEGA65, where
 `GRAPHIC 1` and `PALETTE` must answer `No graphics` on the Nexys4DDR,
@@ -1234,6 +1237,8 @@ A line with `STR$` and decimals must print 0.05 with one decimal as
 0.1, as C does, the number just below it as 0.0, and 0.5 with none as
 0: BASIC tells them apart with the FPU's `XMUL`, which no other check
 runs on the board.
+A line with `IP$` and `MAC$` (#265) must print the addresses of the
+station's registers, which it prints in hex beside them.
 A program with `COMPILE` (#219) must print the same from a function
 over lines before and after it, at least 4 times as fast after it, and
 the line of an error in the code. A sieve with `FOR`, an array, and

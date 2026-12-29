@@ -46,6 +46,10 @@
 ; statement first checks that the system has the sprites, as a board
 ; without them, the Nexys4DDR, has RAM in the block for video.
 ;
+; SPRCHAR (issue #265) writes text into a bitmap, from the glyphs of the
+; font that the screen shows, at half their size, which is the size of
+; the screen's text, as a sprite's pixel is two of the screen's each way.
+;
 ; GRAPHIC, DOT, RDOT, and PALETTE (issue #204) show the chunky mode and
 ; the bitmap mode of the mode word's bits 7..0, and write and read their
 ; pixels in the PIC_WORDS words from SCREEN, which the text's words begin.
@@ -77,6 +81,9 @@ SPR_PAL         .EQU    0xFFFD1000      ; its palette at 16N,
 SPR_BITMAP      .EQU    0xFFFD4000      ; and bitmap B at 128B, 4 words a row, or 8 for two of 8 bits a pixel
 SPR_N           .EQU    128             ; the sprites, and the bitmaps
 SPR_BITS        .EQU    0xD98BAC        ; the bits of SPRITE's P, EX, EY, MX, MY, and C, from the low end
+SCR_FONT        .EQU    0xFFFFFF86      ; the font base: FONT_RAM shows the font RAM, and any other value
+FONT_RAM        .EQU    0xFFFE0000      ; the character ROM, FONT_ROM, a glyph of code C at 32C in each,
+FONT_ROM        .EQU    0xFFFE2000      ; 32 rows of 16 pixels, the leftmost in bit 15
 GR_MODES        .EQU    0xFF            ; the mode word's bits of the mode: 0 the text, 1 the chunky mode, 2 the bitmap mode
 GR_KEEP         .EQU    0x300           ; and those that a change of the mode keeps: bit 8, the sprites, and bit 9, the attributes of the text
 GR_PAL          .EQU    0xFFFD2000      ; the bitmap mode's palette, 256 words of 0x00RRGGBB
@@ -1007,6 +1014,85 @@ spr_digit
         ?C      JMP     err_quant
                 CMP     R1, 16
         ?!C     JMP     err_quant
+                RET
+
+; SPRCHAR B, C, R, A$ [, I]: the characters of A$ into bitmap B from
+; column C, 0 to 3, of row R, 0 or 1, as text of the screen's size (issue
+; #265). A character is 8 by 16 pixels of a bitmap, a word a row: every
+; other row and every other pixel of its glyph of 16 by 32, rows 1, 3,
+; and so on, and of each row bits 14, 12, and so on. A set pixel gets the
+; color I, 1 to 15, by default 1, and a clear one 0, so all the pixels of
+; a character's place are written. The characters past column 3 are
+; dropped. The glyphs are those of the font shown: the font RAM while the
+; font base selects it, else the character ROM. A number past its limits
+; is an Illegal quantity, and nothing is written then. R10 is the first
+; word of the next character in the bitmaps, R11 the font, and R12 the
+; color; R9 points to the characters, and R7 counts those left.
+st_sprchar
+                CALL    spr_check
+                CALL    spr_num         ; B
+                SHL     R10, R1, 7
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    eval_word       ; C
+                CMP     R1, 4
+        ?!C     JMP     err_quant
+                ADD     R10, R10, R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    eval_word       ; R
+                CMP     R1, 2
+        ?!C     JMP     err_quant
+                SHL     R1, R1, 6       ; 16 rows of 4 words
+                ADD     R10, R10, R1
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                CALL    sexpr           ; A$
+                ONE     R12
+                CMP     @R8, T_COMMA
+        ?!Z     JMP     :+
+                MOVE    R8++, R8
+                CALL    eval_word       ; I
+                MOVE    R12, R1
+                DEC     R1, R1
+                CMP     R1, 15
+        ?!C     JMP     err_quant
+:
+                CALL    stmt_end
+                MOVE    R11, FONT_ROM
+                CMP     @SCR_FONT, FONT_RAM
+        ?Z      MOVE    R11, FONT_RAM
+                CALL    s_top           ; R1 the characters, R2 their count
+                CALL    s_drop
+                MOVE    R9, R1
+                MOVE    R7, R2
+spc_char
+                DEC[M]  R7, R7
+        ?N      RET
+                AND     R5, @R9++, 0xFF
+                SHL     R5, R5, 5       ; the glyph, 32 rows
+                ADD     R5, R5, R11
+                MOVE    R6, R10
+                MOVE    R4, 16          ; the rows left
+spc_row
+                MOVE    R1, @1[R5]      ; rows 1, 3, and so on
+                ADD     R5, R5, 2
+                CLR     R3
+                MOVE    R2, 8           ; the pixels left
+:
+                SHL     R3, R3, 4
+                AND[M]  R0, R1, 0x4000  ; bits 14, 12, and so on
+        ?!Z     OR      R3, R3, R12
+                SHL     R1, R1, 2
+                DEC[M]  R2, R2
+        ?!Z     JMP     :-
+                MOVE    @SPR_BITMAP[R6], R3
+                ADD     R6, R6, 4
+                DEC[M]  R4, R4
+        ?!Z     JMP     spc_row
+                MOVE    R10++, R10
+                AND[M]  R0, R10, 3      ; 0 past column 3
+        ?!Z     JMP     spc_char
                 RET
 
 S_NOSPR         .ASCII_B 'No sprites'

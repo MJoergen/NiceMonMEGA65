@@ -36,7 +36,9 @@ which `LOAD` passes over.
 need V3.4 or later, and on an older version they stop with a `Syntax
 error`. `chess.bas`, `connect4.bas`, `gomoku.bas`, and `billiard.bas`
 compile procedures too, so they need V3.5 or later.
-`tennis.bas` needs V4.0 or later, and `weather.bas` V4.0.1 or later.
+`tennis.bas` and `weather.bas` read the board's addresses with `IP$`
+and `MAC$`, and `weather.bas` writes its ticker with `SPRCHAR`, so they
+need V4.0.2 or later.
 
 ## The tools
 
@@ -290,10 +292,11 @@ where to read about NICE assembly.
 [examples_c/weather.c](../examples_c/README.md#the-weather-display),
 `weather.bin`, rewritten in BASIC: the screen, the keys, the fetch, and
 the text of the answer, with the news of the BBC under it, a ticker of
-headlines. It needs a BASIC with `TCP OPEN`'s `TLS`, that of V4.0.1 or
-later ([basic/README.md](../basic/README.md#http)). On the Nexys4DDR,
-whose ROM has no TLS, the box of the news says so, and the weather
-works.
+headlines. It has no `PEEK` and no `POKE`: BASIC's statements do all
+of it. It needs a BASIC with `IP$` and `SPRCHAR`, that of V4.0.2 or
+later ([basic/README.md](../basic/README.md#text-in-a-sprite)). On the
+Nexys4DDR, whose ROM has no TLS, the box of the news says so, and the
+weather works.
 
 ### Running it
 
@@ -364,26 +367,31 @@ The program writes its texts with `CHAR`, which cuts them at the
 screen's edges. Its colors are words of the screen, such as
 `0x036FFF00` for white on blue, as `weather.bin` has them, and
 `PROCCOLOR` turns one into `BACKGROUND` and `FOREGROUND`. The clock's
-large digits are written with `POKE`, a word for each character with
-its color. The clock's blocks and the wind's arrows are the character
-ROM's, at `0x80`–`0x99`.
+large digits are written with `CHAR` too, a string of blocks and
+blanks for each row of a digit. The clock's blocks and the wind's
+arrows are the character ROM's, at `0x80`–`0x99`. The address in the
+top bar is `IP$`.
+
+The program finds out whether the board has sprites with `SPRITE OFF`
+under a `TRAP`: without them it is an error, and the handler clears
+`HS`.
 
 The ticker is 22 sprites side by side, each 32 pixels wide with 4
 characters in its bitmap, which the handler of `ON FRAME GOSUB` moves
-a pixel to the left each frame. A pixel of a sprite is 2×2 pixels of
-the screen, so a character of 16×32 pixels of the font is 8×16 in a
-sprite: `PROCTDRAW` takes every other row of its glyph in the
-character ROM, and every other pixel of the row, with a table of 256
-words, `E4%`, from a byte to its 4 pixels. When the leftmost sprite
-has gone past the left edge, it goes to the right of the last, beyond
-the right edge, and the handler draws its next 4 characters, one in
-each of the next 4 frames. Two more sprites, in the color of the
-screen's background, cover columns 0 and 79, so that the text starts
-and ends at the box's edges. `PROCTDRAW`, `PROCTMOVE`, which writes
-the sprites' positions with `POKE`, and `PROCTPREP`, which fills the
-table, are compiled with `COMPILE`, so the handler runs some 4,000
-instructions a frame in `niceemu`, and some 9,000 in a frame that draws
-a character.
+a pixel to the left each frame, with a `MOVSPR` for each. A pixel of a
+sprite is 2×2 pixels of the screen, so a character of 16×32 pixels of
+the font is 8×16 in a sprite, and `SPRCHAR` writes it there: every
+other row of its glyph, and every other pixel of the row. When the
+leftmost sprite has gone past the left edge, it goes to the right of
+the last, beyond the right edge, and the handler writes its next 4
+characters, one in each of the next 4 frames. Two more sprites, in the
+color of the screen's background, cover columns 0 and 79, so that the
+text starts and ends at the box's edges: their bitmap is a full block,
+`CHR$(0x88)`, of `SPRCHAR`. The handler runs as lines, some 14,000
+instructions a frame in `niceemu`, and some 17,000 in a frame that
+writes a character. `niceemu --step-time` counts 16,667 instructions
+to a frame, so there the ticker leaves the rest of the program little
+time.
 
 The clock and the ticker stop while a fetch waits, for a second or so,
 where `weather.bin` fetches while it runs.
@@ -1143,7 +1151,7 @@ The picture is the screen in the middle of a rally, in `niceemu`. The
 two semicircles and the ball are sprites, and everything else is text.
 
 The game needs the sprites of the MEGA65. The Nexys4DDR has none, and
-there the game prints `THIS NEEDS NICEMONMEGA65 V4.0 WITH SPRITES.`
+there the game prints `THIS NEEDS NICEMONMEGA65 V4.0.2 WITH SPRITES.`
 and ends.
 
 ### Running it
@@ -1259,7 +1267,7 @@ music leaves free: a blip when a player hits the ball, a click off a
 wall or the net, three notes for a point, and a tune at the game's end.
 
 **The online game** needs only `UDP OPEN`, `UDP SEND`, and `UDP$`, on
-port 6510. One board, the host, runs the game. In each frame the guest
+port 6510, and the board's own addresses, `IP$` and `MAC$`. One board, the host, runs the game. In each frame the guest
 sends which of its keys are held, and draws what the host sends: where
 the ball and the players are, the score, and the state of the game, 25
 bytes in all.
@@ -1269,12 +1277,12 @@ bytes in all.
   acknowledged or sent again. The presses of P and N, and the hits that
   make a sound, are sent as counts, so none is missed when a datagram is
   lost.
-- A board that looks for another sends its MAC address to everyone,
-  `255.255.255.255`, twice a second. The one with the lower address is
+- A board that looks for another sends its MAC address, the 17
+  characters of `MAC$`, to everyone, `255.255.255.255`, twice a second. The one with the lower address is
   the host. The other answers with its keys, which starts the game.
 - `PROCRECV` reads `UDP$` until it is empty before the frame's
   `UDP SEND`, which would keep only one of the datagrams that wait.
-- Each datagram starts with `NT` and a version, `CHR$(1)`, which a change
+- Each datagram starts with `NT` and a version, `CHR$(2)`, which a change
   of their format must raise.
 - `UDP SEND` asks for the other board's MAC address about once a minute,
   and waits up to 3 seconds for it. An error then ends the online game,

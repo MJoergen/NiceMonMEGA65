@@ -153,7 +153,7 @@ READY.
 940 CLS: DUMP 0x2800, 1: DIS 0x2800, 1: S = 0xFFFF0000
 950 PRINT HEX$(PEEK(S)); " "; HEX$(PEEK(S + 9)); " "; HEX$(PEEK(S + 80)); " "; HEX$(PEEK(S + 89)); " "; HEX$(PEEK(S + 126)): END
 960 HELP: RCURSOR C, R: S = 0xFFFF0000 + 80 * R
-970 PRINT HEX$(PEEK(S - 80)); " "; HEX$(PEEK(S - 60)); " "; HEX$(PEEK(S - 2080)); " "; HEX$(PEEK(S - 2155))
+970 PRINT HEX$(PEEK(S - 80)); " "; HEX$(PEEK(S - 60)); " "; HEX$(PEEK(S - 2160)); " "; HEX$(PEEK(S - 2235))
 980 END
 985 CLS: LIST 50: S = 0xFFFF0000
 990 PRINT HEX$(PEEK(S + 10)); " "; HEX$(PEEK(S + 14)); " "; HEX$(PEEK(S + 19)); " "; HEX$(PEEK(S + 28)); " "; HEX$(PEEK(S + 36))
@@ -207,6 +207,7 @@ DIS [A] [, N]       disassemble N instructions from A, or the next ones
 IP ["A.B.C.D"]      show the IP address, or set it, such as "192.168.1.65"
 DHCP                get the IP address from a DHCP server
 MAC ["MAC"]         show the MAC address, or set it, "02:4E:49:43:45:01"
+IP$, MAC$           the IP address, 0.0.0.0 for none, and the MAC address, as text
 BAUD [RATE]         show the UART baud rate, or set it, such as 921600
 TIME ["D T"]        show the local time, or set it, "2026-11-11 14:30:00"
 NTP ["S"] [, "Z"]   set it from time server S, Z local time less UTC, "+01:00"
@@ -334,6 +335,7 @@ MOVSPR N, X, Y      the top left of sprite N to X, Y, on a grid of 640 by 512
 SPRCOLOR N, I, R, G, B  color I, 1 to 15, of sprite N: R, G, B each 0 to 255
 SPRDEF B, R, A$     row R, 0 to 31, of bitmap B: 32 hex digits, . for 0, clear
 SPRDEF B, R, A$     64 hex digits, two a pixel: row R of the 8-bit image of B
+SPRCHAR B, C, R, A$ [, I]  A$ in bitmap B, column C 0-3, row R 0-1, color I
 KEY(N)              -1 while the key with USB HID ID N is held, else 0
 FRAME               the frames that the screen has shown, about 60 a second
 FRAMELINE           in ON FRAME's handler, the line that ran before it, else -1

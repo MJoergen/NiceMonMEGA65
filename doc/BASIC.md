@@ -1189,6 +1189,34 @@ BASIC uses the FPU's.
   MEGA65 instead of 377, so that a picture never writes over it, for
   BASIC and for every program. Four new keywords, in 331 words with
   their help, where about 300 were guessed (measured 2026-12-12).
+- **`SPRCHAR B, C, R, A$ [, I]`, `IP$`, and `MAC$`** (#265, written on
+  2026-12-29) took the last `PEEK` and `POKE` out of `weather.bas`.
+  `SPRCHAR` writes text into a bitmap of the sprites, which nothing of
+  BASIC could: no function reads the font, and `SPRDEF` writes whole
+  rows of hex digits. A pixel of a sprite is two of the screen's each
+  way, so a character at the screen's size is 8 by 16 pixels, every
+  other row and every other pixel of its glyph, rows 1, 3, and so on
+  and bits 14, 12, and so on, as the ticker of `weather.bas` took them
+  before. Its place is a column, 0 to 3, and a row, 0 or 1, and not a
+  pixel: a word of a bitmap is 8 pixels, a character's width, so a
+  column is a word, and the routine needs no shifts over two words. A
+  column or a row past the bitmap is an `Illegal quantity`, and the
+  characters past column 3 are dropped, as `CHAR` drops those past the
+  screen's edge. A clear pixel is written as 0, so a blank erases, and
+  the color is 1 to 15, as in `SPRCOLOR`. It writes 4 bits a pixel
+  alone, so a sprite of 255 colors (#233) shows no text of it. The
+  glyphs are those of the font shown, the font RAM while the font base
+  selects it, so a program's own glyphs go into a sprite too. `IP$` is
+  the station's address as `UDPIP$` gives one, `0.0.0.0` for none, on
+  the same routine, and `MAC$` the MAC address as `MAC` shows it, on
+  that statement's digits, which now go through a routine in R9. A
+  function that reads a row of a glyph was not taken: a program would
+  then build `SPRDEF`'s strings of 32 digits from it, which is longer
+  than the `POKE`s were. Three new keywords, in 117 words with their
+  help, 71 of them `SPRCHAR`'s routine (measured 2026-12-29). The
+  ticker's handler, which was compiled, now runs as lines, with a
+  `MOVSPR` for each of its 22 sprites: some 14,000 instructions a frame
+  in `niceemu` where it had 4,000.
 
 ### Sound
 
@@ -1438,7 +1466,8 @@ program that reads a web service would have had them again.
   and no IP address or DNS server `ER` 5, as for TFTP.
 - **No DHCP of its own.** `HTTP$` needs an IP address and a DNS
   server, from `DHCP`, as `NTP` and `LOAD` from a server do. A
-  program does `IF PEEK(0xFFFFFFB0) = 0 THEN DHCP` first.
+  program does `IF PEEK(0xFFFFFFB0) = 0 THEN DHCP` first, and since
+  #265 `IF IP$ = "0.0.0.0" THEN DHCP`.
 - **It waits**, up to 20 seconds for the answer, and polls the console
   as `SLEEP` does, so CTRL-C breaks it. Before that, the monitor's
   `dns_lookup`, up to about 9 seconds, and the ARP of `tcp_open`, up
@@ -2775,7 +2804,7 @@ Each has an issue, under #54.
     `RENUMBER`, #221, as [Listings](#listings) has them; and `WADD`
     and `ROR`, #224, `SCROLL` and `RINSTR`, #226, and `FRAMELINE`,
     #228, in V3.4, and `PACK` and `UNPACK$`, #225, and `WINDOW`,
-    #227, in V3.5.
+    #227, in V3.5; and `SPRCHAR`, `IP$`, and `MAC$`, #265, in V4.0.2.
 
 ## What the stages need of the monitor
 

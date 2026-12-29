@@ -493,11 +493,19 @@ LOAD_TAIL = \rload\r41001 7\003sys 0x40000\rdump 0x41000, 4\rdump 0x5C7FF, 1\rha
 # mode word, SPRITE N, ON with a bitmap and without, which sets bit 8 of
 # the mode word, SPRITE N, OFF, which keeps the bitmap, SPRCOLOR,
 # SPRDEF with hex digits in both cases and dots, of a string expression
-# too, and SPRITE OFF, which hides all and clears bit 8. Then the
+# too, SPRCHAR (issue #265), and SPRITE OFF, which hides all and clears
+# bit 8. SPRCHAR writes an A, and a g, a full block, and an X from
+# column 2, whose X is dropped, in the color 15, which the dump of the 16
+# rows shows; a blank, which erases, an empty string, which writes
+# nothing, and CHR$(0); a character in the last column and row of the
+# last bitmap; and two of a glyph in the font RAM, shown meanwhile, whose
+# even rows and odd bits are left out. Then the
 # errors: numbers past their limits, a missing ON, a missing number, a
-# string of 31, of 33, and with a G, which leave the row as it was, and
-# a number for the string; and LIST and RUN of a program whose END
-# leaves its sprite shown. No sprites cannot happen in niceemu.
+# string of 31, of 33, and with a G, which leave the row as it was,
+# SPRCHAR's numbers past their limits, a number for its string, and a
+# sixth argument, and a number for SPRDEF's string; and LIST and RUN of
+# a program whose END leaves its sprite shown. No sprites cannot happen
+# in niceemu.
 # kw: a keyword where a variable's name goes (issue #164), test/kw.bas
 # typed line by line: the Syntax error that names it, at the start of a
 # statement, in a direct line and in a program, and in FOR, NEXT's
@@ -646,6 +654,11 @@ LOAD_TAIL = \rload\r41001 7\003sys 0x40000\rdump 0x41000, 4\rdump 0x5C7FF, 1\rha
 # variable of a string never assigned, the Illegal quantities of the
 # functions, and String too long past 255 characters. Arrays of strings,
 # empty after DIM. IP with a string expression and with a variable,
+# IP$ and MAC$ (issue #265), with their lengths, a MAC address written
+# and read back, which is more than the one after reset, IP$ of no
+# address, 0.0.0.0, each as a variable, a Syntax error that names the
+# keyword, and as a number, a Type mismatch, and a program's line with
+# both, which LIST shows with blanks around its +.
 # TIME$ set and read, and set to no time, GET of a key, and an edit,
 # which keeps a string, and CLR, which drops it. READ of numbers and
 # strings from DATA, with a quoted comma, blanks around the items, a

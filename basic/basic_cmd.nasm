@@ -28,8 +28,10 @@
 ; clock of the time of day, is clock_cmd of basic_time.nasm, which
 ; basic.nasm calls itself (issue #109). DIS, DHCP, NTP, and LOAD and DIR
 ; from a TFTP server are in basic_dis.nasm and basic_net.nasm, and use
-; the routines of this file. All of them reach the monitor through the
-; entries of the dispatch table alone (issue #152).
+; the routines of this file. MAC$, the MAC address as a string, is the
+; one function here, with the digits that MAC shows (issue #265). All of
+; them reach the monitor through the entries of the dispatch table alone
+; (issue #152).
 
 UART_BAUD       .EQU    0xFFFFFF9F      ; the UART's baud rate in bit/s, memory in niceemu
 DUMP_WORDS      .EQU    32              ; the words that DUMP shows without a count
@@ -246,42 +248,56 @@ mac_byte
         ?!Z     JMP     mac_bad
                 MOVE    @E_MACH, R7
                 MOVE    @E_MACL, R8
-; The bytes go out from the top of R7, and R8 fills R7 from below.
 mac_show
                 MOVE    R1, S_MAC
                 CALL    puts_b
-                AND     R7, @E_MACH, 0xFFFF
-                SHL     R7, R7, 16
-                MOVE    R8, @E_MACL
-                SHR     R1, R8, 16
-                OR      R7, R7, R1
-                SHL     R8, R8, 16
-                MOVE    R9, 6           ; the bytes left
-:               SHR     R1, R7, 28      ; the top byte, a digit at a time
-                CALL    mac_digit
-                SHR     R1, R7, 24
-                CALL    mac_digit
-                DEC[M]  R9, R9
-        ?Z      JMP     :+
-                SHR     R4, R8, 24
-                SHL     R7, R7, 8
-                OR      R7, R7, R4
-                SHL     R8, R8, 8
-                MOVE    R1, 0x3A        ; :
-                CALL    MON_PUTC
-                JMP     :-
-:
+                MOVE    R9, MON_PUTC
+                CALL    mac_put
                 JMP     _io_crlf        ; which returns to the caller
 mac_bad         MOVE    R1, S_BADMAC
                 JMP     puts_b_crlf     ; which returns to the caller
 
-; mac_digit: bits 3..0 of R1 as a hex digit
+; mac_put: the station's MAC address, two hex digits a byte with colons
+; between them, each character through the routine R9, which keeps R5 to
+; R7 and R9, as mon_putc and putc do. The bytes go out from the top of
+; R5, and R6 fills R5 from below. Uses R1-R7.
+mac_put
+                AND     R5, @E_MACH, 0xFFFF
+                SHL     R5, R5, 16
+                MOVE    R6, @E_MACL
+                SHR     R1, R6, 16
+                OR      R5, R5, R1
+                SHL     R6, R6, 16
+                MOVE    R7, 6           ; the bytes left
+:               SHR     R1, R5, 28      ; the top byte, a digit at a time
+                CALL    mac_digit
+                SHR     R1, R5, 24
+                CALL    mac_digit
+                DEC[M]  R7, R7
+        ?Z      RET
+                SHR     R4, R6, 24
+                SHL     R5, R5, 8
+                OR      R5, R5, R4
+                SHL     R6, R6, 8
+                MOVE    R1, 0x3A        ; :
+                CALL    R9
+                JMP     :-
+
+; mac_digit: bits 3..0 of R1 as a hex digit, through the routine R9
 mac_digit
                 AND     R1, R1, 0xF
                 ADD     R1, R1, 0x30
                 CMP     R1, 0x3A
         ?!C     ADD     R1, R1, 7       ; A to F
-                JMP     MON_PUTC        ; which returns to the caller
+                JMP     R9              ; which returns to the caller
+
+; MAC$: the station's MAC address, as MAC shows it, through putc into
+; V_SCR (issue #265), which sprimary calls through SFNS
+f_macs
+                MOVE    @V_SPOS, V_SCR
+                MOVE    R9, putc
+                CALL    mac_put
+                JMP     s_scr
 
 ; LOAD with no name: words into the memory from lines of ADDR WORD, two
 ; hex numbers of 1 to 8 digits with blanks between them and around them,

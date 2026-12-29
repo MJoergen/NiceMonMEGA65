@@ -513,8 +513,8 @@ counts its words). The demo is not in it: it is a program,
 |---|---|---:|
 | The monitor | `0x0000`–`0x1BF7` | 7160 |
 | Free | `0x1BF8`–`0x27FF` | 3080 |
-| BASIC | `0x2800`–`0x7B92` | 21395 |
-| Free | `0x7B93`–`0x7FFF` | 1133 |
+| BASIC | `0x2800`–`0x7C07` | 21512 |
+| Free | `0x7C08`–`0x7FFF` | 1016 |
 | TLS, the MEGA65's alone | `0x8000`–`0xA9D1` | 10706 |
 | Free | `0xA9D2`–`0xFFFF` | 22062 |
 <!-- /romsize layout -->

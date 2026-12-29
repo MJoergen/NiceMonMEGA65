@@ -265,6 +265,7 @@ KW_TOK
                 .DAT    T_LISTEN, T_TCPS, T_TCPSTATE, T_TCPIPS, T_RDOT
                 .DAT    K_SNUM*K+10, T_WADD, T_ROR, T_FRAMEL, K_SNUM*K+11, K_SFN*K+21, T_TLS
                 .DAT    T_SSH, K_SFN*K+22, K_SNUM*K+12, K_SNUM*K+13, K_SFN*K+23
+                .DAT    T_IPS, T_MACS
 KW_TOK_END
 
 ; The characters of one-character tokens, each with its token

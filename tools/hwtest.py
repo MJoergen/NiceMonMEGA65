@@ -191,7 +191,9 @@ Checks, in this order:
       word of BASIC's notes with an end reads 0
     - BASIC's sprites (#192): MOVSPR, SPRITE N, ON, and SPRITE OFF write
       the sprites' words and bit 8 of the mode word on the MEGA65, and
-      give No sprites on the Nexys4DDR
+      give No sprites on the Nexys4DDR; SPRCHAR (#265) writes a full
+      block and a blank of the character ROM into a bitmap, and gives
+      No sprites there too
     - BASIC's CHAR (#196) writes two characters in yellow on blue, which
       SCRCHR and SCRCOL read back from the screen's words, and SCROLL
       moves a row of two up, with its colors (#226)
@@ -204,6 +206,8 @@ Checks, in this order:
       decimal as 0.1, as C does, the number just below it as 0.0, and a
       true half, 0.5 with none, as 0, which BASIC tells apart by the
       FPU's XMUL and the class of its error
+    - BASIC's IP$ and MAC$ (#265): a line typed prints them, and the
+      station's registers in hex, whose addresses they are
     - BASIC's COMPILE (#219): a program's function over lines gives the
       same compiled as its lines, at least 4 times as fast, and so does
       a sieve with FOR, an array, and a jump to a line (#222), at least
@@ -3111,21 +3115,37 @@ SPRITE_LINE = ('MOVSPR 5, 100, 50: SPRITE 5, ON, 7: PRINT "SPRITE "; '
                'HEX$(PEEK(0xFFFD000B)); " "; PEEK(0xFFFFFF87) AND 256')
 
 
+# A full block and a blank written into bitmap 7 in the color 5: the first
+# and the last row of the block, and the blank's first (#265)
+SPRCHAR_LINE = ('SPRCHAR 7, 0, 0, CHR$(0x88) + " ", 5: PRINT "SPRCHAR "; '
+                'HEX$(PEEK(0xFFFD4380)); " "; HEX$(PEEK(0xFFFD43BC)); " "; '
+                'HEX$(PEEK(0xFFFD4381))')
+
+
 def test_basic_sprites(link: Link, board: str) -> None:
     """BASIC's sprites (#192), with BASIC at READY.: on the MEGA65,
     SPRITE_LINE prints the control word and the position that MOVSPR
     and SPRITE wrote, with bit 8 of the mode word set, and then the
-    sprite hidden and bit 8 clear after SPRITE OFF; on the Nexys4DDR,
-    which has no sprites, MOVSPR gives the error No sprites."""
+    sprite hidden and bit 8 clear after SPRITE OFF, and SPRCHAR_LINE
+    the words of a bitmap that SPRCHAR wrote from the character ROM
+    (#265); on the Nexys4DDR, which has no sprites, MOVSPR and SPRCHAR
+    give the error No sprites."""
     said = basic_says(link, SPRITE_LINE, 5.0)
     rows = [r for r in said.split("\r\n") if r]
+    text = basic_says(link, SPRCHAR_LINE, 5.0)
+    chars = [r for r in text.split("\r\n") if r]
     if board == "mega65":
         check("BASIC's MOVSPR, SPRITE, and SPRITE OFF write the sprites' words",
               rows[:2] == ["SPRITE 80000007 00320064 256", "OFF 00000007 0"],
               repr(said))
+        check("BASIC's SPRCHAR writes a full block and a blank of the "
+              "character ROM into a bitmap",
+              chars[:1] == ["SPRCHAR 55555555 55555555 00000000"], repr(text))
     else:
         check("BASIC's sprites: No sprites on the Nexys4DDR",
               rows[:1] == ["No sprites"], repr(said))
+        check("BASIC's SPRCHAR: No sprites on the Nexys4DDR",
+              chars[:1] == ["No sprites"], repr(text))
 
 
 # A pixel of each mode and a color of the palette, read back (#204)
@@ -3179,6 +3199,31 @@ def test_basic_str(link: Link) -> None:
     rows = [r for r in said.split("\r\n") if r]
     check("BASIC's STR$ rounds a half of its last decimal as C does, by "
           "the FPU's XMUL", rows[:1] == [STR_SAYS], repr(said))
+
+
+# The station's addresses as text, and its registers, NET_IP, NET_MAC_HI,
+# and NET_MAC_LO (#265)
+ADDR_LINE = ('PRINT "ADDR "; IP$; " "; MAC$; " "; HEX$(PEEK(0xFFFFFFB0)); '
+             'HEX$(PEEK(0xFFFFFFB1)); HEX$(PEEK(0xFFFFFFB2))')
+
+
+def addr_texts(words: str) -> tuple[str, str]:
+    """The IP address and the MAC address of the 24 hex digits of NET_IP,
+    NET_MAC_HI, and NET_MAC_LO, as IP$ and MAC$ give them."""
+    ip = ".".join(str(int(words[i:i + 2], 16)) for i in range(0, 8, 2))
+    return ip, ":".join(words[i:i + 2] for i in range(12, 24, 2))
+
+
+def test_basic_addr(link: Link) -> None:
+    """BASIC's IP$ and MAC$ (#265), with BASIC at READY.: ADDR_LINE
+    prints them, and the station's registers in hex, whose addresses
+    they must be."""
+    said = basic_says(link, ADDR_LINE, 5.0)
+    rows = [r for r in said.split("\r\n") if r]
+    parts = rows[0].split(" ") if rows else []
+    check("BASIC's IP$ and MAC$ are the addresses of the station's registers",
+          len(parts) == 4 and parts[0] == "ADDR" and len(parts[3]) == 24
+          and (parts[1], parts[2]) == addr_texts(parts[3]), repr(said))
 
 
 # Two characters at column 70 of row 20, yellow on blue, read back (#196)
@@ -4691,6 +4736,7 @@ def main() -> None:
                 test_basic_char(link)
                 test_basic_graphic(link, board)
                 test_basic_str(link)
+                test_basic_addr(link)
                 test_basic_loop(link)
                 test_basic_compile(link)
                 test_basic_append(link, fat)
