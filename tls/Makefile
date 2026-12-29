@@ -52,6 +52,14 @@ $(BUILD)/%.bin: test/%.nasm $(MON)/monlib.nasm $(MON)/mon.nasm $(RUNTIME)/start_
 	  > $(BUILD)/$*_all.nasm
 	@$(ASM) -o $@ $(BUILD)/$*_all.nasm
 
+# The test of the SSH client, for tools/sshcltest.py: test/sshnet.nasm,
+# the server's, with its cases as clients
+SSHCL_CASES = 34
+$(BUILD)/sshcl.bin: $(BUILD)/sshnet.bin
+	@sed -E 's/^(SN_CLIENT +\.EQU +)0/\11/; s/^(SN_CASES +\.EQU +)[0-9]+/\1$(SSHCL_CASES)/' \
+	  $(BUILD)/sshnet_all.nasm > $(BUILD)/sshcl_all.nasm
+	@$(ASM) -o $@ $(BUILD)/sshcl_all.nasm
+
 # test/tls_c.c, the entries from C, with mon.h and the stubs of
 # mon_c.nasm, through nice_cpu's wasm translator: it needs clang
 $(BUILD)/tls_c.bin: test/tls_c.c $(MON)/mon.h $(MON)/mon.nasm $(MON)/mon_c.nasm | $(BUILD)

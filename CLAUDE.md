@@ -411,7 +411,7 @@ its tests, and `doc/TLS.md` its design.
   its check in slices, `ssh_names.nasm`, a key's fingerprint,
   `ssh_key.nasm`, OpenSSH's key file, `ssh_cipher.nasm`,
   `chacha20-poly1305@openssh.com`, `ssh_common.nasm`, what the server and
-  the client (#250) share, and `ssh_server.nasm`, the server,
+  the client (#250) share, `ssh_client.nasm`, the client, and `ssh_server.nasm`, the server,
   whose handshake goes on by a step at each call of `ssh_state`, in a
   session block of the program's.
 - The anchors: `build/tls_roots.nasm`, which `roots.py` writes from

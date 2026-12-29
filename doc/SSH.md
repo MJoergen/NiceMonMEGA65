@@ -457,8 +457,8 @@ the fingerprint of the host's key, once its signature has been checked,
 and `MON_E_SSHKEY` before.
 
 Two new errors follow HTTP's: `MON_E_SSHSIG`, -77, a signature of the
-host that does not fit, and `MON_E_SSHAUTH`, -78, a login that the host
-refused, or a name that cannot be one.
+host that does not fit, and `MON_E_SSHAUTH`, -78, a login, a
+channel, or a shell that the host refused, or a name that cannot be one.
 
 ### The image in RAM
 
@@ -519,8 +519,8 @@ the look.
 |---|---:|
 | X25519, twice | 5.8M |
 | Ed25519's check: S B - H(R, A, M) A in one pass over the bits of both, with A from its 32 bytes | 4.7M |
-| The hashes and the packets (an estimate) | 0.5M |
-| **In all** | **about 11M** |
+| The hashes and the packets | 0.3M |
+| **In all**, measured with OpenSSH's `sshd` up to its answer to the login | **10.7M** |
 
 That is about the server's 11.6M, which took 0.26 s on the R6 with
 OpenSSH. Both boards work in turn, so a call from the Nexys4DDR to the
@@ -593,7 +593,7 @@ can go out without it. Each stage has its tests, as those above.
 2. [x] `ssh_server.nasm` split into the shared part, `ssh_common.nasm`,
        and the server, with no change of what it does: `make sshtest`
        passes as before.
-3. [ ] `ssh_client.nasm` and `ssh_connect`, in the TLS image, against
+3. [x] `ssh_client.nasm` and `ssh_connect`, in the TLS image, against
        `sshpeer.py`, our server, and `sshd`.
 4. [ ] `SSH.BIN`, `ssh_image`, and the gate, under the ROM of 32K words.
 5. [ ] BASIC's `TCP OPEN ..., SSH` and `TCPKEY$`, `HELP`, the C stubs, the

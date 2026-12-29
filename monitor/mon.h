@@ -618,6 +618,19 @@ struct mon_ed25519 {
 };
 MON_ENTRY(ed25519_sign) int mon_ed25519_sign(const struct mon_ed25519 *e);
 
+// The SSH client, table 1.16 (doc/SSH.md), in the TLS image. The handle h
+// of mon_tcp_open becomes a session's with the block, for the user, a name
+// of 1 to 64 bytes and a 0, and a terminal of size, its columns in bits
+// 31..16 and its rows in 15..0. mon_ssh_state then goes on with it, and
+// gives MON_TCP_CONNECTING, MON_TCP_HANDSHAKE, and MON_TCP_OPEN once the
+// host's shell is open, and mon_ssh_send to mon_ssh_info work as on a
+// server's. mon_ssh_hostkey gives the fingerprint of the host's key once
+// its signature fits: the program compares it with the one it knows,
+// before it sends a secret. 0, MON_E_TSIZE for a block below 0x40000, or
+// MON_E_SSHAUTH for a name that cannot be one. Entry 77.
+MON_ENTRY(ssh_connect) int mon_ssh_connect(int h, unsigned *block,
+                                           const char *user, unsigned size);
+
 // The check of Ed25519's signature sig, 64 bytes, of the message msg, of
 // len bytes, with the public key pub, 32 bytes. pub and sig at a multiple
 // of 4. 0, or MON_E_SSHSIG when it does not fit. Entry 79, table 1.16.

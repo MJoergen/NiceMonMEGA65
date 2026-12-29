@@ -1,5 +1,6 @@
-"""SSH clients on tcppeer.py's frames, for the tests of the SSH server of
-the ROM's TLS image (doc/SSH.md, issue #245), in niceemu with --eth-udp.
+"""SSH clients and hosts on tcppeer.py's frames, for the tests of the SSH
+server and client of the ROM's TLS image (doc/SSH.md, issues #245 and
+#250), in niceemu with --eth-udp.
 
 Ssh is a client of raw packets, as tlspeer.py's Raw is a server: it
 sends its version line and KEXINIT, the exchange curve25519-sha256 with
@@ -18,9 +19,13 @@ in the middle, a point of a small order, a disconnect, data past the
 window or before the channel, two key exchanges at once, and a client
 that stops. It keeps what it saw and the keys it made, for the checks.
 
+SshHost is the other side, a server of raw packets for the ROM's client,
+which checks what the client sends, and whose mode breaks the protocol
+likewise, or refuses the login, the channel, or the shell.
+
 Bridge joins a socket of the PC, from OpenSSH's ssh, to a connection to
 the board, so that a real client talks to the server, and OpenSsh runs
-that client.
+that client, and Sshd its server.
 
 It needs Python's cryptography package, for X25519, Ed25519, ChaCha20,
 and Poly1305.
@@ -35,7 +40,7 @@ import threading
 from typing import List, Optional, Tuple
 
 from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms
 from cryptography.hazmat.primitives.poly1305 import Poly1305
@@ -47,7 +52,7 @@ VERSION = b"SSH-2.0-sshpeer_1.0"
 SERVER_VERSION = b"SSH-2.0-NiceMon_V4.0.2"
 KEXINIT, NEWKEYS, ECDH_INIT, ECDH_REPLY = 20, 21, 30, 31
 DISCONNECT, IGNORE, UNIMPLEMENTED, DEBUG, SERVICE_REQUEST, SERVICE_ACCEPT = 1, 2, 3, 4, 5, 6
-UA_REQUEST, UA_FAILURE, UA_SUCCESS = 50, 51, 52
+UA_REQUEST, UA_FAILURE, UA_SUCCESS, UA_BANNER = 50, 51, 52, 53
 GLOBAL_REQUEST, GLOBAL_FAILURE = 80, 82
 OPEN, OPEN_OK, OPEN_FAILURE, WINDOW, DATA, EOF, CLOSE = 90, 91, 92, 93, 94, 96, 97
 CH_REQUEST, CH_SUCCESS, CH_FAILURE = 98, 99, 100
@@ -121,6 +126,7 @@ class Ssh(Script):
     and after the server's FIN, unless closes is False."""
 
     whole = True
+    flipped = SERVICE_REQUEST                   # the message that "flip" changes
 
     def __init__(self, host_key: bytes, mode: str = "", data: bytes = b"", user: bytes = b"test",
                  size: Tuple[int, int] = (80, 24), closes: bool = True) -> None:
@@ -180,7 +186,7 @@ class Ssh(Script):
         packet = struct.pack(">I", length if length is not None else len(body)) + body
         if self.wkey is not None:
             packet = seal(self.wkey, self.wseq, packet)
-            if self.mode == "flip" and payload[0] == SERVICE_REQUEST:
+            if self.mode == "flip" and payload[0] == self.flipped:
                 packet = packet[:10] + bytes([packet[10] ^ 4]) + packet[11:]
         self.wseq = (self.wseq + 1) & 0xFFFFFFFF
         self.put(c, packet)
@@ -417,17 +423,11 @@ class Ssh(Script):
             self.shell = False
             return
         while self.win and self.sent < len(self.data):
-            if self.mode in ("rekey", "rekey2") and not self.rekeys \
+            if self.mode in ("rekey", "rekey2", "newkey") and not self.rekeys \
                     and self.sent >= len(self.data) // 2:
                 self.rekeys = 1
                 self.kexing = True
-                self.x = X25519PrivateKey.generate()
-                self.q_c = self.x.public_key().public_bytes(serialization.Encoding.Raw,
-                                                            serialization.PublicFormat.Raw)
-                self.i_c = self.kexinit()
-                self.packet(c, self.i_c)
-                if self.mode == "rekey2":
-                    self.packet(c, self.i_c)
+                self.again(c)
                 return
             chunk = self.data[self.sent:self.sent + min(self.win, PKT)]
             self.packet(c, bytes([DATA]) + u32(0) + string(chunk))
@@ -435,10 +435,24 @@ class Ssh(Script):
             self.win -= len(chunk)
         if self.sent == len(self.data) == len(self.echo):
             self.shell = False
-            if self.mode == "close":
-                self.packet(c, bytes([CLOSE]) + u32(0))
-            else:
-                self.packet(c, bytes([EOF]) + u32(0))
+            self.finish(c)
+
+    def again(self, c: Conn) -> None:
+        """A key exchange again."""
+        self.x = X25519PrivateKey.generate()
+        self.q_c = self.x.public_key().public_bytes(serialization.Encoding.Raw,
+                                                    serialization.PublicFormat.Raw)
+        self.i_c = self.kexinit()
+        self.packet(c, self.i_c)
+        if self.mode == "rekey2":
+            self.packet(c, self.i_c)
+
+    def finish(self, c: Conn) -> None:
+        """The end of the data, once all of it came back."""
+        if self.mode == "close":
+            self.packet(c, bytes([CLOSE]) + u32(0))
+        else:
+            self.packet(c, bytes([EOF]) + u32(0))
 
     def reply(self, c: Conn, payload: bytes) -> None:
         k_s, at = take_string(payload, 1)
@@ -469,6 +483,209 @@ class Ssh(Script):
         self.first_keys = self.first_keys or self.next_keys
         self.packet(c, bytes([NEWKEYS]))
         self.wkey = self.next_keys[0]
+        self.wseq = 0
+
+
+class SshHost(Ssh):
+    """A host of raw packets for the ROM's client, with the Ed25519 key
+    key, whose mode says how it goes, or "" for the plain way. Its shell
+    sends the bytes of data, which the client's program sends back, then
+    EOF, and the client ends the session. pty is what the client asked for
+    as its terminal."""
+
+    flipped = SERVICE_ACCEPT
+
+    def __init__(self, key: Ed25519PrivateKey, mode: str = "", data: bytes = b"") -> None:
+        self.key = key
+        super().__init__(self.public(key), "", data)
+        self.mode = mode
+        self.my_win = 1000 if mode == "window" else 1 << 20
+        self.requests = 0
+        self.login_name = b""
+        self.pty = b""
+
+    @staticmethod
+    def public(key: Ed25519PrivateKey) -> bytes:
+        return key.public_key().public_bytes(serialization.Encoding.Raw,
+                                             serialization.PublicFormat.Raw)
+
+    def kexinit(self) -> bytes:
+        kex = b"curve25519-sha256,kex-strict-s-v00@openssh.com"
+        hostkey = b"rsa-sha2-256,ssh-ed25519"
+        cipher = b"aes128-ctr,chacha20-poly1305@openssh.com"
+        if self.mode == "guess":
+            kex = b"diffie-hellman-group14-sha256," + kex
+        if self.rekeys:                     # strict KEX is said in the first alone
+            kex = b"curve25519-sha256@libssh.org"
+        if self.mode == "noalg":
+            cipher = b"aes128-ctr,aes256-gcm@openssh.com"
+        if self.mode == "nostrict":
+            kex = b"curve25519-sha256"
+        if self.mode == "nohostkey":
+            hostkey = b"rsa-sha2-256,ecdsa-sha2-nistp256"
+        lists = [kex, hostkey, cipher, cipher, b"hmac-sha2-256", b"hmac-sha2-256",
+                 b"none,zlib@openssh.com", b"none", b"", b""]
+        return (bytes([KEXINIT]) + os.urandom(16) + b"".join(string(x) for x in lists)
+                + bytes([1 if self.mode == "guess" else 0]) + bytes(4))
+
+    def on_open(self, c: Conn) -> None:
+        if self.mode in ("lines", "lines33"):
+            texts = [b"Welcome", b"", b"SSH", b"x" * 200, b"SSX-2.0-no"] * 7
+            for text in texts[:33 if self.mode == "lines33" else 32]:
+                self.put(c, text + b"\r\n")
+        if self.mode == "badver":
+            self.put(c, b"SSH-1.5-sshpeer\r\n")
+            return
+        self.put(c, VERSION + b"\r\n")
+        if self.mode == "slow":
+            return
+        self.i_s = self.kexinit()
+        self.packet(c, self.i_s)
+        if self.mode == "guess":            # a guessed packet, of the first exchange
+            self.packet(c, bytes([ECDH_REPLY]) + string(bytes(256)))
+        if self.mode == "drop":
+            c.close()
+
+    def again(self, c: Conn) -> None:
+        self.i_s = self.kexinit()
+        self.packet(c, self.i_s)
+        if self.mode == "rekey2":
+            self.packet(c, self.i_s)
+        if self.mode == "newkey":
+            self.key = Ed25519PrivateKey.generate()
+
+    def finish(self, c: Conn) -> None:
+        if self.mode == "close":
+            self.request(c, b"exit-status", False, u32(0))
+            self.packet(c, bytes([CLOSE]) + u32(0))
+        else:
+            self.packet(c, bytes([EOF]) + u32(0))
+
+    def take(self, c: Conn, payload: bytes) -> None:
+        kind = payload[0]
+        self.messages.append(kind)
+        if kind == KEXINIT:
+            self.i_c = payload
+            self.server_kex = True
+            if b"kex-strict-c-v00@openssh.com" not in payload:
+                raise ValueError("no strict KEX")
+            if self.mode == "early":
+                self.packet(c, bytes([IGNORE]) + string(b"x"))
+        elif kind == ECDH_INIT:
+            self.q_c, _ = take_string(payload, 1)
+            if len(self.q_c) != 32:
+                raise ValueError("the client's point")
+            self.answer(c)
+        elif kind == NEWKEYS:
+            assert self.next_keys is not None
+            self.rkey = self.next_keys[0]
+            self.rseq = 0
+            self.kexing = self.server_kex = False
+            if self.rekeys:
+                self.more(c)
+        elif kind == SERVICE_REQUEST:
+            if payload[1:] != string(b"ssh-userauth"):
+                raise ValueError(f"SERVICE_REQUEST {payload!r}")
+            if self.mode == "disconnect":
+                self.packet(c, bytes([DISCONNECT]) + u32(11) + string(b"bye") + string(b""))
+                return
+            self.accepted = True
+            self.packet(c, bytes([SERVICE_ACCEPT]) + string(b"ssh-userauth"))
+        elif kind == UA_REQUEST:
+            self.login_name, at = take_string(payload, 1)
+            if payload[at:] != string(b"ssh-connection") + string(b"none"):
+                raise ValueError(f"USERAUTH_REQUEST {payload!r}")
+            if self.mode == "banner":
+                self.packet(c, bytes([UA_BANNER]) + string(b"Hello\r\n") + string(b""))
+            if self.mode == "noauth":
+                self.packet(c, bytes([UA_FAILURE]) + string(b"publickey") + b"\0")
+                return
+            self.packet(c, bytes([UA_SUCCESS]))
+        elif kind == OPEN:
+            self.channel(c, payload)
+        elif kind == CH_REQUEST:
+            self.asked(c, payload)
+        elif kind in (EOF, CLOSE, DISCONNECT):
+            self.closing.append(payload)
+            want = [bytes([EOF]) + u32(CHANNEL), bytes([CLOSE]) + u32(CHANNEL),
+                    bytes([DISCONNECT]) + u32(11, 0, 0)]
+            self.done = self.closing == (want[1:2] if self.mode == "close" else want)
+            if kind == DISCONNECT:
+                c.close()
+        else:
+            self.connection(c, kind, payload)
+
+    def channel(self, c: Conn, payload: bytes) -> None:
+        """The client's OPEN of its session."""
+        if payload[1:] != string(b"session") + u32(0, WIN, PKT):
+            raise ValueError(f"OPEN {payload!r}")
+        self.win = WIN
+        if self.mode == "nochannel":
+            self.packet(c, bytes([OPEN_FAILURE]) + u32(0, 1) + string(b"no") + string(b""))
+            return
+        if self.mode == "banner":           # what a host may send of its own
+            self.packet(c, bytes([DEBUG]) + b"\0" + string(b"x") + string(b""))
+            self.packet(c, bytes([GLOBAL_REQUEST]) + string(b"hostkeys-00@openssh.com") + b"\0")
+            self.packet(c, bytes([GLOBAL_REQUEST]) + string(b"keepalive@openssh.com") + b"\1")
+            self.packet(c, bytes([OPEN]) + string(b"x11") + u32(9, 2048, 1024) + string(b"h")
+                        + u32(1))
+            self.packet(c, bytes([192]) + b"?")
+        self.packet(c, bytes([OPEN_OK]) + u32(0, CHANNEL, self.my_win,
+                                              300 if self.mode == "window" else 32768))
+        if self.mode == "banner":
+            self.request(c, b"keepalive@openssh.com", True)
+
+    def asked(self, c: Conn, payload: bytes) -> None:
+        """The client's requests on its channel, a terminal and a shell."""
+        name, at = take_string(payload, 5)
+        self.requests += 1
+        if payload[1:5] != u32(CHANNEL) or payload[at] != 1 \
+                or name != (b"pty-req" if self.requests == 1 else b"shell"):
+            raise ValueError(f"the request {payload!r}")
+        if self.requests == 1:
+            self.pty = payload[at + 1:]
+            self.packet(c, bytes([CH_FAILURE if self.mode == "nopty" else CH_SUCCESS]) + u32(0))
+            return
+        self.packet(c, bytes([CH_FAILURE if self.mode == "noshell" else CH_SUCCESS]) + u32(0))
+        if self.mode != "noshell":
+            self.shell = True
+            self.more(c)
+
+    def answer(self, c: Conn) -> None:
+        """ECDH_REPLY and NEWKEYS, on which the host's own keys are on."""
+        if self.mode == "long":
+            self.packet(c, bytes([ECDH_REPLY]) + bytes(100), length=5004)
+            return
+        self.x = X25519PrivateKey.generate()
+        q_s = self.x.public_key().public_bytes(serialization.Encoding.Raw,
+                                               serialization.PublicFormat.Raw)
+        shared = self.x.exchange(X25519PublicKey.from_public_bytes(self.q_c))
+        if self.mode == "zero":
+            q_s = bytes(32)
+        k_s = string(b"ssh-rsa1234" if self.mode == "badtype" else b"ssh-ed25519") \
+            + string(self.public(self.key))
+        assert self.version is not None
+        k = mpint(shared)
+        self.h = hashlib.sha256(string(self.version) + string(VERSION) + string(self.i_c)
+                                + string(self.i_s) + string(k_s) + string(self.q_c)
+                                + string(q_s) + k).digest()
+        sig = self.key.sign(self.h)
+        if self.mode == "badsig":
+            sig = sig[:40] + bytes([sig[40] ^ 1]) + sig[41:]
+        if self.mode == "bigs":
+            s = int.from_bytes(sig[32:], "little") + 2**252 + 27742317777372353535851937790883648493
+            sig = sig[:32] + s.to_bytes(32, "little")
+        self.sid = self.sid or self.h
+
+        def derive(letter: bytes) -> bytes:
+            k1 = hashlib.sha256(k + self.h + letter + self.sid).digest()
+            return k1 + hashlib.sha256(k + self.h + k1).digest()
+        self.next_keys = (derive(b"C"), derive(b"D"))
+        self.first_keys = self.first_keys or self.next_keys
+        self.packet(c, bytes([ECDH_REPLY]) + string(k_s) + string(q_s)
+                    + string(string(b"ssh-ed25519") + string(sig)))
+        self.packet(c, bytes([NEWKEYS]))
+        self.wkey = self.next_keys[1]
         self.wseq = 0
 
 
@@ -552,4 +769,33 @@ class OpenSsh:
             self.proc.kill()
         self.proc.wait()
         self.listener.close()
+        return open(self.log, errors="replace").read()
+
+
+class Sshd:
+    """OpenSSH's sshd on a port of the PC, as the user, with the host key
+    file key, for one connection, which a Bridge brings from the board."""
+
+    def __init__(self, tmp: str, key: str) -> None:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(("127.0.0.1", 0))
+            self.port: int = s.getsockname()[1]
+        self.log = os.path.join(tmp, "sshd.log")
+        conf = os.path.join(tmp, "sshd_config")
+        with open(conf, "w") as f:
+            f.write(f"HostKey {key}\nPidFile none\nUsePAM no\nListenAddress 127.0.0.1\n"
+                    "PasswordAuthentication no\nKbdInteractiveAuthentication no\n")
+        self.proc = subprocess.Popen(["/usr/sbin/sshd", "-D", "-ddd", "-p", str(self.port),
+                                      "-f", conf], stderr=open(self.log, "w"),
+                                     stdout=subprocess.DEVNULL)
+
+    def bridge(self) -> Bridge:
+        return Bridge(socket.create_connection(("127.0.0.1", self.port), timeout=10))
+
+    def stop(self) -> str:
+        try:
+            self.proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+        self.proc.wait()
         return open(self.log, errors="replace").read()

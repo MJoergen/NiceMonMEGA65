@@ -60,7 +60,8 @@ TLS_LIB  = $(addprefix $(ROOT)/tls/,tls_lib.nasm tls_sha.nasm tls_sha512.nasm tl
                 ssh_cipher.nasm)
 # The anchors, which tls/roots.py writes from tls/roots/*.der
 TLS_ROOTS = $(ROOT)/tls/build/tls_roots.nasm
-TLS_SOURCES = $(ROOT)/tls/tls.nasm $(TLS_LIB) $(ROOT)/tls/tls_client.nasm $(ROOT)/tls/ssh_common.nasm $(ROOT)/tls/ssh_server.nasm $(TLS_ROOTS) \
+TLS_SOURCES = $(ROOT)/tls/tls.nasm $(TLS_LIB) $(ROOT)/tls/tls_client.nasm $(ROOT)/tls/ssh_common.nasm $(ROOT)/tls/ssh_server.nasm \
+              $(ROOT)/tls/ssh_client.nasm $(TLS_ROOTS) \
               $(ROOT)/monitor/common.nasm $(TLS_PARTS) $(ROOT)/tls/tls_end.nasm
 
 VERSION ?= $(shell git -C $(ROOT) describe --tags --always --dirty 2>/dev/null || echo unknown)

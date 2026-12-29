@@ -10,9 +10,8 @@
 ; 1, random_fill of 4 words, SHA-384 of "abc", and a valid signature of
 ; Wycheproof's ecdsa_secp256r1_sha256_test.json, test 1, SHA-512 of
 ; "abc", Ed25519's signature of RFC 8032 §7.1, test 1, and its check, 0,
-; and with a bit changed MON_E_SSHSIG, -77. SSH's entries, 63 to 69, with
-; R1 to R4 0, give MON_E_TSIZE, ssh_connect MON_E_SSHPROTO, -70, until
-; its stage of doc/SSH.md writes it, and ssh_image 0. Each line is the entry and the
+; and with a bit changed MON_E_SSHSIG, -77. SSH's entries, 63 to 69 and
+; 77, with R1 to R4 0, give MON_E_TSIZE, -52, and ssh_image 0. Each line is the entry and the
 ; words that it gives. test/vectors.py's units test the pieces in full.
 ; The Makefile joins nice_cpu's start_mon.nasm before it, and the
 ; monitor's monlib.nasm, mon.nasm, and nice_cpu's lib.nasm after it.

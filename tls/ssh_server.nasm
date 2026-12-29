@@ -98,12 +98,6 @@ sv_listen_end
                 POP     R7
                 RET
 
-; t_ssh_connect: entry 77, SSH's client. R1 = MON_E_SSHPROTO until stage
-; 3 of doc/SSH.md's client writes it.
-t_ssh_connect
-                MOVE    R1, MON_E_SSHPROTO
-                RET
-
 ; The server's table, SD_: its lists, the client's name of strict KEX,
 ; its routines, and those of the phases, PH_START to PH_OPEN
 sv_side
@@ -142,18 +136,7 @@ sv_bye
 ; guessed packet that sv_kexinit drops; then x of random_fill, and X25519
 ; of x and 9 started.
 sv_ecdh
-                CALL    sv_get
-                TST     R1
-        ?Z      RET
-                AND[M]  R0, @SB_FLAGS[R12], F_SKIP
-        ?Z      JMPR    :+
-                AND     @SB_FLAGS[R12], @SB_FLAGS[R12], 0xFFFFFFFF-F_SKIP
-                CLR     R1
-                RET
-:
-                CALL    sv_payload
-                AND[M]  R0, @SB_FLAGS[R12], F_REKEY
-        ?!Z     CALL    sv_minor
+                CALL    sv_getkex
                 CMP     R1, M_ECDH_INIT
         ?!Z     JMP     sv_proto
                 ADD     R10, R10, 1
@@ -470,9 +453,6 @@ sv_keypath
                 .ASCII_L '/SSH/HOSTKEY'
 
 ; The types of the channel's requests, and the exit-status
-sv_shell
-                .ASCII_B 'shell'
-sv_pty          .ASCII_B 'pty-req'
 sv_winch
                 .ASCII_B 'window-change'
 sv_env          .ASCII_B 'env'

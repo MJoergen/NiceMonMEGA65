@@ -98,6 +98,7 @@ ROM_PARTS = {
     "ssh_common.nasm": "What SSH's two sides share: `ssh_state` to `ssh_hostkey`, the transport, and the channel",
     "ssh_cipher.nasm": "SSH's cipher, `chacha20-poly1305@openssh.com`",
     "ssh_server.nasm": "The SSH server, `ssh_listen`",
+    "ssh_client.nasm": "The SSH client, `ssh_connect`",
     "tls_client.nasm": "The client of TLS 1.3, `tls_open` to `tls_close`, and the check of the certificates",
     "tls_roots.nasm": "The anchors, which `roots.py` writes from `roots/*.der`",
     "tls_end.nasm": "The label of the image's end",

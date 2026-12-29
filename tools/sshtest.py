@@ -22,6 +22,7 @@ It needs Python's cryptography package, ssh and ssh-keygen, mkfs.fat,
 and mtools.
 """
 
+import hashlib
 import os
 import random
 import re
@@ -34,14 +35,14 @@ from typing import Dict, List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib.tcppeer import Peer  # noqa: E402
-from lib.sshpeer import OpenSsh, Ssh, host_card, public_raw, u32  # noqa: E402
+from lib.sshpeer import OpenSsh, Ssh, host_card, public_raw, string, u32  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NICEEMU = os.path.join(REPO, "nice_cpu", "emulator", "zig-out", "bin", "niceemu")
 MONITOR = os.path.join(REPO, "build", "rom_test.bin")
 PROGRAM = os.path.join(REPO, "tls", "build", "sshnet.bin")
 RESULTS = 0x41000
-CASE_WORDS = 70                         # as sshnet.nasm's R_ names lay them out
+CASE_WORDS = 80                         # as sshnet.nasm's R_ names lay them out
 SV_STEPS = 1200000                      # the most steps of a call
 PEER_CLOSED, ABORTED = 3, 33
 E_THANDLE = -50
@@ -107,32 +108,39 @@ def free_port(kind: int = socket.SOCK_DGRAM) -> int:
         return port
 
 
+def fingerprint(key: bytes) -> bytes:
+    """SHA-256 of the blob of an Ed25519 key."""
+    return hashlib.sha256(string(b"ssh-ed25519") + string(key)).digest()
+
+
 def as_bytes(words: List[int]) -> bytes:
     return b"".join(w.to_bytes(4, "little") for w in words)
 
 
-def run(tmp: str, peer: Peer, card: str) -> Tuple[Dict[int, int], int]:
-    """sshnet.bin run against the peer: the words it stores from RESULTS
-    on, and the number it returns."""
+def run(tmp: str, peer: Peer, program: str, cases: int,
+        card: Optional[str] = None) -> Tuple[Dict[int, int], int]:
+    """The program of so many cases run against the peer: the words it stores
+    from RESULTS on, and the number it returns."""
+    base = os.path.basename(program)
     thread = threading.Thread(target=peer.run, daemon=True)
     thread.start()
-    image = os.path.join(tmp, "sshnet.full.bin")
+    image = os.path.join(tmp, "full.bin")
     with open(image, "w") as f:
-        f.write(open(MONITOR).read() + open(PROGRAM).read())
+        f.write(open(MONITOR).read() + open(program).read())
     inp = os.path.join(tmp, "input")
     with open(inp, "w") as f:
         f.write("SYS 0x40000\rHALT\r")
     out = ""
     try:
         res = subprocess.run(
-            [NICEEMU, "-i", inp, "-d", f"{RESULTS:#x}:{CASE_WORDS * len(CASES)}", "--eth-udp",
+            [NICEEMU, "-i", inp, "-d", f"{RESULTS:#x}:{CASE_WORDS * cases}", "--eth-udp",
              f"127.0.0.1:{peer.emu_port}", "--eth-peer", f"127.0.0.1:{peer.port}",
-             "--sd0", card, image],
+             *(["--sd0", card] if card else []), image],
             capture_output=True, timeout=400)
         out = res.stdout.decode("latin-1").replace("\r", "")
     except subprocess.TimeoutExpired as e:
         out = (e.stdout or b"").decode("latin-1").replace("\r", "")
-        check("sshnet.bin: niceemu halts", False, "timeout")
+        check(f"{base}: niceemu halts", False, "timeout")
     peer.stop = True
     thread.join()
     words: Dict[int, int] = {}
@@ -141,7 +149,7 @@ def run(tmp: str, peer: Peer, card: str) -> Tuple[Dict[int, int], int]:
         for k, w in enumerate(m[2].split()):
             words[a + k] = int(w, 16)
     n = re.search(r"Returned ([0-9A-F]{8})", out)
-    check("sshnet.bin: the program returns", n is not None, out[-800:])
+    check(f"{base}: the program returns", n is not None, out[-800:])
     return words, signed(int(n[1], 16)) if n else -1
 
 
@@ -174,7 +182,7 @@ def main() -> None:
             if mode == OPENSSH:
                 openssh = OpenSsh(tmp, peer, 2200 + k, key + ".pub",
                                   random.Random(k).randbytes(size).replace(b"!", b"?"))
-        words, value = run(tmp, peer, card)
+        words, value = run(tmp, peer, PROGRAM, len(CASES), card)
         log = openssh.stop() if openssh is not None else ""
         check("the program stores the words of every case", value == CASE_WORDS * len(CASES),
               f"{value}")
@@ -207,6 +215,8 @@ def main() -> None:
                       client is not None and any(c.reset and c.bport == 2200 + k for c in peer.conns))
             if not good and want != ABORTED:
                 continue
+            check(f"{name}: ssh_hostkey", w[79] == w[70] == 0
+                  and as_bytes(w[71:79]) == fingerprint(host))
             check(f"{name}: the user's name", user == (client.user[:64] if client else b"test"),
                   f"{user!r}")
             if client is None:

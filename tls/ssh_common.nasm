@@ -112,7 +112,9 @@ F_EOF           .EQU    128             ; the peer sent its EOF,
 F_BYE           .EQU    256             ; ssh_close's packets wait to be built,
 F_TCPDONE       .EQU    512             ; and the TCP connection is closed
 F_LINGER        .EQU    1024            ; ssh_close awaits the peer's close of TCP
-F_CLIENT        .EQU    2048            ; the block is a client's
+F_CLIENT        .EQU    2048            ; the block is a client's,
+F_KEYOK         .EQU    4096            ; whose host's signature fits,
+F_PTY           .EQU    8192            ; and has answered the terminal's request
 
 SD_KEXL         .EQU    0               ; a side's table: the byte address of its KEXINIT after the cookie,
 SD_STRICT       .EQU    1               ; that of the peer's name of strict KEX,
@@ -134,7 +136,9 @@ PH_NEWKEYS      .EQU    7               ; the peer's NEWKEYS,
 PH_SERVICE      .EQU    8               ; its SERVICE_REQUEST,
 PH_AUTH         .EQU    9               ; its login,
 PH_OPEN         .EQU    10              ; the channel,
-PH_CLOSE        .EQU    11              ; and the close of ssh_close
+PH_CLOSE        .EQU    11              ; the close of ssh_close,
+PH_ASK          .EQU    12              ; and a client's: the request of the login,
+PH_VERIFY       .EQU    13              ; and the start of the signature's check
 
 M_DISCONNECT    .EQU    1               ; the messages
 M_IGNORE        .EQU    2
@@ -149,6 +153,7 @@ M_ECDH_REPLY    .EQU    31
 M_UA_REQ        .EQU    50
 M_UA_FAIL       .EQU    51
 M_UA_OK         .EQU    52
+M_UA_BANNER     .EQU    53
 M_GLOBAL        .EQU    80
 M_GLOBAL_FAIL   .EQU    82
 M_OPEN          .EQU    90
@@ -175,15 +180,17 @@ SV_LINGER       .EQU    2000000         ; the wait for the peer's close after ss
 SV_RMAX         .EQU    4*SB_RWORDS-20  ; the most bytes of a packet's length
 SV_XBITS        .EQU    48              ; the bits of X25519's ladder in a step,
 SV_EBITS        .EQU    32              ; and of Ed25519's r B
+SV_LINES        .EQU    32              ; the lines of a host before its version line
 SV_WIN          .EQU    2048            ; the peer's window, a power of 2,
 SV_PKT          .EQU    1024            ; and its largest packet of data
 SV_ROOM         .EQU    4*SB_WWORDS-48  ; the most of SB_WEND for a packet of data
 
-; t_ssh_hostkey: entry 69. R1 a session block that ssh_listen filled, R2
-; the word address of 8 words, each plain or in the word window. Writes
-; the fingerprint of its host key, SHA-256 of the public key's blob, as
-; ssh-keygen -l prints it in base64. R1 = 0, MON_E_TSIZE for a block out
-; of its place, or MON_E_SSHKEY for a block that holds no key.
+; t_ssh_hostkey: entry 69. R1 a session block, R2 the word address of 8
+; words, each plain or in the word window. Writes the fingerprint of its
+; host key, SHA-256 of the public key's blob, as ssh-keygen -l prints it
+; in base64: a server's own, or for a client the host's, once its
+; signature has been checked. R1 = 0, MON_E_TSIZE for a block out of its
+; place, or MON_E_SSHKEY for a block that holds no such key.
 t_ssh_hostkey
                 PUSH    R12
                 PUSH    R2
@@ -193,6 +200,9 @@ t_ssh_hostkey
                 MOVE    R1, MON_E_SSHKEY
                 CMP     @SB_MAGIC[R12], SSH_MAGIC
         ?!Z     JMPR    :+
+                AND     R3, @SB_FLAGS[R12], F_CLIENT+F_KEYOK
+                CMP     R3, F_CLIENT    ; a host's, not checked yet
+        ?Z      JMPR    :+
                 MOVE    R1, R2
                 CALL    t_waddr
                 MOVE    R2, R1
@@ -203,12 +213,15 @@ t_ssh_hostkey
                 POP     R12
                 RET
 
-; t_ssh_state: entry 64. R1 a session block that ssh_listen filled, plain
-; or in the word window. Goes on with the session by a step. R1 =
-; MON_TCP_LISTEN until a client connects, MON_TCP_HANDSHAKE until the
+; t_ssh_state: entry 64. R1 a session block that ssh_listen or
+; ssh_connect filled, plain or in the word window. Goes on with the
+; session by a step. R1 = MON_TCP_LISTEN until a client connects, or a
+; client's MON_TCP_CONNECTING until its host answers, then
+; MON_TCP_HANDSHAKE until the
 ; shell is open, then MON_TCP_OPEN, and MON_TCP_PEER_CLOSED after the
 ; client's EOF. Once the session ended, its error, MON_E_SSHPROTO,
-; MON_E_SSHALG, MON_E_SSHTAG, MON_E_SSHTIME, or one of TCP, or
+; MON_E_SSHALG, MON_E_SSHTAG, MON_E_SSHTIME, a client's MON_E_SSHSIG or
+; MON_E_SSHAUTH, or one of TCP, or
 ; MON_TCP_PEER_CLOSED after the peer's close, until ssh_close. After
 ; ssh_close, MON_TCP_CLOSING until the TCP handle is free, then
 ; MON_TCP_FREE, as for a block that holds no session. A block out of its
@@ -264,7 +277,7 @@ sv_poll
                 MOVE    R2, R1
                 MOVE    R1, SV_HANDSHAKE
                 CMP     R2, SV_CONNECTING
-        ?Z      RET
+        ?Z      JMPR    sv_poll_connecting
                 CMP     R2, SV_OPEN     ; the bytes that wait after the
         ?Z      JMPR    sv_poll_step    ; client's FIN are read too
                 CMP     R2, SV_PEER_CLOSED
@@ -273,6 +286,10 @@ sv_poll
                 TST     R1              ; that is free or closing
         ?!N     MOVE    R1, MON_E_THANDLE
                 JMP     sv_fail
+sv_poll_connecting
+                AND[M]  R0, @SB_FLAGS[R12], F_CLIENT
+        ?!Z     MOVE    R1, R2
+                RET
 sv_poll_step
                 CALL    sv_step
                 TST     R1
@@ -682,7 +699,8 @@ sv_kexsend
                 JMP     sv_end
 
 ; sv_version: the peer's version line, a byte at a time up to its LF,
-; at most 255 bytes, which must start with SSH-2.0-. Its text, without CR
+; at most 255 bytes, which must start with SSH-2.0-. A client passes
+; over up to SV_LINES lines of its host before it (RFC 4253 §4.2). Its text, without CR
 ; and LF, and the own, the client's first, start the exchange hash,
 ; SB_HV.
 sv_version
@@ -711,14 +729,14 @@ sv_version
                 SUB     R1, R1, 1
                 CMP     @R1, 13
         ?Z      SUB     R9, R9, 1
+                MOVE    R3, 8
                 CMP     R9, 8
-        ?C      JMP     sv_proto
+        ?C      JMPR    sv_version_other
                 MOVE    R1, R8          ; SSH-2.0-, as the own line
                 MOVE    R2, TEXT_B+4*sv_vs
-                MOVE    R3, 8
 :
                 CMP     @R1++, @R2++
-        ?!Z     JMP     sv_proto
+        ?!Z     JMPR    sv_version_other
                 SUB[M]  R3, R3, 1
         ?!Z     JMPR    :-
                 ADD     R1, R12, SB_HV
@@ -734,6 +752,15 @@ sv_version
                 MOVE    @SB_PHASE[R12], PH_KEXINIT
                 CLR     R1
                 RET
+sv_version_other
+                AND[M]  R0, @SB_FLAGS[R12], F_CLIENT  ; a host may send other
+        ?Z      JMP     sv_proto        ; lines first, not of SSH-,
+                CMP     R3, 5
+        ?C      JMP     sv_proto
+                ADD     @SB_RLEN[R12], @SB_RLEN[R12], 1  ; up to SV_LINES
+                CMP     @SB_RLEN[R12], SV_LINES+1
+        ?C      JMP     sv_version
+                JMP     sv_proto
 sv_vown
                 ADD     R1, R12, SB_HV
                 MOVE    R2, TEXT_B+4*sv_vs
@@ -871,6 +898,24 @@ sv_hown
                 MOVE    R2, @SD_KEXL[R2]
                 MOVE    R3, SV_KEXLEN
                 JMP     sha_add
+
+; sv_getkex: the next packet of an exchange, after the guessed one that
+; sv_kexinit drops: R10 and R9 as sv_payload gives them, and R1 = its
+; number, or the step ended. Uses R1-R6.
+sv_getkex
+                CALL    sv_get
+                TST     R1
+        ?Z      JMP     sv_bad
+                AND[M]  R0, @SB_FLAGS[R12], F_SKIP
+        ?Z      JMPR    :+
+                AND     @SB_FLAGS[R12], @SB_FLAGS[R12], 0xFFFFFFFF-F_SKIP
+                CLR     R1
+                JMP     sv_bad
+:
+                CALL    sv_payload
+                AND[M]  R0, @SB_FLAGS[R12], F_REKEY
+        ?!Z     JMP     sv_minor
+                RET
 
 ; sv_xstart: the own secret x of random_fill, and X25519 of x and 9
 ; started, in the phase PH_X1. R1 = 0. Uses R1-R7.
@@ -1702,9 +1747,12 @@ sv_c255         .ASCII_B 'curve25519-sha256'
 sv_c255l
                 .ASCII_B 'curve25519-sha256@libssh.org'
                 .DAT    0
-; The type of the channel
+; The type of the channel, and those of its requests that both sides know
 sv_session
                 .ASCII_B 'session'
+sv_shell
+                .ASCII_B 'shell'
+sv_pty          .ASCII_B 'pty-req'
 sv_cha          .ASCII_B 'chacha20-poly1305@openssh.com'
 sv_ua           .ASCII_B 'ssh-userauth'
                 .DAT    0

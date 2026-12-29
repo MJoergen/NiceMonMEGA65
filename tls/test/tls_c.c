@@ -129,6 +129,17 @@ int main(void)
     ec.msg = "x";
     printf("ed25519_verify %d\n", mon_ed25519_verify(&ec));
     static unsigned block[MON_SSH_WORDS];
+    static char name[66];
+    printf("ssh_connect %d\n", mon_ssh_connect(0, block, name, 80 << 16 | 28));
+    for (int i = 0; i < 65; i++)
+        name[i] = 'a';
+    printf("ssh_connect %d\n", mon_ssh_connect(0, block, name, 80 << 16 | 28));
+    name[64] = 0;
+    printf("ssh_connect %d\n", mon_ssh_connect(0, block, name, 80 << 16 | 28));
+    printf("ssh_hostkey %d\n", mon_ssh_hostkey(block, out6));
+    static mon_ssh_info_t who;
+    printf("ssh_info %d", mon_ssh_info(block, &who));
+    printf(" %s %d %d\n", who.user, who.cols, who.rows);
     printf("ssh_listen %d\n", mon_ssh_listen(0, block, 0));
     printf("ssh_listen %d\n", mon_ssh_listen(0, block, "/SSH/KEY"));
     printf("ssh_hostkey %d\n", mon_ssh_hostkey(block, out6));

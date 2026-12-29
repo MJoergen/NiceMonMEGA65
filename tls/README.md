@@ -84,7 +84,7 @@ ECDSA's have no secret.
 The image is `tls.nasm`, then the pieces, `tls_lib.nasm` to
 `tls_x509.nasm`, `ssh_names.nasm`, `ssh_key.nasm`, and
 `ssh_cipher.nasm`, then the client, `tls_client.nasm`, SSH,
-`ssh_common.nasm` and `ssh_server.nasm`, and the anchors,
+`ssh_common.nasm`, `ssh_server.nasm`, and `ssh_client.nasm`, and the anchors,
 `build/tls_roots.nasm`, then its copies of the monitor's `common.nasm`
 and of its parts of `monlib.nasm` and `mon.nasm`, and `tls_end.nasm`,
 whose label ends it. `roots.py` needs `x509.py` beside it, and Python's
@@ -211,12 +211,13 @@ at the top writes:
 | `ssh_key.nasm` | SSH's host key: OpenSSH's key file | 184 | 16 |
 | `ssh_cipher.nasm` | SSH's cipher, `chacha20-poly1305@openssh.com` | 166 | 0 |
 | `tls_client.nasm` | The client of TLS 1.3, `tls_open` to `tls_close`, and the check of the certificates | 2109 | 76 |
-| `ssh_common.nasm` | What SSH's two sides share: `ssh_state` to `ssh_hostkey`, the transport, and the channel | 1436 | 33 |
-| `ssh_server.nasm` | The SSH server, `ssh_listen` | 523 | 33 |
+| `ssh_common.nasm` | What SSH's two sides share: `ssh_state` to `ssh_hostkey`, the transport, and the channel | 1484 | 37 |
+| `ssh_server.nasm` | The SSH server, `ssh_listen` | 500 | 29 |
+| `ssh_client.nasm` | The SSH client, `ssh_connect` | 477 | 14 |
 | `build/tls_roots.nasm` | The anchors, which `roots.py` writes from `roots/*.der` | 917 | 0 |
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `tls_end.nasm` | The label of the image's end | 0 | 0 |
-| In all | | 11071 | 166 |
+| In all | | 11573 | 180 |
 <!-- /romsize tls -->

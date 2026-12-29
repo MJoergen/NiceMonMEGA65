@@ -10,14 +10,17 @@
 ; the bytes of its channel until the client's EOF, then closes the
 ; session, and polls until the handle is free. A session that ends with
 ; an error is closed likewise, and one whose first byte of a call is "!"
-; aborted. sshtest.py dumps and checks the CASE_WORDS words that each case
+; aborted. sshcl.bin is this program with SN_CLIENT 1, for
+; tools/sshcltest.py: its cases connect to the host 10.0.0.2 as clients,
+; and are the same from there. sshtest.py dumps and checks the CASE_WORDS words that each case
 ; stores from SN_RES on, R_LISTEN to R_AFTER. The program returns their
 ; number.
 ;
 ; The Makefile joins nice_cpu's start_mon.nasm before it, and the
 ; monitor's monlib.nasm, mon.nasm, and nice_cpu's lib.nasm after it.
 
-SN_CASES        .EQU    28              ; as sshtest.py's CASES
+SN_CLIENT       .EQU    0               ; 1 for sshcl.bin, the client's test,
+SN_CASES        .EQU    28              ; and as sshtest.py's CASES, or sshcltest.py's
 SN_SLOTS        .EQU    4
 SN_RES          .EQU    0x41000         ; the results
 SN_SLOT         .EQU    0x44000         ; the slots, S_WORDS words each
@@ -52,7 +55,10 @@ R_KEYS          .EQU    28              ; the keys when the shell opened: the
                 ; the session's identifier, 8,
 R_SECRETS       .EQU    68              ; the OR of the secrets after the close,
 R_AFTER         .EQU    69              ; and ssh_send on the free block
-CASE_WORDS      .EQU    70
+R_FP            .EQU    70              ; ssh_hostkey's result once the shell opened,
+                ; and its 8 words,
+R_EARLY         .EQU    79              ; and its result at the start
+CASE_WORDS      .EQU    80
 
 SN_PHASE        .EQU    18              ; the block's words, as ssh_common.nasm has them:
 SN_SECRETS      .EQU    61              ; SB_COOKIE, the first of the secrets,
@@ -103,13 +109,14 @@ sn.slot
 sn.start
                 CMP     R7, SN_CASES
         ?!C     RET
-                SHL     R11, R7, 5      ; the case's results: 70 its number
+                SHL     R11, R7, 2      ; the case's results: 80 its number
                 ADD     R11, R11, R7
-                ADD     R11, R11, R7
-                ADD     R11, R11, R7
-                SHL     R11, R11, 1
+                SHL     R11, R11, 4
                 ADD     R11, R11, SN_RES
                 MOVE    @S_RES[R10], R11
+                MOVE    R1, SN_CLIENT
+                TST     R1
+        ?!Z     JMPR    sn.connect
                 ADD     R1, R10, S_CB
                 ADD     R2, R7, 2200
                 MOVE    R3, SN_SIZES
@@ -117,7 +124,23 @@ sn.start
                 ADD     R2, R10, S_BLOCK
                 CLR     R3
                 CALL    _mon_ssh_listen
+                JMPR    :+
+sn.connect
+                ADD     R1, R10, S_CB
+                MOVE    R2, 0x0A000002
+                ADD     R3, R7, 2200
+                MOVE    R4, SN_SIZES
+                CALL    _mon_tcp_open
+                ADD     R2, R10, S_BLOCK
+                MOVE    R3, 0x20000000+4*sn.name
+                MOVE    R4, 0x00840032  ; 132 by 50
+                CALL    _mon_ssh_connect
+:
                 MOVE    @R_LISTEN[R11], R1
+                ADD     R1, R10, S_BLOCK
+                ADD     R2, R11, R_FP+1
+                CALL    _mon_ssh_hostkey
+                MOVE    @R_EARLY[R11], R1
                 ADD     R7, R7, 1
                 ADD     @S_DEAD[R10], @SN_US, SN_LIMIT
                 CLR     @S_LEN[R10]
@@ -149,6 +172,10 @@ sn.run
                 ADD     R2, R10, S_BLOCK+SN_SID
                 MOVE    R3, 8
                 CALL    sn.copy
+                ADD     R1, R10, S_BLOCK
+                ADD     R2, R11, R_FP+1
+                CALL    _mon_ssh_hostkey
+                MOVE    @R_FP[R11], R1
 :
                 TST     @S_LEN[R10]
         ?Z      JMPR    sn.recv
@@ -270,3 +297,5 @@ sn.clear
                 RET
 
 sn.set          .DAT    0x0A000009, 0xFFFFFF00, 0, 0
+sn.name         .ASCII_B 'anna of the bbs'
+                .DAT    0

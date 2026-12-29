@@ -135,7 +135,7 @@ help:
 	@echo "  make tlstest    check the ROM's TLS client, and BASIC's TLS, in niceemu against"
 	@echo "                  the TLS servers of tools/lib/tlspeer.py, without a board"
 	@echo "                  (needs cryptography)"
-	@echo "  make sshtest    check the ROM's SSH server in niceemu against the clients of"
+	@echo "  make sshtest    check the ROM's SSH server and client in niceemu against those of"
 	@echo "                  tools/lib/sshpeer.py and OpenSSH's ssh, without a board"
 	@echo "                  (needs cryptography, ssh, ssh-keygen, and mtools)"
 	@echo "  make tcpsoak [CONNS=2000] [SEED=1]"
@@ -389,8 +389,9 @@ tlstest: $(EMU) build/rom_test.bin build/rom_test_32k.bin
 # The SSH server in niceemu against tools/lib/sshpeer.py and OpenSSH's ssh
 # (doc/SSH.md, issue #245)
 sshtest: $(EMU) build/rom_test.bin build/rom_test_32k.bin
-	$(MAKE) -C tls build/sshnet.bin
+	$(MAKE) -C tls build/sshnet.bin build/sshcl.bin
 	$(PYTHON) tools/sshtest.py
+	$(PYTHON) tools/sshcltest.py
 	$(PYTHON) basic/test/ssh.py $(EMU) build/rom_test.bin build/rom_test_32k.bin
 
 # The ECMA-55 conformance suite on BASIC in niceemu (basic/Makefile)
