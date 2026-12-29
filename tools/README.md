@@ -502,8 +502,17 @@ so the indent that BASIC's `SAVE` writes is not typed, and does not
 count toward the line's 254 characters. A
 line that `LOAD` would stop at is refused before the link opens: one
 that does not start with its number, one longer than 254 characters,
-and one with a byte that is no printable ASCII, such as a letter with
-an accent. A line that the board cannot store anyway, such as one with
+and one with a byte that is no character, a control code or one from
+`0x80` to `0x9F`.
+
+BASIC's text is ISO 8859-1, with a byte for each character, such as
+`E6` for `æ`, and most editors on a PC save UTF-8, where `æ` is two
+bytes. So a file that is valid UTF-8 is converted before it is typed,
+and one with a character that ISO 8859-1 lacks, such as `€`, is
+refused. Any other file is typed as it is, as ISO 8859-1. A file of
+ASCII alone is the same in both.
+
+A line that the board cannot store anyway, such as one with
 a `Syntax error`, is shown with its error on the screen and the line,
 and the lines after it are still typed.
 
@@ -519,8 +528,8 @@ as a held core cannot take the lines.
 `niceemu` prints. It sends the lines and `RUN` before the input. When
 the program ends, BASIC reads on, so the program, or the input after it,
 ends with `HALT`, which halts the core. `niceemu` gets the ROM and, in
-its input, the lines and `RUN`. For a file whose lines end with LF, with
-no TAB and no blank line, `tr` makes them:
+its input, the lines and `RUN`. For a file of ASCII whose lines end
+with LF, with no TAB and no blank line, `tr` makes them:
 
     printf '10 PRINT "HELLO"\n20 HALT\n' > prog.bas
     tools/nicemon.py run --tcp PORT --bas --rom build/rom.bin prog.bas

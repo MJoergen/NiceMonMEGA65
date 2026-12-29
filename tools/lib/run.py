@@ -60,8 +60,8 @@ Under the monitor:
     go to the console before the input. --rom FILE is as for --monitor.
     BASIC reads on when the program ends, so the program, or the input
     after it, ends with HALT. niceemu runs the same with the ROM, and the
-    lines and RUN in its input; for a file whose lines end with LF, with
-    no TAB and no blank line, tr makes them:
+    lines and RUN in its input; for a file of ASCII whose lines end with
+    LF, with no TAB and no blank line, tr makes them:
 
         diff <(niceemu -i <(tr '\\n' '\\r' < prog.bas; printf 'RUN\\r'; \\
                             cat in.txt) rom.bin) \\

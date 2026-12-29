@@ -250,10 +250,12 @@ Checks, in this order:
       the input ends; BASIC's LOAD, with the 600 lines of hello.bin
       pasted at the UART's full rate, then SYS 0x40000; and the demo,
       demo/build/test/demo_test.bin, with a few keys, and its screen
-    - a BASIC program's text, with CR LF, a TAB, and blank lines, with
-      nicemon.py run --bas, against niceemu with the lines and RUN typed;
+    - a BASIC program's text, with CR LF, a TAB, blank lines, and a
+      letter in UTF-8, with nicemon.py run --bas, against niceemu with
+      the lines and RUN typed, the letter as its byte of ISO 8859-1;
       nicemon.py load --bas types one that BASIC reads to its end, and
-      refuses a line without its number
+      refuses a line without its number, a character that ISO 8859-1
+      lacks, and a byte that is no character
     - nicemon.py load refuses a word beyond the RAM that 0xFFFFFF9E
       gives, under the monitor and without it
     And the demo's self-test, F11, runs with nicemon.py run --monitor,
@@ -3713,12 +3715,13 @@ def test_monitor(link_args: list[str], tmp: str, rom: str | None,
         skipped.append("nicemon.py run --monitor as niceemu")
 
 
-# A BASIC program for test_bas(), with CR LF and LF, a TAB, and lines of
-# nothing and of blanks, which read_bas() passes over, and what it
-# prints, in part
+# A BASIC program for test_bas(), with CR LF and LF, a TAB, lines of
+# nothing and of blanks, which read_bas() passes over, and the letter ae
+# in UTF-8, which read_bas() types as its byte of ISO 8859-1, 230, and
+# what it prints, in part
 BAS_PROGRAM = (b'10 A$ = "NICE"\r\n20\tFOR I = 1 TO 3\r\n\r\n   \r\n'
-               b'30 PRINT A$; I * 7\n40 NEXT I\n50 HALT\n')
-BAS_PRINTS = b"NICE21"
+               b'30 PRINT A$; I * 7; ASC("\xc3\xa6")\n40 NEXT I\n50 HALT\n')
+BAS_PRINTS = b"NICE21230"
 
 
 def test_bas(link_args: list[str], tmp: str, rom: str | None,
@@ -3730,8 +3733,11 @@ def test_bas(link_args: list[str], tmp: str, rom: str | None,
     must print the same and exit with the same status, but for the steps,
     as BASIC waits for input in a loop. nicemon.py load --bas must type it, and
     wait until BASIC has read it all, and refuse a line without its
-    number, and read_bas() must drop the blanks around a line's number,
-    as BASIC's LOAD does. rom is None for a bitstream without a ROM,
+    number, a character that ISO 8859-1 lacks, and a byte that is no
+    character. read_bas() must give a text of UTF-8 and one of ISO
+    8859-1 as the bytes of ISO 8859-1, and drop the blanks around a
+    line's number, as BASIC's LOAD does. rom is None for a bitstream
+    without a ROM,
     which board_rom() has named after NOT COVERED. With emu_rom, run.py
     and load.py load rom with --rom, for niceemu --link, which has no
     ROM. link_args are run.py's options for the link, and via names it
@@ -3752,6 +3758,37 @@ def test_bas(link_args: list[str], tmp: str, rom: str | None,
           "bad.bas:2: the line does not start" in refused.stderr)
     check("nicemon.py load --bas refuses a line without its number", ok,
           "" if ok else f"exit {refused.returncode}: {refused.stderr!r}")
+    # BASIC's text is ISO 8859-1: a file of UTF-8 is converted, without
+    # its byte order mark and with an accent joined to its letter, and a
+    # file that is no UTF-8 is typed as it is
+    letters = os.path.join(tmp, "letters.bas")
+    texts = []
+    for data in ('\ufeff10 PRINT "\u00e6e\u0301"\r\n'.encode(),
+                 b'10 PRINT "\xe6\xe9"\n'):
+        with open(letters, "wb") as f:
+            f.write(data)
+        try:
+            texts.append(read_bas(letters))
+        except SystemExit as e:
+            texts.append(str(e).encode())
+    ok = texts == [b'10 PRINT "\xe6\xe9"\r'] * 2
+    check("nicemon.py load --bas types a text of UTF-8, and one of ISO "
+          "8859-1, as the bytes of ISO 8859-1", ok, "" if ok else repr(texts))
+    for name, data, where, why in (
+            ("euro.bas", '10 PRINT 1\n20 PRINT "\u20ac"\n'.encode(),
+             "euro.bas:2: the character", "(U+20AC) is not in ISO 8859-1"),
+            ("code.bas", b'10 PRINT "\xe6\x85"\n',
+             "code.bas:1: the byte", "0x85 is no character")):
+        path = os.path.join(tmp, name)
+        with open(path, "wb") as f:
+            f.write(data)
+        denied = subprocess.run(
+            [*NICEMON, "load"] + link_args + ["--bas", path],
+            stdin=subprocess.DEVNULL, capture_output=True)
+        said = denied.stderr.decode(errors="replace")
+        ok = denied.returncode == 1 and where in said and why in said
+        check(f"nicemon.py load --bas refuses {name}: {why}", ok,
+              "" if ok else f"exit {denied.returncode}: {said!r}")
     # A file as SAVE writes it with LIST's indent, whose second line has
     # BAS_LINE characters without the blanks around its number
     long_line = b"20 REM " + b"X" * (BAS_LINE - 7)

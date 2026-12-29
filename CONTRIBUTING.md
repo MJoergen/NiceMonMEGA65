@@ -1151,8 +1151,11 @@ bitstream has one. Then it hides the ROM and uses the link:
   `demo/build/test/demo_test.bin`, with a few keys and its screen. It
   runs a BASIC program's text with `nicemon.py run --bas` against
   `niceemu` on the copy, with the lines and `RUN` in its input, and with
-  `load --bas`. `load --bas` must refuse a line
-  without its number, and drop the blanks before a line's number, and
+  `load --bas`. The program has a letter in UTF-8, which must reach
+  BASIC as its byte of ISO 8859-1. `load --bas` must refuse a line
+  without its number, a character that ISO 8859-1 lacks, and a byte
+  that is no character, type a text of ISO 8859-1 as it is, and drop the
+  blanks before a line's number, and
   all but one after it, as BASIC's `LOAD` does, so that they do not
   count toward its 254 characters. `nicemon.py load` must refuse a
   word beyond the RAM that `0xFFFFFF9E` gives, under the monitor and

@@ -45,8 +45,12 @@ typing waits for BASIC's first READY., and each part of it for room in
 the core's input buffer, so that no byte is lost. A line ends with CR LF,
 LF, or CR, a TAB is a blank, and a line of blanks is passed over. A line
 that does not start with its number, one longer than BASIC's 254
-characters, and a byte that is no printable ASCII are refused before
-the link opens, as LOAD would stop there, and so is a file with no line.
+characters, and a byte that is no character, a control code or one from
+0x80 to 0x9F, are refused before the link opens, as LOAD would stop
+there, and so is a file with no line. BASIC's text is ISO 8859-1, a byte
+a character, so a file that is valid UTF-8, as most editors on a PC save
+it, is converted first, and a character that ISO 8859-1 lacks is
+refused; any other file is taken as ISO 8859-1 already.
 --rom FILE loads FILE at 0 in place of the ROM, as for --monitor, in
 niceemu (issue #167).
 
@@ -78,6 +82,7 @@ and nice_cpu's debugger/nicebin.py reads the files and writes the words.
 import argparse
 import re
 import time
+import unicodedata
 
 from lib.boardlink import (BRK_EN, CLEAR, CONTROL, HOLD, RAM, Link, LinkError,
                            add_arguments, fail, open_link)
@@ -233,22 +238,46 @@ def monitor_words(path: str, rom: str | None) -> Words:
     return rom_words(rom) + words
 
 
+def bas_text(path: str, data: bytes) -> bytes:
+    """The bytes of a BASIC program's file as BASIC has its text, in ISO
+    8859-1, a byte a character, with LF at each line's end. A file that
+    is valid UTF-8, as most editors on a PC save one, is converted: a
+    byte order mark at its start is dropped, a letter with its accent
+    apart, as two characters, is joined, and a character that ISO 8859-1
+    lacks is refused. A file of ASCII alone is both, and stays as it is.
+    Any other file is taken as ISO 8859-1 already, as LOAD takes it."""
+    data = data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data
+    text = unicodedata.normalize("NFC", text.removeprefix("\ufeff"))
+    try:
+        return text.encode("latin-1")
+    except UnicodeEncodeError as e:
+        c = text[e.start]
+        fail(f"{path}:{text.count(chr(10), 0, e.start) + 1}: the character "
+             f"{c} (U+{ord(c):04X}) is not in ISO 8859-1, which BASIC's "
+             f"text is")
+
+
 def read_bas(path: str) -> bytes:
     """The lines of the BASIC program in the file, each ended by CR, as
-    they are typed. A line ends with CR LF, LF, or CR, a TAB is a blank,
+    they are typed, in ISO 8859-1 (bas_text). A line ends with CR LF, LF,
+    or CR, a TAB is a blank,
     a line of blanks is passed over, and the blanks before a line's
     number, and all but one after it, are dropped, as BASIC's LOAD
     "NAME" reads a file: SAVE writes LIST's indent there, which does not
     count toward BAS_LINE. A line that LOAD would stop at is refused:
     one that does not start with its number, one longer than BAS_LINE,
-    and one with a byte that is not printable ASCII. So is a file
-    without a line."""
+    and one with a byte that is no character, a control code, DEL, or
+    one from 0x80 to 0x9F. So is a file without a line."""
     try:
         with open(path, "rb") as f:
             data = f.read()
     except OSError as e:
         fail(f"cannot read {path}: {e.strerror}")
-    lines = data.replace(b"\r\n", b"\n").replace(b"\r", b"\n").split(b"\n")
+    lines = bas_text(path, data).split(b"\n")
     typed = []
     for line_no, line in enumerate(lines, 1):
         line = line.replace(b"\t", b" ").lstrip(b" ")
@@ -257,10 +286,10 @@ def read_bas(path: str) -> bytes:
         number = re.match(rb"\d+ +", line)
         if number:
             line = number.group().rstrip(b" ") + b" " + line[number.end():]
-        bad = [b for b in line if not 0x20 <= b < 0x7F]
+        bad = [b for b in line if not (0x20 <= b < 0x7F or b >= 0xA0)]
         if bad:
             fail(f"{path}:{line_no}: the byte {bad[0]:#04x} is no "
-                 f"printable ASCII character, which BASIC does not take")
+                 f"character, which BASIC does not take")
         if len(line) > BAS_LINE:
             fail(f"{path}:{line_no}: the line has {len(line)} characters, "
                  f"more than the {BAS_LINE} of a line of BASIC")

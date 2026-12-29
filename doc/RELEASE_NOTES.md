@@ -212,6 +212,12 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   character`. The text is ISO 8859-1, so an editor on a PC must save it
   so, not as UTF-8
   ([#268](https://github.com/MJoergen/NiceMonMEGA65/issues/268)).
+- `tools/nicemon.py load --bas`, `run --bas`, and `view --bas` type a
+  BASIC program with such letters too. A file that the editor saved as
+  UTF-8 is converted to ISO 8859-1 first, and a character that ISO
+  8859-1 lacks, such as `€`, is refused. Before, they refused every
+  byte that is no printable ASCII
+  ([tools/README.md](../tools/README.md#running-a-basic-program)).
 - `HELP` shows the texts of `SOUND C, F, D [, I]` and of `SAMPLE A, N,
   R [, M]` as texts. Before, it took each of the two lines for syntax to
   its end, and gave the words of the text the color of a name.
