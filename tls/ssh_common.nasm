@@ -1778,7 +1778,11 @@ sv_block
                 RET
 
 ; The own version line, without its CR LF, whose first 8 bytes,
-; SSH-2.0-, a peer's must have too
+; SSH-2.0-, a peer's must have too. It names the release, typed here, as
+; the image has no version text of the build: tools/release.py stops a
+; release that it does not name. SV_VSLEN is its length, which with the
+; CR LF is a multiple of 4, as the packets after it start on a word; a
+; comment after a space may fill it (RFC 4253 §4.2)
 sv_vs           .ASCII_B 'SSH-2.0-NiceMon_V4.0.2'
 SV_VSLEN        .EQU    22
 ; The names that a peer's KEXINIT must hold, but that of strict KEX, with

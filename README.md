@@ -247,7 +247,7 @@ limits of the R3.
 BASIC is the upper part of the ROM, and on the MEGA65 a card can bring
 a newer one, with no new core file. The Nexys4DDR's ROM takes no
 writes, so it always runs its bitstream's BASIC. The BASIC file of
-V4.0.1 fits a core of V4.0.1 or later. An older core passes over it,
+V4.0.2 fits a core of V4.0.2 or later. An older core passes over it,
 as it lacks entries that this BASIC calls, and a core of V4.0 or later
 passes over the files of V3.5 and before, as the monitor's memory
 changed. Then the core runs its own BASIC. Each release has its BASIC

@@ -14,7 +14,8 @@ has two steps, so that what is published can be looked at first.
 The first step, tools/release.py V1.0, changes nothing in git. In this order
 it checks that the tree is clean, is on main, and is pushed, that the tag is
 not taken here, that a point release's Vmajor.minor is, that doc/RELEASE_NOTES.md has a
-dated section for the tag, that verified.json
+dated section for the tag, that the notes name the oldest core that takes
+this BASIC's file, BASIC_CORE, and SSH's version line the tag, that verified.json
 is for the nice_cpu tag and the submodule's commit and says met, that the
 submodule is at that tag, and that CI passed for the commit. It then
 builds the examples, and the monitor and the demo of demo/ with the tag
@@ -98,6 +99,22 @@ EXAMPLES = os.path.join(REPO, "build", "examples")
 # BASIC's image as a card's file (#153), an asset as BASIC-<tag>.ROM, which
 # the monitor of V2.5 and later loads from the folder NICE at power-up
 BASIC = os.path.join(REPO, "basic", "build", "basic.rom")
+# The oldest core that takes that file, which the notes name, and the
+# interface of that core's BASIC, as its header has it (doc/BASIC_ROM.md):
+# MON_LAYOUT, the version of the layout of the monitor's RAM, and
+# MON_ENTRIES, the entries of the dispatch table. A core takes a file of
+# its own layout that calls no more entries than it has, so a release
+# whose interface is another is the oldest core for its own file:
+# check_names stops it until both name it
+BASIC_CORE = "V4.0.2"
+BASIC_IFACE = (5, 80)
+IFACE_FILES = (("MON_LAYOUT", os.path.join("monitor", "common.nasm")),
+               ("MON_ENTRIES", os.path.join("monitor", "mon.nasm")))
+# SSH's version line, sv_vs, which names the release. It is typed in its
+# source, with its length, as the TLS image has no version text of the
+# build, and so is the same in the ROM and in the ROM of the tests
+SSH_SOURCE = os.path.join("tls", "ssh_common.nasm")
+SSH_LINE = "SSH-2.0-NiceMon_"
 # The SSH client for a program's RAM (#250), an asset as SSH-<tag>.BIN,
 # which the Nexys4DDR's BASIC loads as SSH.BIN
 SSH = os.path.join(REPO, "tls", "build", "ssh.bin")
@@ -201,6 +218,40 @@ def section(tag: str) -> str:
     return absolute_links(body, tag)
 
 
+def check_names(tag: str) -> None:
+    """What the sources say of the release, which nothing builds from the
+    tag: the interface of BASIC is that of BASIC_CORE, the oldest core
+    that the notes name for BASIC's file, and SSH's version line names
+    the tag, with SV_VSLEN its length, a multiple of 4 with its CR LF, as
+    the packets after it start on a word."""
+    iface = []
+    for name, file in IFACE_FILES:
+        with open(os.path.join(REPO, file)) as f:
+            m = re.search(r"^%s\s+\.EQU\s+(\d+)" % name, f.read(), re.M)
+        if not m:
+            raise Failed("%s has no %s" % (file, name))
+        iface.append(int(m.group(1)))
+    if tuple(iface) != BASIC_IFACE:
+        raise Failed("BASIC's interface is the layout %d with %d entries, not %d with %d as in "
+                     "%s, so an older core passes over BASIC-%s.ROM: set BASIC_CORE of "
+                     "tools/release.py to %s, and BASIC_IFACE, and name that core in "
+                     "doc/RELEASE.md and in the README's \"A new BASIC\""
+                     % (iface[0], iface[1], BASIC_IFACE[0], BASIC_IFACE[1], BASIC_CORE, tag, tag))
+    with open(os.path.join(REPO, SSH_SOURCE)) as f:
+        m = re.search(r"^sv_vs\s+\.ASCII_B\s+'([^']*)'\nSV_VSLEN\s+\.EQU\s+(\d+)", f.read(), re.M)
+    if not m:
+        raise Failed("%s has no sv_vs with SV_VSLEN after it" % SSH_SOURCE)
+    line, length = m.group(1), int(m.group(2))
+    if line != SSH_LINE + tag and not line.startswith(SSH_LINE + tag + " "):
+        raise Failed("SSH's version line in %s is %s, which does not name %s: change sv_vs "
+                     "and SV_VSLEN there, SERVER_VERSION of tools/lib/sshpeer.py, and "
+                     "doc/SSH.md" % (SSH_SOURCE, line, tag))
+    if length != len(line) or (length + 2) % 4:
+        raise Failed("SSH's version line in %s has %d bytes, and SV_VSLEN is %d: they must be "
+                     "the same, and with CR LF a multiple of 4, which a comment after a "
+                     "space may fill" % (SSH_SOURCE, len(line), length))
+
+
 def check_ci(commit: str) -> None:
     out = run(["gh", "run", "list", "--workflow", "ci.yml", "--commit", commit,
                "--json", "status,conclusion"], capture=True)
@@ -256,7 +307,7 @@ def notes(tag: str, v: Record, results: dict[str, Record], body: str,
         "",
         "The core files and the bitstreams have the monitor of `monitor/` in",
         "the ROM, whose BASIC shows `READY.` at power-up. `BASIC-%s.ROM` is" % tag,
-        "that BASIC alone, for a MEGA65 with the core of `V4.0.1` or later:",
+        "that BASIC alone, for a MEGA65 with the core of `%s` or later:" % BASIC_CORE,
         "copied into the folder `NICE` of an SD card, it runs at power-up in",
         "place of the core's own BASIC (README.md, \"A new BASIC\"). An",
         "older core refuses it and runs its own. `SSH-%s.BIN` is the SSH" % tag,
@@ -337,6 +388,7 @@ def stage(tag: str, bbs: Optional[str]) -> tuple[Record, str, dict[str, Record],
     check_tag_free(tag)
     check_base(tag, nice)
     body = section(tag)
+    check_names(tag)
     v = check_verified(tag, nice)
     check_ci(head)
 

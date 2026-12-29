@@ -39,7 +39,7 @@ and keep their names.
   - `nicemon-V1.0-r3.cor` and `nicemon-V1.0-r6.cor`, the MEGA65 core
     files for MEGAFLASH, with the version `V1.0`, and the same ROM.
   - `BASIC-V1.0.ROM`, BASIC's image alone, as a file for a card: in
-    the folder `NICE`, a MEGA65 with a core of `V4.0.1` or later
+    the folder `NICE`, a MEGA65 with a core of `V4.0.2` or later
     loads it at power-up, in place of its own BASIC
     ([BASIC_ROM.md](BASIC_ROM.md)). An older core refuses it, as
     the layout of its RAM is another or it lacks entries that this
@@ -106,6 +106,20 @@ and keep their names.
   exist first.
 - `RELEASE_NOTES.md` has a section for the tag, whose heading has the
   date: `## V1.0 (2026-10-28)`.
+- The notes name the oldest core that takes this release's BASIC file,
+  `BASIC_CORE` of `tools/release.py`. That is this release when the
+  interface of BASIC's header changed
+  ([BASIC_ROM.md](BASIC_ROM.md)): the layout of the monitor's RAM, or
+  the number of the dispatch table's entries. So `BASIC_IFACE` there
+  must be the interface of the sources, and a release with another sets
+  both, and names the core above, under "What a release has", and in the
+  README's "A new BASIC".
+- SSH's version line, `sv_vs` of `tls/ssh_common.nasm`, names the tag,
+  `SSH-2.0-NiceMon_V1.0`. It is typed there, as the TLS image has no
+  version text of the build, with its length, `SV_VSLEN`. With its CR LF
+  it must have a multiple of 4 bytes, which a comment after a space may
+  fill. `SERVER_VERSION` of `tools/lib/sshpeer.py` and
+  [SSH.md](SSH.md) name it too.
 - `make tcpsoak` passes, and nice_bbs's `make test`, on the ROM of the
   tests. nice_bbs uses BASIC's TCP channels and its heap harder than
   this repository's tests do, and found #237, #239, and #243.

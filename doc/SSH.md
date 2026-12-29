@@ -176,7 +176,9 @@ RFC 4251 to RFC 4254, and OpenSSH's `PROTOCOL` and
 `PROTOCOL.chacha20poly1305` for its extensions.
 
 - **The version**: the server sends `SSH-2.0-NiceMon_V4.0.2` first, and
-  takes the client's line, up to 255 bytes, with no lines before it.
+  takes the client's line, up to 255 bytes, with no lines before it. The
+  line names the release, typed in `ssh_common.nasm`, and
+  `tools/release.py` stops a release that it does not name.
 - **KEXINIT**: the key exchange `curve25519-sha256` or
   `curve25519-sha256@libssh.org`, the host key `ssh-ed25519`, the
   cipher `chacha20-poly1305@openssh.com` both ways, which has its own
