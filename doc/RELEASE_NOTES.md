@@ -117,6 +117,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   orange and red. `billiard.bas` has a brown cloth in a dark room.
   `mandelbrot.bas`, `mandelfn.bas`, and `mandelc.bas` go from dark red
   through orange to light yellow.
+- `examples_basic/maze.bas` hides the cursor, which blinked in a corner
+  of the screen from the first maze on, and its player holds a torch with
+  a straight handle.
 - `examples_basic/chess.bas` has a broader opening book: 8 first moves
   for white, where it had 4, and replies to all 20 of white's first
   moves, where it had replies to 4.
