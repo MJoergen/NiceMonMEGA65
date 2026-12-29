@@ -408,8 +408,10 @@ its tests, and `doc/TLS.md` its design.
   client, with the check of the chain, the name, the dates, the keys'
   uses, and CertificateVerify.
 - SSH's (#245, `doc/SSH.md`): `tls_ed25519.nasm`, Ed25519's signature and
-  its check in slices, `ssh_key.nasm`, OpenSSH's key file, `ssh_cipher.nasm`,
-  `chacha20-poly1305@openssh.com`, and `ssh_server.nasm`, the server,
+  its check in slices, `ssh_names.nasm`, a key's fingerprint,
+  `ssh_key.nasm`, OpenSSH's key file, `ssh_cipher.nasm`,
+  `chacha20-poly1305@openssh.com`, `ssh_common.nasm`, what the server and
+  the client (#250) share, and `ssh_server.nasm`, the server,
   whose handshake goes on by a step at each call of `ssh_state`, in a
   session block of the program's.
 - The anchors: `build/tls_roots.nasm`, which `roots.py` writes from

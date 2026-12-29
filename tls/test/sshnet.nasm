@@ -54,11 +54,11 @@ R_SECRETS       .EQU    68              ; the OR of the secrets after the close,
 R_AFTER         .EQU    69              ; and ssh_send on the free block
 CASE_WORDS      .EQU    70
 
-SN_PHASE        .EQU    18              ; the block's words, as ssh_server.nasm has them:
-SN_SECRETS      .EQU    60              ; SB_COOKIE, the first of the secrets,
-SN_SID          .EQU    114             ; SB_SID,
-SN_RKEY         .EQU    138             ; SB_RKEY and SB_WKEY,
-SN_WBUF         .EQU    435             ; and SB_WBUF, after them
+SN_PHASE        .EQU    18              ; the block's words, as ssh_common.nasm has them:
+SN_SECRETS      .EQU    61              ; SB_COOKIE, the first of the secrets,
+SN_SID          .EQU    115             ; SB_SID,
+SN_RKEY         .EQU    139             ; SB_RKEY and SB_WKEY,
+SN_WBUF         .EQU    460             ; and SB_WBUF, after them
 
 _main
                 MOVE    R1, sn.set

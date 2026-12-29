@@ -82,8 +82,9 @@ ECDSA's have no secret.
     make slow       # X25519's 1000 iterations of RFC 7748 §5.2 (some 100 s)
 
 The image is `tls.nasm`, then the pieces, `tls_lib.nasm` to
-`tls_x509.nasm`, `ssh_key.nasm`, and `ssh_cipher.nasm`, then the client,
-`tls_client.nasm`, the SSH server, `ssh_server.nasm`, and the anchors,
+`tls_x509.nasm`, `ssh_names.nasm`, `ssh_key.nasm`, and
+`ssh_cipher.nasm`, then the client, `tls_client.nasm`, SSH,
+`ssh_common.nasm` and `ssh_server.nasm`, and the anchors,
 `build/tls_roots.nasm`, then its copies of the monitor's `common.nasm`
 and of its parts of `monlib.nasm` and `mon.nasm`, and `tls_end.nasm`,
 whose label ends it. `roots.py` needs `x509.py` beside it, and Python's
@@ -206,14 +207,16 @@ at the top writes:
 | `tls_ec.nasm` | ECDSA's check of a signature, on P-256 and P-384 | 724 | 0 |
 | `tls_rand.nasm` | `random_fill` | 61 | 0 |
 | `tls_x509.nasm` | The certificates of X.509: their fields, their dates, and the host's name | 744 | 0 |
-| `ssh_key.nasm` | SSH's host key: OpenSSH's key file, and its fingerprint | 219 | 21 |
+| `ssh_names.nasm` | SSH's names, and a key's fingerprint | 35 | 5 |
+| `ssh_key.nasm` | SSH's host key: OpenSSH's key file | 184 | 16 |
 | `ssh_cipher.nasm` | SSH's cipher, `chacha20-poly1305@openssh.com` | 166 | 0 |
 | `tls_client.nasm` | The client of TLS 1.3, `tls_open` to `tls_close`, and the check of the certificates | 2109 | 76 |
-| `ssh_server.nasm` | The SSH server, its entries `ssh_listen` to `ssh_hostkey`, and the session in steps | 1914 | 66 |
+| `ssh_common.nasm` | What SSH's two sides share: `ssh_state` to `ssh_hostkey`, the transport, and the channel | 1436 | 33 |
+| `ssh_server.nasm` | The SSH server, `ssh_listen` | 523 | 33 |
 | `build/tls_roots.nasm` | The anchors, which `roots.py` writes from `roots/*.der` | 917 | 0 |
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `tls_end.nasm` | The label of the image's end | 0 | 0 |
-| In all | | 11026 | 166 |
+| In all | | 11071 | 166 |
 <!-- /romsize tls -->

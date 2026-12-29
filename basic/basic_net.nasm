@@ -241,7 +241,7 @@ V_TLSCH         .EQU    0xFFFFE7DD      ; the word of V_TCH of the channel with 
 TCH_N           .EQU    4               ; the channels, as many as the monitor's connections
 TCP_CB          .EQU    32              ; the words of the monitor's control block before its rings
 TCH_RIP         .EQU    6               ; in a block: the peer's IP address, the control block's word 5
-SSH_H           .EQU    1               ; in a session block: its TCP handle, or -1 (ssh_server.nasm's SB_HANDLE)
+SSH_H           .EQU    1               ; in a session block: its TCP handle, or -1 (ssh_common.nasm's SB_HANDLE)
 V_TINF          .EQU    V_TBUF+256      ; what ssh_info and ssh_hostkey write, 20 words,
 TINF_COLS       .EQU    17              ; and in it the terminal's columns,
 TINF_ROWS       .EQU    18              ; and its rows

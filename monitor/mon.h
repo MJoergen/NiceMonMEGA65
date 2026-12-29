@@ -230,7 +230,7 @@ enum {
     MON_E_SSHTAG = -72, MON_E_SSHTIME = -73,
 };
 // The words of a session block of mon_ssh_listen, in the program's RAM
-enum { MON_SSH_WORDS = 2283 };
+enum { MON_SSH_WORDS = 2284 };
 
 // The errors of HTTP's entries, table 1.15 (doc/HTTP.md)
 enum {

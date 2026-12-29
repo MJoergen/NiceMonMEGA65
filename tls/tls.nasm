@@ -23,9 +23,10 @@
 ; words), tls_x25519.nasm, tls_ed25519.nasm (Ed25519's signature
 ; and its check),
 ; tls_rsa.nasm, tls_ec.nasm (ECDSA), tls_rand.nasm (random_fill),
-; tls_x509.nasm, and ssh_key.nasm (SSH's host key), the client,
-; tls_client.nasm (tls_open to tls_close), the SSH server,
-; ssh_server.nasm, then its copies of the monitor's common.nasm, and of
+; tls_x509.nasm, ssh_names.nasm, ssh_key.nasm (SSH's host key), and
+; ssh_cipher.nasm, the client, tls_client.nasm (tls_open to tls_close),
+; SSH, ssh_common.nasm and ssh_server.nasm, then its copies of the
+; monitor's common.nasm, and of
 ; its parts of monlib.nasm and mon.nasm, and tls_end.nasm, whose label
 ; ends the image.
 ;

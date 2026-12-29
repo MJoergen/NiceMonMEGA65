@@ -138,7 +138,7 @@ MON_E_SSHPROTO  .EQU    -70
 MON_E_SSHALG    .EQU    -71
 MON_E_SSHTAG    .EQU    -72
 MON_E_SSHTIME   .EQU    -73
-MON_SSH_WORDS   .EQU    2283            ; the words of a session block, as in mon.h
+MON_SSH_WORDS   .EQU    2284            ; the words of a session block, as in mon.h
 
 ; The errors of HTTP's entries (doc/HTTP.md), as in mon.h
 MON_E_HTTPURL   .EQU    -74

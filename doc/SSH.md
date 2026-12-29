@@ -111,12 +111,12 @@ The caller gives the block, `MON_SSH_WORDS` words, at `ssh_listen`, in
 its RAM at `0x40000` or above, and leaves it alone until `ssh_state`
 gives `MON_TCP_FREE`. A block below `0x40000` gives `MON_E_TSIZE`, as a
 TCP control block does. The TCP control block stays the ROM's until then
-too. The block has 2283 words, as `ssh_server.nasm`'s `SB_` names lay it
+too. The block has 2284 words, as `ssh_common.nasm`'s `SB_` names lay it
 out:
 
 | Part | Words |
 |---|---:|
-| The state: the phase, the numbers of the packets, the channel's number and windows, the user's name, and the terminal's size | 44 |
+| The state: the phase, the numbers of the packets, the channel's number and windows, the user's name, the terminal's size, and the side | 45 |
 | The host key, the seed and the public key | 16 |
 | The exchange: its cookie, the points, the secrets, the hash, the signature, and the new keys | 102 |
 | The session's identifier | 8 |
@@ -126,7 +126,7 @@ out:
 | The packets to send, 1152 bytes, packed | 288 |
 | The client's data that waits, its window of 2048 bytes, packed | 512 |
 | The packet received, up to 4096 bytes, packed | 1024 |
-| In all | 2283 |
+| In all | 2284 |
 
 The client's data has a ring of its own, and does not wait in the packet
 received: a program that sends and does not receive would else never see
@@ -531,7 +531,7 @@ public.
 The check takes 0.53M steps to start, 14.8K for each of the 253 bits, and
 0.47M to end. It needs 24 words more in the frame of a scalar product
 than the signature does, for the numbers of A, so `MON_SSH_WORDS` grew
-from 2259 to 2283, while it was in no release yet.
+from 2259 to 2284, with a word for the side, while it was in no release yet.
 
 It takes a signature when S B - h A, encoded, is R, byte for byte, with
 no cofactor, as OpenSSL's check does. A key of a small order passes, as
@@ -590,7 +590,7 @@ can go out without it. Each stage has its tests, as those above.
 1. [x] Ed25519's check, `ed25519_verify`, and the size of the session
        block. `ssh_connect` and `ssh_image` have their places in the
        table, and no code yet.
-2. [ ] `ssh_server.nasm` split into the shared part, `ssh_common.nasm`,
+2. [x] `ssh_server.nasm` split into the shared part, `ssh_common.nasm`,
        and the server, with no change of what it does: `make sshtest`
        passes as before.
 3. [ ] `ssh_client.nasm` and `ssh_connect`, in the TLS image, against
