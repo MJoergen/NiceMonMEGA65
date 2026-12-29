@@ -51,7 +51,7 @@ and keep their names.
     the core of the same release.
   - `rom_test-V1.0.bin`, the ROM of the tests, `build/rom_test.bin`,
     on which other repositories test their programs in `niceemu`
-    ([PROGRAMMING.md](PROGRAMMING.md#three-levels)). Its version is
+    ([PROGRAMMING.md](PROGRAMMING.md#programs-under-the-monitor)). Its version is
     `V9.9` in every release, so only its name has the tag. It is not
     for a board.
   - `demo.bin`, the demo of `demo/`, a program under the monitor,
