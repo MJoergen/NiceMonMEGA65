@@ -1442,10 +1442,14 @@ game in Ruby.
 ![The screen of billiard.bas with the cue drawn back](images/billiard.png)
 
 The picture is the screen in `niceemu`, after a first shot that potted
-ball 4, with the cue drawn back for the second. The white line is the
-way of the cue ball to the ball that it meets, which is green. The blue
-spot is where the two touch, and the short white line the way of the cue
-ball after it. The red line is how far the cue is drawn back.
+ball 4, with the cue drawn back for the second. The long yellow line is
+the way of the cue ball to the ball that it meets, which is green. The
+black spot is where the two touch, and the short yellow line the way of
+the cue ball after it. The red line is how far the cue is drawn back.
+
+The cloth is brown, the room around the table dark, and the text a light
+yellow, with little blue, so that they are easy on the eyes at night.
+After CTRL-C, `FOREGROUND 1` makes the text white again.
 
 The game needs the sprites and the bitmap mode of the MEGA65. The
 Nexys4DDR has neither, and there the game prints `THIS NEEDS THE SPRITES
@@ -1488,9 +1492,9 @@ the shadows of the balls, sprites behind the picture, show on the cloth
 alone, and not on the rails.
 
 **The balls** are 16 sprites, each with a bitmap that `PROCBALL` draws:
-the ball, its light, the white around its number, the stripe of balls 9
-to 15, and the number, whose digits are 3 by 5 pixels. Their shadows are
-16 sprites more, which share one bitmap.
+the ball, its light, the light yellow around its number, the stripe of
+balls 9 to 15, and the number, whose digits are 3 by 5 pixels. Their
+shadows are 16 sprites more, which share one bitmap.
 
 **The physics** is `PROCSTEP`, which runs twice a frame, 120 times a
 second, as in the Ruby game. Each ball that rolls moves by its speed.
@@ -1524,6 +1528,8 @@ bitmaps take 0.65 seconds at the start.
 
 It differs from the Ruby game in these ways:
 
+- The colors are warm ones with little blue, and not a green cloth on
+  white.
 - The keys aim and shoot, and not the mouse. The aim shows before SPACE
   is held too, so that it can be turned first.
 - The camera does not move, as the whole table is on the screen.

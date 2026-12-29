@@ -262,7 +262,7 @@ class Game:
         x, y, control = self.sprite(SPOT)
         want = pixel((ex + t.x[ball]) / 2, (ey + t.y[ball]) / 2)
         if not control >> 31 or max(abs(x - want[0]), abs(y - want[1])) > 1:
-            self.fail(f"the blue spot is at ({x}, {y}), and not at {want}")
+            self.fail(f"the black spot is at ({x}, {y}), and not at {want}")
         # Off the ball, the cue ball goes on at a right angle to the line
         # between the two, so the middle of its way of 40 is 20 along that
         nx, ny = (t.x[ball] - ex) / 22, (t.y[ball] - ey) / 22
@@ -306,7 +306,7 @@ def play(link: Link) -> list[str]:
         game.fail("the first shot pots no ball in the model")
     for n in potted:
         color = link.read_word(COLORS + 16 * (SHADOWS + n) + 1)
-        if color != 0xBBBBBB:
+        if color != 0x24180E:
             game.fail(f"the shadow of ball {n} in the tray is {color:06X}")
     if not game.sprite(WHITES)[2] >> 31:
         game.fail("no aim after the shot")
