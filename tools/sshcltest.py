@@ -11,8 +11,9 @@ the method none. It checks the results that the program stores and what
 the hosts saw, as sshtest.py does for the server: the handshake, the
 check of the host's signature, its key's fingerprint, the login, the
 channel, the bytes echoed, a key exchange again, the end of the session,
-the keys, at most SV_STEPS steps of the CPU in a call, and the faults,
-each with its error, the connection closed, and the secrets cleared.
+the keys, at most SV_STEPS steps of the CPU in a call, the host's packets
+read while the client's own wait, and the faults, each with its error,
+the connection closed, and the secrets cleared.
 
 It prints a line for each check, and last how many passed, and exits with
 status 1 when one fails. It needs what sshtest.py needs, and sshd, and
@@ -29,7 +30,8 @@ from typing import Dict, List, Optional, Tuple
 import sshtest
 from sshtest import (ABORTED, CASE_WORDS, E_SSHALG, E_SSHPROTO, E_SSHTAG, E_SSHTIME, E_THANDLE,
                      PEER_CLOSED, PH_ECDH, PH_KEXINIT, PH_OPEN, PH_SERVICE, PH_VERSION, PH_X2,
-                     REPO, RESULTS, SV_STEPS, as_bytes, check, fingerprint, free_port, signed)
+                     REPO, RESULTS, SV_STEPS, as_bytes, check, fingerprint, free_port, signed,
+                     stall_checks)
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from lib.sshpeer import Sshd, SshHost, string, u32
@@ -43,7 +45,8 @@ USER = b"anna of the bbs"               # as sshnet.nasm's sn.name
 PTY = string(b"vt100") + u32(132, 50, 0, 0) + string(b"\0")
 # The cases, as sshtest.py's CASES, from the port 2200 on: the mode of the
 # host, SSHD, or REFUSED, a port with no host, what ends the session, the
-# phase then, or None for any, and the bytes of the host's shell
+# phase then, or None for any, and the bytes of the host's shell. "stall"
+# is the last, as in sshtest.py
 CASES: List[Tuple[str, int, Optional[int], int]] = [
     ("", PEER_CLOSED, PH_OPEN, 65536),
     (SSHD, E_SSHAUTH, PH_AUTH, 0),
@@ -79,6 +82,7 @@ CASES: List[Tuple[str, int, Optional[int], int]] = [
     ("badchan", E_SSHPROTO, PH_OPEN, 10),
     ("drop", PEER_CLOSED, None, 0),
     ("disconnect", PEER_CLOSED, PH_SERVICE, 0),
+    ("stall", PEER_CLOSED, PH_OPEN, 5000),
 ]
 CHECKED = (E_SSHAUTH, E_SSHTAG)         # the errors after the signature's check
 
@@ -108,6 +112,8 @@ def host_checks(name: str, w: List[int], host: SshHost, want: int, reset: bool) 
         check(f"{name}: the replies", sorted(kinds) == [3, 82, 92, 100]
               and [r for r in host.replies if r[0] == 92][0][1:9] == u32(9, 1),
               f"{host.replies}")
+    if host.mode == "stall":
+        stall_checks(name, host)
 
 
 def main() -> None:

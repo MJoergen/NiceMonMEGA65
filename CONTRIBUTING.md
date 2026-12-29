@@ -1429,7 +1429,7 @@ as on the Nexys4DDR.
 (issue #245, [doc/SSH.md](doc/SSH.md)). It runs `tls/test/sshnet.nasm`
 under the ROM of the tests in `niceemu` with `--eth-udp`, with a card
 whose `NICE/SSH/HOSTKEY` is a key that `ssh-keygen` makes. The program
-serves 28 sessions, a port for each, 4 at once, and echoes what comes
+serves 29 sessions, a port for each, 4 at once, and echoes what comes
 until the client's EOF. The clients of `tools/lib/sshpeer.py`, on the
 ports of `tcppeer.py`, check the server's signature and its keys, which
 must be theirs, log in with `none`, open a shell, get their bytes back,
@@ -1437,7 +1437,12 @@ and see the exit status and the channel's close: 64 KB in one piece, in
 pieces of 7 bytes, with a guessed packet that the server drops, a
 version line that ends in LF alone, a window of 1000 bytes, a key
 exchange again, requests that the server refuses, a password first, and
-a name too long. Others break the protocol: an algorithm missing, no
+a name too long. The last has TCP rings of 512 bytes, as BASIC's are,
+and its client closes its TCP window, as a board whose ring is full: the
+echo then waits in the session's packets to send, and the server must
+still read the client's data, and answer its request once they went, or
+two boards that both send would wait for each other for ever. Others
+break the protocol: an algorithm missing, no
 strict KEX, no `ssh-ed25519`, a changed byte, a packet too long, a
 message out of place, a version line of SSH 1, a drop in the middle, a
 point of a small order, a disconnect, data past the window, on another
@@ -1456,9 +1461,10 @@ each with its `DS`, a close, resets, and the heap's words after them, a
 card with no key, and `build/rom_test_32k.bin`, whose `DS` is 70.
 
 It also runs `tools/sshcltest.py`, the test of the SSH client (issue
-#250), some 40 seconds: `sshnet.nasm` built as `sshcl.bin`, whose 34
+#250), some 40 seconds: `sshnet.nasm` built as `sshcl.bin`, whose 35
 sessions connect to the hosts of `sshpeer.py`. They echo as above, with a
-banner, lines before the version, and a key exchange again, and break the
+banner, lines before the version, a key exchange again, and a TCP window
+that closes, and break the
 protocol: a signature that does not fit, another key in a later exchange,
 a login, a channel, or a shell refused, a changed byte, a packet too long,
 and a stop in each phase. OpenSSH's `sshd` must get through the exchange,

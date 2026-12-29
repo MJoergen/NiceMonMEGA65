@@ -95,7 +95,7 @@ standard library alone.
 
 `SSH.BIN` is `ssh_ram.nasm`, its header and vectors, at `0x4C400`, then the
 pieces that SSH's client needs, `SSH_SOURCES` of `../rom.mk`, and the same
-end. `../tools/ssh_image.py` adds its checksum. It has some 5650 words, of
+end. `../tools/ssh_image.py` adds its checksum. It has some 5683 words, of
 the 6144 that fit below the stack's room.
 
 `../rom.mk` joins the ROM's image into `build/rom.bin` and
@@ -164,9 +164,10 @@ The tests are:
   against the SSH clients of `tools/lib/sshpeer.py` and OpenSSH's `ssh`
   (it needs Python's `cryptography`, `ssh`, and `ssh-keygen`): the
   sessions of an echo, 4 at once, with the server's keys against the
-  client's, key exchanges again, the end of the channel, 16 clients that
-  break the protocol or stop, each with its error, and at most 1.2M
-  steps in a call
+  client's, key exchanges again, the end of the channel, a client whose
+  TCP window closes while the echo waits, 16 clients that break the
+  protocol or stop, each with its error, and at most 1.2M steps in a
+  call
   ([CONTRIBUTING.md](../CONTRIBUTING.md#the-tools-and-niceemu)).
 - `test/tlsnet.nasm`, which `make tlstest` at the top runs in niceemu
   against the TLS servers of `tools/lib/tlspeer.py` (it needs Python's
@@ -225,7 +226,7 @@ at the top writes:
 | `ssh_key.nasm` | SSH's host key: OpenSSH's key file | 184 | 16 |
 | `ssh_cipher.nasm` | SSH's cipher, `chacha20-poly1305@openssh.com` | 166 | 0 |
 | `tls_client.nasm` | The client of TLS 1.3, `tls_open` to `tls_close`, and the check of the certificates | 2109 | 76 |
-| `ssh_common.nasm` | What SSH's two sides share: `ssh_state` to `ssh_hostkey`, the transport, and the channel | 1484 | 37 |
+| `ssh_common.nasm` | What SSH's two sides share: `ssh_state` to `ssh_hostkey`, the transport, and the channel | 1517 | 37 |
 | `ssh_server.nasm` | The SSH server, `ssh_listen` | 500 | 29 |
 | `ssh_client.nasm` | The SSH client, `ssh_connect` | 477 | 14 |
 | `build/tls_roots.nasm` | The anchors, which `roots.py` writes from `roots/*.der` | 917 | 0 |
@@ -233,5 +234,5 @@ at the top writes:
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `tls_end.nasm` | The label of the image's end | 0 | 0 |
-| In all | | 11573 | 180 |
+| In all | | 11606 | 180 |
 <!-- /romsize tls -->

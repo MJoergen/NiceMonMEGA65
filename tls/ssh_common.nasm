@@ -36,7 +36,12 @@
 ; receive. The peer may send SV_WIN bytes, its window, which the ring
 ; holds, and ssh_recv adds to the window as it takes them. ssh_send
 ; builds a CHANNEL_DATA in SB_WBUF of what the peer's window and its
-; largest packet let go. ssh_close sends the side's packets, SD_BYE,
+; largest packet let go. While packets wait in SB_WBUF for room in TCP's
+; ring, the open channel still takes the peer's packets that need none in
+; reply, its data among them, sv_quiet: two sides that both send, each
+; with a full ring, would else each wait for the other to read, for ever.
+; A packet that needs a reply waits whole in SB_RBUF, F_HELD, until
+; SB_WBUF is empty. ssh_close sends the side's packets, SD_BYE,
 ; after those that wait, then closes the TCP connection, and ssh_state
 ; gives MON_TCP_CLOSING until the handle is free, then MON_TCP_FREE.
 ;
@@ -114,7 +119,8 @@ F_TCPDONE       .EQU    512             ; and the TCP connection is closed
 F_LINGER        .EQU    1024            ; ssh_close awaits the peer's close of TCP
 F_CLIENT        .EQU    2048            ; the block is a client's,
 F_KEYOK         .EQU    4096            ; whose host's signature fits,
-F_PTY           .EQU    8192            ; and has answered the terminal's request
+F_PTY           .EQU    8192            ; and has answered the terminal's request,
+F_HELD          .EQU    16384           ; a packet waits whole in SB_RBUF for sv_open
 
 SD_KEXL         .EQU    0               ; a side's table: the byte address of its KEXINIT after the cookie,
 SD_STRICT       .EQU    1               ; that of the peer's name of strict KEX,
@@ -632,7 +638,9 @@ sv_fail
 ; them, and the limit of the time checked, unless SB_DEAD is 0, as it is
 ; while the shell is open and no key exchange runs, then the phase's
 ; routine, which returns R1 = 0 as the session goes on, or the value that
-; ends it, and the packets that it built sent. A routine below may end
+; ends it, and the packets that it built sent. While packets still wait,
+; the phase's routine does not run, as SB_WBUF may have no room for what
+; it builds, but for the open channel's sv_quiet. A routine below may end
 ; the step at once with sv_bad, which takes the stack back to here. Uses
 ; R1-R11.
 sv_step
@@ -656,6 +664,8 @@ sv_step
                 TST     R1
         ?N      RET
 sv_step_wait
+                CMP     @SB_PHASE[R12], PH_OPEN
+        ?Z      JMP     sv_quiet
                 CLR     R1
                 RET
 
@@ -1011,13 +1021,19 @@ sv_newkeys
 ; sv_open: the messages of the connection, one a step: the session's
 ; channel, its requests, its window, data, EOF, and close. A second channel, one of
 ; another type, and global requests are refused, and messages that are
-; not known answered with UNIMPLEMENTED.
+; not known answered with UNIMPLEMENTED. A packet that sv_quiet held is
+; the step's, before any more of TCP's.
 sv_open
                 CALL    sv_adjust
+                AND[M]  R0, @SB_FLAGS[R12], F_HELD
+        ?!Z     JMPR    :+
                 CALL    sv_get
                 TST     R1
         ?Z      RET
+:
+                AND     @SB_FLAGS[R12], @SB_FLAGS[R12], 0xFFFFFFFF-F_HELD
                 CALL    sv_payload
+sv_open_msg
                 CALL    sv_minor
                 ADD     R10, R10, 1
                 CMP     R1, M_GLOBAL
@@ -1052,6 +1068,30 @@ sv_open
         ?Z      JMP     @SD_REQ[R1]
                 JMP     @SD_REPLY[R1]
 sv_open_none
+                CLR     R1
+                RET
+
+; sv_quiet: a step of the open channel while packets wait in SB_WBUF: the
+; peer's next packet, taken as sv_open takes it when it needs no packet
+; in reply: IGNORE, UNIMPLEMENTED, and DEBUG, which are dropped, and the
+; channel's window, data, and EOF. Any other is held, F_HELD, whole in
+; SB_RBUF with SB_PLEN its payload's bytes, and no more of TCP is read,
+; until SB_WBUF is empty and sv_open takes it. R1 as sv_open gives it.
+sv_quiet
+                CLR     R1
+                AND[M]  R0, @SB_FLAGS[R12], F_HELD
+        ?!Z     RET
+                CALL    sv_get
+                TST     R1
+        ?Z      RET
+                CALL    sv_payload
+                SUB     R2, R1, M_IGNORE
+                CMP     R2, M_DEBUG-M_IGNORE+1
+        ?C      JMPR    sv_open_msg
+                SUB     R2, R1, M_WINDOW
+                CMP     R2, M_EOF-M_WINDOW+1
+        ?C      JMPR    sv_open_msg
+                OR      @SB_FLAGS[R12], @SB_FLAGS[R12], F_HELD
                 CLR     R1
                 RET
 

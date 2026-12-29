@@ -8,7 +8,9 @@
 ; number, SN_SLOTS of them at once, each in a slot of its own, and goes on
 ; with each in turn. A case listens, and once its shell is open echoes
 ; the bytes of its channel until the client's EOF, then closes the
-; session, and polls until the handle is free. A session that ends with
+; session, and polls until the handle is free. The last case has TCP
+; rings of 512 bytes, as BASIC's are, so that its echo waits in the
+; session's packets to send. A session that ends with
 ; an error is closed likewise, and one whose first byte of a call is "!"
 ; aborted. sshcl.bin is this program with SN_CLIENT 1, for
 ; tools/sshcltest.py: its cases connect to the host 10.0.0.2 as clients,
@@ -20,11 +22,12 @@
 ; monitor's monlib.nasm, mon.nasm, and nice_cpu's lib.nasm after it.
 
 SN_CLIENT       .EQU    0               ; 1 for sshcl.bin, the client's test,
-SN_CASES        .EQU    28              ; and as sshtest.py's CASES, or sshcltest.py's
+SN_CASES        .EQU    29              ; and as sshtest.py's CASES, or sshcltest.py's
 SN_SLOTS        .EQU    4
 SN_RES          .EQU    0x41000         ; the results
 SN_SLOT         .EQU    0x44000         ; the slots, S_WORDS words each
-SN_SIZES        .EQU    0x10000800      ; the rings, of 4096 and 2048 bytes
+SN_SIZES        .EQU    0x10000800      ; the rings, of 4096 and 2048 bytes,
+SN_SMALL        .EQU    0x02000200      ; and the last case's, of 512 each
 SN_US           .EQU    0xFFFFFF44      ; the microseconds
 SN_STEPS        .EQU    0xFFFFFF42      ; the steps of the CPU
 SN_LIMIT        .EQU    60000000        ; a case's limit, 60 s
@@ -120,6 +123,8 @@ sn.start
                 ADD     R1, R10, S_CB
                 ADD     R2, R7, 2200
                 MOVE    R3, SN_SIZES
+                CMP     R7, SN_CASES-1
+        ?Z      MOVE    R3, SN_SMALL
                 CALL    _mon_tcp_listen
                 ADD     R2, R10, S_BLOCK
                 CLR     R3
@@ -130,6 +135,8 @@ sn.connect
                 MOVE    R2, 0x0A000002
                 ADD     R3, R7, 2200
                 MOVE    R4, SN_SIZES
+                CMP     R7, SN_CASES-1
+        ?Z      MOVE    R4, SN_SMALL
                 CALL    _mon_tcp_open
                 ADD     R2, R10, S_BLOCK
                 MOVE    R3, 0x20000000+4*sn.name

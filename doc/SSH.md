@@ -133,6 +133,15 @@ received: a program that sends and does not receive would else never see
 the growth of the client's window behind that data, and both sides would
 wait for ever.
 
+The packets to send wait in the block while TCP's ring is full. A step
+then answers no packet of the peer, as the block may have no room for
+the reply. It still reads the peer's packets that need none: the
+channel's data, its window, and its EOF, and those that are dropped. Two
+boards that both send, each with a full ring, would else each wait for
+the other to read, for ever. A packet that needs a reply waits in the
+packet received, and no more is read, until the packets to send are
+gone.
+
 Four sessions take about 9100 words of BASIC's heap, with their TCP
 rings beside them.
 
@@ -475,7 +484,7 @@ key's file, and the server.
 - **`ssh_image` checks** the magic word, the interface, so that a file
   of another version is refused, the length, that all of it is in the
   program's RAM, and the checksum. It keeps the address in a word of the
-  monitor's variables. The checksum of its 5650 words takes about a
+  monitor's variables. The checksum of its 5683 words takes about a
   millisecond, so BASIC has it checked at each `TCP OPEN ..., SSH`.
   An image longer than its 6K words is refused before that.
 - **The gate**, `tls_gate`, takes the ROM's image, or else the one that
@@ -620,7 +629,7 @@ can go out without it. Each stage has its tests, as those above.
 ### The client's risks
 
 - **The room in RAM**: `SSH.BIN` must stay within 6K words. It has
-  5650.
+  5683.
 - **The monitor calls code in RAM** for the first time. A program's stray
   write into the image is found by the checksum at the next `TCP OPEN`,
   and not before.

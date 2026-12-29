@@ -12,7 +12,8 @@ data within the server's window, checks that it comes back, and sends
 EOF, which the server answers with the exit-status, EOF, and the
 channel's close. Its mode does it another way: a guessed packet, pieces
 of 7 bytes, a small window of its own, a key exchange again in the
-middle, or requests that the server refuses; or it breaks the protocol
+middle, requests that the server refuses, or a TCP window that closes
+while both sides send; or it breaks the protocol
 on purpose: an algorithm missing, no strict KEX, a changed byte, a
 packet too long, a message out of place, a version line of SSH 1, a drop
 in the middle, a point of a small order, a disconnect, data past the
@@ -47,7 +48,7 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms
 from cryptography.hazmat.primitives.poly1305 import Poly1305
 from cryptography.hazmat.primitives import serialization
 
-from lib.tcppeer import Conn, Peer, Script
+from lib.tcppeer import Conn, Peer, Script, Segment
 
 VERSION = b"SSH-2.0-sshpeer_1.0"
 SERVER_VERSION = b"SSH-2.0-NiceMon_V4.0.2"
@@ -59,6 +60,8 @@ OPEN, OPEN_OK, OPEN_FAILURE, WINDOW, DATA, EOF, CLOSE = 90, 91, 92, 93, 94, 96, 
 CH_REQUEST, CH_SUCCESS, CH_FAILURE = 98, 99, 100
 CHANNEL = 7                                     # the client's number of its channel
 WIN, PKT = 2048, 1024                           # the server's window and largest packet
+STALL_TAKES = 100                               # "stall": the bytes taken before its window is 0,
+STALL_WAIT = 5.0                                # and the seconds that the board has to read
 
 
 def string(data: bytes) -> bytes:
@@ -168,6 +171,10 @@ class Ssh(Script):
         self.error: Optional[str] = None
         self.got_fin = False
         self.messages: List[int] = []           # the numbers of the server's messages
+        self.stall = 0                          # "stall": 0 before, 1 as the board's ring fills,
+        self.stall_limit = 0                    # 2 as it reads, and 3 after; the bytes taken
+        self.stall_at = 0.0                     # until the window is 0, when the packets went,
+        self.stall_read = False                 # and whether the board read them all
 
     # Sending
     def put(self, c: Conn, data: bytes) -> None:
@@ -230,6 +237,44 @@ class Ssh(Script):
         self.got_fin = True
         if self.closes:
             c.close()
+
+    def on_segment(self, c: Conn, s: Segment) -> bool:
+        """In "stall", the window that this side announces closes after
+        STALL_TAKES bytes, and what the board sends past it is answered
+        and not taken, as its probes are."""
+        if self.stall not in (1, 2) or not s.data or s.seq != c.rcv_nxt:
+            return True
+        room = self.stall_limit - len(c.received)
+        if room <= 0:
+            c.ack_now()
+            return False
+        c.window = max(0, room - len(s.data))
+        return True
+
+    def on_tick(self, c: Conn, now: float) -> None:
+        """The steps of "stall" after its first. Once the window is 0, the
+        echo of the first bytes fills the board's ring, and the rest of
+        its packet waits in the board's packets to send. A board with a
+        full ring of its own sends on then, as this side does: a packet
+        to drop, data, and a request that wants a reply. The board must
+        read them all with its own packets still waiting, or two boards
+        that both send would each wait for the other for ever. Then the
+        window opens, and the data goes on."""
+        if self.stall == 1 and len(c.received) >= self.stall_limit:
+            self.stall = 2
+            self.stall_at = now
+            self.packet(c, bytes([IGNORE]) + string(b"x"))
+            self.chunk(c, 1000)
+            self.packet(c, bytes([GLOBAL_REQUEST]) + string(b"keepalive@openssh.com") + b"\1")
+        elif self.stall == 2 and (not c.out or now - self.stall_at > STALL_WAIT):
+            self.stall = 3
+            self.stall_read = not c.out
+            if not self.stall_read:
+                self.error = self.error or (f"{len(c.out)} bytes not read while the board's "
+                                            "packets waited")
+            c.window = self.window
+            c.ack_now()
+            self.more(c)
 
     def on_data(self, c: Conn, data: bytes) -> None:
         self.buf += data
@@ -423,6 +468,14 @@ class Ssh(Script):
             self.packet(c, bytes([DATA]) + u32(5) + string(b"x"))
             self.shell = False
             return
+        if self.mode == "stall" and self.stall < 3:
+            if not self.stall:                  # the window closes, and the first bytes go
+                self.stall = 1
+                self.stall_limit = len(c.received) + STALL_TAKES
+                c.window = STALL_TAKES
+                c.ack_now()
+                self.chunk(c, PKT)
+            return
         while self.win and self.sent < len(self.data):
             if self.mode in ("rekey", "rekey2", "newkey") and not self.rekeys \
                     and self.sent >= len(self.data) // 2:
@@ -430,13 +483,17 @@ class Ssh(Script):
                 self.kexing = True
                 self.again(c)
                 return
-            chunk = self.data[self.sent:self.sent + min(self.win, PKT)]
-            self.packet(c, bytes([DATA]) + u32(0) + string(chunk))
-            self.sent += len(chunk)
-            self.win -= len(chunk)
+            self.chunk(c, PKT)
         if self.sent == len(self.data) == len(self.echo):
             self.shell = False
             self.finish(c)
+
+    def chunk(self, c: Conn, most: int) -> None:
+        """The next bytes of the data, up to most, as the window lets them."""
+        chunk = self.data[self.sent:self.sent + min(self.win, most)]
+        self.packet(c, bytes([DATA]) + u32(0) + string(chunk))
+        self.sent += len(chunk)
+        self.win -= len(chunk)
 
     def again(self, c: Conn) -> None:
         """A key exchange again."""

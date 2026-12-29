@@ -11,8 +11,9 @@ from a port of the PC. It checks the results that the program stores and
 what the clients saw: the handshake, the login, the channel, the bytes
 echoed, a key exchange again, the end of the session, the server's
 signature, its keys against the client's, at most SV_STEPS steps of the
-CPU in a call, and the faults, each with its error, the connection
-closed, and the secrets cleared.
+CPU in a call, the client's packets read while the server's own wait,
+and the faults, each with its error, the connection closed, and the
+secrets cleared.
 
 It prints a line for each check, and last how many passed, and exits with
 status 1 when one fails. niceemu must be built, with make -C
@@ -35,7 +36,8 @@ from typing import Dict, List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib.tcppeer import Peer  # noqa: E402
-from lib.sshpeer import OpenSsh, Ssh, host_card, public_raw, string, u32  # noqa: E402
+from lib.sshpeer import (GLOBAL_FAILURE, OpenSsh, Ssh, host_card, public_raw,  # noqa: E402
+                         string, u32)
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NICEEMU = os.path.join(REPO, "nice_cpu", "emulator", "zig-out", "bin", "niceemu")
@@ -52,7 +54,8 @@ OPENSSH = "openssh"
 # The cases, from the port 2200 on, as many as sshnet.nasm's SN_CASES: the
 # mode of the client, or OPENSSH, what ends the session, the phase then, or
 # None for any, and the bytes that the client sends to its shell. Those
-# that end with PEER_CLOSED in PH_OPEN went the whole way.
+# that end with PEER_CLOSED in PH_OPEN went the whole way. "stall" is the
+# last, as its TCP rings are sshnet.nasm's small ones.
 CASES: List[Tuple[str, int, Optional[int], int]] = [
     ("", PEER_CLOSED, PH_OPEN, 65536),
     (OPENSSH, PEER_CLOSED, PH_OPEN, 65536),
@@ -82,6 +85,7 @@ CASES: List[Tuple[str, int, Optional[int], int]] = [
     ("badchan", E_SSHPROTO, PH_OPEN, 10),
     ("nochan", E_SSHPROTO, PH_OPEN, 0),
     ("rekey2", E_SSHPROTO, PH_ECDH, 4000),
+    ("stall", PEER_CLOSED, PH_OPEN, 5000),
 ]
 
 passed = 0
@@ -115,6 +119,14 @@ def fingerprint(key: bytes) -> bytes:
 
 def as_bytes(words: List[int]) -> bytes:
     return b"".join(w.to_bytes(4, "little") for w in words)
+
+
+def stall_checks(name: str, peer: Ssh) -> None:
+    """The checks of "stall", for the server and for the client."""
+    check(f"{name}: the peer's packets read while the own waited", peer.stall_read,
+          f"the step {peer.stall}")
+    check(f"{name}: the peer's request answered once they went",
+          [r[0] for r in peer.replies].count(GLOBAL_FAILURE) == 1, f"{peer.replies}")
 
 
 def run(tmp: str, peer: Peer, program: str, cases: int,
@@ -245,6 +257,8 @@ def main() -> None:
             if mode == "password":
                 check(f"{name}: the method refused once", len(client.replies) == 3,
                       f"{client.replies}")
+            if mode == "stall":
+                stall_checks(name, client)
         lines = [
             ("ssh: the exchange", "kex: algorithm: curve25519-sha256"),
             ("ssh: the host key", "Server host key: ssh-ed25519 " + fp),
