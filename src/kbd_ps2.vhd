@@ -35,7 +35,7 @@
 -- been high for G_STILL_MS, 100 ms on the board, so after the keys that
 -- changed them, and seldom while the keyboard has a key to send. If the
 -- keyboard does not clock the byte in within 200 ms, the host lets the
--- lines go and gives up.
+-- lines go, and this try has failed.
 --
 -- The LEDs are a command, ED, and a byte with Scroll Lock in bit 0, Num Lock
 -- in bit 1, and CAPS LOCK in bit 2. The keyboard answers each of the two
@@ -43,15 +43,20 @@
 -- sent, and the LED byte once FA has come, or 200 ms after ED without it:
 -- a keyboard that has taken ED waits for the LED byte and sends no keys
 -- until it comes, and the Nexys4DDR's PIC24, which passes the LEDs on over
--- USB, can answer late. The LED byte's FA, or FE, resend, in place of
--- either FA, ends the change. Other bytes, such as the codes of a key,
+-- USB, can answer late. The LED byte's FA ends the change. Other bytes, such as the codes of a key,
 -- that come while the host waits for FA are passed on and do not end the
--- wait. Without the LED byte's FA in 200 ms, the host sends ED and the LED
--- byte again, up to C_TRIES times more: now and then the PIC24 takes the
--- LED byte, never answers it, and sends no keys until it gets ED again.
--- After that the change is not tried again until leds_i change again: a
--- keyboard that does not take the command is then asked 1 + C_TRIES times
--- per change, not again and again. The LEDs are
+-- wait.
+--
+-- A try fails when the LED byte gets no FA in 200 ms, when FE, resend,
+-- comes in place of either FA, or when the keyboard does not clock a byte
+-- in or acknowledge it. The host then sends ED and the LED byte again, up
+-- to C_TRIES times at once, and after that once every G_AGAIN_MS, 1 s on
+-- the board, until the LED byte gets its FA: the PIC24 takes the LED byte
+-- now and then, never answers it, and sends no keys until it gets ED again.
+-- On the board that was one LED byte in six, with the LEDs changed twice a
+-- second, and once three in a row (issue #269). A keyboard that has
+-- answered no FA since reset or its last AA does not take the command, and
+-- is asked 1 + C_TRIES times per change, not again and again. The LEDs are
 -- sent at reset, and again when the keyboard says AA, which it does after
 -- its self-test, when it is plugged in: that is a change of its own, with
 -- all its tries, whatever the change before it used up. The answers, FA
@@ -85,7 +90,8 @@ library ieee;
 entity kbd_ps2 is
    generic (
       G_CLOCK_HZ : natural;
-      G_STILL_MS : natural := 100
+      G_STILL_MS : natural := 100;
+      G_AGAIN_MS : natural := 1000
    );
    port (
       clk_i        : in  std_logic;
@@ -112,13 +118,15 @@ architecture synthesis of kbd_ps2 is
 
    -- Clock cycles of the filter, 1 us, of the timeout of a frame, 200 us, of
    -- the quiet lines before a request and the clock held low in it, 100 us,
-   -- of the wait for the keyboard, 200 ms, and of the still lines before a
-   -- change of the LEDs, G_STILL_MS
+   -- of the wait for the keyboard, 200 ms, of the still lines before a
+   -- change of the LEDs, G_STILL_MS, and from one try to the next once
+   -- C_TRIES are used up, G_AGAIN_MS
    constant C_FILTER  : natural := G_CLOCK_HZ / 1_000_000 + 1;
    constant C_TIMEOUT : natural := G_CLOCK_HZ / 5_000;
    constant C_QUIET   : natural := G_CLOCK_HZ / 10_000;
    constant C_STILL   : natural := G_CLOCK_HZ / 1000 * G_STILL_MS;
    constant C_WAIT    : natural := G_CLOCK_HZ / 5;
+   constant C_AGAIN   : natural := G_CLOCK_HZ / 1000 * G_AGAIN_MS;
 
    -- The command, and the answers
    constant C_SET_LEDS : std_logic_vector(7 downto 0) := X"ED";
@@ -126,7 +134,7 @@ architecture synthesis of kbd_ps2 is
    constant C_PASSED   : std_logic_vector(7 downto 0) := X"AA";
    constant C_RESEND   : std_logic_vector(7 downto 0) := X"FE";
 
-   -- The times that a change of the LEDs is sent again without an answer
+   -- The times that a change of the LEDs is sent again at once
    constant C_TRIES : natural := 2;
 
    -- The pins, synchronized
@@ -172,6 +180,12 @@ architecture synthesis of kbd_ps2 is
    signal second    : std_logic := '0';
    signal tries     : natural range 0 to C_TRIES := 0;
 
+   -- Whether FA has come since reset or AA, whether the change waits to be
+   -- sent again after its tries, and the cycles since the last ED
+   signal answered  : std_logic := '0';
+   signal again     : std_logic := '0';
+   signal again_cnt : natural range 0 to C_AGAIN := 0;
+
    -- The state machine's lines, and their copies in the I/O tiles
    signal clk_out  : std_logic := '1';
    signal data_out : std_logic := '1';
@@ -192,6 +206,19 @@ begin
          second    <= '0';
          state     <= ST_IDLE;
       end procedure finish;
+
+      -- The end of a try that failed: the change is sent again, at once or,
+      -- to a keyboard that has answered before, after C_AGAIN
+      procedure failed is
+      begin
+         if tries /= C_TRIES then
+            tries  <= tries + 1;
+            resend <= '1';
+         else
+            again <= answered;
+         end if;
+         finish;
+      end procedure failed;
 
       -- A byte to send, with its odd parity and the stop bit
       procedure start(b : std_logic_vector(7 downto 0)) is
@@ -237,6 +264,9 @@ begin
          if wait_cnt /= C_WAIT then
             wait_cnt <= wait_cnt + 1;
          end if;
+         if again_cnt /= C_AGAIN then
+            again_cnt <= again_cnt + 1;
+         end if;
 
          -- The receiver, while the host does not send
          rx_v := state = ST_IDLE or state = ST_ANSWER;
@@ -264,19 +294,25 @@ begin
                      if frame_v(8 downto 1) = C_PASSED then
                         -- A keyboard plugged in: the LEDs again, with all
                         -- the tries
-                        resend <= '1';
-                        tries  <= 0;
+                        resend   <= '1';
+                        tries    <= 0;
+                        answered <= '0';
+                        again    <= '0';
                      end if;
                      if state = ST_ANSWER then
-                        -- FA after ED sends the LED byte, and FA after it
-                        -- or FE ends the change; other bytes are keys
-                        if frame_v(8 downto 1) = C_ACK and second = '0' then
-                           second <= '1';
-                           state  <= ST_IDLE;
-                        elsif frame_v(8 downto 1) = C_ACK or
-                              frame_v(8 downto 1) = C_RESEND then
-                           tries <= 0;
-                           finish;
+                        -- FA after ED sends the LED byte, FA after it ends
+                        -- the change, and FE fails; other bytes are keys
+                        if frame_v(8 downto 1) = C_ACK then
+                           answered <= '1';
+                           if second = '0' then
+                              second <= '1';
+                              state  <= ST_IDLE;
+                           else
+                              tries <= 0;
+                              finish;
+                           end if;
+                        elsif frame_v(8 downto 1) = C_RESEND then
+                           failed;
                         end if;
                      end if;
                   end if;
@@ -295,10 +331,13 @@ begin
                   if second = '1' then
                      start("00000" & leds_new);
                   elsif still_cnt = C_STILL and
-                        (resend = '1' or leds_i /= leds_sent) then
-                     leds_new <= leds_i;
-                     resend   <= '0';
-                     if resend = '0' then
+                        (resend = '1' or leds_i /= leds_sent or
+                          (again = '1' and again_cnt = C_AGAIN)) then
+                     leds_new  <= leds_i;
+                     resend    <= '0';
+                     again     <= '0';
+                     again_cnt <= 0;
+                     if resend = '0' and leds_i /= leds_sent then
                         tries <= 0;
                      end if;
                      start(C_SET_LEDS);
@@ -330,7 +369,7 @@ begin
                end if;
                if wait_cnt = C_WAIT then
                   data_out <= '1';
-                  finish;
+                  failed;
                end if;
 
             when ST_DONE =>
@@ -339,26 +378,21 @@ begin
                      wait_cnt <= 0;
                      state    <= ST_ANSWER;
                   else
-                     finish;
+                     failed;
                   end if;
-               end if;
-               if wait_cnt = C_WAIT then
-                  finish;
+               elsif wait_cnt = C_WAIT then
+                  failed;
                end if;
 
             when ST_ANSWER =>
-               -- Without FA, the LED byte still follows ED, and the change
-               -- is sent again after the LED byte
+               -- Without FA, the LED byte still follows ED, and the try
+               -- fails after the LED byte
                if wait_cnt = C_WAIT then
                   if second = '0' then
                      second <= '1';
                      state  <= ST_IDLE;
                   else
-                     if tries /= C_TRIES then
-                        tries  <= tries + 1;
-                        resend <= '1';
-                     end if;
-                     finish;
+                     failed;
                   end if;
                end if;
 
@@ -376,6 +410,8 @@ begin
             resend       <= '1';
             second       <= '0';
             tries        <= 0;
+            answered     <= '0';
+            again        <= '0';
             clk_out      <= '1';
             data_out     <= '1';
             clk_q        <= '1';

@@ -297,8 +297,10 @@ The testbenches are these:
   Nexys4DDR's PIC24 do. It checks the commands that set the keyboard's
   LEDs, at reset, after CAPS LOCK, Num Lock, and the keyboard's AA, that
   a keyboard that answers late still gets the LED byte, that one that
-  hangs after the LED byte, as the PIC24 does, gets ED again, that one
-  that does not answer gets three tries a change, and that the commands wait
+  hangs after the LED byte, as the PIC24 does, does not clock ED in, or
+  answers FE gets ED again, that one that hangs in every try is asked
+  until it answers, that one that has not answered since its AA gets three
+  tries a change, and that the commands wait
   until no keys have come for 100 ms. It also tests the
   debugger's Scroll Lock detector: one pulse for a held key, and none in
   Ctrl+Break. It checks the keys held down by their HID IDs

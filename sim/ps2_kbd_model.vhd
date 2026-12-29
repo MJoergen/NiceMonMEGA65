@@ -29,6 +29,10 @@
 -- While hang_i is '1', the model hangs as the Nexys4DDR's PIC24 does now
 -- and then: it takes the byte after ED, the LED byte, and answers nothing
 -- until it takes ED again, which it answers.
+--
+-- While deaf_i is '1', the model does not clock a byte of the host in: it
+-- waits until the host lets the clock go, and does nothing. While nak_i is
+-- '1', it answers FE to every byte.
 
 library ieee;
    use ieee.std_logic_1164.all;
@@ -53,6 +57,8 @@ entity ps2_kbd_model is
       answer_i    : in  std_logic;
       delay_i     : in  time      := 1 ms;
       hang_i      : in  std_logic := '0';
+      deaf_i      : in  std_logic := '0';
+      nak_i       : in  std_logic := '0';
       cmd_o       : out std_logic_vector(7 downto 0);
       cmds_o      : out natural;
       errs_o      : out natural
@@ -91,6 +97,9 @@ begin
             -- The host held the clock, but asks for nothing
             return;
          end if;
+         if deaf_i = '1' then
+            return;
+         end if;
          wait for G_HALF / 2;
          for i in 0 to 9 loop
             ps2_clk_io <= '0';
@@ -112,6 +121,9 @@ begin
             cmd_o   <= bits_v(7 downto 0);
             cmds_o  <= cmds_v;
             reply_v := X"FA";
+            if nak_i = '1' then
+               reply_v := X"FE";
+            end if;
             if hung_v and bits_v(7 downto 0) = X"ED" then
                hung_v := false;
             elsif hang_i = '1' and prev_v = X"ED" then

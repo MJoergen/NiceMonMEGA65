@@ -10,9 +10,10 @@
 -- sends. It also sends frames with a wrong parity, start, or stop bit, and
 -- half a frame, which the receiver must drop. It checks the commands that
 -- set the LEDs, ED and the LED byte, at reset, after CAPS LOCK and Num Lock,
--- after the keyboard's AA, with a keyboard that answers late, hangs after
--- the LED byte, or does not answer, also after its AA, which gets all the
--- tries again, and that they wait until no keys have come for 100 ms. p_rx
+-- after the keyboard's AA, with a keyboard that answers late, does not
+-- clock ED in, or answers FE, one that hangs after the LED byte, once or in
+-- every try, and one that does not answer, also after its AA, which gets
+-- all the tries again, and that they wait until no keys have come for 100 ms. p_rx
 -- takes the bytes and the detector's pulses, and p_cmds the commands. The
 -- system clock is 10 MHz, so that the filter and the timeout of the receiver
 -- have their real lengths.
@@ -55,13 +56,18 @@ architecture simulation of tb_ps2 is
    signal kbd_answer : std_logic := '1';
    signal kbd_delay  : time      := 1 ms;
    signal kbd_hang   : std_logic := '0';
+   signal kbd_deaf   : std_logic := '0';
+   signal kbd_nak    : std_logic := '0';
    signal kbd_cmd    : std_logic_vector(7 downto 0);
    signal kbd_cmds   : natural;
    signal kbd_errs   : natural;
 
    type t_cmds is array (natural range <>) of std_logic_vector(7 downto 0);
 
-   signal cmd_log : t_cmds(1 to 64);
+   signal cmd_log : t_cmds(1 to 128);
+
+   -- From one try of the LEDs to the next, once those at once are used up
+   constant C_AGAIN_MS : natural := 700;
 
    -- The Danish layout (issue #267): the keys of the top row from the one
    -- left of 1, then those right of P, of L, and of M, the one beside the
@@ -113,7 +119,8 @@ begin
 
    i_kbd_ps2 : entity work.kbd_ps2
       generic map (
-         G_CLOCK_HZ => C_CLOCK_HZ
+         G_CLOCK_HZ => C_CLOCK_HZ,
+         G_AGAIN_MS => C_AGAIN_MS
       )
       port map (
          clk_i        => clk,
@@ -161,6 +168,8 @@ begin
          answer_i    => kbd_answer,
          delay_i     => kbd_delay,
          hang_i      => kbd_hang,
+         deaf_i      => kbd_deaf,
+         nak_i       => kbd_nak,
          cmd_o       => kbd_cmd,
          cmds_o      => kbd_cmds,
          errs_o      => kbd_errs
@@ -598,20 +607,53 @@ begin
       tap(X"58");                    -- CAPS LOCK off
       expect_cmds(X"ED00");
 
-      report "tb_ps2: a keyboard that does not answer gets ED and the LED " &
-             "byte three times a change";
+      report "tb_ps2: a keyboard that does not clock ED in gets it again";
+      kbd_deaf <= '1';
+      tap(X"58");                    -- CAPS LOCK on
+      wait for 250 ms;               -- the first ED has started, and waits
+      kbd_deaf <= '0';
+      expect_cmds(X"ED04");
+      tap(X"58");                    -- CAPS LOCK off
+      expect_cmds(X"ED00");
+
+      report "tb_ps2: a keyboard that answers FE gets the change again";
+      kbd_nak <= '1';
+      tap(X"58");                    -- CAPS LOCK on
+      wait until kbd_cmds = cmd_pos_v + 1;
+      wait for 10 ms;                -- FE to ED
+      kbd_nak <= '0';
+      expect_cmds(X"EDED04");
+      tap(X"58");                    -- CAPS LOCK off
+      expect_cmds(X"ED00");
+
+      report "tb_ps2: a keyboard that hangs in every try is asked until it answers";
+      kbd_hang <= '1';
+      tap(X"58");                    -- CAPS LOCK on
+      wait until kbd_cmds = cmd_pos_v + 10;
+      kbd_hang <= '0';
+      expect_cmds(X"ED04ED04ED04ED04ED04ED04");
+      wait for 2 * C_AGAIN_MS * 1 ms;
+      expect_cmds("");               -- the FA ended it
+      tap(X"58");                    -- CAPS LOCK off
+      expect_cmds(X"ED00");
+
+      report "tb_ps2: a keyboard that has not answered since AA gets ED and " &
+             "the LED byte three times a change, and no more";
       kbd_answer <= '0';
+      send(X"AA");                   -- plugged in
+      expect_cmds(X"ED00ED00ED00");
+      wait for 250 ms + 2 * C_AGAIN_MS * 1 ms;
+      expect_cmds("");
       tap(X"58");                    -- CAPS LOCK on
       tap(X"1C");                    -- A
       expect_cmds(X"ED04ED04ED04");
-      tap(X"58");                    -- CAPS LOCK off
-      tap(X"1C");
-      expect_cmds(X"ED00ED00ED00");
-      expect("Aa");
       wait for 250 ms;               -- the wait for the last FA ends
 
       report "tb_ps2: AA after the tries are used up gets all three again";
-      send(X"AA");                   -- plugged in again, and still no answer
+      tap(X"58");                    -- CAPS LOCK off
+      tap(X"1C");
+      expect("Aa");
+      send(X"AA");
       expect_cmds(X"ED00ED00ED00");
       wait for 250 ms;
       kbd_answer <= '1';

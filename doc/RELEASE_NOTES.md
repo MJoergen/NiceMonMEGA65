@@ -150,6 +150,11 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   with strings below it. Before, its block could go below them, which
   cost up to the block's size
   ([#257](https://github.com/MJoergen/NiceMonMEGA65/issues/257)).
+- On the Nexys4DDR, the USB keyboard types again within seconds when the
+  board's PIC24 stops after CAPS LOCK or Num Lock. Before, the board gave
+  up after three tries to set the keyboard's LEDs, and the keyboard could
+  stay dead until CPU RESET
+  ([#269](https://github.com/MJoergen/NiceMonMEGA65/issues/269)).
 - `LOAD` and `RUN` take a BASIC program with letters such as `æ`, `ø`,
   and `é`, from the card and from a TFTP server. Before, `SAVE` wrote
   such a program, and `LOAD` refused it with `A byte that is no
