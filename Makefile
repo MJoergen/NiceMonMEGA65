@@ -425,7 +425,10 @@ cosimtest: $(EMU)
 clean:
 	rm -rf formal/build build/release build/examples build/rom.bin build/rom_test.bin \
 	  build/rom_32k.bin build/rom_test_32k.bin
+	$(MAKE) -C monitor clean
+	$(MAKE) -C basic clean
 	$(MAKE) -C tls clean
+	$(MAKE) -C demo clean
 	$(MAKE) -C sim clean
 	$(MAKE) -C examples_c clean
 	$(MAKE) -C examples_nasm clean

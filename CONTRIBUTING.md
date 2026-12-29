@@ -119,7 +119,9 @@ or, in an existing clone:
   checks the tools and the RTL on it, without a board (see [The simulated
   board](#the-simulated-board)).
 - `make clean` removes the build output of the simulations, the formal
-  checks, the examples, and the boards.
+  checks, the ROM's three images, the demo, the examples, and the
+  boards. BASIC's holds the ECMA-55 suite, which `make ecma55` then
+  fetches again.
 
 `make load`, `make run`, and `make mon` use the board's Ethernet port
 with `ETH=192.168.1.65`, or the serial device with `PORT=/dev/ttyUSB1`,
