@@ -231,6 +231,7 @@ KEYS = 'IP "10.0.0.9"\rSYS 0x40000\r'
 ROW_CLOCK, ROW_DATE, ROW_PLACE, ROW_COND, ROW_VALUES = 3, 8, 11, 13, 15
 ROW_STATUS, ROW_ERROR, ROW_CFG, ROW_KEYS = 18, 19, 21, ROWS - 1
 C_ERR = 0x000F66
+BAS_ERR = 0x000F73  # weather.bas has shades of its own, with little blue
 
 
 def again(r: Run, text: str) -> bool:
@@ -368,6 +369,10 @@ def basic_cases(tmp: str) -> None:
     check("weather.bas, ok.http: the status",
           r.row(ROW_STATUS) == "Fetched less than a minute ago", r.row(ROW_STATUS))
     check("weather.bas, ok.http: no error", r.row(ROW_ERROR) == "", r.row(ROW_ERROR))
+    shades = [w >> k & 0xFFF for w in r.words for k in (8, 20)]
+    check("weather.bas, ok.http: no color with much blue",
+          all(c & 15 <= 9 and c & 15 <= max(c >> 8, c >> 4 & 15) for c in shades),
+          repr([hex(c) for c in sorted(set(shades))]))
     check("weather.bas, ok.http: the keys",
           r.row(ROW_KEYS) == "R fetch now    Q back to BASIC", r.row(ROW_KEYS))
     clock = r.rows[ROW_CLOCK:ROW_CLOCK + 4]
@@ -388,7 +393,7 @@ def basic_cases(tmp: str) -> None:
         r = Run(tmp, BAS_RUN, None, answer(name) if name.endswith(".http") else NOT_FOLLOWED,
                 basic=True)
         check(f"weather.bas, {name}: the error, in red, and no weather",
-              again(r, want) and r.color(ROW_ERROR, want[:4]) == C_ERR
+              again(r, want) and r.color(ROW_ERROR, want[:4]) == BAS_ERR
               and r.row(ROW_STATUS) == "No weather yet",
               f"{r.row(ROW_ERROR)!r} {r.row(ROW_STATUS)!r}")
 
@@ -437,6 +442,8 @@ def basic_cases(tmp: str) -> None:
     r = Run(tmp, BAS_RUN + "qPRINT 42\rHALT\r", None, answer("ok.http"), basic=True)
     check("weather.bas: Q ends it, back to BASIC", re.search(
         r"PRINT 42\n42\nREADY\.", r.out) is not None, r.out[-400:])
+    check("weather.bas: Q gives BASIC its color back", r.color(0, "READY.") == 0x000FFF,
+          f"{r.color(0, 'READY.'):#x} {r.rows[:4]}")
     news_cases(tmp)
 
 
@@ -575,7 +582,7 @@ def news_cases(tmp: str) -> None:
     check("weather.bas, the news: the box's top, with the host",
           r.row(ROW_NEWS) == "News from 10.0.0.2", r.row(ROW_NEWS))
     check("weather.bas, the news: the ticker's row, in the box's color, has no text",
-          r.row(ROW_TICKER) == "" and r.words[80 * ROW_TICKER + 1] >> 8 == 0x112FFF,
+          r.row(ROW_TICKER) == "" and r.words[80 * ROW_TICKER + 1] >> 8 == 0x221CC8,
           f"{r.row(ROW_TICKER)!r} {r.words[80 * ROW_TICKER + 1] >> 8:#x}")
     # The 9 headlines kept, one after the other, from a blank at the left
     # edge, and around again
@@ -593,7 +600,7 @@ def news_cases(tmp: str) -> None:
           at >= 0 and all(k == int((colors + colors)[at + i]) or c == " "
                           for i, (c, k) in enumerate(shown)), repr(shown))
     check("weather.bas, the news: the ticker's colors, those of the box's text and its top",
-          [r.mem.get(PALETTES + 16 * 2 + i, 0) for i in (1, 2)] == [0xFFFFFF, 0xFFFF00],
+          [r.mem.get(PALETTES + 16 * 2 + i, 0) for i in (1, 2)] == [0xCCCC88, 0xEEDD66],
           repr([hex(r.mem.get(PALETTES + 16 * 2 + i, 0)) for i in (1, 2)]))
     r = Run(tmp, NEWS_KEYS, None, answer("ok.http"), basic=True,
             news=lambda: Tls(ctx, TlsHttp({"/news/rss.xml": FEED}, [])))

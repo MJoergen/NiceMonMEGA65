@@ -325,14 +325,16 @@ pixels a second, 7.5 characters, and 2 half as fast. `SAVE
 "WEATHER"` keeps the changes on the card.
 
 The screen is that of `weather.bin`, but for the texts of the errors,
-which are BASIC's `DS$`, such as `The server refused the connection`.
+which are BASIC's `DS$`, such as `The server refused the connection`,
+and for the colors, which have little blue, so that they are easy on the
+eyes at night. Lines 220 to 235 set them.
 Under it, a box shows the first nine headlines of the feed in a
 ticker: one line that moves smoothly to the left, with the headlines
 one after the other and `+++` between them, and around again. On the
 Nexys4DDR, which has no sprites, the box shows one headline at a time
 instead, the next every 10 seconds. R fetches now, and Q goes back to
-BASIC. CTRL-C stops the program too, and `SPRITE OFF` then hides the
-ticker.
+BASIC. CTRL-C stops the program too: `SPRITE OFF` then hides the
+ticker, and `FOREGROUND 1` makes the text white again.
 
 ### How it works
 
