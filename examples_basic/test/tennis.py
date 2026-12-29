@@ -90,7 +90,7 @@ WITHOUT_SPRITES = """\
 # On such a board a frame's work is longer
 FONT_STEP_RATE = "12000000"
 FONT, CODES, FIRST_CODE = 0xFFFE0000, 52, 0xA0
-COLORS = (0xFE0, 0x9F9, 0xF88)          # the ball, and the players
+COLORS = (0xFE6, 0xE93, 0xE43)          # the ball, and the players
 
 
 class Ball(NamedTuple):

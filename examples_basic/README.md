@@ -1157,6 +1157,8 @@ of QNICE-FPGA.
 
 The picture is the screen in the middle of a rally, in `niceemu`. The
 two semicircles and the ball are sprites, and everything else is text.
+The colors have little blue, so that they are easy on the eyes at night.
+After CTRL-C, `FOREGROUND 1` makes the text white again.
 
 The Nexys4DDR plays it too, with a PS/2 keyboard. It has no sprites, so
 there the ball and the players are characters, which move as smoothly,
@@ -1399,7 +1401,7 @@ the carving takes about a second on the board, and can be seen.
 **The drawing** is another compiled function, `FNDRAW`. It draws the
 squares that the level shows, with a `POKE` for each character. A word
 of the screen holds the character and its colors, so one `POKE` does
-both. The squares that you walked have a gray dot.
+both. The squares that you walked have a brown dot.
 
 **The player** is sprite 0, whose bitmap is 8 by 16 pixels of a
 sprite, one character. The handler of `ON FRAME GOSUB`, line 9000,
@@ -1410,8 +1412,9 @@ clock and the flame go on between moves.
 
 **The walls** are glyph `0xC0` of the font RAM, a pattern of bricks,
 which the program writes with `CHARDEF` after it copies the character
-ROM there with `FONT CLR`. Each level has the color of `maze2d.c`'s:
-light green, yellow, and orange.
+ROM there with `FONT CLR`. Each level has a color of its
+own: sand, orange, and red, with little blue, so that they are easy on
+the eyes at night.
 
 **The sound** is `SOUND` with the ROM's effects: a blip for a step, a
 click for a wall, a laser for a hint, and a tune with `PLAY` at the
