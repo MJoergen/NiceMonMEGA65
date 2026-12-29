@@ -119,7 +119,8 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   through orange to light yellow.
 - `examples_basic/maze.bas` hides the cursor, which blinked in a corner
   of the screen from the first maze on, and its player holds a torch with
-  a straight handle.
+  a straight handle. It clears the whole of the player's sprite, which
+  showed half a ball beside the player after `tennis.bas`.
 - `examples_basic/chess.bas` has a broader opening book: 8 first moves
   for white, where it had 4, and replies to all 20 of white's first
   moves, where it had replies to 4.
