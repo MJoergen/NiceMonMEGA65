@@ -17,7 +17,7 @@ alone in [examples_nasm/](../examples_nasm/README.md).
 | `connect4.bas` | Connect Four in BASIC alone, for two players, or a player against the computer, on a board drawn with discs of its own font ([Connect Four in BASIC](#connect-four-in-basic), below). |
 | `gomoku.bas` | Gomoku, five in a row on a board of 15 by 15, in BASIC alone, for two players, or a player against the computer, on a board drawn with stones of its own font ([Gomoku in BASIC](#gomoku-in-basic), below). |
 | `twinkle.bas` | Twinkle, Twinkle, Little Star on two voices, with `PLAY`, and its verse on the screen ([A tune in BASIC](#a-tune-in-basic), below). |
-| `tunes.bas` | Two tunes on two voices, The Wellerman and Ievan Polkka, with `PLAY` ([Two more tunes](#two-more-tunes), below). |
+| `tunes.bas` | Two tunes on two voices and a bass drum, The Wellerman and Ievan Polkka, with `PLAY` ([Two more tunes](#two-more-tunes), below). |
 | `mandelbrot.bas` | The Mandelbrot set in the chunky mode, 160×128 pixels, with `GRAPHIC` and `DOT` ([The Mandelbrot set](#the-mandelbrot-set), below). |
 | `mandelfn.bas` | The same picture, with its inner loop a function that `COMPILE` turns into machine code ([The Mandelbrot set, compiled](#the-mandelbrot-set-compiled), below). |
 | `mandelc.bas`, `mandelc.c` | The same picture, with its inner loop in C, a routine, `mandelc.bin`, built from `mandelc.c` through WebAssembly, that the program loads beside it and calls with `USR` ([BASIC with C](#basic-with-c), below). |
@@ -962,19 +962,29 @@ The Nexys4DDR plays it too. Copy it to the card and type
 `RUN "TUNES"`, or load it from the PC, as `twinkle.bas` above.
 
 It works as `twinkle.bas` does, with a `DATA` line for each tune
-before its lines: its name, the instruments of the tune and the bass,
-and the number of its lines. Each line plays with one `PLAY`, its
+before its lines: its name, the instruments and volumes of the tune and
+the bass, and the number of its lines. Each line plays with one `PLAY`, its
 strings ended by an `M`. `TEMPO 12` makes a quarter note 0.4 seconds
-in both. The Wellerman is in 4/4, the tune on the flute and the bass
-in half notes on the guitar, two bars a line; its first line has the
+in both. The Wellerman is in 4/4, the tune on a flute and the bass
+in half notes on a guitar, two bars a line; its first line has the
 upbeat, while the bass rests. Ievan Polkka is in 2/4, moved down a
 fourth from its usual D minor, the tune in eighths and sixteenths (`I`
-and `S`) on the accordion and a quarter note of bass on each beat on
-the piano, four bars a line. A dotted eighth is `.A` after an `I`.
+and `S`) on an accordion and a quarter note of bass on each beat on
+a piano, four bars a line. A dotted eighth is `.A` after an `I`.
+
+Voice 3 is a bass drum on every quarter note of both tunes, with each
+second beat a little softer. The five instruments are the program's own,
+10 to 14, which `INSTRUMENT` sets from the `DATA` at line 930. Four of
+them are the ROM's flute, accordion, guitar, and piano, but their notes
+fade faster, as `PLAY` starts each note right at the end of the one
+before it, and two of the same pitch would sound like one long note. The
+fields `D1R` and `D1L` say how fast and how far a note fades. The
+accordion plays at `U14`, as it is louder than the flute at the same
+volume.
 
 `make -C examples_basic test` plays it in `niceemu` as `twinkle.bas`,
 compares what it prints with `test/tunes.expected`, and checks that
-the sound lasts 46 to 50 seconds, with the time to type the program.
+the sound lasts 48 to 52 seconds, with the time to type the program.
 
 ## The Mandelbrot set
 

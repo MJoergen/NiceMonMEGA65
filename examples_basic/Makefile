@@ -57,9 +57,9 @@
 # and checks that the sound lasts 19 to 21 seconds: 6 lines of 8 quarter
 # notes of 0.4 seconds at TEMPO 12.
 #
-# tunes.bas plays two tunes on two voices, The Wellerman and Ievan
+# tunes.bas plays two tunes on three voices, The Wellerman and Ievan
 # Polkka, and is tested as twinkle.bas is, with test/tunes.expected, and
-# a sound of 46 to 50 seconds: 113 quarter notes of 0.4 seconds at
+# a sound of 48 to 52 seconds: 113 quarter notes of 0.4 seconds at
 # TEMPO 12, 65 of the one and 48 of the other, and the time to type the
 # program.
 #
@@ -207,7 +207,7 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST) $(RAM_64K)
 	  $(ROM_TEST) | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' > test/build/tunes.out
 	@if cmp -s test/tunes.expected test/build/tunes.out && \
 	  $(PYTHON) -c 'import sys, wave; w = wave.open(sys.argv[1]); \
-	    sys.exit(not 46 <= w.getnframes() / w.getframerate() <= 50)' test/build/tunes.wav; \
+	    sys.exit(not 48 <= w.getnframes() / w.getframerate() <= 52)' test/build/tunes.wav; \
 	then echo "PASS tunes"; \
 	else echo "FAIL tunes"; diff test/tunes.expected test/build/tunes.out; exit 1; fi
 	{ cat mandelbrot.bas; printf '375 $(PICTURE)\n395 PRINT "PICTURE "; S\nRUN\n \nHALT\n'; } \

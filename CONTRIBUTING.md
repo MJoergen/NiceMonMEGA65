@@ -1682,7 +1682,7 @@ examples that run in `niceemu`:
   verse that it prints with `examples_basic/test/twinkle.expected`, and
   checks that its sound lasts 19 to 21 seconds, and
   `examples_basic/tunes.bas` as well, with
-  `examples_basic/test/tunes.expected` and 46 to 50 seconds. Last, it
+  `examples_basic/test/tunes.expected` and 48 to 52 seconds. Last, it
   runs `examples_basic/mandelbrot.bas` in `niceemu` with `--step-time`,
   presses a key when the picture is done, and compares the time that it
   prints, and a sum of the picture's pixels, with

@@ -458,7 +458,8 @@ its tests, and `doc/TLS.md` its design.
       `connect4.bas`, Connect Four; and `gomoku.bas`, Gomoku on a
       board of 15 by 15. Each plays a player or itself, with compiled
       searches; Connect Four and Gomoku also two players.
-    - `twinkle.bas` and `tunes.bas`, tunes on two voices with `PLAY`.
+    - `twinkle.bas`, a tune on two voices with `PLAY`, and `tunes.bas`,
+      two tunes with a bass drum and instruments of its own.
     - `mandelbrot.bas`, the Mandelbrot set in the chunky mode;
       `mandelfn.bas`, its inner loop a function of `COMPILE`; and
       `mandelc.bas`, with it in C, `mandelc.c`, which nice_cpu's
