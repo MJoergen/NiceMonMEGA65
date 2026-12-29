@@ -5,7 +5,9 @@ for the BBS of #208, whose request is MJoergen/nice_bbs#1. It is built
 on the pieces of the TLS image ([TLS.md](TLS.md)): SHA-256, ChaCha20
 and Poly1305, X25519, SHA-384's SHA-512, and the random words. Stages 0
 to 5, the frame, the pieces, the host key, the transport, the channel,
-and BASIC's statements, are written, and so is stage 6, the board.
+and BASIC's statements, are written, and so is stage 6, the board. The
+last section, [The client](#the-client), is the design of issue #250,
+whose stages it lists.
 
 ## Contents
 
@@ -22,6 +24,7 @@ and BASIC's statements, are written, and so is stage 6, the board.
 - [Stages](#stages)
 - [Not included](#not-included)
 - [Risks](#risks)
+- [The client](#the-client)
 
 ## Decisions
 
@@ -414,3 +417,201 @@ after each step.
   limits hold it.
 - **Strict KEX refused** turns away an old client, before OpenSSH 9.6
   and PuTTY 0.80. It is the safe choice against Terrapin.
+
+## The client
+
+The design of issue #250: a client for a program or BASIC that logs in
+to a host. Its first use is nice_bbs's `client.bas` on a Nexys4DDR,
+which calls the BBS on a MEGA65. The decisions
+below were taken with the user on 2026-12-29.
+
+### The client's decisions
+
+| Question | Decision | Why |
+|---|---|---|
+| The code on the MEGA65 | In the TLS image, which has 22062 words free. | The pieces and the server's transport are there. |
+| The code on the Nexys4DDR | A file, `SSH.BIN`, in RAM at `0x4C400`, up to 6K words, to `0x4DBFF`, just below the stack's room. | The ROM has no room for some 5000 to 5300 words, and the block RAMs are taken. A fixed address needs no relocation. |
+| How it is loaded | The program sets `HIMEM = 0x4C400` and does `LOAD "SSH.BIN"`, as `sieve.bas` does with its routine. | No new statement, and the card and TFTP both work. |
+| How the monitor finds it | A new entry, `ssh_image`, takes its address, checks it, and keeps it. BASIC calls it itself at `TCP OPEN ..., SSH`. | The program needs to know no entry. |
+| `SSH` with no image | The error `DS` 70, `No TLS on this board`, with a text that names SSH too. No load by itself. | A load would move `HIMEM`, which clears the variables. |
+| The host key | `ssh-ed25519` alone. | Our server has no other, and OpenSSH's has one as a rule. |
+| The known hosts | The program's: it reads the fingerprint once the channel is open, and compares. | A phone book is the program's already. |
+| The login | `none` alone. | The BBS asks for the name and the password in the channel. |
+| The session block | The server's, `MON_SSH_WORDS`, for both sides. | BASIC and the entries treat both alike. |
+
+### The client's entries
+
+Table 1.16, entries 77 to 79.
+
+| Entry | What it does |
+|---|---|
+| `ssh_connect` | R1 a TCP handle that `tcp_open` gave, R2 the word address of a session block, R3 the byte address of the user's name, 1 to 64 bytes and a 0, R4 the terminal's columns in bits 31..16 and its rows in 15..0. Keeps the handle in the block. Does not wait. → R1 0, or an error: `MON_E_NOTLS`, `MON_E_TSIZE`, or `MON_E_SSHAUTH` for a name that is empty or too long. |
+| `ssh_image` | R1 the address of an image in RAM, or 0 to forget the one that is known. → R1 0, or `MON_E_NOTLS` when the ROM has no image and the words at R1 are not a whole one. With an image in the ROM it does nothing, and gives 0. |
+| `ed25519_verify` | R1 the word address of a block: the public key, 8 words, the message's byte address and its bytes, and the signature, 16 words. → R1 0, or `MON_E_SSHSIG`. #251 needs it too. |
+
+`ssh_state`, `ssh_send`, `ssh_recv`, `ssh_close`, and `ssh_info` serve
+both sides, as the block knows its own. `ssh_state` gives
+`MON_TCP_CONNECTING`, then `MON_TCP_HANDSHAKE`, then `MON_TCP_OPEN` once
+the host has granted the shell. `ssh_hostkey` on a client's block gives
+the fingerprint of the host's key, once its signature has been checked,
+and `MON_E_SSHKEY` before.
+
+Two new errors follow HTTP's: `MON_E_SSHSIG`, -77, a signature of the
+host that does not fit, and `MON_E_SSHAUTH`, -78, a login that the host
+refused, or a name that cannot be one.
+
+### The image in RAM
+
+`SSH.BIN` is assembled from the same sources as the TLS image, with
+another `.ORG`: SHA-256, SHA-512, ChaCha20 and Poly1305, X25519,
+Ed25519, `random_fill`, the cipher, the shared part of the session, and
+the client. It leaves out TLS, RSA, ECDSA, the certificates, the host
+key's file, and the server.
+
+- **Its header** is that of the TLS image, with the same vectors at the
+  same places, so the monitor's gate needs only another base. The
+  vectors of what it leaves out, `ssh_listen` among them, give
+  `MON_E_NOTLS`. A word more has a checksum of the whole image.
+- **`ssh_image` checks** the magic word, the interface, so that a file
+  of another version is refused, the length, that all of it is in the
+  program's RAM, and the checksum. It keeps the address in a word of the
+  monitor's variables. The checksum of 5300 words takes about a
+  millisecond, so BASIC has it checked at each `TCP OPEN ..., SSH`.
+- **The gate**, `tls_gate`, takes the ROM's image, or else the one that
+  is known while its magic word is still there, or else gives
+  `MON_E_NOTLS`.
+- **It is forgotten** by `net_close`, so at the cold start and after a
+  program, and by BASIC when `HIMEM` is raised over it. A program that
+  writes over it while a session runs breaks its own session, as one
+  that writes over the session's block does.
+- **It needs no TLS area**: the SSH pieces keep their state in the
+  session block and on the stack.
+- **`HIMEM = 0x4C400`** leaves BASIC on the Nexys4DDR 49K words, of 55K.
+
+### The client's protocol
+
+As the server's, from the other side: `curve25519-sha256`,
+`chacha20-poly1305@openssh.com`, no compression, and strict KEX, which
+the client requires of the host.
+
+- **The version**: the client sends its line, and passes over up to 32
+  lines of the host before its own, as RFC 4253 §4.2 allows them.
+- **The exchange**: the client sends its point, and takes the host's
+  point, its key, and the signature. The session goes on only when the
+  signature of the exchange hash fits the key. A later exchange must
+  bring the same key.
+- **A key exchange again**: the client answers one that the host starts,
+  as OpenSSH's does, and starts none.
+- **The login**: `none` with the user's name. A failure is
+  `MON_E_SSHAUTH`. A banner is dropped.
+- **The channel**: one `session`, `pty-req` with the terminal's size and
+  the type `vt100`, then `shell`.
+- **The end**: the channel's EOF and close, then `SSH_MSG_DISCONNECT`
+  and TCP's close.
+
+The host has the user's name before the program can look at the
+fingerprint, but no secret: the password goes into the channel, after
+the look.
+
+### The client's work
+
+| Step | Steps of the CPU |
+|---|---:|
+| X25519, twice | 5.8M |
+| Ed25519's check: S B - H(R, A, M) A in one pass over the bits of both, with A from its 32 bytes (an estimate) | 4.5M |
+| The hashes and the packets (an estimate) | 0.5M |
+| **In all** | **about 11M** |
+
+That is about the server's 11.6M, which took 0.26 s on the R6 with
+OpenSSH. Both boards work in turn, so a call from the Nexys4DDR to the
+MEGA65 should open its shell in 0.5 to 0.6 s. The check runs in slices,
+as the signature does. It may branch on its numbers, as all of them are
+public.
+
+The check needs more words in the frame of a scalar product than the
+signature does, so `MON_SSH_WORDS` may grow from 2259. It is in no
+release yet, so it is best settled before V4.0.2 is.
+
+### BASIC's client
+
+- `TCP OPEN#N, "USER@HOST", P [, R, S], SSH`: DNS and `tcp_open` for the
+  host, then `ssh_connect` with a block of the heap. The terminal's
+  size is the screen's, 80 by 28. A text with no `@` is an `Illegal
+  quantity`. It is a `Syntax error` today.
+- `TCPSTATE` is 6 during the handshake, and `TCP SEND`, `TCP$`, and
+  `TCP CLOSE` work as on a server's channel.
+- `TCPKEY$(N)`: the fingerprint of the host's key, `SHA256:` and 43
+  characters, or `""` before it has been checked. It is a new keyword, so
+  a program with a variable of that name gets a `Syntax error`. #251
+  suggests the same name for the user's key on a server's channel.
+- The failures `DS` 86, `Bad SSH host signature`, and 87, `SSH login
+  refused`. The texts of 82 to 85 say "the client" in
+  `basic/README.md`, and must serve both sides.
+- BASIC's image has 1306 words free, of which this should take 150 to
+  250.
+
+A program for both boards:
+
+    10 IF HIMEM < 0x50000 THEN HIMEM = 0x4C400: LOAD "SSH.BIN"
+    20 TCP OPEN#1, "anna@bbs.example", 2222, SSH
+    30 DO WHILE TCPSTATE(1) = 1 OR TCPSTATE(1) = 6: LOOP
+    40 PRINT TCPKEY$(1)
+
+### Testing the client
+
+- **Ed25519's check** with RFC 8032's vectors, those of Wycheproof, and
+  signatures of `cryptography`: a changed byte in each part, S of L or
+  more, and points that are not on the curve.
+- **`sshpeer.py` as a server** of raw packets, with the faults: no
+  algorithm in common, no strict KEX, a signature that does not fit,
+  another key in a later exchange, a login refused, a shell refused, a
+  changed byte, a packet too long, and a drop at each phase.
+- **Our own server**: two niceemus, as #260's test runs them, the client
+  in one and the server in the other, with the ROM of each board.
+- **OpenSSH's `sshd`**, for the exchange, the host key, and an exchange
+  again. It refuses `none` as a rule, so the test ends there, with
+  `MON_E_SSHAUTH`, unless a test's settings of `sshd` let it in.
+- **`SSH.BIN`** under the ROM of 32K words: not loaded, cut short, one
+  word changed, of another interface, and `HIMEM` raised over it.
+- **The boards**: the Nexys4DDR against the R6, with the times, and
+  `make hwtest` on both.
+
+### The client's stages
+
+The work stays on a branch of its own until stage 5 is done, so V4.0.2
+can go out without it. Each stage has its tests, as those above.
+
+1. [ ] Ed25519's check, `ed25519_verify`, and the size of the session
+       block.
+2. [ ] `ssh_server.nasm` split into the shared part, `ssh_common.nasm`,
+       and the server, with no change of what it does: `make sshtest`
+       passes as before.
+3. [ ] `ssh_client.nasm` and `ssh_connect`, in the TLS image, against
+       `sshpeer.py`, our server, and `sshd`.
+4. [ ] `SSH.BIN`, `ssh_image`, and the gate, under the ROM of 32K words.
+5. [ ] BASIC's `TCP OPEN ..., SSH` and `TCPKEY$`, `HELP`, the C stubs, the
+       documents, and both boards with their times.
+6. [ ] The release: `SSH-TAG.BIN` as an asset, and in `make tftpd`'s
+       folder.
+
+### The client does not include
+
+- The logins `password` and `publickey`, and host keys of RSA and ECDSA,
+  so it reaches few hosts but our own server.
+- A terminal emulator for a shell's escape sequences.
+- The server on the Nexys4DDR.
+- nice_bbs's side: its server takes no SSH yet (MJoergen/nice_bbs#1), and
+  `client.bas` calls with it only after that.
+
+### The client's risks
+
+- **The room in RAM**: `SSH.BIN` must stay within 6K words. The estimate
+  is 5000 to 5300, and stage 4 measures it.
+- **The monitor calls code in RAM** for the first time. A program's stray
+  write into the image is found by the checksum at the next `TCP OPEN`,
+  and not before.
+- **The split of the server** touches code that is tested on the board,
+  so the R6 has its SSH tests again after stage 2.
+- **Two versions**: a card's `SSH.BIN` of another release is refused when
+  the interface differs. The program then gets `DS` 70, so the documents
+  must say to copy the new file with the new core.
