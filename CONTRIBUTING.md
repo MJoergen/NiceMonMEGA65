@@ -1429,12 +1429,14 @@ as on the Nexys4DDR.
 (issue #245, [doc/SSH.md](doc/SSH.md)). It runs `tls/test/sshnet.nasm`
 under the ROM of the tests in `niceemu` with `--eth-udp`, with a card
 whose `NICE/SSH/HOSTKEY` is a key that `ssh-keygen` makes. The program
-serves 29 sessions, a port for each, 4 at once, and echoes what comes
+serves 31 sessions, a port for each, 4 at once, and echoes what comes
 until the client's EOF. The clients of `tools/lib/sshpeer.py`, on the
 ports of `tcppeer.py`, check the server's signature and its keys, which
 must be theirs, log in with `none`, open a shell, get their bytes back,
 and see the exit status and the channel's close: 64 KB in one piece, in
-pieces of 7 bytes, with a guessed packet that the server drops, a
+pieces of 7 bytes, with a guessed packet that the server drops, as the
+client's first exchange is another, or the same by its other name, with
+one that the server takes, as the guess is right, a
 version line that ends in LF alone, a window of 1000 bytes, a key
 exchange again, requests that the server refuses, a password first, and
 a name too long. The last has TCP rings of 512 bytes, as BASIC's are,
@@ -1461,7 +1463,7 @@ each with its `DS`, a close, resets, and the heap's words after them, a
 card with no key, and `build/rom_test_32k.bin`, whose `DS` is 70.
 
 It also runs `tools/sshcltest.py`, the test of the SSH client (issue
-#250), some 40 seconds: `sshnet.nasm` built as `sshcl.bin`, whose 35
+#250), some 40 seconds: `sshnet.nasm` built as `sshcl.bin`, whose 36
 sessions connect to the hosts of `sshpeer.py`. They echo as above, with a
 banner, lines before the version, a key exchange again, and a TCP window
 that closes, and break the

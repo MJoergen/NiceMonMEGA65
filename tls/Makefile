@@ -61,7 +61,7 @@ $(BUILD)/%.bin: test/%.nasm $(MON)/monlib.nasm $(MON)/mon.nasm $(RUNTIME)/start_
 
 # The test of the SSH client, for tools/sshcltest.py: test/sshnet.nasm,
 # the server's, with its cases as clients
-SSHCL_CASES = 35
+SSHCL_CASES = 36
 $(BUILD)/sshcl.bin: $(BUILD)/sshnet.bin
 	@sed -E 's/^(SN_CLIENT +\.EQU +)0/\11/; s/^(SN_CASES +\.EQU +)[0-9]+/\1$(SSHCL_CASES)/' \
 	  $(BUILD)/sshnet_all.nasm > $(BUILD)/sshcl_all.nasm

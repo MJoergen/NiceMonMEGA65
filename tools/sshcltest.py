@@ -82,6 +82,7 @@ CASES: List[Tuple[str, int, Optional[int], int]] = [
     ("badchan", E_SSHPROTO, PH_OPEN, 10),
     ("drop", PEER_CLOSED, None, 0),
     ("disconnect", PEER_CLOSED, PH_SERVICE, 0),
+    ("guessname", PEER_CLOSED, PH_OPEN, 1000),
     ("stall", PEER_CLOSED, PH_OPEN, 5000),
 ]
 CHECKED = (E_SSHAUTH, E_SSHTAG)         # the errors after the signature's check

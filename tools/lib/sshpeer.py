@@ -10,8 +10,8 @@ ways after NEWKEYS, and asks for the service ssh-userauth. It logs in
 with the method none, opens a session with a terminal and a shell, sends
 data within the server's window, checks that it comes back, and sends
 EOF, which the server answers with the exit-status, EOF, and the
-channel's close. Its mode does it another way: a guessed packet, pieces
-of 7 bytes, a small window of its own, a key exchange again in the
+channel's close. Its mode does it another way: a guessed packet, wrong
+or right, pieces of 7 bytes, a small window of its own, a key exchange again in the
 middle, requests that the server refuses, or a TCP window that closes
 while both sides send; or it breaks the protocol
 on purpose: an algorithm missing, no strict KEX, a changed byte, a
@@ -60,6 +60,7 @@ OPEN, OPEN_OK, OPEN_FAILURE, WINDOW, DATA, EOF, CLOSE = 90, 91, 92, 93, 94, 96, 
 CH_REQUEST, CH_SUCCESS, CH_FAILURE = 98, 99, 100
 CHANNEL = 7                                     # the client's number of its channel
 WIN, PKT = 2048, 1024                           # the server's window and largest packet
+GUESSES = ("guess", "guessname", "guessed")     # the modes with a guessed packet
 STALL_TAKES = 100                               # "stall": the bytes taken before its window is 0,
 STALL_WAIT = 5.0                                # and the seconds that the board has to read
 
@@ -205,6 +206,8 @@ class Ssh(Script):
         cipher = b"aes128-ctr,chacha20-poly1305@openssh.com"
         if self.mode == "guess":
             kex = b"diffie-hellman-group14-sha256," + kex
+        if self.mode == "guessname":        # the exchange's other name first: another
+            kex = b"curve25519-sha256@libssh.org," + kex    # first name than the board's
         if self.rekeys:                     # strict KEX is said in the first alone
             kex = b"curve25519-sha256@libssh.org"
         if self.mode == "noalg":
@@ -216,7 +219,7 @@ class Ssh(Script):
         lists = [kex, hostkey, cipher, cipher, b"hmac-sha2-256", b"hmac-sha2-256",
                  b"none,zlib@openssh.com", b"none,zlib@openssh.com", b"", b""]
         return (bytes([KEXINIT]) + os.urandom(16) + b"".join(string(x) for x in lists)
-                + bytes([1 if self.mode == "guess" else 0]) + bytes(4))
+                + bytes([1 if self.mode in GUESSES and not self.rekeys else 0]) + bytes(4))
 
     def on_open(self, c: Conn) -> None:
         if self.mode == "badver":
@@ -227,8 +230,10 @@ class Ssh(Script):
             return
         self.i_c = self.kexinit()
         self.packet(c, self.i_c)
-        if self.mode == "guess":            # a guessed packet, of the first exchange
-            self.packet(c, bytes([ECDH_INIT]) + string(bytes(256)))
+        if self.mode in ("guess", "guessname"):     # a guessed packet, of the first exchange,
+            self.packet(c, bytes([ECDH_INIT]) + string(bytes(256)))     # which the board drops,
+        if self.mode == "guessed":                  # or a right one, which it takes
+            self.packet(c, bytes([ECDH_INIT]) + string(self.q_c))
         if self.mode == "drop":
             c.close()
 
@@ -338,7 +343,8 @@ class Ssh(Script):
             if self.mode == "long":
                 self.packet(c, bytes([ECDH_INIT]) + string(self.q_c), length=5004)
                 return
-            if self.mode not in ("drop", "slow", "badver"):
+            if self.mode not in ("drop", "slow", "badver") \
+                    and (self.mode != "guessed" or self.rekeys):
                 self.packet(c, bytes([ECDH_INIT]) + string(self.q_c))
         elif kind == ECDH_REPLY:
             self.reply(c, payload)
@@ -573,6 +579,9 @@ class SshHost(Ssh):
         cipher = b"aes128-ctr,chacha20-poly1305@openssh.com"
         if self.mode == "guess":
             kex = b"diffie-hellman-group14-sha256," + kex
+        if self.mode == "guessname":        # the exchange's other name first, and the
+            kex = b"curve25519-sha256@libssh.org," + kex    # board's own host key
+            hostkey = b"ssh-ed25519,rsa-sha2-256"
         if self.rekeys:                     # strict KEX is said in the first alone
             kex = b"curve25519-sha256@libssh.org"
         if self.mode == "noalg":
@@ -584,7 +593,7 @@ class SshHost(Ssh):
         lists = [kex, hostkey, cipher, cipher, b"hmac-sha2-256", b"hmac-sha2-256",
                  b"none,zlib@openssh.com", b"none", b"", b""]
         return (bytes([KEXINIT]) + os.urandom(16) + b"".join(string(x) for x in lists)
-                + bytes([1 if self.mode == "guess" else 0]) + bytes(4))
+                + bytes([1 if self.mode in GUESSES and not self.rekeys else 0]) + bytes(4))
 
     def on_open(self, c: Conn) -> None:
         if self.mode in ("lines", "lines33"):
@@ -599,7 +608,7 @@ class SshHost(Ssh):
             return
         self.i_s = self.kexinit()
         self.packet(c, self.i_s)
-        if self.mode == "guess":            # a guessed packet, of the first exchange
+        if self.mode in ("guess", "guessname"):     # a guessed packet, of the first exchange
             self.packet(c, bytes([ECDH_REPLY]) + string(bytes(256)))
         if self.mode == "drop":
             c.close()

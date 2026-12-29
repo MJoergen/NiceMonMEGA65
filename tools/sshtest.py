@@ -85,6 +85,8 @@ CASES: List[Tuple[str, int, Optional[int], int]] = [
     ("badchan", E_SSHPROTO, PH_OPEN, 10),
     ("nochan", E_SSHPROTO, PH_OPEN, 0),
     ("rekey2", E_SSHPROTO, PH_ECDH, 4000),
+    ("guessname", PEER_CLOSED, PH_OPEN, 1000),
+    ("guessed", PEER_CLOSED, PH_OPEN, 1000),
     ("stall", PEER_CLOSED, PH_OPEN, 5000),
 ]
 

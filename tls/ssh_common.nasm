@@ -781,8 +781,11 @@ sv_vown
 ; client's first. Its lists must hold curve25519-sha256 or its name of libssh,
 ; strict KEX, ssh-ed25519, chacha20-poly1305@openssh.com both ways, and
 ; no compression, or sv_alg. When the peer sends its guess of the
-; exchange's first packet, and the guess is not what both take, that
-; packet is dropped. A peer's KEXINIT after the first need not name
+; exchange's first packet, that packet is dropped unless the guess is
+; right: the first name of its exchanges is the own first,
+; curve25519-sha256, and that of its host keys ssh-ed25519 (RFC 4253
+; §7.1). With the name of libssh first, the two sides prefer other
+; names, and the guess is wrong. A peer's KEXINIT after the first need not name
 ; strict KEX again. Then the side's SD_KEX goes on. sv_kexin is the work on the payload at R10, up to R9.
 sv_kexinit
                 CALL    sv_get
@@ -820,15 +823,8 @@ sv_kexin
                 CALL    sv_has
                 OR[M]   R2, R11, R1
         ?Z      JMP     sv_alg
-                CMP     R11, 1          ; R11 = 1 when the peer's guess, its
-        ?Z      JMPR    :+              ; first, is what both take
-                CMP     R1, 1
-        ?Z      JMPR    :+
-                CLR     R11
-                JMPR    :++
-:
-                MOVE    R11, 1
-:
+                CMP     R11, 1          ; R11 = 1 when the peer's first name,
+        ?!Z     CLR     R11             ; its guess, is the own first
                 MOVE    R1, R7          ; strict KEX
                 MOVE    R2, R8
                 MOVE    R3, @SB_SIDE[R12]

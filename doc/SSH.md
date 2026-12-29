@@ -184,7 +184,12 @@ RFC 4251 to RFC 4254, and OpenSSH's `PROTOCOL` and
   cipher `chacha20-poly1305@openssh.com` both ways, which has its own
   MAC, so the MAC's lists are empty, no compression, and
   `kex-strict-s-v00@openssh.com`. The server sends its KEXINIT with its
-  version line, and hashes the client's as it comes.
+  version line, and hashes the client's as it comes. A guessed packet
+  after the peer's KEXINIT is taken when the guess is right, RFC 4253
+  §7.1: the first names of its exchanges and of its host keys are the
+  own first, `curve25519-sha256` and `ssh-ed25519`. Any other guess is
+  wrong, also `curve25519-sha256@libssh.org` first, and its packet is
+  dropped.
 - **The exchange**: `SSH_MSG_KEX_ECDH_INIT` with the client's point,
   then the server's point, its host key, and the signature of the
   exchange hash. The keys from the hash of the shared secret, the
@@ -486,7 +491,7 @@ key's file, and the server.
 - **`ssh_image` checks** the magic word, the interface, so that a file
   of another version is refused, the length, that all of it is in the
   program's RAM, and the checksum. It keeps the address in a word of the
-  monitor's variables. The checksum of its 5683 words takes about a
+  monitor's variables. The checksum of its 5678 words takes about a
   millisecond, so BASIC has it checked at each `TCP OPEN ..., SSH`.
   An image longer than its 6K words is refused before that.
 - **The gate**, `tls_gate`, takes the ROM's image, or else the one that
@@ -631,7 +636,7 @@ can go out without it. Each stage has its tests, as those above.
 ### The client's risks
 
 - **The room in RAM**: `SSH.BIN` must stay within 6K words. It has
-  5683.
+  5678.
 - **The monitor calls code in RAM** for the first time. A program's stray
   write into the image is found by the checksum at the next `TCP OPEN`,
   and not before.

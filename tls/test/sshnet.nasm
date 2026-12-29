@@ -22,7 +22,7 @@
 ; monitor's monlib.nasm, mon.nasm, and nice_cpu's lib.nasm after it.
 
 SN_CLIENT       .EQU    0               ; 1 for sshcl.bin, the client's test,
-SN_CASES        .EQU    29              ; and as sshtest.py's CASES, or sshcltest.py's
+SN_CASES        .EQU    31              ; and as sshtest.py's CASES, or sshcltest.py's
 SN_SLOTS        .EQU    4
 SN_RES          .EQU    0x41000         ; the results
 SN_SLOT         .EQU    0x44000         ; the slots, S_WORDS words each
