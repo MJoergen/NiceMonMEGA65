@@ -673,7 +673,9 @@ board's USB cable, with
 `make flash PORT=/dev/ttyUSB1 BIT=nicemon-TAG-nexys4ddr.bit`
 (needs openFPGALoader). Set jumper JP1 (MODE) to QSPI. The board then
 starts BASIC when it is switched on, with a USB keyboard in its
-USB HID port (see [synth/](synth/README.md#building)).
+USB HID port (see [synth/](synth/README.md#building)). The keyboard's
+layout is US English, or Danish while switch 15, the leftmost, is up
+([SYSTEM.md](doc/SYSTEM.md#the-danish-layout)).
 
 The board has less memory than the MEGA65, and no HDMI, pictures,
 sprites, sample player, or real-time clock.

@@ -599,7 +599,8 @@ a game so, on `niceemu`.
 
 On the Nexys4DDR, a USB keyboard in the board's USB HID port types into the
 same input (the board's PIC24 turns it into PS/2). Its keys give the same
-bytes, for a US layout: Enter is CR, Backspace and Delete are DEL, the
+bytes, for a US layout, or for a [Danish one](#the-danish-layout) while
+switch 15 is up: Enter is CR, Backspace and Delete are DEL, the
 cursor keys are `ESC [ A` to `ESC [ D`, F1 to F12 are as on the MEGA65,
 also with SHIFT, Home, Page Up, and Page Down give `ESC [ H`, `ESC [ 5 ~`,
 and `ESC [ 6 ~`, and CTRL with a letter is its control code. The keypad's
@@ -623,6 +624,54 @@ lost: the bytes of one key wait until there is room, and the keys typed
 meanwhile give nothing. The MEGA65's keyboard loses only the keys pressed
 and released in that time (see [The keyboard](#the-keyboard)).
 
+### The Danish layout
+
+While switch 15, the leftmost, is up, the Nexys4DDR's keyboard has the
+layout of a Danish PC keyboard. The switch may change at any time, and
+counts from the next key. The characters above 0x7F are those of ISO
+8859-1, a byte each, as BASIC's strings and the font have them. These
+keys differ from the US layout, named by what a Danish keyboard shows:
+
+| Key | Alone | With SHIFT | With AltGr |
+|---|---|---|---|
+| `½`, left of `1` | `½` 0xBD | `§` 0xA7 | |
+| `2` | `2` | `"` | `@` |
+| `3` | `3` | `#` | `£` 0xA3 |
+| `4` | `4` | `¤` 0xA4 | `$` |
+| `6` | `6` | `&` | |
+| `7` | `7` | `/` | `{` |
+| `8` | `8` | `(` | `[` |
+| `9` | `9` | `)` | `]` |
+| `0` | `0` | `=` | `}` |
+| `+` | `+` | `?` | |
+| `´` | `´` 0xB4 | `` ` `` | `\|` |
+| `Å` | `å` 0xE5 | `Å` 0xC5 | |
+| `¨` | `¨` 0xA8 | `^` | `~` |
+| `Æ` | `æ` 0xE6 | `Æ` 0xC6 | |
+| `Ø` | `ø` 0xF8 | `Ø` 0xD8 | |
+| `'` | `'` | `*` | |
+| `<`, beside the left SHIFT | `<` | `>` | `\` |
+| `,` | `,` | `;` | |
+| `.` | `.` | `:` | |
+| `-` | `-` | `_` | |
+| `M` | `m` | `M` | `µ` 0xB5 |
+
+- A key with nothing in the last column gives with AltGr what it gives
+  without it. AltGr with `E` gives nothing, as ISO 8859-1 has no `€`.
+- `´`, `` ` ``, `¨`, `^`, and `~` come at once, and do not join the next
+  letter.
+- CAPS LOCK gives `Æ`, `Ø`, and `Å` too, and CTRL with a character above
+  0x7F gives nothing.
+- A program still reads switch 15 in `0xFFFFFF96`, so one that uses the
+  switch changes the layout too.
+
+In the US layout, AltGr changes nothing, and the key beside the left SHIFT
+types nothing. The keys held down (see [The keys held
+down](#the-keys-held-down)) are the same in both layouts, as their numbers
+name places on the keyboard: that key is 0x64.
+
+### The devices' registers
+
 The Nexys4DDR's LEDs, seven-segment display, buttons, and switches are
 registers in `0xFFFFFF90`–`96`, for the core and the link alike. Only the
 Nexys4DDR has them: on the MEGA65 these words read 0 and take no write,
@@ -642,7 +691,7 @@ program's display stays after it halts.
 | `0xFFFFFF93` | Read, write | The segments of digits 3..0, a byte each, digit 0 (the rightmost) in bits 7..0. |
 | `0xFFFFFF94` | Read, write | The segments of digits 7..4, in the same way, digit 4 in bits 7..0. |
 | `0xFFFFFF95` | Read only | The five buttons: bit 0 the center one, then up, left, right, and down (bits 1 to 4). 1 when pressed. |
-| `0xFFFFFF96` | Read only | The 16 switches, bit n for switch n. 1 when the switch is up. |
+| `0xFFFFFF96` | Read only | The 16 switches, bit n for switch n. 1 when the switch is up. Switch 15 also selects [the keyboard's layout](#the-danish-layout). |
 
 The seven-segment display takes the segments as raw bits, so a program
 brings its own font. In each byte, bit 0 is segment A, bit 1 B, and so on
@@ -1048,7 +1097,7 @@ user or a program:
 | [The sprites](#the-sprites) | 128 | None: their statements are BASIC's error 119, `No sprites` |
 | [The sound](#the-sound)'s sources | The synthesizer and the sample player | The synthesizer alone: `SAMPLE` is BASIC's error 116, `No sample player` |
 | The sound's output | Stereo, on the audio jack and HDMI | Mono, on the audio jack |
-| [Keyboard](#the-keyboard) | The MEGA65's own | A USB keyboard, as PS/2 |
+| [Keyboard](#the-keyboard) | The MEGA65's own | A USB keyboard, as PS/2, in the US layout or [the Danish one](#the-danish-layout) |
 | Keys typed while the core's input is full | Lost when pressed and released in that time | Lost |
 | The key of [the on-board debugger](DEBUGGER.md) | MEGA and HELP | Scroll Lock; the buttons and the seven-segment display are the debugger's too while it has the focus |
 | LEDs, RGB LEDs, seven-segment display, buttons, and switches at `0xFFFFFF90`–`96` | Read 0, and take no write | [Yes](#the-nexys4ddrs-devices) |

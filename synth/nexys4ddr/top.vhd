@@ -4,14 +4,16 @@
 -- board's USB-UART, and LED0 is on while the core runs, or while the program
 -- sets it. A USB keyboard in the board's USB HID port types into the same
 -- input as the UART: the board's PIC24 turns it into PS/2, which
--- kbd_ps2.vhd receives and kbd_ps2_ascii.vhd turns into ASCII, and the
+-- kbd_ps2.vhd receives and kbd_ps2_ascii.vhd turns into ASCII, in the
+-- Danish layout while switch 15 is up and else in the US one, and the
 -- keyboard's Num Lock and CAPS LOCK LEDs show their state. Scroll Lock
 -- toggles the on-board debugger (kbd_ps2_toggle.vhd, doc/DEBUGGER.md), as
 -- the board has no MEGA key. The board's 16 LEDs, two RGB LEDs,
 -- seven-segment display, five buttons, and 16 switches are registers of
 -- the system, in 0xFFFFFF90-96 (src/nicemon.vhd). The RGB LEDs are driven
 -- by rgb_pwm.vhd, and the display by seg7.vhd. The buttons and the
--- switches are slow, and synchronized in the system.
+-- switches are slow, and synchronized in the system. The switches have a
+-- register here first, in the IOBs, as the keyboard takes switch 15 too.
 --
 -- The board differs from the MEGA65 in three ways that matter here:
 -- * Its FPGA, an XC7A100T, has 135 block RAMs of 36 Kbit, where the MEGA65's
@@ -144,6 +146,10 @@ architecture synthesis of top is
    signal brd_rgb1 : std_logic_vector(11 downto 0);
    signal brd_seg  : std_logic_vector(63 downto 0);
 
+   -- The switches, in the IOBs (IOB TRUE on their ports, in nexys4ddr.xdc),
+   -- not yet synchronized
+   signal sw_reg : std_logic_vector(15 downto 0) := (others => '0');
+
    signal ps2_clk    : std_logic;
    signal ps2_data   : std_logic;
    signal ps2_clk_in : std_logic;
@@ -237,6 +243,14 @@ begin
    led_o <= led_reg;
 
 
+   p_sw : process (clk)
+   begin
+      if rising_edge(clk) then
+         sw_reg <= sw_i;
+      end if;
+   end process p_sw;
+
+
    i_rgb_pwm0 : entity work.rgb_pwm
       port map (
          clk_i   => clk,
@@ -301,6 +315,7 @@ begin
       port map (
          clk_i        => clk,
          rst_i        => rst,
+         danish_i     => sw_reg(15),
          code_valid_i => ps2_valid,
          code_i       => ps2_code,
          data_valid_o => kbd_valid,
@@ -369,7 +384,7 @@ begin
          brd_rgb1_o   => brd_rgb1,
          brd_seg_o    => brd_seg,
          brd_btn_i    => btn_i,
-         brd_sw_i     => sw_i,
+         brd_sw_i     => sw_reg,
          eth_clk_i    => eth_clk,
          eth_rst_i    => eth_rst,
          eth_rxd_i    => eth_rxd_i,

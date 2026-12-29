@@ -63,6 +63,30 @@ architecture simulation of tb_ps2 is
 
    signal cmd_log : t_cmds(1 to 64);
 
+   -- The Danish layout (issue #267): the keys of the top row from the one
+   -- left of 1, then those right of P, of L, and of M, the one beside the
+   -- left SHIFT, and M and A, and their bytes of ISO 8859-1
+   constant C_DK_CODES : t_cmds(1 to 24) := (
+      X"0E", X"16", X"1E", X"26", X"25", X"2E", X"36", X"3D", X"3E", X"46", X"45", X"4E", X"55",
+      X"54", X"5B", X"4C", X"52", X"5D", X"41", X"49", X"4A", X"61", X"3A", X"1C");
+
+   function c(n : natural) return character is
+   begin
+      return character'val(n);
+   end function c;
+
+   constant C_DK_NORMAL : string := c(16#BD#) & "1234567890+" & c(16#B4#) &
+                                    c(16#E5#) & c(16#A8#) & c(16#E6#) & c(16#F8#) & "',.-<ma";
+   constant C_DK_SHIFT  : string := c(16#A7#) & "!""#" & c(16#A4#) & "%&/()=?`" &
+                                    c(16#C5#) & "^" & c(16#C6#) & c(16#D8#) & "*;:_>MA";
+   constant C_DK_ALTGR  : string := c(16#BD#) & "1@" & c(16#A3#) & "$56{[]}+|" &
+                                    c(16#E5#) & "~" & c(16#E6#) & c(16#F8#) & "',.-\" & c(16#B5#) & "a";
+   constant C_DK_CAPS   : string := c(16#BD#) & "1234567890+" & c(16#B4#) &
+                                    c(16#C5#) & c(16#A8#) & c(16#C6#) & c(16#D8#) & "',.-<MA";
+
+   -- The layout: 0 for US English, 1 for Danish
+   signal danish : std_logic := '0';
+
    signal code_valid : std_logic;
    signal code       : std_logic_vector(7 downto 0);
 
@@ -107,6 +131,7 @@ begin
       port map (
          clk_i        => clk,
          rst_i        => rst,
+         danish_i     => danish,
          code_valid_i => code_valid,
          code_i       => code,
          data_valid_o => valid,
@@ -464,6 +489,87 @@ begin
       lift(X"59");
       expect_cmds(X"ED00");          -- the LEDs again, after AA
       expect("aa" & C_ESC & "[D" & C_ESC & "[B" & C_ESC & "[A" & C_ESC & "[D");
+
+      report "tb_ps2: the US layout has no AltGr, and no byte for 61";
+      send(X"E0");
+      press(X"11");                  -- AltGr
+      tap(X"1E");                    -- 2
+      send(X"E0");
+      lift(X"11");
+      tap(X"61");                    -- beside the left SHIFT
+      expect("2");
+
+      report "tb_ps2: the Danish layout: each key that differs, and some that do not";
+      danish <= '1';
+      wait for 1 us;
+      for i in C_DK_CODES'range loop
+         tap(C_DK_CODES(i));
+      end loop;
+      expect(C_DK_NORMAL);
+      press(X"12");
+      for i in C_DK_CODES'range loop
+         tap(C_DK_CODES(i));
+      end loop;
+      lift(X"12");
+      expect(C_DK_SHIFT);
+
+      report "tb_ps2: AltGr in the Danish layout";
+      send(X"E0");
+      press(X"11");
+      for i in C_DK_CODES'range loop
+         tap(C_DK_CODES(i));
+      end loop;
+      tap(X"24");                    -- E, the euro sign, nothing
+      tap(X"29");                    -- space, as without AltGr
+      tap(X"75", true);              -- up, likewise
+      send(X"E0");
+      lift(X"11");
+      tap(X"3E");                    -- 8, after the release
+      press(X"11");                  -- the left Alt is no AltGr
+      tap(X"3E");
+      lift(X"11");
+      expect(C_DK_ALTGR & " " & C_ESC & "[A" & "88");
+
+      report "tb_ps2: CAPS LOCK in the Danish layout changes the letters alone";
+      tap(X"58");
+      for i in C_DK_CODES'range loop
+         tap(C_DK_CODES(i));
+      end loop;
+      tap(X"58");
+      expect(C_DK_CAPS);
+      expect_cmds("");               -- on and off with no 100 ms without keys
+
+      report "tb_ps2: CTRL in the Danish layout";
+      press(X"14");
+      tap(X"4C");                    -- ae, nothing
+      tap(X"54");                    -- a with a ring, nothing
+      tap(X"0E");                    -- one half, nothing
+      tap(X"21");                    -- C
+      tap(X"75", true);              -- up
+      send(X"E0");
+      press(X"11");
+      tap(X"3E");                    -- AltGr with 8 is [, so ESC
+      send(X"E0");
+      lift(X"11");
+      lift(X"14");
+      expect(character'val(3) & C_ESC & "[A" & C_ESC);
+
+      report "tb_ps2: the key beside the left SHIFT, held, is HID 0x64";
+      press(X"61");
+      assert keys(16#64#) = '1'
+         report "tb_ps2: 61 is not 0x64"
+         severity failure;
+      lift(X"61");
+      assert keys(16#64#) = '0'
+         report "tb_ps2: 0x64 was not released"
+         severity failure;
+      expect("<");
+
+      report "tb_ps2: back to the US layout";
+      danish <= '0';
+      wait for 1 us;
+      tap(X"4C");
+      expect(";");
 
       report "tb_ps2: keys without a byte, and answers from the keyboard";
       tap(X"7E");                    -- Scroll Lock

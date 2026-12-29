@@ -304,7 +304,8 @@ The testbenches are these:
   Ctrl+Break. It checks the keys held down by their HID IDs
   (`src/kbd_ps2_keys.vhd`): a key and its repeat, a key of E0 and its
   release, the keypad's key with the same code, and the keyboard's AA,
-  which clears them.
+  which clears them. It types the keys of the Danish layout alone, with
+  SHIFT, with AltGr, with CAPS LOCK, and with CTRL.
 - `sim/tb_ps2_nicemon.vhd` types on that model into the system, wired as
   the Nexys4DDR wires it. Keys typed while the core is held in reset are
   dropped, `sim/fifo.nasm` echoes the keys typed, and `sim/switch.nasm`,

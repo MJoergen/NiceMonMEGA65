@@ -1,7 +1,8 @@
 -- Turns the scan codes of a PS/2 keyboard (kbd_ps2.vhd) into a stream of
 -- ASCII bytes, as kbd_m65_ascii.vhd does for the MEGA65 keyboard: one byte for a
 -- key, CR for Enter, the ANSI sequences ESC [ A to ESC [ D for the cursor
--- keys, and xterm's sequences for F1 to F12. The layout is US English.
+-- keys, and xterm's sequences for F1 to F12. The layout is US English, or
+-- Danish while danish_i is 1 (issue #267).
 --
 -- THEORY OF OPERATION
 -- The keyboard sends scan code set 2: a key's code when it is pressed, the
@@ -31,6 +32,17 @@
 -- Page Down, and Home give ESC [ 5 ~, ESC [ 6 ~, and ESC [ H, as xterm
 -- sends them. Other keys give nothing.
 --
+-- The Danish layout is that of a Danish PC keyboard, in ISO 8859-1. The
+-- function danish has the keys that differ from the tables, among them the
+-- key beside the left SHIFT, 61, which has no byte in the US layout. AltGr,
+-- E0 11, gives the third symbol of a key, and a key that has none gives
+-- what it gives without AltGr, but for E, whose euro sign is not in ISO
+-- 8859-1, and which gives nothing. The dead keys give their symbol at once.
+-- CAPS LOCK gives the capital letters of the three Danish letters too, and
+-- CTRL with a byte from A0 up gives nothing. In the US layout, AltGr
+-- changes nothing. danish_i may change at any time: it passes through two
+-- registers, which synchronize it to the clock, and counts at the next key.
+--
 -- leds_o shows CAPS LOCK and Num Lock on the keyboard's LEDs, which kbd_ps2
 -- sets, so the LEDs follow the keys with no program.
 --
@@ -50,6 +62,9 @@ entity kbd_ps2_ascii is
    port (
       clk_i        : in  std_logic;
       rst_i        : in  std_logic;
+
+      -- The layout: 0 for US English, 1 for Danish. Asynchronous.
+      danish_i     : in  std_logic;
 
       -- The scan codes, from kbd_ps2
       code_valid_i : in  std_logic;
@@ -74,6 +89,7 @@ architecture synthesis of kbd_ps2_ascii is
    constant C_LSHIFT  : std_logic_vector(7 downto 0) := X"12";
    constant C_RSHIFT  : std_logic_vector(7 downto 0) := X"59";
    constant C_CTRL    : std_logic_vector(7 downto 0) := X"14"; -- either, E0 for the right
+   constant C_ALTGR   : std_logic_vector(7 downto 0) := X"11"; -- after E0
    constant C_CAPS    : std_logic_vector(7 downto 0) := X"58";
    constant C_NUMLOCK : std_logic_vector(7 downto 0) := X"77";
    constant C_F7_CODE : std_logic_vector(7 downto 0) := X"83"; -- the only key above 7F
@@ -189,6 +205,71 @@ architecture synthesis of kbd_ps2_ascii is
       end case;
    end function ext_byte;
 
+   -- The byte of a code without E0 in the Danish layout, where it differs
+   -- from byte, which the tables give
+   function danish(
+      code  : std_logic_vector(7 downto 0);
+      byte  : std_logic_vector(7 downto 0);
+      shift : std_logic;
+      altgr : std_logic
+   ) return std_logic_vector is
+   begin
+      if altgr = '1' then
+         case code is
+            when X"1E"  => return chr('@');  -- 2
+            when X"26"  => return X"A3";     -- 3, the pound sign
+            when X"25"  => return chr('$');  -- 4
+            when X"3D"  => return chr('{');  -- 7
+            when X"3E"  => return chr('[');  -- 8
+            when X"46"  => return chr(']');  -- 9
+            when X"45"  => return chr('}');  -- 0
+            when X"55"  => return chr('|');  -- the acute accent's key
+            when X"5B"  => return chr('~');  -- the diaeresis' key
+            when X"61"  => return chr('\');  -- beside the left SHIFT
+            when X"3A"  => return X"B5";     -- M, the micro sign
+            when X"24"  => return X"00";     -- E, the euro sign
+            when others => null;
+         end case;
+      end if;
+      if shift = '1' then
+         case code is
+            when X"0E"  => return X"A7";     -- the section sign
+            when X"1E"  => return chr('"');
+            when X"25"  => return X"A4";     -- the currency sign
+            when X"36"  => return chr('&');
+            when X"3D"  => return chr('/');
+            when X"3E"  => return chr('(');
+            when X"46"  => return chr(')');
+            when X"45"  => return chr('=');
+            when X"4E"  => return chr('?');
+            when X"55"  => return chr('`');
+            when X"54"  => return X"C5";     -- A with a ring
+            when X"5B"  => return chr('^');
+            when X"4C"  => return X"C6";     -- AE
+            when X"52"  => return X"D8";     -- O with a stroke
+            when X"5D"  => return chr('*');
+            when X"61"  => return chr('>');
+            when X"41"  => return chr(';');
+            when X"49"  => return chr(':');
+            when X"4A"  => return chr('_');
+            when others => return byte;
+         end case;
+      end if;
+      case code is
+         when X"0E"  => return X"BD";        -- one half
+         when X"4E"  => return chr('+');
+         when X"55"  => return X"B4";        -- the acute accent
+         when X"54"  => return X"E5";        -- a with a ring
+         when X"5B"  => return X"A8";        -- the diaeresis
+         when X"4C"  => return X"E6";        -- ae
+         when X"52"  => return X"F8";        -- o with a stroke
+         when X"5D"  => return chr(''');
+         when X"61"  => return chr('<');
+         when X"4A"  => return chr('-');
+         when others => return byte;
+      end case;
+   end function danish;
+
    -- Whether a code without E0 is one of the keypad's keys that follow Num
    -- Lock: its digits and its dot. With Num Lock off, they give what
    -- ext_byte gives for the same code with E0, or nothing.
@@ -203,13 +284,21 @@ architecture synthesis of kbd_ps2_ascii is
       end case;
    end function is_keypad;
 
+   -- Whether a byte of the tables stands for a cursor key, a function key,
+   -- Page Up, Page Down, or Home, 80 to 9F. Those from A0 up are characters
+   -- of ISO 8859-1.
+   function is_seq(byte : std_logic_vector(7 downto 0)) return boolean is
+   begin
+      return byte(7 downto 5) = "100";
+   end function is_seq;
+
    -- The bytes that a byte of the tables stands for, the first in bits
    -- 39..32: itself, ESC [ and A to D for a cursor key, or ESC and the
    -- bytes of C_FKEYS for a function key, Page Up, Page Down, or Home
    function seq_bytes(byte : std_logic_vector(7 downto 0)) return std_logic_vector is
       variable fkey_v : string(1 to 4);
    begin
-      if byte(7) = '0' then
+      if not is_seq(byte) then
          return byte & X"00000000";
       elsif byte(4) = '0' then
          return X"1B" & chr('[') & (chr('A') + byte(1 downto 0)) & X"0000";
@@ -222,7 +311,7 @@ architecture synthesis of kbd_ps2_ascii is
    -- How many bytes seq_bytes gives
    function seq_len(byte : std_logic_vector(7 downto 0)) return natural is
    begin
-      if byte(7) = '0' then
+      if not is_seq(byte) then
          return 1;
       elsif byte(4) = '0' then
          return 3;
@@ -239,10 +328,19 @@ architecture synthesis of kbd_ps2_ascii is
    signal lshift    : std_logic := '0';
    signal rshift    : std_logic := '0';
    signal ctrl      : std_logic_vector(1 downto 0) := "00";
+   signal altgr     : std_logic := '0';
    signal caps      : std_logic := '0';
    signal caps_held : std_logic := '0';
    signal num       : std_logic := '0';
    signal num_held  : std_logic := '0';
+
+   -- The layout, synchronized
+   signal danish_sync : std_logic := '0';
+   signal danish_on   : std_logic := '0';
+
+   attribute async_reg : string;
+   attribute async_reg of danish_sync : signal is "TRUE";
+   attribute async_reg of danish_on   : signal is "TRUE";
 
    -- The bytes to send: the first is in bits 39..32
    signal out_bytes : std_logic_vector(39 downto 0) := (others => '0');
@@ -258,6 +356,9 @@ begin
       variable byte_v : std_logic_vector(7 downto 0);
    begin
       if rising_edge(clk_i) then
+         danish_sync <= danish_i;
+         danish_on   <= danish_sync;
+
          if out_cnt /= 0 and data_ready_i = '1' then
             out_bytes <= out_bytes(31 downto 0) & X"00";
             out_cnt   <= out_cnt - 1;
@@ -285,6 +386,9 @@ begin
                if ext = '1' and code_i = C_CTRL then
                   ctrl(1) <= not brk;
                end if;
+               if ext = '1' and code_i = C_ALTGR then
+                  altgr <= not brk;
+               end if;
                if ext = '0' and code_i = C_CAPS then
                   -- A press switches it, but not the repeats while held
                   caps_held <= not brk;
@@ -308,17 +412,27 @@ begin
                   byte_v := X"00";
                elsif ext = '1' or (num = '0' and is_keypad(code_i)) then
                   byte_v := ext_byte(code_i);
-               elsif lshift = '1' or rshift = '1' then
-                  byte_v := C_SHIFTED(to_integer(code_i));
                else
-                  byte_v := C_NORMAL(to_integer(code_i));
-                  if caps = '1' and byte_v >= chr('a') and byte_v <= chr('z') then
+                  if lshift = '1' or rshift = '1' then
+                     byte_v := C_SHIFTED(to_integer(code_i));
+                  else
+                     byte_v := C_NORMAL(to_integer(code_i));
+                  end if;
+                  if danish_on = '1' then
+                     byte_v := danish(code_i, byte_v, lshift or rshift, altgr);
+                  end if;
+                  -- From E0 up are the small Danish letters alone
+                  if caps = '1' and ((byte_v >= chr('a') and byte_v <= chr('z')) or
+                                     byte_v(7 downto 5) = "111") then
                      byte_v(5) := '0';
                   end if;
                end if;
-               if ctrl /= "00" and byte_v(7 downto 6) /= "00" and byte_v(7) = '0' and
-                  byte_v /= X"7F" then
-                  byte_v(7 downto 5) := "000";
+               if ctrl /= "00" then
+                  if byte_v(7) = '1' and not is_seq(byte_v) then
+                     byte_v := X"00";
+                  elsif byte_v(7 downto 6) = "01" and byte_v /= X"7F" then
+                     byte_v(7 downto 5) := "000";
+                  end if;
                end if;
 
                if brk = '0' and byte_v /= X"00" and out_cnt = 0 then
@@ -334,6 +448,7 @@ begin
             lshift    <= '0';
             rshift    <= '0';
             ctrl      <= "00";
+            altgr     <= '0';
             caps      <= '0';
             caps_held <= '0';
             num       <= '0';

@@ -161,6 +161,7 @@ begin
       port map (
          clk_i        => clk,
          rst_i        => rst,
+         danish_i     => '0',
          code_valid_i => ps2_valid,
          code_i       => ps2_code,
          data_valid_o => kbd_valid,

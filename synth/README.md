@@ -192,7 +192,8 @@ console is the board's USB-UART, the screen is on its VGA connector, and
 LED0 is on while the core runs, or while the program sets it. A USB
 keyboard in the USB HID port types into the console too: the board's
 PIC24 turns it into PS/2, which
-`src/kbd_ps2.vhd` receives and `src/kbd_ps2_ascii.vhd` turns into ASCII.
+`src/kbd_ps2.vhd` receives and `src/kbd_ps2_ascii.vhd` turns into ASCII,
+in a US layout, or a Danish one while switch 15 is up.
 `src/kbd_ps2.vhd` also sends the keyboard its CAPS LOCK and Num Lock
 LEDs, so the PS/2 pins are open drain, as the I2C pins are. The sound
 has the synthesizer alone, mono, on the board's audio jack, through the
