@@ -175,7 +175,7 @@ redirect from the one to the other.
      read `github.com`'s 530 KB in chunks. The 29085 bytes of
      `mega65.org` were the same. The others change with every fetch.
    - `files.mega65.org` gave `MON_E_TLSALERT` with the alert 40. Its
-     server takes the key exchange on P-521 alone, and the TLS image
+     server takes the key exchange on P-384 or P-521, and the TLS image
      offers X25519 alone ([TLS.md](TLS.md)). Its plain port only sends
      to `https://`, so its relative redirect stays out of reach.
    - Both boards followed a relative redirect, `html/main.php`, of a
