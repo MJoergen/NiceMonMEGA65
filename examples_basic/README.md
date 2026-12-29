@@ -21,7 +21,7 @@ alone in [examples_nasm/](../examples_nasm/README.md).
 | `mandelbrot.bas` | The Mandelbrot set in the chunky mode, 160×128 pixels, with `GRAPHIC` and `DOT` ([The Mandelbrot set](#the-mandelbrot-set), below). |
 | `mandelfn.bas` | The same picture, with its inner loop a function that `COMPILE` turns into machine code ([The Mandelbrot set, compiled](#the-mandelbrot-set-compiled), below). |
 | `mandelc.bas`, `mandelc.c` | The same picture, with its inner loop in C, a routine, `mandelc.bin`, built from `mandelc.c` through WebAssembly, that the program loads beside it and calls with `USR` ([BASIC with C](#basic-with-c), below). |
-| `tennis.bas` | A tennis game against the computer, or for two players, with sprites, the keys held down, and sound ([Tennis in BASIC](#tennis-in-basic), below). |
+| `tennis.bas` | A tennis game against the computer, or for two players, on one MEGA65 or on two over the network, with sprites, the keys held down, and sound ([Tennis in BASIC](#tennis-in-basic), below). |
 | `maze.bas` | A game in a maze, against the clock, in three levels, with a sprite for the player and bricks of its own font ([A maze in BASIC](#a-maze-in-basic), below). |
 | `billiard.bas` | A billiard table with 16 balls and physics alone, with sprites on a picture of the bitmap mode ([Billiard in BASIC](#billiard-in-basic), below). |
 
@@ -138,7 +138,8 @@ runs `sieve.bas`, with `sieve.bin` on a card, `chess.bas`,
 `mandelbrot.bas`, `mandelfn.bas`, `mandelc.bas`, with `mandelc.bin` on
 a card, `tennis.bas`, `maze.bas`, and `billiard.bas` in `niceemu`, and
 compares what each prints, or for `maze.bas` its screen, with its file in
-`test/`. A script plays `tennis.bas`, and must win, and another shoots
+`test/`. A script plays `tennis.bas`, and must win, one plays its online
+game on two `niceemu`s, and another shoots
 in `billiard.bas`, and checks where the balls go. It
 needs mtools and `mkfs.fat` for the card. `make weathertest` at the top
 runs it, and `weather.bas` against a server of the test
@@ -1127,7 +1128,7 @@ The C may use what a program in C uses, with these differences:
 ## Tennis in BASIC
 
 `tennis.bas` is a tennis game against the computer, or for two players
-on one keyboard. Two players, each a semicircle on the ground, hit a
+on one keyboard, or on two MEGA65s over the network. Two players, each a semicircle on the ground, hit a
 ball over a net. You move the one on the left, and the computer, or
 player 2, the one on the right. The ball falls under gravity and
 bounces off the players, the walls, the ceiling, and the net. When it
@@ -1158,6 +1159,7 @@ play, as it covers the bottom of the court. The keys:
 | ↑ or W | Jump, and again at each landing while it is held |
 | 2 | Start a new game of two players |
 | 1 | Start a new game against the computer |
+| O | Look for another MEGA65 on the network, and start an online game with it |
 | P | Pause, and again to go on |
 | M | Turn the music off or on |
 | N | Start a new game, for as many players as before |
@@ -1166,6 +1168,42 @@ play, as it covers the bottom of the court. The keys:
 
 With two players, player 1 on the left has A, D, and W, and player 2 on
 the right ←, →, and ↑. The scores are then `P1` and `P2`.
+
+### Playing online
+
+Two MEGA65s on one network, such as two on the same switch or router,
+play one game, with a player at each:
+
+1. Give each board an IP address with BASIC's `DHCP`, or with `IP`. The
+   ROM does so on its own after a reset when the network has a DHCP
+   server.
+2. Two R6s have the same MAC address after a reset, and so have two R3s.
+   Give one of them another, and then an address:
+
+       MAC "02:4E:49:12:34:56"
+       DHCP
+
+   An R3 and an R6 differ, and need no `MAC`.
+3. Run the game on both, and press O on both. They find each other, with
+   no address to type, and start a new game.
+
+The game says at the top what is wrong, such as `SAME MAC ADDRESS`, with
+the `MAC` to type on one of the two boards. No reason shows when the two
+are not on the same network, as broadcasts do not pass a router: both go
+on looking, until 1, 2, or Q.
+
+You are `YOU` on your own screen, with the cursor keys and with A, D,
+and W, and the other player is `P2`, or `P1`, on the side where they
+play. The board with the lower MAC address has the player on the left.
+Either player may pause with P, go on, and start a new game with N. Q, M,
+and F are for your own board alone, and 1 and 2 leave the online game.
+When the other player leaves, or the other board has been silent for 10
+seconds, the online game is over, and P starts one against the computer.
+After 1 second of silence the game waits, and goes on by itself when the
+other board is back.
+
+The datagrams are not encrypted, and the game takes them from anyone on
+the network, so play it on a network that you trust.
 
 The ball bounces off your semicircle in a direction that depends on
 where it hits you and on how you move. Moving toward the ball sends it
@@ -1220,9 +1258,38 @@ whose next phrase the game queues when `RPLAY(1)` says that fewer than
 music leaves free: a blip when a player hits the ball, a click off a
 wall or the net, three notes for a point, and a tune at the game's end.
 
+**The online game** needs only `UDP OPEN`, `UDP SEND`, and `UDP$`, on
+port 6510. One board, the host, runs the game. In each frame the guest
+sends which of its keys are held, and draws what the host sends: where
+the ball and the players are, the score, and the state of the game, 25
+bytes in all.
+
+- Every datagram has the whole state and a number, so a lost one costs a
+  frame, and one that comes after a newer one is passed over. Nothing is
+  acknowledged or sent again. The presses of P and N, and the hits that
+  make a sound, are sent as counts, so none is missed when a datagram is
+  lost.
+- A board that looks for another sends its MAC address to everyone,
+  `255.255.255.255`, twice a second. The one with the lower address is
+  the host. The other answers with its keys, which starts the game.
+- `PROCRECV` reads `UDP$` until it is empty before the frame's
+  `UDP SEND`, which would keep only one of the datagrams that wait.
+- Each datagram starts with `NT` and a version, `CHR$(1)`, which a change
+  of their format must raise.
+- `UDP SEND` asks for the other board's MAC address about once a minute,
+  and waits up to 3 seconds for it. An error then ends the online game,
+  through the `TRAP` of line 4900.
+- The strings of the datagrams fill BASIC's memory, which it sweeps now
+  and then, for about the work of a frame or two. The game does so with
+  `FRE(0)` after each point, so it is rarer while the ball is up.
+
 On the MEGA65 R6, the work of a frame took 2.5 ms on average and
 under 6 ms at most before the players could jump, well within the
-16.7 ms of a frame.
+16.7 ms of a frame. In `niceemu`, a frame of the online game took the
+host at most a fifth more steps than one of two players on one keyboard,
+but for the sweeps, and the guest less than half as many. The guest's
+picture was 0 to 2 frames behind the host's there. Neither has been
+measured on two boards.
 
 `make -C examples_basic test` runs `test/tennis.py`, which plays the game
 in `niceemu` and must win it. The script types the program into BASIC,
@@ -1232,7 +1299,11 @@ where the ball comes down with the game's own physics, and hits it to
 where the computer's player cannot be in time. Between the points it
 jumps, and it checks the height of each jump, the computer's too. Then
 it plays a game of two players, and checks that the keys of each move
-that player alone.
+that player alone. `test/tennis_online.py` plays the online game on two
+`niceemu`s, and passes their Ethernet frames on itself, a frame of the
+screen at a time, so that it can lose some and delay others. It checks
+that both show the same game, the keys of each, the silences, the ends,
+and the messages about the addresses.
 
 ## A maze in BASIC
 

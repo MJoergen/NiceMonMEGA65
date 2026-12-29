@@ -291,7 +291,7 @@ def two_players(link: Link) -> list[str]:
     top, keys = row(link, 0), row(link, 31)
     if not top.startswith(" P1 0 ") or not top.rstrip().endswith(" 0 P2"):
         wrong.append(f"the row of the score for two: {top!r}")
-    if not keys.startswith(" P1: A D W  P2: ...  1 2: PLAYERS"):
+    if not keys.startswith(" P1 A D W  P2 ...  1 2: PLAYERS"):
         wrong.append(f"the row of the keys for two: {keys!r}")
     # The keys, and how they move player 1 and player 2 in x, and in y
     for name, letters, cursor, want in (
@@ -327,10 +327,12 @@ def two_players(link: Link) -> list[str]:
     if not top.startswith(" YOU 0 ") or not top.rstrip().endswith(" 0 CPU"):
         wrong.append(f"the row of the score for one again: {top!r}")
     seen = set()
-    for _ in range(600):
+    for _ in range(6000):               # it waits until the ball comes over
         next_stop(link)
         seen.add(positions(link)[2][0])
-    if len(seen) < 2:
+        if len(seen) > 1:
+            break
+    else:
         wrong.append("the computer does not move after 1")
     return wrong
 
@@ -344,7 +346,7 @@ def check_end(link: Link, m: re.Match[str], moves: int) -> list[str]:
     top, keys = row(link, 0), row(link, 31)
     if not top.startswith(f" YOU {you} ") or not top.rstrip().endswith(f" {cpu} CPU"):
         wrong.append(f"the row of the score: {top!r}")
-    if not re.match(r" .. A D: MOVE  . W: JUMP  1 2: PLAYERS  N: NEW GAME  P: PAUSE  M: MUSIC  Q: QUIT$", keys):
+    if not re.match(r" ... A D W: MOVE  1 2: PLAYERS  O: ONLINE  N: NEW  P: PAUSE  M: MUSIC  Q: QUIT *$", keys):
         wrong.append(f"the row of the keys: {keys!r}")
     if moves < 100:
         wrong.append(f"the player moved in {moves} frames only")

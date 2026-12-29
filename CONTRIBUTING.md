@@ -1647,6 +1647,15 @@ examples that run in `niceemu`:
   frame with a watchpoint on a sprite's position, reads the sprites, and
   holds the keys down over the link. Then it plays a game of two
   players, and checks that the keys of each move that player alone.
+  `examples_basic/test/tennis_online.py` plays the online game on two
+  `niceemu`s with `--eth-udp`, and is the wire between them: it steps
+  both a frame at a time, and passes the datagrams on, or drops or delays
+  them. Its parts, on boards of their own, run side by side, one for two
+  processors: that the guest shows the host's pictures, that each
+  player's keys, P, and N work, also with a tenth of the datagrams lost,
+  that a silence of 2 seconds stops the game and one of 10 ends it, that
+  a player leaves and comes back, a board that answers no ARP, and the
+  messages for the same MAC address, the same IP address, and none.
   `examples_basic/test/billiard.py`
   shoots at the balls of `examples_basic/billiard.bas` the same way, and
   compares where they are in each frame with its own model of the

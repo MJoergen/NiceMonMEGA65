@@ -86,7 +86,8 @@
 # for two players.
 # test/tennis.py types it into BASIC in niceemu --link, stops it once a
 # frame, and plays it, with the keys held down over the link. It must win
-# the game. Then it plays a game of two players.
+# the game. Then it plays a game of two players. test/tennis_online.py
+# plays the online game on two niceemus, whose Ethernet frames it passes on.
 #
 # maze.bas is a game in a maze, after maze2d.c of QNICE-FPGA. The test
 # types it into BASIC in niceemu, with the Nexys4DDR's 64K words of RAM,
@@ -226,6 +227,7 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST) $(RAM_64K)
 	@if cmp -s test/mandelc.expected test/build/mandelc.out; then echo "PASS mandelc"; \
 	else echo "FAIL mandelc"; diff test/mandelc.expected test/build/mandelc.out; exit 1; fi
 	$(PYTHON) test/tennis.py $(ROM_TEST)
+	$(PYTHON) test/tennis_online.py $(ROM_TEST)
 	$(PYTHON) test/billiard.py $(ROM_TEST)
 	{ cat maze.bas; printf '30 SEED = RND(-1)\n$(MAZE_EXIT)\nRUN\n2GXWDAS'; } \
 	  | tr '\n' '\r' > test/build/maze.in

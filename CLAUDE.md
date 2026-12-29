@@ -447,7 +447,8 @@ its tests, and `doc/TLS.md` its design.
       `nicebuild.py --entries` builds into a routine for `USR`.
     - `tennis.bas`, tennis against the computer with sprites, from
       nice_tennis, which the test's bot, `test/tennis.py`, plays over
-      the link (#216).
+      the link (#216), and online between two boards over UDP, which
+      `test/tennis_online.py` plays on two niceemus (#260).
     - `maze.bas`, a game in a maze after QNICE-FPGA's `maze2d.c`,
       carved and drawn by compiled functions, with a sprite for the
       player.

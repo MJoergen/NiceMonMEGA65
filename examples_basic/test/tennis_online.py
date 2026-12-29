@@ -1,0 +1,451 @@
+#!/usr/bin/env python3
+"""Play the online game of tennis.bas on two niceemus, and check it (#260).
+
+    tennis_online.py ROM_TEST
+
+Each board is a "niceemu --link" as in tennis.py, with a MAC and an IP
+address of its own. Their Ethernet frames go through this script, which is
+the wire: it stops both boards once a frame, with a watchpoint on the
+position of sprite 2, and passes the game's datagrams on only then, so
+that it can drop them, and hold them back for some frames. It answers
+ARP itself, at once, as a board's station does without its program.
+
+The checks: a board alone looks for the other, and says so. Once O is
+pressed on both, the one with the lower MAC address is the host, and each
+shows the names and the keys of its player. The guest shows what the host
+showed a few frames before. Each player's keys move that player on both.
+P and N of the guest work. With a tenth of the datagrams lost, and the others late by up to 3 frames, so that some overtake others,
+a game of 7 to 0 ends the same on both, and no P and no N is lost. A
+silence of 2 seconds stops the game, which then goes on, and one of 10
+seconds ends it on both, as does a board that no longer answers ARP. A
+player who leaves ends it for the other at once, and both find each other
+again. Two boards of the same MAC address, or of the same IP address, and
+a board with none, say so. Each part of this has two boards of its own, and
+the parts run side by side. A failure prints what it got, and the status is 1.
+"""
+
+import os
+import random
+import re
+import select
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
+from typing import Callable, Optional
+
+import tennis
+from tennis import (GAME, KEY_1, KEY_A, KEY_D, KEY_W, KEYS_0, NICEEMU, P1_L, P1_R, SPRITES,
+                    STEP_RATE, positions, row)
+# After tennis, which puts tools/ and nice_cpu's debugger/ on the path
+from lib.boardlink import HOLD, PAUSE, RAM, Link, Tcp
+from nicelink import WCH_WRITE
+
+KEY_N, KEY_O, KEY_P = 1 << 17, 1 << 18, 1 << 19
+PORT = 6510
+LATE = 4                    # the frames within which the guest shows what the host did
+# A frame of the host's whose work takes too long, as with a sweep of the
+# strings, is sent, but never shown there: so many of the 300 at most
+UNSHOWN = 6
+MAC_A, MAC_B = "02:4E:49:43:45:01", "02:4E:49:43:45:02"
+IP_A, IP_B = "10.0.0.1", "10.0.0.2"
+
+wrong: list[str] = []
+
+
+def check(name: str, ok: bool, detail: object = "") -> None:
+    if not ok:
+        wrong.append(f"{name}: {detail}" if detail != "" else name)
+
+
+class Wire:
+    """The cable between the two boards: a socket for each."""
+
+    def __init__(self) -> None:
+        self.socks = [socket.socket(socket.AF_INET, socket.SOCK_DGRAM) for _ in range(2)]
+        for s in self.socks:
+            s.bind(("127.0.0.1", 0))
+            s.setblocking(False)
+        # niceemu wants its port as a number, so it is one that was free
+        self.ports: list[int] = []
+        spare = [socket.socket(socket.AF_INET, socket.SOCK_DGRAM) for _ in range(2)]
+        for s in spare:
+            s.bind(("127.0.0.1", 0))
+            self.ports.append(s.getsockname()[1])
+        for s in spare:
+            s.close()
+        self.lock = threading.Lock()
+        self.held: list[tuple[int, int, bytes]] = []    # due at this frame, for this board
+        self.frame = 0
+        self.arp = True
+        self.cut = False
+        self.loss = 0.0
+        self.late = 0
+        self.random = random.Random(260)
+        self.sent = [0, 0]
+        self.stop = False
+        self.thread = threading.Thread(target=self.run, daemon=True)
+        self.thread.start()
+
+    def run(self) -> None:
+        while not self.stop:
+            select.select(self.socks, [], [], 0.05)
+            self.take()
+
+    def take(self) -> None:
+        """Takes the frames that the boards have sent."""
+        with self.lock:
+            for i, s in enumerate(self.socks):
+                while True:
+                    try:
+                        f = s.recv(2048)
+                    except BlockingIOError:
+                        break
+                    self.one(i, f)
+
+    def one(self, i: int, f: bytes) -> None:
+        if f[12:14] == b"\x08\x06" and f[20:22] == b"\x00\x01":
+            # Who has the other board's address? Its MAC address is that
+            # with its last byte, as this script gives them
+            if self.arp and f[38:42] == bytes([10, 0, 0, 2 - i]):
+                mac = bytes([2, 0x4E, 0x49, 0x43, 0x45, 2 - i])
+                self.socks[i].sendto(f[6:12] + mac + f[12:20] + b"\x00\x02" + mac + f[38:42]
+                                     + f[22:32] + bytes(18), ("127.0.0.1", self.ports[i]))
+        elif f[12:14] == b"\x08\x00" and f[23] == 17 and f[36:38] == struct.pack(">H", PORT):
+            self.sent[i] += 1
+            if not self.cut and self.random.random() >= self.loss:
+                self.held.append((self.frame + self.random.randint(0, self.late), 1 - i, f))
+
+    def deliver(self) -> None:
+        """A frame later: the datagrams that are due go to the boards."""
+        self.take()
+        with self.lock:
+            for due, i, f in self.held:
+                if due <= self.frame:
+                    self.socks[i].sendto(f, ("127.0.0.1", self.ports[i]))
+            self.held = [h for h in self.held if h[0] > self.frame]
+            self.frame += 1
+
+    def close(self) -> None:
+        self.stop = True
+        self.thread.join()
+        for s in self.socks:
+            s.close()
+
+
+class Board:
+    """A niceemu with the game, stopped at its first frame."""
+
+    def __init__(self, rom: str, wire: Wire, i: int, setup: list[str]) -> None:
+        with open(GAME, "rb") as f:
+            text = "\n".join(setup).encode() + b"\n" + f.read() + b"RUN\n"
+        with tempfile.NamedTemporaryFile(suffix=".in") as typed:
+            typed.write(text.replace(b"\n", b"\r"))
+            typed.flush()
+            self.emu = subprocess.Popen(
+                [NICEEMU, "--link", "0", "--step-rate", STEP_RATE, "--input", typed.name,
+                 "--eth-udp", f"127.0.0.1:{wire.ports[i]}",
+                 "--eth-peer", f"127.0.0.1:{wire.socks[i].getsockname()[1]}", rom],
+                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            assert self.emu.stderr is not None
+            m = re.search(rb"link: port (\d+)", self.emu.stderr.readline())
+            if not m:
+                sys.exit("FAIL tennis_online: niceemu --link did not name its port")
+            self.link = Link(Tcp(int(m.group(1))))
+            self.link.control(HOLD | RAM)
+            self.link.set_watches([(SPRITES + 4, WCH_WRITE)])
+            self.go()
+            self.wait()
+        self.keys = 0
+
+    def go(self) -> None:
+        self.stops = len(self.link.watches)
+        self.link.control(RAM)
+
+    def wait(self) -> None:
+        while len(self.link.watches) == self.stops:
+            if not self.link.poll(10.0) and len(self.link.watches) == self.stops:
+                self.link.control(PAUSE | RAM)
+                rows = [row(self.link, n).rstrip(" .") for n in range(32)]
+                sys.exit("no frame in 10 seconds\n" + "\n".join(r for r in rows if r))
+
+    def hold(self, keys: int) -> None:
+        if keys != self.keys:
+            self.link.write(KEYS_0, [keys])
+            self.keys = keys
+
+    def top(self) -> str:
+        return row(self.link, 0)
+
+    def close(self) -> None:
+        self.link.close()
+        self.emu.terminate()
+        self.emu.wait()
+
+
+class Pair:
+    """Two boards on a wire, which go on a frame at a time together."""
+
+    def __init__(self, rom: str, setup_a: list[str], setup_b: list[str]) -> None:
+        self.wire = Wire()
+        self.a = Board(rom, self.wire, 0, setup_a)
+        self.b = Board(rom, self.wire, 1, setup_b)
+
+    def frames(self, n: int, keys_a: int = 0, keys_b: int = 0) -> None:
+        self.a.hold(keys_a)
+        self.b.hold(keys_b)
+        for _ in range(n):
+            self.wire.deliver()
+            self.a.go()
+            self.b.go()
+            self.a.wait()
+            self.b.wait()
+
+    def press(self, keys_a: int, keys_b: int) -> None:
+        self.frames(3, keys_a, keys_b)
+        self.frames(8)
+
+    def until(self, done: Callable[[], bool], most: int) -> Optional[int]:
+        """The frames until done, or None after most of them"""
+        for n in range(most):
+            if done():
+                return n
+            self.frames(1)
+        return None
+
+    def says(self, name: str, a: Optional[str], b: Optional[str], most: int = 0) -> None:
+        """Checks the texts in the top rows, which must come within most frames."""
+        ok = self.until(lambda: all(w is None or w in x.top() for w, x in ((a, self.a), (b, self.b))),
+                        most + 1)
+        check(name, ok is not None, f"{self.a.top()!r} and {self.b.top()!r}")
+
+    def find(self, name: str) -> None:
+        """O on both boards, and the start of a game"""
+        self.press(KEY_O, 0)
+        self.says(f"{name}, looking", "LOOKING FOR THE OTHER BOARD", None)
+        self.press(0, KEY_O)
+        self.says(name, " NICE TENNIS ", " NICE TENNIS ", 60)
+        a, b = self.a.top(), self.b.top()
+        check(f"{name}, the host's names", a.startswith(" YOU 0 ") and a.rstrip().endswith(" 0 P2"), a)
+        check(f"{name}, the guest's names", b.startswith(" P1 0 ") and b.rstrip().endswith(" 0 YOU"), b)
+
+    def close(self) -> None:
+        self.a.close()
+        self.b.close()
+        self.wire.close()
+
+
+def lone(board: Board) -> bool:
+    """The game against the computer again"""
+    top = board.top()
+    return top.startswith(" YOU 0 ") and top.rstrip().endswith(" 0 CPU")
+
+
+def same_picture(p: Pair) -> None:
+    """The guest shows in each frame what the host showed a few frames before."""
+    shown: list[object] = []
+    lags = set()
+    unshown: list[str] = []
+    keys = random.Random(1)
+    a = b = 0
+    for n in range(300):
+        if n % 15 == 0:
+            a, b = (keys.choice((0, KEY_A, KEY_D, KEY_W, KEY_W | KEY_D)) for _ in range(2))
+        p.frames(1, a, b)
+        shown.insert(0, positions(p.a.link))
+        got = positions(p.b.link)
+        if n >= LATE:
+            lag = next((k for k in range(LATE) if shown[k] == got), None)
+            if lag is None:
+                unshown.append(f"frame {n}: {got}, not one of {shown[:LATE]}")
+            else:
+                lags.add(lag)
+    check("the guest's pictures", len(unshown) <= UNSHOWN, unshown)
+    print(f"tennis_online: the guest shows the host's frames {min(lags, default=-1)} to "
+          f"{max(lags, default=-1)} frames later")
+
+
+def moves(p: Pair) -> None:
+    """Each player's keys move that player, on both boards."""
+    for name, a, b, want in (("the host's A", KEY_A, 0, (-1, 0, 0, 0)), ("the host's W", KEY_W, 0, (0, -1, 0, 0)),
+                             ("the guest's D", 0, KEY_D, (0, 0, 1, 0)), ("the guest's W", 0, KEY_W, (0, 0, 0, -1)),
+                             ("the guest's A", 0, KEY_A, (0, 0, -1, 0))):
+        p.frames(60)
+        was = [positions(x.link)[1:] for x in (p.a, p.b)]
+        p.frames(10, a, b)
+        for x, (p1, p2), who in zip((p.a, p.b), was, ("host", "guest")):
+            _, q1, q2 = positions(x.link)
+            got = tuple((n > m) - (n < m) for m, n in zip(p1 + p2, q1 + q2))
+            check(f"{name} at the {who}", got == want, f"{got}, not {want}")
+
+
+def lossy_game(p: Pair) -> None:
+    """The host's player runs away from each ball, over a bad network."""
+    p.find("the game with losses")
+    p.wire.loss, p.wire.late = 0.1, 3
+    p.press(0, KEY_N)
+    for frame in range(tennis.MAX_FRAMES):
+        ball, (x, _), _ = positions(p.a.link)
+        if ball is None and "WINS" in p.a.top():
+            break
+        aim = (P1_L + P1_R) // 2 if ball is None else P1_R if ball[0] < 160 else P1_L
+        p.frames(1, KEY_A if x - aim > 2 else KEY_D if aim - x > 2 else 0, 0)
+    print(f"tennis_online: 7 to 0 after {frame} frames, with datagrams lost and late")
+    p.says("the end of the game", "P2 WINS 7-0", "YOU WIN 7-0", 20)
+    for k in range(10):
+        p.press(0, KEY_N)
+        p.says(f"the guest's N {k}", " NICE TENNIS ", " NICE TENNIS ", 10)
+        p.press(0, KEY_P)
+        p.says(f"the guest's P {k}", " PAUSED ", " PAUSED ", 10)
+
+
+def pictures(p: Pair) -> None:
+    """The rows, the pictures, the keys, and the pause"""
+    p.find("the first game")
+    for x in (p.a, p.b):
+        keys = row(x.link, 31)
+        check("the row of the keys", re.match(
+            r" ... A D W: MOVE  1 2: LEAVE  N: NEW  P: PAUSE  M: MUSIC  Q: QUIT", keys) is not None, keys)
+    same_picture(p)
+    moves(p)
+    p.press(0, KEY_N)
+    p.press(0, KEY_P)
+    p.says("the guest's P", " PAUSED ", " PAUSED ")
+    still = positions(p.a.link)
+    p.frames(20)
+    check("the pause", positions(p.a.link) == still == positions(p.b.link), still)
+    p.press(KEY_P, 0)
+    p.says("the host's P", " NICE TENNIS ", " NICE TENNIS ")
+
+
+def silences(p: Pair) -> None:
+    """One of 2 seconds, after which the game goes on, and one of 10, which
+    ends it"""
+    p.find("the game before the silence")
+    p.wire.cut = True
+    p.frames(120)
+    p.says("2 seconds of silence", "WAITING FOR THE OTHER BOARD", "WAITING FOR THE OTHER BOARD")
+    still = positions(p.a.link)
+    p.frames(20)
+    check("no game in the silence", positions(p.a.link) == still, still)
+    p.wire.cut = False
+    p.says("after the silence", " NICE TENNIS ", " NICE TENNIS ", 5)
+    p.frames(5)
+    check("the game after the silence", positions(p.a.link) != still, still)
+    p.wire.cut = True
+    p.frames(610)
+    p.says("10 seconds of silence", "THE OTHER BOARD IS GONE", "THE OTHER BOARD IS GONE", 10)
+    check("one player after it", lone(p.a) and lone(p.b), p.a.top() + p.b.top())
+    p.wire.cut = False
+    n = p.wire.sent[:]
+    p.press(KEY_P, KEY_P)
+    p.says("P after it", " NICE TENNIS ", " NICE TENNIS ")
+    check("no datagrams after it", p.wire.sent == n, p.wire.sent)
+
+
+def leaves(p: Pair) -> None:
+    """A player leaves, and is found again."""
+    p.find("the game that the host leaves")
+    p.press(KEY_1, 0)
+    p.says("the host left", " NICE TENNIS ", "THE OTHER PLAYER LEFT")
+    check("one player after the host left", lone(p.a) and lone(p.b), p.a.top() + p.b.top())
+    p.find("the game that the guest leaves")
+    p.press(0, KEY_1)
+    p.says("the guest left", "THE OTHER PLAYER LEFT", " NICE TENNIS ")
+    # The guest leaves while its datagrams are lost, and looks again: the
+    # host goes on with it after its silence
+    p.find("the game that the guest comes back to")
+    p.wire.cut = True
+    p.press(0, KEY_1)
+    p.wire.cut = False
+    p.press(0, KEY_O)
+    p.frames(120)
+    p.says("the guest is back", " NICE TENNIS ", " NICE TENNIS ", 120)
+    b = p.b.top()
+    check("the guest is the guest again", b.startswith(" P1 ") and b.rstrip().endswith(" YOU"), b)
+    p.press(0, KEY_N)
+    x = positions(p.a.link)[2][0]
+    p.frames(10, 0, KEY_D)
+    check("its keys work", positions(p.a.link)[2][0] > x, x)
+
+
+def no_arp(p: Pair) -> None:
+    """The other board answers no ARP: an error when the entry of the cache
+    is a minute old"""
+    p.find("the game before no ARP")
+    p.wire.arp = False
+    for _ in range(100):
+        p.frames(50)
+        if "IS GONE" in p.a.top() + p.b.top():
+            break
+    else:
+        check("a board without ARP", False, p.a.top())
+    p.says("both ended", " IS GONE ", " IS GONE ", 700)
+
+
+def same_mac(p: Pair) -> None:
+    refused(p, r'SAME MAC ADDRESS: QUIT, MAC "02:4E:49(:[0-9A-F]{2}){3}", DHCP ', 2)
+
+
+def same_ip(p: Pair) -> None:
+    refused(p, "SAME IP ADDRESS ON BOTH BOARDS: QUIT, AND TYPE DHCP ", 2)
+
+
+def no_ip(p: Pair) -> None:
+    refused(p, "NO IP ADDRESS: QUIT, AND TYPE DHCP ", 1)
+
+
+def refused(p: Pair, want: str, boards: int) -> None:
+    """O on both, and what the second board, or both, say then"""
+    p.press(KEY_O, 0)
+    p.press(0, KEY_O)
+    p.frames(40)
+    for x in (p.b, p.a)[:boards]:
+        check("the message", re.search(want, x.top()) is not None, x.top())
+
+
+# The parts of the test, each on two boards of its own, with the MAC and
+# the IP address of the second
+PARTS: list[tuple[Callable[[Pair], None], str, str]] = [
+    (lossy_game, MAC_B, IP_B), (no_arp, MAC_B, IP_B), (pictures, MAC_B, IP_B),
+    (leaves, MAC_B, IP_B), (silences, MAC_B, IP_B), (same_mac, MAC_A, IP_A),
+    (same_ip, MAC_B, IP_A), (no_ip, MAC_B, "")]
+
+
+def run_part(rom: str, n: int) -> list[str]:
+    """Runs a part, in a process of its own, and returns what is wrong."""
+    part, mac, ip = PARTS[n]
+    began = time.time()
+    try:
+        p = Pair(rom, [f'MAC "{MAC_A}"', f'IP "{IP_A}"'], [f'MAC "{mac}"'] + ([f'IP "{ip}"'] if ip else []))
+        try:
+            part(p)
+        finally:
+            p.close()
+    except SystemExit as stopped:
+        wrong.append(str(stopped))
+    print(f"tennis_online: {part.__name__} took {time.time() - began:.0f} s", flush=True)
+    return [f"{part.__name__}: {w}" for w in wrong[:10]]
+
+
+def main() -> None:
+    if len(sys.argv) != 2:
+        sys.exit(f"usage: {sys.argv[0]} ROM_TEST")
+    # Two emulators to a part, each on a processor of its own
+    jobs = max(1, min(len(PARTS), (os.cpu_count() or 2) // 2))
+    with ProcessPoolExecutor(jobs, max_tasks_per_child=1, mp_context=get_context("spawn")) as pool:
+        bad = [w for part in pool.map(run_part, [sys.argv[1]] * len(PARTS), range(len(PARTS))) for w in part]
+    for line in bad:
+        print(f"FAIL tennis_online: {line}")
+    if bad:
+        sys.exit(1)
+    print("PASS tennis_online")
+
+
+if __name__ == "__main__":
+    main()

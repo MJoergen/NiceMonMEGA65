@@ -66,7 +66,11 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   ([#254](https://github.com/MJoergen/NiceMonMEGA65/issues/254)). The
   key 2 starts a game of two players on one keyboard, with A, D, and W,
   and the cursor keys, and 1 a game against the computer
-  ([#253](https://github.com/MJoergen/NiceMonMEGA65/issues/253)).
+  ([#253](https://github.com/MJoergen/NiceMonMEGA65/issues/253)). O on
+  two MEGA65s on one network starts an online game between them, with
+  no address to type. Two boards of one kind need different MAC
+  addresses, which the game says
+  ([#260](https://github.com/MJoergen/NiceMonMEGA65/issues/260)).
 - `tools/nicemon.py view` shows the board's screen in a web browser of a
   PC, the text and the graphics with the sprites, and types on the board
   from there. It needs no new core. It pauses the program for 5% of the

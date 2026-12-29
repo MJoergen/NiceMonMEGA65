@@ -1501,6 +1501,11 @@ connection, such as the keys of a game of two boards, each frame:
   which holds a few frames, so a program reads `UDP$` often, or loses
   some. `HTTP$` and the other statements of the network drop the one
   that `UDP$` would give next.
+- `UDP SEND` takes one datagram from that queue for the next `UDP$`, and
+  drops the others that wait when it already has one. So a program that
+  wants them all reads `UDP$` until it is `""` before each `UDP SEND`:
+  `DO: M$ = UDP$: IF M$ = "" THEN EXIT`, then the work on `M$`, and
+  `LOOP`.
 
 A failure is an error, with `DS` and `DS$`
 ([Failures](#failures-of-the-files-and-the-network)):
