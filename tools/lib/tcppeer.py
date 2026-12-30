@@ -30,6 +30,7 @@ PEER_MAC = bytes.fromhex("0A0000000002")
 BOARD_IP = bytes([10, 0, 0, 9])         # the board's, which the tests set
 BOARD_MAC = bytes.fromhex("024E49434500")  # niceemu's
 RTO = 0.3                               # the peer's own timeout, in seconds
+PROBE = 0.2                             # and before the probe of a window, Linux's least
 
 FIN, SYN, RST, PSH, ACK = 1, 2, 4, 8, 16
 
@@ -144,8 +145,12 @@ class Script:
     # the board's MSS, at most half the largest window that the board
     # announced, or that window while it is at most 536 bytes; with no
     # probe of the window, so a board whose window never opens by a whole
-    # segment gets nothing more
+    # segment gets nothing more, and a test finds it
     whole = False
+    # With whole, the probe too: once bytes wait for PROBE seconds with
+    # none on the way, as many as the window holds go, less than a whole
+    # segment
+    probe = False
 
     def on_syn(self, c: "Conn", s: Segment) -> bool:
         """The board's first SYN: True to answer it with the SYN-ACK."""
@@ -384,6 +389,12 @@ class Conn:
                 and now - self.last_send > RTO:
             self.last_send = now
             self.push(again=True)
+        n = min(len(self.out), self.board_win, self.board_mss)
+        if self.script.probe and self.state in ("ESTABLISHED", "CLOSE-WAIT") and n > 0 \
+                and self.snd_nxt == self.snd_una and now - self.last_send > PROBE:
+            self.segment(ACK | PSH, self.snd_nxt, self.out[:n])
+            self.snd_nxt = (self.snd_nxt + n) & 0xFFFFFFFF
+            self.last_send = now
 
     def acks(self) -> List[int]:
         """The ACK numbers of the board's segments, in order."""

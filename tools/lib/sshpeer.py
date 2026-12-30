@@ -759,12 +759,13 @@ class SshHost(Ssh):
 class Bridge(Script):
     """A connection to the board for a socket of the PC: the bytes of each
     go to the other, and a close to the other's close. It sends as Linux
-    does."""
+    does, with probe also as Linux probes a window."""
 
     whole = True
 
-    def __init__(self, sock: socket.socket) -> None:
+    def __init__(self, sock: socket.socket, probe: bool = False) -> None:
         self.sock = sock
+        self.probe = probe
         self.thread: Optional[threading.Thread] = None
 
     def on_open(self, c: Conn) -> None:
@@ -865,7 +866,13 @@ class Sshd:
             time.sleep(0.05)
 
     def bridge(self) -> Bridge:
-        return Bridge(socket.create_connection(("127.0.0.1", self.port), timeout=10))
+        """The connection to sshd, which probes the window. The client's
+        window is smaller after its SYN when other connections opened
+        meanwhile, so what is left of it after sshd's version may be less
+        than half of the SYN's, for which Linux waits, but not for long."""
+        sock = socket.create_connection(("127.0.0.1", self.port), timeout=10)
+        sock.settimeout(None)
+        return Bridge(sock, probe=True)
 
     def stop(self) -> str:
         try:
