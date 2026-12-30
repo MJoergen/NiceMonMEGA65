@@ -397,9 +397,10 @@ def cases(tmp: str) -> None:
           r.out[-400:])
 
 
-# The keys that load weather.bas and point it to the peer, with its line
-# of the settings for the place, and those of the server and the units
-BAS_KEYS = 'IP "10.0.0.9"\rLOAD "WEATHER"\r100 SERVER$ = "10.0.0.2": PORT = 80\r'
+# The keys that load weather.bas and point it to the peer, with the place
+# of REQUEST, and with its own settings for the units
+BAS_KEYS = ('IP "10.0.0.9"\rLOAD "WEATHER"\r90 PLACE$ = "Copenhagen"\r'
+            '100 SERVER$ = "10.0.0.2": PORT = 80\r')
 BAS_RUN = BAS_KEYS + "RUN\r"
 
 

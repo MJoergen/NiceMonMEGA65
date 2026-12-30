@@ -314,7 +314,7 @@ weather works.
 The settings are lines of the program, not a file, as BASIC cannot
 read a file's text:
 
-    90 PLACE$ = "Copenhagen"
+    90 PLACE$ = "Hundested"
     100 SERVER$ = "wttr.in": PORT = 80
     110 UNITS$ = "m"
     120 NEWS$ = "feeds.bbci.co.uk": NPATH$ = "/news/rss.xml": NPORT = 443

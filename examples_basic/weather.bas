@@ -7,7 +7,7 @@
   70 REM HOST, PATH, AND PORT, "" FOR NO NEWS, AND THE FRAMES TO A PIXEL OF
   75 REM THE TICKER, 1 FOR 60 PIXELS A SECOND. A LINE TYPED AFTER THE LOAD
   80 REM CHANGES ONE FOR THE RUN, SUCH AS 90 PLACE$ = "Oslo".
-  90 PLACE$ = "Copenhagen"
+  90 PLACE$ = "Hundested"
  100 SERVER$ = "wttr.in": PORT = 80
  110 UNITS$ = "m"
  120 NEWS$ = "feeds.bbci.co.uk": NPATH$ = "/news/rss.xml": NPORT = 443
