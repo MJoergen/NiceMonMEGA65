@@ -46,7 +46,7 @@ PROFILE
   6.6%       8 ms       50  110 Y = X * X
   5.7%       7 ms       50  220 ENDPROC
   4.6%       6 ms       50  80 NEXT
-  4.5%       5 ms       50  120 = Y
+  4.4%       5 ms       50  120 = Y
   0.2%       0 ms        1  20 S = 0: T = 0
 READY.
 PROFILE OFF
@@ -64,7 +64,7 @@ PROFILE
   6.6%       8 ms       50  110 Y = X * X
   5.7%       7 ms       50  220 ENDPROC
   4.6%       6 ms       50  80 NEXT
-  4.5%       5 ms       50  120 = Y
+  4.4%       5 ms       50  120 = Y
   0.2%       0 ms        1  20 S = 0: T = 0
 READY.
 PRINT PEEK(0xFFFFE89C), PEEK(0xFFFFE89A)

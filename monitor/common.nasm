@@ -24,7 +24,8 @@ ROWS            .EQU    32              ; the screen's rows, as nice_cpu's NICE_
 SCR_WORDS       .EQU    80*ROWS         ; the screen's words, from SCREEN
 PIC_WORDS       .EQU    20480           ; the words of a picture, from SCREEN: 160 x 128 in the chunky mode, 320 x 256 bytes in the bitmap mode,
 HIRES_WORDS     .EQU    40960           ; and 640 x 512 pixels of 4 bits in the high-resolution mode
-HIST_MARK       .EQU    SCREEN+PIC_WORDS  ; the mark of the monitor's history, on a memory with room for a picture (hist_check)
+HIST_MARK       .EQU    SCREEN+PIC_WORDS  ; the mark of the monitor's history, on a memory with room for a picture (hist_check),
+HIST_MAGIC      .EQU    0x54534948      ; and its value, HIST in packed ASCII
 TEXT_B          .EQU    0x20000000      ; the byte window: byte A of the memory at TEXT_B+A
 E_IP            .EQU    0xFFFFFFB0      ; the network station's IP address, NET_IP, the first byte in bits 31..24
 E_MACH          .EQU    0xFFFFFFB1      ; the first two bytes of its MAC address, in bits 15..0

@@ -99,7 +99,10 @@
 ; them in niceemu, where it is plain memory: 32768 words at most. The
 ; history starts after the 20480 words of a picture, so that a picture
 ; leaves it: 153 rows, and 70 on the Nexys4DDR, whose 8192 words hold no
-; picture, after the screen's rows. Before a line is typed,
+; picture, after the screen's rows. A picture of the high-resolution mode
+; takes the history's words too: while one shows, no row is kept and no
+; key shows the history, and the history is empty after it (hist_check).
+; Before a line is typed,
 ; the cursor keys up and down, ESC [ A and ESC [ B, show the history a row
 ; further back or forward, and Page Up and Page Down a page, through the
 ; display offset: k rows back is the offset 32768 - 80 k, which wraps to
@@ -151,7 +154,6 @@ V_OUT           .EQU    0xFFFFF003      ; the outputs: bit 0 the line, bit 1 the
 V_LINKS         .EQU    0xFFFFF004      ; the rows that go on from the row above, bit r for row r (scr_links)
 V_HSIZE         .EQU    0xFFFFF005      ; the words of the screen's memory
 V_HCAP          .EQU    0xFFFFF006      ; the rows of the history, after the ROWS of the screen
-HIST_MAGIC      .EQU    0x54534948      ; HIST in packed ASCII, the history's mark, at HIST_MARK (hist_check)
 V_HHEAD         .EQU    0xFFFFF007      ; the slot of the next row, slot i at SCREEN + V_HSIZE - 80 (i + 1)
 V_HCOUNT        .EQU    0xFFFFF008      ; the rows kept, up to V_HCAP
 V_BACK          .EQU    0xFFFFF009      ; the rows shown back, 0 for the screen
@@ -422,7 +424,7 @@ mon_reset
                 CLR     @V_HHEAD
                 CLR     @V_HCOUNT
                 CLR     @V_BACK
-                CALL    scr_cls         ; and the history's mark
+                CALL    scr_cls
                 CALL    clock_rtc
                 CALL    bas_load        ; BASIC from a card, monitor_basic.nasm
 ; The lock of BASIC's part of the ROM, a write of the monitor's own part,
@@ -475,7 +477,6 @@ mon_restore
                 MOVE    @PCM_STATUS, 0x80000000  ; nor a sample the program left
                 CLR     @SCR_FONT       ; Spleen, whatever the program chose
                 CLR     @SCR_MODE       ; the text, whatever the program chose
-                CALL    hist_check      ; no history that a picture overwrote
                 CALL    net_close       ; no frames, if the program took them
                 MOVE    @SCR_CTL, 0x60  ; the cursor, which a program may hide
                 MOVE    R1, @SCR_X
@@ -709,9 +710,15 @@ putc_next
         ?!Z     MOVE    @V_ROW, R1
         ?!Z     RET
 ; Row 0 into the history, at slot V_HHEAD, which moves down the ring, when
-; the memory has room for one
+; the memory has room for one, and its words are no picture's (hist_check).
+; The history's mark is written with the row, which is what makes those
+; words the history's again, on a memory that has one
                 TST     @V_HCAP
         ?Z      JMP     putc_scroll
+                CALL    hist_check
+        ?Z      JMP     putc_scroll
+                CMP     @V_HSIZE, PIC_WORDS+1
+        ?!C     MOVE    @HIST_MARK, HIST_MAGIC
                 MOVE    R2++, @V_HHEAD
                 SHL     R3, R2, 6
                 SHL     R2, R2, 4
@@ -781,8 +788,7 @@ mon_out         MOVE    R2, @V_OUT
 ; scr_cls: entry 5. The screen blank in the current color, the cursor at
 ; the top left, shown and blinking, and the display offset 0. Uses R1 and
 ; R3.
-scr_cls         CALL    hist_check
-                CLR     @SCR_OFFS
+scr_cls         CLR     @SCR_OFFS
                 MOVE    @SCR_CTL, 0x60
                 OR      R3, @V_COLOR, 0x20
                 MOVE    R1, SCR_WORDS
@@ -958,9 +964,12 @@ getline_wait
         ?!Z     CALL    bg_show
                 JMP     getline_wait
 
-; hist_up: R3 rows further back, up to the rows kept. The first turns
-; the ring and keeps SCR_CTL. Uses R1-R6.
+; hist_up: R3 rows further back, up to the rows kept, and none while a
+; picture has the history's words (hist_check). The first turns the ring
+; and keeps SCR_CTL. Uses R1-R6.
 hist_up
+                CALL    hist_check
+        ?Z      RET                     ; a picture's words
                 TST     @V_HCOUNT
         ?Z      RET                     ; no history
                 TST     @V_BACK
@@ -1011,23 +1020,29 @@ hist_leave
                 CLR     @SCR_OFFS
                 RET
 
-; hist_check: no history, when its mark is gone. A picture of the
-; high-resolution mode takes the whole screen's memory, the history's
-; words too, and the mark's (issue #255). A program may hide its picture
-; before it ends, so the mode word does not tell. scr_cls and mon_restore
-; call it, as the text comes back through one of them, before the next
-; row goes into the history. A memory with no room for a picture, the
-; Nexys4DDR's, has no such mode, and no mark, as the word is a program's
-; there. Uses no register.
+; hist_check: Z when the history's words are a picture's, which the
+; caller then leaves alone. A picture of the high-resolution mode takes
+; the whole screen's memory, the history's words too, and the mark's
+; (issue #255). So while the mode word shows one, no row goes into the
+; history, and none of it is shown. Else, !Z, with no history when its
+; mark is gone, as a picture was drawn over it: a program may hide its
+; picture before it ends, so the mode word alone does not tell. putc_next
+; calls it before a row goes into the history, and writes the mark with
+; that row, and hist_up before it shows the history. So the words of a
+; picture that is hidden stay as they are until a row leaves the screen.
+; A memory with no room for a picture, the Nexys4DDR's, has no mark, as
+; the word is a program's there. Uses R1.
 hist_check
+                XOR     R1, @SCR_MODE, 3
+                AND[M]  R0, R1, 0xFF
+        ?Z      RET                     ; the picture's words
                 CMP     @V_HSIZE, PIC_WORDS+1
-        ?C      RET
+        ?C      RET                     ; no mark, and !Z
                 CMP     @HIST_MARK, HIST_MAGIC
-        ?Z      RET
-                MOVE    @HIST_MARK, HIST_MAGIC
-                CLR     @V_HHEAD
-                CLR     @V_HCOUNT
-                CLR     @V_BACK
+        ?!Z     CLR     @V_HHEAD
+        ?!Z     CLR     @V_HCOUNT
+        ?!Z     CALL    hist_leave      ; the screen, if the history is shown
+                TST     @V_HSIZE        ; !Z
                 RET
 
 ; hist_turn: the ring turned so that its newest row, at slot V_HHEAD + 1,

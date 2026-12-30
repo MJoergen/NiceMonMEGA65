@@ -413,12 +413,18 @@ from this memory but from the RAM, so a program keeps no code there.
 A program writes 3 to `0xFFFFFF87` and reads the word back: 3 means that
 the board has the mode, and 0 that it has not, as on the Nexys4DDR.
 
-The picture takes the words of the monitor's history of rows too. So
-the monitor drops the history when it finds that a picture of this mode
-wrote over it: it keeps a mark, the word `0x54534948`, at `0xFFFF5000`,
-and starts the history anew when it clears the screen, or takes over
-after a program, and the mark is gone. A program that draws only a few
-pixels, and leaves that word as it is, writes 0 to it.
+The picture takes the words of the monitor's history of rows too.
+While the mode word shows the mode, the monitor leaves them alone: it
+keeps no row that scrolls off the text, and shows no history, so its
+text goes into the picture's first 32 rows alone. And the monitor drops
+the history when it finds that a picture of this mode wrote over it: it
+keeps a mark, the word `0x54534948`, at `0xFFFF5000`, and starts the
+history anew when the mark is gone. It looks when it next keeps a row
+or shows the history, in another mode, and writes the mark with the row
+that it keeps. So a picture that a program hides keeps its words until
+a row scrolls off the text, and from then on such rows are in the
+picture's rows 256 to 409. A program that draws only a few pixels, and
+leaves the mark's word as it is, writes 0 to it.
 
 ### The sprites
 

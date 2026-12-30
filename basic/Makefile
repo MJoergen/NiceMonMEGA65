@@ -851,7 +851,12 @@ PACK_TAIL = 4 DATA \351\377z\rRESTORE 4: READ Q$$: PRINT ASC(Q$$); ASC(MID$$(Q$$
 # range, DOT and RDOT in the text, too few numbers, and DOT as a
 # variable; and a program that stops in the chunky mode, whose rows past
 # the text's survive, CONT in it, END in the bitmap mode, CONT again, an
-# error, and LIST of the tokens; a stop and CONT with bit 9 set, which
+# error, and LIST of the tokens; a picture of the high-resolution mode,
+# whose words are the monitor's history's too: 40 rows that scroll and a
+# CLS while it shows, after which the first word of each row of the
+# history and the mark's word hold the picture's pixels alone, and a
+# stop, CONT, GRAPHIC 0, and GRAPHIC 3 again, which keep the pixels of
+# the mark's word; a stop and CONT with bit 9 set, which
 # both keep; an error that TRAP takes, whose handler keeps the picture;
 # and CTRL-C in a picture, after which the text shows Break at its top.
 # font: FONT and CHARDEF (issue #270), test/font.bas typed line by line.

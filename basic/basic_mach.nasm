@@ -1177,8 +1177,8 @@ st_chardef
 ; bits of GR_KEEP, the sprites' and the attributes', kept. A mode that
 ; does not read back is the error No graphics, and the mode word as it
 ; was. Mode 3 takes the words of the monitor's history too, so its mark
-; is cleared, also where the picture leaves that word alone, and the
-; monitor drops the history (issue #255). With CLR, the picture black,
+; is cleared, gr_mark, and the monitor drops the history (issue #255).
+; With CLR, the picture black,
 ; its words 0, and in the modes 2 and 3 the palette's colors 0 to 15
 ; those of FOREGROUND N; GRAPHIC 0 clears the text when it leaves a
 ; picture, and with CLR always. R10 is N, and R11 1 with CLR.
@@ -1203,7 +1203,7 @@ st_graphic
                 CALL    gr_try
         ?!Z     JMP     err_nogr
                 CMP     R10, 3
-        ?Z      CLR     @HIST_MARK
+        ?Z      CALL    gr_mark
                 TST     R11
         ?Z      RET
                 MOVE    R1, PIC_WORDS
@@ -1280,7 +1280,12 @@ gr_cls
                 RET
 
 ; gr_cont: the mode and the font of the last stop shown again, for CONT,
-; with the history's mark cleared as GRAPHIC 3 does.
+; with the history's mark cleared as GRAPHIC 3 does. gr_mark: the mark of
+; the monitor's history cleared, if it is there, also where the picture
+; leaves that word alone, so that the monitor finds it gone and drops the
+; history. Another word there is the picture's own, as the monitor writes
+; the mark only with a row that leaves the screen while the text shows,
+; and stays: a stop and CONT, or GRAPHIC 3 again, keep its 8 pixels.
 ; Uses R1 and R2.
 gr_cont
                 MOVE    R2, @V_GMODE
@@ -1289,9 +1294,13 @@ gr_cont
         ?!Z     MOVE    @SCR_FONT, FONT_RAM
                 AND     R2, R2, GR_MODES
                 CMP     R2, 3
-        ?Z      CLR     @HIST_MARK
+        ?Z      CALL    gr_mark
                 AND     R1, @SCR_MODE, GR_KEEP
                 OR      @SCR_MODE, R1, R2
+                RET
+gr_mark
+                CMP     @HIST_MARK, HIST_MAGIC
+        ?Z      CLR     @HIST_MARK
                 RET
 
 ; DOT X, Y, C: the pixel at column X and row Y of the picture shown set

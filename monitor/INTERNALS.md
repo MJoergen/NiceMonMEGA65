@@ -231,15 +231,19 @@ The history is a ring of rows in the screen's memory, from the top of
 the memory down to the end of the 20480 words of a picture of the chunky
 mode or the bitmap mode, so that a picture leaves it (issue #204). A
 picture of the high-resolution mode takes the history's words too (issue
-#255). So a memory with room for a picture has a mark, `HIST_MAGIC`, at
-`HIST_MARK`, `0xFFFF5000`, below the history's last row, and
-`hist_check` empties the history when the mark is gone. `scr_cls` and
-`mon_restore` call it, as the text comes back through one of them before
-the next row goes into the history. The mode word alone would not tell,
-as a program may hide its picture before it ends. BASIC's `GRAPHIC 3`
-clears the mark, also for a picture of a few pixels. On a memory too
-small for a picture, the history goes down to the end of the screen's
-2560 words.
+#255). While the mode word shows that mode, `hist_check` says so, and
+the monitor leaves those words alone: `mon_putc` keeps no row that
+leaves the screen, and `scr_back` shows no history. A memory with room
+for a picture has a mark, `HIST_MAGIC`, at `HIST_MARK`, `0xFFFF5000`,
+below the history's last row, and `hist_check` empties the history when
+the mark is gone. The mode word alone would not tell, as a program may
+hide its picture before it ends. `mon_putc` calls `hist_check` before a
+row goes into the history, and writes the mark with that row, and
+`scr_back` calls it before it shows the history. So a picture that is
+hidden keeps its words until a row leaves the screen. BASIC's
+`GRAPHIC 3` clears the mark, also for a picture of a few pixels. On a
+memory too small for a picture, the history goes down to the end of the
+screen's 2560 words.
 Before `mon_putc` moves the rows up, it copies row 0 into the ring. The
 cold start finds the size of the memory from the display offset, which a
 board keeps only in the bits that address the memory: 32768 words on the
@@ -522,10 +526,10 @@ counts its words). The demo is not in it: it is a program,
 <!-- romsize layout -->
 | Part | Address | Words |
 |---|---|---:|
-| The monitor | `0x0000`–`0x1FAF` | 8112 |
-| Free | `0x1FB0`–`0x27FF` | 2128 |
-| BASIC | `0x2800`–`0x7E10` | 22033 |
-| Free | `0x7E11`–`0x7FFF` | 495 |
+| The monitor | `0x0000`–`0x1FB9` | 8122 |
+| Free | `0x1FBA`–`0x27FF` | 2118 |
+| BASIC | `0x2800`–`0x7E15` | 22038 |
+| Free | `0x7E16`–`0x7FFF` | 490 |
 | TLS, the MEGA65's alone | `0x8000`–`0xAD50` | 11601 |
 | Free | `0xAD51`–`0xFFFF` | 21167 |
 <!-- /romsize layout -->
@@ -540,7 +544,7 @@ ROM is built:
 <!-- romsize monitor -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 841 | 0 |
+| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 851 | 0 |
 | `monitor_sd.nasm` | The sector routines | 48 | 0 |
 | `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2062 | 0 |
 | `monitor_eth.nasm` | The network, and its entries | 1538 | 10 |
@@ -554,7 +558,7 @@ ROM is built:
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `build/folder.nasm` | The folder's name | 3 | 3 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 8112 | 106 |
+| In all | | 8122 | 106 |
 <!-- /romsize monitor -->
 
 
@@ -680,7 +684,10 @@ steps, side by side with `make -C monitor -j test`, and
    the Nexys4DDR, with 70, and 4096, the fewest that a board can have,
    with room for 19 rows. For each, it checks that BASIC's pictures leave
    the history, but for those of the high-resolution mode, which empty
-   it, and it reads the
+   it. It checks that such a picture keeps its words below the text's
+   while it shows, through rows that scroll, `CLS`, and Page Up at
+   `INPUT`, and while it is hidden, until a row leaves the screen. And
+   it reads the
    rows a board would show from a dump of the memory, and compares
    them with the console output. It does this
    with the history partly filled and gone round, and after Page Up, Page
