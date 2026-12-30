@@ -6,7 +6,8 @@
 // DHCP, and the poll. R fetches
 // at once, and Q returns to the monitor. The HTTP client is in the
 // dispatch table 1.15, so it needs the core of V4.0.2 or later. The
-// blocks of the clock and the arrows of the wind are the character ROM's.
+// digits of the clock are glyphs of its own in the font RAM, and the arrows
+// of the wind are the character ROM's.
 //
 // The settings are in WEATHER.CFG of the card's folder NICE, lines such as
 // "place Copenhagen" (weather_parse.h, cfg_parse). With no file, the
@@ -46,6 +47,7 @@
 #define ROW_CFG 21
 #define ROW_KEYS (NICE_SCREEN_ROWS - 1)
 
+#define FONT_RAM 0xFFFE0000u
 #define FONT_ROM 0xFFFE2000u
 #define FONT_BASE 0xFFFFFF86u
 #define SCR_STATE 0xFFFFFF80u
@@ -147,28 +149,64 @@ static void center(int row, unsigned color, const char *s)
             put(c, row, C_TEXT, ' ');
 }
 
-// ---- The large clock: digits of 5 by 7 dots, two dots to a cell
+// ---- The large clock: digits of 10 by 14 dots, 2 by 4 dots to a cell,
+// each 8 by 8 pixels, with glyphs of the font RAM
 
-static const unsigned char digits[11][7] = {
-    {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E}, {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E},
-    {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F}, {0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E},
-    {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02}, {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E},
-    {0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E}, {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08},
-    {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E}, {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C},
-    {0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00},     // -
+// A row a number, the left dot in bit 9; those of examples_basic/weather.bas
+#define DASH 10
+#define COLON 11                    // its first 2 dots alone, a cell wide
+static const unsigned short digits[12][14] = {
+    {0x0FC, 0x1FE, 0x303, 0x303, 0x303, 0x303, 0x303, 0x303, 0x303, 0x303, 0x303, 0x303, 0x1FE, 0x0FC},
+    {0x030, 0x070, 0x0F0, 0x1B0, 0x030, 0x030, 0x030, 0x030, 0x030, 0x030, 0x030, 0x030, 0x1FE, 0x1FE},
+    {0x0FC, 0x1FE, 0x303, 0x303, 0x003, 0x006, 0x00C, 0x018, 0x030, 0x060, 0x0C0, 0x180, 0x3FF, 0x3FF},
+    {0x0FC, 0x1FE, 0x303, 0x003, 0x003, 0x006, 0x07C, 0x07C, 0x006, 0x003, 0x003, 0x303, 0x1FE, 0x0FC},
+    {0x00C, 0x01C, 0x03C, 0x06C, 0x0CC, 0x18C, 0x30C, 0x30C, 0x3FF, 0x3FF, 0x00C, 0x00C, 0x00C, 0x00C},
+    {0x3FF, 0x3FF, 0x300, 0x300, 0x300, 0x3FC, 0x3FE, 0x007, 0x003, 0x003, 0x003, 0x303, 0x1FE, 0x0FC},
+    {0x07C, 0x0FC, 0x180, 0x300, 0x300, 0x3FC, 0x3FE, 0x307, 0x303, 0x303, 0x303, 0x303, 0x1FE, 0x0FC},
+    {0x3FF, 0x3FF, 0x003, 0x003, 0x006, 0x006, 0x00C, 0x00C, 0x018, 0x018, 0x030, 0x030, 0x030, 0x030},
+    {0x0FC, 0x1FE, 0x303, 0x303, 0x303, 0x186, 0x0FC, 0x0FC, 0x186, 0x303, 0x303, 0x303, 0x1FE, 0x0FC},
+    {0x0FC, 0x1FE, 0x303, 0x303, 0x303, 0x303, 0x383, 0x1FF, 0x0FF, 0x003, 0x003, 0x006, 0x0FC, 0x0F8},
+    {0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x3FF, 0x3FF, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000},
+    {0x000, 0x000, 0x000, 0x000, 0x300, 0x300, 0x000, 0x000, 0x300, 0x300, 0x000, 0x000, 0x000, 0x000},
 };
-static const unsigned char colon[7] = {0, 0, 1, 0, 1, 0, 0};
+static unsigned char cells[12][4][5];   // the characters of each
 
-static void big(int col, const unsigned char *rows, int width)
+// Copies the character ROM to the font RAM, gives each different cell of
+// the digits a glyph there, and shows the font RAM. The glyphs, 28, have the
+// codes from 1 on, which are blank in the ROM. The bits of a cell, v, are
+// its dots, the upper left one in bit 7.
+static void big_glyphs(void)
+{
+    static unsigned char code[256];     // of v, 0 when it has none yet
+    unsigned n = 0;
+    for (unsigned i = 0; i < 256 * 32; i++)
+        nice_poke(FONT_RAM + i, nice_peek(FONT_ROM + i));
+    code[0] = ' ';
+    code[0xFF] = G_FULL;
+    for (int d = 0; d < 12; d++)
+        for (int r = 0; r < 4; r++)
+            for (int x = 0; x < 5; x++) {
+                unsigned v = 0;
+                for (int k = 4 * r; k < 4 * r + 4; k++)
+                    v = v << 2 | (k < 14 ? digits[d][k] >> (8 - 2 * x) & 3 : 0);
+                if (!code[v]) {
+                    code[v] = (unsigned char)++n;
+                    for (int k = 0; k < 32; k++) {
+                        unsigned dots = v >> (6 - k / 8 * 2);
+                        nice_poke(FONT_RAM + 32 * n + (unsigned)k,
+                                  (dots & 2 ? 0xFF00u : 0) | (dots & 1 ? 0xFFu : 0));
+                    }
+                }
+                cells[d][r][x] = code[v];
+            }
+    nice_poke(FONT_BASE, FONT_RAM);
+}
+
+static void big(int col, int d, int width)
 {
     for (int r = 0; r < 4; r++)
-        for (int x = 0; x < width; x++) {
-            int sh = width - 1 - x;
-            int top = rows[2 * r] >> sh & 1;
-            int bot = 2 * r + 1 < 7 ? rows[2 * r + 1] >> sh & 1 : 0;
-            int c = top ? (bot ? G_FULL : G_UPPER) : (bot ? G_LOWER : ' ');
-            put(col + x, ROW_CLOCK + r, C_CLOCK, c);
-        }
+        for (int x = 0; x < width; x++)
+            put(col + x, ROW_CLOCK + r, C_CLOCK, cells[d][r][x]);
 }
 
 // HH:MM:SS, or --:--:-- for a negative s.
@@ -176,7 +214,7 @@ static void big_time(long long s)
 {
     int d[6];
     for (int i = 0; i < 6; i++)
-        d[i] = 10;
+        d[i] = DASH;
     if (s >= 0) {
         long long t = s % 86400;
         d[0] = (int)(t / 36000), d[1] = (int)(t / 3600 % 10);
@@ -185,10 +223,10 @@ static void big_time(long long s)
     }
     int col = (COLS - 39) / 2;
     for (int i = 0; i < 6; i++) {
-        big(col, digits[d[i]], 5);
+        big(col, d[i], 5);
         col += 6;
         if (i == 1 || i == 3) {
-            big(col, colon, 1);
+            big(col, COLON, 1);
             col += 2;
         }
     }
@@ -505,7 +543,7 @@ int main(void)
     }
     mon_scr_cls();
     nice_poke(SCR_STATE, nice_peek(SCR_STATE) & ~0x40u);    // no cursor
-    nice_poke(FONT_BASE, 0);    // the character ROM, whatever was shown before
+    big_glyphs();
     cfg_parse(&cfg, "", 0);
     draw_bar();
     int quit = settings();

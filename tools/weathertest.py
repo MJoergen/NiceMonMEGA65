@@ -56,6 +56,8 @@ ANSWERS = os.path.join(REPO, "examples_c", "test")
 SCREEN = 0xFFFF0000
 ROWS = 32  # the screen's, as nice.h's NICE_SCREEN_ROWS
 FONT_RAM = 0xFFFE0000
+CHAR_ROM = 0xFFFE2000  # right after the font RAM
+FONT_WORDS = 256 * 32  # of each
 FONT_BASE = 0xFFFFFF86  # 0 shows the character ROM
 # The steps of a case: about 3 seconds of the host, far more than a fetch
 # from the peer takes, and less than the 60 s before a fetch again. The
@@ -165,7 +167,7 @@ class Run:
         with open(inp, "w") as f:
             f.write(keys)
         cmd = [NICEEMU, "-i", inp, "-n", str(steps), "-d", f"{SCREEN:#x}:{80 * ROWS}",
-               "-d", f"{FONT_BASE:#x}:1",
+               "-d", f"{FONT_BASE:#x}:1", "-d", f"{FONT_RAM:#x}:{2 * FONT_WORDS}",
                "--sd0", card(tmp, cfg, basic, root), "--eth-udp", f"127.0.0.1:{self.peer.emu_port}",
                "--eth-peer", f"127.0.0.1:{self.peer.port}"] + (opts or []) + [image]
         try:
@@ -195,6 +197,48 @@ class Run:
         """The color of the first character of text in row r, bits 31..8."""
         i = self.rows[r].find(text)
         return self.words[80 * r + i] >> 8 if i >= 0 else -1
+
+
+# The rows of dots of the large clock's digits, 5 cells of 2 dots by 14, from
+# the DATA of weather.bas, whose lines 610 to 655 are 0 to 9
+DIGITS = [[int(v, 16) for v in line.split("DATA")[1].split(",")]
+          for line in open(BASIC) if re.match(r" 6[1-5][05] DATA", line)]
+
+
+def big_clock(r: Run) -> str:
+    """The time that the large clock shows, read back from the pixels of its
+    characters in the font RAM, and ? for a digit or a colon that is not one
+    of DIGITS or two squares, each dot 8 by 8 pixels."""
+    def pixels(col: int, cells: int) -> List[int]:
+        return [sum(r.mem.get(FONT_RAM + 32 * (r.words[80 * (ROW_CLOCK + y // 32) + col + x] & 0xFF)
+                              + y % 32, 0) << 16 * (cells - 1 - x) for x in range(cells))
+                for y in range(128)]
+
+    def drawn(rows: List[int], dots: int) -> List[int]:
+        wide = [sum(0xFF << 8 * x for x in range(dots) if row >> x & 1) for row in rows]
+        return [w for w in wide + [0, 0] for _ in range(8)]
+
+    digits = [drawn(d, 10) for d in DIGITS]
+    text = ""
+    col = 20
+    for i in range(6):
+        p = pixels(col, 5)
+        text += str(digits.index(p)) if p in digits else "?"
+        col += 6
+        if i in (1, 3):
+            text += ":" if pixels(col, 1) == drawn([0, 0, 0, 0, 3, 3, 0, 0, 3, 3, 0, 0, 0, 0],
+                                                   2) else "?"
+            col += 2
+    return text
+
+
+def own_font(name: str, r: Run) -> None:
+    """The font RAM is shown, with the ROM's glyphs but for the codes 1 to 31,
+    which are blank in the ROM and hold the cells of the clock."""
+    check(f"{name}: the font RAM is shown, with the ROM's characters",
+          r.font_base == FONT_RAM
+          and all(r.mem.get(FONT_RAM + i, -1) == r.mem.get(CHAR_ROM + i, -2)
+                  for i in range(FONT_WORDS) if not 32 <= i < 32 * 32), f"{r.font_base:#x}")
 
 
 def warm(name: str, r: Run) -> None:
@@ -265,8 +309,7 @@ def cases(tmp: str) -> None:
     assert script is not None
     check("ok.http: the request, with the place, the units, and the server as Host",
           script.request == REQUEST, repr(script.request))
-    check("ok.http: the font base is 0, the character ROM, though the font RAM was shown",
-          r.font_base == 0, f"{r.font_base:#x}")
+    own_font("ok.http", r)
     check("ok.http: the bar shows the IP address", r.rows[0].endswith("IP 10.0.0.9"), r.rows[0])
     check("ok.http: the place", r.row(ROW_PLACE) == "Copenhagen", r.row(ROW_PLACE))
     check("ok.http: the condition", r.row(ROW_COND) == "Patchy rain nearby", r.row(ROW_COND))
@@ -279,9 +322,8 @@ def cases(tmp: str) -> None:
     warm("weather.bin", r)
     check("ok.http: the keys", r.row(ROW_KEYS) == "R fetch now    Q back to the monitor",
           r.row(ROW_KEYS))
-    clock = r.rows[ROW_CLOCK:ROW_CLOCK + 4]
-    check("ok.http: the large clock is drawn in blocks",
-          all(any(ch in row for ch in "▀▄█") for row in clock), "\n".join(clock))
+    check("ok.http: the large clock shows a time, in glyphs of the font RAM",
+          re.fullmatch(r"[0-2]\d:[0-5]\d:[0-5]\d", big_clock(r)) is not None, big_clock(r))
     check("ok.http: a date under it", re.fullmatch(
         r"(Sun|Mon|Tues|Wednes|Thurs|Fri|Satur)day \d{1,2} [A-Z][a-z]+ \d{4}",
         r.row(ROW_DATE)) is not None, r.row(ROW_DATE))
@@ -378,12 +420,12 @@ def basic_cases(tmp: str) -> None:
     check("weather.bas, ok.http: the status",
           r.row(ROW_STATUS) == "Fetched less than a minute ago", r.row(ROW_STATUS))
     check("weather.bas, ok.http: no error", r.row(ROW_ERROR) == "", r.row(ROW_ERROR))
+    own_font("weather.bas, ok.http", r)
     warm("weather.bas", r)
     check("weather.bas, ok.http: the keys",
           r.row(ROW_KEYS) == "R fetch now    Q back to BASIC", r.row(ROW_KEYS))
-    clock = r.rows[ROW_CLOCK:ROW_CLOCK + 4]
-    check("weather.bas, ok.http: the large clock is drawn in blocks",
-          all(any(ch in row for ch in "▀▄█") for row in clock), "\n".join(clock))
+    check("weather.bas, ok.http: the large clock shows a time, in glyphs of the font RAM",
+          re.fullmatch(r"[0-2]\d:[0-5]\d:[0-5]\d", big_clock(r)) is not None, big_clock(r))
     check("weather.bas, ok.http: a date under it", re.fullmatch(
         r"(Sun|Mon|Tues|Wednes|Thurs|Fri|Satur)day \d{1,2} [A-Z][a-z]+ \d{4}",
         r.row(ROW_DATE)) is not None, r.row(ROW_DATE))
@@ -476,11 +518,10 @@ ROW_TICKER = ROW_NEWS + 2
 SPRITES = 0xFFFD0000
 PALETTES = 0xFFFD1000
 BITMAPS = 0xFFFD4000
-CHAR_ROM = 0xFFFE2000
 # The sprites' positions and control words, the palettes of the ticker's
-# sprites, 2 to 23, their bitmaps, and the character ROM that they come from
+# sprites, 2 to 23, and their bitmaps
 TICKER_DUMPS = ["-d", f"{SPRITES:#x}:48", "-d", f"{PALETTES:#x}:384",
-                "-d", f"{BITMAPS:#x}:3072", "-d", f"{CHAR_ROM:#x}:8192"]
+                "-d", f"{BITMAPS:#x}:3072"]
 NEWS_SET = BAS_KEYS + '120 NEWS$ = "10.0.0.2": NPATH$ = "/news/rss.xml": NPORT = 443\r'
 NEWS_KEYS = NEWS_SET + "RUN\r"
 # The same, ended by HALT in the handler of the frames, line 5150, right

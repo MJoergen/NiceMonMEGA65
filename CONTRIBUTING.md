@@ -1783,9 +1783,10 @@ examples that run in `niceemu`:
   tests in `niceemu`, with a card that holds `NICE/WEATHER.CFG` and
   `tools/lib/tcppeer.py` as the HTTP server at 10.0.0.2. Each case runs
   to a step limit, and the script reads the screen's words, so that the
-  codes of the blocks and the arrows are checked too: the weather, with
-  the font RAM shown before the start, which the program changes to the
-  character ROM, a redirect to `ftp://`, a status of 500, an answer of
+  codes of the arrows are checked too: the weather, with
+  the font RAM shown and empty before the start, into which the program
+  copies the character ROM, the time of the large clock, read back from
+  the pixels of its glyphs in the font RAM, a redirect to `ftp://`, a status of 500, an answer of
   another format, cut short, or not HTTP, a refused connection, a line of the settings not understood,
   a settings file of more than 1024 bytes, and one of 1024, the place
   typed when there is no file, ESC and Q back to the monitor, and a

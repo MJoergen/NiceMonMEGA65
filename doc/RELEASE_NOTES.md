@@ -64,6 +64,12 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   where it was the full white of `FOREGROUND 1`, so that it is easier on
   the eyes at night. `FOREGROUND 1` gives the full white, as before.
 
+**New.**
+
+- The large digits of the clock in the weather displays, `weather.bas`
+  and `weather.bin`, are smoother: 10×14 dots, where they were 5×7 in
+  the same size. The programs draw them in the font RAM.
+
 **Fixed.**
 
 - A BASIC program that served several clients of SSH stood still for up

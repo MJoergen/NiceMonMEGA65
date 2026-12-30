@@ -37,11 +37,10 @@ later, and on an older version it stops with a `Syntax error`.
 `billiard.bas` compiles procedures too, so it needs V3.5 or later.
 `sieve.bas` and `mandelc.bas` load their routines at `0x4B000`, so they
 need V4.0 or later.
-`chess.bas`, `connect4.bas`, `gomoku.bas`, `maze.bas`, and `tennis.bas`
-draw characters of their own with `FONT`, `tennis.bas` reads the
-board's addresses with `IP$` and `MAC$`, and `weather.bas` reads its
-address with `IP$` and
-writes its ticker with `SPRCHAR`, so these six need V4.0.2 or later.
+`chess.bas`, `connect4.bas`, `gomoku.bas`, `maze.bas`, `tennis.bas`, and
+`weather.bas` draw characters of their own with `FONT`, `tennis.bas`
+reads the board's addresses with `IP$` and `MAC$`, and `weather.bas`
+reads its address with `IP$` and writes its ticker with `SPRCHAR`, so these six need V4.0.2 or later.
 
 ## The tools
 
@@ -300,7 +299,7 @@ where to read about NICE assembly.
 `weather.bin`, rewritten in BASIC: the screen, the keys, the fetch, and
 the text of the answer, with the news of the BBC under it, a ticker of
 headlines. It has no `PEEK` and no `POKE`: BASIC's statements do all
-of it. It needs a BASIC with `IP$` and `SPRCHAR`, that of V4.0.2 or
+of it. It needs a BASIC with `IP$`, `SPRCHAR`, and `FONT`, that of V4.0.2 or
 later ([basic/README.md](../basic/README.md#text-in-a-sprite)). On the
 Nexys4DDR, whose ROM has no TLS, the box of the news says so, and the
 weather works.
@@ -375,11 +374,20 @@ else.
 The program writes its texts with `CHAR`, which cuts them at the
 screen's edges. Its colors are words of the screen, such as
 `0x520FD900` for light yellow on brown, as `weather.bin` has them, and
-`PROCCOLOR` turns one into `BACKGROUND` and `FOREGROUND`. The clock's
-large digits are written with `CHAR` too, a string of blocks and
-blanks for each row of a digit. The clock's blocks and the wind's
-arrows are the character ROM's, at `0x80`–`0x99`. The address in the
+`PROCCOLOR` turns one into `BACKGROUND` and `FOREGROUND`. The wind's
+arrows are the character ROM's, at `0x90`–`0x99`. The address in the
 top bar is `IP$`.
+
+The clock's large digits are 10×14 dots of 8×8 pixels, drawn in lines
+610 to 655, a number for each row of dots. A cell of the screen holds
+2×4 dots, so a digit is 5 cells wide and 4 high. At the start,
+`PROCGLYPHS` copies the character ROM to the font RAM with `FONT CLR`,
+gives each different cell of the digits a glyph there with `CHARDEF`,
+28 of them from code 1 on, which are blank in the ROM, and keeps the
+characters of each row of a digit as a string, which `PROCBIG` writes
+with `CHAR`. `FONT ON` shows the font RAM. After CTRL-C, BASIC shows
+the character ROM again, so the clock's digits are then blank, but for
+their full blocks, until `CLS`.
 
 The program finds out whether the board has sprites with `SPRITE OFF`
 under a `TRAP`: without them it is an error, and the handler clears

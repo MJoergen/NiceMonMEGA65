@@ -5,12 +5,11 @@
 #ifndef WEATHER_PARSE_H
 #define WEATHER_PARSE_H
 
-// The codes of the glyphs of the large clock, the halves of a block and
-// the whole block, and of the arrows of the wind, those of the character
-// ROM (nice_cpu's DEVICES.md 1.8): the low byte of the code point.
+// The codes of the blocks, the whole one for the large clock and the upper
+// half for the check of the ROM, and of the arrows of the wind, those of the
+// character ROM (nice_cpu's DEVICES.md 1.8): the low byte of the code point.
 enum {
     G_UPPER = 0x80, // U+2580, the upper half of a cell
-    G_LOWER = 0x84, // U+2584, the lower half
     G_FULL = 0x88,  // U+2588, the whole cell
     G_ARROW = 0x90, // U+2190 to U+2199: to the west, north, east, south,
                     // at + 0 to + 3, and north-west, north-east,
