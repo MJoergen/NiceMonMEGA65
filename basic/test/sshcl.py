@@ -145,9 +145,9 @@ def hosts_part(emu: str, rom: str, image: str, key: str, tmp: str) -> None:
     user = "x@" + "u" * 62
     ssh.compare(f"{name}, the hosts", got, [
         no_tls if small else "OK", loaded(image),
-        "-1 [] [] 80 28",
-        f"1 {SIZES[0]} {keys[0]}", "1 anna 80 28",
-        f"2 {SIZES[1]} {keys[1]}", f"1 {user} 80 28",
+        "-1 [] [] 80 32",
+        f"1 {SIZES[0]} {keys[0]}", "1 anna 80 32",
+        f"2 {SIZES[1]} {keys[1]}", f"1 {user} 80 32",
         "3 0 ", "113 86 Bad SSH host signature",
         "4 0 ", "113 87 SSH login refused",
         "1 0 ", "113 83 No SSH algorithm in common",
@@ -226,7 +226,7 @@ def pair_part(emu: str, server_rom: str, rom: str, image: str, key: str, tmp: st
     fp = server[0]
     ssh.check(f"{name}: SSHKEY$", fp.startswith("SHA256:") and len(fp) == 50, fp)
     ssh.compare(name, client, [loaded(image), fp, "2", "4000", "CLOSED"])
-    ssh.compare(f"{name}, the server", server, [fp, "bo 80 28"])
+    ssh.compare(f"{name}, the server", server, [fp, "bo 80 32"])
 
 
 def main() -> None:

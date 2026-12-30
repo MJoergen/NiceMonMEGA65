@@ -110,6 +110,8 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - Twelve lines of `HELP` ran past the last column of the screen, or
   ended in it, which left an empty row after each. They are shorter
   now.
+- `TCP OPEN` with `SSH` told the host a terminal of 80 columns and 28
+  rows. It tells the screen's size now, 80 by 32.
 
 ## V4.0.2 (2026-12-29)
 

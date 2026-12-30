@@ -1794,7 +1794,7 @@ characters:
 - **The login** has no password. The program above and the bulletin
   boards of this system take that, and ask for a password themselves. The
   `sshd` of a PC refuses it, with `DS` 87.
-- The host sees a terminal of 80 columns and 28 rows, and `TCPUSER$`,
+- The host sees a terminal of 80 columns and 32 rows, and `TCPUSER$`,
   `TCPCOLS`, and `TCPROWS` give what the client sent.
 - From the Nexys4DDR to the R6, the shell is open after about 0.55 seconds.
 

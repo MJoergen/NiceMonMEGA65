@@ -609,7 +609,7 @@ fingerprint is not the one that the program knows.
 
 - `TCP OPEN#N, "USER@HOST", P [, R, S], SSH`: DNS and `tcp_open` for the
   host, then `ssh_connect` with a block of the heap. The terminal's
-  size is the screen's, 80 by 28. A text with no `@` is an `Illegal
+  size is the screen's, 80 by 32. A text with no `@` is an `Illegal
   quantity`.
 - `TCPSTATE` is 6 during the handshake, and `TCP SEND`, `TCP$`, and
   `TCP CLOSE` work as on a server's channel.

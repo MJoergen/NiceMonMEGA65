@@ -316,7 +316,7 @@ SSH_CLIENT      .EQU    2048            ; with F_CLIENT of a session of ssh_conn
 SSH_LINGER      .EQU    1024            ; and F_LINGER of one that ssh_close closed while it was open
 SSH_USER        .EQU    64              ; the longest name of a login,
 SSH_NAME        .EQU    17              ; whose words, with a 0 byte, follow a client's session block
-SSH_TERM        .EQU    80*65536+28     ; the terminal that TCP OPEN with SSH tells the host, the screen's size
+SSH_TERM        .EQU    80*65536+ROWS   ; the terminal that TCP OPEN with SSH tells the host, the screen's size
 V_TINF          .EQU    V_TBUF+256      ; what ssh_info and ssh_hostkey write, 20 words,
 TINF_COLS       .EQU    17              ; and in it the terminal's columns,
 TINF_ROWS       .EQU    18              ; and its rows
