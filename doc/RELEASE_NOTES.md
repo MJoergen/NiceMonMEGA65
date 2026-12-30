@@ -60,6 +60,10 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - `HELP`, typed at `READY.`, stops after each page too, with the same
   keys. A host that types `HELP` over the link must send them
   ([#272](https://github.com/MJoergen/NiceMonMEGA65/issues/272)).
+- `examples_basic/hex.bas` plays Hex on a board of 11 by 11 hexagons, for
+  two players, a player against the computer, or the computer against
+  itself, with the swap of the first stone
+  ([examples_basic/README.md](../examples_basic/README.md#hex-in-basic)).
 
 **Changed.**
 

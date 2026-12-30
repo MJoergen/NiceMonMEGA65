@@ -16,6 +16,7 @@ alone in [examples_nasm/](../examples_nasm/README.md).
 | `chess.bas` | A chess program in BASIC alone, which plays a legal game against a player or against itself on a board drawn with pieces of its own font ([Chess in BASIC](#chess-in-basic), below). |
 | `connect4.bas` | Connect Four in BASIC alone, for two players, or a player against the computer, on a board drawn with discs of its own font ([Connect Four in BASIC](#connect-four-in-basic), below). |
 | `gomoku.bas` | Gomoku, five in a row on a board of 15 by 15, in BASIC alone, for two players, or a player against the computer, on a board drawn with stones of its own font ([Gomoku in BASIC](#gomoku-in-basic), below). |
+| `hex.bas` | Hex, on a board of 11 by 11 hexagons, in BASIC alone, for two players, or a player against the computer, with the swap of the first stone, on a board drawn with hexagons of its own font ([Hex in BASIC](#hex-in-basic), below). |
 | `twinkle.bas` | Twinkle, Twinkle, Little Star on two voices and a bass drum, with `PLAY`, and its verse on the screen ([A tune in BASIC](#a-tune-in-basic), below). |
 | `tunes.bas` | Two tunes on two voices and a bass drum, The Wellerman and Ievan Polkka, with `PLAY` ([Two more tunes](#two-more-tunes), below). |
 | `mandelbrot.bas` | The Mandelbrot set in the chunky mode, 160×128 pixels, with `GRAPHIC` and `DOT` ([The Mandelbrot set](#the-mandelbrot-set), below). |
@@ -37,10 +38,10 @@ later, and on an older version it stops with a `Syntax error`.
 `billiard.bas` compiles procedures too, so it needs V3.5 or later.
 `sieve.bas` and `mandelc.bas` load their routines at `0x4B000`, so they
 need V4.0 or later.
-`chess.bas`, `connect4.bas`, `gomoku.bas`, `maze.bas`, `tennis.bas`, and
-`weather.bas` draw characters of their own with `FONT`, `tennis.bas`
+`chess.bas`, `connect4.bas`, `gomoku.bas`, `hex.bas`, `maze.bas`,
+`tennis.bas`, and `weather.bas` draw characters of their own with `FONT`, `tennis.bas`
 reads the board's addresses with `IP$` and `MAC$`, and `weather.bas`
-reads its address with `IP$` and writes its ticker with `SPRCHAR`, so these six need V4.0.2 or later.
+reads its address with `IP$` and writes its ticker with `SPRCHAR`, so these seven need V4.0.2 or later.
 
 ## The tools
 
@@ -139,7 +140,7 @@ ends with `HALT`, which stops the emulator when the program ends, and
     make -C examples_basic test
 
 runs `sieve.bas`, with `sieve.bin` on a card, `chess.bas`,
-`connect4.bas`, `gomoku.bas`, `twinkle.bas`, `tunes.bas`,
+`connect4.bas`, `gomoku.bas`, `hex.bas`, `twinkle.bas`, `tunes.bas`,
 `mandelbrot.bas`, `mandelfn.bas`, `mandelc.bas`, with `mandelc.bin` on
 a card, and `maze.bas` in `niceemu`, and
 compares what each prints, or for `maze.bas` its screen, with its file in
@@ -927,6 +928,136 @@ the board's words of the screen, the lines and the stone in the font
 RAM, and the screen with `test/gomoku_board.expected`. That run has the
 Nexys4DDR's 64K words of RAM, so the test fails if the program outgrows
 that board's memory.
+
+## Hex in BASIC
+
+`hex.bas` plays [Hex](https://en.wikipedia.org/wiki/Hex_(board_game)),
+and is written in BASIC alone. Two players, red and yellow, take turns
+to put a stone of their color on a free cell of a board of 11 by 11
+hexagons. Red starts, and wins with a chain of stones from the top edge
+to the bottom one, and yellow with one from the left edge to the right
+one. The edges have the color of their player. A game of Hex has no
+draw. Either player, or both, or neither, may be the computer.
+
+The first stone is worth a lot in Hex, so yellow may swap: instead of
+its first move, it takes red's stone over. The stone becomes yellow and
+moves to its mirror image, from E2 to B5, where it is worth as much to
+yellow as it was to red, and red moves next.
+
+### Running it
+
+1. Copy `hex.bas` to the folder `NICE` of the SD card. The examples' zip
+   of each release has it.
+2. On the board, at BASIC's `READY.`, type `RUN "HEX"`.
+3. Answer `R` to play red against the computer, `Y` to play yellow, `T`
+   for two players at one keyboard, or `N` to watch the computer play
+   itself.
+
+`make load FILE=examples_basic/hex.bas ETH=IP ARGS=--bas` types the
+program from the PC instead.
+
+A cell has a name, its column, `A` to `K` from the left, and its row,
+`1` to `11` from the top, so `F6` is the middle. On the drawn board, the
+cursor keys, or `H`, `J`, `K`, and `L` as in vim, move a green cursor,
+and SPACE or RETURN puts the stone there. Up and down keep the column,
+which leans to the right. `S` swaps, when yellow may, and `Q` stops the
+game. At the end of a game, `Y` starts another, and `N` ends the program
+and clears the screen.
+
+![The screen of hex.bas, where the computer, yellow, has won](images/hex.png)
+
+A cell is 2 by 1 characters, 32 by 32 pixels, and each row is one
+character to the right of the row above. At its start, the program
+copies the character ROM to the font RAM with `FONT CLR`, draws a
+hexagon and one with a hole there with `CHARDEF` over the codes `0xC0`
+to `0xC3`, the letters `À` to `Ã`, and shows the font RAM with `FONT ON`
+([basic/README.md](../basic/README.md#characters-of-your-own)). The last
+stone has the hole, and so do the stones that won. The cursor on a stone
+is a green hole. After CTRL-C, `FOREGROUND 15, 15, 12` gives the text
+its usual color again. The picture is the screen at the end of the
+test's game in `niceemu`, whose seconds are its steps, a million a
+second.
+
+Line 50 chooses the board, as in `chess.bas`:
+
+    50 DRAWN = 1: REM 0 PRINTS THE BOARD AS TEXT
+
+With `DRAWN = 0`, the program prints the board before each move, as
+text, with `R`, `Y`, and `.` for a free cell, and the stones that won in
+lower case. A move is then typed, such as `F6`, in either case, or `S`
+or `Q`, and RETURN. A terminal on the debug link sees the game with
+`DRAWN = 0` alone.
+
+Lines 30 and 40 set how the computer looks ahead:
+
+    30 LOOKAHEAD = 4: REM THE MOVES THAT THE COMPUTER LOOKS AHEAD, 1 TO 10
+    40 WIDTH = 4: REM THE CELLS THAT IT TRIES IN EACH POSITION, TWICE AS MANY FIRST
+
+A smaller `LOOKAHEAD` is faster and plays worse. After each move of the
+computer, the program prints the value of the position for the computer,
+the nodes, which are the positions that it searched, and the seconds:
+
+    VALUE 250, 20 NODES, 7.3 S
+
+A value of 100 is one stone fewer to go than the other player. 10000 is
+a chain with gaps that the other player can mostly not cut, and 1000000
+and more a win that the computer has found. The negatives are the same
+for the other player. A move takes about 40 million steps of `niceemu`
+on average, and 66 million at most in two games of the computer against
+itself. At the 27 million steps a second of `gomoku.bas` on the MEGA65
+R6, that is 1.5 seconds, and 2.5 at most, but `hex.bas` has not been
+timed on a board.
+
+### How it works
+
+The board is `BOARD%(209)`, 14 squares a row, with the 11 by 11 cells
+in the middle. The edges lie around them as rows and columns of stones
+of their player, so a chain to an edge is a chain to a stone. The six
+neighbors of a square are at fixed steps from it, `AROUND%`.
+
+The computer values a position by the length of each player's shortest
+path, the stones that it still needs to join its edges. A path steps
+from a square to a neighbor, or over a bridge: to the square behind two
+neighbors that are both free. The other player can take only one of the
+two, and the player then takes the other, so a bridge costs no stone.
+`PROCPATHS` finds the lengths from an edge to all squares with a queue,
+the nearest first, where a free cell adds one, and a stone of the
+player's own nothing.
+
+With the lengths from both edges, `PROCTHROUGH` has the length of the
+shortest path through each cell. The best cells are those on short paths
+of both players, as a move there helps the one and hinders the other,
+and `PROCCANDIDATES` picks them. The search, `FNSEARCH`, is negamax with
+alpha-beta, as in `gomoku.bas`, over the best 8 cells for its first
+move, and 4 for each move after it.
+
+At the end of the search, `FNLEAF` takes the difference of the two
+lengths. It needs one pass of `PROCPATHS` and not four: a stone on a
+cell makes the paths through the cell one shorter, so the player's own
+length follows from the position before, and only the other player's is
+measured again. Line 60 compiles the three procedures with `COMPILE`
+([basic/README.md](../basic/README.md#compiled-functions-and-procedures)).
+The program knows a win the same way: when a player has won, the other
+has no path left.
+
+As a rule of thumb, the computer swaps a first stone in the rows 3 to 9.
+Its own first stone is a random one in row 2, so that the games differ.
+
+The search was chosen with a copy of it in C, which gives the same moves
+and values. Of 64 games each, it won 60 against a player that always takes
+the first cell of `PROCCANDIDATES`, 42 against 2 moves ahead, and 45 against a Monte Carlo search with 1000 games a move, but
+it lost to one with 4000. It should beat a beginner, but not a player
+who knows the game: it counts two bridges that share a free cell as if
+both held, and it does not see a long ladder along an edge to its end.
+
+`make -C examples_basic test` types the program into BASIC in `niceemu`
+three times, with fixed numbers of `RND`. It plays red as text, with a
+stone that yellow swaps and moves that are refused, then lets the
+computer play itself 1 move ahead to the end, and then plays a game with
+the board drawn, with the Nexys4DDR's 64K words of RAM, until yellow
+wins. It compares the output with `test/hex.expected` and
+`test/hex_self.expected`, and the screen and the glyphs with
+`test/hex_board.expected`.
 
 ## A tune in BASIC
 

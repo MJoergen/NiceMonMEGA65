@@ -460,9 +460,10 @@ its tests, and `doc/TLS.md` its design.
     - `chess.bas`, a very simple chess program after nice_chess, its
       pieces drawn from DejaVu Sans by `chess_pieces.py` (Pillow), and
       its drawn board tested under the Nexys4DDR's size of the RAM;
-      `connect4.bas`, Connect Four; and `gomoku.bas`, Gomoku on a
-      board of 15 by 15. Each plays a player or itself, with compiled
-      searches; Connect Four and Gomoku also two players.
+      `connect4.bas`, Connect Four; `gomoku.bas`, Gomoku on a
+      board of 15 by 15; and `hex.bas`, Hex on a board of 11 by 11, with
+      a search over the shortest paths. Each plays a player or itself,
+      with compiled searches; all but chess also two players.
     - `twinkle.bas`, a tune with `PLAY`, and `tunes.bas`, two more, each
       on two voices and a bass drum, with instruments of their own.
     - `mandelbrot.bas`, the Mandelbrot set in the chunky mode;

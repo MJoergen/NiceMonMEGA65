@@ -1,0 +1,121 @@
+HEX IN BASIC
+PLAY RED, WHO STARTS, YELLOW, TWO PLAYERS, OR NONE
+(R/Y/T/N)? R
+RED JOINS TOP AND BOTTOM, AND STARTS
+YELLOW JOINS LEFT AND RIGHT
+
+   A B C D E F G H I J K
+ 1 . . . . . . . . . . .
+  2 . . . . . . . . . . .
+   3 . . . . . . . . . . .
+    4 . . . . . . . . . . .
+     5 . . . . . . . . . . .
+      6 . . . . . . . . . . .
+       7 . . . . . . . . . . .
+        8 . . . . . . . . . . .
+         9 . . . . . . . . . . .
+         10 . . . . . . . . . . .
+          11 . . . . . . . . . . .
+RED, TYPE A MOVE SUCH AS F6, OR Q TO STOP
+? E6
+RED PLAYS E6
+
+   A B C D E F G H I J K
+ 1 . . . . . . . . . . .
+  2 . . . . . . . . . . .
+   3 . . . . . . . . . . .
+    4 . . . . . . . . . . .
+     5 . . . . . . . . . . .
+      6 . . . . R . . . . . .
+       7 . . . . . . . . . . .
+        8 . . . . . . . . . . .
+         9 . . . . . . . . . . .
+         10 . . . . . . . . . . .
+          11 . . . . . . . . . . .
+YELLOW SWAPS, AND HAS F5
+
+   A B C D E F G H I J K
+ 1 . . . . . . . . . . .
+  2 . . . . . . . . . . .
+   3 . . . . . . . . . . .
+    4 . . . . . . . . . . .
+     5 . . . . . Y . . . . .
+      6 . . . . . . . . . . .
+       7 . . . . . . . . . . .
+        8 . . . . . . . . . . .
+         9 . . . . . . . . . . .
+         10 . . . . . . . . . . .
+          11 . . . . . . . . . . .
+RED, TYPE A MOVE SUCH AS F6, OR Q TO STOP
+? f6
+RED PLAYS F6
+
+   A B C D E F G H I J K
+ 1 . . . . . . . . . . .
+  2 . . . . . . . . . . .
+   3 . . . . . . . . . . .
+    4 . . . . . . . . . . .
+     5 . . . . . Y . . . . .
+      6 . . . . . R . . . . .
+       7 . . . . . . . . . . .
+        8 . . . . . . . . . . .
+         9 . . . . . . . . . . .
+         10 . . . . . . . . . . .
+          11 . . . . . . . . . . .
+YELLOW THINKS
+VALUE 50, 20 NODES, 7.9 S
+YELLOW PLAYS D6
+
+   A B C D E F G H I J K
+ 1 . . . . . . . . . . .
+  2 . . . . . . . . . . .
+   3 . . . . . . . . . . .
+    4 . . . . . . . . . . .
+     5 . . . . . Y . . . . .
+      6 . . . Y . R . . . . .
+       7 . . . . . . . . . . .
+        8 . . . . . . . . . . .
+         9 . . . . . . . . . . .
+         10 . . . . . . . . . . .
+          11 . . . . . . . . . . .
+RED, TYPE A MOVE SUCH AS F6, OR Q TO STOP
+? L1
+RED, TYPE A MOVE SUCH AS F6, OR Q TO STOP
+? A12
+RED, TYPE A MOVE SUCH AS F6, OR Q TO STOP
+? B2
+RED PLAYS B2
+
+   A B C D E F G H I J K
+ 1 . . . . . . . . . . .
+  2 . R . . . . . . . . .
+   3 . . . . . . . . . . .
+    4 . . . . . . . . . . .
+     5 . . . . . Y . . . . .
+      6 . . . Y . R . . . . .
+       7 . . . . . . . . . . .
+        8 . . . . . . . . . . .
+         9 . . . . . . . . . . .
+         10 . . . . . . . . . . .
+          11 . . . . . . . . . . .
+YELLOW THINKS
+VALUE 150, 20 NODES, 7.6 S
+YELLOW PLAYS H4
+
+   A B C D E F G H I J K
+ 1 . . . . . . . . . . .
+  2 . R . . . . . . . . .
+   3 . . . . . . . . . . .
+    4 . . . . . . . Y . . .
+     5 . . . . . Y . . . . .
+      6 . . . Y . R . . . . .
+       7 . . . . . . . . . . .
+        8 . . . . . . . . . . .
+         9 . . . . . . . . . . .
+         10 . . . . . . . . . . .
+          11 . . . . . . . . . . .
+RED, TYPE A MOVE SUCH AS F6, OR Q TO STOP
+? Q
+ANOTHER GAME? (Y/N)
+READY.
+HALT

@@ -1,0 +1,20 @@
+YELLOW THINKS
+VALUE 1000000, 9 NODES, 1.2 S
+YELLOW PLAYS J4
+
+   A B C D E F G H I J K
+ 1 . . . . . . . . . . .
+  2 y y R . R . . . . . .
+   3 R y y R . . . . . R .
+    4 R . y y R y y y y y y
+     5 . R . y y R R R y R .
+      6 . . R . . Y R . . R .
+       7 . . . R . . . . . . .
+        8 . . . . . . . . . . .
+         9 . . . . . . . . . . .
+         10 . . . . . . . . . . .
+          11 . . . . . . . . . . .
+YELLOW WINS
+ANOTHER GAME? (Y/N)
+READY.
+HALT

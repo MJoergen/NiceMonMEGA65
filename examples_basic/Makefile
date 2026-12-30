@@ -51,6 +51,19 @@
 # test/gomoku_board.expected. BASIC keeps 31 keys typed ahead while a
 # program runs, so the keys of each test after RUN are 31 at most.
 #
+# hex.bas is Hex on a board of 11 by 11 in BASIC. The test types it into
+# BASIC in niceemu, with no card, sets the computer's look-ahead to 2
+# moves, its board to text, and RND's numbers, and plays red against it:
+# E6, which yellow swaps, then f6, L1 and A12, off the
+# board, which it refuses, B2, Q, and N. The output after RUN is compared
+# with test/hex.expected. hex_self is a game of the computer against
+# itself, 1 move ahead, whose end, with the stones that won in lower case,
+# is compared with test/hex_self.expected. hex_board plays a game with the
+# board drawn and the keys H, K, and SPACE, which yellow wins, with the
+# Nexys4DDR's 64K words of RAM, and compares the board's words of the
+# screen, the hexagons' glyphs in the font RAM, and the screen with
+# test/hex_board.expected.
+#
 # twinkle.bas plays Twinkle, Twinkle, Little Star on three voices with
 # PLAY. The test types it into BASIC in niceemu, with --step-time and
 # --wav, compares the verse that it prints with test/twinkle.expected,
@@ -107,7 +120,7 @@
 #
 # make          builds build/sieve.bin and build/mandelc.bin
 # make test     runs sieve.bas, chess.bas twice, connect4.bas twice,
-#               gomoku.bas twice,
+#               gomoku.bas twice, hex.bas three times,
 #               twinkle.bas, tunes.bas, mandelbrot.bas, mandelfn.bas,
 #               mandelc.bas, tennis.bas, maze.bas, and billiard.bas in
 #               niceemu, with -j side by side; make test-NAME runs one
@@ -156,8 +169,9 @@ $(MANDELC): mandelc.c $(NICEWASM) $(NICEASM) $(RUNTIME) | $(BUILD)
 # no other test writes, so that make -j runs them side by side. make test
 # runs them all, also after one that fails (-k), and prints the lines of
 # each together (-O).
-TESTS = sieve chess chess_board connect4 connect4_board gomoku gomoku_board twinkle tunes \
-        mandelbrot mandelfn mandelc tennis tennis_font tennis_online billiard maze
+TESTS = sieve chess chess_board connect4 connect4_board gomoku gomoku_board \
+        hex hex_self hex_board twinkle tunes mandelbrot mandelfn mandelc \
+        tennis tennis_font tennis_online billiard maze
 
 test:
 	@$(MAKE) -k -Otarget --no-print-directory $(TESTS:%=test-%)
@@ -219,6 +233,30 @@ test-gomoku_board: $(RAM_64K)
 	  -i test/build/gomoku_board.in $(RAM_64K) | sed -n -e '/^ffff0000:/,$$p' > test/build/gomoku_board.out
 	@if cmp -s test/gomoku_board.expected test/build/gomoku_board.out; then echo "PASS gomoku_board"; \
 	else echo "FAIL gomoku_board"; diff test/gomoku_board.expected test/build/gomoku_board.out; exit 1; fi
+
+test-hex:
+	{ cat hex.bas; printf '30 LOOKAHEAD = 2\n50 DRAWN = 0\n4620 SEED = RND(-1)\nRUN\nR\nE6\nf6\nL1\nA12\nB2\nQ\nNHALT\n'; } \
+	  | tr '\n' '\r' > test/build/hex.in
+	$(EMU) --step-time -n 100000000 -i test/build/hex.in $(ROM_TEST) \
+	  | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' > test/build/hex.out
+	@if cmp -s test/hex.expected test/build/hex.out; then echo "PASS hex"; \
+	else echo "FAIL hex"; diff test/hex.expected test/build/hex.out; exit 1; fi
+
+test-hex_self:
+	{ cat hex.bas; printf '30 LOOKAHEAD = 1\n50 DRAWN = 0\n4620 SEED = RND(-1)\nRUN\nN\nNHALT\n'; } \
+	  | tr '\n' '\r' > test/build/hex_self.in
+	$(EMU) --step-time -n 200000000 -i test/build/hex_self.in $(ROM_TEST) \
+	  | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' | tail -n 20 > test/build/hex_self.out
+	@if cmp -s test/hex_self.expected test/build/hex_self.out; then echo "PASS hex_self"; \
+	else echo "FAIL hex_self"; diff test/hex_self.expected test/build/hex_self.out; exit 1; fi
+
+test-hex_board: $(RAM_64K)
+	{ cat hex.bas; printf '30 LOOKAHEAD = 2\n4620 SEED = RND(-1)\nRUN\nR\nh k k k k k k k k k k k '; } \
+	  | tr '\n' '\r' > test/build/hex_board.in
+	$(EMU) --step-time -s -n 200000000 -d 0xFFFF0000:1280 -d 0xFFFE1800:128 \
+	  -i test/build/hex_board.in $(RAM_64K) | sed -n -e '/^ffff0000:/,$$p' > test/build/hex_board.out
+	@if cmp -s test/hex_board.expected test/build/hex_board.out; then echo "PASS hex_board"; \
+	else echo "FAIL hex_board"; diff test/hex_board.expected test/build/hex_board.out; exit 1; fi
 
 test-twinkle:
 	{ cat twinkle.bas; printf 'RUN\nHALT\n'; } | tr '\n' '\r' > test/build/twinkle.in
