@@ -110,7 +110,7 @@
 #               gomoku.bas twice,
 #               twinkle.bas, tunes.bas, mandelbrot.bas, mandelfn.bas,
 #               mandelc.bas, tennis.bas, maze.bas, and billiard.bas in
-#               niceemu
+#               niceemu, with -j side by side; make test-NAME runs one
 # make clean    removes build/ and test/build/
 #
 # Needs Python 3, and for mandelc.bin clang with the wasm32 target and
@@ -152,48 +152,75 @@ $(MANDELC): mandelc.c $(NICEWASM) $(NICEASM) $(RUNTIME) | $(BUILD)
 	CLANG=$(CLANG) $(PYTHON) $(NICE_CPU)/translator/nicebuild.py --entries 0x4B000 --export mandel \
 	  --limit 0x4DC00 --inline-fpu -o $@ mandelc.c
 
-test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST) $(RAM_64K)
+# Each test is a target of its own, test-NAME, whose files in test/build/
+# no other test writes, so that make -j runs them side by side. make test
+# runs them all, also after one that fails (-k), and prints the lines of
+# each together (-O).
+TESTS = sieve chess chess_board connect4 connect4_board gomoku gomoku_board twinkle tunes \
+        mandelbrot mandelfn mandelc tennis tennis_font tennis_online billiard maze
+
+test:
+	@$(MAKE) -k -Otarget --no-print-directory $(TESTS:%=test-%)
+
+.PHONY: $(TESTS:%=test-%)
+$(TESTS:%=test-%): $(ROM_TEST) | test/build
+
+test-sieve: test/build/sieve.img
 	printf 'RUN "EXAMPLES/SIEVE"\rHALT\r' > test/build/sieve.in
 	$(EMU) -s -n 100000000 --step-time --sd0 test/build/sieve.img -i test/build/sieve.in \
 	  $(ROM_TEST) | sed -e '/^Halted/,$$d' > test/build/sieve.out
 	@if cmp -s test/sieve.expected test/build/sieve.out; then echo "PASS sieve"; \
 	else echo "FAIL sieve"; diff test/sieve.expected test/build/sieve.out; exit 1; fi
+
+test-chess:
 	{ cat chess.bas; printf '30 THINKSECONDS = 2\n50 DRAWN = 0\n6230 SEED = RND(-5)\nRUN\nW\ne2e4\ne2e5\nd2d4\ng1f3\n'; } \
 	  | tr '\n' '\r' > test/build/chess.in
 	$(EMU) --step-time -n 95000000 -i test/build/chess.in $(ROM_TEST) \
 	  | sed -e '1,/^RUN/d' -e '/Stopped at the step limit/{s/Stopped at.*//;q;}' > test/build/chess.out
 	@if cmp -s test/chess.expected test/build/chess.out; then echo "PASS chess"; \
 	else echo "FAIL chess"; diff test/chess.expected test/build/chess.out; exit 1; fi
+
+test-chess_board: $(RAM_64K)
 	{ cat chess.bas; printf '30 THINKSECONDS = 2\n6230 SEED = RND(-5)\nRUN\nW\ne2e4\ne2e5\nd2d4\ng1f3\n'; } \
 	  | tr '\n' '\r' > test/build/chess_board.in
 	$(EMU) --step-time -s -n 100000000 -d 0xFFFF0000:1280 -d 0xFFFE1800:1536 \
 	  -i test/build/chess_board.in $(RAM_64K) | sed -n -e '/^ffff0000:/,$$p' > test/build/chess_board.out
 	@if cmp -s test/chess_board.expected test/build/chess_board.out; then echo "PASS chess_board"; \
 	else echo "FAIL chess_board"; diff test/chess_board.expected test/build/chess_board.out; exit 1; fi
+
+test-connect4:
 	{ cat connect4.bas; printf '30 LOOKAHEAD = 4\n40 DRAWN = 0\nRUN\nR\nx11111111Y4QNHALT\n'; } \
 	  | tr '\n' '\r' > test/build/connect4.in
 	$(EMU) --step-time -n 100000000 -i test/build/connect4.in $(ROM_TEST) \
 	  | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' > test/build/connect4.out
 	@if cmp -s test/connect4.expected test/build/connect4.out; then echo "PASS connect4"; \
 	else echo "FAIL connect4"; diff test/connect4.expected test/build/connect4.out; exit 1; fi
+
+test-connect4_board: $(RAM_64K)
 	{ cat connect4.bas; printf '30 LOOKAHEAD = 4\nRUN\nR\nx1111111'; } \
 	  | tr '\n' '\r' > test/build/connect4_board.in
 	$(EMU) --step-time -s -n 100000000 -d 0xFFFF0000:1920 -d 0xFFFE1800:576 \
 	  -i test/build/connect4_board.in $(RAM_64K) | sed -n -e '/^ffff0000:/,$$p' > test/build/connect4_board.out
 	@if cmp -s test/connect4_board.expected test/build/connect4_board.out; then echo "PASS connect4_board"; \
 	else echo "FAIL connect4_board"; diff test/connect4_board.expected test/build/connect4_board.out; exit 1; fi
+
+test-gomoku:
 	{ cat gomoku.bas; printf '50 DRAWN = 0\nRUN\nB\nH8\nh8\nH0\nH9\nH10\nG9\nJ9\nK9\nYQ\nN'; } \
 	  | tr '\n' '\r' > test/build/gomoku.in
 	$(EMU) --step-time -n 400000000 -i test/build/gomoku.in $(ROM_TEST) \
 	  | sed -e '1,/^RUN/d' -e '/Stopped at the step limit/{s/Stopped at.*//;q;}' > test/build/gomoku.out
 	@if cmp -s test/gomoku.expected test/build/gomoku.out; then echo "PASS gomoku"; \
 	else echo "FAIL gomoku"; diff test/gomoku.expected test/build/gomoku.out; exit 1; fi
+
+test-gomoku_board: $(RAM_64K)
 	{ cat gomoku.bas; printf 'RUN\nB\n kkl kkkk \033[Bjh kllll llllll '; } \
 	  | tr '\n' '\r' > test/build/gomoku_board.in
 	$(EMU) --step-time -s -n 400000000 -d 0xFFFF0000:1600 -d 0xFFFE1800:448 \
 	  -i test/build/gomoku_board.in $(RAM_64K) | sed -n -e '/^ffff0000:/,$$p' > test/build/gomoku_board.out
 	@if cmp -s test/gomoku_board.expected test/build/gomoku_board.out; then echo "PASS gomoku_board"; \
 	else echo "FAIL gomoku_board"; diff test/gomoku_board.expected test/build/gomoku_board.out; exit 1; fi
+
+test-twinkle:
 	{ cat twinkle.bas; printf 'RUN\nHALT\n'; } | tr '\n' '\r' > test/build/twinkle.in
 	$(EMU) -s -n 60000000 --step-time --wav test/build/twinkle.wav -i test/build/twinkle.in \
 	  $(ROM_TEST) | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' > test/build/twinkle.out
@@ -202,6 +229,8 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST) $(RAM_64K)
 	    sys.exit(not 21 <= w.getnframes() / w.getframerate() <= 23)' test/build/twinkle.wav; \
 	then echo "PASS twinkle"; \
 	else echo "FAIL twinkle"; diff test/twinkle.expected test/build/twinkle.out; exit 1; fi
+
+test-tunes:
 	{ cat tunes.bas; printf 'RUN\nHALT\n'; } | tr '\n' '\r' > test/build/tunes.in
 	$(EMU) -s -n 120000000 --step-time --wav test/build/tunes.wav -i test/build/tunes.in \
 	  $(ROM_TEST) | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' > test/build/tunes.out
@@ -210,27 +239,43 @@ test: test/build/sieve.img test/build/mandelc.img $(ROM_TEST) $(RAM_64K)
 	    sys.exit(not 48 <= w.getnframes() / w.getframerate() <= 52)' test/build/tunes.wav; \
 	then echo "PASS tunes"; \
 	else echo "FAIL tunes"; diff test/tunes.expected test/build/tunes.out; exit 1; fi
+
+test-mandelbrot:
 	{ cat mandelbrot.bas; printf '375 $(PICTURE)\n395 PRINT "PICTURE "; S\nRUN\n \nHALT\n'; } \
 	  | tr '\n' '\r' > test/build/mandelbrot.in
 	$(EMU) -s -n 400000000 --step-time -i test/build/mandelbrot.in \
 	  $(ROM_TEST) | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' > test/build/mandelbrot.out
 	@if cmp -s test/mandelbrot.expected test/build/mandelbrot.out; then echo "PASS mandelbrot"; \
 	else echo "FAIL mandelbrot"; diff test/mandelbrot.expected test/build/mandelbrot.out; exit 1; fi
+
+test-mandelfn:
 	{ cat mandelfn.bas; printf '305 $(PICTURE)\n325 PRINT "PICTURE "; S\nRUN\n \nHALT\n'; } \
 	  | tr '\n' '\r' > test/build/mandelfn.in
 	$(EMU) -s -n 200000000 --step-time -i test/build/mandelfn.in \
 	  $(ROM_TEST) | sed -e '1,/^RUN/d' -e '/^Halted/,$$d' > test/build/mandelfn.out
 	@if cmp -s test/mandelfn.expected test/build/mandelfn.out; then echo "PASS mandelfn"; \
 	else echo "FAIL mandelfn"; diff test/mandelfn.expected test/build/mandelfn.out; exit 1; fi
+
+test-mandelc: test/build/mandelc.img
 	printf 'RUN "EXAMPLES/MANDELC"\r \rHALT\r' > test/build/mandelc.in
 	$(EMU) -s -n 100000000 --step-time --sd0 test/build/mandelc.img -i test/build/mandelc.in \
 	  $(ROM_TEST) | sed -e '/^Halted/,$$d' > test/build/mandelc.out
 	@if cmp -s test/mandelc.expected test/build/mandelc.out; then echo "PASS mandelc"; \
 	else echo "FAIL mandelc"; diff test/mandelc.expected test/build/mandelc.out; exit 1; fi
-	$(PYTHON) test/tennis.py $(ROM_TEST) & sprites=$$!; \
-	  $(PYTHON) test/tennis.py --font $(RAM_64K); font=$$?; wait $$sprites && exit $$font
+
+test-tennis:
+	$(PYTHON) test/tennis.py $(ROM_TEST)
+
+test-tennis_font: $(RAM_64K)
+	$(PYTHON) test/tennis.py --font $(RAM_64K)
+
+test-tennis_online:
 	$(PYTHON) test/tennis_online.py $(ROM_TEST)
+
+test-billiard:
 	$(PYTHON) test/billiard.py $(ROM_TEST)
+
+test-maze: $(RAM_64K)
 	{ cat maze.bas; printf '30 SEED = RND(-1)\n$(MAZE_EXIT)\nRUN\n2GXWDAS'; } \
 	  | tr '\n' '\r' > test/build/maze.in
 	$(EMU) --step-time -s -n 60000000 -d 0xFFFF0000:2560 -d 0xFFFE1800:32 -d 0xFFFD0000:2 \
@@ -266,7 +311,7 @@ $(RAM_64K): $(ROM_TEST)
 	mkdir -p test/build
 	{ cat $(ROM_TEST); echo 'FFFFFF9E 00010000'; } > $@
 
-$(BUILD):
+$(BUILD) test/build:
 	mkdir -p $@
 
 clean:

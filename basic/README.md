@@ -2747,7 +2747,8 @@ make names the target that failed. These are the steps:
    `FOR`, arrays, `GOTO`, `PEEK`, `RND`, and `KEY`, and compares the
    variables, and the arrays, after each call too. Last come 160
    functions on whole numbers, and 160 procedures with `LOCAL`s like
-   them, each run in two machines, of which one compiles them.
+   them, each run in two machines, of which one compiles them. It runs
+   half as many `niceemu`s at a time as the host has CPUs, and at most 8.
 6. **The benchmarks.** `test/bench.py` types Rugg/Feldman's
    benchmarks 1 to 8, the sieve, and `str.bas`, which fills the heap
    with strings until it is swept, in `bench/`, and checks their

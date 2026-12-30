@@ -69,7 +69,7 @@ jobs:
       - run: make -C nice_cpu/emulator build
       # nice_cpu's demo under the monitor, the monitor, and BASIC, on niceemu
       - run: make -C demo test
-      - run: make -C monitor test
+      - run: make -C monitor -j4 test
       - run: make -C basic -j4 test
       - run: make -C tls test
       - run: make linktest
@@ -87,7 +87,7 @@ jobs:
       # The clients of tools/lib/sshpeer.py, and OpenSSH's ssh
       - run: make sshtest
       - run: make tcpsoak
-      - run: make weathertest
+      - run: make -j4 weathertest
       - run: make sdtest
 
   lint:

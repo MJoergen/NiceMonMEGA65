@@ -46,16 +46,21 @@ has set its LOCALs back, as the error is the call's, and the lines have
 not, so these are not compared then. The LOCALs are among the variables
 that each call sets first, so that this does not reach the next call.
 
+The programs are made one after another, as they come from one random
+sequence, and their runs of niceemu go side by side, JOBS at a time.
+
 Exits with status 1 when a pair differs. Only the Python standard
 library is used.
 """
 
+import os
 import random
 import re
 import subprocess
 import sys
 import tempfile
-from typing import Dict, List
+from concurrent.futures import Future, ThreadPoolExecutor
+from typing import Dict, Iterator, List, Tuple
 
 SEED = 219
 PROGRAMS = 5
@@ -68,6 +73,9 @@ WORD_PROGRAMS = 8
 PROC_PROGRAMS = 20
 PER_PROC = 20
 STEPS = 1_000_000_000
+# The runs at a time: half the CPUs, as make -j runs other tests beside this one
+JOBS = max(1, min(8, (os.cpu_count() or 1) // 2))
+POOL = ThreadPoolExecutor(JOBS)
 MAX_LINE = 240                          # the characters of a DEF, below BASIC's 254
 
 BINARY = ["+", "-", "*", "/"] * 4 + ["^", " DIV ", " MOD ", " AND ", " OR ", " XOR ", "<<", ">>",
@@ -342,6 +350,11 @@ def run(emu: str, rom: str, typed: List[str]) -> List[str]:
                               capture_output=True, text=True).stdout.splitlines()
 
 
+def start(emu: str, rom: str, typed: List[str]) -> "Future[List[str]]":
+    """run, in the background, once fewer than JOBS others run."""
+    return POOL.submit(run, emu, rom, typed)
+
+
 def answers(typed: List[str], out: List[str]) -> List[List[str]]:
     """What each typed line printed, up to its READY., in their order."""
     shown: List[List[str]] = []
@@ -363,9 +376,9 @@ def answers(typed: List[str], out: List[str]) -> List[List[str]]:
     return shown
 
 
-def check_lined(emu: str, rom: str, r: random.Random, programs: int) -> int:
+def check_lined(emu: str, rom: str, r: random.Random, programs: int) -> Iterator[int]:
     """The functions over lines, with loops, arrays, and GOTOs when ARRAYS
-    has names: the pairs that differ."""
+    has names: 0 once their runs are started, then the pairs that differ."""
     what = "looped" if ARRAYS else "lines"
     fill = ("Z=RND(-1):FOR K=0 TO 3:P(K)=K*1.5-1:Q%(K,0)=K-2:Q%(K,1)=3-K:NEXT" if ARRAYS
             else "Z=0")
@@ -375,6 +388,7 @@ def check_lined(emu: str, rom: str, r: random.Random, programs: int) -> int:
     show = "?" + ';" ";'.join(f"PEEK(POINTER({n}));PEEK(POINTER({n})+1)" for n in names[:5])
     show2 = "?" + ';" ";'.join(f"PEEK(POINTER({n}));PEEK(POINTER({n})+1)" for n in names[5:])
     bad = values = calls = 0
+    runs: List[Tuple[List[List[str]], List[str], int, "Future[List[str]]"]] = []
     for _ in range(programs):
         functions = [lined(r, k) for k in range(LINED)]
         typed = [line for f in functions for line in f] + ["DIM P(3), Q%(3,1)"]
@@ -385,7 +399,10 @@ def check_lined(emu: str, rom: str, r: random.Random, programs: int) -> int:
                 lines += ["A=2.5:B=-3:I%=12:C=1:L1=0:L2=0:X=8:Y=9:R=0", fill,
                           f"R=FNF{k}({argument(r)},{argument(r)})", show, show2, sums]
             typed += lines + [f"COMPILE FNF{k}"] + lines
-        shown = answers(typed + ["VARS"], run(emu, rom, typed + ["VARS", "HALT"]))
+        runs.append((functions, typed, first, start(emu, rom, typed + ["VARS", "HALT"])))
+    yield 0
+    for functions, typed, first, out in runs:
+        shown = answers(typed + ["VARS"], out.result())
         n = 6 * CALLS
         for k, f in enumerate(functions):
             got = shown[first + k * (2 * n + 1):first + (k + 1) * (2 * n + 1)]
@@ -405,7 +422,7 @@ def check_lined(emu: str, rom: str, r: random.Random, programs: int) -> int:
     print(f"{'FAIL' if bad else 'PASS'} basic compile_{what}: {programs * LINED} functions over "
           f"lines, {values} values and {calls - values} errors"
           + ("" if bad else ", each the same compiled"))
-    return bad
+    yield bad
 
 
 WORDS = ["0", "1", "2", "3", "7", "-1", "-2", "0x10", "100000"] * 4 + [
@@ -568,8 +585,8 @@ def worded(r: random.Random, k: int, proc: bool = False) -> List[str]:
             return f.text
 
 
-def unset(k: int, one: List[str], got: List[List[str]]) -> List[List[str]]:
-    """The answers of procedure K, with its LOCALs blank after each call
+def unset(names_local: List[str], one: List[str], got: List[List[str]]) -> List[List[str]]:
+    """The answers of a procedure, with its LOCALs blank after each call
     that ended with an error."""
     names = ["A%", "B%", "C%", "D%", "I%", "G%"]
     out = [list(a) for a in got]
@@ -578,17 +595,20 @@ def unset(k: int, one: List[str], got: List[List[str]]) -> List[List[str]]:
             continue
         if i + 1 < len(out) and len(out[i + 1]) == 1:
             values = out[i + 1][0].split(" ")
-            out[i + 1] = [" ".join("-" if n in LOCALS[k] else v for n, v in zip(names, values))]
+            out[i + 1] = [" ".join("-" if n in names_local else v for n, v in zip(names, values))]
     return out
 
 
-def check_words(emu: str, rom: str, r: random.Random, programs: int, proc: bool = False) -> int:
+def check_words(emu: str, rom: str, r: random.Random, programs: int,
+                proc: bool = False) -> Iterator[int]:
     """The functions on whole numbers, or the procedures, in a machine
     that compiles them and in one that does not, as a variable with no
-    value gets one in the first call: the functions that differ."""
+    value gets one in the first call: 0 once their runs are started, then
+    the functions that differ."""
     bad = values = calls = compiled = 0
     name, what = ("PROCF", "procedures") if proc else ("FNF", "functions")
     count = PER_PROC if proc else LINED
+    runs = []
     for _ in range(programs):
         functions = [worded(r, k, proc) for k in range(count)]
         program = [line for f in functions for line in f] + ["DIM P(3), W%(3), Q%(3,3)"]
@@ -608,16 +628,20 @@ def check_words(emu: str, rom: str, r: random.Random, programs: int, proc: bool 
                 if c == 0 and not early[k]:
                     one.append(f"COMPILE {name}{k}")
             typed.append(one)
-        both = []
+        pair = []
         for compile_ in (False, True):
             lines = program + [line if compile_ or line[:2] != "CO" else "REM" + line[7:]
                                for one in typed for line in one]
-            both.append(answers(lines + ["VARS"], run(emu, rom, lines + ["VARS", "HALT"])))
-        at = len(program)
+            pair.append((lines, start(emu, rom, lines + ["VARS", "HALT"])))
+        local = [list(LOCALS[k]) if proc else [] for k in range(count)]
+        runs.append((functions, typed, len(program), pair, local))
+    yield 0
+    for functions, typed, at, pair, local in runs:
+        both = [answers(lines + ["VARS"], out.result()) for lines, out in pair]
         for k, (f, one) in enumerate(zip(functions, typed)):
             before, after = (b[at:at + len(one)] for b in both)
             if proc:
-                before, after = unset(k, one, before), unset(k, one, after)
+                before, after = unset(local[k], one, before), unset(local[k], one, after)
             calls += CALLS
             values += sum(len(a) == 1 and a[0][:1] in "-.0123456789" for line, a in zip(one, before)
                           if line.startswith(("?FN", "PROC")))
@@ -634,15 +658,14 @@ def check_words(emu: str, rom: str, r: random.Random, programs: int, proc: bool 
     print(f"{'FAIL' if bad else 'PASS'} basic compile_{'procs' if proc else 'words'}: "
           f"{programs * count} {what} on whole numbers, {values} values and {calls - values} errors"
           + ("" if bad else ", each the same compiled"))
-    return bad
+    yield bad
 
 
-def main() -> None:
-    if len(sys.argv) != 3:
-        sys.exit(str(__doc__).split("\n\n")[1])
-    emu, rom = sys.argv[1:]
-    r = random.Random(SEED)
+def check_random(emu: str, rom: str, r: random.Random) -> Iterator[int]:
+    """The functions on one line: 0 once their runs are started, then the
+    pairs that differ."""
     bad = values = 0
+    runs = []
     for _ in range(PROGRAMS):
         program = [definition(r, k) for k in range(PER_PROGRAM)]
         typed = program + ["R=0:A=2.5:B=-3:I%=12"]
@@ -652,8 +675,11 @@ def main() -> None:
                      '?"=";PEEK(POINTER(R));" ";PEEK(POINTER(R)+1)' for _ in range(CALLS)]
             typed += calls + [f"COMPILE FNF{k}"] + calls
         # HALT comes last, as the keys typed while VARS lists wait in a ring of 31
-        shown = answers(typed + ["VARS"], run(emu, rom, typed + ["VARS", "HALT"]))
-        step = 2 * CALLS + 1
+        runs.append((program, typed, first, start(emu, rom, typed + ["VARS", "HALT"])))
+    yield 0
+    step = 2 * CALLS + 1
+    for program, typed, first, out in runs:
+        shown = answers(typed + ["VARS"], out.result())
         for k, text in enumerate(program):
             got = shown[first + k * step:first + (k + 1) * step]
             before, compiled, after = got[:CALLS], got[CALLS], got[CALLS + 1:]
@@ -671,12 +697,23 @@ def main() -> None:
         bad += 1
     print(f"{'FAIL' if bad else 'PASS'} basic compile_random: {total} functions, {values} values and "
           f"{total * CALLS - values} errors" + ("" if bad else ", each the same compiled"))
-    bad += check_lined(emu, rom, r, LINED_PROGRAMS)
+    yield bad
+
+
+def main() -> None:
+    if len(sys.argv) != 3:
+        sys.exit(str(__doc__).split("\n\n")[1])
+    emu, rom = sys.argv[1:]
+    r = random.Random(SEED)
+    checks = [check_random(emu, rom, r), check_lined(emu, rom, r, LINED_PROGRAMS)]
+    for check in checks:
+        next(check)
     ARRAYS.extend(["P", "Q%"])
-    bad += check_lined(emu, rom, r, LOOPED_PROGRAMS)
-    bad += check_words(emu, rom, r, WORD_PROGRAMS)
-    bad += check_words(emu, rom, r, PROC_PROGRAMS, True)
-    sys.exit(1 if bad else 0)
+    more = [check_lined(emu, rom, r, LOOPED_PROGRAMS), check_words(emu, rom, r, WORD_PROGRAMS),
+            check_words(emu, rom, r, PROC_PROGRAMS, True)]
+    for check in more:
+        next(check)
+    sys.exit(1 if sum([next(check) for check in checks + more]) else 0)
 
 
 if __name__ == "__main__":

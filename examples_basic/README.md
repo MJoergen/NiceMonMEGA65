@@ -148,7 +148,9 @@ compares what each prints, or for `maze.bas` its screen, with its file in
 plays its online
 game on two `niceemu`s, and another shoots
 in `billiard.bas`, and checks where the balls go. It
-needs mtools and `mkfs.fat` for the card. `make weathertest` at the top
+needs mtools and `mkfs.fat` for the card. `make -C examples_basic -j test`
+runs them side by side, and `make -C examples_basic test-chess` that of
+`chess.bas` alone. `make weathertest` at the top
 runs it, and `weather.bas` against a server of the test
 ([CONTRIBUTING.md](../CONTRIBUTING.md#the-examples)).
 

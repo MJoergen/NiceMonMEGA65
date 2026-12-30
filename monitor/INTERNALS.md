@@ -656,8 +656,9 @@ Both run the ROM of the tests, `../build/rom_test.bin`, which joins the
 images of the tests, with the version `V9.9`, so that the expected
 output does not change with every commit. The tests of FAT32 type
 BASIC's `DIR`, `LOAD`, `SAVE`, and `DELETE`, but they are here, as they
-test FAT32. The test needs `FOLDER=NICE`, the default. It runs these
-steps in order:
+test FAT32. The test needs `FOLDER=NICE`, the default. It has these
+steps, side by side with `make -C monitor -j test`, and
+`make -C monitor test-fatw` runs the test `fatw` alone:
 
 1. **The layout.** nice_cpu's `nicefmt` checks the sources and the
    tests' `.nasm` files. `tools/ram_map.py` checks the table of
@@ -825,7 +826,7 @@ The suites of `test/fat_runs.py`, step 7:
 | `fatappend` | Mode 3 of `fs_open`, to append, and `fs_size` of a file opened to write (`lfn.img` and `seek.img`, issue #186): appends to a new file, inside a sector, at a sector's end inside a cluster, at a cluster's end, and of nothing, `fs_size` while it is written, and the errors; and appends to a file of 293 clusters, to whole clusters, to an empty file, to a broken chain, and to a chain in another order. |
 | `fatcwd` | The current folder (`path.img`, with `cwd.img`, whose `GAMES` is a file, in slot 1, issue #217): `fs_chdir` down one level and two, with and without a leading `/`, with a `/` at its end, by a long name and by its 8.3 name, `..` up, and -20 in `NICE`; `fs_cwd`'s text and length after each; files opened, written, appended, and deleted by plain names, and those of `NICE` by `/NAME`; the empty name of mode 2; the errors -20, -21, and -22, and a text that would pass 255 characters, which keep the folder; `fs_mount`, which sets `NICE`, also of a slot with no card, and of a slot that is not there, which keeps the folder; a mount that the ROM does on its own, which keeps it; and a card without the folder, -33, with `/NAME` and `fs_chdir` of `/` working. |
 
-`make test FAT_SUITES=fatapi` runs one suite; `FAT_SUITES=` none.
+`make test-fatapi` runs one suite, and `make test FAT_SUITES=` none.
 
 `test/basload.py` tests the loader of BASIC's image from a card,
 `monitor_basic.nasm`, on the ROM of the tests with "keep" cleared, as a
@@ -915,7 +916,7 @@ elsewhere: BASIC's `cmds` shows the addresses of the dispatch
 table, and the table of "The ROM's words" changes with the code, which
 `make romsize` writes again. To run one test of the
 loop, run `make test FAT_SUITES=` and read its `build/NAME.out`; to run
-one suite, `make test FAT_SUITES=NAME`, whose output is
+one suite, `make test-NAME`, whose output is
 `build/NAME.out`. A suite's output is the new expected file as it
 stands: check it, then copy it to `test/NAME.expected`.
 

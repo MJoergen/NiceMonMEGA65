@@ -8,7 +8,8 @@
 #               monitor's RAM in INTERNALS.md, and runs the ROM of the
 #               tests, ../build/rom_test.bin, in niceemu with the inputs
 #               below, alone and with the programs of test/ at 0x40000, and
-#               compares the output with test/*.expected
+#               compares the output with test/*.expected; with -j side by
+#               side, and make test-NAME runs one
 # make clean    removes build/
 #
 # ../rom.mk has the ROM: its three images, assembled apart (issue #152),
@@ -357,7 +358,7 @@ DUMP_nobc     = -d 0x41100:23
 MAX_STEPS = 10000000
 # The suites of test/fat_runs.py, each of several runs on the cards of
 # test/fat_image.py, compared with test/SUITE.expected: make test
-# FAT_SUITES=fatapi runs one
+# FAT_SUITES=fatapi leaves out the others, and make test-fatapi runs one
 FAT_SUITES = fatstate fatload fattab fatdrop fatchain fatlfn fatmount fatgeo fatinfo \
              fatfull fatrows fatapi fatpath fatseek fatappend fatcwd
 # The first sector of fat32.img's FAT32 partition (test/fat_image.py), and
@@ -390,24 +391,55 @@ FAT32_START_BYTES = $(shell echo $$(($(FAT32_START) * 512)))
 # the image did not (test/fat_tool.py diff, the dates masked for time)
 # and the order of its sector writes, from a second run with -t
 # (test/fat_tool.py order).
-test: fmt $(ROM_TEST) $(BUILD)/monitor_8k.bin $(BUILD)/monitor_4k.bin $(BUILD)/hello.bin \
-      $(BUILD)/sd.bin $(BUILD)/arp.bin $(BUILD)/udp.bin $(BUILD)/net.bin $(BUILD)/nobc.bin \
-      $(BUILD)/netdhcp.bin $(BUILD)/dns.bin $(BUILD)/lease.bin $(BUILD)/fpu.bin $(BUILD)/fs.bin $(BUILD)/fsw.bin \
-      $(BUILD)/hal16.bin $(BUILD)/hal17.bin $(BUILD)/hal18.bin $(BUILD)/links.bin $(FAT_IMAGES) \
-      $(BUILD)/version_test.nasm
+#
+# Each test is a target of its own, test-NAME, whose files in build/ and
+# cards no other test writes, so that make -j runs them side by side. make
+# test runs them all, also after one that fails (-k), and prints the lines
+# of each together (-O). inputs writes what is typed in RUN_TESTS, and the
+# images of sd_write.
+SCRIPT_TESTS = ring dhcp dns lease bgdhcp rtc basload
+RUN_TESTS    = scroll sd_write arp udp net nobc fpu fs fsw hal16 hal17 hal18 links fat fatw \
+               fatl tab fatlw fatbad fat1 fatnone clock clockpast hello reset hello_c
+TESTS        = $(SCRIPT_TESTS) romsize $(FAT_SUITES) $(RUN_TESTS)
+
+test:
+	@$(MAKE) -k -Otarget --no-print-directory fmt $(TESTS:%=test-%)
+
+.PHONY: check-folder inputs $(TESTS:%=test-%)
+$(TESTS:%=test-%): check-folder $(ROM_TEST)
+$(FAT_SUITES:%=test-%) $(RUN_TESTS:%=test-%) test-basload: $(FAT_IMAGES)
+
+check-folder:
 	@test '$(FOLDER_UC)' = NICE || { echo "make test needs FOLDER=NICE, not $(FOLDER)"; exit 1; }
+
+test-ring: $(BUILD)/monitor_8k.bin $(BUILD)/monitor_4k.bin
 	@$(PYTHON) test/ring.py $(EMU) $(ROM_TEST):32768 \
 	  $(BUILD)/monitor_8k.bin:8192 $(BUILD)/monitor_4k.bin:4096
+
+test-dhcp: $(BUILD)/netdhcp.bin
 	@$(PYTHON) test/dhcp.py $(EMU) $(ROM_TEST) $(BUILD)/netdhcp.bin \
 	  test/dhcp.expected $(BUILD)/dhcp.out
+
+test-dns: $(BUILD)/dns.bin
 	@$(PYTHON) test/dns.py $(EMU) $(ROM_TEST) $(BUILD)/dns.bin \
 	  test/dns.expected $(BUILD)/dns.out
+
+test-lease: $(BUILD)/lease.bin
 	@$(PYTHON) test/lease.py $(EMU) $(ROM_TEST) $(BUILD)/lease.bin
-	@$(PYTHON) test/bgdhcp.py $(EMU) $(ROM_TEST)
-	@$(PYTHON) test/rtc.py $(EMU) $(ROM_TEST)
-	@$(PYTHON) test/fat_runs.py $(EMU) $(ROM_TEST) $(BUILD) $(FAT_SUITES)
+
+test-bgdhcp test-rtc: test-%:
+	@$(PYTHON) test/$*.py $(EMU) $(ROM_TEST)
+
+test-basload:
 	@$(PYTHON) test/basload.py $(EMU) $(ROM_TEST) $(BUILD)
+
+$(FAT_SUITES:%=test-%): test-%: $(BUILD)/hello.bin
+	@$(PYTHON) test/fat_runs.py $(EMU) $(ROM_TEST) $(BUILD) $*
+
+test-romsize: $(BUILD)/version_test.nasm
 	@$(ROMSIZE)
+
+inputs: | $(BUILD)
 	@printf '$(RUN)' > $(BUILD)/run.txt
 	@printf '$(HAL16)' > $(BUILD)/hal16.txt
 	@printf '$(HAL17)' > $(BUILD)/hal17.txt
@@ -431,14 +463,18 @@ test: fmt $(ROM_TEST) $(BUILD)/monitor_8k.bin $(BUILD)/monitor_4k.bin $(BUILD)/h
 	@printf '$(CLOCKPAST_WORDS)' > $(BUILD)/clockpast.bin
 	@$(PYTHON) test/sd_image.py $(BUILD)/sd.img
 	@$(PYTHON) test/sd_image.py --written $(BUILD)/sd_written.img
-	@fail=0; \
+
+# The programs of RUN_TESTS
+$(foreach t,arp udp net nobc fpu fs fsw hal16 hal17 hal18 links hello hello_c,\
+  $(eval test-$(t): $(BUILD)/$(t).bin))
+test-sd_write: $(BUILD)/sd.bin
+test-reset: $(BUILD)/hello.bin
+$(RUN_TESTS:%=test-%): test-%: inputs
+	@t=$*; \
 	cards() { sd=; \
 	  if [ -n "$$base0" ]; then cp --sparse=always $$base0 $(BUILD)/$${t}0.img; sd="--sd0 $(BUILD)/$${t}0.img"; fi; \
 	  if [ -n "$$base1" ]; then rm -f $(BUILD)/$${t}1.img; cp --sparse=always $$base1 $(BUILD)/$${t}1.img; \
 	    if [ -n "$$ro1" ]; then chmod a-w $(BUILD)/$${t}1.img; fi; sd="$$sd --sd1 $(BUILD)/$${t}1.img"; fi; }; \
-	for t in scroll sd_write arp udp net nobc fpu fs fsw hal16 hal17 hal18 links fat fatw fatl tab fatlw fatbad fat1 fatnone \
-	           clock clockpast \
-	           hello reset hello_c; do \
 	  opts=; rom=$(ROM_TEST); base0=; base1=; ro1=; mask=; \
 	  case $$t in \
 	    scroll) prog=; input=scroll; dump='$(DUMP_scroll)';; \
@@ -480,8 +516,7 @@ test: fmt $(ROM_TEST) $(BUILD)/monitor_8k.bin $(BUILD)/monitor_4k.bin $(BUILD)/h
 	      opts="--sd0 $(BUILD)/fat/nonice.img --sd1 $(BUILD)/fat/nicefile.img";; \
 	    hello) prog=$(BUILD)/hello.bin; input=run; dump='$(DUMP_hello)';; \
 	    reset) prog=$(BUILD)/hello.bin; input=reset; dump='$(DUMP_hello)';; \
-	    hello_c) prog=$(BUILD)/hello_c.bin; input=run; dump='$(DUMP_hello_c)'; \
-	      $(MAKE) --no-print-directory $$prog || exit 1;; \
+	    hello_c) prog=$(BUILD)/hello_c.bin; input=run; dump='$(DUMP_hello_c)';; \
 	  esac; \
 	  cards; \
 	  cat $$rom $$prog > $(BUILD)/$$t.full.bin; \
@@ -513,8 +548,7 @@ test: fmt $(ROM_TEST) $(BUILD)/monitor_8k.bin $(BUILD)/monitor_4k.bin $(BUILD)/h
 	        $(PYTHON) test/fat_tool.py order $${base0:+--sd0 $$base0} $${base1:+--sd1 $$base1}; fi; } \
 	    > $(BUILD)/$$t.out; \
 	  if cmp -s test/$$t.expected $(BUILD)/$$t.out; then echo "PASS monitor $$t"; \
-	  else echo "FAIL monitor $$t"; diff test/$$t.expected $(BUILD)/$$t.out; fail=1; fi; \
-	done; exit $$fail
+	  else echo "FAIL monitor $$t"; diff test/$$t.expected $(BUILD)/$$t.out; exit 1; fi
 
 # The tables of the ROM's words in INTERNALS.md, "The ROM's words",
 # BASIC's in ../basic/README.md, "Its words", and the TLS image's in

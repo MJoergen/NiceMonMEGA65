@@ -129,7 +129,8 @@ One testbench: `make -C sim tb_kbd` (likewise `tb_hello`, `tb_nicemon`,
 `tb_ps2`, `tb_text`, `tb_board_io`, `synth-nicemon`, ...); `tb_nicemon`
 is six parts, `tb_nicemon-1` to `tb_nicemon-6`, which `-j` runs side by
 side, and its `G_PART = 0` runs them as one. One test of BASIC: `make -C
-basic test-dbg` (`TESTS` in `basic/Makefile`); of TLS: `make -C tls
+basic test-dbg` (`TESTS` in `basic/Makefile`); likewise `make -C monitor test-fatw` and
+`make -C examples_basic test-chess`, and each suite takes `-j`; of TLS: `make -C tls
 test-tls_c`, or a unit, `make -C tls unit-p256`. `make -C sim
 check-steps` compares the step counts that `tb_nicemon` checks with
 niceemu's. By hand: `make -C sim analyze` then, in
@@ -142,9 +143,9 @@ nice_cpu/assembler/niceasm.py -o x.bin x.nasm` and run with
 
 CI (`.github/workflows/ci.yml`, on Ubuntu 24.04) builds niceemu and runs
 `make -C sim -j4 test` and `make cosimtest` on both cores, `make
-examples`, `make -C demo test`, `make -C monitor test`, `make -C basic
+examples`, `make -C demo test`, `make -C monitor -j4 test`, `make -C basic
 -j4 test`, `make -C tls test`, `make linktest`, `make tftptest`, `make
-tcptest`, `make httptest`, `make tlstest`, `make sshtest`, `make tcpsoak`, `make weathertest`, `make
+tcptest`, `make httptest`, `make tlstest`, `make sshtest`, `make tcpsoak`, `make -j4 weathertest`, `make
 sdtest`, `make screenshottest`, `make viewtest`, `make -j4 formal`, `make
 lint`, and `make typecheck`.
 
