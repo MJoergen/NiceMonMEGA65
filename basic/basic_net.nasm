@@ -174,8 +174,8 @@ udp_end
 
 ; prog_drop: UDP's endpoint closed, and the channels of TCP with a reset,
 ; and then the channels of the files with ch_drop (basic_file.nasm), for
-; drop_run, END, the end of a program, and the break key. Keeps every
-; register, as ch_drop does.
+; drop_run, the break key, and prog_end. Keeps every register, as ch_drop
+; does.
 prog_drop
                 PUSH    R1
                 PUSH    R2
@@ -201,6 +201,66 @@ prog_drop
                 POP     R2
                 POP     R1
                 JMP     ch_drop
+
+; prog_end: prog_drop after tch_bye, for END and the end of a program.
+; Uses R1-R6.
+prog_end
+                CALL    tch_bye
+                JMP     prog_drop
+
+; tch_bye: the closes of SSH that a reset would cut off, for prog_end and
+; the end of a typed line (issue #271). Each channel with SSH that TCP
+; CLOSE closed while its session was open, SSH_LINGER, goes on by a step
+; of ssh_state while it gives MON_TCP_CLOSING: its last packets, and the
+; wait for the client's close. All of them have TCH_BYE together, and one
+; that closes still after it is reset, so that no later call waits for it
+; again. A session that failed, and a channel without SSH, are passed
+; over. R8 is 1 when a channel closes still, R9 the limit, and R10 1 in
+; the round of the resets. Uses R1-R6.
+tch_bye
+                CALL    tch_any
+        ?Z      RET                     ; no channel is open
+                PUSH    R7
+                PUSH    R8
+                PUSH    R9
+                PUSH    R10
+                ADD     R9, @TIME_LO, TCH_BYE
+                CLR     R10
+tb_round
+                CLR     R8
+                MOVE    R7, V_TCH
+tb_channel
+                MOVE[M] R6, @R7
+        ?Z      JMP     tb_next         ; closed
+                MOVE    R1, @R6
+                CMP     R1, PROGRAM
+        ?C      JMP     tb_next         ; without SSH
+                AND[M]  R0, @SSH_FLAGS[R1], SSH_LINGER
+        ?Z      JMP     tb_next
+                CALL    tch_at          ; a step, which closes the channel once it is free
+                CMP     R1, TCH_CLOSING
+        ?!Z     JMP     tb_next
+                ONE     R8
+                TST     R10
+        ?Z      JMP     tb_next
+                CALL    tch_close       ; the time is up: a reset, as R8 is 1
+tb_next
+                MOVE    R7++, R7
+                CMP     R7, V_TCH+TCH_N
+        ?!Z     JMP     tb_channel
+                TST     R8
+        ?Z      JMP     :+              ; none closes still
+                TST     R10
+        ?!Z     JMP     :+              ; all are reset
+                SUB[M]  R0, @TIME_LO, R9
+        ?!N     ONE     R10
+                JMP     tb_round
+:
+                POP     R10
+                POP     R9
+                POP     R8
+                POP     R7
+                RET
 
 ; TCP's channels for a program (issue #207, doc/BASIC.md, "TCP"): the
 ; monitor's 4 connections, entries 26 to 31. Channel N, 1 to 4, has the
@@ -236,7 +296,11 @@ prog_drop
 ; handshake a step further. A failure of SSH on the channel,
 ; MON_E_SSHPROTO to MON_E_SSHTIME, closes it, and is raised by the
 ; statement or the function on that channel that meets it, not by one on
-; another. TCP$ gives the bytes that came before it first. A channel of
+; another. TCP$ gives the bytes that came before it first. TCP CLOSE and
+; a failure start the session's close and do not wait (issue #271): the
+; channel is in MON_TCP_CLOSING until a later TCPSTATE finds it closed,
+; and tch_bye goes on with the close where a reset would cut it off, at
+; END, a program's end, and a typed line's. A channel of
 ; TCP OPEN with SSH (issue #250) is a client's, and works likewise, with
 ; the failures MON_E_SSHSIG and MON_E_SSHAUTH as well. Its code is that of
 ; the TLS image, or of SSH.BIN at SSH_RAM, below which the program has set
@@ -248,7 +312,8 @@ TCP_CB          .EQU    32              ; the words of the monitor's control blo
 TCH_RIP         .EQU    6               ; in a block: the peer's IP address, the control block's word 5
 SSH_H           .EQU    1               ; in a session block: its TCP handle, or -1 (ssh_common.nasm's SB_HANDLE)
 SSH_FLAGS       .EQU    20              ; and its flags (SB_FLAGS),
-SSH_CLIENT      .EQU    2048            ; with F_CLIENT of a session of ssh_connect
+SSH_CLIENT      .EQU    2048            ; with F_CLIENT of a session of ssh_connect,
+SSH_LINGER      .EQU    1024            ; and F_LINGER of one that ssh_close closed while it was open
 SSH_USER        .EQU    64              ; the longest name of a login,
 SSH_NAME        .EQU    17              ; whose words, with a 0 byte, follow a client's session block
 SSH_TERM        .EQU    80*65536+28     ; the terminal that TCP OPEN with SSH tells the host, the screen's size
@@ -257,7 +322,7 @@ TINF_COLS       .EQU    17              ; and in it the terminal's columns,
 TINF_ROWS       .EQU    18              ; and its rows
 TCH_RINGS       .EQU    0x02000200      ; the rings without R and S, 512 bytes each
 TCH_CLOSING     .EQU    4               ; MON_TCP_CLOSING, of tcp_state and ssh_state
-TCH_BYE         .EQU    3000000         ; the longest that TCP CLOSE of SSH goes on with its close, 3 s
+TCH_BYE         .EQU    3000000         ; the longest that tch_bye goes on with the closes of SSH, 3 s
 TCH_WAIT        .EQU    10000000        ; the microseconds that TCP SEND waits for a peer that takes nothing
 TS_LISTEN       .EQU    5               ; the state of a handle that listens
 T_LISTEN        .EQU    K_SEP*K+10      ; the tokens of LISTEN,
@@ -308,10 +373,10 @@ st_tcp
 ; tch_close: tcp_close of the channel R7 of the block R6, with R8 0 to
 ; close, or 1 to reset, which closes the channel too. With TLS, a close
 ; is tls_close, which sends close_notify first, and a reset frees the TLS
-; area, then resets. With SSH, either is ssh_close, and a close goes on
-; with the session's end here, up to TCH_BYE, while ssh_state gives
-; MON_TCP_CLOSING: its last packets, and the wait for the client's close,
-; which an END right after it would cut off. Uses R1-R6.
+; area, then resets. With SSH, either is ssh_close, and a close does the
+; first step of the session's end with ssh_state, so that its last
+; packets leave here, as a FIN does, and does not wait: the later steps
+; are those of TCPSTATE, or of tch_bye (issue #271). Uses R1-R6.
 tch_close
                 TST     R8
         ?!Z     CLR     @R7
@@ -332,22 +397,10 @@ tch_close
         ?C      JMP     TCP_CLOSE       ; which returns to the caller
                 TST     R8
         ?!Z     JMP     SSH_CLOSE       ; a reset, which returns to the caller
-                PUSH    R7
-                PUSH    R8
-                MOVE    R8, R1
+                PUSH    R1
                 CALL    SSH_CLOSE
-                ADD     R7, @TIME_LO, TCH_BYE
-:
-                MOVE    R1, R8
-                CALL    SSH_STATE
-                CMP     R1, TCH_CLOSING
-        ?!Z     JMP     :+
-                SUB[M]  R0, @TIME_LO, R7
-        ?N      JMP     :-
-:
-                POP     R8
-                POP     R7
-                RET
+                POP     R1
+                JMP     SSH_STATE       ; which returns to the caller
 
 ; tch_gone: the channel's word R2 cleared, as its handle is gone, and the
 ; TLS area freed when it is the channel with TLS. Keeps R1, R2, and R6.

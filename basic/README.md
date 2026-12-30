@@ -1720,8 +1720,16 @@ The first two give `""` and 0 for a channel without SSH.
 - Every client gets in, with any name and no password. The program asks
   for a password itself, if it wants one.
 - `TCP CLOSE#N` sends what waits, and ends the client's `ssh` with the
-  status 0. It waits for the client to close too, up to 3 seconds, so
-  that the program may end right after it.
+  status 0. It does not wait: the channel is in state 4 until the client
+  has closed too, and each `TCPSTATE` of the channel takes the close a
+  step further, until it is 0. So a program with more channels goes on
+  with the others, and listens again on this one once it is 0. A client
+  that leaves the channel in state 4 for too long does not answer: reset
+  it with `TCP CLOSE#N, 1`.
+- A program may end right after its `TCP CLOSE`: `END`, the end of a
+  program, and the end of a line typed at `READY.` go on with such a
+  close themselves, for up to 3 seconds, and reset a client that has not
+  closed by then. CTRL-C and an error reset it at once.
 - `TCP SEND` before the shell is open waits for it, but sends nothing
   while the channel listens.
 - The client's terminal sends each key as it is typed, and shows only
@@ -1772,8 +1780,8 @@ A client that breaks off is no error, as on another channel. But the
 failures below are errors, `ER` 113, for `TRAP`. 70 comes from the
 statement that opens the channel and from `SSHKEY$`, and 81 from
 `TCP LISTEN` and `SSHKEY$`. The others come from the `TCPSTATE`, `TCP$`,
-or `TCP SEND` that meets them, which then closes the channel: it can
-listen again once `TCPSTATE` is 0.
+or `TCP SEND` that meets them, which then closes the channel, and does
+not wait for the client: it can listen again once `TCPSTATE` is 0.
 
 | `DS` | `DS$` | When |
 |---:|---|---|
@@ -2825,8 +2833,11 @@ make names the target that failed. These are the steps:
     without TLS. It needs Python's `cryptography`, so `make tlstest` at
     the top runs it, and not `make -C basic test`. `test/ssh.py` tests
     `TCP LISTEN` with `SSH`, against SSH clients of raw packets and
-    OpenSSH's `ssh`, with each failure's `DS`, a card without a host
-    key, and the ROM without TLS, and `make sshtest` runs it.
+    OpenSSH's `ssh`, with each failure's `DS`, a `TCP CLOSE` and a
+    failure that do not wait for a client that keeps its side of TCP
+    open, the closes that `END`, a program's end, and a typed line's
+    end go on with (#271), a card without a host key, and the ROM
+    without TLS, and `make sshtest` runs it.
     `test/sshcl.py` tests `TCP OPEN` with `SSH` and `TCPKEY$` on both
     ROMs, with `SSH.BIN` from the card on the one without TLS, against
     hosts of raw packets, and between two `niceemu`s, a client and our
@@ -2974,11 +2985,11 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 1003 | 316 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 1005 | 316 |
 | `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1720 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1897 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1307 | 308 |
-| `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2112 | 322 |
+| `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2146 | 322 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 192 | 44 |
 | `basic_dis.nasm` | The disassembler of `DIS` | 744 | 81 |
 | `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1164 | 5 |
@@ -2996,5 +3007,5 @@ table, and `make romsize` writes it again.
 | `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1556 | 1556 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 21418 | 2888 |
+| In all | | 21454 | 2888 |
 <!-- /romsize basic -->

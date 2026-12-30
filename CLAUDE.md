@@ -79,7 +79,8 @@ their history, so read the code and the READMEs for what is current.
   to come.
 - `doc/SSH.md`: the SSH server for the BBS (#245), on the TLS image's
   pieces, with Ed25519, and the SSH client (#250), in RAM on the
-  Nexys4DDR, their decisions, and their stages.
+  Nexys4DDR, their decisions, and their stages, and the close in
+  BASIC, which does not wait (#271).
 
 ## Commands
 

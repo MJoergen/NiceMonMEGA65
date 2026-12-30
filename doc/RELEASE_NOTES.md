@@ -21,6 +21,29 @@ The release candidates pinned these:
 
 nice_cpu's `RC01` and `RC03` have no tag here.
 
+## V4.1 (unreleased)
+
+**Upgrade notes.**
+
+- `TCP CLOSE#N` on a channel with SSH no longer waits for the client:
+  the channel is in state 4 until a later `TCPSTATE` finds it closed, as
+  on a channel without SSH. A program that listens again on the channel
+  must first wait for `TCPSTATE` 0, where the wait of up to 3 seconds
+  mostly did that for it. A program that ends after its `TCP CLOSE`
+  needs no change: `END`, the end of a program, and the end of a typed
+  line go on with the close, for up to 3 seconds
+  ([#271](https://github.com/MJoergen/NiceMonMEGA65/issues/271)).
+
+**Fixed.**
+
+- A BASIC program that served several clients of SSH stood still for up
+  to 3 seconds when one of them did not close its side of the
+  connection: in `TCP CLOSE#N`, and in the `TCPSTATE`, `TCP$`, or
+  `TCP SEND` that met a failed session, such as a bad packet from a
+  caller who had not logged in. `TCP CLOSE` of every channel waited for
+  each in turn. None of them waits now
+  ([#271](https://github.com/MJoergen/NiceMonMEGA65/issues/271)).
+
 ## V4.0.2 (2026-12-29)
 
 **Upgrade notes.**

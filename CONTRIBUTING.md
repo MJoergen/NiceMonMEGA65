@@ -1504,7 +1504,10 @@ about 40 seconds. Then it runs `basic/test/ssh.py`, BASIC's `TCP LISTEN`
 with `SSH` and `SSHKEY$`, for some 40 seconds more: a program that echoes
 on 4 channels at once, one of them to OpenSSH's `ssh`, clients that fail,
 each with its `DS`, a close, resets, and the heap's words after them, a
-card with no key, and `build/rom_test_32k.bin`, whose `DS` is 70.
+`TCP CLOSE` and a failure that do not wait for a client that keeps its
+side of TCP open, the closes that a typed line's end, `END`, and a
+program's end go on with (#271), a card with no key, and
+`build/rom_test_32k.bin`, whose `DS` is 70.
 
 It also runs `tools/sshcltest.py`, the test of the SSH client (issue
 #250), some 40 seconds: `sshnet.nasm` built as `sshcl.bin`, whose 36

@@ -786,14 +786,15 @@ st_next
                 RET
 
 ; END: the end, which CONT goes on after, with the channels and UDP's
-; endpoint closed and no ON FRAME handler; nothing in direct mode
+; endpoint closed, after the closes of SSH (prog_end, basic_net.nasm),
+; and no ON FRAME handler; nothing in direct mode
 st_end
                 TST     @V_CUR
         ?Z      RET
                 MOVE    @V_CONT, @V_TP
                 MOVE    @V_CONTL, @V_CUR
                 CLR     @V_FLINE        ; no ON FRAME handler
-                CALL    prog_drop
+                CALL    prog_end
                 CALL    gr_stop         ; the mode for CONT (basic_mach.nasm)
                 JMP     main
 

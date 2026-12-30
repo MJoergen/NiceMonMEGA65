@@ -12,13 +12,26 @@ its RUN, prints SSHKEY$, which must be what ssh-keygen -l prints. Then it
 serves an echo on all 4 channels at once, first to three clients of raw
 packets, one with a long name and a key exchange again, and to ssh, then
 to four that fail, whose errors its TRAP keeps. It closes a session of
-its own, which TCP CLOSE ends as the client closes too, listens again
-while an ended session has not been closed, whose TCP handle the new
-channel takes, resets a channel that still closes after TCP CLOSE's 3
-seconds, as its client keeps its side of TCP open, checks
-that the heap has all its words again, and ends with a session open,
-which END resets. The checks read what RUN prints, a line each, and what
-the clients saw.
+its own with TCP CLOSE, and goes round until the channel is closed. A
+client that fails and keeps its side of TCP open does not make TCPSTATE
+wait (issue #271). It listens again while an ended session has not been
+closed, whose TCP handle the new channel takes, resets a channel that
+still closes, as its client keeps its side of TCP open, after a TCP CLOSE
+that did not wait for it, checks that the heap has all its words again,
+and ends with a session open, which END resets. The checks read what RUN
+prints, a line each, and what the clients saw.
+
+PROGRAM_END has the waits for the closes that TCP CLOSE started, with
+three lines typed after its RUN. It stops with two sessions open, which a
+typed TCP CLOSE closes: the end of that line goes on with the closes, so
+one client ends as it should, and the other, which keeps its side of TCP
+open, is reset after 3 seconds, which the CONT after it shows. Then it
+closes three sessions at once, which does not wait, and ends with END: a
+client of raw packets and ssh end as they should, ssh with the status 0,
+and the third, which keeps its side open, is reset after 3 seconds, which
+the next CONT shows. Last it closes a session at the program's end. A
+channel's state right after a TCP CLOSE is not checked: the close of a
+client that answers takes less than a millisecond here, so it is 4 or 0.
 
 Then PROGRAM_NONE runs with a card that has no key, and with
 ROM_32K.bin, the ROM without the TLS image, as the Nexys4DDR's, where
@@ -55,11 +68,14 @@ PROGRAM = [
     '60 GOSUB 500',
     '70 TCP LISTEN#1, 2210, SSH: TCP LISTEN#2, 2211, SSH',
     '80 TCP LISTEN#3, 2212, SSH: TCP LISTEN#4, 2213, SSH: GOSUB 500',
-    '90 A$ = "": F = FRE(0)',
+    '90 A$ = "": T = 0: W = 0: F = FRE(0)',
     '200 TCP LISTEN#1, 2220, SSH: C = 1: GOSUB 600',
     '210 PRINT TCPSTATE(1); " "; A$; " "; TCPIP$(1)',
-    '220 TCP SEND#1, "BYE", K: TCP CLOSE#1: PRINT K; " "; TCPSTATE(1)',
+    '220 TCP SEND#1, "BYE", K: TCP CLOSE#1: PRINT K',
     '230 DO: LOOP UNTIL TCPSTATE(1) = 0: PRINT "CLOSED"',
+    '240 TCP LISTEN#1, 2224, SSH: N = 0',
+    '250 DO: T = TI: S = TCPSTATE(1): LOOP UNTIL E$(0) <> ""',
+    '260 PRINT INT((TI - T) / 1000000); " "; TCPSTATE(1); " "; E$(0): TCP CLOSE#1, 1: E$(0) = ""',
     '300 TCP LISTEN#1, 2221, SSH',
     '310 DO: A$ = TCP$(1): TCP SEND#1, A$: LOOP UNTIL TCPSTATE(1) = 3',
     '320 X = TI + 60000000',
@@ -67,7 +83,8 @@ PROGRAM = [
     '330 TCP LISTEN#2, 2222, SSH: C = 2: GOSUB 600',
     '340 PRINT TCPSTATE(1); " "; TCPSTATE(2); " "; PEEK(PEEK(PEEK(0xFFFFE915)) + 1)',
     '350 TCP CLOSE#1: PRINT TCPSTATE(1); " "; TCPSTATE(2)',
-    '360 TCP CLOSE#2: TCP CLOSE#2, 1: PRINT TCPSTATE(2)',
+    '360 T = TI: TCP CLOSE#2: W = TI - T: PRINT TCPSTATE(2); " "; INT(W / 1000000)',
+    '365 TCP CLOSE#2, 1: PRINT TCPSTATE(2)',
     '370 A$ = "": PRINT FRE(0) - F',
     '380 N = 0: TCP OPEN#1, "10.0.0.2", 80, SSH',
     '385 PRINT LEFT$(E$(0), 3); "|": E$(0) = ""',
@@ -102,10 +119,12 @@ WANT = [
     "3 1 0 113 82 SSH protocol error",
     "4 1 0 113 85 SSH handshake too slow",
     "2 QUIT 10.0.0.2",
-    "3 0",
+    "3",
     "CLOSED",
+    "0 4 113 84 Bad SSH packet",
     "3 2 0",
     "0 2",
+    "4 0",
     "0",
     "0",
     "14 |",
@@ -113,6 +132,22 @@ WANT = [
     "50[]",
     "END",
 ]
+# The waits for the closes of SSH. Line 2 takes 4 bytes from channel C.
+PROGRAM_END = [
+    '1 GOTO 10',
+    '2 A$ = "": DO: A$ = A$ + TCP$(C): LOOP UNTIL LEN(A$) = 4: RETURN',
+    '10 TCP LISTEN#1, 2240, SSH: TCP LISTEN#2, 2245, SSH',
+    '15 FOR C = 1 TO 2: GOSUB 2: TCP SEND#C, A$: NEXT: T = TI: STOP',
+    '20 PRINT "A "; INT((TI - T) / 1000000); TCPSTATE(1); TCPSTATE(2)',
+    '30 TCP LISTEN#1, 2241, SSH: TCP LISTEN#2, 2242, SSH: TCP LISTEN#3, 2243, SSH',
+    '40 FOR C = 1 TO 3: GOSUB 2: TCP SEND#C, A$: NEXT',
+    '50 T = TI: TCP CLOSE: PRINT "B "; INT((TI - T) / 1000000): END',
+    '60 PRINT "C "; INT((TI - T) / 1000000); TCPSTATE(1); TCPSTATE(2); TCPSTATE(3)',
+    '70 TCP LISTEN#1, 2244, SSH: C = 1: GOSUB 2: TCP SEND#1, A$: PRINT "D": TCP CLOSE#1',
+]
+# The lines typed after its RUN, within the 31 keys typed ahead
+TYPED_END = ["TCP CLOSE", "CONT", "CONT"]
+WANT_END = ["A 300", "B 0", "C 3000", "D"]
 PROGRAM_NONE = [
     '10 TRAP 900',
     '20 PRINT SSHKEY$',
@@ -205,6 +240,7 @@ def main() -> None:
             2212: Ssh(host, "early"),
             2213: Ssh(host, "slow"),
             2220: Ssh(host, "", b"QUIT"),
+            2224: Ssh(host, "flip", closes=False),
             2221: Ssh(host, "close", b"x" * 100),
             2222: Ssh(host, "", b"QUIT", closes=False),
             2223: Ssh(host, "", b"QUIT"),
@@ -239,6 +275,38 @@ def main() -> None:
         for port, what in ((2222, "TCP CLOSE#2, 1 of a channel that closes"),
                            (2223, "END with a session open")):
             check(f"{what} resets the connection", clients[port].shell
+                  and any(c.reset and c.bport == port for c in peer.conns))
+
+        ends: Dict[int, Ssh] = {
+            2240: Ssh(host, "", b"QUIT"),
+            2241: Ssh(host, "", b"QUIT"),
+            2243: Ssh(host, "", b"QUIT", closes=False),
+            2244: Ssh(host, "", b"QUIT"),
+            2245: Ssh(host, "", b"QUIT", closes=False),
+        }
+        peer = new_peer()
+        with peer.lock:
+            for port, client in ends.items():
+                peer.connect(port, client)
+        again = os.path.join(tmp, "end")
+        os.mkdir(again)
+        openssh = OpenSsh(again, peer, 2242, key + ".pub", b"QUIT")
+        got = run(emu, rom, PROGRAM_END, peer, card, tmp, TYPED_END)
+        log = openssh.stop()
+        shown = [line for line in got if line[:2] in ("A ", "B ", "C ", "D")]
+        check(f"{name}, the closes: {WANT_END!r}", shown == WANT_END, "\n".join(got))
+        for port, what in ((2240, "a typed TCP CLOSE"), (2241, "END"), (2244, "the program's end")):
+            client = ends[port]
+            check(f"{what} goes on with the close: the client's end, and no reset",
+                  client.error is None and client.echo == b"QUIT" and client.done
+                  and not any(c.reset and c.bport == port for c in peer.conns),
+                  f"{client.error} {client.echo!r} {client.closing}")
+        check("END goes on with the close: ssh's exit status 0", openssh.proc.returncode == 0,
+              f"{openssh.proc.returncode} {log[-600:]}")
+        echo = open(openssh.out, "rb").read()
+        check("END goes on with the close: ssh's bytes echoed", echo == b"QUIT", f"{echo!r}")
+        for port, what in ((2245, "A typed TCP CLOSE"), (2243, "END")):
+            check(f"{what} resets the client that keeps its side of TCP open", ends[port].done
                   and any(c.reset and c.bport == port for c in peer.conns))
 
         none = os.path.join(tmp, "none.img")

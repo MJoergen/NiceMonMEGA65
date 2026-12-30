@@ -382,7 +382,7 @@ run_else
         ?!Z     JMP     run_else
 run_eol
                 MOVE[M] R1, @V_CUR
-        ?Z      JMP     main            ; direct mode
+        ?Z      JMP     run_typed       ; direct mode
                 MOVE    R1++, R8        ; the next line
                 CMP     R1, @V_PEND
         ?!C     JMP     run_end         ; the program's end
@@ -391,11 +391,16 @@ run_eol
                 JMP     run
 
 ; run_end: the program's end, which is FN without = in a FN over lines,
-; and closes the channels and UDP's endpoint, as END does
+; and closes the channels and UDP's endpoint, as END does. run_typed: the
+; end of a typed line, which keeps them, but goes on with the closes of
+; SSH, as a program's TCPSTATE does (tch_bye, basic_net.nasm)
 run_end
                 CMP     @V_SBASE, STACK
         ?!Z     JMP     err_noeq
-                CALL    prog_drop
+                CALL    prog_end
+                JMP     main
+run_typed
+                CALL    tch_bye
                 JMP     main
 
 ; match: Z when the text at R5 starts with the keyword at R3, in either

@@ -219,8 +219,9 @@ RFC 4251 to RFC 4254, and OpenSSH's `PROTOCOL` and
   channel's close is what makes `ssh` end with the exit status, 0. Then
   the server waits up to 2 seconds for the client's FIN, as OpenSSH
   answers with its own close and its DISCONNECT, which must not meet a
-  connection that is gone. BASIC's `TCP CLOSE` goes on with those steps
-  itself, up to 3 seconds, so that a program may end after it.
+  connection that is gone. BASIC's `TCP CLOSE` does the first of those
+  steps, and `END` goes on with the rest, up to 3 seconds, so that a
+  program may end after it ([the close](#the-close-in-basic)).
 - **The packets**: up to 4096 bytes received, and up to 1024 sent, as
   the windows and the largest packet keep the channel's data within
   them. The client's KEXINIT is the longest packet of a handshake.
@@ -271,6 +272,52 @@ longest 24.4 ms, and the rest some 1.5 ms of packets in all.
   channel, so `TCP LISTEN` and `TCP OPEN` set it to -1 in a block that
   still has it.
 - `HELP`, and `basic/README.md`'s section on SSH.
+
+### The close in BASIC
+
+Stage 6 made `TCP CLOSE` go on with the session's close itself, until
+the session was free, for up to 3 seconds, as `END` resets the channels
+and would cut the close off. Issue #271 found what that costs a server
+with several channels, such as the BBS: it stands still meanwhile. In
+niceemu with V4.0.2's ROM, a client that kept its side of TCP open held
+`TCP CLOSE#1` for 3.0 s. So did a client that failed, with a bad packet
+or a handshake too slow, in the `TCPSTATE` that raised its `DS`, as a
+failure closed the channel by the same routine. No program can avoid
+that one, and a caller needs no login for it.
+
+Since #271, no statement on a channel with SSH waits for a close:
+
+- `TCP CLOSE#N` calls `ssh_close` and `ssh_state` once, so that the
+  exit status, the EOF, and the channel's close leave with the
+  statement, as a plain channel's FIN does. The channel is then in
+  state 4, and each `TCPSTATE` takes the close a step further, to 0.
+  `TCP CLOSE` without `N` does the same for every channel, where it
+  waited for each in turn.
+- A failure closes the channel the same way.
+- The wait is where a reset would cut the close off: `END`, the end of
+  a program, and the end of a typed line, which has no `END` after it.
+  `tch_bye` there takes each session on that `TCP CLOSE` closed while
+  it was open, the flag `F_LINGER` of its block, while `ssh_state`
+  gives `MON_TCP_CLOSING`. All of them have 3 seconds together, and
+  one that still closes after them is reset, so that no later line
+  waits for it again. A session that failed has no such flag, and is
+  passed over.
+- CTRL-C, an error, `RUN`, `CLR`, `NEW`, an edit, and `SYS` reset at
+  once, as before.
+- A plain channel has no wait at `END`: its state is 4 until the
+  peer's FIN, so a peer that keeps its side open would hold `END` for
+  nothing.
+
+A second form, `TCP CLOSE#N, 2`, with the plain one as it was, was the
+other way. It was not taken: the failure has no statement to put the 2
+on, a server that wrote the plain form would work until a client
+stalled, and SSH in BASIC was as new as V4.0.2, so no program relied on
+the wait.
+
+The close of a client that answers takes less than a millisecond in
+niceemu, so a test must not check the state right after `TCP CLOSE`: it
+is 4 or 0. The tests check the times, and clients that keep their side
+of TCP open, whose state is 4 until the reset.
 
 ## Testing
 

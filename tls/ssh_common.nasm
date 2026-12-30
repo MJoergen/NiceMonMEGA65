@@ -116,7 +116,7 @@ F_SHELL         .EQU    64              ; and its shell,
 F_EOF           .EQU    128             ; the peer sent its EOF,
 F_BYE           .EQU    256             ; ssh_close's packets wait to be built,
 F_TCPDONE       .EQU    512             ; and the TCP connection is closed
-F_LINGER        .EQU    1024            ; ssh_close awaits the peer's close of TCP
+F_LINGER        .EQU    1024            ; ssh_close awaits the peer's close of TCP, which BASIC's tch_bye reads
 F_CLIENT        .EQU    2048            ; the block is a client's,
 F_KEYOK         .EQU    4096            ; whose host's signature fits,
 F_PTY           .EQU    8192            ; and has answered the terminal's request,
