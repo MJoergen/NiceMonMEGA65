@@ -23,6 +23,7 @@ DIR "IP" [, "PAT"]  list the files of nicemon.py tftpd at IP, or those of PAT
 CD ["PATH"]         show the current folder, or set it: "GAMES", "..", or "/"
 DUMP [A] [, N]      show N words from A, in hex, or the next ones
 DIS [A] [, N]       disassemble N instructions from A, or the next ones
+DIS "NAME" [, A [, N]]  those of the file NAME.BIN, from A, a page at a time
 IP ["A.B.C.D"]      show the IP address, or set it, such as "192.168.1.65"
 DHCP                get the IP address from a DHCP server
 MAC ["MAC"]         show the MAC address, or set it, "02:4E:49:43:45:01"
@@ -32,10 +33,10 @@ TIME ["D T"]        show the local time, or set it, "2026-11-11 14:30:00"
 NTP ["S"] [, "Z"]   set it from time server S, Z local time less UTC, "+01:00"
 CLS                 clear the screen
 VER                 the version
-HALT                halt the core
+SPACE page, RETURN line, Q quit                               HALT                halt the core
 SPACE page, RETURN line, Q quit                               HELP                the statements
 SPACE page, RETURN line, Q quit                               PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
-SPACE page, RETURN line, Q quit                               LET V = X           set the variable V, or V$ to a string; LET may be left out
+LET V = X           set the variable V, or V$ to a string; LET may be left out
 LET V += X          add X to V, and V -= X subtracts it; A$ += B$ adds B$ to A$
 SWAP V, W           exchange the values of V and W, two numbers or two strings
 POKE A, X           write X to the word at A, which PEEK(A) reads
@@ -64,7 +65,6 @@ BREAK OFF [N]       no breakpoint at line N, or none at all
 PROFILE ON | OFF    time each line from the next statement on, or stop
 PROFILE             list the routines and the lines that took the most time
 REM TEXT            a remark, the rest of the line
-INPUT ["P";] V, ...  the items of a line typed into V, ..., after the prompt P
 SPACE page, RETURN line, Q quit                               READY.
 PRINT "AFTER A PAGE, TWO LINES, A PAGE, AND Q"
 AFTER A PAGE, TWO LINES, A PAGE, AND Q
@@ -421,7 +421,8 @@ Syntax error
 TYPE "NAME" [, S]   show the text file NAME, or NAME.BAS, a page at a time
 READY.
 TYPE "PROG", "1.2.3.4"
-Type mismatch
+Syntax error
+TYPE "NAME" [, S]   show the text file NAME, or NAME.BAS, a page at a time
 READY.
 TYPE "PROG" 0
 Syntax error
@@ -580,6 +581,7 @@ DIR "IP" [, "PAT"]  list the files of nicemon.py tftpd at IP, or those of PAT
 CD ["PATH"]         show the current folder, or set it: "GAMES", "..", or "/"
 DUMP [A] [, N]      show N words from A, in hex, or the next ones
 DIS [A] [, N]       disassemble N instructions from A, or the next ones
+DIS "NAME" [, A [, N]]  those of the file NAME.BIN, from A, a page at a time
 IP ["A.B.C.D"]      show the IP address, or set it, such as "192.168.1.65"
 DHCP                get the IP address from a DHCP server
 MAC ["MAC"]         show the MAC address, or set it, "02:4E:49:43:45:01"

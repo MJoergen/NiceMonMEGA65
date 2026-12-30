@@ -88,6 +88,8 @@ V_TLIST         .EQU    0xFFFFE805      ; not 0 for a listing of TFTP, of DIR, w
 V_LBAS          .EQU    0xFFFFE806      ; while LOAD reads a program's text: 1 before its first line, 2 after, else 0
 V_OPEN          .EQU    0xFFFFE807      ; the file that LOAD or SAVE has open, its handle plus 1, -1 for TFTP's endpoint, -2 for that of a write, -3 for HTTP$'s connection, or 0
 V_ARGS          .EQU    0xFFFFE808      ; the values of a statement, 8 words, slots 1, 2, 4, and 8 at V_ARGS, +1, +3, and +7
+V_UFILE         .EQU    0xFFFFE80A      ; in V_ARGS, between its slots: for DIS of a file, 1, or 2 once a line gave a word, else 0,
+V_UBIAS         .EQU    0xFFFFE80C      ; and the address shown for a word less where it is, 0 but for a file
 V_LSTATS        .EQU    0xFFFFE810      ; for LOAD: the counts of bin_line, 7 words
 V_NET           .EQU    0xFFFFE818      ; for IP, DHCP, and NTP: the words of net_config and net_servers, 6 words
 V_BI            .EQU    0xFFFFE820      ; for the clock, BASIC's block of common.nasm's conversions: the fields of a date and a time to set, and a 7th word,
@@ -130,6 +132,12 @@ V_BLINE         .EQU    0xFFFFE924      ; for LOAD and SAVE of a program's text:
 BLINE_MAX       .EQU    254             ; the characters of that line, with one over and a 0
 V_FBUF          .EQU    0xFFFFEA24      ; for LOAD and SAVE: the bytes of fs_read and fs_write, FBUF_BYTES words
 V_TBUF          .EQU    0xFFFFEAA4      ; for TFTP: a packet that udp_recv copied, or in a write the one sent, TFTP_MAX words,
+V_UWIN          .EQU    0xFFFFEAA4      ; for DIS of a file, in V_TBUF: its next words, UWIN, and as many of 0,
+V_UN            .EQU    0xFFFFEAAC      ; the number of them,
+V_ULADDR        .EQU    0xFFFFEAAD      ; the address and the word of the last line,
+V_ULWORD        .EQU    0xFFFFEAAE
+V_UFROM         .EQU    0xFFFFEAAF      ; the first address to show,
+V_UROWS         .EQU    0xFFFFEAB0      ; and the rows of the page left, less 1
 V_TSRC          .EQU    0xFFFFECA8      ; and its source's IP address and port, 2 words, to 0xFFFFECA9
 V_LBEG          .EQU    0xFFFFECAA      ; for LOAD from a file: the line, V_LINE or V_BLINE,
 V_LLIM          .EQU    0xFFFFECAB      ; and the word after its last character
@@ -557,17 +565,52 @@ bas_ntp
         ?Z      CLR     R1
                 JMP     st_ntp
 
-; BAUD [RATE], DUMP [A] [, N], and DIS [A] [, N], with the bits of the
-; numbers given
+; BAUD [RATE] and DUMP [A] [, N], with the bits of the numbers given
 bas_baud
                 MOVE    R2, R11
                 JMP     st_baud
 bas_dump
                 MOVE    R3, R11
                 JMP     st_dump
+
+; DIS [A] [, N], with the bits of the numbers given, and DIS "NAME" [, A
+; [, N]], a file's (basic_dis.nasm, dis_file). It reads its own items, as
+; its keyword is after PRINT's. A is 0 and N the most when not given for
+; a file, in the slots of bas_op.
 bas_dis
+                ONE     R12
+                CLR     R11
+                CLR     @V_ARGS
+                NOT     @V_ARGS+1, R0
+                CALL    k_string
+        ?Z      JMP     :+
+                CALL    k_number
+        ?Z      MOVE    @V_ARGS, R1
+                CALL    dis_arg
+        ?Z      MOVE    @V_ARGS+1, R1
+                CALL    stmt_end
+                MOVE    R1, @V_ARGS
+                MOVE    R2, @V_ARGS+1
                 MOVE    R3, R11
                 JMP     st_dis
+:
+                PUSH    R1              ; the name
+                CALL    dis_arg
+        ?Z      MOVE    @V_ARGS, R1
+        ?Z      CALL    dis_arg
+        ?Z      MOVE    @V_ARGS+1, R1
+                CALL    stmt_end
+                POP     R1
+                MOVE    R3, TEXT_B+4*S_DOTBIN
+                CALL    name_copy
+                JMP     dis_file
+; dis_arg: Z and R1 the number after a comma, or not Z with no comma
+dis_arg
+                CALL    k_comma
+        ?!Z     RET
+                CALL    k_number
+        ?!Z     JMP     err_syntax
+                RET
 
 ; DIR, DIR SLOT, DIR "PATH", and DIR "IP" [, "PAT"]. A negative SLOT,
 ; which st_dir would take as none, is one that no board has. A string
@@ -761,6 +804,22 @@ bas_bsave
         ?!N     JMP     st_save
                 JMP     io_fail
 
+; TYPE "NAME" [, SLOT]: st_type with the name, NAME.BAS when its last
+; part has no dot, and the card in SLOT mounted first. It shares SAVE's
+; ops, so a string after the comma is a Syntax error here.
+bas_type
+                MOVE    R3, TEXT_B+4*S_DOTBAS
+                CALL    name_copy
+                TST     R11
+        ?!Z     JMP     :+
+                TST     R2
+        ?!Z     JMP     err_syntax      ; a string
+                JMP     st_type
+:
+                CALL    name_slot
+        ?!N     JMP     st_type
+                JMP     io_fail
+
 ; DELETE "NAME" [, SLOT]: st_delete, with the card in SLOT mounted
 ; first. It shares SAVE's ops, so a string after the comma is a Syntax
 ; error here.
@@ -952,7 +1011,7 @@ ACTS
                 .DAT    st_sys+65536*bas_load, bas_save+65536*bas_bsave
                 .DAT    bas_delete+65536*bas_dir, st_ip+65536*st_dhcp
                 .DAT    st_mac+65536*bas_time, bas_ntp+65536*bas_baud
-                .DAT    bas_dump+65536*bas_dis, st_cls+65536*st_ver
+                .DAT    bas_dump+65536*bas_type, st_cls+65536*st_ver
                 .DAT    st_help+65536*st_halt, bas_poke+65536*st_new
                 .DAT    st_clr+65536*st_end, st_stop+65536*st_cont
                 .DAT    st_return+65536*st_printk, st_let+65536*st_run
@@ -973,7 +1032,7 @@ ACTS
                 .DAT    st_tcp+65536*st_graphic, st_dot+65536*st_palette
                 .DAT    st_cd+65536*st_compile, st_scroll+65536*st_window
                 .DAT    st_profile+65536*st_sprchar, st_font+65536*st_chardef
-                .DAT    st_type
+                .DAT    bas_dis
 I_DELETE        .EQU    4               ; the index of DELETE,
 I_POKE          .EQU    18              ; of POKE,
 I_CLR           .EQU    20              ; of CLR, also after GRAPHIC,
@@ -1031,7 +1090,7 @@ H_KINDS         .EQU    0x40000000+4*KINDS
 ;   0  IP, MAC, TIME  F J N    the end, or a string and the end
 ;   2  DHCP, CLS, VER, HELP, HALT   N   the end
 ;   3  BAUD           @ N      a number or not, and the end
-;   5  DUMP, DIS      @ E H N  a number or not, a comma and a number or
+;   5  DUMP           @ E H N  a number or not, a comma and a number or
 ;                              not, and the end
 ;   9  POKE           H L H N  a number, a comma, a number, and the end
 ;  11  SYS            H N      a number and the end
@@ -1040,7 +1099,7 @@ H_KINDS         .EQU    0x40000000+4*KINDS
 ;  16  NTP            F J E J N        the end, or a string, a comma and
 ;                                      a string or not, and the end
 ;  21  LOAD           F J F L C N H N  the end, or the ops of SAVE
-;  22  SAVE, DELETE   J F L C N H N    a string, and the end, or a
+;  22  SAVE, DELETE, TYPE  J F L C N H N    a string, and the end, or a
 ;                                      comma, and a string or a number,
 ;                                      and the end
 ;  29  BSAVE          J L H L H F L C N H N  a string, a comma, a number,
@@ -1060,7 +1119,7 @@ OP_SKIP         .EQU    1
 OP_F            .EQU    8
 KEYWORDS        .EQU    40              ; the first keyword's byte in OPS
 OPS
-                .ASCII_B 'FJN@N@EHNHLHNFANFJEJNFJFLCNHNJLHLHFLCNHNSYS+LOAD5SAVE6BSAVE=DELETE6DIR-IP DHCP"MAC TIME NTP0BAUD#DUMP%DIS%CLS"VER"HELP"HALT"POKE)NEW"CLR"END"STOP"CONT"RETURN"PRINT"LET"RUN"LIST"GOTO"GOSUB"IF"FOR"NEXT"REM"INPUT"GET"DIM"HIMEM"AUTO"RENUMBER"DATA"READ"RESTORE"DEF"ON"DO"LOOP"EXIT"ENDIF"ENDPROC"LOCAL"SLEEP"FOREGROUND"BACKGROUND"CURSOR"RCURSOR"TRAP"RESUME"LISTO"OPM"SOUND"VOL"ENVELOPE"INSTRUMENT"PLAY"TEMPO"SAMPLE"DOPEN"DCLOSE"LINE"SEEK"SPRITE"MOVSPR"SPRCOLOR"SPRDEF"CHAR"UDP"BPUT"APPEND"TRACE"VARS"WHERE"BREAK"FIND"CHANGE"GETKEY"SWAP"TCP"GRAPHIC"DOT"PALETTE"CD"COMPILE"SCROLL"WINDOW"PROFILE"SPRCHAR"FONT"CHARDEF"TYPE"AND"OR"XOR"NOT"DIV"MOD"ABS"SGN"INT"SQR"PEEK"SIN"COS"TAN"ASIN"ACOS"ATAN"LOG"LOG2"LOG10"EXP"RND"PI"TAB"SPC"THEN"ELSE"TO"STEP"WHILE"UNTIL"LEN"ASC"VAL"INSTR"CHR$"STR$"HEX$"LEFT$"MID$"RIGHT$"TIME$"TI"OFF"ER"EL"ERR$"DS"DS$"HTTP$"URL$"USR"RPLAY"RSAMPLE"BGET"EOF"LOF"DIR$"HYPOT"ATAN2"KEY"FRAME"SCRCHR"SCRCOL"OPEN"SEND"CLOSE"UDP$"UDPIP$"UDPPORT"MIN"MAX"FRAC"FRE"STRING$"UPPER$"LOWER$"TRIM$"BIN$"POINTER"LISTEN"TCP$"TCPSTATE"TCPIP$"RDOT"RINSTR"WADD"ROR"FRAMELINE"PACK"UNPACK$"TLS"SSH"TCPUSER$"TCPCOLS"TCPROWS"SSHKEY$"IP$"MAC$"TCPKEY$"'
+                .ASCII_B 'FJN@N@EHNHLHNFANFJEJNFJFLCNHNJLHLHFLCNHNSYS+LOAD5SAVE6BSAVE=DELETE6DIR-IP DHCP"MAC TIME NTP0BAUD#DUMP%TYPE6CLS"VER"HELP"HALT"POKE)NEW"CLR"END"STOP"CONT"RETURN"PRINT"LET"RUN"LIST"GOTO"GOSUB"IF"FOR"NEXT"REM"INPUT"GET"DIM"HIMEM"AUTO"RENUMBER"DATA"READ"RESTORE"DEF"ON"DO"LOOP"EXIT"ENDIF"ENDPROC"LOCAL"SLEEP"FOREGROUND"BACKGROUND"CURSOR"RCURSOR"TRAP"RESUME"LISTO"OPM"SOUND"VOL"ENVELOPE"INSTRUMENT"PLAY"TEMPO"SAMPLE"DOPEN"DCLOSE"LINE"SEEK"SPRITE"MOVSPR"SPRCOLOR"SPRDEF"CHAR"UDP"BPUT"APPEND"TRACE"VARS"WHERE"BREAK"FIND"CHANGE"GETKEY"SWAP"TCP"GRAPHIC"DOT"PALETTE"CD"COMPILE"SCROLL"WINDOW"PROFILE"SPRCHAR"FONT"CHARDEF"DIS"AND"OR"XOR"NOT"DIV"MOD"ABS"SGN"INT"SQR"PEEK"SIN"COS"TAN"ASIN"ACOS"ATAN"LOG"LOG2"LOG10"EXP"RND"PI"TAB"SPC"THEN"ELSE"TO"STEP"WHILE"UNTIL"LEN"ASC"VAL"INSTR"CHR$"STR$"HEX$"LEFT$"MID$"RIGHT$"TIME$"TI"OFF"ER"EL"ERR$"DS"DS$"HTTP$"URL$"USR"RPLAY"RSAMPLE"BGET"EOF"LOF"DIR$"HYPOT"ATAN2"KEY"FRAME"SCRCHR"SCRCOL"OPEN"SEND"CLOSE"UDP$"UDPIP$"UDPPORT"MIN"MAX"FRAC"FRE"STRING$"UPPER$"LOWER$"TRIM$"BIN$"POINTER"LISTEN"TCP$"TCPSTATE"TCPIP$"RDOT"RINSTR"WADD"ROR"FRAMELINE"PACK"UNPACK$"TLS"SSH"TCPUSER$"TCPCOLS"TCPROWS"SSHKEY$"IP$"MAC$"TCPKEY$"'
                 .DAT    0
 
 S_HINT          .ASCII_B 'HELP lists the statements'

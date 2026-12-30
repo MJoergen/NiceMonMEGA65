@@ -1250,6 +1250,18 @@ BASIC uses the FPU's.
   line took two rows, which `tools/basic_help.py` no longer lets one do.
   The lines of a `Syntax error` do not wait. That is 27 words more, which
   leave 769 free (measured 2026-12-30).
+- **`DIS "NAME" [, A [, N]]`** (#273, written on 2026-12-30)
+  disassembles a `.bin` file with no load, as a file may start at 0,
+  where the ROM is, or replace the program. The lines are read in the
+  file's order, and only the next 4 words are kept, as many as the longest
+  instruction has, so a file may have any size, and an address that goes
+  back starts a new block as a gap does. An instruction that a block's end
+  cuts is a `.DAT`, `cut off`, and never made whole with a word that is
+  not the file's. It takes no slot, which would be a third number after
+  the name. Its keyword reads its own items, and `TYPE` took its place
+  among those with ops, with `SAVE`'s, so a string for `TYPE`'s slot is a
+  `Syntax error`. No new keyword, in 254 words with its help, which leave
+  515 free (measured 2026-12-30).
 
 ### Sound
 

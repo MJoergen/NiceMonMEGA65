@@ -102,12 +102,12 @@ def condition(word: int) -> str:
 Row = Tuple[int, int, str, str]
 
 
-def rows(words: Dict[int, int]) -> List[Row]:
-    """The rows of u from START to the last word: the address, the number
+def rows(words: Dict[int, int], start: int = START) -> List[Row]:
+    """The rows of DIS from start to the last word: the address, the number
     of words, the text, and the kind, 'call', 'ret', 'pseudo', or
     'dis'."""
     out = []
-    addr, end = START, max(words) + 1
+    addr, end = start, max(words) + 1
     while addr < end:
         special = call_or_ret(addr, words)
         if special:

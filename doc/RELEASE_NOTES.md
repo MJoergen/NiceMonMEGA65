@@ -45,6 +45,10 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   a page at a time, and loads nothing: the space bar shows the next page,
   RETURN the next row, and Q ends it
   ([#272](https://github.com/MJoergen/NiceMonMEGA65/issues/272)).
+- `DIS "NAME"` disassembles a `.bin` file of the SD card, a page at a
+  time, and loads nothing. `DIS "NAME", A, N` shows `N` instructions from
+  the address `A`
+  ([#273](https://github.com/MJoergen/NiceMonMEGA65/issues/273)).
 - `HELP`, typed at `READY.`, stops after each page too, with the same
   keys. A host that types `HELP` over the link must send them
   ([#272](https://github.com/MJoergen/NiceMonMEGA65/issues/272)).

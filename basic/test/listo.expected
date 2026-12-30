@@ -205,6 +205,7 @@ DIR "IP" [, "PAT"]  list the files of nicemon.py tftpd at IP, or those of PAT
 CD ["PATH"]         show the current folder, or set it: "GAMES", "..", or "/"
 DUMP [A] [, N]      show N words from A, in hex, or the next ones
 DIS [A] [, N]       disassemble N instructions from A, or the next ones
+DIS "NAME" [, A [, N]]  those of the file NAME.BIN, from A, a page at a time
 IP ["A.B.C.D"]      show the IP address, or set it, such as "192.168.1.65"
 DHCP                get the IP address from a DHCP server
 MAC ["MAC"]         show the MAC address, or set it, "02:4E:49:43:45:01"

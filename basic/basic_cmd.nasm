@@ -417,14 +417,18 @@ load_end
 ; bin_call: the line at V_LINE to bin_line, entry 33, with the counts at
 ; V_LSTATS. Uses R1-R6.
 bin_call
+                TST     @V_UFILE
+        ?!Z     JMP     dis_line        ; DIS of a file (basic_dis.nasm)
                 MOVE    R1, V_LINE
                 MOVE    R2, V_LSTATS
                 JMP     BIN_LINE        ; which returns to the caller
 
 ; bin_init: the 7 counts of bin_line at V_LSTATS cleared, the line at
 ; V_LBEG, V_LINE, or V_BLINE for a program's text, with its limit at
-; V_LLIM, V_LPOS at it, and V_LEND 0. Uses R1 and R2.
+; V_LLIM, V_LPOS at it, and V_LEND 0. The lines are a LOAD's, not those
+; of DIS, V_UFILE 0. Uses R1 and R2.
 bin_init
+                CLR     @V_UFILE
                 MOVE    R1, V_LSTATS
                 MOVE    R2, 7
 :
@@ -636,6 +640,15 @@ load_summary
                 CALL    _io_crlf
                 TST     @V_LSTATS+3
         ?Z      RET
+                CALL    put_skips
+                MOVE    R1, S_LFORM
+                CALL    puts_b
+                DEC     R1, @V_LSTATS+6
+                CALL    _io_puthex
+                JMP     _io_crlf        ; which returns to the caller
+
+; put_skips: the number of the lines skipped, and that of the first
+put_skips
                 MOVE    R1, S_SKIPPED
                 CALL    puts_b
                 MOVE    R1, @V_LSTATS+3
@@ -643,12 +656,7 @@ load_summary
                 MOVE    R1, S_FIRST
                 CALL    puts_b
                 MOVE    R1, @V_LSTATS+4
-                CALL    _io_putdec
-                MOVE    R1, S_LFORM
-                CALL    puts_b
-                DEC     R1, @V_LSTATS+6
-                CALL    _io_puthex
-                JMP     _io_crlf        ; which returns to the caller
+                JMP     _io_putdec      ; which returns to the caller
 
 ; load_part: the summary of a LOAD from a file that an error ends, when
 ; it read a line, so that the words that it wrote are known, but not for
@@ -1073,45 +1081,22 @@ load_enter
         ?N      JMP     fs_close_fail
                 RET
 
-; TYPE "NAME" [, SLOT] (issue #272): the file NAME, or NAME.BAS when its
-; last part has no dot, shown as text, and nothing loaded. CR LF, LF, and
-; CR end a line, a TAB goes to the next column of 8, and a byte that is
-; no character is dropped, so that no control code reaches a terminal on
-; the line. A line of more than TYPE_COLS characters goes on in the next
-; row, where mon_putc's wrap leaves the cursor (type_crlf). In direct
-; mode, with no WINDOW, type_more waits for a key after each TYPE_PAGE
-; rows, once more text comes. The break key is polled once a read, and
-; CONT goes on after TYPE. It reads its own items, as its keyword is after PRINT's. R7 is the column, TYPE_COLS
-; after a wrap, R8 the end of the statement, for poll_tick, R9 the bytes
-; left of a read, R10 the next, R11 the rows left before type_more, of
-; page_rows, and R12 TYPE_COLS, or -1 in a WINDOW, which wraps at its
-; own edge.
+; TYPE "NAME" [, SLOT] (issue #272): the file with the name R1 shown as
+; text, and nothing loaded. CR LF, LF, and CR end a line, a TAB goes to
+; the next column of 8, and a byte that is no character is dropped, so
+; that no control code reaches a terminal on the line. A line of more
+; than TYPE_COLS characters goes on in the next row, where mon_putc's
+; wrap leaves the cursor (type_crlf). In direct mode, with no WINDOW,
+; type_more waits for a key after each TYPE_PAGE rows, once more text
+; comes. The break key is polled once a read, and CONT goes on after
+; TYPE. R7 is the column, TYPE_COLS after a wrap, R8 the end of the
+; statement, for poll_tick, R9 the bytes left of a read, R10 the next,
+; R11 the rows left before type_more, of page_rows, and R12 TYPE_COLS, or
+; -1 in a WINDOW, which wraps at its own edge.
 TYPE_COLS       .EQU    80              ; the screen's columns
 TYPE_PAGE       .EQU    ROWS-1          ; the rows of a page, with one for S_MORE
 MORE_LEN        .EQU    31              ; the characters of S_MORE
 st_type
-                ONE     R12
-                CALL    k_string        ; R1 the name, and a 0 after it
-        ?!Z     JMP     err_syntax
-                PUSH    R1
-                CLR     R11             ; no SLOT
-                CMP     @R8, T_COMMA
-        ?!Z     JMP     :+
-                MOVE    R8++, R8
-                CALL    eval_word
-                MOVE    R7, R1
-                ONE     R11
-:
-                CALL    stmt_end
-                POP     R1
-                MOVE    R3, TEXT_B+4*S_DOTBAS
-                CALL    name_copy
-                TST     R11
-        ?Z      JMP     :+
-                MOVE    R2, R7
-                CALL    name_slot
-        ?N      JMP     io_fail
-:
                 CLR     R2              ; to read
                 CALL    FS_OPEN
                 TST     R1

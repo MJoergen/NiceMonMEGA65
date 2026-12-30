@@ -29,8 +29,21 @@ st_dis
         ?Z      MOVE    R2, DIS_ROWS
                 MOVE[M] R8, R2
         ?Z      RET
+                CLR     @V_UFILE        ; no file, and the addresses as they are
+                CLR     @V_UBIAS
                 MOVE    R7, @V_UNEXT
                 CALL    hue_on
+:
+                CALL    dis_row
+                DEC[M]  R8, R8
+        ?!Z     JMP     :-
+                MOVE    @V_UNEXT, R7
+                JMP     hue_off         ; which returns to the caller
+
+; dis_row: the row of the instruction at R7, and R7 after it. The
+; addresses shown are V_UBIAS more. In DIS of a file, an instruction that
+; goes on after the words of V_UWIN is a .DAT of its first word, kind 13.
+; R11 = the screen's column at the row's end, and R8 is kept.
 dis_row
                 MOVE    R9, @R7
                 MOVE    R12++, R7
@@ -213,9 +226,16 @@ dis_ctrl
 ; The address, the words, blanks for the words that the instruction does
 ; not have, and the text of its kind
 dis_print
+                TST     @V_UFILE
+        ?Z      JMP     :+
+                ADD     R1, @V_UN, V_UWIN  ; after the file's words
+                CMP     R1, R12
+        ?C      MOVE    R12++, R7
+        ?C      MOVE    R10, 13
+:
                 MOVE    R1, HUE_LINE
                 CALL    hue
-                MOVE    R1, R7
+                ADD     R1, R7, @V_UBIAS
                 MOVE    R2, 8
                 CALL    u_hex
                 MOVE    R1, HUE_NUM
@@ -294,6 +314,7 @@ dis_cmd         MOVE    R1, R9
                 AND[M]  R0, R9, 0x00100000
         ?!Z     OR      R1, R1, 0xFFE00000  ; a distance back
                 ADD     R1, R1, R12
+                ADD     R1, R1, @V_UBIAS
                 ONE     R2
                 CALL    u_hex
                 JMP     dis_end
@@ -324,6 +345,12 @@ dis_rsvd
                 MOVE    R1, S_URSVD
                 CALL    puts_b
                 JMP     dis_end
+; Kind 13, an instruction without its last words
+dis_cut
+                CALL    u_dat
+                MOVE    R1, S_UCUT
+                CALL    puts_b
+                JMP     dis_end
 ; Kinds 5 and up, the pseudo-instruction of entry R10 - 5 of U_PSEUDO,
 ; with its fields, from its first, as u_stmt writes them
 dis_pseudo
@@ -342,12 +369,208 @@ dis_pseudo
                 CALL    MON_PUTC
                 CALL    u_stmt_op
 ; The end of the row, and the next instruction
-dis_end         CALL    _io_crlf
+dis_end
+                CALL    SCR_GETXY
+                MOVE    R11, R1
                 MOVE    R7, R12
+                JMP     _io_crlf        ; which returns to dis_row's caller
+
+; DIS "NAME" [, A [, N]] (issue #273): the .bin file with the name R1,
+; from the address at V_ARGS on, disassembled, with nothing loaded: N
+; instructions, at V_ARGS+1, or all of them. The file is read as LOAD
+; reads it, but bin_call gives each line to dis_line. The words go to
+; V_UWIN, UWIN of them, as many as the longest instruction has, so that
+; dis_row finds an instruction whole there. An address that does not
+; follow the last starts a new block, after an empty line: the words
+; before it are shown first. The lines that are no ADDR WORD are counted,
+; as LOAD counts them, and shown at the file's end. In direct mode
+; type_more waits for a key after each page, as for HELP: a row of dis_row
+; may take two of the screen or three, so a page is two shorter than
+; TYPE's. V_UNEXT, where DIS alone goes on, stays. R8 is the instructions
+; left, R9 the bytes left of a read, and R10 the next.
+UWIN            .EQU    4               ; the words of V_UWIN, those of the longest instruction
+DIS_COL         .EQU    46              ; the column of dis_row's text
+dis_file
+                CLR     R2              ; to read
+                CALL    FS_OPEN
+                TST     R1
+        ?N      JMP     io_fail
+                ADD     @V_OPEN, R1, 1  ; for files_end, at the break key
+                MOVE    @V_UFROM, @V_ARGS
+                MOVE    R8, @V_ARGS+1
+                CLR     R9
+                TST     R8
+        ?Z      JMP     df_close        ; no instruction
+                CALL    bin_init
+                CLR     @V_TLIST
+                ONE     @V_UFILE
+                CLR     @V_UN
+                MOVE    R1, V_UWIN+UWIN
+                MOVE    R2, UWIN
+:
+                CLR     @R1++
+                DEC[M]  R2, R2
+        ?!Z     JMP     :-
+                CALL    page_rows
+                SUB     @V_UROWS, R11, 3
+                CALL    hue_on
+df_read
+                PUSH    R8
+                MOVE    R8, @V_TP
+                CALL    poll_tick
+                POP     R8
+                DEC     R1, @V_OPEN
+                MOVE    R2, V_FBUF
+                MOVE    R3, FBUF_BYTES
+                CALL    FS_READ
+                MOVE[M] R9, R1
+        ?N      JMP     df_end          ; an error
+        ?Z      JMP     df_last         ; the end
+                MOVE    R10, V_FBUF
+:
+                MOVE    R1, @R10++
+                CALL    bin_char
+                CALL    df_word
+        ?Z      JMP     df_stop
+                DEC[M]  R9, R9
+        ?!Z     JMP     :-
+                JMP     df_read
+df_last
+                CALL    bin_last
+                CALL    df_word
+        ?Z      JMP     df_stop
+df_end
+                CALL    df_flush        ; the words before an error too
+        ?Z      JMP     df_stop
+                CALL    hue_off
+                TST     @V_LSTATS+3
+        ?Z      JMP     df_close
+                CALL    put_skips
+                CALL    _io_crlf
+                JMP     df_close
+df_stop
+                CALL    hue_off         ; Q, or N instructions
+                CLR     R9
+df_close
+                CLR     @V_UFILE
+                DEC     R1, @V_OPEN
+                CLR     @V_OPEN
+                CALL    FS_CLOSE
+                MOVE[M] R1, R9
+        ?N      JMP     io_fail
+                RET
+
+; dis_line: for bin_call, the line at V_LINE of the file of DIS: ADDR and
+; WORD at V_ULADDR and V_ULWORD, with V_UFILE 2, when ADDR is V_UFROM or
+; above. A line of blanks is passed over, and any other counted as
+; skipped, as bin_line does. Uses R1-R6.
+dis_line
+                ADD     @V_LSTATS+5, @V_LSTATS+5, 1
+                MOVE    R1, V_LINE
+                CALL    _io_gethex
+                MOVE    R6, R1
+                TST     R2
+        ?Z      TST     @R3
+        ?Z      RET                     ; blanks alone
+                DEC     R2, R2
+                CMP     R2, 8
+        ?!C     JMP     :+              ; no digit, or more than 8
+                MOVE    R1, R3
+                CALL    _io_gethex
+                DEC     R2, R2
+                CMP     R2, 8
+        ?!C     JMP     :+
+                CALL    rest_blank
+        ?!Z     JMP     :+
+                CMP     R6, @V_UFROM
+        ?C      RET
+                MOVE    @V_ULADDR, R6
+                MOVE    @V_ULWORD, R1
+                MOVE    @V_UFILE, 2
+                RET
+:
+                TST     @V_LSTATS+3
+        ?Z      MOVE    @V_LSTATS+4, @V_LSTATS+5
+                ADD     @V_LSTATS+3, @V_LSTATS+3, 1
+                RET
+
+; df_word: the word of dis_line, when there is one, into V_UWIN, and the
+; row of the instruction there once it is full. Z ends DIS, as for
+; df_row, whose registers it uses.
+df_word
+                CMP     @V_UFILE, 2
+        ?!Z     RET
+                ONE     @V_UFILE
+                TST     @V_LSTATS
+        ?Z      JMP     :+              ; the first word
+                ADD     R1, @V_UN, V_UWIN
+                ADD     R1, R1, @V_UBIAS  ; the address after the last word
+                CMP     R1, @V_ULADDR
+        ?Z      JMP     :++
+                CALL    df_flush
+        ?Z      RET
+                CALL    df_page
+        ?Z      RET
+                CALL    _io_crlf        ; between two blocks
+                DEC     @V_UROWS, @V_UROWS
+:
+                SUB     @V_UBIAS, @V_ULADDR, V_UWIN
+:
+                ONE     @V_LSTATS       ; a word came
+                MOVE    R1, @V_UN
+                MOVE    @V_UWIN[R1], @V_ULWORD
+                ADD     @V_UN, R1, 1
+                CMP     @V_UN, UWIN
+        ?!Z     RET
+; df_row: the row of the instruction at V_UWIN, whose words leave it, and
+; those after it move to its start, with words of 0 after them. Z when it
+; was the last of N, or type_more's key was Q. Uses R1-R7, R11, and R12.
+df_row
+                CALL    df_page
+        ?Z      RET
+                PUSH    R9
+                PUSH    R10
+                MOVE    R7, V_UWIN
+                CALL    dis_row
+                POP     R10
+                POP     R9
+                DEC     @V_UROWS, @V_UROWS
+                CMP     R11, DIS_COL
+        ?C      DEC     @V_UROWS, @V_UROWS  ; the text went on in the next row
+                SUB     R1, R7, V_UWIN  ; the instruction's words
+                SUB     @V_UN, @V_UN, R1
+                ADD     @V_UBIAS, @V_UBIAS, R1
+                MOVE    R1, V_UWIN
+                MOVE    R2, UWIN
+:
+                MOVE    @R1++, @R7++
+                DEC[M]  R2, R2
+        ?!Z     JMP     :-
                 DEC[M]  R8, R8
-        ?!Z     JMP     dis_row
-                MOVE    @V_UNEXT, R7
-                JMP     hue_off         ; which returns to the caller
+                RET
+
+; df_flush: the rows of the instructions left in V_UWIN. Z as for df_row.
+df_flush
+                TST     @V_UN
+        ?Z      JMP     df_on
+                CALL    df_row
+        ?!Z     JMP     df_flush
+                RET
+
+; df_page: type_more, when the page is full: Z for Q. Uses R1-R6 and R11.
+df_page
+                MOVE[M] R11, @V_UROWS
+        ?!N     JMP     df_on
+                CLR     R1
+                CALL    hue
+                CALL    type_more
+        ?Z      RET
+                DEC[M]  R11, R11
+        ?!Z     SUB     R11, R11, 2     ; a page, not RETURN's row
+                MOVE    @V_UROWS, R11
+df_on
+                CMP     R0, 1           ; not Z
+                RET
 
 ; dis_fields: the fields of the ALU or SHIFT instruction R9 at V_UF, in
 ; field order dest, s0, s1. Uses R1.
@@ -604,7 +827,7 @@ U_FIELDS
 DIS_KINDS
                 .DAT    dis_insn, dis_cmd, dis_ret, dis_call, dis_rsvd
                 .DAT    dis_pseudo, dis_pseudo, dis_pseudo, dis_pseudo
-                .DAT    dis_pseudo, dis_pseudo, dis_pseudo, dis_other
+                .DAT    dis_pseudo, dis_pseudo, dis_pseudo, dis_other, dis_cut
 ; The quick instructions by command, from 8 to 20 (nice_cpu's ISA.md
 ; §5.4), 0 for the reserved 14 and 15: the word of the instruction that
 ; each stands for, with R0 in its registers and condition, and above it
@@ -699,6 +922,7 @@ S_UFLAGS
 S_URET          .ASCII_B 'RET'
 S_UCALL         .ASCII_B 'CALL '
 S_URSVD         .ASCII_B 'reserved control word'
+S_UCUT          .ASCII_B 'cut off'
 S_UQUICK
                 .ASCII_B ' (quick)'
                 .DAT    0

@@ -116,6 +116,8 @@ used.
 | `0xFFFFE806` | `V_LBAS` | `basic` | While `LOAD` reads a program's text: 1 before its first line, 2 after, else 0 |
 | `0xFFFFE807` | `V_OPEN` | `basic` | The file that `LOAD` or `SAVE` has open, its handle plus 1, -1 for TFTP's endpoint, -2 for that of a write, -3 for `HTTP$`'s connection, or 0 |
 | `0xFFFFE808`–`E80F` | `V_ARGS` | `basic` | A statement's values, the slots 1, 2, 4, and 8 at +0, +1, +3, and +7 |
+| `0xFFFFE80A` | `V_UFILE` | `basic` | In `V_ARGS`, between its slots: `DIS` of a file: 1, or 2 once a line gave a word, else 0 (#273) |
+| `0xFFFFE80C` | `V_UBIAS` | `basic` | In `V_ARGS`, between its slots: `DIS`: the address shown for a word less where it is, 0 but for a file |
 | `0xFFFFE810`–`E816` | `V_LSTATS` | `basic` | `LOAD`: the counts of `bin_line` |
 | `0xFFFFE817` | `V_CPF` | `basic_comp` | While `COMPILE` walks a function: what the first walk found, `CPF_LOOP`, `CPF_MEM`, and `CPF_VAR`, and then the words of the code (#223) |
 | `0xFFFFE818`–`E81D` | `V_NET` | `basic` | `IP`, `DHCP`, and `NTP`: the words of `net_config` and `net_servers` |
@@ -198,7 +200,13 @@ used.
 | `0xFFFFEA24`–`ECA9` | `DIR_LIST` | `basic_cmd` | Over `V_FBUF`, `V_TBUF`, and `V_TSRC`: the records that `DIR` sorts, the last one shown first, 646 words |
 | `0xFFFFEAA4`–`ECA7` | `V_TBUF` | `basic` | TFTP: a packet that `udp_recv` copied, or in a write the one sent, 516 words (`TFTP_MAX`) |
 | `0xFFFFEAA4` | `FIND_PAT` | `basic_edit` | In `V_TBUF`: the text that `FIND` searches and a 0, then `CHANGE`'s new text and a 0 |
+| `0xFFFFEAA4`–`EAAB` | `V_UWIN` | `basic` | In `V_TBUF`: `DIS` of a file: its next words, 4 (`UWIN`), and as many of 0 |
 | `0xFFFFEAA4`–`EAD3` | `V_NTPQ` | `basic` | In `V_TBUF`: `NTP`'s query |
+| `0xFFFFEAAC` | `V_UN` | `basic` | In `V_TBUF`: `DIS` of a file: the number of the words in `V_UWIN` |
+| `0xFFFFEAAD` | `V_ULADDR` | `basic` | In `V_TBUF`: `DIS` of a file: the address of the last line |
+| `0xFFFFEAAE` | `V_ULWORD` | `basic` | In `V_TBUF`: `DIS` of a file: the word of the last line |
+| `0xFFFFEAAF` | `V_UFROM` | `basic` | In `V_TBUF`: `DIS` of a file: the first address to show |
+| `0xFFFFEAB0` | `V_UROWS` | `basic` | In `V_TBUF`: `DIS` of a file: the rows of the page left, less 1 |
 | `0xFFFFEAD4`–`EB03` | `V_NTPA` | `basic` | In `V_TBUF`: `NTP`'s answer |
 | `0xFFFFEBA4`–`EBB7` | `V_TINF` | `basic_net` | In `V_TBUF`: what `ssh_info` writes for `TCPUSER$`, `TCPCOLS`, and `TCPROWS`, 20 words, and `ssh_hostkey` for `SSHKEY$` (#245) and `TCPKEY$` (#250) |
 | `0xFFFFECA8`–`ECA9` | `V_TSRC` | `basic` | TFTP: the packet's source, its IP address and port |

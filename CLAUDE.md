@@ -373,7 +373,7 @@ and a worked example.
 - `basic_net.nasm`: `DHCP`, `NTP`, TFTP, `HTTP$` and `URL$` (#170), UDP
   (#194), TCP (#207), with TLS (#235) and SSH (#245, #250), and `IP$`
   (#265).
-- `basic_time.nasm`, `TIME`; `basic_dis.nasm`, `DIS`;
+- `basic_time.nasm`, `TIME`; `basic_dis.nasm`, `DIS`, also of a file (#273);
   `basic_edit.nasm`, the screen editor (#118), with `FIND` and `CHANGE`
   (#162); `basic_str.nasm`, the strings (#116), with `DATA`, `READ`,
   and `TIME$`.

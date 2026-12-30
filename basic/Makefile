@@ -1087,6 +1087,7 @@ ecma55: $(ROM_TEST)
 # words stay, but for U, bits 23-0 of R14, which must be 0.
 # test/dis.py
 # checks the rows of DIS against nicedis.py and niceasm first,
+# test/disfile.py those of DIS "NAME", a file of a card (issue #273),
 # test/ntp.py NTP, with DHCP and DNS before it, test/web.py HTTP$ and
 # URL$, test/udp.py UDP's statements, test/tcp.py TCP's, and
 # test/tcprace.py the race of #243, on niceemu --link, and
@@ -1104,7 +1105,7 @@ ecma55: $(ROM_TEST)
 # cards no other test writes, so that they run side by side. make test
 # runs them all, also after one that fails (-k), and prints the lines of
 # each together (-O).
-SCRIPT_TESTS = header dis numbers functions compiled bench ntp tftp web udp tcp tcprace tcpstates
+SCRIPT_TESTS = header dis disfile numbers functions compiled bench ntp tftp web udp tcp tcprace tcpstates
 BASIC_TESTS  = cmds basic expr funcs prog keys edit long move view redo \
                lines arr str struct proc mach frame snd inst play loop \
                sample wav snd_none trap int kw sfn swap spr char window graphic font dbg \
@@ -1128,6 +1129,9 @@ test-header:
 
 test-dis: $(BUILD)/dis.bin
 	@$(PYTHON) test/dis.py $(EMU) $(ROM_TEST) $(BUILD)/dis.bin
+
+test-disfile: $(BUILD)/dis.bin $(MON)/build/fat/super.img
+	@$(PYTHON) test/disfile.py $(EMU) $(ROM_TEST) $(BUILD)/dis.bin $(MON)/build/fat/super.img
 
 test-numbers:
 	@$(PYTHON) test/print_numbers.py $(EMU) $(ROM_TEST)

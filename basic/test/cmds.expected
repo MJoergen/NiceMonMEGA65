@@ -22,6 +22,7 @@ DIR "IP" [, "PAT"]  list the files of nicemon.py tftpd at IP, or those of PAT
 CD ["PATH"]         show the current folder, or set it: "GAMES", "..", or "/"
 DUMP [A] [, N]      show N words from A, in hex, or the next ones
 DIS [A] [, N]       disassemble N instructions from A, or the next ones
+DIS "NAME" [, A [, N]]  those of the file NAME.BIN, from A, a page at a time
 IP ["A.B.C.D"]      show the IP address, or set it, such as "192.168.1.65"
 DHCP                get the IP address from a DHCP server
 MAC ["MAC"]         show the MAC address, or set it, "02:4E:49:43:45:01"
@@ -31,8 +32,8 @@ TIME ["D T"]        show the local time, or set it, "2026-11-11 14:30:00"
 NTP ["S"] [, "Z"]   set it from time server S, Z local time less UTC, "+01:00"
 CLS                 clear the screen
 VER                 the version
-HALT                halt the core
-SPACE page, RETURN line, Q quit                               HELP                the statements
+SPACE page, RETURN line, Q quit                               HALT                halt the core
+HELP                the statements
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
 LET V = X           set the variable V, or V$ to a string; LET may be left out
 LET V += X          add X to V, and V -= X subtracts it; A$ += B$ adds B$ to A$
@@ -61,8 +62,8 @@ WHERE               list the GOSUBs, PROCs, FNs, and loops that run, last first
 BREAK [N]           stop before line N, as STOP does; BREAK alone lists them
 BREAK OFF [N]       no breakpoint at line N, or none at all
 PROFILE ON | OFF    time each line from the next statement on, or stop
-PROFILE             list the routines and the lines that took the most time
-SPACE page, RETURN line, Q quit                               REM TEXT            a remark, the rest of the line
+SPACE page, RETURN line, Q quit                               PROFILE             list the routines and the lines that took the most time
+REM TEXT            a remark, the rest of the line
 INPUT ["P";] V, ...  the items of a line typed into V, ..., after the prompt P
 GET V               V the code of the next key typed, 0 when none; V$ the key
 GETKEY V            wait for a key, and V its code; V$ the key
@@ -91,8 +92,8 @@ TCP LISTEN#N, P [, R, S] [, SSH]  make channel N, 1 to 4, wait on port P
 TCP OPEN#N, H$, P [, R, S] [, TLS or SSH]  open channel N to port P of H$
 TCP SEND#N, A$ [, K]  send A$; with K, send what fits, and K is its bytes
 TCP$(N [, M])       up to M bytes that came, or ""; TCPSTATE(N), TCPIP$(N)
-TCPUSER$(N)         the SSH user on channel N; TCPCOLS(N), TCPROWS(N); SSHKEY$
-SPACE page, RETURN line, Q quit                               TCPKEY$(N)          the fingerprint of the key of channel N's SSH host
+SPACE page, RETURN line, Q quit                               TCPUSER$(N)         the SSH user on channel N; TCPCOLS(N), TCPROWS(N); SSHKEY$
+TCPKEY$(N)          the fingerprint of the key of channel N's SSH host
 TCP CLOSE [#N [, 1]]  close channel N, with 1 a reset, or every channel
 ON X GOTO N, M, ...  go on at the line of the X-th number, or GOSUB it
 ON FRAME GOSUB N    call line N before a statement once a frame; ON FRAME OFF
@@ -121,8 +122,8 @@ CHARDEF C, R, N [, N ...]  rows R on, 0 to 31, of character C: 16 pixels each
 WINDOW C1, R1, C2, R2  PRINT in that rectangle alone; WINDOW the whole screen
 TRAP N              on an error, go on at line N; TRAP alone, stop at errors
 RESUME [NEXT | N]   after TRAP: the statement again, the next, or line N
-ER, EL, ERR$(N)     the last error's number and line, and the text of error N
-SPACE page, RETURN line, Q quit                               DS, DS$             the last file or network failure: its number and text
+SPACE page, RETURN line, Q quit                               ER, EL, ERR$(N)     the last error's number and line, and the text of error N
+DS, DS$             the last file or network failure: its number and text
 DOPEN#N, "NAME" [, W] [, S]  open the file NAME as channel N, 1 or 2; W writes
 APPEND#N, "NAME" [, S]  open the file NAME as channel N to write at its end
 DCLOSE [#N]         close channel N, or every channel; a file written is done
@@ -151,8 +152,8 @@ SAMPLE              stop the sample player
 RSAMPLE             the samples that SAMPLE has left to play
 SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
 SPRITE N, ON, B, P, EX, EY, MX, MY, C  1: behind, wide, high, mirrored, 8-bit
-SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
-SPACE page, RETURN line, Q quit                               MOVSPR N, X, Y      the top left of sprite N to X, Y, on a grid of 640 by 512
+SPACE page, RETURN line, Q quit                               SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
+MOVSPR N, X, Y      the top left of sprite N to X, Y, on a grid of 640 by 512
 SPRCOLOR N, I, R, G, B  color I, 1 to 15, of sprite N: R, G, B each 0 to 255
 SPRDEF B, R, A$     row R, 0 to 31, of bitmap B: 32 hex digits, . for 0, clear
 SPRDEF B, R, A$     64 hex digits, two a pixel: row R of the 8-bit image of B
