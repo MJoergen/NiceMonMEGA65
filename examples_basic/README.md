@@ -1139,7 +1139,7 @@ NICE assembly, and assembles it
 - `--inline-fpu` makes each operation on doubles a few accesses of the
   FPU, with no call of a library, which is faster.
 
-The file has 1146 words, most of them nice_cpu's runtime library, which
+The file has 1174 words, most of them nice_cpu's runtime library, which
 every routine in C gets. The next section shows what it is good for.
 
 `make -C examples_basic test` runs the program in `niceemu` with a card

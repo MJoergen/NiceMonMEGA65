@@ -247,7 +247,7 @@ HELP lists the statements
 READY.
 dir
 Directory of NICE in slot 0
-HELLO.BIN                      12168
+HELLO.BIN                      12672
 Files: 1, directories: 0
 READY.
 halt
@@ -350,7 +350,7 @@ F10.TXT                            0
 F11.TXT                            0
 F12.TXT                            0
 F13.TXT                            0
-HELLO.BIN                      12168
+HELLO.BIN                      12672
 File error 26, the FAT is damaged
 READY.
 halt
@@ -379,7 +379,7 @@ HELP lists the statements
 READY.
 dir 1
 Directory of NICE in slot 1
-HELLO.BIN                      12168
+HELLO.BIN                      12672
 Files: 1, directories: 0
 READY.
 dir -1

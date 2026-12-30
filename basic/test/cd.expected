@@ -26,7 +26,7 @@ GAMES                          <DIR>
 My Games                       <DIR>
 V2.0                           <DIR>
 FILE.TXT                          13
-HELLO.BIN                      12168
+HELLO.BIN                      12672
 Files: 2, directories: 3
 READY.
 DIR "/V2.0"
@@ -211,11 +211,11 @@ File error 33, the current folder is not on the card
 NICE/GAMES/OLD
 Directory of NICE in slot 1
 GAMES                             14
-HELLO.BIN                      12168
+HELLO.BIN                      12672
 Files: 2, directories: 0
 Directory of NICE in slot 1
 GAMES                             14
-HELLO.BIN                      12168
+HELLO.BIN                      12672
 Files: 2, directories: 0
 READY.
 NEW
@@ -226,7 +226,7 @@ GAMES                          <DIR>
 My Games                       <DIR>
 V2.0                           <DIR>
 FILE.TXT                          13
-HELLO.BIN                      12168
+HELLO.BIN                      12672
 Files: 2, directories: 3
 READY.
 CD "GAMES/OLD"
@@ -250,7 +250,7 @@ GAMES                          <DIR>
 My Games                       <DIR>
 V2.0                           <DIR>
 FILE.TXT                          13
-HELLO.BIN                      12168
+HELLO.BIN                      12672
 Files: 2, directories: 3
 READY.
 CD "GAMES"
@@ -261,7 +261,7 @@ GAMES                          <DIR>
 My Games                       <DIR>
 V2.0                           <DIR>
 FILE.TXT                          13
-HELLO.BIN                      12168
+HELLO.BIN                      12672
 Files: 2, directories: 3
 READY.
 CD
@@ -284,7 +284,7 @@ CD
 NICE/GAMES
 READY.
 LOAD "HELLO.BIN", 0
-Words loaded: 676, 00040000 to 000402A3
+Words loaded: 704, 00040000 to 000402BF
 READY.
 CD
 NICE
@@ -304,7 +304,7 @@ GAMES                          <DIR>
 My Games                       <DIR>
 V2.0                           <DIR>
 FILE.TXT                          13
-HELLO.BIN                      12168
+HELLO.BIN                      12672
 Files: 2, directories: 3
 READY.
 HALT
@@ -322,7 +322,7 @@ Screen:
 |My Games                       <DIR>
 |V2.0                           <DIR>
 |FILE.TXT                          13
-|HELLO.BIN                      12168
+|HELLO.BIN                      12672
 |Files: 2, directories: 3
 |READY.
 |HALT
@@ -330,28 +330,28 @@ Screen:
 U at the halt 000000
 exit 0
 fsck.fat -n:
-Free cluster summary uninitialized (should be 128985)
-IMAGE: 13 files, 37/129022 clusters
+Free cluster summary uninitialized (should be 128984)
+IMAGE: 13 files, 38/129022 clusters
 Files in NICE: HELLO.BIN GAMES/ My Games/ V2.0/ FILE.TXT
 What the card holds that path.img did not:
 Sectors changed outside the volume: none
-FSInfo free count: 0001F7DC -> FFFFFFFF
-FSInfo next free: 00000023 -> 00000027
+FSInfo free count: 0001F7DB -> FFFFFFFF
+FSInfo next free: 00000024 -> 00000028
 FAT entries changed: 3
-  36-38: 00000000 -> 0FFFFFFF
+  37-39: 00000000 -> 0FFFFFFF
 FAT 2: the same changes
 NICE C3 entry 8:
   was zeros
   now "\xe5OP     BAS" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 0 size 0
-NICE/GAMES C28 entry 4:
+NICE/GAMES C29 entry 4:
   was zeros
-  now "P       BAS" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 36 size 20
-NICE/GAMES C28 entry 5:
+  now "P       BAS" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 37 size 20
+NICE/GAMES C29 entry 5:
   was zeros
-  now "D       TXT" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 37 size 5
-NICE/GAMES/OLD C29 entry 3:
+  now "D       TXT" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 38 size 5
+NICE/GAMES/OLD C30 entry 3:
   was zeros
-  now "A       TXT" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 38 size 5
+  now "A       TXT" attr 20 case 00 created 2026-01-01 00:00:00 +0 accessed 2026-01-01 written 2026-01-01 00:00:00 cluster 39 size 5
 NICE/GAMES/P.BAS: 20 bytes, "10 PRINT "IN GAMES"\x0a"
 NICE/GAMES/P.BAS: its sector 0 past the size: 492 bytes, zeros
 NICE/GAMES/D.TXT: 5 bytes, "DATA\x0a"

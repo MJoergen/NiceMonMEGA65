@@ -26,14 +26,14 @@ FILE18.TXT                        15
 FILE19.TXT                        15
 FILE20.TXT                        15
 FRAG.BIN                        1944
-HELLO.BIN                      12168
+HELLO.BIN                      12672
 KEEP.TXT                         512
 readme.txt                        30
 Files: 25, directories: 1
 READY.
 DIR 1
 Directory of NICE in slot 1
-HELLO.BIN                      12168
+HELLO.BIN                      12672
 Files: 1, directories: 0
 READY.
 dir 0
@@ -61,7 +61,7 @@ FILE18.TXT                        15
 FILE19.TXT                        15
 FILE20.TXT                        15
 FRAG.BIN                        1944
-HELLO.BIN                      12168
+HELLO.BIN                      12672
 KEEP.TXT                         512
 readme.txt                        30
 Files: 25, directories: 1
@@ -116,7 +116,7 @@ dir 0x123456789
 Illegal quantity
 READY.
 LOAD "HELLO.BIN"
-Words loaded: 676, 00040000 to 000402A3
+Words loaded: 704, 00040000 to 000402BF
 READY.
 sys 0x40000
 Hello from 00040000, table 00010010
@@ -126,7 +126,7 @@ Returned 0000002A
 READY.
 halt
 Halted
-ffffe810: 000002a4 00040000 000402a3 00000000 00000000
+ffffe810: 000002c0 00040000 000402bf 00000000 00000000
 Screen:
 |load "a.bin" "b.bin"
 |Syntax error
@@ -150,7 +150,7 @@ Screen:
 |Illegal quantity
 |READY.
 |LOAD "HELLO.BIN"
-|Words loaded: 676, 00040000 to 000402A3
+|Words loaded: 704, 00040000 to 000402BF
 |READY.
 |sys 0x40000
 |Hello from 00040000, table 00010010

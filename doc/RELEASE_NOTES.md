@@ -55,6 +55,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 **Changed.**
 
+- nice_cpu is at `V4.1`. Its emulator shows the high-resolution mode,
+  640×512 pixels of 16 colors, which the boards do not have yet
+  ([#255](https://github.com/MJoergen/NiceMonMEGA65/issues/255)).
 - BASIC's `DIR` of the SD card lists the folders first and then the
   files, each in alphabetical order, in either case, instead of the
   order of the folder, and so do
