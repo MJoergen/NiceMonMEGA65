@@ -720,7 +720,7 @@ SPRCHAR B, C, R, A$ [, I]  A$ in bitmap B, column C 0-3, row R 0-1, color I
 KEY(N)              -1 while the key with USB HID ID N is held, else 0
 FRAME               the frames that the screen has shown, about 60 a second
 FRAMELINE           in ON FRAME's handler, the line that ran before it, else -1
-GRAPHIC N [, CLR]   0 text, 1 chunky 160x128, 2 bitmap 320x256; CLR clears it
+GRAPHIC N [, CLR]   0 text, 1 160x128, 2 320x256, 3 640x512 pixels; CLR clears
 DOT X, Y, C         pixel X, Y to C: 0xRGB in mode 1, color 0 to 255 in mode 2
 RDOT(X, Y)          the color of pixel X, Y, as DOT takes it
 PALETTE I, R, G, B  color I, 0 to 255, of mode 2: R, G, B each 0 to 255

@@ -55,9 +55,9 @@ from hwtest import (NICEEMU, NICEMON, REPO, assemble, check, results,
                     start_emu)
 from lib import view, websock
 from lib.boardlink import Link, Tcp
-from lib.screen import (CHUNK, FONT_BASE, FONT_RAM, FONT_WORDS, MODE,
-                        MODE_CHUNKY, PIC_WORDS, SCR_REGS, SCREEN,
-                        UNDERLINE, WIDTH, LinkSource, QuickLink, mode_of)
+from lib.screen import (CHUNK, FONT_BASE, FONT_RAM, FONT_WORDS,
+                        HIRES_WORDS, MODE, MODE_CHUNKY, MODE_HIRES,
+                        PIC_WORDS, SCR_OFFS, SCR_REGS, SCREEN, UNDERLINE, WIDTH, LinkSource, QuickLink, mode_of)
 from nicelink import packet
 from screenshottest import CASES, SNAP_NASM, diff, pixels
 
@@ -586,6 +586,22 @@ def test_source(link: Link) -> None:
         records += source.changes()
     check("a later change comes as the words that changed",
           records == [(SCREEN + 1000, [7, want[1001], 8])], f"{records}")
+    # The largest picture, which the display offset does not move
+    want = [(i * 0x9E3779B1) & 0xFFFFFFFF for i in range(HIRES_WORDS)]
+    link.write(SCREEN, want)
+    link.write(SCR_OFFS, [80])
+    link.write(SCR_REGS, [0x400])
+    link.write(MODE, [MODE_HIRES])
+    source = LinkSource(link)
+    mem = {}
+    for _ in range(1000):
+        if records := source.changes():
+            break
+        source.visit()
+    for addr, words in records:
+        mem.update(enumerate(words, addr))
+    check("the high-resolution mode is read whole, without the offset",
+          [mem.get(SCREEN + i) for i in range(HIRES_WORDS)] == want)
 
 
 def test_quick_link() -> None:

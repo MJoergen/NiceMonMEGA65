@@ -30,6 +30,8 @@ read from the dump of the screen's memory, at the offset the monitor
 set, modulo WORDS. They must be the rows of the console output, which
 the screen shows too, as many rows back as V_BACK says. V_HSIZE, V_HCAP,
 V_HCOUNT, and V_BACK are checked against WORDS and the number of rows.
+Last come BASIC's pictures, of which those of the high-resolution mode
+discard the history, and the others leave it.
 The runs end at niceemu's step limit, as the monitor waits for a key.
 Exits with status 1 when a check fails. Only the Python standard library
 is used.
@@ -212,6 +214,32 @@ def test_rows(emu: str, monitor: str, words: int, tmp: str) -> None:
               f"SCR_CTL {mem[SCR_CTL]:08X}, SCR_Y {mem[SCR_Y]}")
 
 
+def test_pictures(emu: str, monitor: str, words: int, tmp: str) -> None:
+    """A picture of the chunky or the bitmap mode leaves the history, and
+    one of the high-resolution mode, which overwrites it, discards it, as
+    does a program that shows and hides such a picture itself, which the
+    monitor sees by the word after a picture's words (issue #255)."""
+    base = f"dump 0x40000, 0x{COUNTS[words][0]:X}\r".encode()
+    mark = SCREEN + PICTURE
+    gone = f"POKE 0x{mark:X}, 0: "
+    cases = [("CLS", True), (gone + "CLS", words < PICTURE),
+             (gone + "POKE 0x40000, 0x0003f680: SYS 0x40000", words < PICTURE)]
+    if words >= PICTURE:
+        cases += [("GRAPHIC 1, CLR", True), ("GRAPHIC 2, CLR", True),
+                  ("GRAPHIC 3, CLR", False), ("GRAPHIC 3", False),
+                  ("GRAPHIC 3: DOT 0, 511, 1: GRAPHIC 1", False),
+                  ("GRAPHIC 3: GRAPHIC 0", False)]
+    _, mem = run(emu, monitor, words, base, tmp)
+    before = mem.get(VARS + 8, -1)
+    for line, kept in cases:
+        _, mem = run(emu, monitor, words, base + line.encode() + b"\r", tmp)
+        got = mem.get(VARS + 8, -1)
+        # The line typed, and what SYS prints, may scroll a few rows
+        ok = before <= got if kept else got < 6
+        check(f"{words} words, {line}: the history {'kept' if kept else 'gone'}",
+              before >= 6 and ok, f"V_HCOUNT {before}, then {got}")
+
+
 def main() -> None:
     if len(sys.argv) < 3:
         sys.exit(__doc__.split("\n\n")[1])
@@ -221,6 +249,7 @@ def main() -> None:
             monitor, words = arg.rsplit(":", 1)
             test(emu, monitor, int(words), tmp)
             test_rows(emu, monitor, int(words), tmp)
+            test_pictures(emu, monitor, int(words), tmp)
     sys.exit(1 if failed else 0)
 
 

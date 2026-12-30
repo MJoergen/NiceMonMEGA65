@@ -151,6 +151,7 @@ V_OUT           .EQU    0xFFFFF003      ; the outputs: bit 0 the line, bit 1 the
 V_LINKS         .EQU    0xFFFFF004      ; the rows that go on from the row above, bit r for row r (scr_links)
 V_HSIZE         .EQU    0xFFFFF005      ; the words of the screen's memory
 V_HCAP          .EQU    0xFFFFF006      ; the rows of the history, after the ROWS of the screen
+HIST_MAGIC      .EQU    0x54534948      ; HIST in packed ASCII, the history's mark, at HIST_MARK (hist_check)
 V_HHEAD         .EQU    0xFFFFF007      ; the slot of the next row, slot i at SCREEN + V_HSIZE - 80 (i + 1)
 V_HCOUNT        .EQU    0xFFFFF008      ; the rows kept, up to V_HCAP
 V_BACK          .EQU    0xFFFFF009      ; the rows shown back, 0 for the screen
@@ -421,7 +422,7 @@ mon_reset
                 CLR     @V_HHEAD
                 CLR     @V_HCOUNT
                 CLR     @V_BACK
-                CALL    scr_cls
+                CALL    scr_cls         ; and the history's mark
                 CALL    clock_rtc
                 CALL    bas_load        ; BASIC from a card, monitor_basic.nasm
 ; The lock of BASIC's part of the ROM, a write of the monitor's own part,
@@ -474,6 +475,7 @@ mon_restore
                 MOVE    @PCM_STATUS, 0x80000000  ; nor a sample the program left
                 CLR     @SCR_FONT       ; Spleen, whatever the program chose
                 CLR     @SCR_MODE       ; the text, whatever the program chose
+                CALL    hist_check      ; no history that a picture overwrote
                 CALL    net_close       ; no frames, if the program took them
                 MOVE    @SCR_CTL, 0x60  ; the cursor, which a program may hide
                 MOVE    R1, @SCR_X
@@ -779,7 +781,8 @@ mon_out         MOVE    R2, @V_OUT
 ; scr_cls: entry 5. The screen blank in the current color, the cursor at
 ; the top left, shown and blinking, and the display offset 0. Uses R1 and
 ; R3.
-scr_cls         CLR     @SCR_OFFS
+scr_cls         CALL    hist_check
+                CLR     @SCR_OFFS
                 MOVE    @SCR_CTL, 0x60
                 OR      R3, @V_COLOR, 0x20
                 MOVE    R1, SCR_WORDS
@@ -1006,6 +1009,25 @@ hist_leave
                 MOVE    @SCR_Y, @V_ROW
                 MOVE    @SCR_CTL, @V_CTL
                 CLR     @SCR_OFFS
+                RET
+
+; hist_check: no history, when its mark is gone. A picture of the
+; high-resolution mode takes the whole screen's memory, the history's
+; words too, and the mark's (issue #255). A program may hide its picture
+; before it ends, so the mode word does not tell. scr_cls and mon_restore
+; call it, as the text comes back through one of them, before the next
+; row goes into the history. A memory with no room for a picture, the
+; Nexys4DDR's, has no such mode, and no mark, as the word is a program's
+; there. Uses no register.
+hist_check
+                CMP     @V_HSIZE, PIC_WORDS+1
+        ?C      RET
+                CMP     @HIST_MARK, HIST_MAGIC
+        ?Z      RET
+                MOVE    @HIST_MARK, HIST_MAGIC
+                CLR     @V_HHEAD
+                CLR     @V_HCOUNT
+                CLR     @V_BACK
                 RET
 
 ; hist_turn: the ring turned so that its newest row, at slot V_HHEAD + 1,

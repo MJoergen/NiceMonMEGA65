@@ -13,11 +13,13 @@ DEVICES.md section 1.8), so a program's own glyphs show. A cursor that is
 shown is drawn on, in the inverted colors, as large as its character or,
 when small, its bottom 4 lines.
 
-The mode word at 0xFFFFFF87 (DEVICES.md sections 1.10, 1.12, and 13)
+The mode word at 0xFFFFFF87 (DEVICES.md sections 1.10 to 1.13, and 13)
 chooses what is drawn instead of the text: mode 1, the chunky mode, the
 first 20480 words of the screen as 160x128 pixels in their background
-colors, or mode 2, the bitmap mode, those words as 320x256 pixels of a
-byte each, in the colors of the palette at 0xFFFD2000. With bit 8 set,
+colors; mode 2, the bitmap mode, those words as 320x256 pixels of a
+byte each, in the colors of the palette at 0xFFFD2000; or mode 3, the
+high-resolution mode (section 1.13), the first 40960 words as 640x512
+pixels of 4 bits each, in the first 16 of those colors. With bit 8 set,
 the sprites at 0xFFFD0000 are drawn over the picture, as niceemu's
 frame.zig draws them: sprite 127 first, so that a lower number is in
 front, each pixel a square of 2x2 pixels, and color 0 transparent,
@@ -54,7 +56,8 @@ palettes and bitmaps of those shown alone. When bit 10 of the cursor's
 state at 0xFFFFFF80 turns the display offset at 0xFFFFFF85 on, the
 screen is read from the offset, as the display shows it: word i of the
 picture is word (offset + i) mod size of the screen, which wraps at the
-end of the screen's memory. The cursor and the sprites do not move with
+end of the screen's memory, but in the high-resolution mode, which
+ignores the offset. The cursor and the sprites do not move with
 the offset. The size is found as the monitor finds it, from the bits of
 the offset that the board keeps: the tool writes 0xFFFFFFFF to the
 offset and the old offset back, so the display shows another offset
@@ -127,8 +130,9 @@ from lib.boardlink import (LinkError, add_arguments, fail,  # noqa: E402
                            open_link)
 from lib.screen import (BEHIND, BIT8, BITMAP_COLS, CHUNKY_COLS,  # noqa: E402
                         COLS, FONT_BASE, FONT_RAM, FONT_ROM, FONT_WORDS, H,
-                        HEIGHT, MAGNIFY_X, MAGNIFY_Y, MIRROR_X, MIRROR_Y,
-                        MODE, MODE_BITMAP, MODE_CHUNKY, PALETTE,
+                        HEIGHT, HIRES_COLS, HIRES_WORDS, MAGNIFY_X, MAGNIFY_Y,
+                        MIRROR_X, MIRROR_Y, MODE, MODE_BITMAP,
+                        MODE_CHUNKY, MODE_HIRES, PALETTE,
                         PALETTE_WORDS, PIC_WORDS, ROWS, SCR_REGS, SCREEN,
                         SHOW, SPR_BMP, SPR_PAL, SPRITE_BLOCK, SPRITE_COUNT,
                         SPRITE_SIZE, SPRITES, UNDER_ROWS, UNDERLINE, W, WIDTH,
@@ -160,7 +164,7 @@ def run(args: argparse.Namespace, dumps: tuple[str, ...] | list[str] = ()
     """Runs the program; returns the words that niceemu dumps, R0-R15, and
     the stop: ("PAUSED", 0) at the step limit, or ("HALTED", reason)."""
     cmd = [NICEEMU, "--step-time"]
-    for addr, n in ((SCR_REGS, 8), (SCREEN, PIC_WORDS),
+    for addr, n in ((SCR_REGS, 8), (SCREEN, HIRES_WORDS),
                     (FONT_RAM, 2 * FONT_WORDS), (PALETTE, PALETTE_WORDS),
                     (SPRITES, 2 * SPRITE_COUNT), (SPR_PAL, 16 * SPRITE_COUNT),
                     (SPR_BMP, 128 * SPRITE_COUNT)):
@@ -325,11 +329,21 @@ def draw_bitmap(mem: dict[int, int]) -> Lines:
                                      for b in range(4)])
 
 
+def draw_hires(mem: dict[int, int]) -> Lines:
+    """The high-resolution mode: each 4 bits of a word a pixel, the
+    leftmost in bits 3-0, in the color of its entry of the palette."""
+    pal = [rgb24(mem[PALETTE + i]) for i in range(16)]
+    return draw_blocks(HIRES_COLS, [pal[mem[SCREEN + i] >> 4 * p & 15]
+                                    for i in range(HIRES_WORDS)
+                                    for p in range(8)])
+
+
 def foreground(mem: dict[int, int]) -> Callable[[int, int], bool]:
     """Whether the pixel at x and y of the picture is the foreground that
     hides a sprite behind it: of a glyph in the text or its underline, of
-    a color that is not 0 in the chunky mode, or of a byte that is not 0
-    in the bitmap mode. A cursor does not change which pixels are the
+    a color that is not 0 in the chunky mode, of a byte that is not 0 in
+    the bitmap mode, or of 4 bits that are not 0 in the high-resolution
+    mode. A cursor does not change which pixels are the
     glyph's."""
     mode, _, attrs = mode_of(mem[MODE])
     if mode == MODE_CHUNKY:
@@ -342,6 +356,13 @@ def foreground(mem: dict[int, int]) -> Callable[[int, int], bool]:
             n = y // dot * BITMAP_COLS + x // dot
             return mem[SCREEN + n // 4] >> 8 * (n % 4) & 255 != 0
         return byte
+    if mode == MODE_HIRES:
+        side = WIDTH // HIRES_COLS
+
+        def nibble(x: int, y: int) -> bool:
+            n = y // side * HIRES_COLS + x // side
+            return mem[SCREEN + n // 8] >> 4 * (n % 8) & 15 != 0
+        return nibble
     font = font_at(mem, FONT_RAM if mem[FONT_BASE] == FONT_RAM else FONT_ROM)
 
     def glyph(x: int, y: int) -> bool:
@@ -410,6 +431,8 @@ def picture(mem: dict[int, int], strip: list[list[int]] | None) -> Lines:
         lines = draw_chunky(mem)
     elif mode == MODE_BITMAP:
         lines = draw_bitmap(mem)
+    elif mode == MODE_HIRES:
+        lines = draw_hires(mem)
     else:
         rom = font_at(mem, FONT_ROM)
         font = font_at(mem, FONT_RAM) if mem[FONT_BASE] == FONT_RAM else rom

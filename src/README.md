@@ -82,7 +82,9 @@ header of `nicemon.vhd` is the address map, and
   draws the screen from the one that the font base selects. On the
   MEGA65 it also holds the block for video at `0xFFFD0000`–`7FFF`
   ([video/vid_mem.vhd](video/vid_mem.vhd)), the palette of the bitmap
-  mode and the sprites' memories, and draws the sprites over the screen
+  mode and the high-resolution mode, the sprites' memories, and the last
+  8192 words of a picture of the high-resolution mode, at
+  `0xFFFF8000`–`9FFF`, and draws the sprites over the screen
   ([video/sprite.vhd](video/sprite.vhd)), a row at a time into line
   buffers. It toggles a signal at each vertical blank, which the frame
   counter at `0xFFFFFF10` counts.

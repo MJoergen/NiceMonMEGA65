@@ -1271,7 +1271,8 @@ screen's words and read them back, one with `SCROLL` (#226) must move a
 rectangle of the screen up a row with its colors, and one with `WADD`
 and `ROR` (#224) must print a sum that wraps and a word turned.
 A line with `GRAPHIC`, `DOT`, `RDOT`, and `PALETTE` (#204) must read
-back a pixel of each mode and the palette's color on the MEGA65, where
+back a pixel of each mode and the palette's color on the MEGA65, one
+with `GRAPHIC 3` (#255) a pixel of the picture's last row, where
 `GRAPHIC 1` and `PALETTE` must answer `No graphics` on the Nexys4DDR,
 and the mode word must read 0 after `READY.` on both.
 A line with `FONT` and `CHARDEF` (#270) must read back a glyph of the
@@ -1612,7 +1613,7 @@ has no ROM. `nicemon.py run` must also refuse `-i`, the old name of
 leaves a screen that every mode can show, with sprites over it, some
 partly off an edge and some behind others, and three bytes of its
 console choose the mode, the sprites, the attributes of the text, and
-the cursor. For the text, the chunky mode, and the bitmap mode, each
+the cursor. For the text and each of the three modes of pixels, each
 with and without the sprites, and for the text with its attributes, the
 picture of `screenshot.py` must be the frame of `niceemu --snap` in
 every pixel, and with `--debugger` above the strip's 4 rows. Then the

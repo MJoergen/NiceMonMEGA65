@@ -39,7 +39,7 @@ SCREENSHOT = [sys.executable, f"{REPO}/tools/screenshot.py"]
 SNAP_NASM = f"{REPO}/nice_cpu/emulator/test/snap.nasm"
 STRIP_LINES = 4 * 32
 
-# The console bytes of snap.nasm: the mode, '0' to '2', '1' for the
+# The console bytes of snap.nasm: the mode, '0' to '3', '1' for the
 # sprites, '2' for the attributes of the text, or '3' for both, and the
 # cursor's state, '`' shown and blinking, 'p' small too,
 # and '@' shown
@@ -53,11 +53,15 @@ CASES = {
     "chunky mode with the attributes on": "12@",
     "bitmap mode": "20@",
     "bitmap mode with the sprites": "21p",
+    "high-resolution mode": "30@",
+    "high-resolution mode with the sprites": "31p",
+    "high-resolution mode with the attributes on": "32@",
 }
 # The cases drawn with --debugger too, and on niceemu --link
 DEBUGGER = ("text with the sprites, a small cursor",
             "text with its attributes and the sprites",
-            "bitmap mode with the sprites")
+            "bitmap mode with the sprites",
+            "high-resolution mode with the sprites")
 
 
 def pixels(path: str) -> list[bytes]:

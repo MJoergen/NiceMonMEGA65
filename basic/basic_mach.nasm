@@ -50,9 +50,10 @@
 ; font that the screen shows, at half their size, which is the size of
 ; the screen's text, as a sprite's pixel is two of the screen's each way.
 ;
-; GRAPHIC, DOT, RDOT, and PALETTE (issue #204) show the chunky mode and
-; the bitmap mode of the mode word's bits 7..0, and write and read their
-; pixels in the PIC_WORDS words from SCREEN, which the text's words begin.
+; GRAPHIC, DOT, RDOT, and PALETTE (issue #204) show the chunky mode, the
+; bitmap mode, and the high-resolution mode (issue #255) of the mode
+; word's bits 7..0, and write and read their pixels in the PIC_WORDS or
+; HIRES_WORDS words from SCREEN, which the text's words begin.
 ; The end of a run shows the text again, before its message, and clears
 ; it, as it holds the top of the picture: gr_stop, which err, brk, STOP,
 ; END, and the debugger's stops call, keeps the mode in V_GMODE for CONT
@@ -93,7 +94,7 @@ SPR_BITS        .EQU    0xD98BAC        ; the bits of SPRITE's P, EX, EY, MX, MY
 SCR_FONT        .EQU    0xFFFFFF86      ; the font base: FONT_RAM shows the font RAM, and any other value
 FONT_RAM        .EQU    0xFFFE0000      ; the character ROM, FONT_ROM, a glyph of code C at 32C in each,
 FONT_ROM        .EQU    0xFFFE2000      ; 32 rows of 16 pixels, the leftmost in bit 15
-GR_MODES        .EQU    0xFF            ; the mode word's bits of the mode: 0 the text, 1 the chunky mode, 2 the bitmap mode
+GR_MODES        .EQU    0xFF            ; the mode word's bits of the mode: 0 the text, 1 the chunky mode, 2 the bitmap mode, 3 the high-resolution mode
 GR_KEEP         .EQU    0x300           ; and those that a change of the mode keeps: bit 8, the sprites, and bit 9, the attributes of the text
 GR_PAL          .EQU    0xFFFD2000      ; the bitmap mode's palette, 256 words of 0x00RRGGBB
 V_GMODE         .EQU    0xFFFFEE3D      ; the mode at the last stop, which CONT and STEP show again,
@@ -1172,16 +1173,19 @@ st_chardef
                 RET
 
 ; GRAPHIC N [, CLR]: mode N of the mode word shown, 0 the text, 1 the
-; chunky mode, 2 the bitmap mode, and the bits of GR_KEEP, the sprites'
-; and the attributes', kept. A mode that does not read back is the error
-; No graphics, and the mode word as it was. With CLR, the picture black,
-; its PIC_WORDS words 0, and in the bitmap mode the palette's colors 0 to
-; 15 those of FOREGROUND N; GRAPHIC 0 clears the text when it leaves a
+; chunky mode, 2 the bitmap mode, 3 the high-resolution mode, and the
+; bits of GR_KEEP, the sprites' and the attributes', kept. A mode that
+; does not read back is the error No graphics, and the mode word as it
+; was. Mode 3 takes the words of the monitor's history too, so its mark
+; is cleared, also where the picture leaves that word alone, and the
+; monitor drops the history (issue #255). With CLR, the picture black,
+; its words 0, and in the modes 2 and 3 the palette's colors 0 to 15
+; those of FOREGROUND N; GRAPHIC 0 clears the text when it leaves a
 ; picture, and with CLR always. R10 is N, and R11 1 with CLR.
 st_graphic
                 CLR     @V_WIN
                 CALL    eval_word
-                CMP     R1, 3
+                CMP     R1, 4
         ?!C     JMP     err_quant
                 MOVE    R10, R1
                 CLR     R11
@@ -1198,16 +1202,20 @@ st_graphic
         ?Z      JMP     gr_zero
                 CALL    gr_try
         ?!Z     JMP     err_nogr
+                CMP     R10, 3
+        ?Z      CLR     @HIST_MARK
                 TST     R11
         ?Z      RET
                 MOVE    R1, PIC_WORDS
+                CMP     R10, 3
+        ?Z      MOVE    R1, HIRES_WORDS
 :
                 DEC     R1, R1
                 CLR     @SCREEN[R1]
                 TST     R1
         ?!Z     JMP     :-
-                CMP     R10, 2
-        ?!Z     RET
+                CMP     R10, 1          ; the chunky mode has no palette
+        ?Z      RET
                 MOVE    R5, 16          ; BASIC 65's 16 colors, each 4 bits to 8
 :
                 DEC     R5, R5
@@ -1271,7 +1279,8 @@ gr_cls
                 POP     @SCR_CTL
                 RET
 
-; gr_cont: the mode and the font of the last stop shown again, for CONT.
+; gr_cont: the mode and the font of the last stop shown again, for CONT,
+; with the history's mark cleared as GRAPHIC 3 does.
 ; Uses R1 and R2.
 gr_cont
                 MOVE    R2, @V_GMODE
@@ -1279,6 +1288,8 @@ gr_cont
                 AND[M]  R0, R2, GF_FONT
         ?!Z     MOVE    @SCR_FONT, FONT_RAM
                 AND     R2, R2, GR_MODES
+                CMP     R2, 3
+        ?Z      CLR     @HIST_MARK
                 AND     R1, @SCR_MODE, GR_KEEP
                 OR      @SCR_MODE, R1, R2
                 RET
@@ -1286,7 +1297,8 @@ gr_cont
 ; DOT X, Y, C: the pixel at column X and row Y of the picture shown set
 ; to C: in the chunky mode a color 0xRGB of 0 to 4095, its word's bits
 ; 31..20, with the rest 0, and in the bitmap mode an index of 0 to 255
-; into the palette, its byte. A pixel off the picture is not written, and
+; into the palette, its byte, or in the high-resolution mode of 0 to 15,
+; its 4 bits. A pixel off the picture is not written, and
 ; another C is an Illegal quantity.
 st_dot
                 CALL    eval_word       ; X
@@ -1307,13 +1319,13 @@ st_dot
         ?!C     JMP     err_quant
                 TST     R7              ; off the picture: nothing
         ?Z      RET
-                CMP     R3, 2
-        ?Z      JMP     :+
+                CMP     R3, 1
+        ?!Z     JMP     :+
                 SHL     R10, R10, 20
                 MOVE    @R1, R10
                 RET
 :
-                MOVE    R3, 0xFF        ; the word's other three pixels stay
+                DEC     R3, R6          ; the word's other pixels stay
                 SHL     R3, R3, R2
                 NOT     R3, R3
                 AND     R3, R3, @R1
@@ -1333,13 +1345,13 @@ p_rdot
                 TST     R7
         ?Z      JMP     err_quant
                 SHR     R1, @R1, R2
-                CMP     R3, 2
-        ?Z      AND     R1, R1, 0xFF
+                DEC     R6, R6          ; the pixel's bits alone
+                AND     R1, R1, R6
                 MOVE    @FPU_X_W, R1
                 RET
 
 ; gr_addr: the pixel at column R4 and row R5 of the picture shown: R1
-; its word, R2 the shift of its bits, R3 the mode, 1 or 2, R6 its count
+; its word, R2 the shift of its bits, R3 the mode, 1 to 3, R6 its count
 ; of colors, and R7 1 when the pixel is on the picture, else 0. The text
 ; is the error No graphics. Uses R1-R3, R6, and R7.
 gr_addr
@@ -1347,6 +1359,8 @@ gr_addr
                 AND     R3, @SCR_MODE, GR_MODES
                 CMP     R3, 1
         ?Z      JMP     :+
+                CMP     R3, 3
+        ?Z      JMP     :++
                 CMP     R3, 2
         ?!Z     JMP     err_nogr
                 MOVE    R6, 256         ; the bitmap mode: byte X mod 4 of
@@ -1374,8 +1388,23 @@ gr_addr
                 ADD     R1, R1, SCREEN
                 MOVE    R2, 20
                 RET
+:
+                MOVE    R6, 16          ; the high-resolution mode: the 4 bits
+                CMP     R5, 512         ; X mod 8 of word 80 Y + X / 8
+        ?C      CMP     R4, 640
+        ?C      ONE     R7
+                SHL     R1, R5, 6
+                SHL     R2, R5, 4
+                ADD     R1, R1, R2
+                SHR     R2, R4, 3
+                ADD     R1, R1, R2
+                ADD     R1, R1, SCREEN
+                AND     R2, R4, 7
+                SHL     R2, R2, 2
+                RET
 
-; PALETTE I, R, G, B: color I, 0 to 255, of the bitmap mode's palette,
+; PALETTE I, R, G, B: color I, 0 to 255, of the palette of the bitmap
+; mode, whose first 16 are the high-resolution mode's,
 ; its red, green, and blue each 0 to 255, in any mode, when the system
 ; has the bitmap mode, else the error No graphics. R10 is I.
 st_palette

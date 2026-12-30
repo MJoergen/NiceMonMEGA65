@@ -199,9 +199,9 @@ Checks, in this order:
       moves a row of two up, with its colors (#226)
     - BASIC's WADD and ROR (#224) of two words
     - BASIC's pictures (#204): GRAPHIC, DOT, RDOT, and PALETTE draw in
-      the chunky mode and the bitmap mode and read the pixels and the
-      palette back on the MEGA65, and give No graphics on the
-      Nexys4DDR; on both, READY. shows the text again
+      the chunky, the bitmap, and the high-resolution mode (#255) and
+      read the pixels and the palette back on the MEGA65, and give No
+      graphics on the Nexys4DDR; on both, READY. shows the text again
     - BASIC's FONT and CHARDEF (#270) copy the character ROM to the font
       RAM, write two rows of a glyph there, and choose the font shown
     - BASIC's STR$ with decimals: a line typed prints 0.05 with one
@@ -3182,20 +3182,30 @@ GRAPHIC_LINE = ('GRAPHIC 1: DOT 3, 100, 0xF80: A = RDOT(3, 100): '
                 'GRAPHIC 2, CLR: PALETTE 9, 1, 2, 3: DOT 5, 200, 9: '
                 'PRINT "GRAPHIC "; A; " "; RDOT(5, 200); " "; '
                 'HEX$(PEEK(0xFFFD2009)); " "; PEEK(0xFFFFFF87)')
+# And of the high-resolution mode, on its last row, past the screen's
+# 32768 words, with CLR's red (#255)
+HIRES_LINE = ('GRAPHIC 3, CLR: DOT 638, 511, 9: PRINT "HIRES "; '
+              'RDOT(638, 511); " "; HEX$(PEEK(0xFFFF9FFF)); " "; '
+              'HEX$(PEEK(0xFFFD2002)); " "; PEEK(0xFFFFFF87)')
 
 
 def test_basic_graphic(link: Link, board: str) -> None:
     """BASIC's GRAPHIC, DOT, RDOT, and PALETTE (#204), with BASIC at
     READY.: on the MEGA65, GRAPHIC_LINE prints the color of a pixel of
     the chunky mode, that of one of the bitmap mode, the palette's word
-    that PALETTE wrote, and the mode word, 2; on the Nexys4DDR, which
-    has no pictures, GRAPHIC 1 and PALETTE give the error No graphics.
+    that PALETTE wrote, and the mode word, 2, and HIRES_LINE
+    the same of the high-resolution mode; on the Nexys4DDR, which has no
+    pictures, GRAPHIC 1 and PALETTE give the error No graphics.
     Then the mode word reads 0 on both, as READY. shows the text."""
     if board == "mega65":
         said = basic_says(link, GRAPHIC_LINE, 5.0)
         rows = [r for r in said.split("\r\n") if r]
         check("BASIC's GRAPHIC, DOT, RDOT, and PALETTE draw and read back",
               rows[:1] == ["GRAPHIC 3968 9 00010203 2"], repr(said))
+        said = basic_says(link, HIRES_LINE, 5.0)
+        rows = [r for r in said.split("\r\n") if r]
+        check("BASIC's GRAPHIC 3, DOT, and RDOT draw and read back",
+              rows[:1] == ["HIRES 9 09000000 00FF0000 3"], repr(said))
     else:
         for cmd in ("GRAPHIC 1", "PALETTE 1, 2, 3, 4"):
             said = basic_says(link, cmd, 5.0)

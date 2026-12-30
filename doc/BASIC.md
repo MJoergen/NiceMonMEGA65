@@ -1189,6 +1189,10 @@ BASIC uses the FPU's.
   MEGA65 instead of 377, so that a picture never writes over it, for
   BASIC and for every program. Four new keywords, in 331 words with
   their help, where about 300 were guessed (measured 2026-12-12).
+  `GRAPHIC 3`, the high-resolution mode (#255, 2026-12-30), follows
+  them: `DOT`'s color is 0 to 15, `CLR` clears its 40960 words and sets
+  the same 16 colors, and the picture takes the history's words, which
+  the monitor then drops ([SYSTEM.md](SYSTEM.md#the-high-resolution-mode)).
 - **`SPRCHAR B, C, R, A$ [, I]`, `IP$`, and `MAC$`** (#265, written on
   2026-12-29) took the last `PEEK` and `POKE` out of `weather.bas`.
   `SPRCHAR` writes text into a bitmap of the sprites, which nothing of

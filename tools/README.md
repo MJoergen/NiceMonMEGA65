@@ -842,9 +842,9 @@ the page itself, so the PC needs only Python and a browser:
     tools/nicemon.py view --eth 192.168.1.65
 
 Then open `http://localhost:8080`. The page shows the text, the chunky
-mode, or the bitmap mode, with the sprites and the cursor, as the
-display does. What the program prints also goes to the tool's stdout.
-Ctrl-C ends it, and the program runs on.
+mode, the bitmap mode, or the high-resolution mode, with the sprites and
+the cursor, as the display does. What the program prints also goes to
+the tool's stdout. Ctrl-C ends it, and the program runs on.
 
     tools/nicemon.py view (link) [--share PERCENT] [--listen [HOST:]PORT] [(--monitor | --bas) [--rom FILE]] [FILE]
 
@@ -894,12 +894,14 @@ alone.
 ### The pauses
 
 The tool can read the screen only while the core is paused, so it pauses
-it again and again, for about 10 ms over Ethernet. `--share` says how much
-of the time that may take: 5 percent by default, which gives about 6
-pictures a second of text, and one of the chunky or the bitmap mode every
-2 seconds. `--share 40` gives about 10 of those a second, and slows the program down by
-as much. The page shows the share and the pictures a second, and while no
-page is open, or it is hidden, nothing is paused.
+it again and again, for about 10 ms over Ethernet. `--share` says how
+much of the time that may take: 5 percent by default, which gives about
+6 pictures a second of text, and one of the chunky or the bitmap mode
+every 2 seconds. One of the high-resolution mode has twice the words and
+takes twice as long. `--share 40` gives about 10 of those a second, and
+slows the program down by as much. The page shows the share and the
+pictures a second, and while no page is open, or it is hidden, nothing
+is paused.
 
 A program cannot tell that it was paused from its counters, but its
 sound, and a game that counts the frames of the display, may stumble.
@@ -1317,7 +1319,8 @@ and niceemu first, and runs it.
   most `-n` steps, as niceemu's options, and draws the screen as the
   display shows it into `-o`, `screen.png` by default, with the on-board
   debugger's strip over its last 4 rows with `--debugger`. It draws the
-  text, the chunky mode, or the bitmap mode, as the mode word at
+  text, or the picture of the chunky, the bitmap, or the
+  high-resolution mode, as the mode word at
   `0xFFFFFF87` chooses, the sprites over them when its bit 8 is set, and
   the underline of the text when its bit 9 is set, as `niceemu --snap`
   does. niceemu has no display offset, so its picture starts at

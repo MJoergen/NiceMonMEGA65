@@ -41,7 +41,11 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 - The MEGA65 has the high-resolution mode of nice_cpu's `V4.1`, 640×512
   pixels of 16 colors: mode 3 of the mode word at `0xFFFFFF87`, with its
-  picture at `0xFFFF0000`–`9FFF`. The Nexys4DDR does not have it
+  picture at `0xFFFF0000`–`9FFF`. BASIC shows it with `GRAPHIC 3`, and
+  `DOT` and `RDOT` set and read its pixels. `tools/screenshot.py` and
+  `nicemon.py view` draw it. The picture takes the memory of the rows
+  that have left the screen, so there are none to scroll back to after
+  it. The Nexys4DDR does not have the mode
   ([#255](https://github.com/MJoergen/NiceMonMEGA65/issues/255)).
 - `nicemon.py sd rmdir GAMES`, and `make sdcard CMD="rmdir GAMES"`,
   delete an empty folder inside `NICE` on the board's SD card.

@@ -19,14 +19,14 @@ const COLS = 80, ROWS = 32, CELL_W = 16, CELL_H = 32;
 const REGS = 0xFFFFFF80, SCREEN = 0xFFFF0000, FONTS = 0xFFFE0000;
 const PALETTE = 0xFFFD2000, SPRITES = 0xFFFD0000;
 const SPR_PAL = 0xFFFD1000, SPR_BMP = 0xFFFD4000;
-const SIZES = [[REGS, 8], [SCREEN, 20480], [FONTS, 16384], [PALETTE, 256],
+const SIZES = [[REGS, 8], [SCREEN, 40960], [FONTS, 16384], [PALETTE, 256],
                [SPRITES, 256], [SPR_PAL, 2048], [SPR_BMP, 16384]];
 
 // The screen's registers, from REGS: the cursor's state, column, and row,
 // the font base, and the mode word
 const CUR_STATE = 0, CUR_COL = 1, CUR_ROW = 2, FONT_BASE = 6, MODE = 7;
 const CUR_SHOW = 0x40, CUR_BLINK = 0x20, CUR_SMALL = 0x10, SMALL_LINES = 4;
-const TEXT = 0, CHUNKY = 1, BITMAP = 2;
+const TEXT = 0, CHUNKY = 1, BITMAP = 2, HIRES = 3;
 const MODE_SPRITES = 0x100, MODE_ATTRS = 0x200;
 // The attributes of a word of the text, and the rows of the underline
 const UNDERLINE = 1 << 8, BLINK = 1 << 20, UNDER_FIRST = 28, UNDER_LAST = 29;
@@ -85,7 +85,7 @@ export class Screen {
   mode() {
     const word = this.memory.get(REGS)[MODE];
     const mode = (word & ~(MODE_SPRITES | MODE_ATTRS)) >>> 0;
-    if (mode > BITMAP) return [TEXT, false, false];
+    if (mode > HIRES) return [TEXT, false, false];
     return [mode, (word & MODE_SPRITES) !== 0,
             mode === TEXT && (word & MODE_ATTRS) !== 0];
   }
@@ -110,6 +110,10 @@ export class Screen {
       const colors = this.memory.get(PALETTE).map(rgb24);
       this.drawBlocks(320, (words, i) => words[i >> 2] >>> 8 * (i & 3) & 255,
                       (v) => colors[v]);
+    } else if (mode === HIRES) {
+      const colors = this.memory.get(PALETTE).map(rgb24);
+      this.drawBlocks(640, (words, i) => words[i >> 3] >>> 4 * (i & 7) & 15,
+                      (v) => colors[v]);
     } else {
       this.drawText(attrs, blinkOn);
     }
@@ -117,7 +121,7 @@ export class Screen {
     return this.pixels;
   }
 
-  // The chunky and the bitmap mode: cols pixels in a row, whose value is
+  // The modes of pixels: cols pixels in a row, whose value is
   // value(words, i), each a square of the picture
   drawBlocks(cols, value, color) {
     const words = this.memory.get(SCREEN), size = WIDTH / cols;

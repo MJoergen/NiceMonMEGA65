@@ -122,6 +122,13 @@ The sizes, from the same builds:
   than in the R6's build of 2026-11-10, without the interrupts, and the
   debug link about 500 fewer, without the hidden state, the wait, and
   the NMI request.
+- **#255.** The last 8192 words of the high-resolution mode's picture
+  are 8 block RAMs, so the R6 has 318.5 of its 365 with a ROM. It has
+  38772 LUTs and 22768 flip-flops, and the R3 38919 and 22937. In
+  builds of 2026-12-30 with nice_cpu V4.0, the R6 met its clock by
+  0.085 ns with the mode and by 0.048 ns without, the R3 by 0.074 and
+  0.130 ns, and the Nexys4DDR, which does not have the mode, by 0.032
+  ns.
 
 ## What the builds taught
 

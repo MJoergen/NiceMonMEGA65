@@ -7,9 +7,10 @@ offset of a board does not matter to whoever draws them:
 
 - the screen's registers, 0xFFFFFF80-87: the cursor, the font base, and
   the mode word;
-- the screen, 2560 words of text or 20480 of pixels, from 0xFFFF0000;
+- the screen, 2560 words of text, or 20480 of pixels, or 40960 in the
+  high-resolution mode, from 0xFFFF0000;
 - the fonts, at 0xFFFE0000 and 0xFFFE2000;
-- the palette of the bitmap mode at 0xFFFD2000;
+- the palette of the bitmap and the high-resolution mode at 0xFFFD2000;
 - the sprites' positions and control words, palettes, and bitmaps, at
   0xFFFD0000, 0xFFFD1000, and 0xFFFD4000.
 
@@ -21,7 +22,8 @@ reads the same words again and again for a page that shows the screen as
 it changes, and keeps each pause short (doc/VIEW.md):
 
 - A visit is one pause of at most visit_words words, and a few more. The
-  text screen fits one, and a picture of pixels takes 8.
+  text screen fits one, and a picture of pixels takes 8, or 16 in the
+  high-resolution mode.
 - What is not known, or is newly shown, is read first: the whole screen
   when the mode changes, the font RAM when the font base selects it, and
   a sprite's palette and bitmap when it is first shown. Meanwhile the
@@ -58,6 +60,7 @@ HEIGHT = ROWS * H
 # mode word (DEVICES.md sections 1.4, 1.8, and 1.10)
 SCREEN      = 0xFFFF0000
 PIC_WORDS   = 20480  # the words of a picture of the chunky or bitmap mode
+HIRES_WORDS = 40960  # and of the high-resolution mode
 SCR_REGS    = 0xFFFFFF80
 SCR_OFFS    = 0xFFFFFF85
 MODE        = 0xFFFFFF87
@@ -76,14 +79,16 @@ FONT_BASE  = 0xFFFFFF86
 
 # The modes of the mode word's bits 7-0, its bit 8, the sprites, and its
 # bit 9, the attributes of the text (DEVICES.md sections 1.1, 1.10, 1.12,
-# and 13), and the bit of a word that underlines, in two rows of its cell
-MODE_TEXT, MODE_CHUNKY, MODE_BITMAP = 0, 1, 2
+# 1.13, and 13), and the bit of a word that underlines, in two rows of
+# its cell
+MODE_TEXT, MODE_CHUNKY, MODE_BITMAP, MODE_HIRES = 0, 1, 2, 3
 MODE_SPRITES = 0x100
 MODE_ATTRS   = 0x200
 UNDERLINE    = 0x100
 UNDER_ROWS   = (28, 29)
 CHUNKY_COLS  = 160  # each pixel 8x8 of the picture
 BITMAP_COLS  = 320  # each pixel 4x4, 4 a word, the leftmost in bits 7-0
+HIRES_COLS   = 640  # each pixel 2x2, 8 a word, the leftmost in bits 3-0
 
 # The block for video (DEVICES.md sections 1.12 and 13): the bitmap mode's
 # palette, and the sprites' positions and control words, their palettes
@@ -115,8 +120,9 @@ VISIT_WORDS = COLS * ROWS
 CHUNK       = 256
 EXTRA_WORDS = 256
 # How long new words hold the picture back, in words read: a picture of
-# pixels, the font RAM, and some sprites
-HOLD_WORDS  = 32768
+# pixels, the font RAM, and some sprites, or the largest picture and
+# some sprites
+HOLD_WORDS  = 49152
 
 # A stop: ("PAUSED", 0) at the step limit, or ("HALTED", reason)
 Stop = tuple[str, int]
@@ -128,11 +134,18 @@ def mode_of(word: int) -> tuple[int, bool, bool]:
     """The mode of the mode word, whether it shows the sprites, and whether
     the text has its attributes, which the other modes have not. A word
     that is no mode shows the text, as in niceemu; a board keeps none."""
-    if word & ~(MODE_SPRITES | MODE_ATTRS) > MODE_BITMAP:
+    if word & ~(MODE_SPRITES | MODE_ATTRS) > MODE_HIRES:
         return MODE_TEXT, False, False
     mode = word & 0xFF
     return (mode, bool(word & MODE_SPRITES),
             mode == MODE_TEXT and bool(word & MODE_ATTRS))
+
+
+def shown_words(mode: int) -> int:
+    """The words of the screen that the display shows in the mode."""
+    if mode == MODE_TEXT:
+        return COLS * ROWS
+    return HIRES_WORDS if mode == MODE_HIRES else PIC_WORDS
 
 
 def screen_size(link: Link, offs: int) -> int:
@@ -168,8 +181,8 @@ def read_link(link: Link, debugger: bool = False
                          dict[int, int]]:
     """Reads the words that picture() draws from a board over the link:
     the screen's registers, then the screen that the display shows, from
-    the display offset when it is on, and the fonts, the palette, or the
-    sprites that they show. A running processor is paused for the reads,
+    the display offset when it is on, which the high-resolution mode
+    ignores, and the fonts, the palette, or the sprites that they show. A running processor is paused for the reads,
     and goes on after them, also when they fail or CTRL-C ends them.
     With debugger, it also returns R0-R15, the stop: ("PAUSED", 0) for a
     running or paused processor, or ("HALTED", reason), and the words at
@@ -194,8 +207,8 @@ def read_link(link: Link, debugger: bool = False
 
         get(SCR_REGS, 8)
         mode, sprites, _ = mode_of(mem[MODE])
-        shown = COLS * ROWS if mode == MODE_TEXT else PIC_WORDS
-        if mem[SCR_REGS] & OFFSET_ON:
+        shown = shown_words(mode)
+        if mem[SCR_REGS] & OFFSET_ON and mode != MODE_HIRES:
             for i, word in enumerate(read_shown(link, mem[SCR_OFFS], shown)):
                 mem[SCREEN + i] = word
         else:
@@ -204,7 +217,7 @@ def read_link(link: Link, debugger: bool = False
             get(FONT_RAM, FONT_WORDS)
         if mode == MODE_TEXT or debugger:
             get(FONT_ROM, FONT_WORDS)
-        if mode == MODE_BITMAP:
+        if mode in (MODE_BITMAP, MODE_HIRES):
             get(PALETTE, PALETTE_WORDS)
         if sprites:
             # The palettes and bitmaps of the sprites shown alone
@@ -418,7 +431,7 @@ class LinkSource:
         self._read([(SCR_REGS, 8)])
         mode, sprites, _ = mode_of(self.word(MODE))
         text = mode == MODE_TEXT
-        screen = chunks(SCREEN, COLS * ROWS if text else PIC_WORDS)
+        screen = chunks(SCREEN, shown_words(mode))
         extras: dict[Block, None] = {}
         fixed: list[Block] = []
         if text and self.word(FONT_BASE) == FONT_RAM:
@@ -426,7 +439,7 @@ class LinkSource:
         elif text:
             # Read once, as it never changes
             fixed = [b for b in FONT_ROM_BLOCKS if b not in self.blocks]
-        if mode == MODE_BITMAP:
+        if mode in (MODE_BITMAP, MODE_HIRES):
             extras[(PALETTE, PALETTE_WORDS)] = None
         if sprites:
             regs = (SPRITES, 2 * SPRITE_COUNT)
@@ -479,7 +492,7 @@ class LinkSource:
         first to the last word of it that did."""
         for addr, n in merge(blocks):
             words = (self._screen(addr - SCREEN, n)
-                     if SCREEN <= addr < SCREEN + PIC_WORDS
+                     if SCREEN <= addr < SCREEN + HIRES_WORDS
                      else self.link.read(addr, n))
             for block in blocks:
                 if not addr <= block[0] < addr + n:
@@ -498,9 +511,11 @@ class LinkSource:
 
     def _screen(self, first: int, n: int) -> list[int]:
         """The n words of the picture from word first, from the display
-        offset when it is on. The size of the screen's memory, where the
-        offset wraps, is found once."""
-        if not self.word(SCR_REGS) & OFFSET_ON:
+        offset when it is on, but in the high-resolution mode, which
+        ignores it. The size of the screen's memory, where the offset
+        wraps, is found once."""
+        if (not self.word(SCR_REGS) & OFFSET_ON
+                or mode_of(self.word(MODE))[0] == MODE_HIRES):
             return self.link.read(SCREEN + first, n)
         offs = self.word(SCR_OFFS)
         if not self.size:

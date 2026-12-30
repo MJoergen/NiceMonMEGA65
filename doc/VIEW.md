@@ -69,10 +69,10 @@ show, and then a part of the rest:
    base selects it, and the palette and the bitmap of a sprite that
    appears or changes its bitmap. A program prepares these and then
    shows them, so they are right from their first picture on. The page
-   gets nothing until they are all read, but no longer than 32768 words
+   gets nothing until they are all read, but no longer than 49152 words
    take, so that a program that always shows new sprites is seen.
 2. **The screen.** The text whole, or an eighth of a picture of pixels,
-   in turn.
+   or a sixteenth of one of the high-resolution mode, in turn.
 3. **A slice of 256 words** of the font RAM, the palettes, and the
    bitmaps that show, in turn. The link cannot tell whether they
    changed, so a change shows once its turn comes. The character ROM is

@@ -842,7 +842,9 @@ PACK_TAIL = 4 DATA \351\377z\rRESTORE 4: READ Q$$: PRINT ASC(Q$$); ASC(MID$$(Q$$
 # graphic: GRAPHIC, DOT, RDOT, and PALETTE (issue #204), test/graphic.bas
 # typed line by line. Each mode with a pixel set and read back, and the
 # text at READY.; GRAPHIC 2, CLR with BASIC 65's colors in the palette,
-# and CLR's PIC_WORDS words; DOT off the picture, which writes nothing;
+# and CLR's PIC_WORDS words; the high-resolution mode (issue #255), on
+# its last row too, and CLR's HIRES_WORDS words; DOT off the picture,
+# which writes nothing;
 # the sprites' bit kept, and with it bit 9, the attributes of the text;
 # PALETTE in the text; GRAPHIC 0, which clears the text only after a
 # picture or with CLR. Then the errors: modes, colors, and places out of

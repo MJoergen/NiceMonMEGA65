@@ -228,21 +228,29 @@ of [DEVICES.md §7](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.m
 ## The scrollback
 
 The history is a ring of rows in the screen's memory, from the top of
-the memory down to the end of the 20480 words of a picture of the
-chunky mode or the bitmap mode, so that a picture leaves it (issue
-#204). On a memory too small for a picture, it goes down to the end of
-the screen's 2560 words. Before `mon_putc` moves the rows up, it copies
-row 0 into the ring. The cold start finds the size of the memory from
-the display offset, which a board keeps only in the bits that address
-the memory: 32768 words on the MEGA65, with 153 rows of history, and
-8192 on the Nexys4DDR, with 70, so one ROM serves every board. `k` rows
-back is the display offset `size - 80k`, which wraps to row 0 of the
-screen. The cursor moves `k` rows down the display with its row, and
-is off when that row is below the screen (issue #173). The first key
-that scrolls back turns the ring so that its newest row is the last of
-the memory. In `niceemu` the display offset is plain memory, so all its
-bits are kept: the history has 153 rows there, which `DUMP` and
-`--dump` read.
+the memory down to the end of the 20480 words of a picture of the chunky
+mode or the bitmap mode, so that a picture leaves it (issue #204). A
+picture of the high-resolution mode takes the history's words too (issue
+#255). So a memory with room for a picture has a mark, `HIST_MAGIC`, at
+`HIST_MARK`, `0xFFFF5000`, below the history's last row, and
+`hist_check` empties the history when the mark is gone. `scr_cls` and
+`mon_restore` call it, as the text comes back through one of them before
+the next row goes into the history. The mode word alone would not tell,
+as a program may hide its picture before it ends. BASIC's `GRAPHIC 3`
+clears the mark, also for a picture of a few pixels. On a memory too
+small for a picture, the history goes down to the end of the screen's
+2560 words.
+Before `mon_putc` moves the rows up, it copies row 0 into the ring. The
+cold start finds the size of the memory from the display offset, which a
+board keeps only in the bits that address the memory: 32768 words on the
+MEGA65, with 153 rows of history, and 8192 on the Nexys4DDR, with 70, so
+one ROM serves every board. `k` rows back is the display offset `size -
+80k`, which wraps to row 0 of the screen. The cursor moves `k` rows down
+the display with its row, and is off when that row is below the screen
+(issue #173). The first key that scrolls back turns the ring so that its
+newest row is the last of the memory. In `niceemu` the display offset is
+plain memory, so all its bits are kept: the history has 153 rows there,
+which `DUMP` and `--dump` read.
 
 ## The RAM under the ROM
 
@@ -514,10 +522,10 @@ counts its words). The demo is not in it: it is a program,
 <!-- romsize layout -->
 | Part | Address | Words |
 |---|---|---:|
-| The monitor | `0x0000`–`0x1F9E` | 8095 |
-| Free | `0x1F9F`–`0x27FF` | 2145 |
-| BASIC | `0x2800`–`0x7DFC` | 22013 |
-| Free | `0x7DFD`–`0x7FFF` | 515 |
+| The monitor | `0x0000`–`0x1FAF` | 8112 |
+| Free | `0x1FB0`–`0x27FF` | 2128 |
+| BASIC | `0x2800`–`0x7E10` | 22033 |
+| Free | `0x7E11`–`0x7FFF` | 495 |
 | TLS, the MEGA65's alone | `0x8000`–`0xAD50` | 11601 |
 | Free | `0xAD51`–`0xFFFF` | 21167 |
 <!-- /romsize layout -->
@@ -532,7 +540,7 @@ ROM is built:
 <!-- romsize monitor -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 824 | 0 |
+| `monitor.nasm` | The dispatch table, the HAL, and the cold start | 841 | 0 |
 | `monitor_sd.nasm` | The sector routines | 48 | 0 |
 | `monitor_fat.nasm` | FAT32, the file entries, and TAB | 2062 | 0 |
 | `monitor_eth.nasm` | The network, and its entries | 1538 | 10 |
@@ -546,7 +554,7 @@ ROM is built:
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `build/folder.nasm` | The folder's name | 3 | 3 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 8095 | 106 |
+| In all | | 8112 | 106 |
 <!-- /romsize monitor -->
 
 
@@ -670,7 +678,9 @@ steps, side by side with `make -C monitor -j test`, and
    three sizes of the screen's memory: 32768 words, as in `niceemu` and
    on the MEGA65, with 153 rows after a picture's words, 8192, as on
    the Nexys4DDR, with 70, and 4096, the fewest that a board can have,
-   with room for 19 rows. For each, it reads the
+   with room for 19 rows. For each, it checks that BASIC's pictures leave
+   the history, but for those of the high-resolution mode, which empty
+   it, and it reads the
    rows a board would show from a dump of the memory, and compares
    them with the console output. It does this
    with the history partly filled and gone round, and after Page Up, Page

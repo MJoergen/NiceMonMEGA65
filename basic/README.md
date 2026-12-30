@@ -2098,26 +2098,28 @@ font RAM with `POKE` ([SYSTEM.md](../doc/SYSTEM.md#the-font)). `FONT` and
 
 ### Pictures
 
-Besides the text, the MEGA65 shows two kinds of picture: the chunky
-mode, 160 by 128 pixels in any of 4096 colors, and the bitmap mode, 320
-by 256 pixels in the 256 colors of a palette, a table of colors that a
-program sets. The Nexys4DDR has neither: there `GRAPHIC 1`, `GRAPHIC
-2`, and `PALETTE` are the error 120, `No graphics`.
+Besides the text, the MEGA65 shows three kinds of picture: the chunky
+mode, 160 by 128 pixels in any of 4096 colors; the bitmap mode, 320 by
+256 pixels in the 256 colors of a palette, a table of colors that a
+program sets; and the high-resolution mode, 640 by 512 pixels in the
+first 16 colors of that palette. The Nexys4DDR has none of them: there
+`GRAPHIC 1` to `GRAPHIC 3`, and `PALETTE`, are the error 120, `No
+graphics`.
 
 | Statement | What it does |
 |---|---|
-| `GRAPHIC N [, CLR]` | Shows the text for `N` 0, the chunky mode for 1, and the bitmap mode for 2. With `CLR`, the picture becomes black, and in the bitmap mode colors 0 to 15 of the palette become the 16 colors of `FOREGROUND N`, so that `DOT X, Y, 2` is red with no `PALETTE`. `GRAPHIC 0` clears the text when it leaves a picture, and with `CLR` always. |
-| `DOT X, Y, C` | Sets the pixel in column `X` and row `Y`, both from 0 at the top left, to the color `C`. In the chunky mode, `C` is a number `0xRGB`, with red, green, and blue each 0 to 15, so that `0xF80` is orange; it is not one of the 16 colors of `FOREGROUND N`. In the bitmap mode, `C` is a color of the palette, 0 to 255. A pixel off the picture is not set, so a shape may lie partly off it. |
+| `GRAPHIC N [, CLR]` | Shows the text for `N` 0, the chunky mode for 1, the bitmap mode for 2, and the high-resolution mode for 3. With `CLR`, the picture becomes black, and in the modes 2 and 3 colors 0 to 15 of the palette become the 16 colors of `FOREGROUND N`, so that `DOT X, Y, 2` is red with no `PALETTE`. `GRAPHIC 0` clears the text when it leaves a picture, and with `CLR` always. |
+| `DOT X, Y, C` | Sets the pixel in column `X` and row `Y`, both from 0 at the top left, to the color `C`. In the chunky mode, `C` is a number `0xRGB`, with red, green, and blue each 0 to 15, so that `0xF80` is orange; it is not one of the 16 colors of `FOREGROUND N`. In the bitmap mode, `C` is a color of the palette, 0 to 255, and in the high-resolution mode 0 to 15. A pixel off the picture is not set, so a shape may lie partly off it. |
 | `RDOT(X, Y)` | The color of the pixel in column `X` and row `Y`, as `DOT` takes it. |
-| `PALETTE I, R, G, B` | Sets color `I`, 0 to 255, of the bitmap mode's palette, with red, green, and blue each 0 to 255. It works while the text shows, so a program sets its colors before it shows the picture. The palette is black at power-up. |
+| `PALETTE I, R, G, B` | Sets color `I`, 0 to 255, of the palette, with red, green, and blue each 0 to 255. The high-resolution mode shows colors 0 to 15. It works while the text shows, so a program sets its colors before it shows the picture. The palette is black at power-up. |
 
 A mode or a color past its limits, and a pixel of `RDOT` off the
 picture, are an `Illegal quantity`. `DOT` and `RDOT` while the text
 shows are the error 120, `No graphics`.
 
 A picture and the text share the screen's memory: the text is the top
-16 rows of the chunky mode's pixels, and the top 32 of the bitmap
-mode's. So `PRINT` while a picture shows writes into the top of the
+16 rows of the chunky mode's pixels, and the top 32 of the other two
+modes'. So `PRINT` while a picture shows writes into the top of the
 picture, and so do `TRACE` and `INPUT`. When a program ends, stops, or
 has an error, BASIC shows the text and clears it before it prints its
 message, so that the message can be read. `CONT` and `STEP` show the
@@ -2126,6 +2128,10 @@ a number shows its picture only until `READY.`. `GRAPHIC` leaves the
 sprites as they are, and the attributes of the text, bit 9 of the mode
 word, which a program turns on with a `POKE`
 ([SYSTEM.md](../doc/SYSTEM.md#underline-and-blink)).
+
+A picture of the high-resolution mode takes the memory of the rows that
+have left the screen too, so after `GRAPHIC 3` there are none to scroll
+back to.
 
 This draws a red line in the bitmap mode, and shows the text again
 when a key is pressed. A board without the mode goes to line 100:
@@ -2172,7 +2178,7 @@ number, such as 1, for yes:
 
 | Number | What it does |
 |---|---|
-| `P` | Puts the sprite behind the characters of the text, so that it shows only in their background. In the chunky mode of `GRAPHIC` it shows only where the pixels are color 0, and in the bitmap mode where they are color number 0. |
+| `P` | Puts the sprite behind the characters of the text, so that it shows only in their background. In the chunky mode of `GRAPHIC` it shows only where the pixels are color 0, and in the bitmap mode and the high-resolution mode where they are color number 0. |
 | `EX`, `EY` | Makes the sprite twice as wide, and twice as high. Its top left corner stays at `X`, `Y`. |
 | `MX`, `MY` | Mirrors the sprite, left to right, and top to bottom, so that one bitmap serves a figure that walks both ways. |
 | `C` | Gives the sprite 255 colors, those of `PALETTE`, in every mode of `GRAPHIC`. Its picture is two bitmaps, `B` and `B + 1` for an even `B`, or `B - 1` and `B` for an odd one, and `SPRDEF` sets its rows with 64 characters. |
@@ -2906,7 +2912,7 @@ make names the target that failed. These are the steps:
 | `spr` | The ROM alone, with `test/spr.bas` typed | `MOVSPR`, `SPRITE`, `SPRCOLOR`, `SPRDEF`, and `SPRITE OFF`, each read back from the words of the block for video and the mode word; `SPRCHAR` with characters of the ROM and of the font RAM, in each column and row, those past column 3, a blank, and an empty string, read back from the bitmaps; their errors, which leave the words as they were; and a program whose `END` leaves its sprite shown. |
 | `char` | The ROM, with `test/char.bas` typed | `CHAR` with `CHR$(0)` and `CHR$(13)`, the cursor left where it was, its colors, the columns and rows off the screen, and the last row, which does not scroll; `SCRCHR` and `SCRCOL`; `SCROLL` of a rectangle, whose colors move too, with what is around it, the cursor kept, one cell, and the last column; their errors and `LIST`. |
 | `window` | The ROM, with `test/window.bas` typed | `WINDOW` (#227): a line past the right edge, the scroll of the window alone, the commas, `TAB`, `SPC`, `CHR$(9)`, and `CHR$(8)` in it, `CURSOR` and `INPUT` outside it, which leave its cursor alone, `CLS` of the window in a color, `WINDOW` alone, the end at `STOP` with no window after `CONT`, the end at `READY.`, the errors of the corners and the arguments, and `LIST`. The screen at the end is compared too. |
-| `graphic` | The ROM, with `test/graphic.bas` typed | `GRAPHIC`, `DOT`, `RDOT`, and `PALETTE` in each mode, read back from the screen's words, the palette, and the mode word; `GRAPHIC 2, CLR`'s palette; the pixels off the picture; the sprites' bit and the attributes' kept; the text at `READY.`; their errors; a program that stops in the chunky mode, `CONT`, `END` in the bitmap mode, and `LIST`; an error that `TRAP` takes, which keeps the picture; and CTRL-C in a picture. |
+| `graphic` | The ROM, with `test/graphic.bas` typed | `GRAPHIC`, `DOT`, `RDOT`, and `PALETTE` in each mode, to the last row of the high-resolution mode, read back from the screen's words, the palette, and the mode word; `GRAPHIC 2, CLR`'s palette; the pixels off the picture; the sprites' bit and the attributes' kept; the text at `READY.`; their errors; a program that stops in the chunky mode, `CONT`, `END` in the bitmap mode, and `LIST`; an error that `TRAP` takes, which keeps the picture; and CTRL-C in a picture. |
 | `font` | The ROM, with `test/font.bas` typed | `FONT CLR`, `FONT ON`, and `FONT OFF`, and `CHARDEF` of one, three, and all 32 rows, read back from the font RAM and the font base; their errors, which write no row; the character ROM after an error, `STOP`, `END`, CTRL-C, a program with no `END`, and one that ends in `NEW` or `CHANGE`; the font of the stop after `CONT` and `STEP`; an error that `TRAP` takes, which keeps the font; and a `FONT ON` typed, which stays. |
 | `kw` | The ROM alone, with `test/kw.bas` typed | A keyword where a variable's name goes, named in its `Syntax error`, at the start of a statement, in a direct line and in a program, and in `FOR`, `NEXT`'s list, `READ`, `INPUT`, `DIM`, `GET`, `LET`, `RCURSOR`, a `DEF`'s parameters, and `LOCAL`; a number, a `+`, and an item of `DATA` that does not fit, which name none; and one trapped, as error 11. |
 | `sfn` | The ROM alone, with `test/sfn.bas` typed | `STRING$`, `UPPER$`, `LOWER$`, `TRIM$`, and `STR$` with a width and decimals, rounded as C's `printf`, with 0.05 to one decimal, which is above the half in binary, their errors, `LIST` of them, and a loop under a low `HIMEM` whose sweeps come while they make their strings. |
@@ -3001,7 +3007,7 @@ table, and `make romsize` writes it again.
 | `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1164 | 5 |
 | `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1378 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 877 | 45 |
-| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 1202 | 11 |
+| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 1224 | 11 |
 | `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 500 | 20 |
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 1950 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 714 | 22 |
@@ -3010,8 +3016,8 @@ table, and `make romsize` writes it again.
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
-| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1566 | 1566 |
+| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1564 | 1564 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 22013 | 2910 |
+| In all | | 22033 | 2908 |
 <!-- /romsize basic -->
