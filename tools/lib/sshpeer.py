@@ -51,7 +51,7 @@ from cryptography.hazmat.primitives import serialization
 from lib.tcppeer import Conn, Peer, Script, Segment
 
 VERSION = b"SSH-2.0-sshpeer_1.0"
-SERVER_VERSION = b"SSH-2.0-NiceMon_V4.0.2"
+SERVER_VERSION = b"SSH-2.0-NiceMon_V4.1 NICE-FPGA"
 KEXINIT, NEWKEYS, ECDH_INIT, ECDH_REPLY = 20, 21, 30, 31
 DISCONNECT, IGNORE, UNIMPLEMENTED, DEBUG, SERVICE_REQUEST, SERVICE_ACCEPT = 1, 2, 3, 4, 5, 6
 UA_REQUEST, UA_FAILURE, UA_SUCCESS, UA_BANNER = 50, 51, 52, 53

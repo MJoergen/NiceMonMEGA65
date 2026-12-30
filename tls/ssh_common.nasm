@@ -1779,8 +1779,8 @@ sv_block
 ; release that it does not name. SV_VSLEN is its length, which with the
 ; CR LF is a multiple of 4, as the packets after it start on a word; a
 ; comment after a space may fill it (RFC 4253 §4.2)
-sv_vs           .ASCII_B 'SSH-2.0-NiceMon_V4.0.2'
-SV_VSLEN        .EQU    22
+sv_vs           .ASCII_B 'SSH-2.0-NiceMon_V4.1 NICE-FPGA'
+SV_VSLEN        .EQU    30
 ; The names that a peer's KEXINIT must hold, but that of strict KEX, with
 ; ssh-ed25519 and none of ssh_names.nasm
 sv_c255         .ASCII_B 'curve25519-sha256'
