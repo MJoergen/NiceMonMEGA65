@@ -368,8 +368,8 @@ and a worked example.
   the indent and the colors of `LISTO` (#174), and the call of
   `ON FRAME GOSUB`'s handler (#193).
 - `basic_cmd.nasm`: the statements that were the monitor's commands,
-  `SAVE` and `LOAD` of a program's text (#60), `CD` (#217), and `MAC$`
-  (#265).
+  `SAVE` and `LOAD` of a program's text (#60), `CD` (#217), `MAC$`
+  (#265), and `TYPE` (#272).
 - `basic_net.nasm`: `DHCP`, `NTP`, TFTP, `HTTP$` and `URL$` (#170), UDP
   (#194), TCP (#207), with TLS (#235) and SSH (#245, #250), and `IP$`
   (#265).

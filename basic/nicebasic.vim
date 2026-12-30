@@ -31,7 +31,7 @@ syn match nicebasicNumber   "\<0b[01]\+\>"
 syn match nicebasicLine     "^\s*\d\+"
 
 " The statements, with the words that belong to them
-syn keyword nicebasicStatement SYS LOAD SAVE BSAVE DELETE DIR CD IP DHCP MAC
+syn keyword nicebasicStatement SYS LOAD SAVE BSAVE DELETE TYPE DIR CD IP DHCP MAC
 syn keyword nicebasicStatement TIME NTP BAUD DUMP DIS CLS VER HELP HALT POKE
 syn keyword nicebasicStatement NEW CLR END STOP CONT RETURN PRINT LET RUN LIST
 syn keyword nicebasicStatement LISTO GOTO GOSUB INPUT GET GETKEY DIM HIMEM AUTO

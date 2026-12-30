@@ -33,11 +33,18 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   needs no change: `END`, the end of a program, and the end of a typed
   line go on with the close, for up to 3 seconds
   ([#271](https://github.com/MJoergen/NiceMonMEGA65/issues/271)).
+- `TYPE` is a new keyword of BASIC, so a saved program with a variable of
+  that name gets a `Syntax error`
+  ([#272](https://github.com/MJoergen/NiceMonMEGA65/issues/272)).
 
 **New.**
 
 - `nicemon.py sd rmdir GAMES`, and `make sdcard CMD="rmdir GAMES"`,
   delete an empty folder inside `NICE` on the board's SD card.
+- `TYPE "NAME"` shows a text file of the SD card, such as a BASIC program,
+  a page at a time, and loads nothing: the space bar shows the next page,
+  RETURN the next row, and Q ends it
+  ([#272](https://github.com/MJoergen/NiceMonMEGA65/issues/272)).
 
 **Changed.**
 

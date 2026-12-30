@@ -60,6 +60,7 @@ rest_blank
 S_UCOMMA
                 .ASCII_B ', '
 S_UGAP          .ASCII_B '  '
+S_MORE          .ASCII_B 'SPACE page, RETURN line, Q quit'
 
 ; CLS: scr_cls, entry 5. VER: the versions of the monitor and BASIC, and that of
 ; the table, major.minor, from mon_version, entry 2.
@@ -1070,6 +1071,207 @@ load_enter
                 MOVE    @R10, R7
                 TST     R1
         ?N      JMP     fs_close_fail
+                RET
+
+; TYPE "NAME" [, SLOT] (issue #272): the file NAME, or NAME.BAS when its
+; last part has no dot, shown as text, and nothing loaded. CR LF, LF, and
+; CR end a line, a TAB goes to the next column of 8, and a byte that is
+; no character is dropped, so that no control code reaches a terminal on
+; the line. A line of more than TYPE_COLS characters goes on in the next
+; row, where mon_putc's wrap leaves the cursor (type_crlf). In direct
+; mode, with no WINDOW, type_more waits for a key after each TYPE_PAGE
+; rows, once more text comes. The break key is polled once a read, and
+; CONT goes on after TYPE. It reads its own items, as its keyword is after PRINT's. R7 is the column, TYPE_COLS
+; after a wrap, R8 the end of the statement, for poll_tick, R9 the bytes
+; left of a read, R10 the next, R11 the rows left before type_more, or
+; -1 for none, and R12 TYPE_COLS, or -1 in a WINDOW, which wraps at its
+; own edge.
+TYPE_COLS       .EQU    80              ; the screen's columns
+TYPE_PAGE       .EQU    ROWS-1          ; the rows of a page, with one for S_MORE
+MORE_LEN        .EQU    31              ; the characters of S_MORE
+st_type
+                ONE     R12
+                CALL    k_string        ; R1 the name, and a 0 after it
+        ?!Z     JMP     err_syntax
+                PUSH    R1
+                CLR     R11             ; no SLOT
+                CMP     @R8, T_COMMA
+        ?!Z     JMP     :+
+                MOVE    R8++, R8
+                CALL    eval_word
+                MOVE    R7, R1
+                ONE     R11
+:
+                CALL    stmt_end
+                POP     R1
+                MOVE    R3, TEXT_B+4*S_DOTBAS
+                CALL    name_copy
+                TST     R11
+        ?Z      JMP     :+
+                MOVE    R2, R7
+                CALL    name_slot
+        ?N      JMP     io_fail
+:
+                CLR     R2              ; to read
+                CALL    FS_OPEN
+                TST     R1
+        ?N      JMP     io_fail
+                ADD     @V_OPEN, R1, 1  ; for files_end, at the break key
+                CLR     @V_LEND
+                CLR     R7
+                NOT     R11, R0         ; no pages
+                NOT     R12, R0
+                TST     @V_WIN
+        ?!Z     JMP     type_read
+                MOVE    R12, TYPE_COLS
+                TST     @V_CUR
+        ?Z      MOVE    R11, TYPE_PAGE
+type_read
+                MOVE    R8, @V_TP
+                CALL    poll_tick
+                DEC     R1, @V_OPEN
+                MOVE    R2, V_FBUF
+                MOVE    R3, FBUF_BYTES
+                CALL    FS_READ
+                MOVE[M] R9, R1
+        ?N      JMP     type_end        ; an error
+        ?Z      JMP     type_end        ; the end
+                MOVE    R10, V_FBUF
+type_byte
+                MOVE    R1, @R10++
+                CALL    type_char
+        ?Z      JMP     type_quit       ; Q
+                DEC[M]  R9, R9
+        ?!Z     JMP     type_byte
+                JMP     type_read
+type_quit
+                CLR     R9
+                CLR     R7              ; S_MORE's row, blank again
+type_end
+                TST     R7
+        ?!Z     CALL    type_crlf       ; a last line with no end
+                DEC     R1, @V_OPEN
+                CLR     @V_OPEN
+                CALL    FS_CLOSE
+                MOVE[M] R1, R9
+        ?N      JMP     io_fail
+                RET
+
+; type_char: the byte R1 of TYPE's file shown, with R7, R11, and R12 as
+; st_type has them: Z when type_more's key was Q. Uses R1-R6.
+type_char
+                MOVE    R2, @V_LEND
+                MOVE    @V_LEND, R1
+                CMP     R1, 0x0A
+        ?!Z     JMP     :+
+                CMP     R2, 0x0D
+        ?Z      JMP     type_ok         ; the LF of a CR LF
+                JMP     type_eol
+:
+                CMP     R1, 0x0D
+        ?Z      JMP     type_eol
+                CMP     R1, 0x09
+        ?Z      JMP     :+
+                AND     R2, R1, 0x7F
+                CMP     R2, 0x20
+        ?C      JMP     type_ok         ; a control code, dropped,
+                CMP     R1, 0x7F
+        ?Z      JMP     type_ok         ; and DEL
+:
+                TST     R11
+        ?!Z     JMP     :+
+                PUSH    R1
+                CALL    type_more
+                POP     R1              ; which keeps the flags
+        ?Z      RET
+:
+                CMP     R7, R12
+        ?Z      CLR     R7              ; after a wrap
+                CMP     R1, 0x09
+        ?!Z     JMP     type_put
+:
+                MOVE    R1, 0x20        ; a TAB
+                CALL    type_put
+                AND[M]  R0, R7, 7
+        ?!Z     JMP     :-
+type_ok
+                CMP     R0, 1           ; not Z
+                RET
+type_put
+                CALL    putc
+                MOVE    R7++, R7
+                CMP     R7, R12
+        ?Z      DEC     R11, R11        ; the row is full
+                CMP     R0, 1           ; not Z
+                RET
+type_eol
+                CMP     R7, R12         ; after a wrap, no more of the page
+        ?Z      JMP     :+
+                TST     R11
+        ?!Z     JMP     :+
+                CALL    type_more
+        ?Z      RET
+:
+                CMP     R7, R12
+        ?!Z     DEC     R11, R11
+                CALL    type_crlf
+                JMP     type_ok
+
+; type_crlf: the end of a line of TYPE, and R7 0. After a full row the
+; screen has its cursor in the next one already, so the CR LF goes to the
+; line alone, and scr_moveto, to where the cursor is, makes the row below
+; a line of its own. Uses R1-R4.
+type_crlf
+                CMP     R7, R12
+                CLR     R7
+        ?!Z     JMP     put_eol         ; which returns to the caller
+                MOVE    R1, MON_OUT_LINE
+                CALL    MON_OUT
+                PUSH    R1              ; the outputs before
+                AND[M]  R0, R1, MON_OUT_LINE
+        ?!Z     CALL    _io_crlf
+                POP     R1
+                CALL    MON_OUT
+                CALL    SCR_GETXY
+                JMP     SCR_MOVETO      ; which returns to the caller
+
+; type_more: S_MORE in the row after a page, and a key: Z for Q, or R11
+; the rows to show, 1 for RETURN or TYPE_PAGE for a blank. Any other key
+; is passed over, and CTRL-C is the break key. The row is then blank
+; again. Uses R1-R6.
+type_more
+                MOVE    R1, S_MORE
+                CALL    puts_b
+type_key
+                ONE     R1              ; wait
+                CALL    key
+                CLR     R11
+                CMP     R1, 0x20
+        ?Z      MOVE    R11, TYPE_PAGE
+                CMP     R1, 0x0D
+        ?Z      ONE     R11
+                TST     R11
+        ?!Z     JMP     :+
+                CMP     R1, 3
+                AND     R2, R1, 0xDF
+        ?!Z     CMP     R2, 0x51        ; Q
+        ?!Z     JMP     type_key        ; another key
+:
+                PUSH    R1
+                MOVE    R1, 0x0D
+                CALL    MON_PUTC
+                MOVE    R5, MORE_LEN
+:
+                MOVE    R1, 0x20
+                CALL    MON_PUTC
+                DEC[M]  R5, R5
+        ?!Z     JMP     :-
+                MOVE    R1, 0x0D
+                CALL    MON_PUTC
+                POP     R1
+                CMP     R1, 3
+        ?Z      JMP     brk
+                TST     R11             ; Z for Q
                 RET
 
 ; BSAVE "NAME", ADDR, N [, "IP"]: R1 the name, R2 ADDR, R3 N, and R4 the

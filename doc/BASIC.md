@@ -1236,6 +1236,16 @@ BASIC uses the FPU's.
   `COMPILE` does not take `CHARDEF`: `tennis.bas` alone would use it,
   and it reads glyphs with `PEEK` too. Two new keywords, in 104 words
   with their help (measured 2026-12-29).
+- **`TYPE "NAME" [, SLOT]`** (#272, written on 2026-12-30) shows a text
+  file with no load, which would replace the program. It takes its name as
+  `LOAD` does, and leaves the current folder. It is a pager only at
+  `READY.`: a program that waited for a key would hang with nobody there.
+  The pager goes forward alone, as the history has the rows before, and a
+  way back would need the places of the pages in the file. A line that
+  fills a row exactly ends with its CR LF on the UART alone, as the
+  screen's cursor is in the next row already, and another would leave an
+  empty row. One new keyword, in 178 words with its help, which leave 796
+  free (measured 2026-12-30).
 
 ### Sound
 
@@ -2828,7 +2838,7 @@ Each has an issue, under #54.
     and `ROR`, #224, `SCROLL` and `RINSTR`, #226, and `FRAMELINE`,
     #228, in V3.4, and `PACK` and `UNPACK$`, #225, and `WINDOW`,
     #227, in V3.5; and `SPRCHAR`, `IP$`, and `MAC$`, #265, and
-    `FONT` and `CHARDEF`, #270, in V4.0.2.
+    `FONT` and `CHARDEF`, #270, in V4.0.2; and `TYPE`, #272.
 
 ## What the stages need of the monitor
 

@@ -321,6 +321,22 @@ FUNCS = ? SIN(0), COS(0), TAN(0), ATAN(1) * 4, PI\r? ASIN(1), ACOS(-1), LOG(EXP(
 # which the ROM mounts slot 0's card on its own, File error 33 of LOAD
 # "X", and LOAD "/GAMES/X", which enters GAMES there. The output has
 # fat_check.py of slot 0's card, and its two files X.BAS.
+# type: TYPE (issue #272), test/type.in typed line by line, on two copies
+# of super.img with the files of test/type_card.py. The keys of the pager
+# are typed ahead, at the starts of the lines. A file of a page, which
+# waits for no key, and of a row more; a page at a time, with keys that
+# are passed over; a line at a time, and Q, in either case; CR LF, LF, and
+# CR; lines of 79, 80, 81, and 200 characters, none with a row too many;
+# TABs; a line of 40 rows; the bytes 0 to 255; an empty file; NAME.BAS,
+# with the program kept; a path, with the folder kept; a string
+# expression; the slots, and one that is not there; a file that is not,
+# no name, and a folder; the Syntax errors, and TYPE as a name. A
+# program, in which it waits for no key, with an error that TRAP takes,
+# and a WINDOW. With one channel open, which stays, and with both, File
+# error 23, and after DCLOSE. Then TYPE_TAIL: CTRL-C at the pager, after
+# which the file is closed, as both handles open again, and in a
+# program, which CONT goes on with after TYPE.
+TYPE_TAIL = \003DOPEN\#1, "ENDS.TXT": DOPEN\#2, "ENDS.TXT": DCLOSE\rRUN\r\003CONT\rHALT\r
 # keys: INPUT, GET, the break key, and the keys typed ahead (issue
 # #114). INPUT of two numbers, with too few, which ask for the rest with
 # ??, too many, which are Extra ignored, a line that is no number, two
@@ -1090,7 +1106,7 @@ BASIC_TESTS  = cmds basic expr funcs prog keys edit long move view redo \
                lines arr str struct proc mach frame snd inst play loop \
                sample wav snd_none trap int kw sfn swap spr char window graphic font dbg \
                find pack listo sect usr load load_emu load_64k time files prof \
-               dir data cd enter compile compile2 compile3 compile4 compile5 wadd heap
+               dir data cd enter type compile compile2 compile3 compile4 compile5 wadd heap
 TESTS        = $(SCRIPT_TESTS) $(BASIC_TESTS) $(TESTS_64K:%=%_64k)
 
 test:
@@ -1153,6 +1169,7 @@ INPUT_load_64k = printf '$(LOAD_64K)'
 INPUT_snd_none = printf '$(SND_NONE)'
 INPUT_dbg = $(TYPED); printf '$(DBG_TAIL)'
 INPUT_font = $(TYPED); printf '$(FONT_TAIL)'
+INPUT_type = $(TYPED_IN); printf '$(TYPE_TAIL)'
 INPUT_find = $(TYPED); printf '$(FIND_TAIL)'
 INPUT_pack = $(TYPED); printf '$(PACK_TAIL)'
 INPUT_mach = $(TYPED); printf '$(MACH_TAIL)'
@@ -1181,7 +1198,7 @@ PROG_load     = $(BUILD)/ram128k.bin
 PROG_load_64k = $(BUILD)/ram64k.bin
 # The ROM, the tests' unless given here: the Nexys4DDR's, of 32K words
 ROM_load_64k  = $(ROM_TEST_32K)
-$(foreach t,wav time files sect dir data pack,$(eval BASE0_$(t) = $(MON)/build/fat/super.img))
+$(foreach t,wav time files sect dir data pack type,$(eval BASE0_$(t) = $(MON)/build/fat/super.img))
 $(foreach t,cd enter,$(eval BASE0_$(t) = $(MON)/build/fat/path.img))
 
 $(BUILD)/ram128k.bin: | $(BUILD)
@@ -1215,6 +1232,10 @@ $(BASIC_TESTS:%=test-%): test-%:
 	  if [ $$t = data ]; then $(PYTHON) test/data_card.py $(BUILD)/data0.img; \
 	    cp --sparse=always $(MON)/build/fat/full.img $(BUILD)/data1.img; \
 	    sd="$$sd --sd1 $(BUILD)/data1.img"; fi; \
+	  if [ $$t = type ]; then \
+	    cp --sparse=always $$base0 $(BUILD)/type1.img; \
+	    $(PYTHON) test/type_card.py $(BUILD)/type0.img $(BUILD)/type1.img; \
+	    sd="$$sd --sd1 $(BUILD)/type1.img"; fi; \
 	  if [ $$t = cd ]; then \
 	    cp --sparse=always $(MON)/build/fat/cwd.img $(BUILD)/cd1.img; \
 	    sd="$$sd --sd1 $(BUILD)/cd1.img"; fi; \

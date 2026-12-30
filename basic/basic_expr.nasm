@@ -1460,11 +1460,14 @@ st_print
                 CALL    put_num
                 JMP     st_print
 pr_end
+                CALL    put_eol
+                JMP     stmt_end
+; put_eol: CR LF with putc, and so in a WINDOW too. Uses R1-R4.
+put_eol
                 MOVE    R1, 0x0D
                 CALL    putc
                 MOVE    R1, 0x0A
-                CALL    putc
-                JMP     stmt_end
+                JMP     putc            ; which returns to the caller
 pr_comma
                 MOVE    R1, 0x20
                 CALL    putc

@@ -23,6 +23,7 @@ SAVE "NAME", "IP"  save it to the TFTP server at IP (nicemon.py tftpd --write)
 BSAVE "NAME", A, N, "IP"  save the words to the TFTP server at IP
 DELETE "NAME" [, S]  delete the file NAME of the SD card
 DELETE N [- M]  delete the lines from N to M
+TYPE "NAME" [, S]  show the text file NAME, or NAME.BAS, a page at a time
 DIR [S]  list the files of the current folder, or of the card in S
 DIR "PATH"  list the files of the folder PATH, such as "GAMES/OLD"
 DIR "IP" [, "PAT"]  list the files of nicemon.py tftpd at IP, or those of PAT

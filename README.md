@@ -101,6 +101,7 @@ the order of the numbers. Any other line runs at once, such as
 | `DIR` | Lists the files on the SD card |
 | `CD "NAME"`, `CD ".."` | Goes into a folder of the SD card, and back out of it |
 | `DELETE "NAME"` | Deletes a file on the SD card |
+| `TYPE "NAME"` | Shows a text file on the SD card, a page at a time |
 | CTRL-C | Stops a program, and `CONT` goes on |
 
 Keywords are in either case, and numbers in decimal, or in hex after
