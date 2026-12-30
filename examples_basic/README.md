@@ -340,7 +340,7 @@ one after the other and `+++` between them, and around again. On the
 Nexys4DDR, which has no sprites, the box shows one headline at a time
 instead, the next every 10 seconds. R fetches now, and Q goes back to
 BASIC. CTRL-C stops the program too: `SPRITE OFF` then hides the
-ticker, and `FOREGROUND 1` makes the text white again.
+ticker, and `FOREGROUND 15, 15, 12` gives the text its usual color again.
 
 ### How it works
 
@@ -452,7 +452,7 @@ The board is drawn after each move, with white at the bottom, or black
 when you play black, and the two squares of the last move in yellow.
 White's pieces and the text are a light yellow and the squares brown,
 with little blue, so that they are easy on the eyes at night. After
-CTRL-C, `FOREGROUND 1` makes the text white again.
+CTRL-C, `FOREGROUND 15, 15, 12` gives the text its usual color again.
 The moves and the lines of the search are listed to the right of the
 board, and you type your move below them. At the end of a game, a key
 clears the screen. The picture is the screen after three moves of
@@ -651,9 +651,9 @@ shows the font RAM with `FONT ON`
 is a circle, which the program computes a row at a time with `SQR`. The
 color of a character makes it red, yellow, or a black hole in the brown
 board. The text is a light yellow, and no color has much blue, so that
-they are easy on the eyes at night. After CTRL-C, `FOREGROUND 1` makes
-the text white again. BASIC shows the character ROM again when the
-program ends, or stops at CTRL-C.
+they are easy on the eyes at night. After CTRL-C,
+`FOREGROUND 15, 15, 12` gives the text its usual color again. BASIC
+shows the character ROM again when the program ends, or stops at CTRL-C.
 
 Line 40 chooses the board, as in `chess.bas`:
 
@@ -782,12 +782,12 @@ only, or up only. The stone is a circle, which the program computes a
 row at a time with `SQR`, and the color of its characters makes it
 black or white, a light yellow, as the text, which is easy on the eyes
 at night. The last move has a light background, and the five that wins
-a red one. After CTRL-C, `FOREGROUND 1` makes the text white again. The
-moves and the computer's search are listed to the right of the board,
-and the question of the next move is below it. The picture is the
-screen at the end of the test's game in `niceemu`, whose seconds are
-its steps, a million a second. BASIC shows the character ROM again when
-the program ends, or stops at CTRL-C.
+a red one. After CTRL-C, `FOREGROUND 15, 15, 12` gives the text its
+usual color again. The moves and the computer's search are listed to the
+right of the board, and the question of the next move is below it. The
+picture is the screen at the end of the test's game in `niceemu`, whose
+seconds are its steps, a million a second. BASIC shows the character ROM
+again when the program ends, or stops at CTRL-C.
 
 Line 50 chooses the board, as in `chess.bas`:
 
@@ -1185,7 +1185,7 @@ of QNICE-FPGA.
 The picture is the screen in the middle of a rally, in `niceemu`. The
 two semicircles and the ball are sprites, and everything else is text.
 The colors have little blue, so that they are easy on the eyes at night.
-After CTRL-C, `FOREGROUND 1` makes the text white again.
+After CTRL-C, `FOREGROUND 15, 15, 12` gives the text its usual color again.
 
 The Nexys4DDR plays it too, with a PS/2 keyboard. It has no sprites, so
 there the ball and the players are characters, which move as smoothly,
@@ -1476,7 +1476,7 @@ the cue ball after it. The red line is how far the cue is drawn back.
 
 The cloth is brown, the room around the table dark, and the text a light
 yellow, with little blue, so that they are easy on the eyes at night.
-After CTRL-C, `FOREGROUND 1` makes the text white again.
+After CTRL-C, `FOREGROUND 15, 15, 12` gives the text its usual color again.
 
 The game needs the sprites and the bitmap mode of the MEGA65. The
 Nexys4DDR has neither, and there the game prints `THIS NEEDS THE SPRITES

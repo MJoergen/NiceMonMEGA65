@@ -60,6 +60,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   order of the folder, and so do
   `nicemon.py sd ls` and `make sdcard CMD=ls`. `DIR$` still gives them in
   the order of the folder.
+- The text is a white with a little less blue, `FOREGROUND 15, 15, 12`,
+  where it was the full white of `FOREGROUND 1`, so that it is easier on
+  the eyes at night. `FOREGROUND 1` gives the full white, as before.
 
 **Fixed.**
 

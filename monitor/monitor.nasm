@@ -252,7 +252,7 @@ FILE0           .EQU    0xFFFFFDBB      ; and the files of handles 0 and 1, to 0
 FILE1           .EQU    0xFFFFFE46
 V_T             .EQU    0xFFFFFEE0      ; 24 words for TAB, to 0xFFFFFEF7
 
-COLOR           .EQU    MON_FG_WHITE+MON_BG_BLACK  ; the color at the cold start
+COLOR           .EQU    0x000FFC00      ; the color at the cold start: white with less blue, softer at night, on black
 OUT_LINE        .EQU    1
 OUT_SCREEN      .EQU    2
 TABLE_VERSION   .EQU    0x00010010      ; what mon_version returns: 1.16

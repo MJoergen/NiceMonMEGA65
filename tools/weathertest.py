@@ -448,7 +448,7 @@ def basic_cases(tmp: str) -> None:
     r = Run(tmp, BAS_RUN + "qPRINT 42\rHALT\r", None, answer("ok.http"), basic=True)
     check("weather.bas: Q ends it, back to BASIC", re.search(
         r"PRINT 42\n42\nREADY\.", r.out) is not None, r.out[-400:])
-    check("weather.bas: Q gives BASIC its color back", r.color(0, "READY.") == 0x000FFF,
+    check("weather.bas: Q gives BASIC its color back", r.color(0, "READY.") == 0x000FFC,
           f"{r.color(0, 'READY.'):#x} {r.rows[:4]}")
     news_cases(tmp)
 

@@ -1941,6 +1941,9 @@ the first or above it. The colors stay after a
 program ends, and `CLS` clears the screen in them. `READY.` shows the
 cursor again, blinking, as a program may have hidden it.
 
+The cold start sets `FOREGROUND 15, 15, 12`, a white with a little less
+blue, which is easier on the eyes at night than color 1, on black.
+
 The 16 colors are those of BASIC 65, with their red, green, and blue:
 
 | N | Color | R, G, B | N | Color | R, G, B |
