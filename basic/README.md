@@ -167,6 +167,7 @@ fails, TAB does nothing.
 | `SYS A` | Calls the program at `A` ([Programs](../monitor/README.md#programs)), and prints its status when it returns: `Returned 0000002A`. The variables stay, so a program that wrote over them leaves them broken. A word of 0 at `A` is no program, and `SYS` says so: `No program at 00040000`. `SYS 0` runs entry 0 of the dispatch table, the cold start, so it restarts BASIC and leaves the RAM from `0x40000` alone. |
 | `DUMP [A] [, N]` | Shows `N` words from `A`, 4 to a row with the row's address first, all in hex. Without `A`, the words after the last shown; without `N`, 32 words. The address and the words have colors of their own (How listings look below). |
 | `DIS [A] [, N]` | Disassembles `N` instructions from `A`, a row each: the address, the instruction's 1 to 4 words, and its text, all in hex (The disassembler below). Without `A`, the instructions after the last shown; without `N`, 20. The address, the numbers, and the registers have colors of their own (How listings look below). |
+| `DIS "NAME" [, A [, N]]` | Disassembles the `.bin` file `NAME.BIN` of the card's current folder, or `NAME` when it has a dot, in the same rows, and loads nothing, so the program in memory stays ([The disassembler](#the-disassembler)). It starts at the address `A`, and shows `N` instructions. Without `A` it starts at the file's first line, and without `N` it goes to the file's end. Typed at `READY.`, it stops after each page (Pages below). It takes no slot: `DIR 1` mounts the other card first. |
 | `CLS` | Clears the screen. |
 | `VER` | The versions of the monitor and of BASIC, and of the dispatch table: `NiceMon V4.0.2, BASIC V4.0.2, dispatch table 1.16`. |
 | `IP ["A.B.C.D"]` | Shows the Ethernet station's IP address, `IP address 192.168.1.65`, or writes it first: four decimal numbers of 0 to 255 with dots between them, such as `IP "192.168.1.65"`. Anything else is no address, and `IP` says so and writes nothing. It sets the address with `net_set`, with no mask, no gateway, and no DNS server, and writes `0xFFFFFFB0`, `NET_IP` ([SYSTEM.md](../doc/SYSTEM.md#the-ethernet-station)), when the address is another, so a host connected over TCP loses its connection; the same address again changes nothing there. In `niceemu` it is a register that keeps what is written. `IP$` gives the address to a program ([Strings](#strings)). |
@@ -185,6 +186,7 @@ fails, TAB does nothing.
 | `SAVE "NAME" [, SLOT]` | Writes the program to the file `NAME.BAS` of the card's current folder, or `NAME` when it has a dot, as the text that `LIST` shows, with its indent but no colors, each line ended by LF, so that `LOAD "NAME"` reads it back and an editor on a PC opens it. The text of a line may be longer than the line typed, as `LIST` adds blanks and writes `?` as `PRINT`; `LOAD` takes 254 characters. It makes the file, or truncates it, as `BSAVE` does, and prints nothing. When the card fills up, it prints error 30. CTRL-C stops it, and the file keeps the lines before. `SAVE "NAME", "IP"` writes it to a TFTP server instead, below. |
 | `BSAVE "NAME", A, N [, SLOT]` | Writes `N` words from `A` to the file `NAME` of the card's current folder as a `.bin` file, a line of `ADDR WORD` in hex for each, and prints `Words saved: 600, 00040000 to 00040257`. A name with no extension gets `.BIN`: `BSAVE "PROG", 0x40000, 600` writes `PROG.BIN`. It makes the file, or truncates it when it is there, and `LOAD` reads it back. When the card fills up, the file keeps what fitted, and `BSAVE` prints error 30. |
 | `DELETE "NAME" [, SLOT]` | Deletes the file `NAME` of the card's current folder, its long name or its 8.3 name, as for `LOAD`, with its long-name entries, if it has them, and prints `Deleted NAME`. |
+| `TYPE "NAME" [, SLOT]` | Shows the text file `NAME.BAS` of the card's current folder, or `NAME` when it has a dot, such as `TYPE "CHESS"` or `TYPE "readme.txt"`, and loads nothing: the program, the variables, and the current folder stay. Typed at `READY.`, it stops after each page (Pages below). CR LF, LF, and CR end a line, a TAB goes to the next column of 8, and a line longer than the screen goes on in the next row. The text is ISO 8859-1, as for `LOAD`, and a byte that is no character is not shown. |
 | `LOAD "NAME", "IP"` | Loads the `.bin` file `NAME.BIN`, or the BASIC program `NAME.BAS`, from the TFTP server at the IP address `IP`, such as `LOAD "HELLO.BIN", "192.168.1.10"`, as `LOAD` loads one from the card, and prints the same summary for a `.bin` file ([The network](../monitor/README.md#the-network)). `"IP:PORT"` sends the request to `PORT` instead of 69. It needs an IP address, from `IP` or `DHCP`. Without an answer, it prints `No answer from the TFTP server` after about 5 seconds; an error of the server is shown with its code and its message: `TFTP error 1, File not found`. A file that is not there keeps the program, as from the card. |
 | `SAVE "NAME", "IP"`, `BSAVE "NAME", A, N, "IP"` | Writes the program's text, or the words, as to the card, to the file `NAME.BAS`, or `NAME.BIN`, of the TFTP server at `IP`, such as `SAVE "CHESS", "192.168.1.10"`, with `"IP:PORT"` as for `LOAD` ([The network](../monitor/README.md#the-network)). `BSAVE` prints the same summary as to the card. The server must take writes, as `tools/nicemon.py tftpd --write` does; without `--write` it answers `TFTP error 2, Writing is not allowed: tftpd --write allows it`. It needs an IP address, from `IP` or `DHCP`. Without an answer, it prints `No answer from the TFTP server` after about 5 seconds, and an error of the server ends it with its code and its message. CTRL-C stops `SAVE`, and sends the server an ERROR, so that it drops the file. `tools/nicemon.py tftpd` writes a file only when all of it came, so a write that fails leaves the file that was there. |
 | `DIR "IP" [, "PAT"]` | Lists the files of the server `tools/nicemon.py tftpd` at `IP`, an IP address, with `:PORT` or not, whose names match the pattern `PAT`, with `*` and `?`, such as `DIR "192.168.1.10", "*.BIN"`, a line each with the name and the size; without `PAT`, all of them. A byte of a name that is not printable ASCII is left out, and a line shows its first 77 characters. The names have the same colors as those of the card. Another server answers with an error. |
@@ -194,12 +196,28 @@ fails, TAB does nothing.
 | `SWAP V, W` | Exchanges the values of `V` and `W`: two numbers, each stored as an assignment stores it, so a `%` is cut, or two strings, which are not copied. Variables and elements of arrays alike; one of each type is a `Type mismatch`, and a variable with no value an `Undefined variable`. |
 | `POKE A, X` | Writes the word `X` to the address `A`, such as `POKE 0x41000, -1`. `PEEK(A)` reads it (Numbers below). |
 | `HALT` | Halts the core, which the reset button, or a host over the link, starts again. The tests end with it. |
-| `HELP` | Lists the statements, and the keys of the history. |
+| `HELP` | Lists the statements, and the keys of the history. Typed at `READY.`, it stops after each page (Pages below). |
 
-The `NAME` of `LOAD`, `RUN`, `SAVE`, `BSAVE`, and `DELETE` on the card
-is a file of the current folder: `NICE` after a reset, and then the
-folder that `CD` set. It may be a path of the folders inside it, such
-as `LOAD "GAMES/CHESS"` or `DELETE "GAMES/OLD/PONG.BIN"`, as
+**Pages.** `TYPE`, `DIS "NAME"`, and `HELP`, typed at `READY.`, fill the
+screen once, and then wait with `SPACE page, RETURN line, Q quit` in the
+last row:
+
+| Key | What it does |
+|---|---|
+| Space bar | Shows the next page. |
+| RETURN | Shows the next row. |
+| Q, or CTRL-C | Ends the statement. |
+
+Any other key does nothing. The rows that left the screen are in the
+history, which Page Up shows after the end. In a program none of the
+three waits for a key, and CTRL-C stops the program, as elsewhere. They
+do not wait while a `WINDOW` is set either.
+
+The `NAME` of `LOAD`, `RUN`, `SAVE`, `BSAVE`, `DELETE`, `TYPE`, and
+`DIS` on the card is a file of the current folder: `NICE` after a
+reset, and then the folder that `CD` set. It may be a path of the
+folders inside it, such as `LOAD "GAMES/CHESS"` or
+`DELETE "GAMES/OLD/PONG.BIN"`, as
 [Files](../monitor/README.md#files) has it, and a path with a leading
 `/` starts in `NICE`, wherever the current folder is:
 `LOAD "/GAMES/CHESS"`. `LOAD` and `RUN` of a BASIC program by a path,
@@ -229,9 +247,9 @@ and `CMD="rmdir GAMES"` deletes an empty one.
 The on-board debugger, which MEGA+HELP brings up, and the tools on a
 PC have pause, step, and inspect for machine code, so BASIC adds only
 `LOAD` with no name, which loads a program with no host's tools and no
-storage, and `DIS`, which reads code with no host. `DIR` and `LOAD` read
-programs from a card's FAT32 file system, and `SAVE`, `BSAVE`, and
-`DELETE` write it. `TIME` shows the clock, which the dates of the files come from.
+storage, `DIS`, which reads code with no host, and `TYPE`, which reads
+a text. `DIR` and `LOAD` read programs from a card's FAT32 file system,
+and `SAVE`, `BSAVE`, and `DELETE` write it. `TIME` shows the clock, which the dates of the files come from.
 `DHCP` gives a board on a network an address with no host, and `LOAD`
 with a server loads a program from a server on it.
 
@@ -2589,6 +2607,28 @@ pseudo-instructions below, which only `DIS` shows:
   text longer than the 34 columns left, and goes on in the next row of
   the screen.
 
+### A file of the card
+
+`DIS "NAME"` shows a `.bin` file of the SD card in the same way, without
+loading it. So it does not matter which addresses the file has: a program
+for address 0, where the ROM is, can be read too:
+
+    DIS "PRIMES", 0, 3
+    00000000 0d1bff00                             MOVE R13, 0xffffff00
+    00000001 0cc00006                             CALL 0x8
+    00000002 00004000                             CLR R1
+
+- The words are shown in the order of the file's lines. Where the
+  addresses do not go on from one line to the next, an empty row
+  separates the two blocks.
+- Data in the file is shown as instructions, as in memory.
+- An instruction whose last words are not in the file is a `.DAT`, with
+  `cut off` as a comment.
+- Lines that are no `ADDR WORD` are passed over, and counted at the end,
+  such as `Lines skipped: 2, first line 1`.
+- `DIS` alone goes on where the last `DIS` of the memory ended, not that
+  of a file.
+
 ## Loading without a host
 
 `LOAD` with no name loads a program that is typed on the keyboard, or
@@ -2728,7 +2768,10 @@ make names the target that failed. These are the steps:
    and each pseudo-instruction with its near-misses. It compares each
    row with the text of `nicedis.py`, rewritten by the rules of "The
    disassembler" above, for a pseudo-instruction. It assembles each row again
-   and compares the words.
+   and compares the words. `test/disfile.py` checks `DIS "NAME"` with the
+   same program on a card: all of it, from an address, and a number of
+   instructions, a page at a time with each key, a file with gaps and
+   with lines that are no `ADDR WORD`, one from address 0, and the errors.
 4. **The numbers.** `test/print_numbers.py` types `?` with 515
    numbers: 510 from a fixed seed, constants of 1 to 20 significant
    digits, with a point, an exponent, or neither, from 1E-300 to
@@ -2901,6 +2944,7 @@ make names the target that failed. These are the steps:
 | `frame` | The ROM, with `--step-time` and `test/frame.bas` typed | `FRAME`; `ON FRAME GOSUB`'s handler, counted per frame, `ON FRAME OFF`, in `SLEEP`, past a program's `GOSUB`, slower than a frame, and after `STOP` and `CONT`; an error in it, with `TRAP` and without; its errors; `FRAMELINE`, which counts a slow line and not the one after it, in `SLEEP`, in a `PROC` of the handler, outside the handler, and after `STOP` and `CONT`. |
 | `usr` | The ROM, with the routines of `test/usr.nasm` at `0x50000` and `test/usr.bas` typed | `USR` with two, one, and no words, rounded toward zero; a routine on all 16 values of the FPU's stack in an expression whose numbers wait, with a `USR` in its argument; -1 and the least word; a routine that breaks the rules of ABI.md, after which the expression, `PRINT`, and a `FOR` loop go on; the cursor that `CURSOR OFF` hid stays hidden; `No program`, a number that is no word, five numbers, a string, and no parentheses; 100 calls in a program, which print nothing, `USR` in a `DEF FN`, and `No program` trapped as 114. |
 | `trap` | The ROM alone, with `test/trap.bas` typed | `ER`, `EL`, and `ERR$` before any error; each error that a program can come to, trapped once, with its number, its line, and its message, and `RESUME NEXT` after it: after `THEN`, a block `IF`, and a `DO`, in a `FOR` loop, which goes on, in a subroutine, whose `GOSUB` to no line is dropped, in a `FN` over lines, after which its caller goes on with its parameter set again, and in a `PROC`; `RESUME` after a fix, `RESUME N`, `ERR$` of 0 to 113, an error in the handler, `TRAP` alone, `RENUMBER` and `LIST` of the lines; `DS` and `DS$` before any failure, the failures with no card and no IP address, of a server and an offset that are not, and of a slot that is not, trapped, with the dump of the program's tokens, with the 0 after each string, which `BSAVE` leaves as they were, a failure with no `TRAP`, and `LOAD` and `RUN` of a program's text with no card, trapped; the `Bad subscript` of `INPUT`'s element, trapped, and a `RESUME` to no line in the handler, which stops the program; a handler that goes on with `GOTO` and a `TRAP`, and CTRL-C, which a `TRAP` does not take. |
+| `type` | The ROM, with two cards and `test/type.in` typed | `TYPE` (#272): its pages and their keys; the ends of lines, long lines, TABs, and the bytes 0 to 255; a path, the slots, and the errors; the program and the folder kept; in a program, with a `WINDOW`, and with data files open; and the pages of `HELP`. |
 | `snd` | The ROM, with `--step-time`, `--wav`, and `test/snd.bas` typed | The sound: `OPM`, `VOL`, and `SOUND` and their errors; a note's end by the statements of a loop, `SLEEP`, the wait for a key, and after `END`; `VOL` on a held note; `SOUND` alone; the lowest and highest notes; a note of `OPM`'s writes; and the silence of CTRL-C, an error, `NEW`, and `RUN`. `test/wav.py` shows the samples as the peak and frequency of each 50 ms. |
 | `inst` | The ROM, with `--step-time`, `--wav`, and `test/inst.bas` typed | The instruments: `ENVELOPE`, `INSTRUMENT`, and `SOUND`'s instrument, and their errors, with arrays too small, of two dimensions, and of strings; the voices that they make, with every field at its largest; `NEW`, which sets the program's instruments back; a note of each instrument of the ROM; and a note after an `ENVELOPE` of its instrument. |
 | `play` | The ROM, with `--step-time`, `--wav`, and `test/play.bas` typed | The music: `PLAY`, `TEMPO`, and `RPLAY`, and their errors, with letters that are no commands, numbers outside, a note outside the 8 octaves, and a ninth string; two voices that keep together at an `M`, in either case, timed; `U`, `X`, a dotted note, a sharp, a flat, and a rest, timed; `PLAY` alone; a `SOUND` that ends a voice's music, and one that sets its channel back to `U15`; an `M` that waits for a voice that `SOUND` alone ends; 200 notes, more than a queue holds, timed; and the lowest and the highest notes. |
