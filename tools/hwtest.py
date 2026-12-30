@@ -2137,12 +2137,16 @@ def test_screen_registers(link: Link) -> None:
 
 
 # The mode word of nice_cpu's DEVICES.md section 1.10: 1 is the chunky
-# mode, and 2 the bitmap mode of section 1.12, which the MEGA65 has and
-# the Nexys4DDR, with 8192 words of the screen, has not; and the palette
-# of the bitmap mode in the block for video
+# mode, 2 the bitmap mode of section 1.12, and 3 the high-resolution mode
+# of section 1.13, which the MEGA65 has and the Nexys4DDR, with 8192 words
+# of the screen, has not; the palette of the last two in the block for
+# video; and the last words of the high-resolution mode's picture, which
+# follow the screen's 32768 and are its own only on the MEGA65
 SCR_MODE = 0xFFFFFF87
 VID_BLOCK = 0xFFFD0000
 PALETTE = 0xFFFD2000
+HIRES_WORDS = 0xFFFF8000
+HIRES_COUNT = 0x2000
 # The sprites of section 13: positions and control words, palettes, and
 # bitmaps
 SPR_POS = 0xFFFD0000
@@ -2151,15 +2155,17 @@ SPR_BITMAP = 0xFFFD4000
 
 
 def test_screen_mode(link: Link, board: str) -> None:
-    """The mode word keeps 1 and 2 where the board has the chunky and
-    the bitmap modes, and 0x100 to 0x102 where it has the sprites, each
-    also with bit 9, the attributes of the text, which every board has, and 0
+    """The mode word keeps 1, 2, and 3 where the board has the chunky,
+    the bitmap, and the high-resolution modes, and 0x100 to 0x103 where it
+    has the sprites, each also with bit 9, the attributes of the text, which every board has, and 0
     for any other value, and the clear makes it 0. On the MEGA65 the
     palette and the sprites' words keep the bits of DEVICES.md, the
-    block's reserved words read 0, and the clear makes the block 0. The
+    block's reserved words read 0, the last 8192 words of the
+    high-resolution mode's picture keep all their bits and are not the
+    RAM's, and the clear makes the block and those words 0. The
     display shows the screen's words as pixels for a moment."""
-    for mode in (1, 2, 0x100, 0x101, 0x102,
-                 0x200, 0x201, 0x202, 0x300, 0x301, 0x302):
+    for mode in (1, 2, 3, 0x100, 0x101, 0x102, 0x103,
+                 0x200, 0x201, 0x202, 0x203, 0x300, 0x301, 0x302, 0x303):
         want = mode if board == "mega65" or mode == 0x200 else 0
         check(f"W {SCR_MODE:08X} {mode:X}", wr(link, SCR_MODE, mode))
         got = rd(link, SCR_MODE)
@@ -2194,6 +2200,16 @@ def test_screen_mode(link: Link, board: str) -> None:
         other = [rd(link, a) for a in reserved]
         check("the block for video's reserved words read 0",
               ok and not any(other), " ".join(f"{w:08X}" for w in other))
+        # The RAM's words that these addresses would alias without the mode
+        alias = 0x18000
+        ok = wr_words(link, alias, [0x5A5A5A5A] * 2)
+        hires = [(0x9E3779B9 * (i + 1)) & 0xFFFFFFFF for i in range(HIRES_COUNT)]
+        ok = wr_words(link, HIRES_WORDS, hires) and ok
+        check("the high-resolution mode's last words keep their bits",
+              ok and link.read(HIRES_WORDS, HIRES_COUNT) == hires)
+        ram = link.read(alias, 2)
+        check("the high-resolution mode's last words are not the RAM's",
+              ram == [0x5A5A5A5A] * 2, " ".join(f"{w:08X}" for w in ram))
     check(f"W {SCR_MODE:08X} 1 again", wr(link, SCR_MODE, 1))
     link.control(HOLD | 4 | RAM)
     got = rd(link, SCR_MODE)
@@ -2205,7 +2221,9 @@ def test_screen_mode(link: Link, board: str) -> None:
         spr = [rd(link, a) for a in kept]
         check("the clear makes the sprites' words 0", not any(spr),
               " ".join(f"{w:08X}" for w in spr))
-    check(f"W {SCR_MODE:08X} 3", wr(link, SCR_MODE, 3))
+        check("the clear makes the high-resolution mode's last words 0",
+              not any(link.read(HIRES_WORDS, HIRES_COUNT)))
+    check(f"W {SCR_MODE:08X} 4", wr(link, SCR_MODE, 4))
     got = rd(link, SCR_MODE)
     check("the mode word keeps 0 for a mode that is missing", got == 0,
           f"{got:08X}")

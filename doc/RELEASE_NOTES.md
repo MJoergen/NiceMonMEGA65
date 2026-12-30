@@ -39,6 +39,10 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 **New.**
 
+- The MEGA65 has the high-resolution mode of nice_cpu's `V4.1`, 640×512
+  pixels of 16 colors: mode 3 of the mode word at `0xFFFFFF87`, with its
+  picture at `0xFFFF0000`–`9FFF`. The Nexys4DDR does not have it
+  ([#255](https://github.com/MJoergen/NiceMonMEGA65/issues/255)).
 - `nicemon.py sd rmdir GAMES`, and `make sdcard CMD="rmdir GAMES"`,
   delete an empty folder inside `NICE` on the board's SD card.
 - `TYPE "NAME"` shows a text file of the SD card, such as a BASIC program,
@@ -55,9 +59,7 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 **Changed.**
 
-- nice_cpu is at `V4.1`. Its emulator shows the high-resolution mode,
-  640×512 pixels of 16 colors, which the boards do not have yet
-  ([#255](https://github.com/MJoergen/NiceMonMEGA65/issues/255)).
+- nice_cpu is at `V4.1`.
 - BASIC's `DIR` of the SD card lists the folders first and then the
   files, each in alphabetical order, in either case, instead of the
   order of the folder, and so do

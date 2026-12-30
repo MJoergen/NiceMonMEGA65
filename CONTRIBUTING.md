@@ -1136,11 +1136,13 @@ bitstream has one. Then it hides the ROM and uses the link:
   `sim/bytewin.nasm`, whose registers, words, and steps must be
   `niceemu`'s.
 - It writes and reads the screen's registers, and checks the mode word
-  at `0xFFFFFF87`, which keeps 1, 2, and `0x100` to `0x102` on the
+  at `0xFFFFFF87`, which keeps 1, 2, 3, and `0x100` to `0x103` on the
   MEGA65 and 0 on the Nexys4DDR, and bit 9 with each of them, and is 0
   after a clear and for any other mode. On the MEGA65 the palette at
   `0xFFFD2000` and the sprites' words keep the bits of DEVICES.md, the
-  reserved words of their block read 0, and a clear makes the block 0.
+  reserved words of their block read 0, the words of the high-resolution
+  mode at `0xFFFF8000`–`9FFF` keep all their bits and are not the RAM's,
+  and a clear makes the block and those words 0.
   It sets the display offset near the end of the screen's memory, in
   the text and, on the MEGA65, in the chunky mode, and the picture that
   `tools/screenshot.py` draws from it, wrapped, must be the one of the
