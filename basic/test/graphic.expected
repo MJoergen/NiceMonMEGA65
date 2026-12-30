@@ -101,7 +101,7 @@ Illegal quantity
 READY.
 DOT 0, 0
 Syntax error
-DOT X, Y, C         pixel X, Y to C: 0xRGB in mode 1, color 0 to 255 in mode 2
+DOT X, Y, C         pixel X, Y to C: 0xRGB in mode 1, 0-255 in 2, 0-15 in 3
 READY.
 PALETTE 256, 0, 0, 0
 Illegal quantity
@@ -111,11 +111,11 @@ Illegal quantity
 READY.
 PALETTE 1, 0, 0
 Syntax error
-PALETTE I, R, G, B  color I, 0 to 255, of mode 2: R, G, B each 0 to 255
+PALETTE I, R, G, B  color I, 0 to 255, of modes 2 and 3: R, G, B each 0 to 255
 READY.
 DOT = 1
 Syntax error
-DOT X, Y, C         pixel X, Y to C: 0xRGB in mode 1, color 0 to 255 in mode 2
+DOT X, Y, C         pixel X, Y to C: 0xRGB in mode 1, 0-255 in 2, 0-15 in 3
 READY.
 10 GRAPHIC 1, CLR
 20 FOR X = 0 TO 9: DOT X, X + 10, X * 273: NEXT
