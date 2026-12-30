@@ -252,7 +252,8 @@ FUNCS = ? SIN(0), COS(0), TAN(0), ATAN(1) * 4, PI\r? ASIN(1), ACOS(-1), LOG(EXP(
 # folder KINDS and reads with PEEK the colors on the screen of each row's
 # name and size, or <DIR>, with LISTO 3 and LISTO 1, and with BACKGROUND
 # 14, light blue as the folders, which are then in the color of
-# FOREGROUND; then a DIR of a folder that is not there.
+# FOREGROUND; then a DIR of MANY, a folder with more names than DIR sorts
+# in one pass, and of a folder that is not there.
 # data: the data files of issues #180 and #186, test/data.in typed line by line,
 # on a copy of super.img with the files of test/data_card.py in slot 0,
 # and a copy of full.img, a card with 3 clusters free, in slot 1. A file

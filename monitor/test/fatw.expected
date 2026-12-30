@@ -80,8 +80,8 @@ File error 30, the card or the folder is full
 READY.
 dir
 Directory of NICE in slot 1
-HELLO.BIN                      12168
 full.bin                        1536
+HELLO.BIN                      12168
 Files: 2, directories: 0
 READY.
 delete "full.bin"
@@ -92,8 +92,8 @@ Words saved: 2, 00040000 to 00040001
 READY.
 dir
 Directory of NICE in slot 1
-HELLO.BIN                      12168
 full.bin                          36
+HELLO.BIN                      12168
 Files: 2, directories: 0
 READY.
 halt
@@ -112,8 +112,8 @@ Screen:
 |READY.
 |dir
 |Directory of NICE in slot 1
-|HELLO.BIN                      12168
 |full.bin                        1536
+|HELLO.BIN                      12168
 |Files: 2, directories: 0
 |READY.
 |delete "full.bin"
@@ -124,8 +124,8 @@ Screen:
 |READY.
 |dir
 |Directory of NICE in slot 1
-|HELLO.BIN                      12168
 |full.bin                          36
+|HELLO.BIN                      12168
 |Files: 2, directories: 0
 |READY.
 |halt

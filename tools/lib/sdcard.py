@@ -16,8 +16,8 @@ that --folder names:
     tools/nicemon.py sd --eth 192.168.1.65 rmdir PATH
     tools/nicemon.py sd --eth 192.168.1.65 --slot 0 format
 
-ls prints the rows of BASIC's DIR, which shows a file's long name
-where it has one, with its 8.3 name after its size. get takes the 8.3
+ls prints the rows of BASIC's DIR, which lists the directories first and
+sorts both by name, in either case, and shows a file's long name where it has one, with its 8.3 name after its size. get takes the 8.3
 name or the long name, in
 either case, and writes the file to DEST, by default its name in the
 current directory, or with DEST - to stdout: the long name, when it is a
@@ -782,6 +782,13 @@ class Entry:
         return [f"{name:<{DIR_NAME}}{size:>12}"]
 
 
+def by_name(listed: list[Entry]) -> list[Entry]:
+    """The entries in the order of BASIC's DIR: the directories and then
+    the files, each by their names, in either case, and names alike in the
+    order of the folder."""
+    return sorted(listed, key=lambda e: (not e.is_dir, e.name.lower()))
+
+
 def lfn_sum(raw: bytes) -> int:
     """The checksum of an 8.3 name that its long-name entries carry."""
     s = 0
@@ -948,9 +955,9 @@ class Volume:
              path: str = "") -> list[str]:
         """The rows of BASIC's DIR, of the listing given or of the
         folder, with the path of a folder inside it in the first, as DIR
-        "PATH" shows it: without a leading /."""
-        if listed is None:
-            listed = self.listing()
+        "PATH" shows it: without a leading /. The names are in order, as
+        by_name sorts them."""
+        listed = by_name(self.listing() if listed is None else listed)
         files = sum(not e.is_dir for e in listed)
         path = path[1:] if path.startswith("/") else path
         head = self.folder.upper() + ("/" + path if path else "")
@@ -1357,7 +1364,7 @@ class Volume:
 def do_ls(vol: Volume, path: str = "") -> None:
     """The rows of BASIC's DIR, or of DIR "PATH", with the 8.3 name after
     those of a file whose name is a long name."""
-    listed = vol.listing(vol.walk(path, folder=True)[0])
+    listed = by_name(vol.listing(vol.walk(path, folder=True)[0]))
     rows = vol.rows(listed, path)
     print(rows[0])
     for e in listed:

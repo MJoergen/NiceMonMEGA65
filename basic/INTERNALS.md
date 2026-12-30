@@ -188,12 +188,14 @@ used.
 | `0xFFFFE914`–`E917` | `V_TCH` | `basic_net` | TCP: the block of each of the 4 channels (`TCH_N`) on the heap, or 0 while it is closed. The block's first word is the monitor's handle, or with SSH the address of the session block, after the rings (#245) |
 | `0xFFFFE918`–`E91F` | `V_SEND` | `basic_snd` | The end of each channel's note |
 | `0xFFFFE920`–`E923` | `V_ENT` | `basic` | `DIR`: an entry of `fs_readname` |
+| `0xFFFFE922` | `DIR_REC` | `basic_cmd` | In `V_ENT`: `DIR`'s record of the entry read, twice its number in the folder, plus 1 for a directory, and its size, with its name after them in `V_NAME` |
 | `0xFFFFE924`–`EA23` | `V_NAME` | `basic` | `DIR`: the entry's name, 256 words |
 | `0xFFFFE924` | `V_BLINE` | `basic` | In `V_NAME`: for `LOAD` and `SAVE` of a program's text, the name, then a line of the file |
 | `0xFFFFE924`–`ECA7` | `V_REQ` | `basic_net` | Over `V_NAME`, `V_FBUF`, and `V_TBUF`: `HTTP$`'s URL, a byte a word, 900 words |
 | `0xFFFFE924` | `V_HDST` | `basic_net` | Over `V_NAME`: once `http_open` has the URL, the text of `DS$` for a status |
 | `0xFFFFE924` | `FIND_TXT` | `basic_edit` | Over `V_NAME` and `V_FBUF`: the line that `FIND` lists, up to `V_FBUF`'s end, where `putc` cuts it |
 | `0xFFFFEA24`–`EAA3` | `V_FBUF` | `basic` | `LOAD` and `SAVE`: the bytes of `fs_read` and `fs_write`, 128 words (`FBUF_BYTES`) |
+| `0xFFFFEA24`–`ECA9` | `DIR_LIST` | `basic_cmd` | Over `V_FBUF`, `V_TBUF`, and `V_TSRC`: the records that `DIR` sorts, the last one shown first, 646 words |
 | `0xFFFFEAA4`–`ECA7` | `V_TBUF` | `basic` | TFTP: a packet that `udp_recv` copied, or in a write the one sent, 516 words (`TFTP_MAX`) |
 | `0xFFFFEAA4` | `FIND_PAT` | `basic_edit` | In `V_TBUF`: the text that `FIND` searches and a 0, then `CHANGE`'s new text and a 0 |
 | `0xFFFFEAA4`–`EAD3` | `V_NTPQ` | `basic` | In `V_TBUF`: `NTP`'s query |
@@ -201,6 +203,7 @@ used.
 | `0xFFFFEBA4`–`EBB7` | `V_TINF` | `basic_net` | In `V_TBUF`: what `ssh_info` writes for `TCPUSER$`, `TCPCOLS`, and `TCPROWS`, 20 words, and `ssh_hostkey` for `SSHKEY$` (#245) and `TCPKEY$` (#250) |
 | `0xFFFFECA8`–`ECA9` | `V_TSRC` | `basic` | TFTP: the packet's source, its IP address and port |
 | `0xFFFFECAA` | `V_LBEG` | `basic` | `LOAD` from a file: the line, `V_LINE` or `V_BLINE` |
+| `0xFFFFECAA` | `DIR_LIM` | `basic_cmd` | Over `V_LBEG`: the end of `DIR_LIST`, which `DIR` does not write |
 | `0xFFFFECAB` | `V_LLIM` | `basic` | `LOAD` from a file: the word after the line's last character |
 | `0xFFFFECAC` | `V_SPOS` | `basic` | While `SAVE` writes a program's text: the next free word of `V_FBUF`, else 0 |
 | `0xFFFFECAD` | `V_SERR` | `basic` | `SAVE`: the error of a write, or 0 |

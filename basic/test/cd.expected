@@ -22,11 +22,11 @@ Files: 1, directories: 0
 READY.
 DIR "/"
 Directory of NICE in slot 0
-HELLO.BIN                      12168
 GAMES                          <DIR>
 My Games                       <DIR>
 V2.0                           <DIR>
 FILE.TXT                          13
+HELLO.BIN                      12168
 Files: 2, directories: 3
 READY.
 DIR "/V2.0"
@@ -210,23 +210,23 @@ File error 33, the current folder is not on the card
 File error 33, the current folder is not on the card
 NICE/GAMES/OLD
 Directory of NICE in slot 1
-HELLO.BIN                      12168
 GAMES                             14
+HELLO.BIN                      12168
 Files: 2, directories: 0
 Directory of NICE in slot 1
-HELLO.BIN                      12168
 GAMES                             14
+HELLO.BIN                      12168
 Files: 2, directories: 0
 READY.
 NEW
 READY.
 DIR 0
 Directory of NICE in slot 0
-HELLO.BIN                      12168
 GAMES                          <DIR>
 My Games                       <DIR>
 V2.0                           <DIR>
 FILE.TXT                          13
+HELLO.BIN                      12168
 Files: 2, directories: 3
 READY.
 CD "GAMES/OLD"
@@ -246,22 +246,22 @@ CD "/"
 READY.
 DIR 0
 Directory of NICE in slot 0
-HELLO.BIN                      12168
 GAMES                          <DIR>
 My Games                       <DIR>
 V2.0                           <DIR>
 FILE.TXT                          13
+HELLO.BIN                      12168
 Files: 2, directories: 3
 READY.
 CD "GAMES"
 READY.
 DIR 0
 Directory of NICE in slot 0
-HELLO.BIN                      12168
 GAMES                          <DIR>
 My Games                       <DIR>
 V2.0                           <DIR>
 FILE.TXT                          13
+HELLO.BIN                      12168
 Files: 2, directories: 3
 READY.
 CD
@@ -300,11 +300,11 @@ NICE
 READY.
 DIR
 Directory of NICE in slot 0
-HELLO.BIN                      12168
 GAMES                          <DIR>
 My Games                       <DIR>
 V2.0                           <DIR>
 FILE.TXT                          13
+HELLO.BIN                      12168
 Files: 2, directories: 3
 READY.
 HALT
@@ -318,11 +318,11 @@ Screen:
 |READY.
 |DIR
 |Directory of NICE in slot 0
-|HELLO.BIN                      12168
 |GAMES                          <DIR>
 |My Games                       <DIR>
 |V2.0                           <DIR>
 |FILE.TXT                          13
+|HELLO.BIN                      12168
 |Files: 2, directories: 3
 |READY.
 |HALT

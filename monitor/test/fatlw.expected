@@ -43,14 +43,21 @@ Words saved: 2, 00040000 to 00040001
 READY.
 dir
 Directory of NICE in slot 0
-my prog.bin                    12168
-mixed.Bin                         18
-lower.bin                         14
-caf?.bin                          14
 ?x.bin                            12
+a b.bin                           36
 a much longer name of a file.bin
                                   36
-x.bin                             36
+across a cluster.bin              16
+across a sector.bin               15
+BADSUM~1.BIN                      15
+caf?.bin                          14
+Hello.bin                         36
+lower.bin                         14
+lower2.bin                        36
+mandelbrot.bin                    36
+mandelbrot3.txt                   36
+mixed.Bin                         18
+my prog.bin                    12168
 nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.txt
                                   17
 PAD01.TXT                         14
@@ -63,7 +70,6 @@ PAD07.TXT                         14
 PAD08.TXT                         14
 PAD09.TXT                         14
 PAD10.TXT                         14
-across a sector.bin               15
 PAD11.TXT                         14
 PAD12.TXT                         14
 PAD13.TXT                         14
@@ -77,13 +83,7 @@ PAD20.TXT                         14
 PAD21.TXT                         14
 PAD22.TXT                         14
 PAD23.TXT                         14
-across a cluster.bin              16
-BADSUM~1.BIN                      15
-mandelbrot.bin                    36
-mandelbrot3.txt                   36
-Hello.bin                         36
-lower2.bin                        36
-a b.bin                           36
+x.bin                             36
 Files: 39, directories: 0
 READY.
 load "A MUCH LONGER NAME OF A FILE.BIN"
@@ -98,6 +98,12 @@ READY.
 halt
 Halted
 Screen:
+|PAD07.TXT                         14
+|PAD08.TXT                         14
+|PAD09.TXT                         14
+|PAD10.TXT                         14
+|PAD11.TXT                         14
+|PAD12.TXT                         14
 |PAD13.TXT                         14
 |PAD14.TXT                         14
 |PAD15.TXT                         14
@@ -109,13 +115,7 @@ Screen:
 |PAD21.TXT                         14
 |PAD22.TXT                         14
 |PAD23.TXT                         14
-|across a cluster.bin              16
-|BADSUM~1.BIN                      15
-|mandelbrot.bin                    36
-|mandelbrot3.txt                   36
-|Hello.bin                         36
-|lower2.bin                        36
-|a b.bin                           36
+|x.bin                             36
 |Files: 39, directories: 0
 |READY.
 |load "A MUCH LONGER NAME OF A FILE.BIN"

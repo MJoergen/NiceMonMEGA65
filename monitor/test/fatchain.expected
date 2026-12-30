@@ -10,12 +10,12 @@ Words saved: 1, 00040000 to 00040000
 READY.
 dir
 Directory of NICE in slot 0
-HELLO.BIN                      12168
+EDGE.TXT                          10
 FREE.TXT                          18
+HELLO.BIN                      12168
+HIGH.TXT                          10
 LONG.TXT                        3500
 ZERO.TXT                           0
-EDGE.TXT                          10
-HIGH.TXT                          10
 Files: 6, directories: 0
 READY.
 halt

@@ -110,13 +110,13 @@ READY.
 DIR "GAMES"
 Directory of NICE/GAMES in slot 0
 OLD                            <DIR>
-CHESS.BIN                         18
-X.BAS                             41
 BAD.BAS                           36
-R.BIN                             18
+CHESS.BIN                         18
 P.BIN                          12168
-Y.BAS                             18
+R.BIN                             18
 W.BIN                             18
+X.BAS                             41
+Y.BAS                             18
 Files: 7, directories: 1
 READY.
 DOPEN#1, "GAMES/Y.BAS": DCLOSE#1

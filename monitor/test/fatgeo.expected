@@ -22,9 +22,9 @@ Words loaded: 3, 00040000 to 00040002
 READY.
 dir
 Directory of NICE in slot 0
-big.BIN                        36000
 a long name of a file.bin
                                   54
+big.BIN                        36000
 Files: 2, directories: 0
 READY.
 halt
@@ -98,9 +98,9 @@ Words loaded: 3, 00040000 to 00040002
 READY.
 dir
 Directory of NICE in slot 0
-big.BIN                        36000
 a long name of a file.bin
                                   54
+big.BIN                        36000
 Files: 2, directories: 0
 READY.
 halt
@@ -172,9 +172,9 @@ Words loaded: 3, 00040000 to 00040002
 READY.
 dir
 Directory of NICE in slot 0
-big.BIN                        36000
 a long name of a file.bin
                                   54
+big.BIN                        36000
 Files: 2, directories: 0
 READY.
 halt

@@ -39,6 +39,14 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - `nicemon.py sd rmdir GAMES`, and `make sdcard CMD="rmdir GAMES"`,
   delete an empty folder inside `NICE` on the board's SD card.
 
+**Changed.**
+
+- BASIC's `DIR` of the SD card lists the folders first and then the
+  files, each in alphabetical order, in either case, instead of the
+  order of the folder, and so do
+  `nicemon.py sd ls` and `make sdcard CMD=ls`. `DIR$` still gives them in
+  the order of the folder.
+
 **Fixed.**
 
 - A BASIC program that served several clients of SSH stood still for up

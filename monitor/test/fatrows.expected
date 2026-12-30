@@ -4,9 +4,7 @@ HELP lists the statements
 READY.
 dir
 Directory of NICE in slot 0
-HELLO.BIN                      12168
-EMPTY.TXT                          0
-SYS.TXT                            5
+a dir                          <DIR>
 aaaaaaaaaaaaaaaaaaa.txt           23
 bbbbbbbbbbbbbbbbbbbb.txt
                                   24
@@ -14,8 +12,10 @@ ccccccccccccccccccccc.txt
                                   25
 dddddddddddddddddddddd.txt
                                   26
-a dir                          <DIR>
+EMPTY.TXT                          0
+HELLO.BIN                      12168
 HUGE.BIN                  4294967295
+SYS.TXT                            5
 Files: 8, directories: 1
 READY.
 halt

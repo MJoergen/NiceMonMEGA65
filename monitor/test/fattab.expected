@@ -84,12 +84,12 @@ HELP lists the statements
 READY.
 dir 1
 Directory of NICE in slot 1
-HELLO.BIN                      12168
+hdir                           <DIR>
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bin
                                    0
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.bin
                                    0
-hdir                           <DIR>
+HELLO.BIN                      12168
 ROW01.TXT                          0
 ROW02.TXT                          0
 ROW03.TXT                          0

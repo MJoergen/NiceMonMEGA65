@@ -36,6 +36,9 @@
 UART_BAUD       .EQU    0xFFFFFF9F      ; the UART's baud rate in bit/s, memory in niceemu
 DUMP_WORDS      .EQU    32              ; the words that DUMP shows without a count
 DIR_NAME        .EQU    24              ; DIR's column of the sizes
+DIR_REC         .EQU    V_ENT+2         ; for DIR: the record of the entry read, whose name is V_NAME,
+DIR_LIST        .EQU    V_FBUF          ; and the records in order, over V_FBUF, V_TBUF, and V_TSRC,
+DIR_LIM         .EQU    V_LBEG          ; up to here
 FBUF_BYTES      .EQU    128             ; the bytes of a read of LOAD, the words of V_FBUF
 ROW_WORDS       .EQU    4               ; the words of a row of DUMP
 
@@ -672,8 +675,24 @@ load_part
 ; then the numbers of both. A name of DIR_NAME characters or more has a
 ; row of its own. With LISTO's bit 1, a file's name has the color of its
 ; extension (put_name), and a directory's name and <DIR> have HUE_NAME,
-; on the screen. R8 is the folder's handle, and R9 and R10 count the
-; files and the directories.
+; on the screen.
+;
+; The rows are the directories and then the files, each in the order of
+; the names, in either case, and of the folder for names alike. The RAM
+; may hold a program, so the names are sorted in BASIC's own buffers,
+; DIR_LIST, which hold about 40 of them. A pass reads the whole folder
+; and keeps the first names after the last one shown, as many as fit,
+; and shows them; while it left names out, the folder is opened again
+; for the next pass. A record is a word with twice the entry's number in
+; the folder, from 1 on, plus 1 for a directory, the size, and the name
+; up to its 0. The first record of DIR_LIST is the last one shown, and
+; at first a directory of number 0 with an empty name, which is before
+; every other. An error of a read, as in a damaged folder, ends the
+; pass, whose names are shown, and is raised with io_fail after the last
+; pass. R8 is the folder's handle, R9 and R10 count the files and the
+; directories, R11 is the end of the records, R12 twice the entry's
+; number, R7 not 0 once a name was left out, and the path stays on the
+; stack.
 st_dir
                 PUSH    R4              ; the path
                 TST     R1
@@ -683,20 +702,13 @@ st_dir
                 TST     R1
         ?N      JMP     io_fail
 :
-                MOVE[M] R1, @SP
-        ?Z      MOVE    R1, V_ENT
-        ?Z      CLR     @R1             ; the folder's name, empty
-                MOVE    R2, 2
-                CALL    FS_OPEN
-                TST     R1
-        ?N      JMP     io_fail
-                MOVE    R8, R1
+                MOVE    R1, @SP
+                CALL    dir_open
                 CLR     R9
                 CLR     R10
                 MOVE    R1, S_DIROF
                 CALL    puts_b
-                POP     R7
-                TST     R7
+                MOVE[M] R7, @SP
         ?Z      JMP     :+              ; no path: the current folder
                 CMP     @R7, 0x2F
         ?Z      MOVE    R7++, R7        ; a leading /: from NICE
@@ -718,34 +730,103 @@ st_dir
                 MOVE    R1, @SD_SELECT  ; the mounted slot, as a mount is
                 CALL    _io_putdec      ; dropped when another is selected
                 CALL    _io_crlf
-dir_row
+                MOVE    R1, DIR_LIST
+                MOVE    @R1++, 1        ; a directory, before every name
+                CLR     @R1++
+                CLR     @R1
+dir_pass
+                MOVE    R1, DIR_LIST
+                CALL    dir_skip
+                MOVE    R11, R1         ; no records but the last one shown
+                CLR     R12
+                CLR     R7
+dir_read
                 MOVE    R1, R8
                 MOVE    R2, V_ENT
                 MOVE    R3, V_NAME
                 CALL    FS_READNAME
-                TST     R1
-        ?N      JMP     fs_close_fail
-        ?Z      JMP     dir_end
-                SHR     R2, @V_ENT+2, 24  ; the attributes
-                AND[M]  R2, R2, 0x10
-        ?!Z     MOVE    R2, HUE_NAME    ; a directory
-                MOVE    R1, V_NAME
-                CALL    put_name
-                MOVE    R7, V_NAME
-:               TST     @R7++
+                CMP     R1, 1
+        ?!Z     JMP     dir_show        ; the end, or an error
+                ADD     R12, R12, 2
+                SHR     R1, @V_ENT+2, 28  ; the attributes, from the directory's on
+                AND     R1, R1, 1
+                OR      @DIR_REC, R12, R1
+                MOVE    R3, DIR_LIST
+                CALL    dir_before
+        ?C      JMP     dir_read        ; shown already,
+        ?Z      JMP     dir_read        ; and the last one shown
+:
+                MOVE    R1, R3          ; R3 the record that it goes before
+                CALL    dir_skip
+                MOVE    R3, R1
+                CMP     R3, R11
+        ?Z      JMP     :+
+                CALL    dir_before
+        ?!C     JMP     :-
+                JMP     :++
+:
+                TST     R7              ; after all: one left out may be before it
+        ?!Z     JMP     dir_read
+:
+                MOVE    R1, DIR_REC
+                CALL    dir_skip
+                SUB     R5, R1, DIR_REC  ; its words
+dir_fit
+                ADD     R4, R11, R5
+                CMP     R4, DIR_LIM+1
+        ?C      JMP     dir_insert
+                ONE     R7
+                CMP     R3, R11
+        ?Z      JMP     dir_read        ; it is left out itself
+                MOVE    R1, R3
+                CALL    dir_last
+                MOVE    R11, R2         ; the last one is left out
+                JMP     dir_fit
+dir_insert
+                MOVE    R1, R11
+                MOVE    R11, R4
+:
+                CMP     R1, R3
+        ?Z      JMP     :+
+                DEC     R1, R1
+                DEC     R4, R4
+                MOVE    @R4, @R1
+                JMP     :-
+:
+                MOVE    R1, DIR_REC
+:
+                MOVE    @R3++, @R1++
+                DEC[M]  R5, R5
         ?!Z     JMP     :-
-                SUB     R7, R7, V_NAME+1
-                CMP     R7, DIR_NAME
-        ?!C     CLR     R7
+                JMP     dir_read
+dir_show
+                MOVE    @V_ENT, R1      ; 0, or the error, for dir_end
+                MOVE    R1, R8
+                CALL    FS_CLOSE
+                MOVE    R1, DIR_LIST
+                CALL    dir_skip
+                MOVE    R12, R1
+dir_row
+                CMP     R12, R11
+        ?Z      JMP     dir_next
+                AND[M]  R2, @R12, 1
+        ?!Z     MOVE    R2, HUE_NAME    ; a directory
+                ADD     R1, R12, 2
+                CALL    put_name
+                MOVE    R1, R12
+                CALL    dir_skip
+                SUB     R8, R1, R12
+                SUB     R8, R8, 3       ; the name's characters
+                CMP     R8, DIR_NAME
+        ?!C     CLR     R8
         ?!C     CALL    _io_crlf
-:               CMP     R7, DIR_NAME
+:               CMP     R8, DIR_NAME
         ?Z      JMP     :+
                 MOVE    R1, 0x20
                 CALL    MON_PUTC
-                MOVE    R7++, R7
+                MOVE    R8++, R8
                 JMP     :-
-:               SHR     R1, @V_ENT+2, 24  ; the attributes
-                AND[M]  R0, R1, 0x10
+:               AND[M]  R0, @R12, 1
         ?Z      JMP     :+
                 MOVE    R1, S_DIRTAG
                 CALL    puts_b
@@ -753,14 +834,31 @@ dir_row
                 MOVE    R10++, R10
                 JMP     :++
 :               CALL    hue_off
-                MOVE    R1, @V_ENT+3    ; the size
+                MOVE    R1, @1[R12]     ; the size
                 CALL    decimal
                 MOVE    R9++, R9
 :               CALL    _io_crlf
+                MOVE    R1, R12
+                CALL    dir_skip
+                MOVE    R12, R1
                 JMP     dir_row
+dir_next
+                TST     R7
+        ?Z      JMP     dir_end
+                MOVE    R1, DIR_LIST    ; the last one shown to the start
+                CALL    dir_last
+                MOVE    R1, DIR_LIST
+:
+                MOVE    @R1++, @R2++
+                CMP     R2, R11
+        ?!Z     JMP     :-
+                MOVE    R1, @SP
+                CALL    dir_open
+                JMP     dir_pass
 dir_end
-                MOVE    R1, R8
-                CALL    FS_CLOSE
+                POP     R0              ; the path
+                MOVE[M] R1, @V_ENT
+        ?N      JMP     io_fail
                 MOVE    R1, S_FILES
                 CALL    puts_b
                 MOVE    R1, R9
@@ -770,6 +868,60 @@ dir_end
                 MOVE    R1, R10
                 CALL    _io_putdec
                 JMP     _io_crlf        ; which returns to the caller
+
+; dir_open: R8 the handle of the folder with the path R1, or of the
+; current folder for 0; an error is raised with io_fail. Uses R1-R6.
+dir_open
+                TST     R1
+        ?Z      MOVE    R1, V_ENT
+        ?Z      CLR     @R1             ; the folder's name, empty
+                MOVE    R2, 2
+                CALL    FS_OPEN
+                TST     R1
+        ?N      JMP     io_fail
+                MOVE    R8, R1
+                RET
+
+; dir_skip: R1 the word after DIR's record at R1. Uses R1.
+dir_skip
+                ADD     R1, R1, 2
+:               TST     @R1++
+        ?!Z     JMP     :-
+                RET
+
+; dir_last: R2 the last of DIR's records from the one at R1 up to R11.
+; Uses R1 and R2.
+dir_last
+                MOVE    R2, R1
+                CALL    dir_skip
+                CMP     R1, R11
+        ?!Z     JMP     dir_last
+                RET
+
+; dir_before: C when the entry read, DIR_REC, goes before DIR's record at
+; R3, and Z when it is the same entry. Keeps R3. Uses R1, R2, and R4-R6.
+dir_before
+                AND     R4, @DIR_REC, 1
+                AND     R5, @R3, 1
+                CMP     R5, R4          ; C for a directory before a file
+        ?!Z     RET
+                ADD     R1, R3, 2
+                MOVE    R2, V_NAME
+:
+                MOVE    R4, @R2++
+                SUB     R6, R4, 0x41
+                CMP     R6, 26
+        ?C      OR      R4, R4, 0x20    ; in lower case
+                MOVE    R5, @R1++
+                SUB     R6, R5, 0x41
+                CMP     R6, 26
+        ?C      OR      R5, R5, 0x20
+                CMP     R4, R5
+        ?!Z     RET
+                TST     R4
+        ?!Z     JMP     :-
+                CMP     @DIR_REC, @R3   ; names alike: the folder's order
+                RET
 
 ; CD ["PATH"] (issue #217): the current folder set to the folder PATH,
 ; with fs_chdir, entry 44, whose error is raised with io_fail, or, with
