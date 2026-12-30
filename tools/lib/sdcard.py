@@ -785,7 +785,9 @@ class Entry:
 def by_name(listed: list[Entry]) -> list[Entry]:
     """The entries in the order of BASIC's DIR: the directories and then
     the files, each by their names, in either case, and names alike in the
-    order of the folder."""
+    order of the folder. A name has characters of ASCII alone, as
+    Entry.name makes it, so lower() changes the letters A to Z alone, as
+    DIR does."""
     return sorted(listed, key=lambda e: (not e.is_dir, e.name.lower()))
 
 

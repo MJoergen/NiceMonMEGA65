@@ -697,12 +697,15 @@ load_part
 ; up to its 0. The first record of DIR_LIST is the last one shown, and
 ; at first a directory of number 0 with an empty name, which is before
 ; every other. An error of a read, as in a damaged folder, ends the
-; pass, whose names are shown, and is raised with io_fail after the last
-; pass. R8 is the folder's handle, R9 and R10 count the files and the
-; directories, R11 is the end of the records, R12 twice the entry's
-; number, R7 not 0 once a name was left out, and the path stays on the
-; stack.
+; pass, whose names are shown, and the first one is raised with io_fail
+; after the last pass, as a later pass may leave out names that the
+; failed one did not read. Between the passes, while the folder is
+; closed, poll_tick takes the break key. R8 is the folder's handle, R9
+; and R10 count the files and the directories, R11 is the end of the
+; records, R12 twice the entry's number, R7 not 0 once a name was left
+; out, and the path stays on the stack, with the first error under it.
 st_dir
+                PUSH    R0              ; no error of a read
                 PUSH    R4              ; the path
                 TST     R1
         ?N      JMP     :+
@@ -809,7 +812,8 @@ dir_insert
         ?!Z     JMP     :-
                 JMP     dir_read
 dir_show
-                MOVE    @V_ENT, R1      ; 0, or the error, for dir_end
+                TST     @1[SP]
+        ?Z      MOVE    @1[SP], R1      ; 0, or the first error, for dir_end
                 MOVE    R1, R8
                 CALL    FS_CLOSE
                 MOVE    R1, DIR_LIST
@@ -854,6 +858,8 @@ dir_row
 dir_next
                 TST     R7
         ?Z      JMP     dir_end
+                MOVE    R8, @V_TP       ; the break key goes on after DIR
+                CALL    poll_tick
                 MOVE    R1, DIR_LIST    ; the last one shown to the start
                 CALL    dir_last
                 MOVE    R1, DIR_LIST
@@ -866,7 +872,8 @@ dir_next
                 JMP     dir_pass
 dir_end
                 POP     R0              ; the path
-                MOVE[M] R1, @V_ENT
+                POP     R1              ; the first error
+                TST     R1
         ?N      JMP     io_fail
                 MOVE    R1, S_FILES
                 CALL    puts_b

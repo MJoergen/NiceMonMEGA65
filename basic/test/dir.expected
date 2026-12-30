@@ -179,37 +179,90 @@ READY.
 DIR "NONE"
 File error 21, no such file
 READY.
+DIR "MANY"
+Directory of NICE/MANY in slot 0
+File 30a                       <DIR>
+caf?.txt                           2
+caf?.txt                           3
+fILE 00.txt                        4
+File 01.txt                       17
+fILE 02.txt                       30
+File 03.txt                       43
+fILE 04.txt                       56
+File 05.txt                        9
+fILE 06.txt                       22
+File 07.txt                       35
+fILE 08.txt                       48
+File 09.txt                       61
+fILE 10.txt                       14
+File 11.txt                       27
+fILE 12.txt                       40
+File 13.txt                       53
+fILE 14.txt                        6
+File 15.txt                       19
+fILE 16.txt                       32
+File 17.txt                       45
+fILE 18.txt                       58
+File 19.txt                       11
+fILE 20.txt                       24
+File 21.txt                       37
+fILE 22.txt                       50
+File 23.txt                       63
+fILE 24.txt                       16
+File 25.txt                       29
+fILE 26.txt                       42
+File 27.txt                       55
+fILE 28.txt                        8
+File 29.txt                       21
+fILE 30.txt                       34
+File 31.txt                       47
+fILE 32.txt                       60
+File 33.txt                       13
+fILE 34.txt                       26
+File 35.txt                       39
+fILE 36.txt                       52
+File 37.txt                        5
+fILE 38.txt                       18
+File 39.txt                       31
+fILE 40.txt                       44
+File 41.txt                       57
+fILE 42.txt                       10
+Break
+READY.
+PRINT "ON"
+ON
+READY.
 HALT
 Halted
 Screen:
-|fILE 44.txt                       36
-|File 45.txt                       49
-|fILE 46.txt                       62
-|File 47.txt                       15
-|fILE 48.txt                       28
-|File 49.txt                       41
-|fILE 50.txt                       54
-|File 51.txt                        7
-|fILE 52.txt                       20
-|File 53.txt                       33
-|fILE 54.txt                       46
-|File 55.txt                       59
-|fILE 56.txt                       12
-|File 57.txt                       25
-|fILE 58.txt                       38
-|File 59.txt                       51
-|XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
-|XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
-|XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXA
-|                                  64
-|xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-|xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-|xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxb
-|                                   1
-|Files: 64, directories: 1
+|File 19.txt                       11
+|fILE 20.txt                       24
+|File 21.txt                       37
+|fILE 22.txt                       50
+|File 23.txt                       63
+|fILE 24.txt                       16
+|File 25.txt                       29
+|fILE 26.txt                       42
+|File 27.txt                       55
+|fILE 28.txt                        8
+|File 29.txt                       21
+|fILE 30.txt                       34
+|File 31.txt                       47
+|fILE 32.txt                       60
+|File 33.txt                       13
+|fILE 34.txt                       26
+|File 35.txt                       39
+|fILE 36.txt                       52
+|File 37.txt                        5
+|fILE 38.txt                       18
+|File 39.txt                       31
+|fILE 40.txt                       44
+|File 41.txt                       57
+|fILE 42.txt                       10
+|Break
 |READY.
-|DIR "NONE"
-|File error 21, no such file
+|PRINT "ON"
+|ON
 |READY.
 |HALT
 |Halted

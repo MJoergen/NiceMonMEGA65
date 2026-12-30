@@ -29,9 +29,12 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   the channel is in state 4 until a later `TCPSTATE` finds it closed, as
   on a channel without SSH. A program that listens again on the channel
   must first wait for `TCPSTATE` 0, where the wait of up to 3 seconds
-  mostly did that for it. A program that ends after its `TCP CLOSE`
-  needs no change: `END`, the end of a program, and the end of a typed
-  line go on with the close, for up to 3 seconds
+  mostly did that for it. So must a program that goes on with `RUN`,
+  `RUN "NAME"`, `CLR`, `NEW`, or `SYS` after its `TCP CLOSE`, as they
+  reset the channel at once, and the client may lose the last output. A
+  program that ends after its `TCP CLOSE` needs no change: `END`, the
+  end of a program, and the end of a typed line go on with the close,
+  for up to 3 seconds
   ([#271](https://github.com/MJoergen/NiceMonMEGA65/issues/271)).
 - `TYPE` is a new keyword of BASIC, so a saved program with a variable of
   that name gets a `Syntax error`
@@ -64,6 +67,13 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   two players, a player against the computer, or the computer against
   itself, with the swap of the first stone
   ([examples_basic/README.md](../examples_basic/README.md#hex-in-basic)).
+- The large digits of the clock in the weather displays, `weather.bas`
+  and `weather.bin`, are smoother: 10×14 dots, where they were 5×7 in
+  the same size. The programs draw them in the font RAM.
+- `examples_basic/tennis.bas` plays online across the Internet too: one
+  player forwards UDP port 6510 to the board and presses O, and the other
+  presses J and types the address
+  ([Playing across the Internet](../examples_basic/README.md#playing-across-the-internet)).
 
 **Changed.**
 
@@ -72,20 +82,13 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   files, each in alphabetical order, in either case, instead of the
   order of the folder, and so do
   `nicemon.py sd ls` and `make sdcard CMD=ls`. `DIR$` still gives them in
-  the order of the folder.
+  the order of the folder. `DIR` reads a folder of more than about 40
+  names once for each 40 names or so, so a folder of thousands of names
+  takes much longer than it did, and CTRL-C stops the listing between
+  two reads.
 - The text is a white with a little less blue, `FOREGROUND 15, 15, 12`,
   where it was the full white of `FOREGROUND 1`, so that it is easier on
   the eyes at night. `FOREGROUND 1` gives the full white, as before.
-
-**New.**
-
-- The large digits of the clock in the weather displays, `weather.bas`
-  and `weather.bin`, are smoother: 10×14 dots, where they were 5×7 in
-  the same size. The programs draw them in the font RAM.
-- `examples_basic/tennis.bas` plays online across the Internet too: one
-  player forwards UDP port 6510 to the board and presses O, and the other
-  presses J and types the address
-  ([Playing across the Internet](../examples_basic/README.md#playing-across-the-internet)).
 
 **Fixed.**
 

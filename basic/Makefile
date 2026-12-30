@@ -253,7 +253,8 @@ FUNCS = ? SIN(0), COS(0), TAN(0), ATAN(1) * 4, PI\r? ASIN(1), ACOS(-1), LOG(EXP(
 # name and size, or <DIR>, with LISTO 3 and LISTO 1, and with BACKGROUND
 # 14, light blue as the folders, which are then in the color of
 # FOREGROUND; then a DIR of MANY, a folder with more names than DIR sorts
-# in one pass, and of a folder that is not there.
+# in one pass, and of a folder that is not there. Last, a DIR of MANY
+# with CTRL-C typed ahead, which ends it after its first pass.
 # data: the data files of issues #180 and #186, test/data.in typed line by line,
 # on a copy of super.img with the files of test/data_card.py in slot 0,
 # and a copy of full.img, a card with 3 clusters free, in slot 1. A file
@@ -1095,6 +1096,8 @@ ecma55: $(ROM_TEST)
 # test/dis.py
 # checks the rows of DIS against nicedis.py and niceasm first,
 # test/disfile.py those of DIS "NAME", a file of a card (issue #273),
+# test/dirfail.py the error of a read that fails in DIR's first pass
+# alone, on niceemu --link,
 # test/ntp.py NTP, with DHCP and DNS before it, test/web.py HTTP$ and
 # URL$, test/udp.py UDP's statements, test/tcp.py TCP's, and
 # test/tcprace.py the race of #243, on niceemu --link, and
@@ -1112,7 +1115,7 @@ ecma55: $(ROM_TEST)
 # cards no other test writes, so that they run side by side. make test
 # runs them all, also after one that fails (-k), and prints the lines of
 # each together (-O).
-SCRIPT_TESTS = header dis disfile numbers functions compiled bench ntp tftp web udp tcp tcprace tcpstates
+SCRIPT_TESTS = header dis disfile dirfail numbers functions compiled bench ntp tftp web udp tcp tcprace tcpstates
 BASIC_TESTS  = cmds basic expr funcs prog keys edit long move view redo \
                lines arr str struct proc mach frame snd inst play loop \
                sample wav snd_none trap int kw sfn swap spr char window graphic font dbg \
@@ -1140,6 +1143,9 @@ test-dis: $(BUILD)/dis.bin
 test-disfile: $(BUILD)/dis.bin $(MON)/build/fat/super.img
 	@$(PYTHON) test/disfile.py $(EMU) $(ROM_TEST) $(BUILD)/dis.bin $(MON)/build/fat/super.img
 
+test-dirfail: $(MON)/build/fat/super.img
+	@$(PYTHON) test/dirfail.py $(EMU) $(ROM_TEST) $(MON)/build/fat/super.img $(BUILD)
+
 test-numbers:
 	@$(PYTHON) test/print_numbers.py $(EMU) $(ROM_TEST)
 
@@ -1163,7 +1169,7 @@ test-web test-udp test-tcp test-tcprace test-tcpstates: test-%:
 TYPED      = tr '\n' '\r' < test/$*.bas
 TYPED_HALT = $(TYPED); printf 'HALT\r'
 TYPED_IN   = tr '\n' '\r' < test/$*.in
-$(foreach t,char window wadd graphic heap listo sect dir usr frame inst play loop sample wav,\
+$(foreach t,char window wadd graphic heap listo sect usr frame inst play loop sample wav,\
   $(eval INPUT_$(t) = $$(TYPED_HALT)))
 $(foreach t,files data cd enter,$(eval INPUT_$(t) = $$(TYPED_IN)))
 INPUT_cmds = printf '$(CMDS)'
@@ -1182,6 +1188,7 @@ INPUT_load_emu = printf '$(LOAD_EMU)'
 INPUT_load_64k = printf '$(LOAD_64K)'
 INPUT_snd_none = printf '$(SND_NONE)'
 INPUT_dbg = $(TYPED); printf '$(DBG_TAIL)'
+INPUT_dir = $(TYPED); printf 'DIR "MANY"\r\003PRINT "ON"\rHALT\r'
 INPUT_font = $(TYPED); printf '$(FONT_TAIL)'
 INPUT_type = $(TYPED_IN); printf '$(TYPE_TAIL)'
 INPUT_find = $(TYPED); printf '$(FIND_TAIL)'

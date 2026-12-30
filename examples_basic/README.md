@@ -1411,9 +1411,13 @@ other calls:
 
 The top row says `CALLING` and the address until the other board answers,
 or `CANNOT REACH` and the address when there is no gateway or no such
-name. The player who waited runs the game and is on the left. The game
-of the other is behind by the time that a datagram takes there and back,
-so far away, or on a slow line, the player answers the keys late.
+name. A board that calls does not answer a call. So when both players
+call, the top row says `THE OTHER PLAYER CALLS TOO: ONE OF YOU MUST PRESS
+O`. One of them then presses O, which waits for the call of the other,
+and the game starts. The player who waited runs the game and is on the
+left. The game of the other is behind by the time that a datagram takes
+there and back, so far away, or on a slow line, the player answers the
+keys late.
 
 While you wait, anyone who sends the right datagram to the port can start
 a game with you. Forward UDP port 6510 alone, and only while you play.
@@ -1547,7 +1551,8 @@ screen at a time, so that it can lose some and delay others. It checks
 that both show the same game, the keys of each, the silences, the ends,
 the messages about the addresses, and a board without sprites against
 one with them. Last, it is the Internet and the routers of two homes, one
-of which changes the ports, for a game that J starts.
+of which changes the ports, for a game that J starts, and for two players
+who both call.
 
 ## A maze in BASIC
 

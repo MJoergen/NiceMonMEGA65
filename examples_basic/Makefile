@@ -102,7 +102,7 @@
 # frame, and plays it, with the keys held down over the link. It must win
 # the game. Then it plays a game of two players. test/tennis_online.py
 # plays the online game on two niceemus, whose Ethernet frames it passes on,
-# also as the routers of two homes on the Internet.
+# also as the routers of two homes on the Internet, where both may call.
 #
 # maze.bas is a game in a maze, after maze2d.c of QNICE-FPGA. The test
 # types it into BASIC in niceemu, with the Nexys4DDR's 64K words of RAM,

@@ -30,7 +30,9 @@ the router's DHCP. The router of the host's home passes the port 6510 on.
 The other lets in only what answers its board, and sends that board's
 datagrams from another port, which it changes in the middle of a game. The
 second board presses J and types the address of the first home, or its
-name, and they play. A failure prints what it got, and the status is 1.
+name, and they play. Last, the second router passes the port on too, and
+both boards call each other: each says so, and O on the first starts the
+game. A failure prints what it got, and the status is 1.
 """
 
 import os
@@ -178,6 +180,7 @@ class Homes(Wire):
     def __init__(self) -> None:
         self.nat_port = 40001           # what the second router makes of its board's port
         self.asked: set[tuple[str, int]] = set()    # where that board sent to, from this port
+        self.forward = False            # the second router passes the port 6510 on too
         self.leaks: list[str] = []      # frames that no router would pass on
         super().__init__()
 
@@ -221,8 +224,10 @@ class Homes(Wire):
             if self.cut or dst != PUBLIC[1 - i]:
                 return
             # Into the first home by the port it passes on, and into the
-            # second as an answer alone
-            if dport == PORT if i == 1 else dport == self.nat_port and (PUBLIC[0], sport) in self.asked:
+            # second as an answer alone, unless it passes the port on too
+            if dport == PORT if i == 1 else (
+                    dport == self.nat_port and (PUBLIC[0], sport) in self.asked
+                    or self.forward and dport == PORT):
                 self.held.append((self.frame, 1 - i, udp_frame(
                     dhcp.MAC, PUBLIC[i], sport, HOME_IP, PORT, data)))
 
@@ -324,17 +329,20 @@ class Pair:
         check(f"{name}, the host's names", a.startswith(" YOU 0 ") and a.rstrip().endswith(" 0 P2"), a)
         check(f"{name}, the guest's names", b.startswith(" P1 0 ") and b.rstrip().endswith(" 0 YOU"), b)
 
-    def join(self, name: str, text: str) -> None:
-        """J on the second board, and an address typed"""
-        self.press(0, KEY_J)
-        self.says(f"{name}, the prompt", None, "JOIN ADDRESS: _", 5)
-        self.type(text)
+    def join(self, name: str, text: str, first: bool = False) -> None:
+        """J on the second board, or on the first, and an address typed"""
+        self.press(KEY_J * first, KEY_J * (not first))
+        prompt = "JOIN ADDRESS: _"
+        self.says(f"{name}, the prompt", prompt if first else None, None if first else prompt, 5)
+        self.type(text, first)
 
-    def type(self, text: str) -> None:
-        """Types on the second board, at the prompt of the address"""
+    def type(self, text: str, first: bool = False) -> None:
+        """Types on the second board, or on the first, at the prompt of
+        the address"""
+        board = self.a if first else self.b
         for c in text:
             for word in (ord(c), 0):
-                self.b.link.write(TYPED, [word])
+                board.link.write(TYPED, [word])
                 self.frames(1)
         self.frames(3)
 
@@ -554,6 +562,18 @@ def internet(p: Pair) -> None:
     playing(p, "the game by name")
     p.press(KEY_1, 0)
     p.says("the host left", " NICE TENNIS ", "THE OTHER PLAYER LEFT", 5)
+    # Both call, with the port passed on in both homes: neither answers,
+    # each says so, and O on one of them waits for the other's call
+    p.wire.forward = True
+    p.join("the second board's call", PUBLIC[0] + "\r")
+    p.says("the second board calls", None, f"CALLING {PUBLIC[0]}")
+    p.join("the first board's call", PUBLIC[1] + "\r", True)
+    both = "THE OTHER PLAYER CALLS TOO: ONE OF YOU MUST PRESS O"
+    p.says("both call", both, both, 90)
+    p.frames(60)
+    p.says("both call still", both, both)
+    p.press(KEY_O, 0)
+    playing(p, "the game after both called")
     check("the routers", not p.wire.leaks, p.wire.leaks[:3])
 
 

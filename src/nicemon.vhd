@@ -154,16 +154,18 @@
 --                          that the address aliases. Without G_HIRES, as on
 --                          the Nexys4DDR, they are RAM, as the words after
 --                          them.
---   0xFFFF8000-0xFFFFFEFF  RAM, between the screen and the I/O page: with
---                          a screen of 2^15 words and a RAM of 2^17, as on
---                          the MEGA65, the RAM words 0x18000-0x1FEFF. A
---                          smaller screen leaves more of them: with 2^13
---                          words and a RAM of 2^16, as on the Nexys4DDR,
---                          they start at 0xFFFF2000, and the first of
---                          them, to 0xFFFF7FFF, are the RAM under the
---                          ROM. The runtime's stack
---                          starts at 0xFFFFFF00 and grows down into them,
---                          and so does the stack of a program in the ROM.
+--   0xFFFFA000-0xFFFFFEFF  RAM, between the picture and the I/O page: with
+--                          a screen of 2^15 words, G_HIRES, and a RAM of
+--                          2^17, as on the MEGA65, the RAM words
+--                          0x1A000-0x1FEFF. Without G_HIRES they start
+--                          after the screen, at 0xFFFF8000. A smaller
+--                          screen leaves more of them: with 2^13 words
+--                          and a RAM of 2^16, as on the Nexys4DDR, they
+--                          start at 0xFFFF2000, and the first of them, to
+--                          0xFFFF7FFF, are the RAM under the ROM. The
+--                          runtime's stack starts at 0xFFFFFF00 and grows
+--                          down into them, and so does the stack of a
+--                          program in the ROM.
 --   0xFFFFFF00             The console of DEVICES.md §1. A write sends bits
 --                          7..0 to the UART. It waits while the previous
 --                          byte is still waiting to be sent. A read by the
