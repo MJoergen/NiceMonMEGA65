@@ -93,7 +93,7 @@ the order of the numbers. Any other line runs at once, such as
 
 | Statement | What it does |
 |---|---|
-| `HELP` | Lists the statements |
+| `HELP` | Lists the statements, a page at a time |
 | `LIST`, `RUN`, `NEW` | Shows the program, runs it, or deletes it |
 | `AUTO`, `RENUMBER` | Types the number of each line before it, or numbers the lines again |
 | `SAVE "NAME"`, `LOAD "NAME"` | Saves the program to the SD card as the text `NAME.BAS`, and loads it |

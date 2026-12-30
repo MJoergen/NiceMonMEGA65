@@ -1083,8 +1083,8 @@ load_enter
 ; rows, once more text comes. The break key is polled once a read, and
 ; CONT goes on after TYPE. It reads its own items, as its keyword is after PRINT's. R7 is the column, TYPE_COLS
 ; after a wrap, R8 the end of the statement, for poll_tick, R9 the bytes
-; left of a read, R10 the next, R11 the rows left before type_more, or
-; -1 for none, and R12 TYPE_COLS, or -1 in a WINDOW, which wraps at its
+; left of a read, R10 the next, R11 the rows left before type_more, of
+; page_rows, and R12 TYPE_COLS, or -1 in a WINDOW, which wraps at its
 ; own edge.
 TYPE_COLS       .EQU    80              ; the screen's columns
 TYPE_PAGE       .EQU    ROWS-1          ; the rows of a page, with one for S_MORE
@@ -1119,13 +1119,10 @@ st_type
                 ADD     @V_OPEN, R1, 1  ; for files_end, at the break key
                 CLR     @V_LEND
                 CLR     R7
-                NOT     R11, R0         ; no pages
+                CALL    page_rows
                 NOT     R12, R0
                 TST     @V_WIN
-        ?!Z     JMP     type_read
-                MOVE    R12, TYPE_COLS
-                TST     @V_CUR
-        ?Z      MOVE    R11, TYPE_PAGE
+        ?Z      MOVE    R12, TYPE_COLS
 type_read
                 MOVE    R8, @V_TP
                 CALL    poll_tick
@@ -1235,10 +1232,20 @@ type_crlf
                 CALL    SCR_GETXY
                 JMP     SCR_MOVETO      ; which returns to the caller
 
-; type_more: S_MORE in the row after a page, and a key: Z for Q, or R11
-; the rows to show, 1 for RETURN or TYPE_PAGE for a blank. Any other key
-; is passed over, and CTRL-C is the break key. The row is then blank
-; again. Uses R1-R6.
+; page_rows: R11 the rows of a page of TYPE and HELP, which type_more
+; waits after: TYPE_PAGE in direct mode with no WINDOW, or else more than
+; any text has, for no wait
+page_rows
+                MOVE    R11, 0x7FFFFFFF
+                TST     @V_WIN
+        ?Z      TST     @V_CUR
+        ?Z      MOVE    R11, TYPE_PAGE
+                RET
+
+; type_more: for TYPE and HELP, S_MORE in the row after a page, and a
+; key: Z for Q, or R11 the rows to show, 1 for RETURN or TYPE_PAGE for a
+; blank. Any other key is passed over, and CTRL-C is the break key. The
+; row is then blank again. Uses R1-R6.
 type_more
                 MOVE    R1, S_MORE
                 CALL    puts_b

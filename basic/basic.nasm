@@ -775,9 +775,12 @@ bas_delete
         ?!N     JMP     st_delete
                 JMP     io_fail
 
-; HELP: the lines of the statements, in LISTO's colors
+; HELP: the lines of the statements, in LISTO's colors, a page at a time
+; in direct mode, as TYPE shows a file (basic_cmd.nasm, type_more)
 st_help
                 CALL    hue_on
+                CALL    page_rows
+                SUB     R11, R11, 2     ; as help_lines counts them
                 CLR     R7              ; every line
                 CALL    help_lines
                 JMP     hue_off         ; which returns to run_next
@@ -788,8 +791,13 @@ st_help
 ; writes build/basic_help.nasm from help.txt): bytes at HELP, each
 ; line's up to a 0 byte, and a 0 byte after the last. Each line is
 ; decoded into HELP_WORDS words of the stack, a character a word and a
-; 0, where match and help_line read it. Uses R1-R6 and R8-R12.
+; 0, where match and help_line read it. With R7 0, type_more waits for a
+; key before a line once the rows of a page are shown, and its Q ends the
+; list. R11, kept above the line in the stack, is the rows left less 1. A
+; line may take two rows, so a page is a row shorter than TYPE's, and no
+; row leaves the screen before the wait. Uses R1-R6 and R8-R12.
 help_lines
+                PUSH    R11
                 MOVE    R8, TEXT_B+4*HELP  ; the next byte
                 SUB     SP, SP, HELP_WORDS
 hls_line
@@ -802,14 +810,31 @@ hls_line
 :
                 CLR     @R2
                 CMP     R2, SP
-        ?Z      ADD     SP, SP, HELP_WORDS  ; no character: the end
-        ?Z      RET
+        ?Z      JMP     hls_end         ; no character: the end
                 MOVE    R5, SP
                 MOVE[M] R3, R7
-        ?!Z     CALL    match
+        ?Z      JMP     :+
+                CALL    match
+        ?!Z     JMP     hls_line
+                JMP     hls_put
+:
+                MOVE[M] R11, @HELP_WORDS[SP]
+        ?!N     JMP     hls_put
+                CALL    type_more
+        ?Z      JMP     hls_end         ; Q
+                DEC[M]  R11, R11
+        ?!Z     DEC     R11, R11        ; a page, not RETURN's row
+                MOVE    @HELP_WORDS[SP], R11
+hls_put
                 MOVE    R1, SP
-        ?Z      CALL    help_line
+                CALL    help_line
+                DEC     @HELP_WORDS[SP], @HELP_WORDS[SP]
+                CMP     R12, TYPE_COLS
+        ?!C     DEC     @HELP_WORDS[SP], @HELP_WORDS[SP]  ; two rows
                 JMP     hls_line
+hls_end
+                ADD     SP, SP, HELP_WORDS+1
+                RET
 
 ; help_code: the characters of the code R1 of a line of HELP to R2++, a
 ; character a word. A code below HELP_PAIR is a character less
@@ -833,7 +858,8 @@ help_code
 ; before the text after it, so that the texts keep two blanks alone
 ; (#198). In LISTO's colors, the syntax has the keywords in the user's
 ; color, the other names in HUE_NAME, and the strings in HUE_STR, and the
-; text after it is in the user's color. Uses R1-R6 and R9-R12.
+; text after it is in the user's color. R12 = the line's columns. Uses
+; R1-R6 and R9-R12.
 HELP_COL        .EQU    20              ; the column of the texts
 help_line
                 MOVE    R9, R1          ; the next character
@@ -877,6 +903,7 @@ hl_char
         ?C      JMP     :-
 :
                 CMP     @R9, 0x20       ; past the text's blanks
+        ?!Z     SUB     R12, R9, R6     ; column 0, for the text at column R6
         ?!Z     JMP     hl_char
                 MOVE    R9++, R9
                 JMP     :-
@@ -914,6 +941,7 @@ hl_put
                 CALL    MON_PUTC
                 JMP     hl_char
 hl_end
+                SUB     R12, R9, R12
                 CLR     R1
                 CALL    hue
                 JMP     _io_crlf        ; which returns to the caller

@@ -132,7 +132,7 @@ $(BUILD)/usr.bin: test/usr.nasm $(TOOLS) | $(BUILD)
 # needs no card nor network; a keyword in mixed case, the closing quote
 # left out, and dump , 2, which goes on from the last. halt ends each
 # input. dash's printf, the shell of make on Ubuntu, has no \x.
-CMDS = help\rver\rdump 0, 6\rdump\rDUMP 0x10, 1\rq\rloadx\r\r  cls\rabc\177\177\177ver\rjunk\003ver\r\033[A\033[B\033OPver\rsys 0x40000\rsys 0x41000\rdump 0x40000, 0\rdump 0x40000\rdump 0, 256\rip\rip "192.168.1.65"\rip "1.2.3"\rip "256.0.0.1"\rip "1..2.3"\rip "1.2.3.4x"\rip "  010.0.0.1 "\rmac\rmac "02:4E:49:43:45:01"\rmac "2:4e:49:43:45"\rmac "2:4e:49:43:45:123"\rmac "3:0:0:0:0:0"\rmac "2:4e: 49:43:45:1"\rmac "2:4e:49:43:45:1x"\rmac "  a:b:c:d:e:f "\rbaud\rbaud 921600\rbaud 9600\rBAUD  115200 \rip 1.2.3.4\rsys\rsys 0x\rdump 12ab\rdump 1,\rbaud 1 2\rver x\rload "a.bin" "1.2.3.4"\rdump 4294967296\rdump 0x100000000\rload "x.txt"\rload "x"\rsave "x", "1.2.3"\rbsave "x", 0, 1, "1.2.3:"\rHeLp x\rload "x.bin\rdump , 2\rhalt\r
+CMDS = help\r     ver\rdump 0, 6\rdump\rDUMP 0x10, 1\rq\rloadx\r\r  cls\rabc\177\177\177ver\rjunk\003ver\r\033[A\033[B\033OPver\rsys 0x40000\rsys 0x41000\rdump 0x40000, 0\rdump 0x40000\rdump 0, 256\rip\rip "192.168.1.65"\rip "1.2.3"\rip "256.0.0.1"\rip "1..2.3"\rip "1.2.3.4x"\rip "  010.0.0.1 "\rmac\rmac "02:4E:49:43:45:01"\rmac "2:4e:49:43:45"\rmac "2:4e:49:43:45:123"\rmac "3:0:0:0:0:0"\rmac "2:4e: 49:43:45:1"\rmac "2:4e:49:43:45:1x"\rmac "  a:b:c:d:e:f "\rbaud\rbaud 921600\rbaud 9600\rBAUD  115200 \rip 1.2.3.4\rsys\rsys 0x\rdump 12ab\rdump 1,\rbaud 1 2\rver x\rload "a.bin" "1.2.3.4"\rdump 4294967296\rdump 0x100000000\rload "x.txt"\rload "x"\rsave "x", "1.2.3"\rbsave "x", 0, 1, "1.2.3:"\rHeLp x\rload "x.bin\rdump , 2\rhalt\r
 # basic: the scanner of a statement, with no card and no IP address, so
 # that the statements that need them stop at once. A keyword in mixed
 # case and with blanks around it runs; a comma, a character of 0xE9, or
@@ -333,10 +333,13 @@ FUNCS = ? SIN(0), COS(0), TAN(0), ATAN(1) * 4, PI\r? ASIN(1), ACOS(-1), LOG(EXP(
 # no name, and a folder; the Syntax errors, and TYPE as a name. A
 # program, in which it waits for no key, with an error that TRAP takes,
 # and a WINDOW. With one channel open, which stays, and with both, File
-# error 23, and after DCLOSE. Then TYPE_TAIL: CTRL-C at the pager, after
-# which the file is closed, as both handles open again, and in a
-# program, which CONT goes on with after TYPE.
-TYPE_TAIL = \003DOPEN\#1, "ENDS.TXT": DOPEN\#2, "ENDS.TXT": DCLOSE\rRUN\r\003CONT\rHALT\r
+# error 23, and after DCLOSE. HELP in the same pager, with RETURN, a key
+# that is passed over, the space bar, and Q, the line of HELP of a Syntax
+# error after it, and HELP in a program, which waits for no key. Then
+# TYPE_TAIL: an x, which the poll takes before the first row, and CTRL-C,
+# which so comes at the pager, and closes the file, as both handles open
+# again; and CTRL-C in a program, which CONT goes on with after TYPE.
+TYPE_TAIL = x\003DOPEN\#1, "ENDS.TXT": DOPEN\#2, "ENDS.TXT": DCLOSE\rRUN\r\003CONT\rHALT\r
 # keys: INPUT, GET, the break key, and the keys typed ahead (issue
 # #114). INPUT of two numbers, with too few, which ask for the rest with
 # ??, too many, which are Extra ignored, a line that is no number, two
@@ -1191,7 +1194,7 @@ $(foreach t,str mach frame swap dbg prof time files sect cd enter compile compil
 $(foreach t,sample wav,$(eval OPTS_$(t) = --step-time --pcm-wav $(BUILD)/$(t).wav))
 $(foreach t,snd inst play loop compile2,$(eval OPTS_$(t) = --step-time --wav $(BUILD)/$(t).wav))
 OPTS_snd_none = --no-sound
-$(foreach t,listo dbg prof loop data compile compile2 compile4 wadd cmds basic,$(eval STEPS_$(t) = $(MAX_STEPS_LONG)))
+$(foreach t,listo dbg prof loop data type compile compile2 compile4 wadd cmds basic,$(eval STEPS_$(t) = $(MAX_STEPS_LONG)))
 STEPS_compile3 = 60000000
 PROG_usr      = $(BUILD)/usr.bin
 PROG_load     = $(BUILD)/ram128k.bin

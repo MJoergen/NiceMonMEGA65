@@ -45,6 +45,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   a page at a time, and loads nothing: the space bar shows the next page,
   RETURN the next row, and Q ends it
   ([#272](https://github.com/MJoergen/NiceMonMEGA65/issues/272)).
+- `HELP`, typed at `READY.`, stops after each page too, with the same
+  keys. A host that types `HELP` over the link must send them
+  ([#272](https://github.com/MJoergen/NiceMonMEGA65/issues/272)).
 
 **Changed.**
 

@@ -1245,7 +1245,11 @@ BASIC uses the FPU's.
   fills a row exactly ends with its CR LF on the UART alone, as the
   screen's cursor is in the next row already, and another would leave an
   empty row. One new keyword, in 178 words with its help, which leave 796
-  free (measured 2026-12-30).
+  free (measured 2026-12-30). `HELP` has the same pager. Its page is a
+  row shorter, so that no row would leave the screen before the wait if a
+  line took two rows, which `tools/basic_help.py` no longer lets one do.
+  The lines of a `Syntax error` do not wait. That is 27 words more, which
+  leave 769 free (measured 2026-12-30).
 
 ### Sound
 
@@ -2838,7 +2842,8 @@ Each has an issue, under #54.
     and `ROR`, #224, `SCROLL` and `RINSTR`, #226, and `FRAMELINE`,
     #228, in V3.4, and `PACK` and `UNPACK$`, #225, and `WINDOW`,
     #227, in V3.5; and `SPRCHAR`, `IP$`, and `MAC$`, #265, and
-    `FONT` and `CHARDEF`, #270, in V4.0.2; and `TYPE`, #272.
+    `FONT` and `CHARDEF`, #270, in V4.0.2; `TYPE`, #272; and `DIS` of a file,
+    #273.
 
 ## What the stages need of the monitor
 
