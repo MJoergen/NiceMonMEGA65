@@ -13,6 +13,7 @@ that --folder names:
     tools/nicemon.py sd --eth 192.168.1.65 put prog.bas [NAME]
     tools/nicemon.py sd --eth 192.168.1.65 del NAME
     tools/nicemon.py sd --eth 192.168.1.65 mkdir [PATH]
+    tools/nicemon.py sd --eth 192.168.1.65 rmdir PATH
     tools/nicemon.py sd --eth 192.168.1.65 --slot 0 format
 
 ls prints the rows of BASIC's DIR, which shows a file's long name
@@ -32,6 +33,11 @@ long-name entries. mkdir makes the folder in the root of a card that
 has FAT32 but not the folder, which the monitor never makes, and says
 so when it is there already; the folder's name must be an 8.3 name with
 no extension, as NICE is.
+
+rmdir PATH deletes a folder inside the folder, by either name, as del
+deletes a file, when it is empty: one with a file or a folder in it, a
+hidden one too, is refused and left as it was. It never deletes the
+folder itself.
 
 A NAME of get, put, and del may be a path of the folders inside the
 folder, GAMES/CHESS.BIN, as the monitor takes it (#168): each part
@@ -87,7 +93,7 @@ either, as a write of the tool leaves it, they start it up with Init,
 and select another slot and the program's again at the end, so that
 "ready" is 0 again: the program sees the card as it was. A "changed"
 card they refuse, as an Init clears "changed", which no change of slot
-sets again. put, del, and mkdir take the
+sets again. put, del, mkdir, and rmdir take the
 slot of --slot, or the program's when it has a card, or else slot 0,
 or 1 when slot 0 has no card, and do an Init when the card is not
 ready. After they have written, they select another slot and the
@@ -117,8 +123,8 @@ Usage: tools/nicemon.py sd (--eth HOST[:PORT] | --port DEVICE [--baud 230400]
                            | --tcp [HOST:]PORT | --cosim PORT)
                            [--slot N] [--folder NAME] [--hold]
                            (ls [PATH] | get NAME [DEST] | put SRC [NAME]
-                            | del NAME | mkdir [PATH] | format [--label L] [--force]
-                              [--system] [--yes])
+                            | del NAME | mkdir [PATH] | rmdir PATH
+                            | format [--label L] [--force] [--system] [--yes])
 """
 
 from __future__ import annotations
@@ -1312,6 +1318,29 @@ class Volume:
         FSInfo."""
         e = self.find_path(path)
         self.writable(e)
+        self.remove(e)
+        return e
+
+    def rmdir(self, path: str) -> Entry:
+        """Deletes the directory at path inside the folder, by its long or
+        8.3 name, as delete deletes a file. It must be empty, but for its
+        . and .., and the folder itself has no path."""
+        e = self.find_path(path)
+        if not e.is_dir:
+            raise FileError(E_ISDIR)
+        if e.attr & 0x01:
+            raise FileError(E_RDONLY)
+        if e.first < 2 or e.first >= self.top:
+            raise FileError(E_BADFAT)
+        if self.listing(e.first):
+            raise FolderError(f"the folder {e.name} is not empty; delete "
+                              "what is in it first")
+        self.remove(e)
+        return e
+
+    def remove(self, e: Entry) -> None:
+        """The entry e marked free, after its long-name entries, and its
+        clusters freed."""
         s = lfn_sum(e.raw if e.raw[0] != 0xE5 else b"\x05" + e.raw[1:])
         for lba, at in e.lfn:
             b = bytearray(self.read(lba))
@@ -1323,7 +1352,6 @@ class Volume:
         self.wr(e.lba, bytes(b))
         self.release(e.first)
         self.infodone()
-        return e
 
 
 def do_ls(vol: Volume, path: str = "") -> None:
@@ -1719,9 +1747,9 @@ def add_options(parser: argparse.ArgumentParser) -> None:
     add_arguments(parser)
     parser.add_argument("--slot", type=int, metavar="N",
                         help="the slot of the card (default 0, or 1 when 0 "
-                        "has no card); for put, del, and mkdir on a paused "
-                        "program, its slot when it has a card; for ls and "
-                        "get on a paused program, its slot only")
+                        "has no card); for put, del, mkdir, and rmdir on a "
+                        "paused program, its slot when it has a card; for "
+                        "ls and get on a paused program, its slot only")
     parser.add_argument("--hold", action="store_true",
                         help="hold a running or paused core, and start it "
                         "again from reset afterwards, as format does, so "
@@ -1762,6 +1790,9 @@ def add_options(parser: argparse.ArgumentParser) -> None:
                     help="the path of a new folder inside the folder, such "
                     "as GAMES or GAMES/OLD, whose folders before the last "
                     "must be there")
+    rd = cmds.add_parser("rmdir", help="delete an empty folder inside the "
+                         "folder")
+    rd.add_argument("path", help="its path, such as GAMES or GAMES/OLD")
     fmt = cmds.add_parser("format", help="erase the whole card of --slot, "
                           "and write a new FAT32 with the folder; holds the "
                           "core, and starts it again")
@@ -1801,7 +1832,7 @@ def command(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
             cli.fail(str(e))
     link = open_link(args)
     try:
-        writes = args.cmd in ("put", "del", "mkdir", "format")
+        writes = args.cmd in ("put", "del", "mkdir", "rmdir", "format")
         hold = args.hold or args.cmd == "format"
         with Card(link, args.slot, writes, hold) as card:
             if args.cmd == "format":
@@ -1824,6 +1855,10 @@ def command(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
                     cli.note(f"made the folder {folder}")
                 else:
                     cli.note(f"the folder {folder} is there already")
+            elif args.cmd == "rmdir":
+                vol.rmdir(args.path)
+                cli.note("deleted the folder "
+                         f"{args.folder.upper()}/{args.path.lstrip('/')}")
             elif args.cmd == "ls":
                 do_ls(vol, args.path)
             elif args.cmd == "get":

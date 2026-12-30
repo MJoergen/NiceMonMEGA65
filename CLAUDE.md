@@ -115,7 +115,7 @@ their history, so read the code and the READMEs for what is current.
     make sshtest          # the SSH server and client in niceemu against tools/lib/sshpeer.py and OpenSSH's ssh and sshd, no board (needs cryptography, ssh, sshd, ssh-keygen, mtools)
     make tcpsoak [CONNS=2000] [SEED=1] # BASIC's TCP channels, overlapping, with the channels' and the heap's rules checked (#244), no board
     make weathertest      # examples_c/weather.c (#128) on the host and in niceemu against tools/lib/tcppeer.py, weather.bas likewise, and make -C examples_nasm test and make -C examples_basic test, no board
-    make sdcard CMD=ls    # the board's SD card over the link: ls [PATH], get NAME [DEST], put SRC [NAME], del NAME, mkdir [PATH], --slot N format (ETH= or PORT=); a NAME may be a path, GAMES/CHESS.BIN (#168)
+    make sdcard CMD=ls    # the board's SD card over the link: ls [PATH], get NAME [DEST], put SRC [NAME], del NAME, mkdir [PATH], rmdir PATH, --slot N format (ETH= or PORT=); a NAME may be a path, GAMES/CHESS.BIN (#168)
     make sdnbd            # the board's SD card as a disk over NBD, for nbd-client and a mount on Linux; holds the core until Ctrl-C (ETH= or PORT=)
     make sdtest           # nicemon.py sd and nbd on niceemu --link with images that mtools made, no board
     make screenshottest   # tools/screenshot.py against niceemu --snap in every mode with the sprites, and over niceemu --link, no board (#199)

@@ -98,7 +98,12 @@ NICE/SUB/INNER.TXT: ls of a folder, get through paths in either case,
 and the errors 20, 21, and 22 of each kind of bad path; mkdir of
 folders inside NICE, one with a long name, and of one that is there or
 is a file; put into them, with SRC's name for a path that ends in /,
-and del through a path, which fsck.fat, mdir, and mtype check. Then the
+and del through a path, which fsck.fat, mdir, and mtype check; rmdir of
+an empty folder, by its 8.3 name, by a long name, whose long-name
+entries must go too, and of one that has grown by a cluster, with its
+clusters freed, and refused for one with a file, a hidden file, or a
+folder in it, a read-only one, a file, one that is not there, and the
+folder itself, with the card left as it was. Then the
 ROM of the tests lists the folder that the tool made, loads the file
 that the tool put, and saves one into the folder of a long name, which
 the tool reads back. Then CD goes into the folder (#217), the tool puts
@@ -1581,6 +1586,68 @@ def test_paths(imgs: dict[str, str], tmp: str) -> None:
     check_card(img, "after the monitor's writes through paths")
 
 
+def test_rmdir(imgs: dict[str, str], tmp: str) -> None:
+    """rmdir on a held core, of folders that mtools and the tool made."""
+    print("rmdir of the folders inside NICE, a copy of super.img")
+    img = copy(imgs["super"], os.path.join(tmp, "rd.img"))
+    free = free_clusters(img)
+    run("mmd", "-i", img, "::NICE/OLD", "::NICE/OLD/IN", "::NICE/HID",
+        "::NICE/RO", "::NICE/A long folder")
+    put(img, b"hidden\n", "NICE/HID/H.TXT", tmp)
+    run("mattrib", "+h", "-i", img, "::NICE/HID/H.TXT")
+    run("mattrib", "+r", "-i", img, "::NICE/RO")
+    put(img, b"file\n", "NICE/OLD/IN/F.TXT", tmp)
+    with open(img, "rb") as f:
+        before = f.read()
+    emu = Emu(img)
+    try:
+        for path, said in (("OLD", "the folder OLD is not empty"),
+                           ("OLD/IN", "the folder IN is not empty"),
+                           ("HID", "the folder HID is not empty"),
+                           ("RO", "File error 32,"),
+                           ("HELLO.TXT", "File error 22,"),
+                           ("NOPE", "File error 21,"),
+                           ("/", "File error 20,"),
+                           ("", "File error 20,"),
+                           (".", "File error 20,"),
+                           ("OLD/..", "File error 20,")):
+            r = emu.tool("rmdir", path)
+            check(f"rmdir {path!r} is refused: {said}", r.returncode == 1 and
+                  said in r.stderr.decode(), text(r))
+    finally:
+        emu.close()
+    unchanged(img, before, "after the refused rmdirs")
+    run("mattrib", "-r", "-i", img, "::NICE/RO")
+    emu = Emu(img)
+    try:
+        # 20 files of 8.3 names take 22 entries, two clusters of 16
+        src = os.path.join(tmp, "rd.txt")
+        with open(src, "w") as t:
+            t.write("x\n")
+        ok = all(emu.tool("put", src, f"RO/F{i}.TXT").returncode == 0
+                 for i in range(20))
+        ok = ok and all(emu.tool("del", f"RO/F{i}.TXT").returncode == 0
+                        for i in range(20))
+        check("20 files put into RO and deleted", ok)
+        for args in (("del", "HID/H.TXT"), ("del", "OLD/IN/F.TXT")):
+            r = emu.tool(*args)
+            check(" ".join(args), r.returncode == 0, text(r))
+        for path in ("/old/in", "OLD", "HID", "RO", "a LONG folder"):
+            r = emu.tool("rmdir", path)
+            check(f"rmdir {path}", r.returncode == 0 and
+                  f"deleted the folder NICE/{path.lstrip('/')}" in
+                  r.stderr.decode(), text(r))
+        r = emu.tool("ls")
+        out = r.stdout.decode()
+        check("ls lists SUB alone of the folders", r.returncode == 0 and
+              row("SUB", "<DIR>") in out and "directories: 1" in out, text(r))
+    finally:
+        emu.close()
+    check_card(img, "after rmdir")
+    check("every cluster of the folders is free again",
+          free_clusters(img) == free, f"{free_clusters(img)}, was {free}")
+
+
 # A program for the monitor that opens HELLO.TXT, and reads from it when
 # the test sets the word at 0x41002: the result goes to 0x41003, and 1 to
 # 0x41004 (#185)
@@ -1769,6 +1836,7 @@ def main() -> None:
         test_write_running(imgs, tmp)
         test_monitor(imgs, tmp)
         test_paths(imgs, tmp)
+        test_rmdir(imgs, tmp)
         test_nbd(imgs, tmp)
     print(f"{passed} passed, {failed} failed")
     sys.exit(1 if failed else 0)

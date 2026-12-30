@@ -231,7 +231,8 @@ next program there is `RUN "PONG"`. `RUN "GAMES/PONG"` would then look
 for a folder `GAMES` inside `GAMES`. A name that starts with a `/`,
 such as `RUN "/GAMES/PONG"`, starts in `NICE`, wherever you are. BASIC
 makes no folder. A PC makes one, or
-`make sdcard ETH=192.168.1.65 CMD="mkdir GAMES"`.
+`make sdcard ETH=192.168.1.65 CMD="mkdir GAMES"`, and
+`CMD="rmdir GAMES"` deletes one that is empty.
 
 A BASIC program reads and writes files of its own with `DOPEN#`,
 `PRINT#`, `INPUT#`, and the others

@@ -5,7 +5,7 @@
     tools/nicemon.py run   (link) [--input FILE] [--dump ADDR:N]... [--screen] ... FILE
     tools/nicemon.py mon   (link) [--symbols FILE] [FILE]
     tools/nicemon.py view  (link) [--share PERCENT] [--listen [HOST:]PORT] [FILE]
-    tools/nicemon.py sd    (link) [--slot N] ... (ls | get | put | del | mkdir | format)
+    tools/nicemon.py sd    (link) [--slot N] ... (ls | get | put | del | mkdir | rmdir | format)
     tools/nicemon.py nbd   (link) [--slot N] [--read-only] [--hold] [--listen ...]
     tools/nicemon.py flash --port DEVICE (--bit FILE [--erase] | --cor FILE --flash-slot N)
     tools/nicemon.py tftpd [--dir DIR] [--listen [ADDR:]PORT] [--retry-wait SEC] ...

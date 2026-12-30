@@ -223,7 +223,8 @@ and `DIR` too, until `CD "/"`. The `.BAS` or
 nothing after its last `/`, such as `SAVE "GAMES/"`, and an empty name
 get none, and are `File error 20, not a valid name`. TAB completes
 a path a folder at a time, with a `/` after a directory. The ROM makes
-no folder: one is made on a PC, or with `make sdcard CMD="mkdir GAMES"`.
+no folder: one is made on a PC, or with `make sdcard CMD="mkdir GAMES"`,
+and `CMD="rmdir GAMES"` deletes an empty one.
 
 The on-board debugger, which MEGA+HELP brings up, and the tools on a
 PC have pause, step, and inspect for machine code, so BASIC adds only

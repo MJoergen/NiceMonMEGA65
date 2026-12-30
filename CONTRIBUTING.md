@@ -1561,7 +1561,8 @@ deletes it, and a program with a file open gets error 28 from it after
 a `put`. With `--hold`, the `put` starts the monitor again, and the
 line is gone. Then come the paths to the folders
 inside `NICE`: `ls` of a folder, `get`, `put`, and `del` through a
-path, `mkdir` of a folder inside `NICE`, the errors of each kind of bad
+path, `mkdir` of a folder inside `NICE`, `rmdir` of empty ones, which
+is refused for one with a file in it, the errors of each kind of bad
 path, and the monitor of the tests, which lists the folder that the
 tool made, and loads and saves files in it, and, after `CD` into it,
 loads by its plain name a file that the tool put there (issue #217).

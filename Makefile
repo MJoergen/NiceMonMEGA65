@@ -90,7 +90,7 @@ help:
 	@echo "  make view [FILE=prog.bin] (ETH=IP | PORT=/dev/ttyUSB1) [ARGS='--share 20']"
 	@echo "                  show the board's screen in a web browser, at"
 	@echo "                  http://localhost:8080, and type on the board from there"
-	@echo "  make sdcard CMD='ls [PATH] | get NAME [DEST] | put SRC [NAME] | del NAME | mkdir [PATH] | --slot N format' (ETH=IP | PORT=/dev/ttyUSB1)"
+	@echo "  make sdcard CMD='ls [PATH] | get NAME [DEST] | put SRC [NAME] | del NAME | mkdir [PATH] | rmdir PATH | --slot N format' (ETH=IP | PORT=/dev/ttyUSB1)"
 	@echo "                  list, copy, write, or delete the files of the folder NICE"
 	@echo "                  of the board's SD card, over the debug link"
 	@echo "  make sdnbd (ETH=IP | PORT=/dev/ttyUSB1) [ARGS='--read-only --slot 1']"
@@ -317,7 +317,7 @@ view:
 
 # The files of the board's SD card over the link (tools/nicemon.py sd)
 sdcard:
-	@test -n "$(CMD)" || (echo "Give the command with CMD='ls [PATH]', CMD='get NAME', CMD='put SRC', CMD='del NAME', CMD='mkdir [PATH]', or CMD='--slot N format'"; exit 1)
+	@test -n "$(CMD)" || (echo "Give the command with CMD='ls [PATH]', CMD='get NAME', CMD='put SRC', CMD='del NAME', CMD='mkdir [PATH]', CMD='rmdir PATH', or CMD='--slot N format'"; exit 1)
 	$(PYTHON) tools/nicemon.py sd $(LINK) $(ARGS) $(CMD)
 
 # The board's SD card as a block device of the host, for nbd-client and a

@@ -939,6 +939,8 @@ monitor's folder `NICE` (see
   but not the folder, which the monitor never makes, or with `PATH` a
   folder inside it, such as `GAMES` or `GAMES/OLD`, or says that it is
   there already.
+- `rmdir PATH` deletes a folder inside `NICE`, such as `GAMES/OLD`, when
+  it is empty.
 - `format [--label L] [--force] [--system] [--yes]` erases the whole
   card in the slot of `--slot` and writes a new FAT32 with the folder
   (see [Formatting a card](#formatting-a-card)).
@@ -956,6 +958,7 @@ make sdcard ETH=192.168.1.65 CMD="del PROG.BAS"
 make sdcard ETH=192.168.1.65 CMD=mkdir
 make sdcard ETH=192.168.1.65 CMD="mkdir GAMES"
 make sdcard ETH=192.168.1.65 CMD="put chess.bin GAMES/"
+make sdcard ETH=192.168.1.65 CMD="rmdir OLD"
 make sdcard ETH=192.168.1.65 CMD="--slot 0 format"
 ```
 
@@ -977,7 +980,8 @@ so a path never leaves `NICE`. A folder that is not there is error 21,
 and a file used as one is error 22. `put SRC GAMES/` writes `SRC`'s own
 name into `GAMES`. `mkdir PATH` makes a folder inside `NICE`, whose
 folders before the last must be there, with a long name or an 8.3
-name, as a file gets. The tool does not follow the current folder
+name, as a file gets. `rmdir PATH` refuses a folder with anything in
+it, hidden files too, and never deletes `NICE` itself. The tool does not follow the current folder
 that BASIC's `CD` set on the board: its paths always start in `NICE`.
 
 A card with no FAT32 file system, or with FAT16 or exFAT, must be
@@ -1024,7 +1028,7 @@ program at `0x40000`, stays in memory. The tool puts back `SD_LBA`,
   in. After a write of the tool, they start the card up themselves,
   and leave it to the program as the write did. `--slot` of another
   slot is refused.
-- `put`, `del`, and `mkdir` take the slot of `--slot`, or the
+- `put`, `del`, `mkdir`, and `rmdir` take the slot of `--slot`, or the
   program's when it has a card, or else slot 0, or slot 1 when slot 0
   is empty, and start the card up when it is not. After a write, the
   card looks to the program as if it was taken out and put back: the

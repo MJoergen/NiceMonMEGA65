@@ -34,6 +34,11 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   line go on with the close, for up to 3 seconds
   ([#271](https://github.com/MJoergen/NiceMonMEGA65/issues/271)).
 
+**New.**
+
+- `nicemon.py sd rmdir GAMES`, and `make sdcard CMD="rmdir GAMES"`,
+  delete an empty folder inside `NICE` on the board's SD card.
+
 **Fixed.**
 
 - A BASIC program that served several clients of SSH stood still for up

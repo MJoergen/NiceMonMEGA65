@@ -332,7 +332,7 @@ and must be formatted. FAT12 and FAT16 are rejected with a message.
   `.`, or `..` is an error, so a path never leaves the folder, and
   cores that share a card stay apart. The ROM makes and deletes no
   folder; `nicemon.py sd` takes the same paths, and its `mkdir PATH`
-  makes one over the link.
+  makes one over the link, and its `rmdir PATH` deletes an empty one.
 - **The current folder** (#217) is a path inside `NICE`, which
   `fs_chdir` sets and BASIC's `CD` shows, so that a program in a
   folder of its own finds the files beside it by their plain names. A
@@ -416,7 +416,7 @@ and must be formatted. FAT12 and FAT16 are rejected with a message.
   wrote.
 - **Open files**: a file open to write may not be opened again, and a
   file open at all may not be truncated or deleted. A read-only file is
-  neither written nor deleted, and no directory is deleted.
+  neither written nor deleted, and the ROM deletes no directory.
 
 ## The ROM
 
@@ -595,6 +595,7 @@ ROM is developed in niceemu and needs no board.
 | `tools/lib/sdcard.py`, the files on the board's card over the link: `ls`, `get`, `put`, and `del`, which leave the program running (#185) | Done in V1.9.1 |
 | Long names (#102), and the dates of files from the clock (#109) | Done in V2.0.1 |
 | `nicemon.py sd mkdir`, which makes the folder `NICE` (#140) | Done in V2.2 |
+| `nicemon.py sd rmdir`, which deletes an empty folder inside `NICE` | Done |
 | `nicemon.py sd format`, which writes a new FAT32 to a card (#142) | Done in V2.4 |
 | Paths to the folders inside `NICE`, in the ROM and the tools (#168) | Done in V2.5.1 |
 | The current folder, `fs_chdir`, `fs_cwd`, and BASIC's `CD` (#217) | Done in V3.3.1 |

@@ -361,7 +361,8 @@ With no PC slot, `make sdcard CMD=mkdir` makes it over the link
   2 of `fs_open` opens a folder by its path, `GAMES`, `/GAMES`, or
   `GAMES/`; modes 0 and 1 take no `/` at the end. The ROM makes no
   folder and deletes none: one is made on a PC, or with `make sdcard
-  CMD="mkdir GAMES"` over the link.
+  CMD="mkdir GAMES"` over the link, where `rmdir GAMES` deletes an
+  empty one.
 - **The current folder** is where a name with no leading `/` starts:
   after `fs_chdir` of `GAMES`, or BASIC's `CD "GAMES"`, `CHESS.BIN` is
   `NICE/GAMES/CHESS.BIN`, `OLD/PONG.BIN` is `NICE/GAMES/OLD/PONG.BIN`,
