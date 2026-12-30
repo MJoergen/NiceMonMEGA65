@@ -1345,6 +1345,7 @@ play, as it covers the bottom of the court. The keys:
 | 2 | Start a new game of two players |
 | 1 | Start a new game against the computer |
 | O | Look for another board on the network, and start an online game with it |
+| J | Join a board across the Internet, whose address you type |
 | P | Pause, and again to go on |
 | M | Turn the music off or on |
 | N | Start a new game, for as many players as before |
@@ -1376,7 +1377,8 @@ play one game, with a player at each:
 The game says at the top what is wrong, such as `SAME MAC ADDRESS`, with
 the `MAC` to type on one of the two boards. No reason shows when the two
 are not on the same network, as broadcasts do not pass a router: both go
-on looking, until 1, 2, or Q.
+on looking, until 1, 2, or Q. Then play [across the
+Internet](#playing-across-the-internet).
 
 You are `YOU` on your own screen, with the cursor keys and with A, D,
 and W, and the other player is `P2`, or `P1`, on the side where they
@@ -1390,6 +1392,33 @@ other board is back.
 
 The datagrams are not encrypted, and the game takes them from anyone on
 the network, so play it on a network that you trust.
+
+### Playing across the Internet
+
+Two boards in two homes play the same game. One player waits, and the
+other calls:
+
+1. Both boards need an address, a gateway, and a DNS server, from `DHCP`.
+   `IP` alone sets no gateway. The two may have the same MAC address here.
+2. The player who waits has the router forward UDP port 6510 to the board,
+   port 6510 there too, and finds out the router's public IPv4 address.
+   That does not work when the provider shares one address among its
+   customers (carrier-grade NAT); then let the other player wait.
+3. The player who waits presses O.
+4. The other presses J, types that address, or a name for it, and
+   RETURN. DEL deletes a character, and ESC gives up. This player's router
+   needs no setup.
+
+The top row says `CALLING` and the address until the other board answers,
+or `CANNOT REACH` and the address when there is no gateway or no such
+name. The player who waited runs the game and is on the left. The game
+of the other is behind by the time that a datagram takes there and back,
+so far away, or on a slow line, the player answers the keys late.
+
+While you wait, anyone who sends the right datagram to the port can start
+a game with you. Forward UDP port 6510 alone, and only while you play.
+Never make the board the router's DMZ host: that opens TCP port 4510
+to the Internet, the debug link, which has full control of the board.
 
 The ball bounces off your semicircle in a direction that depends on
 where it hits you and on how you move. Moving toward the ball sends it
@@ -1474,6 +1503,13 @@ bytes in all.
 - A board that looks for another sends its MAC address, the 17
   characters of `MAC$`, to everyone, `255.255.255.255`, twice a second. The one with the lower address is
   the host. The other answers with its keys, which starts the game.
+- A board that calls another, after J, broadcasts nothing, and sends its
+  keys to the address typed, twice a second, until the other board's
+  state comes. So the board that waits is the host, whatever the MAC
+  addresses are.
+- Each board sends to the address and the port that the other's last
+  datagram came from, `UDPIP$` and `UDPPORT`, as a router may send it from
+  another port than 6510, and may change that port during the game.
 - `PROCRECV` reads `UDP$` until it is empty before the frame's
   `UDP SEND`, which would keep only one of the datagrams that wait.
 - Each datagram starts with `NT` and a version, `CHR$(2)`, which a change
@@ -1510,7 +1546,8 @@ compares each pixel of the ball and the players with their places.
 screen at a time, so that it can lose some and delay others. It checks
 that both show the same game, the keys of each, the silences, the ends,
 the messages about the addresses, and a board without sprites against
-one with them.
+one with them. Last, it is the Internet and the routers of two homes, one
+of which changes the ports, for a game that J starts.
 
 ## A maze in BASIC
 

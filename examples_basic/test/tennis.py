@@ -422,7 +422,7 @@ def check_end(link: Link, m: re.Match[str], moves: int) -> list[str]:
     top, keys = row(link, 0), row(link, 31)
     if not top.startswith(f" YOU {you} ") or not top.rstrip().endswith(f" {cpu} CPU"):
         wrong.append(f"the row of the score: {top!r}")
-    if not re.match(r" ... A D W: MOVE  1 2: PLAYERS  O: ONLINE  N: NEW  P: PAUSE  M: MUSIC  Q: QUIT *$", keys):
+    if not re.match(r" ... A D W: MOVE  1 2: PLAYERS  O J: NET  N: NEW  P: PAUSE  M: MUSIC  Q: QUIT *$", keys):
         wrong.append(f"the row of the keys: {keys!r}")
     if moves < 100:
         wrong.append(f"the player moved in {moves} frames only")

@@ -22,7 +22,15 @@ player who leaves ends it for the other at once, and both find each other
 again. Two boards of the same MAC address, or of the same IP address, and
 a board with none, say so. A board without sprites, as the Nexys4DDR, plays
 as the host and as the guest of one with them. Each part of this has two boards of its own, and
-the parts run side by side. A failure prints what it got, and the status is 1.
+the parts run side by side.
+
+Two boards in two homes, each behind a router of its own that this script
+plays: both have the MAC address after reset, and the same address, from
+the router's DHCP. The router of the host's home passes the port 6510 on.
+The other lets in only what answers its board, and sends that board's
+datagrams from another port, which it changes in the middle of a game. The
+second board presses J and types the address of the first home, or its
+name, and they play. A failure prints what it got, and the status is 1.
 """
 
 import os
@@ -47,7 +55,11 @@ from tennis import (FONT_STEP_RATE, KEY_1, KEY_A, KEY_D, KEY_W, KEYS_0, NICEEMU,
 from lib.boardlink import HOLD, PAUSE, RAM, Link, Tcp
 from nicelink import WCH_WRITE
 
-KEY_N, KEY_O, KEY_P = 1 << 17, 1 << 18, 1 << 19
+sys.path.insert(0, os.path.join(tennis.REPO, "monitor", "test"))
+import dhcp  # noqa: E402
+import dns  # noqa: E402
+
+KEY_J, KEY_N, KEY_O, KEY_P = 1 << 13, 1 << 17, 1 << 18, 1 << 19
 PORT = 6510
 LATE = 4                    # the frames within which the guest shows what the host did
 # A frame of the host's whose work takes too long, as with a sweep of the
@@ -55,6 +67,19 @@ LATE = 4                    # the frames within which the guest shows what the h
 UNSHOWN = 6
 MAC_A, MAC_B = "02:4E:49:43:45:01", "02:4E:49:43:45:02"
 IP_A, IP_B = "10.0.0.1", "10.0.0.2"
+# Two homes: what each router gives its board, and its own addresses
+HOME_IP, HOME_GW = "192.168.1.50", "192.168.1.1"
+GW_MAC = bytes.fromhex("0A0000000001")
+PUBLIC = ("203.0.113.1", "198.51.100.2")
+HOST_NAME = "tennis.example.com"
+# With --link and --input, niceemu drops the console bytes of the host, so
+# the prompt of the address takes its characters, in place of GET, from a
+# word of the keys held down that the game does not read, IDs 0x60 to 0x7F
+TYPED = KEYS_0 + 3
+TYPED_LINES = b"""\
+5765 TYPED = 0
+5790 K = PEEK(0xFFFC0003): IF K = TYPED THEN K = 0 ELSE TYPED = K
+"""
 
 wrong: list[str] = []
 
@@ -139,12 +164,75 @@ class Wire:
             s.close()
 
 
+def udp_frame(mac: bytes, src: str, sport: int, dst: str, dport: int, data: bytes) -> bytes:
+    """A datagram from the router to its board"""
+    udp = struct.pack(">HHHH", sport, dport, 8 + len(data), 0) + data
+    hdr = struct.pack(">BBHHHBBH4s4s", 0x45, 0, 20 + len(udp), 0, 0, 60, 17, 0, dhcp.ip(src), dhcp.ip(dst))
+    hdr = hdr[:10] + struct.pack(">H", dhcp.checksum(hdr)) + hdr[12:]
+    return (mac + GW_MAC + b"\x08\x00" + hdr + udp).ljust(60, b"\0")
+
+
+class Homes(Wire):
+    """The Internet between two homes, with the router of each."""
+
+    def __init__(self) -> None:
+        self.nat_port = 40001           # what the second router makes of its board's port
+        self.asked: set[tuple[str, int]] = set()    # where that board sent to, from this port
+        self.leaks: list[str] = []      # frames that no router would pass on
+        super().__init__()
+
+    def new_port(self) -> None:
+        """The second router forgets its board's port, and takes another."""
+        with self.lock:
+            self.nat_port += 1
+            self.asked.clear()
+
+    def reply(self, i: int, f: bytes) -> None:
+        self.socks[i].sendto(f, ("127.0.0.1", self.ports[i]))
+
+    def one(self, i: int, f: bytes) -> None:
+        if f[12:14] == b"\x08\x06":
+            if f[20:22] == b"\x00\x01" and f[38:42] == dhcp.ip(HOME_GW):
+                self.reply(i, f[6:12] + GW_MAC + f[12:20] + b"\x00\x02" + GW_MAC + f[38:42] + f[22:32] + bytes(18))
+            return
+        if f[12:14] != b"\x08\x00" or f[23] != 17:
+            return
+        dst = ".".join(str(b) for b in f[30:34])
+        sport, dport, size = struct.unpack(">HHH", f[34:40])
+        data = f[42:34 + size]
+        if dport == 67:
+            xid = struct.unpack(">I", data[4:8])[0]
+            kind = data[data.index(b"\x35\x01", 240) + 2]
+            opts = b"".join(bytes([code, 4]) + dhcp.ip(a) for code, a in (
+                (1, "255.255.255.0"), (3, HOME_GW), (6, HOME_GW))) + bytes([51, 4, 0, 1, 0, 0])
+            self.reply(i, bytes.fromhex(dhcp.reply(xid, 2 if kind == 1 else 5, HOME_IP, HOME_GW, extra=opts)))
+        elif dport == 53:
+            answers = [dns.record(dns.PTR, dns.A, dns.IN, dhcp.ip(PUBLIC[0]))]
+            known = data[12:].startswith(dns.name(HOST_NAME))
+            self.reply(i, udp_frame(f[6:12], HOME_GW, 53, HOME_IP, sport, data[:2] + struct.pack(
+                ">HHHHH", 0x8180 if known else 0x8183, 1, known, 0, 0) + data[12:] + b"".join(answers * known)))
+        elif dst != "255.255.255.255":
+            self.sent[i] += 1
+            if sport != PORT or f[:6] != GW_MAC:
+                self.leaks.append(f"board {i} from port {sport} to {f[:6].hex()}")
+            if i == 1:
+                sport = self.nat_port
+                self.asked.add((dst, dport))
+            if self.cut or dst != PUBLIC[1 - i]:
+                return
+            # Into the first home by the port it passes on, and into the
+            # second as an answer alone
+            if dport == PORT if i == 1 else dport == self.nat_port and (PUBLIC[0], sport) in self.asked:
+                self.held.append((self.frame, 1 - i, udp_frame(
+                    dhcp.MAC, PUBLIC[i], sport, HOME_IP, PORT, data)))
+
+
 class Board:
     """A niceemu with the game, stopped at its first frame."""
 
     def __init__(self, rom: str, wire: Wire, i: int, setup: list[str], font: bool) -> None:
         self.font = font            # a board without sprites
-        text = "\n".join(setup).encode() + b"\n" + typed_game(font) + b"RUN\n"
+        text = "\n".join(setup).encode() + b"\n" + typed_game(font) + TYPED_LINES + b"RUN\n"
         with tempfile.NamedTemporaryFile(suffix=".in") as typed:
             typed.write(text.replace(b"\n", b"\r"))
             typed.flush()
@@ -192,8 +280,9 @@ class Board:
 class Pair:
     """Two boards on a wire, which go on a frame at a time together."""
 
-    def __init__(self, rom: str, setup_a: list[str], setup_b: list[str], font: str) -> None:
-        self.wire = Wire()
+    def __init__(self, rom: str, setup_a: list[str], setup_b: list[str], font: str,
+                 wire: Optional[Wire] = None) -> None:
+        self.wire = wire or Wire()
         self.a = Board(rom, self.wire, 0, setup_a, font == "A")
         self.b = Board(rom, self.wire, 1, setup_b, font == "B")
 
@@ -234,6 +323,20 @@ class Pair:
         a, b = self.a.top(), self.b.top()
         check(f"{name}, the host's names", a.startswith(" YOU 0 ") and a.rstrip().endswith(" 0 P2"), a)
         check(f"{name}, the guest's names", b.startswith(" P1 0 ") and b.rstrip().endswith(" 0 YOU"), b)
+
+    def join(self, name: str, text: str) -> None:
+        """J on the second board, and an address typed"""
+        self.press(0, KEY_J)
+        self.says(f"{name}, the prompt", None, "JOIN ADDRESS: _", 5)
+        self.type(text)
+
+    def type(self, text: str) -> None:
+        """Types on the second board, at the prompt of the address"""
+        for c in text:
+            for word in (ord(c), 0):
+                self.b.link.write(TYPED, [word])
+                self.frames(1)
+        self.frames(3)
 
     def close(self) -> None:
         self.a.close()
@@ -405,6 +508,55 @@ def no_ip(p: Pair) -> None:
     refused(p, "NO IP ADDRESS: QUIT, AND TYPE DHCP ", 1)
 
 
+def playing(p: Pair, name: str) -> None:
+    """A new game, whose host is the first board, with the keys of both"""
+    p.says(name, " NICE TENNIS ", " NICE TENNIS ", 90)
+    a, b = p.a.top(), p.b.top()
+    check(f"{name}, the names", a.startswith(" YOU ") and a.rstrip().endswith(" P2")
+          and b.startswith(" P1 ") and b.rstrip().endswith(" YOU"), a + b)
+    p.press(0, KEY_N)
+    p.frames(60)
+    was = positions(p.a.link)[2][0]
+    p.frames(10, 0, KEY_D)
+    p.frames(LATE)
+    for x in (p.a, p.b):
+        check(f"{name}, the guest's D", positions(x.link)[2][0] > was, positions(x.link))
+
+
+def internet(p: Pair) -> None:
+    """Two homes, each with a router"""
+    assert isinstance(p.wire, Homes)
+    p.press(KEY_O, KEY_O)
+    p.says("O in two homes", "LOOKING FOR THE OTHER BOARD", "LOOKING FOR THE OTHER BOARD", 90)
+    p.press(KEY_1, KEY_1)
+    # Typed and given up, with a DEL, and the digits, which are keys too
+    p.join("ESC", "12\x7f3")
+    p.says("the text typed", None, "JOIN ADDRESS: 13_")
+    p.type("\x1b")
+    p.says("after ESC", None, " NICE TENNIS ")
+    check("one player after ESC", lone(p.b), p.b.top())
+    p.join("no such name", "nobody.example.com\r")
+    p.says("no such name", None, "CANNOT REACH nobody.example.com", 90)
+    # The call before O there, and an O there alone
+    p.join("the address", PUBLIC[0] + "\r")
+    p.says("the call", None, f"CALLING {PUBLIC[0]}")
+    p.frames(60)
+    p.says("the call goes on", None, f"CALLING {PUBLIC[0]}")
+    p.press(KEY_O, 0)
+    playing(p, "the game by address")
+    p.wire.new_port()
+    p.frames(90)
+    playing(p, "the game after the router's new port")
+    p.press(0, KEY_1)
+    p.says("the guest left", "THE OTHER PLAYER LEFT", " NICE TENNIS ", 5)
+    p.press(KEY_O, 0)
+    p.join("the name", HOST_NAME + "\r")
+    playing(p, "the game by name")
+    p.press(KEY_1, 0)
+    p.says("the host left", " NICE TENNIS ", "THE OTHER PLAYER LEFT", 5)
+    check("the routers", not p.wire.leaks, p.wire.leaks[:3])
+
+
 def refused(p: Pair, want: str, boards: int) -> None:
     """O on both, and what the second board, or both, say then"""
     p.press(KEY_O, 0)
@@ -421,7 +573,7 @@ PARTS: list[tuple[Callable[[Pair], None], str, str, str]] = [
     (lossy_game, MAC_B, IP_B, ""), (no_arp, MAC_B, IP_B, ""), (pictures, MAC_B, IP_B, ""),
     (pictures, MAC_B, IP_B, "A"), (pictures, MAC_B, IP_B, "B"), (leaves, MAC_B, IP_B, ""),
     (silences, MAC_B, IP_B, ""), (same_mac, MAC_A, IP_A, ""), (same_ip, MAC_B, IP_A, ""),
-    (no_ip, MAC_B, "", "")]
+    (no_ip, MAC_B, "", ""), (internet, "", "", "")]
 
 
 def run_part(rom: str, n: int) -> list[str]:
@@ -430,7 +582,9 @@ def run_part(rom: str, n: int) -> list[str]:
     name = part.__name__ + (f", {font} without sprites" if font else "")
     began = time.time()
     try:
-        p = Pair(rom, [f'MAC "{MAC_A}"', f'IP "{IP_A}"'], [f'MAC "{mac}"'] + ([f'IP "{ip}"'] if ip else []), font)
+        homes = part is internet
+        p = Pair(rom, ["DHCP"], ["DHCP"], font, Homes()) if homes else Pair(
+            rom, [f'MAC "{MAC_A}"', f'IP "{IP_A}"'], [f'MAC "{mac}"'] + ([f'IP "{ip}"'] if ip else []), font)
         try:
             part(p)
         finally:

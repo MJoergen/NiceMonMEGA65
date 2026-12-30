@@ -82,6 +82,10 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - The large digits of the clock in the weather displays, `weather.bas`
   and `weather.bin`, are smoother: 10×14 dots, where they were 5×7 in
   the same size. The programs draw them in the font RAM.
+- `examples_basic/tennis.bas` plays online across the Internet too: one
+  player forwards UDP port 6510 to the board and presses O, and the other
+  presses J and types the address
+  ([Playing across the Internet](../examples_basic/README.md#playing-across-the-internet)).
 
 **Fixed.**
 
