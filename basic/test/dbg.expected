@@ -46,15 +46,15 @@ Can't continue
 READY.
 TRACE
 Syntax error
-TRACE ON | OFF      print [N], the number of each line, as the program comes to it
+TRACE ON | OFF      print [N], the number of each line, as it comes to run
 READY.
 TRACE ON 1
 Syntax error
-TRACE ON | OFF      print [N], the number of each line, as the program comes to it
+TRACE ON | OFF      print [N], the number of each line, as it comes to run
 READY.
 TRACE = 1
 Syntax error
-TRACE ON | OFF      print [N], the number of each line, as the program comes to it
+TRACE ON | OFF      print [N], the number of each line, as it comes to run
 READY.
 10 STEP
 RUN
@@ -280,7 +280,7 @@ LISTO 3
 READY.
 VARS 1
 Syntax error
-VARS                list the variables with their values, and the arrays with their sizes
+VARS                list the variables, their values, and the arrays' sizes
 READY.
 CLR
 READY.
@@ -336,7 +336,7 @@ FOR J
 READY.
 WHERE 1
 Syntax error
-WHERE               list the GOSUBs, PROCs, FNs, FORs, and DOs that run, the last first
+WHERE               list the GOSUBs, PROCs, FNs, and loops that run, last first
 READY.
 CLR
 READY.

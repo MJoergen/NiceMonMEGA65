@@ -9,8 +9,11 @@ half the bytes, as assembly that basic/Makefile joins into the image:
   basic_help.py HELP.TXT OUT.nasm
 
 A line of HELP.TXT that starts with a ; is a comment. Every other line
-is a line of HELP, of 1 to 80 printable ASCII characters, with its
-blanks as they are.
+is a line of HELP, of printable ASCII characters, with its blanks as
+they are. The ROM shows the text after a line's syntax from column 20,
+and the line may have at most 79 columns there: a character in the last
+of the 80 moves the cursor to the next row, and the line's end would
+then leave an empty one.
 
 The encoding is by pairs. A line is bytes, its codes, up to a 0 byte:
 
@@ -38,9 +41,18 @@ import sys
 
 CHAR = 0x1F             # a character's code is its ASCII code less this
 PAIR = 0x7F - CHAR      # the first code that is a pair
-LINE_MAX = 80           # the characters of a line, the screen's columns
+LINE_MAX = 79           # the columns of a line as shown, one less than the screen's
+TEXT_COL = 20           # the column of the texts, HELP_COL of basic.nasm
 DEPTH_MAX = 16          # how deep the pairs may nest: help_code takes 2 words of stack a level
 PER_LINE = 4            # the words of a .DAT line
+
+
+def shown_width(line: str) -> int:
+    """The columns of the line as help_line of basic.nasm shows it."""
+    syntax, blanks, text = line.partition("  ")
+    if not blanks:
+        return len(line)
+    return max(TEXT_COL, len(syntax) + 2) + len(text.lstrip(" "))
 
 
 def read_lines(path: str) -> list[str]:
@@ -51,8 +63,11 @@ def read_lines(path: str) -> list[str]:
             line = line.rstrip("\n")
             if line.startswith(";"):
                 continue
-            if not 1 <= len(line) <= LINE_MAX:
-                sys.exit(f"{path}:{number}: a line has 1 to {LINE_MAX} characters, not {len(line)}")
+            if not line:
+                sys.exit(f"{path}:{number}: an empty line")
+            if shown_width(line) > LINE_MAX:
+                sys.exit(f"{path}:{number}: the line is shown in {shown_width(line)} columns,"
+                         f" more than {LINE_MAX}")
             if line != line.rstrip():
                 sys.exit(f"{path}:{number}: blanks at the end of the line")
             for c in line:

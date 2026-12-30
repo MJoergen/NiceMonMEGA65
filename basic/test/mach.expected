@@ -127,11 +127,11 @@ Illegal quantity
 READY.
 SLEEP
 Syntax error
-SLEEP S             wait S seconds, such as 0.5; TI is the microseconds counted
+SLEEP S             wait S seconds; TI counts microseconds; TIME$ is the time
 READY.
 SLEEP 1, 2
 Syntax error
-SLEEP S             wait S seconds, such as 0.5; TI is the microseconds counted
+SLEEP S             wait S seconds; TI counts microseconds; TIME$ is the time
 READY.
 ? KEY(4), KEY(0x50), KEY(255), HEX$(PEEK(0xFFFC0008))
 0       0       0       4B455953

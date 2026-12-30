@@ -2657,8 +2657,9 @@ byte of a line is a character, or a pair of two such bytes, which is
 again a character or a pair, and the script makes a pair of the two
 that most often stand side by side, 160 times. `help_lines` of
 `basic.nasm` decodes a line into words of the stack, and shows it.
-The script fails when a line has more than 80 characters, or one that
-is not printable ASCII, or when its bytes do not decode to the lines.
+The script fails when a line takes more than 79 columns as it is shown,
+with its text from column 20, when it has a character that is not
+printable ASCII, or when its bytes do not decode to the lines.
 
 The image starts with its header, after the two vectors: a magic word,
 the interface, the length, a checksum, the address of the version
@@ -3004,8 +3005,8 @@ table, and `make romsize` writes it again.
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
-| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1556 | 1556 |
+| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1545 | 1545 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 21454 | 2888 |
+| In all | | 21443 | 2877 |
 <!-- /romsize basic -->

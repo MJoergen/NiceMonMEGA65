@@ -5,12 +5,12 @@ PROFILE
 READY.
 PROFILE 1
 Syntax error
-PROFILE ON | OFF    count the time of each line from the next statement, or stop
+PROFILE ON | OFF    time each line from the next statement on, or stop
 PROFILE             list the routines and the lines that took the most time
 READY.
 PROFILE ON 1
 Syntax error
-PROFILE ON | OFF    count the time of each line from the next statement, or stop
+PROFILE ON | OFF    time each line from the next statement on, or stop
 PROFILE             list the routines and the lines that took the most time
 READY.
 10 DEF FNC(X) = X + 1

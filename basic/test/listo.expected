@@ -153,7 +153,7 @@ READY.
 940 CLS: DUMP 0x2800, 1: DIS 0x2800, 1: S = 0xFFFF0000
 950 PRINT HEX$(PEEK(S)); " "; HEX$(PEEK(S + 9)); " "; HEX$(PEEK(S + 80)); " "; HEX$(PEEK(S + 89)); " "; HEX$(PEEK(S + 126)): END
 960 HELP: RCURSOR C, R: S = 0xFFFF0000 + 80 * R
-970 PRINT HEX$(PEEK(S - 80)); " "; HEX$(PEEK(S - 60)); " "; HEX$(PEEK(S - 2160)); " "; HEX$(PEEK(S - 2235))
+970 PRINT HEX$(PEEK(S - 80)); " "; HEX$(PEEK(S - 60)); " "; HEX$(PEEK(S - 2080)); " "; HEX$(PEEK(S - 2155))
 980 END
 985 CLS: LIST 50: S = 0xFFFF0000
 990 PRINT HEX$(PEEK(S + 10)); " "; HEX$(PEEK(S + 14)); " "; HEX$(PEEK(S + 19)); " "; HEX$(PEEK(S + 28)); " "; HEX$(PEEK(S + 36))
@@ -200,14 +200,14 @@ DELETE N [- M]      delete the lines from N to M
 DIR [S]             list the files of the current folder, or of the card in S
 DIR "PATH"          list the files of the folder PATH, such as "GAMES/OLD"
 DIR "IP" [, "PAT"]  list the files of nicemon.py tftpd at IP, or those of PAT
+                    S above is a slot: its card is mounted, and stays mounted
 CD ["PATH"]         show the current folder, or set it: "GAMES", "..", or "/"
-                    S, a slot, mounts its card first, for the statements after it too
 DUMP [A] [, N]      show N words from A, in hex, or the next ones
 DIS [A] [, N]       disassemble N instructions from A, or the next ones
 IP ["A.B.C.D"]      show the IP address, or set it, such as "192.168.1.65"
 DHCP                get the IP address from a DHCP server
 MAC ["MAC"]         show the MAC address, or set it, "02:4E:49:43:45:01"
-IP$, MAC$           the IP address, 0.0.0.0 for none, and the MAC address, as text
+IP$, MAC$           the IP address, 0.0.0.0 for none, and the MAC, as text
 BAUD [RATE]         show the UART baud rate, or set it, such as 921600
 TIME ["D T"]        show the local time, or set it, "2026-11-11 14:30:00"
 NTP ["S"] [, "Z"]   set it from time server S, Z local time less UTC, "+01:00"
@@ -237,12 +237,12 @@ END                 end the program
 STOP                stop the program, which CONT goes on with
 CONT                go on after STOP, END, or the break key
 STEP                after a stop, run one statement, and stop again
-TRACE ON | OFF      print [N], the number of each line, as the program comes to it
-VARS                list the variables with their values, and the arrays with their sizes
-WHERE               list the GOSUBs, PROCs, FNs, FORs, and DOs that run, the last first
+TRACE ON | OFF      print [N], the number of each line, as it comes to run
+VARS                list the variables, their values, and the arrays' sizes
+WHERE               list the GOSUBs, PROCs, FNs, and loops that run, last first
 BREAK [N]           stop before line N, as STOP does; BREAK alone lists them
 BREAK OFF [N]       no breakpoint at line N, or none at all
-PROFILE ON | OFF    count the time of each line from the next statement, or stop
+PROFILE ON | OFF    time each line from the next statement on, or stop
 PROFILE             list the routines and the lines that took the most time
 REM TEXT            a remark, the rest of the line
 INPUT ["P";] V, ...  the items of a line typed into V, ..., after the prompt P
@@ -259,10 +259,10 @@ READ V, W$, ...     V and W$ the next items of DATA
 RESTORE [N]         READ from the first DATA again, or from line N
 ABS SGN INT FRAC SQR EXP LOG LOG2 LOG10 SIN COS TAN ASIN ACOS ATAN PI RND PEEK
 MIN(A, B) MAX(A, B)  the smaller, the larger; HYPOT(Y, X) ATAN2(Y, X); FRE(0)
-A$ + B$             LEN ASC VAL INSTR CHR$ STR$ HEX$ BIN$ LEFT$ MID$ RIGHT$ TIME$
+A$ + B$             LEN ASC VAL INSTR CHR$ STR$ HEX$ BIN$ LEFT$ MID$ RIGHT$
 RINSTR(A$, B$ [, N])  the last B$ in A$ that starts at N or before it
 PACK(A$ [, N])      4 characters from N as a word, the first high; UNPACK$(X)
-STR$(X, W, D)       X in W columns, D decimals; STRING$(N, A$) UPPER$ LOWER$ TRIM$
+STR$(X, W, D)       W columns, D decimals; STRING$(N, A$) UPPER$ LOWER$ TRIM$
 HTTP$(H$, P$)       the body of http://H$P$, or of https://H$P$ with TLS
 URL$(S$)            S$ encoded for a part of a path of HTTP$
 UDP OPEN [P]        open UDP on port P, or on a free one; UDP shows the port
@@ -273,8 +273,8 @@ TCP LISTEN#N, P [, R, S] [, SSH]  make channel N, 1 to 4, wait on port P
 TCP OPEN#N, H$, P [, R, S] [, TLS or SSH]  open channel N to port P of H$
 TCP SEND#N, A$ [, K]  send A$; with K, send what fits, and K is its bytes
 TCP$(N [, M])       up to M bytes that came, or ""; TCPSTATE(N), TCPIP$(N)
-TCPUSER$(N)         the user on channel N with SSH; TCPCOLS(N), TCPROWS(N); SSHKEY$
-TCPKEY$(N)          the host's key on channel N of TCP OPEN with SSH, to USER@HOST
+TCPUSER$(N)         the SSH user on channel N; TCPCOLS(N), TCPROWS(N); SSHKEY$
+TCPKEY$(N)          the fingerprint of the key of channel N's SSH host
 TCP CLOSE [#N [, 1]]  close channel N, with 1 a reset, or every channel
 ON X GOTO N, M, ...  go on at the line of the X-th number, or GOSUB it
 ON FRAME GOSUB N    call line N before a statement once a frame; ON FRAME OFF
@@ -289,7 +289,7 @@ DEF PROCA(X)        the lines up to ENDPROC, run by PROCA(2)
 DEF FNA(X)          the lines up to = E, whose E is the value of FNA(2)
 COMPILE FNA [, PROCB ...]  machine code for functions and procedures of numbers
 LOCAL X, Y$         X 0 and Y$ empty in a PROC or FN, until it ends
-SLEEP S             wait S seconds, such as 0.5; TI is the microseconds counted
+SLEEP S             wait S seconds; TI counts microseconds; TIME$ is the time
 FOREGROUND N        the color of the characters, 0 to 15, or of R, G, B 0 to 15
 BACKGROUND N        their background, likewise; 0 black, 1 white, 6 blue
 CURSOR ON | OFF     show the cursor, or hide it
@@ -302,7 +302,7 @@ FONT ON | OFF | CLR  show the font RAM, or the ROM, or copy the ROM to the RAM
 CHARDEF C, R, N [, N ...]  rows R on, 0 to 31, of character C: 16 pixels each
 WINDOW C1, R1, C2, R2  PRINT in that rectangle alone; WINDOW the whole screen
 TRAP N              on an error, go on at line N; TRAP alone, stop at errors
-RESUME [NEXT | N]   after TRAP: the statement again, the one after it, or line N
+RESUME [NEXT | N]   after TRAP: the statement again, the next, or line N
 ER, EL, ERR$(N)     the last error's number and line, and the text of error N
 DS, DS$             the last file or network failure: its number and text
 DOPEN#N, "NAME" [, W] [, S]  open the file NAME as channel N, 1 or 2; W writes
@@ -326,7 +326,7 @@ INSTRUMENT N, P()   instrument N, 10 to 15, from P(0) to P(45)
 PLAY "S1", ...      voices 1-8 play: V O T U, A-G # $, W H Q I S ., R M L
 PLAY                stop the music
 TEMPO N             PLAY's tempo, 1 to 255: a whole note is 19.22 / N seconds
-RPLAY(V)            the notes and rests that voice V of PLAY, 1 to 8, has to play
+RPLAY(V)            the notes and rests that voice V of PLAY, 1 to 8, has left
 SAMPLE A, N, R [, M]  N words at A at R Hz; M: 0 stereo, 1 16-bit, 2 8-bit mono
 SAMPLE "NAME" [, S]  play the WAV file NAME.WAV of the card, PCM, 8 or 16 bits
 SAMPLE              stop the sample player
