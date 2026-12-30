@@ -82,7 +82,7 @@ ended has lost its handles.
 
     GET /PATH HTTP/1.0
     Host: HOST[:PORT]
-    User-Agent: NiceMon/V4.0.2
+    User-Agent: NiceMon/V4.1
     Connection: close
 
 The `Host` has the port when the URL has one. A `#` and what follows it

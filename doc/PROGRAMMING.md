@@ -284,7 +284,7 @@ jumps into an empty dispatch table.
 
 **Tests in the emulator.** A program's tests can run it the same way
 with no checkout of this repository. Each release from `V4.0.2` on has
-the ROM as a file, `rom_test-V4.0.2.bin`, with the monitor, BASIC, and
+the ROM as a file, `rom_test-V4.1.bin`, with the monitor, BASIC, and
 the TLS image. It takes the place of `build/rom.bin` above, and
 differs from it in two ways that suit a test:
 

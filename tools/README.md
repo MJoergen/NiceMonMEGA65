@@ -115,7 +115,7 @@ The subcommands look like one command:
   their own, "the link", with the same text in every subcommand.
 - `nicemon.py --version` prints the tags of this repository and of
   nice_cpu, from `git describe`, such as
-  `nicemon.py V3.4, nice_cpu V3.4`.
+  `nicemon.py V4.1, nice_cpu V4.1`.
 
 `tools/lib/cli.py` has the messages, the exit codes, and the `--listen`
 option that `nbd` and `tftpd` share.
@@ -544,9 +544,9 @@ with LF, with no TAB and no blank line, `tr` makes them:
 
 BASIC's part of the ROM, from `0x2800`, takes the link's writes.
 `--basic` puts an image of BASIC there, such as `basic/build/basic.rom`
-or a release's `BASIC-V2.4.ROM`, and starts the monitor with it:
+or a release's `BASIC-V4.1.ROM`, and starts the monitor with it:
 
-    tools/nicemon.py load --eth 192.168.1.65 --basic BASIC-V2.4.ROM
+    tools/nicemon.py load --eth 192.168.1.65 --basic BASIC-V4.1.ROM
     make load FILE=basic/build/basic.rom ETH=192.168.1.65 ARGS=--basic
 
 `nicemon.py load` checks the image as `tools/basic_rom.py check` does, holds the
