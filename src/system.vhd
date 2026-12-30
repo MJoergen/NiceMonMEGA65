@@ -214,6 +214,9 @@ architecture synthesis of system is
    -- XC7A100T has not, so they come with the bitmap mode.
    constant C_BITMAP  : boolean := G_SCR_ADDR_BITS = 15;
    constant C_SPRITES : boolean := C_BITMAP;
+   -- The high-resolution mode (issue #255) needs 8192 words more than the
+   -- screen, about 8 block RAMs, which likewise only the MEGA65 has.
+   constant C_HIRES : boolean := C_BITMAP;
 
    signal rxd : std_logic_vector(1 downto 0) := "11";
    attribute async_reg : string;
@@ -244,7 +247,7 @@ architecture synthesis of system is
    -- The block for video, on the MEGA65's screen of 32K words, and the
    -- display's toggle for the frame counter
    signal vid_we    : std_logic;
-   signal vid_addr  : std_logic_vector(14 downto 0);
+   signal vid_addr  : std_logic_vector(15 downto 0);
    signal vid_wdata : std_logic_vector(31 downto 0);
    signal vid_rdata : std_logic_vector(31 downto 0);
    signal frame     : std_logic;
@@ -337,6 +340,7 @@ begin
          G_SCR_ADDR_BITS    => G_SCR_ADDR_BITS,
          G_BITMAP           => C_BITMAP,
          G_SPRITES          => C_SPRITES,
+         G_HIRES            => C_HIRES,
          G_ROM_FILE         => G_ROM_FILE,
          G_ROM_WRITE        => G_ROM_WRITE,
          G_ROM_ADDR_BITS    => G_ROM_ADDR_BITS,
@@ -543,7 +547,8 @@ begin
          G_MODE          => G_VIDEO,
          G_SCR_ADDR_BITS => G_SCR_ADDR_BITS,
          G_BITMAP        => C_BITMAP,
-         G_SPRITES       => C_SPRITES
+         G_SPRITES       => C_SPRITES,
+         G_HIRES         => C_HIRES
       )
       port map (
          clk_i       => clk_i,

@@ -31,7 +31,7 @@ entity text_synth is
       fnt_wdata_i : in  std_logic_vector(15 downto 0);
       fnt_rdata_o : out std_logic_vector(15 downto 0);
       vid_we_i    : in  std_logic;
-      vid_addr_i  : in  std_logic_vector(14 downto 0);
+      vid_addr_i  : in  std_logic_vector(15 downto 0);
       vid_wdata_i : in  std_logic_vector(31 downto 0);
       vid_rdata_o : out std_logic_vector(31 downto 0);
       ovl_we_i    : in  std_logic;
@@ -60,7 +60,8 @@ begin
          G_MODE          => C_VIDEO_1280X1024,
          G_SCR_ADDR_BITS => G_SCR_ADDR_BITS,
          G_BITMAP        => G_SCR_ADDR_BITS = 15,
-         G_SPRITES       => G_SCR_ADDR_BITS = 15
+         G_SPRITES       => G_SCR_ADDR_BITS = 15,
+         G_HIRES         => G_SCR_ADDR_BITS = 15
       )
       port map (
          clk_i       => clk_i,

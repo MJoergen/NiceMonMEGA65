@@ -57,7 +57,12 @@
 -- 4 bits a pixel and 8, one behind the foreground in front of one that is
 -- not, and magnified ones past each edge of the grid; and in
 -- the whole tenth frame the same over the text, with the cursor over a
--- sprite behind. The eighth frame takes the longest row that the drawing
+-- sprite behind. Before the text, the same sprites are over the
+-- high-resolution mode of §1.13 (issue #255) for a whole frame: 640x512
+-- pixels of 2x2, eight to a word, in the palette's first 16 colors, from
+-- the start of the screen though the display offset is 20000, with the
+-- rows from 409 down in the words that p_write writes at 0xFFFF8000-9FFF
+-- through the bus's port, and reads back. The eighth frame takes the longest row that the drawing
 -- has. Last come the attributes of the text (issue #202), with words of
 -- every color, a steady cursor on a blinking cell, the sprites, and the
 -- debugger's strip, which has no attributes: a whole frame in the off half
@@ -86,7 +91,8 @@ architecture simulation of tb_text is
    constant C_MODE     : t_video_mode := C_VIDEO_1280X1024;
    constant C_SCR_BITS : natural      := 15;
 
-   type t_scr is array (0 to 2 ** C_SCR_BITS - 1) of std_logic_vector(31 downto 0);
+   -- The screen, and the words of the high-resolution mode after it
+   type t_scr is array (0 to 40959) of std_logic_vector(31 downto 0);
    type t_ovl is array (0 to 4095) of std_logic_vector(31 downto 0);
    type t_pal is array (0 to 255) of std_logic_vector(23 downto 0);
    -- The sprites' memories: positions, control words, palettes, and
@@ -129,7 +135,7 @@ architecture simulation of tb_text is
    signal fnt_model : t_font := (others => (others => '0'));
 
    signal vid_we     : std_logic := '0';
-   signal vid_addr   : std_logic_vector(14 downto 0) := (others => '0');
+   signal vid_addr   : std_logic_vector(15 downto 0) := (others => '0');
    signal vid_wdata  : std_logic_vector(31 downto 0) := (others => '0');
    signal vid_rdata  : std_logic_vector(31 downto 0);
    signal pal_model  : t_pal  := (others => (others => '0'));
@@ -163,7 +169,7 @@ architecture simulation of tb_text is
    -- the palette pal when bmp is true, and with the sprites of the memories
    -- spos, sctl, spal, and sbm in front when spr is true, and the text with
    -- its attributes when attrs is true, in the off half of the blink when
-   -- off is true
+   -- off is true, or in the high-resolution mode when hires is true
    function expected(scr    : t_scr;
                      ovl    : t_ovl;
                      fnt    : t_font;
@@ -184,7 +190,8 @@ architecture simulation of tb_text is
                      chunk  : boolean;
                      bmp    : boolean;
                      attrs  : boolean;
-                     off    : boolean) return std_logic_vector is
+                     off    : boolean;
+                     hires  : boolean) return std_logic_vector is
       -- The sprite pixel in front at the pixel of the grid (gx, gy),
       -- whether there is one, and whether its sprite is behind the
       -- foreground
@@ -298,6 +305,15 @@ architecture simulation of tb_text is
             return spc_v;
          end if;
          return pal(to_integer(word(8 * b + 7 downto 8 * b)));
+      elsif hires then
+         -- A pixel of 2x2, eight to a word, the leftmost in bits 3..0, one
+         -- of the palette's first 16 colors, with no display offset
+         word := scr((y - C_Y0) / 2 * 80 + (x - C_X0) / 16);
+         b    := ((x - C_X0) / 2) mod 8;
+         if hit_v and word(4 * b + 3 downto 4 * b) = 0 then
+            return spc_v;
+         end if;
+         return pal(to_integer(word(4 * b + 3 downto 4 * b)));
       else
          word := scr((disp + row * 80 + col) mod 2 ** C_SCR_BITS);
       end if;
@@ -350,7 +366,8 @@ begin
          G_MODE          => C_MODE,
          G_SCR_ADDR_BITS => C_SCR_BITS,
          G_BITMAP        => true,
-         G_SPRITES       => true
+         G_SPRITES       => true,
+         G_HIRES         => true
       )
       port map (
          clk_i       => clk,
@@ -458,11 +475,12 @@ begin
             severity failure;
       end procedure check_fnt;
 
-      -- A word of the block for video, at the offset from 0xFFFD0000
+      -- A word of the block for video, at the offset from 0xFFFD0000, or
+      -- from 0x8000 on of the high-resolution mode's
       procedure put_vid(addr : natural; data : std_logic_vector(31 downto 0)) is
       begin
          vid_we    <= '1';
-         vid_addr  <= to_slv(addr, 15);
+         vid_addr  <= to_slv(addr, 16);
          vid_wdata <= data;
          wait until rising_edge(clk);
          vid_we <= '0';
@@ -478,11 +496,11 @@ begin
       -- Reads the word at the offset addr of the block, and checks it
       procedure check_vid(addr : natural; data : std_logic_vector(31 downto 0)) is
       begin
-         vid_addr <= to_slv(addr, 15);
+         vid_addr <= to_slv(addr, 16);
          wait until rising_edge(clk);
          wait until rising_edge(clk);
          assert vid_rdata = data
-            report "The block for video's word " & to_hstring(to_slv(addr, 15)) & " is " &
+            report "The block for video's word " & to_hstring(to_slv(addr, 16)) & " is " &
                    to_hstring(vid_rdata) & ", not " & to_hstring(data)
             severity failure;
       end procedure check_vid;
@@ -626,6 +644,15 @@ begin
       end loop;
       check_vid(16#2041#, X"00" & pal_model(16#41#));
       check_vid(16#20FF#, X"00" & pal_model(255));
+      -- The end of the high-resolution mode's picture, from its word 32768,
+      -- with a pixel of 0 in many words
+      for i in 32768 to 40959 loop
+         cell_v := to_slv((i * 40503) mod 2 ** 16, 16) & to_slv((i * 25173 + 77) mod 2 ** 16, 16);
+         model(i) <= cell_v;
+         put_vid(i, cell_v);
+      end loop;
+      check_vid(16#8000#, model(32768));
+      check_vid(16#9FFF#, model(40959));
       -- The sprites
       put_sprite(0, -8, -5, X"80000000");
       put_sprite(1, 100, 60, X"FFFFE081");
@@ -751,7 +778,7 @@ begin
       -- true, the strip at the top when top_on is true, and the font RAM
       -- selected when ram_on is true, or the chunky
       -- mode when chunk_on is true, or the bitmap mode when bmp_on is true,
-      -- with the sprites in front when spr_on is true. With all the visible lines it also checks the vertical sync
+      -- or the high-resolution mode when hires_on is true, with the sprites in front when spr_on is true. With all the visible lines it also checks the vertical sync
       -- pulse after them, and returns at its end. The picture goes to the
       -- PPM file when ppm_out is true.
       procedure check_frame(n_lines  : natural;
@@ -767,7 +794,8 @@ begin
                             ppm_out  : boolean;
                             spr_on   : boolean := false;
                             attrs_on : boolean := false;
-                            off      : boolean := false) is
+                            off      : boolean := false;
+                            hires_on : boolean := false) is
          variable x, y   : natural;
          variable rgb    : std_logic_vector(23 downto 0);
          variable want_v : std_logic_vector(23 downto 0);
@@ -784,7 +812,7 @@ begin
                want_v := expected(model, ovl_model, fnt_model, pal_model, pos_model, ctl_model,
                                   spal_model, bm_model, spr_on, ram_on, x, y, disp,
                                   cursor, cx, cy, strip_on, page_on, top_on, chunk_on, bmp_on,
-                                  attrs_on, off);
+                                  attrs_on, off, hires_on);
                if y < n_lines and rgb /= want_v then
                   errors := errors + 1;
                   if errors <= 10 then
@@ -970,8 +998,19 @@ begin
       ctl_we <= '0';
       check_frame(C_MODE.v_visible, 0, true, 5, 30, false, false, true, true, true, false, false, true);
 
+      -- And over the high-resolution mode, which ignores the display offset
+      wait until rising_edge(clk);
+      offs   <= to_slv(20000, C_SCR_BITS);
+      mode   <= "0111";
+      ctl_we <= '1';
+      wait until rising_edge(clk);
+      ctl_we <= '0';
+      check_frame(C_MODE.v_visible, 20000, true, 5, 30, false, false, true, true, false, false, false,
+                  true, hires_on => true);
+
       -- And over the text, with the cursor over sprite 40
       wait until rising_edge(clk);
+      offs   <= (others => '0');
       mode   <= "0100";
       ctl_we <= '1';
       wait until rising_edge(clk);

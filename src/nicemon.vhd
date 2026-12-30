@@ -142,6 +142,18 @@
 --                          below. Every write to it is also given out on
 --                          scr_*_o, for a display that keeps a copy
 --                          (src/video/text.vhd).
+--   0xFFFF8000-0xFFFF9FFF  With G_HIRES, the last 8192 words of the picture
+--                          of the high-resolution mode (DEVICES.md §1.13,
+--                          issue #255), whose first 32768 are the screen.
+--                          They are memory of all 32 bits in every mode, in
+--                          the display's block for video (vid_*_o, with
+--                          bit 15 of vid_addr_o at '1'), so a read takes a
+--                          cycle more than one of the RAM. They are 0 at
+--                          power-up and after the clear, and a start keeps
+--                          them. An instruction fetch there reads the RAM
+--                          that the address aliases. Without G_HIRES, as on
+--                          the Nexys4DDR, they are RAM, as the words after
+--                          them.
 --   0xFFFF8000-0xFFFFFEFF  RAM, between the screen and the I/O page: with
 --                          a screen of 2^15 words and a RAM of 2^17, as on
 --                          the MEGA65, the RAM words 0x18000-0x1FEFF. A
@@ -235,7 +247,9 @@
 --                          87 is the mode word of DEVICES.md §1.10, 1 for
 --                          the chunky mode, which only a screen of 32768
 --                          words keeps, 2 for the bitmap mode of §1.12,
---                          which only G_BITMAP keeps, and 0 for the text;
+--                          which only G_BITMAP keeps, 3 for the
+--                          high-resolution mode of §1.13, which only
+--                          G_HIRES keeps, and 0 for the text;
 --                          and with G_SPRITES bit 8 with each of them, for
 --                          the sprites of §13; and bit 9 with each of
 --                          them, for the attributes of the text of §1.1,
@@ -415,7 +429,8 @@
 -- 2^17 cycles in all on the MEGA65, 1.3 ms at 100 MHz, and 2^16 on the
 -- Nexys4DDR, and clears the screen's registers. Beside it, a word of the
 -- font RAM is written 0 in each cycle on the fnt_* port, 8192 cycles, and
--- of the block for video on the vid_* port, 32768 cycles, so the clear
+-- of the block for video on the vid_* port, 32768 cycles, or 40960 with
+-- the words of the high-resolution mode, so the clear
 -- lasts as long as the longest of the three.
 -- The link holds the core meanwhile, and makes no access.
 --
@@ -469,6 +484,9 @@ entity nicemon is
       -- has the sprites of §13 too with G_SPRITES.
       G_BITMAP           : boolean := false;
       G_SPRITES          : boolean := false;
+      -- With G_BITMAP, the display has the high-resolution mode too, and
+      -- its last 8192 words at 0xFFFF8000-9FFF (DEVICES.md §1.13)
+      G_HIRES            : boolean := false;
       -- The board has an I2C bus, whose master is at 0xFFFFFF97-9C
       G_I2C              : boolean := false;
       -- The sound at 0xFFFFFF08-0F: 0 none, 1 the synthesizer alone, 2 the
@@ -551,11 +569,12 @@ entity nicemon is
       fnt_wdata_o       : out std_logic_vector(15 downto 0);
       fnt_rdata_i       : in  std_logic_vector(15 downto 0) := (others => '0');
       -- The block for video at 0xFFFD0000-7FFF (src/video/vid_mem.vhd),
-      -- with G_BITMAP, likewise, at the offset in the block, and the
+      -- with G_BITMAP, likewise, at the offset in the block, or with bit
+      -- 15 at '1' at that from 0xFFFF8000, with G_HIRES, and the
       -- display's toggle at the start of each vertical blank, in its own
       -- clock domain, for the frame counter
       vid_we_o          : out std_logic;
-      vid_addr_o        : out std_logic_vector(14 downto 0);
+      vid_addr_o        : out std_logic_vector(15 downto 0);
       vid_wdata_o       : out std_logic_vector(31 downto 0);
       vid_rdata_i       : in  std_logic_vector(31 downto 0) := (others => '0');
       frame_i           : in  std_logic                     := '0';
@@ -661,7 +680,10 @@ architecture synthesis of nicemon is
    constant C_FNT_BASE : std_logic_vector(31 downto 14) := X"FFFE" & "00";
    -- The block for video, 0xFFFD0000-7FFF, and the frame counter
    constant C_VID_BASE : std_logic_vector(31 downto 15) := X"FFFD" & '0';
-   constant C_FRAME    : std_logic_vector(31 downto 0)  := X"FFFFFF10";
+   -- The last words of the high-resolution mode's picture, 0xFFFF8000-9FFF.
+   -- Bit 17 of the address tells them from the block for video.
+   constant C_HI_BASE : std_logic_vector(31 downto 13) := X"FFFF" & "100";
+   constant C_FRAME   : std_logic_vector(31 downto 0)  := X"FFFFFF10";
    -- The block for input, 0xFFFC0000-00FF, and in it the signature of the
    -- keys held down, "KEYS"
    constant C_KEY_BASE : std_logic_vector(31 downto 8)  := X"FFFC00";
@@ -684,6 +706,17 @@ architecture synthesis of nicemon is
    constant C_SD_BASE   : std_logic_vector(31 downto 4) := X"FFFFFFA";        -- 0xFFFFFFA0-AF, with G_SD_SLOTS > 0
    constant C_NET_BASE  : std_logic_vector(31 downto 4) := X"FFFFFFB";        -- 0xFFFFFFB0-BF
    constant C_ETH_BASE  : std_logic_vector(31 downto 4) := X"FFFFFFC";        -- 0xFFFFFFC0-CF
+
+   -- The last word that the clear of the display's memories writes
+   function vid_last return std_logic_vector is
+   begin
+      if G_HIRES then
+         return X"9FFF";
+      end if;
+      return X"7FFF";
+   end function vid_last;
+
+   constant C_VID_LAST : std_logic_vector(15 downto 0) := vid_last;
 
    -- Whether an address is an I/O register, not memory. The words of
    -- 0xFFFFFF00-FF that are not registers are memory, as in the emulator.
@@ -719,11 +752,13 @@ architecture synthesis of nicemon is
       return addr(31 downto 14) = C_FNT_BASE;
    end function is_fnt;
 
-   -- Whether an address is in the block for video, with G_BITMAP, which
-   -- is not memory
+   -- Whether an address is in the block for video, with G_BITMAP, or one
+   -- of the last words of the high-resolution mode's picture, with G_HIRES,
+   -- which are the display's, not src/mem.vhd's
    function is_vid(addr : std_logic_vector(31 downto 0)) return boolean is
    begin
-      return G_BITMAP and addr(31 downto 15) = C_VID_BASE;
+      return (G_BITMAP and addr(31 downto 15) = C_VID_BASE) or
+             (G_HIRES and addr(31 downto 13) = C_HI_BASE);
    end function is_vid;
 
    -- Whether an address is in the block for input, which is not memory
@@ -822,7 +857,7 @@ architecture synthesis of nicemon is
    signal fnt_clearing : std_logic                     := '0';
    signal fnt_clr_addr : std_logic_vector(12 downto 0) := (others => '0');
    signal vid_clearing : std_logic                     := '0';
-   signal vid_clr_addr : std_logic_vector(14 downto 0) := (others => '0');
+   signal vid_clr_addr : std_logic_vector(15 downto 0) := (others => '0');
    signal clearing     : std_logic                     := '0';
    signal clearing_d   : std_logic                     := '0';
    signal clr_done     : std_logic;
@@ -1582,12 +1617,13 @@ begin
                   bus_wdata(15 downto 0);
 
    -- The block for video likewise, cleared beside the font RAM, a word in
-   -- each cycle, 32768 cycles; vid_mem.vhd drops a write to a reserved word
+   -- each cycle, 32768 cycles, and then the 8192 words of the
+   -- high-resolution mode; vid_mem.vhd drops a write to a reserved word
    vid_we_o    <= '1' when vid_clearing = '1' or
                            (bus_take = '1' and bus_we = '1' and is_vid(bus_addr)) else
                   '0';
    vid_addr_o  <= vid_clr_addr when vid_clearing = '1' else
-                  bus_addr(14 downto 0);
+                  bus_addr(17) & bus_addr(14 downto 0);
    vid_wdata_o <= (others => '0') when vid_clearing = '1' else
                   bus_wdata;
 
@@ -1623,7 +1659,7 @@ begin
          end if;
          if vid_clearing = '1' then
             vid_clr_addr <= vid_clr_addr + 1;
-            if and(vid_clr_addr) = '1' then
+            if vid_clr_addr = C_VID_LAST then
                vid_clearing <= '0';
             end if;
          elsif clr_start = '1' and G_BITMAP then
@@ -1653,7 +1689,8 @@ begin
       generic map (
          G_SCR_ADDR_BITS => C_SCR_BITS,
          G_BITMAP        => G_BITMAP,
-         G_SPRITES       => G_SPRITES
+         G_SPRITES       => G_SPRITES,
+         G_HIRES         => G_HIRES
       )
       port map (
          clk_i      => clk_i,
@@ -2018,6 +2055,8 @@ begin
       -- psl f_frame_step : assert always
       --    {not rst_i} |=> {frame_cnt = prev(frame_cnt) or frame_cnt = prev(frame_cnt) + 1};
       -- psl c_frame_read : cover {f_frame and not bus_we and not rst_i; frame_cnt /= 0};
+      -- psl c_hi_read : cover
+      --    {f_vid = '1' and bus_addr(17) = '1' and bus_we = '0' and rst_i = '0'; true; link_ack or srv_ack};
       -- psl c_vid_read : cover {f_vid and not bus_we and not rst_i; true; link_ack or srv_ack};
 
       -- psl c_console : cover {f_rx_byte and not rst_i};

@@ -1,12 +1,15 @@
 -- The memories of the block for video at 0xFFFD0000-7FFF of nice_cpu's
 -- doc/DEVICES.md §1.12 and §13: the palette of the bitmap mode, with
 -- G_BITMAP or G_SPRITES, and the sprites' positions, control words,
--- palettes, and bitmaps, with G_SPRITES (issues #189, #190, and #233). The bus reads and writes
+-- palettes, and bitmaps, with G_SPRITES (issues #189, #190, and #233), and with G_HIRES the last 8192 words of
+-- the picture of the high-resolution mode of §1.13, at 0xFFFF8000-9FFF
+-- (issue #255). The bus reads and writes
 -- them in the system clock domain, and the display reads them in the VGA
 -- clock domain.
 --
 -- THEORY OF OPERATION
--- addr_i is the offset in the block, bits 14..0 of the address. The block
+-- addr_i is the offset in the block, bits 14..0 of the address, with bit
+-- 15 at '0', or with bit 15 at '1' the offset from 0xFFFF8000. The block
 -- is decoded by bits 14..12, and the parts within:
 --   0x0000-00FF  the sprites' positions, at the even words, all 32 bits,
 --                and their control words, at the odd words, which keep
@@ -15,6 +18,8 @@
 --   0x2000-20FF  the palette of the bitmap mode, bits 23..0, which the
 --                sprites of 8 bits a pixel have too
 --   0x4000-7FFF  the bitmaps, 128 of 32 rows of 4 words, all 32 bits
+--   0x8000-9FFF  the words of the picture from its word 32768, which the
+--                screen does not hold, all 32 bits
 -- Each part is a memory of its own (vid_ram.vhd), so each word is read
 -- back as it was kept, and a part that is missing, and the reserved words
 -- between them, read 0 and take no write. we_i writes wdata_i at addr_i,
@@ -24,8 +29,9 @@
 --
 -- The display's ports, in the VGA clock domain, give the word at their
 -- address a cycle later: the palette's color, a sprite's position and
--- control word, a color of a sprite's palette, a word of a bitmap, and a
--- color of the palette for the sprites of 8 bits a pixel. The display
+-- control word, a color of a sprite's palette, a word of a bitmap, a
+-- color of the palette for the sprites of 8 bits a pixel, and a word of
+-- the picture. The display
 -- reads the palette for the bitmap mode on the one port and the sprites
 -- read it on the other, so the sprites have a copy of their own, written
 -- with the palette, from which they read.
@@ -40,13 +46,14 @@ library ieee;
 entity vid_mem is
    generic (
       G_BITMAP  : boolean := false;
-      G_SPRITES : boolean := false
+      G_SPRITES : boolean := false;
+      G_HIRES   : boolean := false
    );
    port (
       -- The bus's port, in the system clock domain
       clk_i       : in  std_logic;
       we_i        : in  std_logic;
-      addr_i      : in  std_logic_vector(14 downto 0);
+      addr_i      : in  std_logic_vector(15 downto 0);
       wdata_i     : in  std_logic_vector(31 downto 0);
       rdata_o     : out std_logic_vector(31 downto 0);
 
@@ -62,18 +69,25 @@ entity vid_mem is
       bm_addr_i   : in  std_logic_vector(13 downto 0);
       bm_o        : out std_logic_vector(31 downto 0);
       bpal_addr_i : in  std_logic_vector(7 downto 0);
-      bpal_o      : out std_logic_vector(23 downto 0)
+      bpal_o      : out std_logic_vector(23 downto 0);
+      hi_addr_i   : in  std_logic_vector(12 downto 0);
+      hi_o        : out std_logic_vector(31 downto 0)
    );
 end entity vid_mem;
 
 architecture synthesis of vid_mem is
 
    -- The part of an address, and the one read a cycle ago
-   type t_part is (PART_NONE, PART_POS, PART_CTL, PART_SPAL, PART_PAL, PART_BM);
+   type t_part is (PART_NONE, PART_POS, PART_CTL, PART_SPAL, PART_PAL, PART_BM, PART_HI);
 
-   function part(addr : std_logic_vector(14 downto 0)) return t_part is
+   function part(addr : std_logic_vector(15 downto 0)) return t_part is
    begin
-      if G_SPRITES and addr(14 downto 8) = "0000000" then
+      if addr(15) = '1' then
+         if G_HIRES then
+            return PART_HI;
+         end if;
+         return PART_NONE;
+      elsif G_SPRITES and addr(14 downto 8) = "0000000" then
          if addr(0) = '0' then
             return PART_POS;
          end if;
@@ -96,12 +110,14 @@ architecture synthesis of vid_mem is
    signal spal_rdata : std_logic_vector(23 downto 0) := (others => '0');
    signal pal_rdata  : std_logic_vector(23 downto 0) := (others => '0');
    signal bm_rdata   : std_logic_vector(31 downto 0) := (others => '0');
+   signal hi_rdata   : std_logic_vector(31 downto 0) := (others => '0');
 
    signal pos_we  : std_logic;
    signal ctl_we  : std_logic;
    signal spal_we : std_logic;
    signal pal_we  : std_logic;
    signal bm_we   : std_logic;
+   signal hi_we   : std_logic;
 
 begin
 
@@ -112,6 +128,7 @@ begin
    spal_we <= we_i when part_now = PART_SPAL else '0';
    pal_we  <= we_i when part_now = PART_PAL else '0';
    bm_we   <= we_i when part_now = PART_BM else '0';
+   hi_we   <= we_i when part_now = PART_HI else '0';
 
    p_part : process (clk_i)
    begin
@@ -137,6 +154,8 @@ begin
             rdata_o(23 downto 0) <= pal_rdata;
          when PART_BM =>
             rdata_o <= bm_rdata;
+         when PART_HI =>
+            rdata_o <= hi_rdata;
          when PART_NONE =>
             null;
       end case;
@@ -255,5 +274,27 @@ begin
       bm_o   <= (others => '0');
       bpal_o <= (others => '0');
    end generate gen_sprites;
+
+   gen_hires : if G_HIRES generate
+
+      i_hi_ram : entity work.vid_ram
+         generic map (
+            G_ADDR_BITS => 13,
+            G_DATA_BITS => 32
+         )
+         port map (
+            a_clk_i   => clk_i,
+            a_we_i    => hi_we,
+            a_addr_i  => addr_i(12 downto 0),
+            a_wdata_i => wdata_i,
+            a_rdata_o => hi_rdata,
+            b_clk_i   => vga_clk_i,
+            b_addr_i  => hi_addr_i,
+            b_rdata_o => hi_o
+         ); -- i_hi_ram
+
+   else generate
+      hi_o <= (others => '0');
+   end generate gen_hires;
 
 end architecture synthesis;

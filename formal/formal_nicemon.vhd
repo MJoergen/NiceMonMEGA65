@@ -12,7 +12,8 @@
 -- 0xFFFFFF90-9F, with free buttons and switches. G_SD_SLOTS gives it the
 -- SD card controller at 0xFFFFFFA0-AF, in the boards' configuration,
 -- without G_SD_HOLD_ACK, with free card pins. It always has the block for
--- video at 0xFFFD0000-7FFF, with the bitmap mode and the sprites, whose
+-- video at 0xFFFD0000-7FFF, with the bitmap mode and the sprites, and
+-- the words of the high-resolution mode at 0xFFFF8000-9FFF, whose
 -- memories read 0 here, and the frame counter, whose toggle is free.
 --
 -- THEORY OF OPERATION
@@ -93,6 +94,7 @@ begin
          G_SD_SLOTS         => G_SD_SLOTS,
          G_BITMAP           => true,
          G_SPRITES          => true,
+         G_HIRES            => true,
          G_FORMAL           => true
       )
       port map (

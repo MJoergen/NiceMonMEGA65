@@ -109,7 +109,10 @@
 --    0xFFFF at 0xFFFE3000 tells, and drops a write, the font RAM keeps
 --    bits 15..0 of a word and leaves the RAM it aliases, and the font base
 --    selects it. The mode word keeps 2, the bitmap mode, and 0x100 and
---    0x102, with the sprites, but no other mode on the small screen; the
+--    0x102, with the sprites, and 3 and 0x103, the high-resolution mode,
+--    but not the chunky mode on the small screen; the last words of that
+--    mode's picture, 0xFFFF8000-9FFF, keep all their bits and leave the
+--    RAM they alias (issue #255); the
 --    palette keeps bits 23..0 of a word and leaves the RAM it aliases, the
 --    sprites' words keep the bits of DEVICES.md §13.1, and the reserved
 --    words of the block for video read 0; and the frame counter counts the
@@ -327,7 +330,7 @@ architecture simulation of tb_nicemon is
    -- The block for video, as the display holds it (src/video/vid_mem.vhd),
    -- and the display's toggle at each vertical blank, here every 2 us
    signal vid_we    : std_logic;
-   signal vid_addr  : std_logic_vector(14 downto 0);
+   signal vid_addr  : std_logic_vector(15 downto 0);
    signal vid_wdata : std_logic_vector(31 downto 0);
    signal vid_rdata : std_logic_vector(31 downto 0);
    signal frame     : std_logic := '0';
@@ -470,6 +473,7 @@ begin
          G_BOARD_IO         => true,
          G_BITMAP           => true,
          G_SPRITES          => true,
+         G_HIRES            => true,
          G_LINK_WAIT_US     => C_LINK_WAIT_US,
          G_SD_SLOTS         => 2,
          G_SD_HOLD_ACK      => true,
@@ -631,7 +635,8 @@ begin
    i_vid_mem : entity work.vid_mem
       generic map (
          G_BITMAP  => true,
-         G_SPRITES => true
+         G_SPRITES => true,
+         G_HIRES   => true
       )
       port map (
          clk_i       => clk,
@@ -650,7 +655,9 @@ begin
          bm_addr_i   => (others => '0'),
          bm_o        => open,
          bpal_addr_i => (others => '0'),
-         bpal_o      => open
+         bpal_o      => open,
+         hi_addr_i   => (others => '0'),
+         hi_o        => open
       ); -- i_vid_mem
 
    frame <= not frame after 2 us;
@@ -1493,10 +1500,17 @@ begin
          check("FFFFFF87", "00000000");
          wr("FFFFFF87", "00000101");
          check("FFFFFF87", "00000000");
-         wr("FFFFFF87", "00000003");
+         wr("FFFFFF87", "00000003");            -- the high-resolution mode
+         check("FFFFFF87", "00000003");
+         wr("FFFFFF87", "00000303");            -- with the sprites and bit 9
+         check("FFFFFF87", "00000303");
+         assert scr_mode = "1111"
+            report "tb_nicemon: the mode word does not select the high-resolution mode"
+            severity failure;
+         wr("FFFFFF87", "00000004");
          check("FFFFFF87", "00000000");
          wr("FFFFFF87", "00000103");
-         check("FFFFFF87", "00000000");
+         check("FFFFFF87", "00000103");
          wr("FFFFFF87", "00000301");
          check("FFFFFF87", "00000000");
          wr("FFFFFF87", "00000400");
@@ -1546,6 +1560,15 @@ begin
          check("FFFD17FF", "00FFFFFF");
          check("FFFD4000", "89ABCDEF");
          check("FFFD7FFF", "FEDCBA98");
+         -- The last words of the high-resolution mode's picture
+         check("FFFF8000", "00000000");          -- 0 at power-up
+         check("FFFF9FFF", "00000000");
+         wr("FFFF8000", "A1B2C3D4");
+         wr("FFFF9FFF", "4D3C2B1A");
+         check("FFFF8000", "A1B2C3D4");
+         check("FFFF9FFF", "4D3C2B1A");
+         check("FFFD0000", "FFF80064");          -- not the block for video
+         check("FFFFA000", to_hstring(alias_v)); -- past them, the RAM
          -- The reserved words of the block read 0 and take no write
          wr("FFFD0100", "11111111");
          wr("FFFD0FFF", "11111111");
@@ -1735,6 +1758,8 @@ begin
          check("FFFD1001", "00000000");
          check("FFFD4000", "00000000");
          check("FFFD7FFF", "00000000");
+         check("FFFF8000", "00000000");                                    -- the high-resolution mode's words
+         check("FFFF9FFF", "00000000");
          check("FFFFFF93", "76543210");                                    -- the board's registers are kept
          check("FFFFFFB0", "C0A80141");                                    -- and the station's addresses
 

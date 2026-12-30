@@ -40,16 +40,25 @@
 -- pixel is 4x4 pixels of the display, so its word is that of the
 -- character under it with the row y / 4 for y / 32, and its byte is bits
 -- 3..2 of the column. Its byte is the number of a color of the palette,
--- 256 words of 24 bits, 0x00RRGGBB. The debugger's page and strip are
--- drawn over both modes as over the text.
+-- 256 words of 24 bits, 0x00RRGGBB. In the high-resolution mode of §1.13,
+-- which mode_i 3 selects with G_HIRES (issue #255), they show 640x512
+-- pixels, eight to a word, row by row, 80 words a row, the leftmost pixel
+-- of a word in bits 3..0. A pixel is 2x2 pixels of the display, so its
+-- word is that of the character under it with the row y / 2 for y / 32,
+-- and its 4 bits are bits 3..1 of the column. They are the number of one
+-- of the palette's first 16 colors. The picture has 40960 words from the
+-- start of the screen, whatever the display offset: the screen's 32768,
+-- and 8192 more in a memory of their own, at 0xFFFF8000-9FFF
+-- (vid_mem.vhd). The debugger's page and strip are
+-- drawn over the modes of pixels as over the text.
 --
 -- With G_SPRITES, bit 2 of mode_i, bit 8 of the mode word, shows the
 -- sprites of §13 (sprite.vhd, issue #190) over the text, the chunky mode,
--- or the bitmap, and under the debugger's page and strip. A sprite with
+-- the bitmap, or the high-resolution mode, and under the debugger's page and strip. A sprite with
 -- the bit behind shows only where the screen has no foreground (issue
 -- #205): the pixels of a glyph in the text, whatever the cursor does to
 -- the colors, those of the chunky mode whose color is not 0, and those of
--- the bitmap mode whose byte is not 0. A sprite of 8 bits a pixel has the
+-- the bitmap mode and the high-resolution mode whose number is not 0. A sprite of 8 bits a pixel has the
 -- colors of the bitmap mode's palette, in every mode (issue #233). The
 -- palette and
 -- the sprites' memories are the block for video at 0xFFFD0000-7FFF
@@ -115,8 +124,9 @@
 --   3: the row of the glyph, read from the font, for the word shown, and
 --      the colors, swapped for the cursor, or both the background in the
 --      chunky mode; the font's address is the code of stage 2's word and
---      the line. In the bitmap mode, the color of the pixel, read from the
---      palette at the byte of stage 2's word. The sprite's color, if one
+--      the line. In the bitmap mode and the high-resolution mode, the
+--      color of the pixel, read from the palette at the byte or the 4
+--      bits of stage 2's word. The sprite's color, if one
 --      is there (sprite.vhd), and in the modes of pixels whether the pixel
 --      is foreground.
 --   4: the color of the pixel, the sprite's where it has one that the
@@ -145,7 +155,9 @@ entity text is
       -- The bitmap mode and its palette (scr_regs.vhd keeps mode 2 then),
       -- and the sprites (bit 8 of the mode word)
       G_BITMAP        : boolean := false;
-      G_SPRITES       : boolean := false
+      G_SPRITES       : boolean := false;
+      -- The high-resolution mode and its memory (mode 3 likewise)
+      G_HIRES         : boolean := false
    );
    port (
       -- The writes to the screen, in the system clock domain
@@ -162,7 +174,8 @@ entity text is
       -- '1' while the font base selects the font RAM
       fnt_ram_i   : in  std_logic;
       -- The mode word: bits 1..0 0 the text, 1 the chunky mode, 2 the
-      -- bitmap mode, and bit 2 the sprites
+      -- bitmap mode, 3 the high-resolution mode, bit 2 the sprites, and
+      -- bit 3 the attributes of the text
       mode_i      : in  std_logic_vector(3 downto 0);
       -- The bus's port of the fonts (font.vhd), in the system clock domain:
       -- the offset from 0xFFFE0000, a write, and the word read a cycle later
@@ -171,9 +184,10 @@ entity text is
       fnt_wdata_i : in  std_logic_vector(15 downto 0);
       fnt_rdata_o : out std_logic_vector(15 downto 0);
       -- The bus's port of the block for video (vid_mem.vhd), in the system
-      -- clock domain, likewise: the offset from 0xFFFD0000
+      -- clock domain, likewise: the offset from 0xFFFD0000, or with bit 15
+      -- that from 0xFFFF8000
       vid_we_i    : in  std_logic := '0';
-      vid_addr_i  : in  std_logic_vector(14 downto 0) := (others => '0');
+      vid_addr_i  : in  std_logic_vector(15 downto 0) := (others => '0');
       vid_wdata_i : in  std_logic_vector(31 downto 0) := (others => '0');
       vid_rdata_o : out std_logic_vector(31 downto 0);
       -- The debugger's overlay, in the system clock domain
@@ -269,9 +283,13 @@ architecture synthesis of text is
    -- address of its character, ovl_addr_1 that in the overlay, ovl_1 is '1'
    -- when the overlay is shown there, cur_1 is '1' when the character is the
    -- cursor's, chunky_1 and bmp_1 are '1' when the pixel is the chunky
-   -- mode's or the bitmap mode's, and line_1 and col_1 are its row and
+   -- mode's or one that the palette colors, the bitmap mode's or the
+   -- high-resolution mode's, hi_1 is '1' when it is the latter's, and
+   -- line_1 and col_1 are its row and
    -- column in the glyph; bits 3..2 of col_1 are the byte of the bitmap's
-   -- word.
+   -- word, and bits 3..1 the 4 bits of the high-resolution mode's.
+   -- hi_addr_1 is the word of the picture in the memory that has its end,
+   -- and hi_end_1 is '1' when the pixel's word is there.
    signal hs_1       : std_logic := not G_MODE.sync_active;
    signal vs_1       : std_logic := not G_MODE.sync_active;
    signal vis_1      : std_logic := '0';
@@ -282,6 +300,9 @@ architecture synthesis of text is
    signal cur_1      : std_logic := '0';
    signal chunky_1   : std_logic := '0';
    signal bmp_1      : std_logic := '0';
+   signal hi_1       : std_logic := '0';
+   signal hi_end_1   : std_logic := '0';
+   signal hi_addr_1  : std_logic_vector(12 downto 0) := (others => '0');
    signal line_1     : std_logic_vector(4 downto 0) := (others => '0');
    signal col_1      : std_logic_vector(3 downto 0) := (others => '0');
 
@@ -296,12 +317,16 @@ architecture synthesis of text is
    signal cur_2      : std_logic := '0';
    signal chunky_2   : std_logic := '0';
    signal bmp_2      : std_logic := '0';
+   signal hi_2       : std_logic := '0';
+   signal hi_end_2   : std_logic := '0';
+   signal hi_word_2  : std_logic_vector(31 downto 0);
    signal line_2     : std_logic_vector(4 downto 0) := (others => '0');
    signal col_2      : std_logic_vector(3 downto 0) := (others => '0');
 
    -- Stage 3. The font's address and its choice of the RAM are those of
    -- stage 2, and glyph_3 is the row that font.vhd reads; likewise the
-   -- palette's address, the byte of stage 2's word, and pal_3 its color.
+   -- palette's address, the byte or the 4 bits of stage 2's word, and
+   -- pal_3 its color.
    signal fnt_addr_2 : std_logic_vector(12 downto 0);
    signal fnt_ram_2  : std_logic;
    signal pal_addr_2 : std_logic_vector(7 downto 0);
@@ -320,7 +345,7 @@ architecture synthesis of text is
    -- cell is in the off half of its blink, with nothing but its background
    signal under_3 : std_logic := '0';
    signal hide_3  : std_logic := '0';
-   -- '1' when the pixel is the chunky mode's or the bitmap mode's, and '1'
+   -- '1' when the pixel is one of a mode of pixels, and '1'
    -- when such a pixel is foreground
    signal pixel_3 : std_logic := '0';
    signal solid_3 : std_logic := '0';
@@ -360,6 +385,10 @@ begin
 
    assert not G_BITMAP or G_SCR_ADDR_BITS = 15
       report "text: the bitmap mode needs a screen of 32768 words"
+      severity failure;
+
+   assert not G_HIRES or G_BITMAP
+      report "text: the high-resolution mode needs the bitmap mode's palette"
       severity failure;
 
 
@@ -430,20 +459,48 @@ begin
    -- The block for video (vid_mem.vhd), read and written by the bus in
    -- the system clock domain, and read by the display in the VGA clock
    -- domain: the palette of the bitmap mode by stage 3, at the byte of
-   -- stage 2's word that bits 3..2 of the column select, and the sprites'
-   -- memories by sprite.vhd
+   -- stage 2's word that bits 3..2 of the column select, or in the
+   -- high-resolution mode at the 4 bits that bits 3..1 select, the end of
+   -- that mode's picture by stage 2, and the sprites' memories by
+   -- sprite.vhd
    ---------------------------------------------------------------------------
 
-   with col_2(3 downto 2) select pal_addr_2 <=
-      word_2(7 downto 0) when "00",
-      word_2(15 downto 8) when "01",
-      word_2(23 downto 16) when "10",
-      word_2(31 downto 24) when others;
+   p_pal_addr : process (all)
+      variable word_v : std_logic_vector(31 downto 0);
+   begin
+      case col_2(3 downto 2) is
+         when "00"   => pal_addr_2 <= word_2(7 downto 0);
+         when "01"   => pal_addr_2 <= word_2(15 downto 8);
+         when "10"   => pal_addr_2 <= word_2(23 downto 16);
+         when others => pal_addr_2 <= word_2(31 downto 24);
+      end case;
+
+      if G_HIRES and hi_2 = '1' then
+         word_v := word_2;
+         if hi_end_2 = '1' then
+            word_v := hi_word_2;
+         end if;
+         pal_addr_2 <= (others => '0');
+
+         case col_2(3 downto 1) is
+            when "000"  => pal_addr_2(3 downto 0) <= word_v(3 downto 0);
+            when "001"  => pal_addr_2(3 downto 0) <= word_v(7 downto 4);
+            when "010"  => pal_addr_2(3 downto 0) <= word_v(11 downto 8);
+            when "011"  => pal_addr_2(3 downto 0) <= word_v(15 downto 12);
+            when "100"  => pal_addr_2(3 downto 0) <= word_v(19 downto 16);
+            when "101"  => pal_addr_2(3 downto 0) <= word_v(23 downto 20);
+            when "110"  => pal_addr_2(3 downto 0) <= word_v(27 downto 24);
+            when others => pal_addr_2(3 downto 0) <= word_v(31 downto 28);
+         end case;
+
+      end if;
+   end process p_pal_addr;
 
    i_vid_mem : entity work.vid_mem
       generic map (
          G_BITMAP  => G_BITMAP,
-         G_SPRITES => G_SPRITES
+         G_SPRITES => G_SPRITES,
+         G_HIRES   => G_HIRES
       )
       port map (
          clk_i       => clk_i,
@@ -462,7 +519,9 @@ begin
          bm_addr_i   => bm_addr,
          bm_o        => bm_word,
          bpal_addr_i => bpal_addr,
-         bpal_o      => bpal_word
+         bpal_o      => bpal_word,
+         hi_addr_i   => hi_addr_1,
+         hi_o        => hi_word_2
       ); -- i_vid_mem
 
 
@@ -599,6 +658,9 @@ begin
       variable brow_v : std_logic_vector(7 downto 0);
       variable bix_v  : std_logic_vector(14 downto 0);
       variable bmp_v  : std_logic;
+      variable hrow_v : std_logic_vector(8 downto 0);
+      variable hix_v  : std_logic_vector(15 downto 0);
+      variable hi_v   : std_logic;
       variable word_v : std_logic_vector(31 downto 0);
       variable fg_v   : std_logic_vector(11 downto 0);
       variable bg_v   : std_logic_vector(11 downto 0);
@@ -672,22 +734,37 @@ begin
          if G_BITMAP and mode_vga(1 downto 0) = "10" and ovl_v = '0' then
             bmp_v := '1';
          end if;
+         -- The high-resolution mode's pixels are 2x2, so the pixel's row is
+         -- y / 2, and its word is row * 80 + x / 16. hix_v is below 40960:
+         -- bit 15 is '1' for the words past the screen's, and bits 12..0
+         -- are their address in the memory of those.
+         hrow_v := y_v(9 downto 1);
+         hix_v  := ("0" & hrow_v & "000000") + ("000" & hrow_v & "0000") + ("000000000" & col_v);
+         hi_v   := '0';
+         if G_HIRES and mode_vga(1 downto 0) = "11" and ovl_v = '0' then
+            hi_v := '1';
+         end if;
          -- addr_v is below 2560, so its 12 bits are the address in the
          -- screen. A
          -- screen too small for the modes of pixels never selects them
-         -- (scr_regs.vhd), so the bits of pix_v and bix_v above it do not
+         -- (scr_regs.vhd), so the bits of pix_v, bix_v, and hix_v above it do not
          -- matter.
          if chk_v = '1' then
             addr_1 <= offs_vga + pix_v(G_SCR_ADDR_BITS - 1 downto 0);
          elsif bmp_v = '1' then
             addr_1 <= offs_vga + bix_v(G_SCR_ADDR_BITS - 1 downto 0);
+         elsif hi_v = '1' then
+            addr_1 <= hix_v(G_SCR_ADDR_BITS - 1 downto 0);
          else
             addr_1 <= offs_vga + addr_v;
          end if;
          ovl_addr_1 <= ('0' & orow_v & "000000") + ("000" & orow_v & "0000") + ("00000" & col_v);
          ovl_1      <= ovl_v;
          chunky_1   <= chk_v;
-         bmp_1      <= bmp_v;
+         bmp_1      <= bmp_v or hi_v;
+         hi_1       <= hi_v;
+         hi_end_1   <= hix_v(15);
+         hi_addr_1  <= hix_v(12 downto 0);
          cur_1      <= '0';
          if row_v = cur_y_vga and col_v = cur_x_vga and ovl_v = '0' and mode_vga(1 downto 0) = "00" then
             cur_1 <= '1';
@@ -695,7 +772,7 @@ begin
          line_1 <= y_v(4 downto 0);
          col_1  <= x_v(3 downto 0);
 
-         -- Stage 2. word_2 is read by i_scr_ram.
+         -- Stage 2. word_2 is read by i_scr_ram, and hi_word_2 by i_vid_mem.
          hs_2   <= hs_1;
          vs_2   <= vs_1;
          vis_2  <= vis_1;
@@ -704,6 +781,8 @@ begin
          cur_2  <= cur_1;
          chunky_2 <= chunky_1;
          bmp_2    <= bmp_1;
+         hi_2     <= hi_1;
+         hi_end_2 <= hi_end_1;
          line_2 <= line_1;
          col_2  <= col_1;
 

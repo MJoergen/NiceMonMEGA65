@@ -20,14 +20,17 @@
 --      value the character ROM, 0 among them.
 --   7  The mode word of nice_cpu's doc/DEVICES.md §1.10: 0 is the text,
 --      1 the chunky mode, 160x128 pixels of one word each, and 2 the
---      bitmap mode of §1.12, 320x256 pixels of a byte each (issue #189).
+--      bitmap mode of §1.12, 320x256 pixels of a byte each (issue #189),
+--      and 3 the high-resolution mode of §1.13, 640x512 pixels of 4 bits
+--      each (issue #255).
 --      A write of 1 keeps 1 where the screen holds the 20480 words of the
 --      chunky mode, G_SCR_ADDR_BITS 15 or more, a write of 2 keeps 2 with
---      G_BITMAP, where the display has the mode and its palette, and any
---      other write keeps 0, so a program that writes a mode and reads 0
+--      G_BITMAP, where the display has the mode and its palette, a write
+--      of 3 keeps 3 with G_HIRES, where it has the mode's memory too, and
+--      any other write keeps 0, so a program that writes a mode and reads 0
 --      knows that the mode is missing. Bit 8 shows the sprites of §13
---      over the mode (issue #190): with G_SPRITES a write of 0x100, 0x101,
---      or 0x102 keeps the value, where the mode of its bits 7..0 is kept
+--      over the mode (issue #190): with G_SPRITES a write of 0x100 to
+--      0x103 keeps the value, where the mode of its bits 7..0 is kept
 --      too, and any other value with bit 8 keeps 0. Bit 9 turns on the
 --      attributes of the text, underline and blink, of §1.1 (issue #202).
 --      Every board has them, and the bit is kept with each value that is
@@ -61,6 +64,8 @@ entity scr_regs is
       -- The display has the bitmap mode and its palette, and the sprites
       G_BITMAP        : boolean := false;
       G_SPRITES       : boolean := false;
+      -- The display has the high-resolution mode and its memory
+      G_HIRES         : boolean := false;
       -- The properties for formal/scr_regs.sby
       G_FORMAL        : boolean := false
    );
@@ -83,7 +88,7 @@ entity scr_regs is
       offs_o     : out std_logic_vector(G_SCR_ADDR_BITS - 1 downto 0);
       fnt_ram_o  : out std_logic;
       -- The mode word: bits 1..0 0 the text, 1 the chunky mode, 2 the
-      -- bitmap mode, bit 2 the sprites, its bit 8, and bit 3 the
+      -- bitmap mode, 3 the high-resolution mode, bit 2 the sprites, its bit 8, and bit 3 the
       -- attributes of the text, its bit 9
       mode_o     : out std_logic_vector(3 downto 0)
    );
@@ -111,6 +116,7 @@ architecture synthesis of scr_regs is
    constant C_CHUNKY  : boolean := G_SCR_ADDR_BITS >= 15;
    constant C_BITMAP  : boolean := G_BITMAP;
    constant C_SPRITES : boolean := G_SPRITES;
+   constant C_HIRES   : boolean := G_HIRES;
 
    -- The mode word that a write of the data keeps: the value, where the
    -- board has its mode and its sprites, or 0
@@ -122,7 +128,8 @@ architecture synthesis of scr_regs is
          (data(8) = '0' or C_SPRITES) then
          if data(1 downto 0) = "00" or
             (data(1 downto 0) = "01" and C_CHUNKY) or
-            (data(1 downto 0) = "10" and C_BITMAP) then
+            (data(1 downto 0) = "10" and C_BITMAP) or
+            (data(1 downto 0) = "11" and C_HIRES) then
             mode_v := data(9 downto 8) & data(1 downto 0);
          end if;
       end if;
@@ -195,11 +202,12 @@ begin
       -- A write to the word of register n in this cycle: the state, the
       -- column, the row, the offset, the font base, and the mode word
       signal f_wr : std_logic_vector(5 downto 0);
-      -- '1' when the board has the chunky mode, the bitmap mode, and the
-      -- sprites, the data without bit 9, and the mode that a write of the
+      -- '1' when the board has the chunky mode, the bitmap mode, the
+      -- high-resolution mode, and the sprites, the data without bit 9, and the mode that a write of the
       -- data keeps
       signal f_has : std_logic;
       signal f_bmp : std_logic;
+      signal f_hi  : std_logic;
       signal f_spr : std_logic;
       signal f_low : std_logic_vector(31 downto 0);
       signal f_new : std_logic_vector(3 downto 0);
@@ -215,14 +223,17 @@ begin
       f_wr(5) <= stb_i and we_i when addr_i = X"7" else '0';
       f_has   <= '1' when C_CHUNKY else '0';
       f_bmp   <= '1' when C_BITMAP else '0';
+      f_hi    <= '1' when C_HIRES else '0';
       f_spr   <= '1' when C_SPRITES else '0';
       f_low   <= wdata_i and X"FFFFFDFF";
       f_new   <= wdata_i(9) & "000" when f_low = X"00000000" else
                  wdata_i(9) & "001" when f_has = '1' and f_low = X"00000001" else
                  wdata_i(9) & "010" when f_bmp = '1' and f_low = X"00000002" else
+                 wdata_i(9) & "011" when f_hi = '1' and f_low = X"00000003" else
                  wdata_i(9) & "100" when f_spr = '1' and f_low = X"00000100" else
                  wdata_i(9) & "101" when f_spr = '1' and f_has = '1' and f_low = X"00000101" else
                  wdata_i(9) & "110" when f_spr = '1' and f_bmp = '1' and f_low = X"00000102" else
+                 wdata_i(9) & "111" when f_spr = '1' and f_hi = '1' and f_low = X"00000103" else
                  "0000";
       f_any   <= (stb_i and we_i) or clear_i or rst_i;
 
@@ -249,7 +260,7 @@ begin
       -- psl f_mode_wr : assert always
       --    {f_wr(5) and not clear_i and not rst_i} |=> {mode = prev(f_new)};
       -- psl f_mode_keep : assert always {not f_wr(5) and not clear_i and not rst_i} |=> {stable(mode)};
-      -- psl f_mode_none : assert always mode(1 downto 0) /= "11" and
+      -- psl f_mode_none : assert always (f_hi = '0' -> mode(1 downto 0) /= "11") and
       --                                (f_has = '0' -> mode(1 downto 0) /= "01") and
       --                                (f_bmp = '0' -> mode(1 downto 0) /= "10") and
       --                                (f_spr = '0' -> mode(2) = '0');
@@ -293,6 +304,8 @@ begin
       -- psl c_mode_sprites : cover {f_wr(5) and not rst_i and not clear_i; mode_o = "0110"};
       -- psl c_mode_attrs : cover {f_wr(5) and not rst_i and not clear_i; mode_o = "1000"};
       -- psl c_mode_all : cover {f_wr(5) and not rst_i and not clear_i; mode_o = "1110"};
+      -- psl c_mode_hires : cover {f_wr(5) and not rst_i and not clear_i; mode_o = "0011"};
+      -- psl c_mode_hires_all : cover {f_wr(5) and not rst_i and not clear_i; mode_o = "1111"};
       -- psl c_offs : cover {f_wr(0) and wdata_i(10) and not rst_i; f_wr(3) and not rst_i; offs_o /= 0};
    end generate gen_formal;
 
