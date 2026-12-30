@@ -124,8 +124,9 @@ address space is the top of the RAM: on the MEGA65, `0xFFFFF000` is RAM
 word `0x1F000`, as are `0x0001F000` and `0x0003F000`. Where a device or
 the screen is, its address reaches the device instead, and the RAM word
 behind it is reached by another address. So on the MEGA65,
-`0xFFFF0000`–`7FFF` is the screen, and the RAM words `0x10000`–`0x17FFF`
-are reached at `0x00010000`–`0x00017FFF`.
+`0xFFFF0000`–`9FFF` is the screen and the rest of a picture of
+[the high-resolution mode](#the-high-resolution-mode), and the RAM
+words `0x10000`–`0x19FFF` are reached at `0x00010000`–`0x00019FFF`.
 
 A program that the tools load at 0, with the ROM hidden, has its code
 and its data from 0 up, and the runtime's start-up code sets SP to
@@ -405,7 +406,8 @@ They choose one of the first 16 colors of the bitmap mode's palette,
 ignored, and the debugger's strip and page are drawn as in the text.
 
 A picture is 40960 words, `0xFFFF0000`–`9FFF`, more than the screen's
-32768. The last 8192, from `0xFFFF8000`, are a memory of their own. The
+32768. The last 8192, from `0xFFFF8000`, are a memory of their own. They
+are 0 at power-up and after a clear, and a start keeps them. The
 core and the link read and write them as the others, and a read of the
 core takes a clock cycle more. An instruction there is not fetched
 from this memory but from the RAM, so a program keeps no code there.
@@ -423,8 +425,9 @@ history anew when the mark is gone. It looks when it next keeps a row
 or shows the history, in another mode, and writes the mark with the row
 that it keeps. So a picture that a program hides keeps its words until
 a row scrolls off the text, and from then on such rows are in the
-picture's rows 256 to 409. A program that draws only a few pixels, and
-leaves the mark's word as it is, writes 0 to it.
+picture's rows 256 to 409. A program that draws only a few pixels may
+leave the mark's word as it was, so it writes 0 to it, and the monitor
+then shows no history with those pixels in it.
 
 ### The sprites
 
@@ -473,7 +476,9 @@ in bits 7..0, as in the bitmap mode. A pixel of value v has color v of
 the bitmap mode's palette at `0xFFFD2000`, in every mode of the screen,
 and the sprite's own palette is not used. Value 0 is transparent. In the
 text and the chunky mode the screen does not use that palette, so a
-program writes it for its sprites.
+program writes it for its sprites. The high-resolution mode shows its
+first 16 colors, so a program with both keeps the sprites' own colors in
+the words from 16.
 
 A pixel of a sprite is 2×2 pixels of the display, so the positions are
 on a grid of 640×512, and a sprite covers 64×64 pixels of the display,

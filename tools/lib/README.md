@@ -17,7 +17,7 @@ commands are described in [tools/README.md](../README.md).
 | `view.py` | `nicemon.py view`: shows the board's screen in a web browser, and types on the board from there. It serves the page of `tools/view/`, sends it the words of the screen that changed, and takes its keys. |
 | `screen.py` | The words of the board's screen, with its fonts, palettes, and sprites, read over the link: in one pause for `screenshot.py`, and a part at a time for `view.py`. |
 | `websock.py` | The handshake and the frames of a WebSocket, for `view.py` and its test. |
-| `sdcard.py` | `nicemon.py sd`: lists, copies, writes, and deletes the files of the folder `NICE` on the board's SD card, and of the folders inside it by their paths, with no PC slot, makes the folder and those inside it, and formats a card as FAT32. `hwtest.py` reads the card with it. |
+| `sdcard.py` | `nicemon.py sd`: lists, copies, writes, and deletes the files of the folder `NICE` on the board's SD card, and of the folders inside it by their paths, with no PC slot, makes the folder and those inside it, deletes an empty folder inside it, and formats a card as FAT32. `hwtest.py` reads the card with it. |
 | `sdnbd.py` | `nicemon.py nbd`: serves the board's SD card as a block device over NBD, so that Linux mounts it as a folder, all of the card, for the file manager. |
 | `flash.py` | `nicemon.py flash`: writes a bitstream into the Nexys4DDR's flash, or a core file into a slot of the MEGA65's, from which the board starts. |
 | `tftpd.py` | `nicemon.py tftpd`: a TFTP server for BASIC's `LOAD` and `DIR`, which also lists the files of its folder for a name with `*` or `?`, and with `--write` for its `SAVE` and `BSAVE`. |

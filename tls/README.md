@@ -171,6 +171,10 @@ The tests are:
   protocol or stop, each with its error, and at most 1.2M steps in a
   call
   ([CONTRIBUTING.md](../CONTRIBUTING.md#the-tools-and-niceemu)).
+  The same program with its cases as clients, `build/sshcl.bin`, is the
+  test of the SSH client, which `make sshtest` runs with
+  `tools/sshcltest.py` against the hosts of `sshpeer.py` and OpenSSH's
+  `sshd`.
 - `test/tlsnet.nasm`, which `make tlstest` at the top runs in niceemu
   against the TLS servers of `tools/lib/tlspeer.py` (it needs Python's
   `cryptography`): the traffic secrets against the server's key log, 64

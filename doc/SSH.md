@@ -680,8 +680,8 @@ can go out without it. Each stage has its tests, as those above.
   so it reaches few hosts but our own server.
 - A terminal emulator for a shell's escape sequences.
 - The server on the Nexys4DDR.
-- nice_bbs's side: its server takes no SSH yet (MJoergen/nice_bbs#1), and
-  `client.bas` calls with it only after that.
+- nice_bbs's side, its server and its `client.bas` over SSH, which is
+  that repository's (MJoergen/nice_bbs#1).
 
 ### The client's risks
 

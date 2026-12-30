@@ -682,11 +682,12 @@ steps, side by side with `make -C monitor -j test`, and
    three sizes of the screen's memory: 32768 words, as in `niceemu` and
    on the MEGA65, with 153 rows after a picture's words, 8192, as on
    the Nexys4DDR, with 70, and 4096, the fewest that a board can have,
-   with room for 19 rows. For each, it checks that BASIC's pictures leave
-   the history, but for those of the high-resolution mode, which empty
-   it. It checks that such a picture keeps its words below the text's
-   while it shows, through rows that scroll, `CLS`, and Page Up at
-   `INPUT`, and while it is hidden, until a row leaves the screen. And
+   with room for 19 rows. With 32768 words, it checks that BASIC's
+   pictures leave the history, but for those of the high-resolution
+   mode, which empty it, and that such a picture, once hidden, keeps its
+   words until a row leaves the screen. For each size, it checks that
+   such a picture keeps its words below the text's while it shows,
+   through rows that scroll, `CLS`, and Page Up at `INPUT`. And
    it reads the
    rows a board would show from a dump of the memory, and compares
    them with the console output. It does this
@@ -931,11 +932,10 @@ must leave the outputs of the tests of FAT32 as they are, the cards
 and the order of the writes too. What changes with no fault is
 elsewhere: BASIC's `cmds` shows the addresses of the dispatch
 table, and the table of "The ROM's words" changes with the code, which
-`make romsize` writes again. To run one test of the
-loop, run `make test FAT_SUITES=` and read its `build/NAME.out`; to run
-one suite, `make test-NAME`, whose output is
-`build/NAME.out`. A suite's output is the new expected file as it
-stands: check it, then copy it to `test/NAME.expected`.
+`make romsize` writes again. To run one test or one suite, run
+`make test-NAME`, whose output is `build/NAME.out`. A suite's output is
+the new expected file as it stands: check it, then copy it to
+`test/NAME.expected`.
 
 `make tftptest`, in the repository's root, runs the monitor against
 `tools/nicemon.py tftpd`, and `make tcptest` runs `test/tcp.nasm`,

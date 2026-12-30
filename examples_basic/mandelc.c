@@ -7,7 +7,7 @@
  * by 2^28: USR(0x4B000, CR * 2^28, CI * 2^28, MAXIT). The function
  * iterates z = z^2 + c from z = 0, and returns the number of iterations
  * after which |z|^2 > 4, or 0 when z stays within for MAXIT of them, as
- * lines 240 to 290 of mandelbrot.bas do in BASIC.
+ * lines 280 to 330 of mandelbrot.bas do in BASIC.
  *
  * nice_cpu's nicebuild.py builds it with --entries 0x4B000 --export mandel,
  * so that 0x4B000, the address that USR calls, is a jump to mandel, and

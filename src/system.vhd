@@ -20,8 +20,10 @@
 -- the two sync signals with the polarity of G_VIDEO, and vga_de_o, which is
 -- '1' in the visible area. A board with fewer bits per color takes the top
 -- ones. The display also holds the block for video, the palette of the
--- bitmap mode and the sprites, on a screen of 32K words, and toggles a bit for the frame counter of the system at
--- each vertical blank. The keyboard input is a stream of ASCII bytes, as kbd_m65_ascii.vhd
+-- bitmap mode and the sprites, and the last words of the high-resolution
+-- mode's picture, on a screen of 32K words, and toggles a bit for the
+-- frame counter of the system at each vertical blank. The keyboard input
+-- is a stream of ASCII bytes, as kbd_m65_ascii.vhd
 -- sends them; a board without a keyboard holds kbd_valid_i at '0'. A board
 -- with LEDs, a seven-segment display, buttons, and switches sets G_BOARD_IO
 -- and connects the brd_* ports (board_io.vhd has their registers); the other

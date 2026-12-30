@@ -508,7 +508,10 @@ directory, and `DIR "PATH"` a folder inside it, and every name may be a
 path, `LOAD "GAMES/CHESS.BIN"` (#168). `CD "PATH"` sets the current
 folder, where the names with no leading `/` are looked up, and `DIR`
 with no path lists it (#217). `LOAD` and `RUN` of a program by a path
-set it to the program's folder (#218). The text format is the one that a host pastes into the
+set it to the program's folder (#218). Since V4.1, `DIR` lists the
+folders first and then the files, each by name, `TYPE "NAME"` shows a
+text file, and `DIS "NAME"` disassembles a `.bin` file, neither of
+which loads it (#272, #273). The text format is the one that a host pastes into the
 console, so a program moves between a PC, the console, and the card in
 one format, as the plan for BASIC wants. There are no device numbers
 and no Commodore DOS. [basic/README.md](../basic/README.md#the-statements)
@@ -595,7 +598,7 @@ ROM is developed in niceemu and needs no board.
 | `tools/lib/sdcard.py`, the files on the board's card over the link: `ls`, `get`, `put`, and `del`, which leave the program running (#185) | Done in V1.9.1 |
 | Long names (#102), and the dates of files from the clock (#109) | Done in V2.0.1 |
 | `nicemon.py sd mkdir`, which makes the folder `NICE` (#140) | Done in V2.2 |
-| `nicemon.py sd rmdir`, which deletes an empty folder inside `NICE` | Done |
+| `nicemon.py sd rmdir`, which deletes an empty folder inside `NICE` | Done in V4.1 |
 | `nicemon.py sd format`, which writes a new FAT32 to a card (#142) | Done in V2.4 |
 | Paths to the folders inside `NICE`, in the ROM and the tools (#168) | Done in V2.5.1 |
 | The current folder, `fs_chdir`, `fs_cwd`, and BASIC's `CD` (#217) | Done in V3.3.1 |

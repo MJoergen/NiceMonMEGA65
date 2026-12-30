@@ -22,7 +22,7 @@ alone in [examples_nasm/](../examples_nasm/README.md).
 | `mandelbrot.bas` | The Mandelbrot set in the chunky mode, 160×128 pixels, with `GRAPHIC` and `DOT` ([The Mandelbrot set](#the-mandelbrot-set), below). |
 | `mandelfn.bas` | The same picture, with its inner loop a function that `COMPILE` turns into machine code ([The Mandelbrot set, compiled](#the-mandelbrot-set-compiled), below). |
 | `mandelc.bas`, `mandelc.c` | The same picture, with its inner loop in C, a routine, `mandelc.bin`, built from `mandelc.c` through WebAssembly, that the program loads beside it and calls with `USR` ([BASIC with C](#basic-with-c), below). |
-| `tennis.bas` | A tennis game against the computer, or for two players, on one board or on two over the network, with sprites on the MEGA65, the keys held down, and sound ([Tennis in BASIC](#tennis-in-basic), below). |
+| `tennis.bas` | A tennis game against the computer, or for two players, on one board or on two over the network or across the Internet, with sprites on the MEGA65, the keys held down, and sound ([Tennis in BASIC](#tennis-in-basic), below). |
 | `maze.bas` | A game in a maze, against the clock, in three levels, with a sprite for the player and bricks of its own font ([A maze in BASIC](#a-maze-in-basic), below). |
 | `billiard.bas` | A billiard table with 16 balls and physics alone, with sprites on a picture of the bitmap mode ([Billiard in BASIC](#billiard-in-basic), below). |
 
@@ -999,7 +999,8 @@ the nodes, which are the positions that it searched, and the seconds:
 
     VALUE 250, 20 NODES, 7.3 S
 
-A value of 100 is one stone fewer to go than the other player. 10000 is
+Each 100 of the value is one stone fewer to go than the other player,
+less 50, as the other player is to move. 10000 is
 a chain with gaps that the other player can mostly not cut, and 1000000
 and more a win that the computer has found. The negatives are the same
 for the other player. A move takes about 40 million steps of `niceemu`
@@ -1310,7 +1311,8 @@ The C may use what a program in C uses, with these differences:
 ## Tennis in BASIC
 
 `tennis.bas` is a tennis game against the computer, or for two players
-on one keyboard, or on two boards over the network. Two players, each a
+on one keyboard, or on two boards over the network or across the
+Internet. Two players, each a
 semicircle on the ground, hit a ball over a net. You move the one on the left, and the computer, or
 player 2, the one on the right. The ball falls under gravity and
 bounces off the players, the walls, the ceiling, and the net. When it
@@ -1344,7 +1346,7 @@ play, as it covers the bottom of the court. The keys:
 | ↑ or W | Jump, and again at each landing while it is held |
 | 2 | Start a new game of two players |
 | 1 | Start a new game against the computer |
-| O | Look for another board on the network, and start an online game with it |
+| O | Look for another board on the network, or wait for the call of one across the Internet, and start an online game with it |
 | J | Join a board across the Internet, whose address you type |
 | P | Pause, and again to go on |
 | M | Turn the music off or on |
@@ -1404,14 +1406,19 @@ other calls:
    port 6510 there too, and finds out the router's public IPv4 address.
    That does not work when the provider shares one address among its
    customers (carrier-grade NAT); then let the other player wait.
-3. The player who waits presses O.
+3. The player who waits presses O. The top row says `LOOKING FOR THE
+   OTHER BOARD: PRESS O THERE TOO`, which is for two boards on one
+   network: here the other player presses J.
 4. The other presses J, types that address, or a name for it, and
    RETURN. DEL deletes a character, and ESC gives up. This player's router
    needs no setup.
 
 The top row says `CALLING` and the address until the other board answers,
 or `CANNOT REACH` and the address when there is no gateway or no such
-name. A board that calls does not answer a call. So when both players
+name. `CALLING` stays when no answer comes, as with a wrong address, a
+port that is not forwarded, or a player who has not pressed O. J does
+nothing meanwhile: press 1 or 2, which ends the call, and then J again.
+A board that calls does not answer a call. So when both players
 call, the top row says `THE OTHER PLAYER CALLS TOO: ONE OF YOU MUST PRESS
 O`. One of them then presses O, which waits for the call of the other,
 and the game starts. The player who waited runs the game and is on the

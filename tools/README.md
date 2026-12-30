@@ -1331,7 +1331,8 @@ and niceemu first, and runs it.
   or the sprites that the mode word shows over the link, and lets it go
   on. When bit 10 of `0xFFFFFF80` turns the display offset on, it reads
   the screen from the offset at `0xFFFFFF85`, wrapped at the end of the
-  screen's memory, as the display shows it. It finds the memory's size
+  screen's memory, as the display shows it, but in the high-resolution
+  mode, which ignores the offset. It finds the memory's size
   as the monitor does, by a write of `0xFFFFFFFF` to the offset and of
   the offset back, so the display shows another offset for a moment.
   The cursor and the sprites do not move with the offset. With `--debugger` it draws the strip from the registers that it

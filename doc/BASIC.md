@@ -1266,6 +1266,16 @@ BASIC uses the FPU's.
   among those with ops, with `SAVE`'s, so a string for `TYPE`'s slot is a
   `Syntax error`. No new keyword, in 254 words with its help, which leave
   515 free (measured 2026-12-30).
+- **`DIR`'s order** (written on 2026-12-30): the folders and then the
+  files, each by name, in either case, where it was the order of the
+  folder, in which a name is hard to find. The names are sorted in
+  BASIC's own buffers, as the program's RAM may hold a program. They
+  have room for about 40 names, so a larger folder is read once for each
+  40 or so, and the time grows with the square of the number of names.
+  A read that fails ends its pass, and the error comes after the last.
+  `DIR$` keeps the folder's order, and `nicemon.py sd ls` sorts as `DIR`
+  does, as `make hwtest` compares the two. BASIC's image grew by 111
+  words.
 
 ### Sound
 
@@ -1737,7 +1747,10 @@ monitor had the entries, 26 to 31, since #111.
   4, the ports, as `MON_TCP_CB_LPORT`, `MON_TCP_CB_RPORT`, and
   `MON_TCP_CB_RIP`.
 - **The closes** are UDP's, in `prog_drop`, with a reset, as a
-  program that ends has no one to send its last bytes. `bas_warm` and
+  program that ends has no one to send its last bytes. Since #271,
+  `END`, the end of a program, and the end of a typed line first go on
+  with the closes of SSH that `TCP CLOSE` began
+  ([SSH.md](SSH.md#the-close-in-basic)). `bas_warm` and
   `bas_start` forget the channels, as `mon_exit` and `mon_reset` free
   the handles.
 - **The RAM**: `V_TCH`, 4 words at `0xFFFFE914`–`E917`, where
@@ -1801,9 +1814,10 @@ monitor (measured 2026-12-04), with every item the issue named:
   at `0xFFFFE7F2`–`E7FF`, and matches each name with `*` and `?`, in
   either case, before a folder's `/` is added.
 
-Each channel buffers 111 words of bytes, a byte to a word, in BASIC's
-RAM, so a statement calls `fs_read` or `fs_write` once per 111
-bytes. It was 112 until `WINDOW`, #227, took the 2 words after them. `RUN`, `NEW`, `CLR`, `LOAD` of a program, CTRL-C, `END`, an
+Each channel buffers 110 words of bytes, a byte to a word, in BASIC's
+RAM, so a statement calls `fs_read` or `fs_write` once per 110
+bytes. It was 112 until `WINDOW`, #227, and `PROFILE`, #229, took the
+words after them. `RUN`, `NEW`, `CLR`, `LOAD` of a program, CTRL-C, `END`, an
 error that stops the program, and a mount close the channels and the
 listing of `DIR$`, and drop the errors of these closes; `STOP` keeps
 them. An error of a channel's handle closes the channel. `DOPEN` fails
@@ -2179,7 +2193,8 @@ entries alone (#152). Its workspace is the program's RAM:
   The pointer to the end of the names and the variables is one of
   BASIC's own words there.
 - The data files of #180 take `0xFFFFE700`–`E7F1`: the two buffers of
-  the channels, 111 words each, with the 2 words of `WINDOW`, #227,
+  the channels, 110 words each, with a word of `PROFILE`, #229, one of
+  TLS, #235, and the 2 words of `WINDOW`, #227,
   after them, their state, 8 words each, and the
   handle of `DIR$`'s listing and the size of its last entry, and #186
   takes `0xFFFFE7F2`–`E7FF`, `DIR$`'s pattern.
@@ -2858,8 +2873,8 @@ Each has an issue, under #54.
     and `ROR`, #224, `SCROLL` and `RINSTR`, #226, and `FRAMELINE`,
     #228, in V3.4, and `PACK` and `UNPACK$`, #225, and `WINDOW`,
     #227, in V3.5; and `SPRCHAR`, `IP$`, and `MAC$`, #265, and
-    `FONT` and `CHARDEF`, #270, in V4.0.2; `TYPE`, #272; and `DIS` of a file,
-    #273.
+    `FONT` and `CHARDEF`, #270, in V4.0.2; and `GRAPHIC 3`, #255,
+    `TYPE`, #272, `DIS` of a file, #273, and `DIR`'s order, in V4.1.
 
 ## What the stages need of the monitor
 

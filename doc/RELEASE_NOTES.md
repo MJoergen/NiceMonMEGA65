@@ -39,6 +39,10 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - `TYPE` is a new keyword of BASIC, so a saved program with a variable of
   that name gets a `Syntax error`
   ([#272](https://github.com/MJoergen/NiceMonMEGA65/issues/272)).
+- On the MEGA65, a write of 3 to the screen's mode word at `0xFFFFFF87`
+  keeps 3, and so do `0x103`, `0x203`, and `0x303`, where they wrote 0.
+  A program that wrote one of them to get the text writes 0 instead
+  ([#255](https://github.com/MJoergen/NiceMonMEGA65/issues/255)).
 
 **New.**
 
@@ -48,7 +52,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   `DOT` and `RDOT` set and read its pixels. `tools/screenshot.py` and
   `nicemon.py view` draw it. The picture takes the memory of the rows
   that have left the screen, so there are none to scroll back to after
-  it. The Nexys4DDR does not have the mode
+  it. The mode is in the core: with `BASIC-V4.1.ROM` on a core of
+  `V4.0.2`, `GRAPHIC 3` is the error `No graphics`. The Nexys4DDR does
+  not have the mode
   ([#255](https://github.com/MJoergen/NiceMonMEGA65/issues/255)).
 - `nicemon.py sd rmdir GAMES`, and `make sdcard CMD="rmdir GAMES"`,
   delete an empty folder inside `NICE` on the board's SD card.
@@ -89,6 +95,8 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - The text is a white with a little less blue, `FOREGROUND 15, 15, 12`,
   where it was the full white of `FOREGROUND 1`, so that it is easier on
   the eyes at night. `FOREGROUND 1` gives the full white, as before.
+- `examples_basic/weather.bas` shows the weather of Hundested, where it
+  showed Copenhagen's. Its line 90 names the place.
 
 **Fixed.**
 
@@ -99,6 +107,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   caller who had not logged in. `TCP CLOSE` of every channel waited for
   each in turn. None of them waits now
   ([#271](https://github.com/MJoergen/NiceMonMEGA65/issues/271)).
+- Twelve lines of `HELP` ran past the last column of the screen, or
+  ended in it, which left an empty row after each. They are shorter
+  now.
 
 ## V4.0.2 (2026-12-29)
 

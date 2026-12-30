@@ -446,6 +446,13 @@ The cursor, the scrolling, and the exact colors are in
 `scr_*` entries are a terminal on the screen, which moves the cursor and
 scrolls.
 
+On the MEGA65, the mode word at `0xFFFFFF87` shows a picture in place of
+the text: the chunky mode of 160×128 pixels, the bitmap mode of 320×256,
+or the high-resolution mode of 640×512, and sprites over any of them
+([SYSTEM.md](SYSTEM.md#the-chunky-mode)). A picture is in the screen's
+memory, so `mon_putc` writes into its top rows. The monitor shows the
+text again when the program returns to it.
+
 A program can draw its own characters, such as the pieces of a game. The
 font RAM at `0xFFFE0000` has a glyph of 32 words for each code, one word a
 row, the top row first, with the leftmost of its 16 pixels in bit 15.

@@ -451,7 +451,7 @@ its tests, and `doc/TLS.md` its design.
   - `examples_nasm/`: programs in NICE assembly, with the tests of the
     sound by ear, `sound.nasm` and `hightone.nasm`, run in niceemu.
   - `examples_basic/`: BASIC programs, all tested in niceemu, the games
-    with their boards both drawn and as text with `GRAPHIC = 0`:
+    with their boards both drawn and as text with `DRAWN = 0`:
     - `sieve.bas`, BASIC with machine code: it loads its routine,
       `sieve.nasm`, above its `HIMEM` and calls it with `USR`.
     - `weather.bas`, the weather display with `HTTP$` (#170), and the

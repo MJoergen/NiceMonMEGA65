@@ -296,7 +296,7 @@ the monitor's write of a word back to itself changes nothing in
    the bitstream's BASIC runs, from step 9.
 5. **The read stages** the file in the staging area, which it zeroes
    first. Each line's address must be in `0x2800`–`0x7FFF`, and above
-   the line's before, and its word goes to that address plus `0x5800`.
+   the line's before, and its word goes to that address plus `0x3D800`.
    So the ROM is not touched yet.
 6. **The check** reads the staged header: the magic word, the
    interface, the length, and the sum over the length must fit. If the
@@ -531,7 +531,7 @@ would not fit in the 6890 words that were free
   constant, where it was address bit 14. So the move needs a
   bitstream.
 - The staging area grows with BASIC's part, to 20480 words, from
-  `0x8000` to `0xCFFF`, and from `0x40000` to `0x4CFFF` since V4.0.
+  `0x8000` to `0xCFFF`.
 
 ## BASIC's part from 0x2800
 
@@ -549,7 +549,7 @@ statements of the bitmap mode after them
   a bitstream, which V3.2 has anyway, for the screen of 80×32 and the
   devices of nice_cpu's `V3.2`.
 - The staging area grows with BASIC's part, to 22528 words, from
-  `0x8000` to `0xD7FF`, and from `0x40000` to `0x4D7FF` since V4.0.
+  `0x8000` to `0xD7FF`, and from `0x40000` to `0x457FF` since V4.0.
   On the Nexys4DDR, whose ROM takes no writes,
   the loader stages nothing.
 - A file of V2.4 to V3.1 has its header at `0x3000`. A monitor from

@@ -311,8 +311,9 @@ int mon_clock_set(unsigned secs, unsigned usecs);
 MON_ENTRY(net_servers) int mon_net_servers(unsigned srv[2]);
 
 // The state after a program, for a program that runs another: F1, F0,
-// and U of the SR, the FPU, the font base, and the mode word cleared, the
-// network closed, and the cursor shown at its registers. 0. Entry 36.
+// and U of the SR, the FPU, the sound, the font base, and the mode word
+// cleared, the network closed, and the cursor shown at its registers. 0.
+// Entry 36.
 int mon_restore(void);
 
 // The services of table 1.7 (issue #153), for BASIC's own line and its
@@ -330,7 +331,9 @@ int mon_con_key(unsigned flags);
 
 // The scrollback: rows further back when rows is above 0, -rows forward
 // when it is below 0, and the screen again when it is 0 or reaches the
-// screen. The rows shown back now, 0 for the screen. Entry 39.
+// screen. No rows further back while the high-resolution mode shows,
+// whose picture has the scrollback's words. The rows shown back now, 0
+// for the screen. Entry 39.
 int mon_scr_back(int rows);
 
 // TAB on a line of words, one character each, with the cursor at cursor
