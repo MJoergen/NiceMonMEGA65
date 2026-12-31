@@ -370,8 +370,9 @@ clock on every board, by less than a fifth of a
 nanosecond. In the default flow, the R6 misses by about 0.15 ns
 inside the core, in the check of a store into fetched code (issue #107).
 The Nexys4DDR met 90 MHz there by 0.039 ns without a ROM, at the bump to
-nice_cpu V4.0 ([verified.json](../verified.json)), and missed it in
-other builds ([HISTORY.md](HISTORY.md)).
+nice_cpu V4.0, and missed it by 0.368 ns at the bump to V4.1
+([verified.json](../verified.json)) and in other builds
+([HISTORY.md](HISTORY.md)).
 
 The R6's worst path is into the core, from the SD card's buffer into
 WRITE's register file. With nice_cpu V3.5 it was out of the core, from
