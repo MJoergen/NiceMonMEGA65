@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Encode the lines of BASIC's HELP for the ROM.
 
-HELP's lines are the largest text of BASIC's image, about 9000
+HELP's lines are the largest text of BASIC's image, about 11000
 characters. basic/help.txt has them as they are shown, a line each, in
 HELP's order, and this script writes them encoded, in little more than
 half the bytes, as assembly that basic/Makefile joins into the image:

@@ -21,6 +21,14 @@ The release candidates pinned these:
 
 nice_cpu's `RC01` and `RC03` have no tag here.
 
+## V4.1.1 (unreleased)
+
+**Fixed.**
+
+- `HELP` had no line for `DIV`, `MOD`, `AND`, `OR`, `XOR`, and `NOT`, nor
+  for `SPC`. It has three more lines: one for `TAB(N)` and `SPC(N)` of
+  `PRINT`, one for `DIV` and `MOD`, and one for the other four.
+
 ## V4.1 (2026-12-30)
 
 **Upgrade notes.**

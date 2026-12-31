@@ -35,6 +35,7 @@ VER                 the version
 SPACE page, RETURN line, Q quit                               HALT                halt the core
 HELP                the statements
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+TAB(N), SPC(N)      in PRINT: go to column N, and print N blanks, 0 to 255
 LET V = X           set the variable V, or V$ to a string; LET may be left out
 LET V += X          add X to V, and V -= X subtracts it; A$ += B$ adds B$ to A$
 SWAP V, W           exchange the values of V and W, two numbers or two strings
@@ -61,8 +62,8 @@ VARS                list the variables, their values, and the arrays' sizes
 WHERE               list the GOSUBs, PROCs, FNs, and loops that run, last first
 BREAK [N]           stop before line N, as STOP does; BREAK alone lists them
 BREAK OFF [N]       no breakpoint at line N, or none at all
-PROFILE ON | OFF    time each line from the next statement on, or stop
-SPACE page, RETURN line, Q quit                               PROFILE             list the routines and the lines that took the most time
+SPACE page, RETURN line, Q quit                               PROFILE ON | OFF    time each line from the next statement on, or stop
+PROFILE             list the routines and the lines that took the most time
 REM TEXT            a remark, the rest of the line
 INPUT ["P";] V, ...  the items of a line typed into V, ..., after the prompt P
 GET V               V the code of the next key typed, 0 when none; V$ the key
@@ -76,6 +77,8 @@ CHANGE /T/ TO /U/ [, N-M]  replace T with U, asking for each line
 DATA 1, "A,B", C    the items that READ reads, numbers and strings
 READ V, W$, ...     V and W$ the next items of DATA
 RESTORE [N]         READ from the first DATA again, or from line N
+X DIV Y, X MOD Y    words: X / Y toward zero, and the remainder, with X's sign
+X AND Y, X OR Y, X XOR Y, NOT X  words, bit by bit; a comparison is -1 or 0
 ABS SGN INT FRAC SQR EXP LOG LOG2 LOG10 SIN COS TAN ASIN ACOS ATAN PI RND PEEK
 MIN(A, B) MAX(A, B)  the smaller, the larger; HYPOT(Y, X) ATAN2(Y, X); FRE(0)
 A$ + B$             LEN ASC VAL INSTR CHR$ STR$ HEX$ BIN$ LEFT$ MID$ RIGHT$
@@ -89,10 +92,10 @@ UDP SEND A$, P, D$  the bytes of D$, a datagram to port P of the address A$
 UDP$                the next datagram, or ""; UDPIP$ and UDPPORT its source
 UDP CLOSE           close UDP, as RUN, NEW, END, and SYS do
 TCP LISTEN#N, P [, R, S] [, SSH]  make channel N, 1 to 4, wait on port P
-TCP OPEN#N, H$, P [, R, S] [, TLS or SSH]  open channel N to port P of H$
+SPACE page, RETURN line, Q quit                               TCP OPEN#N, H$, P [, R, S] [, TLS or SSH]  open channel N to port P of H$
 TCP SEND#N, A$ [, K]  send A$; with K, send what fits, and K is its bytes
 TCP$(N [, M])       up to M bytes that came, or ""; TCPSTATE(N), TCPIP$(N)
-SPACE page, RETURN line, Q quit                               TCPUSER$(N)         the SSH user on channel N; TCPCOLS(N), TCPROWS(N); SSHKEY$
+TCPUSER$(N)         the SSH user on channel N; TCPCOLS(N), TCPROWS(N); SSHKEY$
 TCPKEY$(N)          the fingerprint of the key of channel N's SSH host
 TCP CLOSE [#N [, 1]]  close channel N, with 1 a reset, or every channel
 ON X GOTO N, M, ...  go on at the line of the X-th number, or GOSUB it
@@ -119,10 +122,10 @@ SCRCHR(C, R)        the character at column C, row R; SCRCOL(C, R) its colors
 SCROLL C1, R1, C2, R2  the columns C1 to C2 of rows R1 to R2 up a row
 FONT ON | OFF | CLR  show the font RAM, or the ROM, or copy the ROM to the RAM
 CHARDEF C, R, N [, N ...]  rows R on, 0 to 31, of character C: 16 pixels each
-WINDOW C1, R1, C2, R2  PRINT in that rectangle alone; WINDOW the whole screen
+SPACE page, RETURN line, Q quit                               WINDOW C1, R1, C2, R2  PRINT in that rectangle alone; WINDOW the whole screen
 TRAP N              on an error, go on at line N; TRAP alone, stop at errors
 RESUME [NEXT | N]   after TRAP: the statement again, the next, or line N
-SPACE page, RETURN line, Q quit                               ER, EL, ERR$(N)     the last error's number and line, and the text of error N
+ER, EL, ERR$(N)     the last error's number and line, and the text of error N
 DS, DS$             the last file or network failure: its number and text
 DOPEN#N, "NAME" [, W] [, S]  open the file NAME as channel N, 1 or 2; W writes
 APPEND#N, "NAME" [, S]  open the file NAME as channel N to write at its end
@@ -149,10 +152,10 @@ RPLAY(V)            the notes and rests that voice V of PLAY, 1 to 8, has left
 SAMPLE A, N, R [, M]  N words at A at R Hz; M: 0 stereo, 1 16-bit, 2 8-bit mono
 SAMPLE "NAME" [, S]  play the WAV file NAME.WAV of the card, PCM, 8 or 16 bits
 SAMPLE              stop the sample player
-RSAMPLE             the samples that SAMPLE has left to play
+SPACE page, RETURN line, Q quit                               RSAMPLE             the samples that SAMPLE has left to play
 SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
 SPRITE N, ON, B, P, EX, EY, MX, MY, C  1: behind, wide, high, mirrored, 8-bit
-SPACE page, RETURN line, Q quit                               SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
+SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites
 MOVSPR N, X, Y      the top left of sprite N to X, Y, on a grid of 640 by 512
 SPRCOLOR N, I, R, G, B  color I, 1 to 15, of sprite N: R, G, B each 0 to 255
 SPRDEF B, R, A$     row R, 0 to 31, of bitmap B: 32 hex digits, . for 0, clear

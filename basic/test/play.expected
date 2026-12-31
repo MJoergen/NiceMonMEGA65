@@ -141,56 +141,53 @@ Screen:
 |Halted
 U at the halt 000000
 exit 0
-wav: 55930 Hz, 280851 samples, the first sound at sample 21980
+wav: 55930 Hz, 281226 samples, the first sound at sample 22229
      0 ms peak 11136,   160 Hz
     50 ms peak 11136,  2500 Hz
    100 ms peak 10528,  2720 Hz
    150 ms silence x37
-  2000 ms peak 15456,    20 Hz
-  2050 ms peak 15456,   280 Hz
-  2100 ms peak 15456,   260 Hz x2
+  2000 ms peak 14208,    20 Hz
+  2050 ms peak 15456,   260 Hz x3
   2200 ms peak 15712,   240 Hz
-  2250 ms peak 15168,   260 Hz
-  2300 ms peak 15072,   260 Hz
-  2350 ms peak 12000,   300 Hz
-  2400 ms peak 10048,   520 Hz
+  2250 ms peak 15168,   280 Hz
+  2300 ms peak 15072,   240 Hz
+  2350 ms peak 14304,   300 Hz
+  2400 ms peak 10048,   500 Hz
   2450 ms peak  8144,   540 Hz
   2500 ms peak  7104,   540 Hz
-  2550 ms peak  6400,   480 Hz
+  2550 ms peak  6544,   500 Hz
   2600 ms peak 16128,   460 Hz
-  2650 ms peak 16000,   400 Hz
+  2650 ms peak 16032,   400 Hz
   2700 ms peak 15584,   400 Hz
-  2750 ms peak 11040,   380 Hz
-  2800 ms peak  7120,   460 Hz
-  2850 ms peak  3080,   300 Hz
-  2900 ms peak   638,   200 Hz
-  2950 ms peak   293,   200 Hz
-  3000 ms peak   131,   180 Hz
-  3050 ms peak    58,   200 Hz
-  3100 ms peak  5840,   320 Hz
+  2750 ms peak 11584,   380 Hz
+  2800 ms peak  7120,   480 Hz
+  2850 ms peak  3080,   280 Hz
+  2900 ms peak   678,   200 Hz
+  2950 ms peak   305,   200 Hz
+  3000 ms peak   137,   200 Hz
+  3050 ms peak    60,   200 Hz
+  3100 ms peak  5840,   300 Hz
   3150 ms peak 13408,   580 Hz
-  3200 ms peak 10272,   420 Hz
+  3200 ms peak 11072,   420 Hz
   3250 ms peak  8320,   440 Hz
-  3300 ms peak  5840,  2240 Hz
+  3300 ms peak  5840,  2080 Hz
   3350 ms peak  5824,  3960 Hz
   3400 ms peak  5824,  3860 Hz x2
   3500 ms peak  5824,  3880 Hz
-  3550 ms peak  5824,  3860 Hz x2
-  3650 ms peak  5824,  3920 Hz
-  3700 ms peak  5824,  3940 Hz x2
-  3800 ms peak  5824,  3960 Hz
-  3850 ms peak  5824,  3940 Hz
-  3900 ms peak  5824,  3920 Hz
-  3950 ms peak  5824,  3940 Hz
+  3550 ms peak  5824,  3860 Hz
+  3600 ms peak  5824,  3880 Hz
+  3650 ms peak  5824,  3900 Hz
+  3700 ms peak  5824,  3940 Hz x5
+  3950 ms peak  5824,  3920 Hz
   4000 ms peak  5824,  3960 Hz
   4050 ms peak  5824,  3920 Hz
   4100 ms peak  5824,  3940 Hz
   4150 ms peak  5824,  4000 Hz
   4200 ms peak  5824,  3940 Hz
-  4250 ms peak 13952,  4020 Hz
+  4250 ms peak 13952,  4000 Hz
   4300 ms peak 12768,  4180 Hz
-  4350 ms peak 13984,  4180 Hz
+  4350 ms peak 13984,  4200 Hz
   4400 ms peak 13952,  4180 Hz
   4450 ms peak 13216,  4180 Hz
-  4500 ms peak 13984,  4200 Hz
-  4550 ms peak 12736,  3460 Hz
+  4500 ms peak 13984,  4180 Hz
+  4550 ms peak 12736,  3640 Hz

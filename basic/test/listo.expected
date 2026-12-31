@@ -218,6 +218,7 @@ VER                 the version
 HALT                halt the core
 HELP                the statements
 PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+TAB(N), SPC(N)      in PRINT: go to column N, and print N blanks, 0 to 255
 LET V = X           set the variable V, or V$ to a string; LET may be left out
 LET V += X          add X to V, and V -= X subtracts it; A$ += B$ adds B$ to A$
 SWAP V, W           exchange the values of V and W, two numbers or two strings
@@ -259,6 +260,8 @@ CHANGE /T/ TO /U/ [, N-M]  replace T with U, asking for each line
 DATA 1, "A,B", C    the items that READ reads, numbers and strings
 READ V, W$, ...     V and W$ the next items of DATA
 RESTORE [N]         READ from the first DATA again, or from line N
+X DIV Y, X MOD Y    words: X / Y toward zero, and the remainder, with X's sign
+X AND Y, X OR Y, X XOR Y, NOT X  words, bit by bit; a comparison is -1 or 0
 ABS SGN INT FRAC SQR EXP LOG LOG2 LOG10 SIN COS TAN ASIN ACOS ATAN PI RND PEEK
 MIN(A, B) MAX(A, B)  the smaller, the larger; HYPOT(Y, X) ATAN2(Y, X); FRE(0)
 A$ + B$             LEN ASC VAL INSTR CHR$ STR$ HEX$ BIN$ LEFT$ MID$ RIGHT$
