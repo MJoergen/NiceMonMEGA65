@@ -318,6 +318,16 @@ exact.
   rounded toward zero, and an `Illegal quantity` if one does not fit a
   signed word. `WADD` and `ROR` are keywords, so they are no names of
   variables.
+- **`MULH(A, B)`** is the high word of the product of two signed words,
+  which has 64 bits: `A * B` divided by 2^32 and rounded down, so
+  `MULH(-1, 1)` is -1. It multiplies numbers in fixed point: with `K%`
+  a fraction times 2^31, `MULH(X%, K%) << 1` is `X%` times that
+  fraction. **`SAR(X, N)`** is the word `X` shifted right by `N` bits
+  with its sign kept, so `SAR(-16, 2)` is -4, where `-16 >> 2` shifts
+  zeros in. That divides by 2^N and rounds down. From 32 bits on, it is
+  0, or -1 for an `X` below 0, and an `N` below 0 is an `Illegal
+  quantity`, as for `>>`. Both take their numbers as `WADD` does, and
+  are keywords too.
 - **`FRAC(X)`** is the part of `X` after its point, with the sign of
   `X`: `FRAC(2.75)` is 0.75, and `FRAC(-2.75)` is -0.75. It is exact.
 - **`FRE(X)`** is the words that are free for the variables, the
@@ -783,7 +793,7 @@ An expression may have only:
   parentheses,
 - `ABS`, `SGN`, `INT`, `FRAC`, `SQR`, `SIN`, `COS`, `TAN`, `ASIN`,
   `ACOS`, `ATAN`, `LOG`, `LOG2`, `LOG10`, `EXP`, `MIN`, `MAX`,
-  `HYPOT`, `ATAN2`, `WADD`, and `ROR`,
+  `HYPOT`, `ATAN2`, `WADD`, `ROR`, `MULH`, and `SAR`,
 - `PEEK`, `TI`, `RND`, `KEY`, `SCRCHR`, `SCRCOL`, and `RDOT`.
 
 Anything else is the error 121, `Can't compile`, with the line of the
@@ -915,9 +925,10 @@ It does so for:
 
 - an assignment to a variable with `%`, or to an element of an array with
   `%`, of `A`, `A + B`, or `A - B`, and `+=` and `-=`
-- such an assignment of any expression of `WADD`, `ROR`, `AND`, `OR`,
-  `XOR`, `NOT`, `<<` and `>>` by a constant, and parentheses, as
-  `ROR(A%, 6) XOR ROR(B%, 11)`
+- such an assignment with `=` of any expression of `+`, `-`, `WADD`,
+  `ROR`, `MULH`, `SAR`, `AND`, `OR`, `XOR`, `NOT`, `<<`, `>>`, and
+  parentheses, as `ROR(A%, 6) XOR ROR(B%, 11)` or
+  `SAR(MULH(A%, B%) + C%, N%)`
 - a comparison of two values, as the whole condition of an `IF`, a
   `WHILE`, or an `UNTIL`
 - a subscript of one of these forms
@@ -925,11 +936,16 @@ It does so for:
   `STEP`, if any, a whole constant or a variable with `%`
 
 `A` and `B` are variables with `%`, whole constants, and, but in a
-subscript, elements of arrays with `%`. Anything else, as `I% + I% + 3`
-or `I% * 2`, takes the FPU as before, and gives the same. `WADD(I%,
-WADD(I%, 3))` stays with the processor, but a sum that does not fit a
-word is then no error. A function with
-`PEEK` or `POKE` in it computes on doubles alone.
+subscript, elements of arrays with `%`. Anything else, as `I% * 2`, takes
+the FPU as before, and gives the same. `I% << 1` stays with the
+processor. A function with `PEEK` or `POKE` in it computes on doubles
+alone.
+
+A sum may pass a word on the way to a value that fits, as `A% + B% - C%`
+may. The value is right then too: the code of such an expression has a
+second part, which computes it again on the FPU when a sum passes a word
+or a count is below 0. So it takes about twice the memory of its words,
+and `WADD`, which never passes a word, takes less.
 
 **The gain of each statement.** These are cycles of the clock on the
 MEGA65 R6, 100 for a microsecond, in a loop inside the function and
@@ -2806,7 +2822,7 @@ make names the target that failed. These are the steps:
    as well, of assignments, `IF`s, and loops, and 160 that also have
    `FOR`, arrays, `GOTO`, `PEEK`, `RND`, and `KEY`, and compares the
    variables, and the arrays, after each call too. Last come 160
-   functions on whole numbers, and 160 procedures with `LOCAL`s like
+   functions on whole numbers, and 400 procedures with `LOCAL`s like
    them, each run in two machines, of which one compiles them. It runs
    half as many `niceemu`s at a time as the host has CPUs, and at most 8.
 6. **The benchmarks.** `test/bench.py` types Rugg/Feldman's
@@ -2982,6 +2998,7 @@ make names the target that failed. These are the steps:
 | `compile4` | The ROM, with `--step-time` and `test/compile4.bas` typed | `COMPILE` of functions whose variables with `%` are words (#223): limits, steps, sums, and comparisons at the ends of a word, as lines and compiled; a `FOR` whose `STEP` is a variable with `%`, above 0, below, and 0, read once, and past a word up and down, and one whose `STEP` has no `%` (#241); each error, trapped, with the variables that it leaves, and `RESUME`; a `LOCAL` around the call, `PEEK` and `POKE`, the sieve in fewer steps, and CTRL-C in a loop without end. |
 | `compile5` | The ROM, with `--step-time` and `test/compile5.bas` typed | `COMPILE` of procedures (#231): `ENDPROC` in an `IF`, a `DO`, and a `FOR`, and `LOCAL` with and without `%`, also after an assignment, as lines and compiled; an error, trapped, with `RESUME` and `RESUME NEXT`, and the parameter and the `LOCAL` set back; calls from a function, a `FOR`, and an expression; what does not compile, with its line; a procedure in fewer steps; and CTRL-C in a loop without end, with the `LOCAL` set back. |
 | `wadd` | The ROM, with `--step-time` and `test/wadd.bas` typed | `WADD` and `ROR` (#224): sums past a word, counts of 0, 32, 64, and below 0, rounding, their errors, and `LIST`; `PACK` and `UNPACK$` (#225): strings of 0 to 5 characters, a position at and past the end, the characters 0, 128, and 255, the largest and the smallest word, the round trip both ways, and their errors; SHA-256 of `abc`, as lines and compiled, which must take less than a tenth of the steps; and expressions whose operands wait on the stack or go through the FPU, and errors, as lines and compiled. |
+| `mulh` | The ROM, with `--step-time` and `test/mulh.bas` typed | `MULH` and `SAR` (#279): products at the ends of a word, counts of 0, 31, and more, rounding, their errors, and `LIST`; sums that pass a word and come back, also in a subscript and in the limit of a `FOR`, the sign of the smallest word, shifts by a variable, a count below 0, and which error comes first, as lines and compiled; and a loop of an MP3 decoder, which must take less than a twelfth of the steps. |
 | `heap` | The ROM alone, with `test/heap.bas` typed | The room above a pinned block (#239): 41 strings of 200 characters, a channel of TCP below them, and the strings assigned again four times, then the channel closed, a function compiled below them, and the strings again, with `FRE` the same after each round. The holes (#257), which a second program finds with `PEEK`: strings below two channels that go into the longer of the holes above them; a channel that closes and listens again, with strings below it, which takes its room again; a channel that fits no hole, which goes below the strings that the sweep moved into the hole first; and a channel that fits a hole once the sweep moved the string above it into a hole higher up. |
 | `arr` | The ROM alone, with `test/arr.bas` typed | `DIM`, the elements, their errors, `LET`, `INPUT`, and `GET` of an element, `INPUT` of an element outside, `CLR` and an edit with arrays, `HIMEM` read and set, too low and too high, and below the arrays, which its `CLR` frees, the layout of an array in memory, and `LOAD` below and above `HIMEM`, in a line and in a program. |
 | `load` | The ROM, with 128K words of RAM, as on the MEGA65 | `LOAD` with the monitor's `build/hello.bin` pasted: CR LF and LF line ends, tabs, blank lines, skipped lines, a line too long, blanks after a line's 76 characters, a DEL that takes back the key after them, an address given twice, and CTRL-C. Then `SYS 0x40000` runs it. |
@@ -3056,8 +3073,8 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 1073 | 318 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1721 | 39 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 1075 | 320 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1723 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1897 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1574 | 316 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2146 | 322 |
@@ -3066,17 +3083,17 @@ table, and `make romsize` writes it again.
 | `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1164 | 5 |
 | `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1378 | 11 |
 | `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 877 | 45 |
-| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 1229 | 11 |
+| `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 1247 | 11 |
 | `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 500 | 20 |
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 1950 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 714 | 22 |
 | `basic_dbg.nasm` | The debugger: `TRACE`, `STEP`, the line shown at a stop, `BREAK`, `VARS`, `WHERE`, and `PROFILE` | 927 | 19 |
-| `basic_comp.nasm` | The compiler: `COMPILE` | 1919 | 4 |
+| `basic_comp.nasm` | The compiler: `COMPILE` | 2093 | 4 |
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
-| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1602 | 1602 |
+| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1614 | 1614 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 22082 | 2946 |
+| In all | | 22290 | 2960 |
 <!-- /romsize basic -->

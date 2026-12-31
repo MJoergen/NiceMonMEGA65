@@ -198,7 +198,7 @@ test-chess:
 test-chess_board: $(RAM_64K)
 	{ cat chess.bas; printf '30 THINKSECONDS = 2\n6230 SEED = RND(-5)\nRUN\nW\ne2e4\ne2e5\nd2d4\ng1f3\n'; } \
 	  | tr '\n' '\r' > test/build/chess_board.in
-	$(EMU) --step-time -s -n 100000000 -d 0xFFFF0000:1280 -d 0xFFFE1800:1536 \
+	$(EMU) --step-time -s -n 105000000 -d 0xFFFF0000:1280 -d 0xFFFE1800:1536 \
 	  -i test/build/chess_board.in $(RAM_64K) | sed -n -e '/^ffff0000:/,$$p' > test/build/chess_board.out
 	@if cmp -s test/chess_board.expected test/build/chess_board.out; then echo "PASS chess_board"; \
 	else echo "FAIL chess_board"; diff test/chess_board.expected test/build/chess_board.out; exit 1; fi

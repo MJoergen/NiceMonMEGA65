@@ -32,7 +32,9 @@ arrays' sums are compared after it too.
 
 After them come functions on whole numbers (issue #223), whose variables
 with % are words while the code runs: sums, comparisons, WADD, ROR, and
-the word operators (issue #224), subscripts of
+the word operators (issue #224), MULH, SAR, shifts by a variable, and
+sums inside an expression, which may pass a word on the way to a value
+that fits (issue #279), subscripts of
 W%, Q%, and P, and FOR and DO loops, near the ends of a word too, and
 with a variable that has no value yet. As the first call gives it one,
 the same program runs in two machines, of which one compiles. After each
@@ -82,7 +84,7 @@ BINARY = ["+", "-", "*", "/"] * 4 + ["^", " DIV ", " MOD ", " AND ", " OR ", " X
                                      "=", "<>", "<", ">", "<=", ">="]
 ONE = ["SIN", "COS", "TAN", "ASIN", "ACOS", "ATAN", "LOG", "LOG2", "LOG10", "EXP", "SQR", "ABS",
        "SGN", "INT", "FRAC"]
-TWO = ["MIN", "MAX", "HYPOT", "ATAN2", "WADD", "ROR"]
+TWO = ["MIN", "MAX", "HYPOT", "ATAN2", "WADD", "ROR", "MULH", "SAR"]
 
 
 ARRAYS: List[str] = []                  # the names of the arrays, for the functions with them
@@ -454,7 +456,9 @@ class Words:
         index = self.r.choice(["A% AND 3", "I%", "3 - I%", "I%", "2", "1", "0", "B% AND 3",
                                "W%(I%) AND 3", "I%", "3 - I%"])
         if self.r.random() < 0.04:
-            index = self.r.choice([self.word(), "I% + 1"])
+            index = self.r.choice([self.word(), "I% + 1", self.whole(2, False)])
+        elif self.r.random() < 0.1:
+            index = f"{self.whole(2, False)} AND 3"
         return self.r.choice([f"W%({index})", f"W%({index})", f"Q%({index}, {self.r.choice('01')})",
                               f"Q%({self.r.choice('0123')}, {index})", f"P({index})"])
 
@@ -466,6 +470,37 @@ class Words:
 
     def operand(self) -> str:
         return self.cell() if self.r.random() < 0.2 else self.word()
+
+    def whole(self, depth: int, cells: bool = True) -> str:
+        """An expression of whole numbers alone, which the code computes in
+        the processor's registers (issue #279), with sums that pass a word,
+        counts below 0, and, unless it is a subscript, elements."""
+        k = self.r.random()
+        if depth == 0 or k < 0.1:
+            if cells and self.r.random() < 0.25:
+                index = self.r.choice(["I%", "A% AND 3", "3 - I%", f"{self.whole(2, False)} AND 3"])
+                return self.r.choice([f"W%({index})", f"W%({index})", f"Q%({index}, 1)"])
+            if self.r.random() < 0.7:
+                return self.own if self.r.random() < 0.01 else self.r.choice(["A%", "B%", "C%", "D%", "X%"])
+            return self.r.choice(["1", "2", "5", "-1", "-7"] * 2 + [
+                "0x7FFFFFFF", "0x80000000", "2147483000", "0x55555555"])
+        left, right = self.whole(depth - 1, cells), self.whole(depth - 1, cells)
+        if k < 0.5:
+            return f"{left} {self.r.choice('+-')} {right}"
+        if k < 0.6:
+            return f"({left})"
+        if k < 0.68:
+            return f"MULH({left}, {right})"
+        if k < 0.84:
+            count = self.r.choice([str(self.r.randint(0, 33)), f"({right} AND 31)", "C%", "I% + 1", right])
+            return self.r.choice([f"SAR({left}, {count})", f"{left} << {count}", f"{left} >> {count}"])
+        if k < 0.88:
+            return f"-{self.whole(0, cells)}" if self.r.random() < 0.5 else f"-({left})"
+        if k < 0.92:
+            return f"NOT {left}"
+        if k < 0.95:
+            return f"WADD({left}, {right})"
+        return f"{left} {self.r.choice(['AND', 'OR', 'XOR'])} {right}"
 
     def bits(self, depth: int) -> str:
         """An expression that stays in the processor's registers, of WADD,
@@ -490,9 +525,11 @@ class Words:
 
     def x(self) -> str:
         k = self.r.random()
-        if k < 0.25:
+        if k < 0.15:
             return self.bits(self.r.randint(1, 4))
-        if k < 0.35:
+        if k < 0.4:
+            return self.whole(self.r.randint(1, 4))
+        if k < 0.5:
             return self.operand()
         if k < 0.85:
             return f"{self.operand()} {self.r.choice('++-*')} {self.operand()}"
@@ -531,7 +568,7 @@ class Words:
                     ("-2147483646", "0x80000000", " STEP -1"), ("A%", "B%", ""), ("A%", "B% - 1", ""),
                     ("0", "7", " STEP 3"), ("0", "3", " STEP 0.75"), ("0", "3", " STEP C%"),
                     ("1", "3.5", ""), ("5", "1", ""), ("X%", "X% + 2", " STEP 1"),
-                    ("0", "2147483647", " STEP 0x7FFFFFFF"), ("0", "W%(1)", ""), (self.x(), self.x(), "")])
+                    ("0", "2147483647", " STEP 0x7FFFFFFF"), ("0", "W%(1)", ""), ("A%", "A% + D% - B% + C%", ""), (self.x(), self.x(), "")])
                 self.put(f"FOR {v} = {first} TO {last}{step}: I% = {v} AND 3")
                 self.guard()
                 self.block(self.r.randint(1, 3), depth + 1)
@@ -581,7 +618,7 @@ def worded(r: random.Random, k: int, proc: bool = False) -> List[str]:
             f.put(f"DEF FNF{k}(X%,Y): G% = 0")
         f.block(r.randint(2, 6), 0)
         f.put(f"R = {f.x()}: ENDPROC" if proc else f"= {f.x()}")
-        if len(f.text) < 100:
+        if len(f.text) < 100 and max(map(len, f.text)) <= MAX_LINE:
             return f.text
 
 

@@ -54,7 +54,7 @@ syn keyword nicebasicOperator    AND OR XOR NOT DIV MOD
 " The functions, and the values without parentheses
 syn keyword nicebasicFunction ABS SGN INT FRAC SQR PEEK SIN COS TAN ASIN ACOS
 syn keyword nicebasicFunction ATAN ATAN2 HYPOT LOG LOG2 LOG10 EXP RND PI MIN MAX
-syn keyword nicebasicFunction WADD ROR FRE USR POINTER TAB SPC
+syn keyword nicebasicFunction WADD ROR MULH SAR FRE USR POINTER TAB SPC
 syn keyword nicebasicFunction LEN ASC VAL INSTR RINSTR CHR$ STR$ HEX$ BIN$
 syn keyword nicebasicFunction LEFT$ MID$ RIGHT$ STRING$ UPPER$ LOWER$ TRIM$
 syn keyword nicebasicFunction PACK UNPACK$ TIME$ TI ER EL ERR$ DS DS$

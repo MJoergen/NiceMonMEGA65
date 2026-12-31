@@ -101,6 +101,7 @@ TCP CLOSE [#N [, 1]]  close channel N, with 1 a reset, or every channel
 ON X GOTO N, M, ...  go on at the line of the X-th number, or GOSUB it
 ON FRAME GOSUB N    call line N before a statement once a frame; ON FRAME OFF
 WADD(A, B), ROR(X, N)  words: the sum that wraps, X rotated right by N bits
+MULH(A, B), SAR(X, N)  words: the product's high word, X >> N with its sign
 DEF FNA(X) = E      the function FNA of X, as FNA(2); FNA$ gives a string
 DO [WHILE X]        the statements up to LOOP while X, or DO UNTIL X
 LOOP [UNTIL X]      back to DO, until X, or LOOP WHILE X
@@ -121,8 +122,8 @@ CHAR C, R, A$ [, F [, B]]  A$ at column C, row R, in colors 0 to 15; no cursor
 SCRCHR(C, R)        the character at column C, row R; SCRCOL(C, R) its colors
 SCROLL C1, R1, C2, R2  the columns C1 to C2 of rows R1 to R2 up a row
 FONT ON | OFF | CLR  show the font RAM, or the ROM, or copy the ROM to the RAM
-CHARDEF C, R, N [, N ...]  rows R on, 0 to 31, of character C: 16 pixels each
-SPACE page, RETURN line, Q quit                               WINDOW C1, R1, C2, R2  PRINT in that rectangle alone; WINDOW the whole screen
+SPACE page, RETURN line, Q quit                               CHARDEF C, R, N [, N ...]  rows R on, 0 to 31, of character C: 16 pixels each
+WINDOW C1, R1, C2, R2  PRINT in that rectangle alone; WINDOW the whole screen
 TRAP N              on an error, go on at line N; TRAP alone, stop at errors
 RESUME [NEXT | N]   after TRAP: the statement again, the next, or line N
 ER, EL, ERR$(N)     the last error's number and line, and the text of error N
@@ -151,8 +152,8 @@ TEMPO N             PLAY's tempo, 1 to 255: a whole note is 19.22 / N seconds
 RPLAY(V)            the notes and rests that voice V of PLAY, 1 to 8, has left
 SAMPLE A, N, R [, M]  N words at A at R Hz; M: 0 stereo, 1 16-bit, 2 8-bit mono
 SAMPLE "NAME" [, S]  play the WAV file NAME.WAV of the card, PCM, 8 or 16 bits
-SAMPLE              stop the sample player
-SPACE page, RETURN line, Q quit                               RSAMPLE             the samples that SAMPLE has left to play
+SPACE page, RETURN line, Q quit                               SAMPLE              stop the sample player
+RSAMPLE             the samples that SAMPLE has left to play
 SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
 SPRITE N, ON, B, P, EX, EY, MX, MY, C  1: behind, wide, high, mirrored, 8-bit
 SPRITE N, OFF       hide sprite N; SPRITE OFF hides all the sprites

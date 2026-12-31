@@ -917,7 +917,7 @@ forms that it takes.
   runs, and an error never comes back into it.
 - **Words in memory, not in registers.** By the model, registers would
   save 13 percent more, but the ROM's routines use most of them.
-- **No form needs two versions of the code.** An assignment takes one sum
+- **No form needs two versions of the code** (until #279, below). An assignment takes one sum
   or difference, whose overflow is the `Illegal quantity` that the store
   gives. A limit of a `FOR` beyond a word is no error, so it becomes the
   largest word, or the smallest, which the variable cannot pass either.
@@ -975,6 +975,27 @@ A block of SHA-256 (`basic/test/wadd.bas`) takes 0.43 ms compiled and
 Nearly all of the gain is `WADD`'s. `ROR` is in as it reads better.
 The four additions of #224 and #226 take 260 words of the ROM with their
 help.
+
+**Whole expressions as words** (#279's stage 1). `MULH`, `SAR`, shifts by
+a variable, and `+` and `-` at any place join the tree of `cw_ops`.
+
+- **The error of a sum cannot come at once.** In `A% + B% - C%` the first
+  sum may pass a word and the value still fit, and in `A% + B% + W%(9)`
+  the `Bad subscript` comes first as lines. So a sum in the middle, a
+  count that may be below 0, and the sign of a word jump to a second code
+  of the whole expression, on the FPU, which is that of before. It gives
+  the lines' value and error by its making, and no operand of such an
+  expression changes anything, so it may run twice.
+- **The last operator of the expression** needs none of it, as its
+  overflow is the store's `Illegal quantity`.
+- **The cost is memory, not time**: the check of a sum is one instruction
+  that is not taken, and the second code lies behind a jump. The code of
+  an expression with such a sum is about twice as long.
+- **The limit of a `FOR`** always has the second code, which takes a limit
+  past a word as the largest word or the smallest.
+- **`+=` and `-=`** still take one operand, and a comparison two, as words.
+
+It takes 208 words of the ROM with the help, and leaves 238 free.
 
 A subscript's whole check in the code, with no call, is refused: it would
 save some 10 to 15 cycles of an element, by an estimate, and make each

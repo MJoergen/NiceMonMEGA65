@@ -197,7 +197,7 @@ Checks, in this order:
     - BASIC's CHAR (#196) writes two characters in yellow on blue, which
       SCRCHR and SCRCOL read back from the screen's words, and SCROLL
       moves a row of two up, with its colors (#226)
-    - BASIC's WADD and ROR (#224) of two words
+    - BASIC's WADD and ROR (#224), and MULH and SAR (#279), of two words
     - BASIC's pictures (#204): GRAPHIC, DOT, RDOT, and PALETTE draw in
       the chunky, the bitmap, and the high-resolution mode (#255) and
       read the pixels and the palette back on the MEGA65, and give No
@@ -3290,15 +3290,16 @@ def test_basic_addr(link: Link) -> None:
 CHAR_LINE = ('CHAR 70, 20, "HW", 7, 6: PRINT "CHAR "; SCRCHR(70, 20); " "; '
              'SCRCHR(71, 20); " "; HEX$(SCRCOL(71, 20))')
 # The same two a row up (#226), on one line, as the typed lines scroll the
-# screen, and the functions of words (#224)
+# screen, and the functions of words (#224, #279)
 SCROLL_LINE = ('CHAR 70, 20, "HW", 7, 6: SCROLL 70, 19, 71, 20: '
                'PRINT "SCROLL "; SCRCHR(70, 19); " "; SCRCHR(71, 20); " "; HEX$(SCRCOL(71, 19))')
-WADD_LINE = 'PRINT "WADD "; WADD(0x7FFFFFFF, 1); " "; HEX$(ROR(0x12345678, 8))'
+WADD_LINE = ('PRINT "WADD "; WADD(0x7FFFFFFF, 1); " "; HEX$(ROR(0x12345678, 8)); " "; '
+             'MULH(-65536, 131072); SAR(-16, 2)')
 
 
 def test_basic_char(link: Link) -> None:
     """BASIC's CHAR, SCRCHR, and SCRCOL (#196), SCROLL (#226), and WADD and
-    ROR (#224), with BASIC at READY.:
+    ROR (#224), and MULH and SAR (#279), with BASIC at READY.:
     CHAR_LINE prints the codes of H and W and the colors of yellow on
     blue, as the screen's words hold them."""
     said = basic_says(link, CHAR_LINE, 5.0)
@@ -3311,8 +3312,8 @@ def test_basic_char(link: Link) -> None:
           rows[:1] == ["SCROLL 72 32 0000FFF0"], repr(said))
     said = basic_says(link, WADD_LINE, 5.0)
     rows = [r for r in said.split("\r\n") if r]
-    check("BASIC's WADD wraps, and ROR rotates", rows[:1] == ["WADD -2147483648 78123456"],
-          repr(said))
+    check("BASIC's WADD wraps, ROR rotates, and MULH and SAR keep the sign",
+          rows[:1] == ["WADD -2147483648 78123456 -2-4"], repr(said))
 
 
 # Lines typed with the cursor keys of a terminal (#187), the line that

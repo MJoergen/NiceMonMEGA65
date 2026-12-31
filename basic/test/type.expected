@@ -660,6 +660,7 @@ TCP CLOSE [#N [, 1]]  close channel N, with 1 a reset, or every channel
 ON X GOTO N, M, ...  go on at the line of the X-th number, or GOSUB it
 ON FRAME GOSUB N    call line N before a statement once a frame; ON FRAME OFF
 WADD(A, B), ROR(X, N)  words: the sum that wraps, X rotated right by N bits
+MULH(A, B), SAR(X, N)  words: the product's high word, X >> N with its sign
 DEF FNA(X) = E      the function FNA of X, as FNA(2); FNA$ gives a string
 DO [WHILE X]        the statements up to LOOP while X, or DO UNTIL X
 LOOP [UNTIL X]      back to DO, until X, or LOOP WHILE X

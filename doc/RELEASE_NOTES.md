@@ -23,6 +23,20 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 ## V4.1.1 (unreleased)
 
+**Upgrade notes.**
+
+- `MULH` and `SAR` are new keywords of BASIC, so a saved program with a
+  variable or an array of such a name gets a `Syntax error`.
+
+**New.**
+
+- BASIC's `MULH(A, B)` is the high word of the product of two words, for
+  numbers in fixed point, and `SAR(X, N)` shifts a word right and keeps
+  its sign ([basic/README.md](../basic/README.md#numbers)).
+- `COMPILE` computes `+` and `-` at any place in an expression of whole
+  numbers, and `<<` and `>>` by a variable, with the processor and not
+  the FPU ([basic/README.md](../basic/README.md#the-speed-of-compiled-code)).
+
 **Fixed.**
 
 - `HELP` had no line for `DIV`, `MOD`, `AND`, `OR`, `XOR`, and `NOT`, nor

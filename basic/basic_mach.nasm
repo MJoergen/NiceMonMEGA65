@@ -560,7 +560,9 @@ ch_color
 ; blue times 4096 plus the foreground's. Off the screen is an Illegal
 ; quantity. RDOT's token goes on to p_rdot. WADD(A, B), the sum of two
 ; words modulo 2^32, and ROR(X, N), X rotated right by N modulo 32 bits,
-; come here too (issue #224).
+; come here too (issue #224), and so do MULH(A, B), bits 63..32 of the
+; signed product, and SAR(X, N), X shifted right by N bits with its sign
+; shifted in, with an N below 0 an Illegal quantity, as for >> (#279).
 p_scr
                 CMP     R1, T_RDOT
         ?Z      JMP     p_rdot
@@ -575,12 +577,27 @@ p_scr
                 CMP     R2, T_ROR
         ?Z      ROR     @FPU_X_W, R1, R3
         ?Z      RET
+                CMP     R2, T_MULH
+        ?Z      JMP     p_mulh
+                CMP     R2, T_SAR
+        ?Z      JMP     p_sar
                 CALL    scr_cell
                 MOVE    R1, @R3
                 CMP     R2, T_SCRCOL
         ?!Z     AND     R1, R1, 0xFF
         ?Z      SHR     R1, R1, 8
                 MOVE    @FPU_X_W, R1
+                RET
+p_mulh
+                MOVE    @MPU_A, R1
+                MOVE    @MPU_B, R3
+                MOVE    @FPU_X_W, @MPU_SHI
+                RET
+p_sar
+                TST     R3
+        ?N      JMP     err_quant
+                C<0[M]  R0, R1, 1
+                C>0     @FPU_X_W, R1, R3
                 RET
 
 ; CURSOR ON, CURSOR OFF, and CURSOR [ON, | OFF,] C, R [, S]: the cursor

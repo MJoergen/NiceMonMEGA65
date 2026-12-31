@@ -104,6 +104,7 @@ CMD_GE          .EQU    0x061C          ; CMP 6, Y >= X
 FPU_ADD         .EQU    0x10
 MPU_A           .EQU    0xFFFFFF20      ; the math unit: A,
 MPU_B           .EQU    0xFFFFFF21      ; B,
+MPU_SHI         .EQU    0xFFFFFF23      ; bits 63..32 of A times B, signed,
 MPU_LO          .EQU    0xFFFFFF24      ; and A times B, unsigned, bits 31..0,
 MPU_HI          .EQU    0xFFFFFF25      ; and 63..32,
 MPU_UREM        .EQU    0xFFFFFF29      ; and the remainder of A / B, unsigned

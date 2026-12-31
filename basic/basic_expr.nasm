@@ -34,7 +34,8 @@
 ;            (issue #228), which take none; with FN_TWO
 ;            and no FPU command, 0x10000 for SCRCHR and 0x20000 for SCRCOL
 ;            (issue #196), 0x30000 for RDOT (issue #204), and 0x40000 for
-;            WADD and 0x50000 for ROR (issue #224); with FN_TWO, MIN and MAX; 0x20000 for FRE, and
+;            WADD and 0x50000 for ROR (issue #224), and 0x60000 for MULH
+;            and 0x70000 for SAR (issue #279); with FN_TWO, MIN and MAX; 0x20000 for FRE, and
 ;            0x30000 and FMOD for FRAC, which pushes 1 first, and
 ;            0x40000 for POINTER, which takes a variable (issue #206)
 ;   K_NOT    NOT, with its FPU command
@@ -232,6 +233,10 @@ T_SCRCOL        .EQU    K_FN*K+FN_TWO+0x20000
 T_RDOT          .EQU    K_FN*K+FN_TWO+0x30000
 T_WADD          .EQU    K_FN*K+FN_TWO+0x40000
 T_ROR           .EQU    K_FN*K+FN_TWO+0x50000
+T_MULH          .EQU    K_FN*K+FN_TWO+0x60000
+T_SAR           .EQU    K_FN*K+FN_TWO+0x70000
+FPU_MIN         .EQU    0x17
+FPU_MAX         .EQU    0x18
 FN_TWO          .EQU    0x100000        ; a function of two arguments
 T_TAB           .EQU    K_PRT*K
 T_SPC           .EQU    K_PRT*K+1
@@ -266,7 +271,7 @@ KW_TOK
                 .DAT    T_LISTEN, T_TCPS, T_TCPSTATE, T_TCPIPS, T_RDOT
                 .DAT    K_SNUM*K+10, T_WADD, T_ROR, T_FRAMEL, K_SNUM*K+11, K_SFN*K+21, T_TLS
                 .DAT    T_SSH, K_SFN*K+22, K_SNUM*K+12, K_SNUM*K+13, T_SSHKS
-                .DAT    T_IPS, T_MACS, K_SFN*K+26
+                .DAT    T_IPS, T_MACS, K_SFN*K+26, T_MULH, T_SAR
 KW_TOK_END
 
 ; The characters of one-character tokens, each with its token
@@ -1193,8 +1198,8 @@ p_fre
 
 ; p_two: HYPOT(Y, X), ATAN2(Y, X), MIN(A, B), and MAX(A, B), with the
 ; token on the stack: both pushed, and the FPU's command on them; or SCRCHR(C, R),
-; SCRCOL(C, R), RDOT(X, Y), WADD(A, B), and ROR(X, N), whose token has
-; no command
+; SCRCOL(C, R), RDOT(X, Y), WADD(A, B), ROR(X, N), MULH(A, B), and
+; SAR(X, N), whose token has no command
 p_two
                 CMP     @R8++, T_LPAR
         ?!Z     JMP     err_syntax

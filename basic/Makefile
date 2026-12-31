@@ -628,6 +628,14 @@ LOAD_TAIL = \rload\r41001 7\003sys 0x40000\rdump 0x41000, 4\rdump 0x5C7FF, 1\rha
 # lines and compiled, which must take less than a tenth of the steps;
 # and expressions with AND, OR, XOR, NOT, and shifts, whose operands wait
 # on the stack, or which go through the FPU, and errors, both ways.
+# mulh: MULH and SAR (issue #279), test/mulh.bas typed line by line, with
+# --step-time. Products at the ends of a word, counts of 0, 31, and more,
+# numbers rounded toward zero, and their errors; sums inside an
+# expression that pass a word and come back, in a subscript and in the
+# limit of a FOR too, the sign of the smallest word, shifts by a
+# variable, a count below 0, and which error comes first, as lines and
+# compiled; and a loop of an MP3 decoder, which must take less than a
+# twelfth of the steps, as it does in words alone.
 # compile3: COMPILE of FOR, arrays, GOTO, PEEK, POKE, TI, KEY, and RND
 # (stage 3, issue #222), test/compile3.bas typed line by line, with
 # --step-time. FOR with each sign of the step, a fraction, and a limit
@@ -1120,7 +1128,7 @@ BASIC_TESTS  = cmds basic expr funcs prog keys edit long move view redo \
                lines arr str struct proc mach frame snd inst play loop \
                sample wav snd_none trap int kw sfn swap spr char window graphic font dbg \
                find pack listo sect usr load load_emu load_64k time files prof \
-               dir data cd enter type compile compile2 compile3 compile4 compile5 wadd heap
+               dir data cd enter type compile compile2 compile3 compile4 compile5 wadd mulh heap
 TESTS        = $(SCRIPT_TESTS) $(BASIC_TESTS) $(TESTS_64K:%=%_64k)
 
 test:
@@ -1169,7 +1177,7 @@ test-web test-udp test-tcp test-tcprace test-tcpstates: test-%:
 TYPED      = tr '\n' '\r' < test/$*.bas
 TYPED_HALT = $(TYPED); printf 'HALT\r'
 TYPED_IN   = tr '\n' '\r' < test/$*.in
-$(foreach t,char window wadd graphic heap listo sect usr frame inst play loop sample wav,\
+$(foreach t,char window wadd mulh graphic heap listo sect usr frame inst play loop sample wav,\
   $(eval INPUT_$(t) = $$(TYPED_HALT)))
 $(foreach t,files data cd enter,$(eval INPUT_$(t) = $$(TYPED_IN)))
 INPUT_cmds = printf '$(CMDS)'
@@ -1208,11 +1216,11 @@ INPUT_load = printf '$(LOAD_HEAD)'; \
 # The options of niceemu, OPTS_NAME, the step limit where it is not
 # MAX_STEPS, STEPS_NAME, the program after the ROM, PROG_NAME, and the
 # card that slot 0 gets a copy of, BASE0_NAME
-$(foreach t,str mach frame swap dbg prof time files sect cd enter compile compile3 compile4 compile5 wadd,$(eval OPTS_$(t) = --step-time))
+$(foreach t,str mach frame swap dbg prof time files sect cd enter compile compile3 compile4 compile5 wadd mulh,$(eval OPTS_$(t) = --step-time))
 $(foreach t,sample wav,$(eval OPTS_$(t) = --step-time --pcm-wav $(BUILD)/$(t).wav))
 $(foreach t,snd inst play loop compile2,$(eval OPTS_$(t) = --step-time --wav $(BUILD)/$(t).wav))
 OPTS_snd_none = --no-sound
-$(foreach t,listo dbg prof loop data type compile compile2 compile4 wadd cmds basic,$(eval STEPS_$(t) = $(MAX_STEPS_LONG)))
+$(foreach t,listo dbg prof loop data type compile compile2 compile4 wadd mulh cmds basic,$(eval STEPS_$(t) = $(MAX_STEPS_LONG)))
 STEPS_compile3 = 60000000
 PROG_usr      = $(BUILD)/usr.bin
 PROG_load     = $(BUILD)/ram128k.bin
