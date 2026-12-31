@@ -5,6 +5,13 @@ paths:
 
 # The Vivado builds
 
+- `Makefile.inc` is the Vivado build, `rompatch.tcl` its patch of the
+  ROM alone, `common/` the clocks and the XADC's noise
+  (`xadc_noise.vhd`, #230), `mega65/` what the R3 and R6 share
+  (keyboard, DAC, HDMI), and `r3/`, `r6/`, and `nexys4ddr/` the boards.
+  `ROM_CUT` of `synth/nexys4ddr/Makefile` cuts a bitstream's ROM to the
+  Nexys4DDR's 32K words. `synth/HISTORY.md` has the history of the
+  numbers of `synth/README.md`.
 - Vivado 2025.1 is at `/opt/Xilinx/2025.1/Vivado` (`VIVADO_DIR` in
   `synth/Makefile.inc`); it is not on PATH. A build is `make r6`, `make r3`,
   or `make nexys4ddr` in the top directory, with the monitor, BASIC, and

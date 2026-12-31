@@ -155,7 +155,8 @@ default). The simulation of each core is built in `sim/build/pipeline` or
 set for the pipelined core, so the multi-cycle core has room to spare.
 
 The rules that every change follows are in [CLAUDE.md](CLAUDE.md), under
-"Rules and pitfalls", and the VHDL style is in
+"Rules and pitfalls", with those of one folder in
+[.claude/rules/](.claude/rules/), and the VHDL style is in
 [CODING_STYLE.md](doc/CODING_STYLE.md). For the boards' builds, see
 [synth/](synth/README.md).
 
@@ -196,10 +197,10 @@ The rules that every change follows are in [CLAUDE.md](CLAUDE.md), under
 | [CODING_STYLE.md](doc/CODING_STYLE.md) | The style of the VHDL, which `make lint` checks as far as vsg can. |
 | [RELEASE_NOTES.md](doc/RELEASE_NOTES.md) | The releases, newest first, with what changed in each. [RELEASE.md](doc/RELEASE.md) is how to make one. |
 | [core.mk](core.mk) | Picks the source files of the core, from `NICE`, for the Makefiles of `sim/` and `synth/`. |
-| [.claude/rules/synth.md](.claude/rules/synth.md) | Notes for Claude Code on the Vivado builds: where Vivado is, how to build, and what to check after a build. |
+| [.claude/rules/](.claude/rules/) | Notes for Claude Code on the work in a folder, each with the folder's files and its pitfalls, which Claude Code reads when it opens a file there: `src.md` for `src/`, `sim/`, and `formal/`, `synth.md` for the Vivado builds, with where Vivado is, how to build, and what to check after a build, `tools.md` for `tools/` and the debug link, `rom.md` for `monitor/`, `basic/`, and `tls/`, and `programs.md` for the demo and the examples. |
 | [vsg.yml](vsg.yml) | The configuration of `make lint`, which checks the VHDL against [CODING_STYLE.md](doc/CODING_STYLE.md). |
 | [mypy.ini](mypy.ini) | The configuration of `make typecheck`, `mypy --strict` on the Python files that it lists: `tools/`, `font/`, `sim/gen_decode.py`, `tls/x509.py`, `tls/roots.py`, and scripts of `examples_basic/`, `monitor/test/`, `basic/test/`, and `tls/test/`. |
-| [CLAUDE.md](CLAUDE.md) | Instructions for Claude Code: the commands, the layout, and the pitfalls. |
+| [CLAUDE.md](CLAUDE.md) | Instructions for Claude Code: the documents, the commands, a map of the folders, and the rules of every change. |
 | [.github/workflows/ci.yml](.github/workflows/ci.yml) | The CI: `make -C sim test` and `make cosimtest` on both cores, with niceemu built for its step counts, `make examples`, the tests of the demo, the monitor, BASIC, and the TLS image, `make linktest`, `make tftptest`, `make tcptest`, `make httptest`, `make tlstest`, `make sshtest`, `make tcpsoak`, `make weathertest`, `make sdtest`, `make screenshottest`, `make viewtest`, `make formal`, `make lint`, and `make typecheck`. It cannot run `make hwtest` or build a bitstream. |
 
 ### What is in src/
