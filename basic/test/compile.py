@@ -447,6 +447,7 @@ class Words:
         self.fors = 0
         self.own = f"U{k}%"             # a variable of this function alone, with no value yet
         self.ret = "ENDPROC" if proc else "= G%"  # how it returns
+        self.ports = r.random() < 0.4   # PEEK and POKE of the I/O page
         self.jumps = r.random() < 0.5   # a GOTO makes the code forget at each line what it knew
 
     def put(self, text: str) -> None:
@@ -488,7 +489,27 @@ class Words:
             return self.name()
         return self.r.choice(WORDS)
 
+    def port(self) -> str:
+        """PEEK of a word of the I/O page: 0xFFFFFF01 counts its own reads,
+        so an expression that the code computes twice would differ, and
+        the others are memory (issue #279)."""
+        return f"PEEK(0xFFFFFF0{self.r.choice('1123')})"
+
+    def start(self) -> None:
+        """Lines with ports at the start of the function, as most end with an
+        error before they get far. Some sums pass a word after a read, and
+        come back."""
+        for _ in range(self.r.randint(1, 3)):
+            a, b = self.port(), self.port()
+            x = self.r.choice([f"{a} + 0x7FFFFFFF - 0x7FFFFFF0", f"{a} - {b}", f"{a} + 0x7FFFFFF0 + {b} - 0x7FFFFFF0",
+                               f"({a} << 16) OR ({b} AND 0xFFFF)", f"{a} + {b} * 2", f"MULH({a}, {b} << 28)",
+                               f"D% - ({a} + 0x7FFFFFFF) + 0x7FFFFFFF", f"{a} + 0x7FFFFFFF"])
+            target = self.r.choice(["C% =", "D% =", "D% +=", "POKE 0xFFFFFF02,", "POKE 0xFFFFFF03,", "IF 20 <"])
+            self.put(f"{target} {x}" + (" THEN D% = 7" if target[0] == "I" else ""))
+
     def operand(self) -> str:
+        if self.ports and self.r.random() < 0.15:
+            return self.port()
         return self.cell() if self.r.random() < 0.2 else self.word()
 
     def whole(self, depth: int, cells: bool = True) -> str:
@@ -497,6 +518,8 @@ class Words:
         counts below 0, and, unless it is a subscript, elements."""
         k = self.r.random()
         if depth == 0 or k < 0.1:
+            if self.ports and self.r.random() < 0.15:
+                return self.port()
             if cells and self.r.random() < 0.25:
                 index = self.r.choice(["I%", "I%", "I% + 1", "I% - 1", "3", "0", "A% AND 3", "3 - I%",
                                        f"{self.whole(2, False)} AND 3"])
@@ -565,6 +588,8 @@ class Words:
         return self.x() if k < 0.2 else test
 
     def statement(self) -> str:
+        if self.ports and self.r.random() < 0.15:
+            return f"POKE 0xFFFFFF0{self.r.choice('23')}, {self.x()}"
         target = self.cell() if self.r.random() < 0.3 else self.name()
         return f"{target} {self.r.choice(['=', '=', '=', '+=', '-='])} {self.x()}"
 
@@ -686,6 +711,8 @@ def worded(r: random.Random, k: int, proc: bool = False) -> List[str]:
             f.put(f"DEF FNF{k}(X%,Y): G% = 0")
         if isinstance(f, Bounds):
             f.put("A% = A% AND 3: B% = B% AND 5: I% = I% AND 3")
+        if f.ports:
+            f.start()
         f.block(r.randint(2, 6), 0)
         f.put(f"R = {f.x()}: ENDPROC" if proc else f"= {f.x()}")
         if len(f.text) < 100 and max(map(len, f.text)) <= MAX_LINE:
@@ -728,11 +755,11 @@ def check_words(emu: str, rom: str, r: random.Random, programs: int,
                 one += [f"A%={r.randint(-3, 5)}:B%={r.choice(['2', '3', '-1', '2147483647'])}:C%=1:"
                         "D%=-4:I%=2:G%=0:R=0",
                         "FOR K=0 TO 3:P(K)=K*1.5-1:W%(K)=K-1:Q%(K,0)=K-2:Q%(K,1)=3-K:NEXT",
-                        "FOR K=0 TO 9:V%(K)=K-2:NEXT",
+                        "FOR K=0 TO 9:V%(K)=K-2:NEXT:POKE 0xFFFFFF01,K:POKE 0xFFFFFF02,K-9:POKE 0xFFFFFF03,-1",
                         f"PROCF{k}{args}:?R" if proc else f"?FNF{k}{args}",
                         '?A%;" ";B%;" ";C%;" ";D%;" ";I%;" ";G%',
                         'FOR K=0 TO 3:?P(K);" ";W%(K);" ";Q%(K,0);" ";Q%(K,1);" ";:NEXT:?',
-                        'FOR K=0 TO 9:?V%(K);" ";:NEXT:?',
+                        'FOR K=0 TO 9:?V%(K);" ";:NEXT:FOR K=1 TO 3:?PEEK(0xFFFFFF00+K);" ";:NEXT:?',
                         f"?U{k}%"]
                 if c == 0 and not early[k]:
                     one.append(f"COMPILE {name}{k}")

@@ -686,7 +686,7 @@ seconds:
 
 A value from 10000 up is a win that the computer has found, and one
 from -10000 down a loss that it cannot avoid. With 6 moves ahead, a
-game of the computer against itself takes 18.5 seconds on the MEGA65 R6
+game of the computer against itself takes 18.7 seconds on the MEGA65 R6
 with `DRAWN = 0`, with the same moves as in `niceemu`: 0.5 seconds a move
 on average, less as the board fills up (measured 2027-01-01). With the procedures as
 lines, without line 50's `COMPILE` of them, it took 56 seconds, 1.4
@@ -829,7 +829,7 @@ one from -10000000 down a loss that it cannot avoid. 9999998 and
 9999999, and their negatives, are a win or a loss that it sees one
 move past its depth: two fours that cannot both be blocked, or a four
 that wins at the next move. With 3 moves ahead, a game of the
-computer against itself takes 6.0 seconds on the MEGA65 R6, with the
+computer against itself takes 6.1 seconds on the MEGA65 R6, with the
 same moves as in `niceemu`: 0.2 seconds a move on average, less once a
 win is in sight (measured 2027-01-01). With the procedures as lines,
 without line 60's `COMPILE` of them, it took 35 seconds, 1.1 seconds a

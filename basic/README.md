@@ -955,8 +955,16 @@ It does so for:
 `A` and `B` are variables with `%`, whole constants, and, but in a
 subscript, elements of arrays with `%`. Anything else, as `I% * 2`, takes
 the FPU as before, and gives the same. `I% << 1` stays with the
-processor. A function with `PEEK` or `POKE` in it computes on doubles
-alone.
+processor.
+
+`PEEK` and `POKE` take one instruction or two when the address is a
+constant in hex in the I/O page, `0xFFFFFF00` to `0xFFFFFFFF`, such as
+`POKE 0xFFFFFF0A, A%`, which plays a sample. A `PEEK` there may stand
+where `A` does, and a register that changes as it is read is read once
+for each `PEEK`, in the order of the text. A function with any other
+`PEEK` or `POKE` computes on doubles alone. That includes one with the
+registers of the math unit, `0xFFFFFF20` to `0xFFFFFF3F`, or of the FPU,
+`0xFFFFFF88` to `0xFFFFFF8F`, which compiled code uses itself.
 
 **A subscript is checked once.** `A%(I%)` and `A%(I% + 3)`, with `I%` in
 a register, each compare the subscript with the size of the array, and
@@ -1065,8 +1073,8 @@ the same moves either way:
 
 | On the MEGA65 R6 | As lines | Compiled |
 |---|---:|---:|
-| Connect Four, 6 moves ahead, 39 moves, with no pictures | 56.5 s | 18.5 s |
-| Gomoku, 3 moves ahead, 32 moves | 34.8 s | 6.0 s |
+| Connect Four, 6 moves ahead, 39 moves, with no pictures | 56.5 s | 18.7 s |
+| Gomoku, 3 moves ahead, 32 moves | 34.8 s | 6.1 s |
 
 These procedures have few variables with `%`, so they gain less than the
 sieve.
@@ -1087,6 +1095,8 @@ compiled sieve 2.5.
   A(I)`, and then `E`.
 - Put the `DIM` of each array before the `COMPILE`.
 - Use few variables with `%` in the innermost loop, seven at most.
+- Write the address of a `PEEK` or a `POKE` of the I/O page as a constant
+  in hex, and put one of another address in a function of its own.
 - Write `%` on every variable that counts, or that is a subscript, and on
   the function's parameters too, `DEF FNS(N%)`. Without `COMPILE`, a `%`
   costs a little time.
@@ -2863,7 +2873,8 @@ make names the target that failed. These are the steps:
    functions on whole numbers, and 400 procedures with `LOCAL`s like
    them, each run in two machines, of which one compiles them. Half of
    these use elements whose subscripts change between two uses, to find
-   a check that is left out where it is needed. It runs
+   a check that is left out where it is needed. Some have `PEEK` and
+   `POKE` of the I/O page, one of a register that counts its reads. It runs
    half as many `niceemu`s at a time as the host has CPUs, and at most 8.
 6. **The benchmarks.** `test/bench.py` types Rugg/Feldman's
    benchmarks 1 to 8, the sieve, and `str.bas`, which fills the heap
@@ -3041,6 +3052,7 @@ make names the target that failed. These are the steps:
 | `mulh` | The ROM, with `--step-time` and `test/mulh.bas` typed | `MULH` and `SAR` (#279): products at the ends of a word, counts of 0, 31, and more, rounding, their errors, and `LIST`; sums that pass a word and come back, also in a subscript and in the limit of a `FOR`, the sign of the smallest word, shifts by a variable, a count below 0, and which error comes first, as lines and compiled; and a loop of an MP3 decoder, which must take less than a twelfth of the steps. |
 | `fixed` | The ROM, with `--step-time` and `test/fixed.bas` typed | `COMPILE` of the elements of arrays at their place (#279), as lines and compiled: subscripts that are constants, a variable plus or minus one, an element, and one that changes in its loop, doubles, and two dimensions; each error in a loop under a `TRAP`, which reads the variables after it; a name that a typed line makes, which drops the code with an array's place and no other; a `DIM` after the `COMPILE`; and an edit, which drops all. |
 | `regs` | The ROM, with `--step-time` and `test/regs.bas` typed | `COMPILE` with variables in registers (#279), as lines and compiled: more variables than registers; elements before and after their subscript changes, and after an `IF`; a `LOCAL` before a loop; a limit and a step of variables; products of products; `RDOT`; and each error in a loop, with its line and the variables after it. |
+| `ports` | The ROM, with `--step-time` and `test/ports.bas` typed | `COMPILE` with `PEEK` and `POKE` of the I/O page (#279), as lines and compiled: a register that counts its reads, which each `PEEK` must read once, also where a sum passes a word after it; the errors; `PEEK` in an expression of doubles, in a limit, and in a subscript; addresses that are no constant; and the loop that plays sound, in less than 30 steps a sample. |
 | `heap` | The ROM alone, with `test/heap.bas` typed | The room above a pinned block (#239): 41 strings of 200 characters, a channel of TCP below them, and the strings assigned again four times, then the channel closed, a function compiled below them, and the strings again, with `FRE` the same after each round. The holes (#257), which a second program finds with `PEEK`: strings below two channels that go into the longer of the holes above them; a channel that closes and listens again, with strings below it, which takes its room again; a channel that fits no hole, which goes below the strings that the sweep moved into the hole first; and a channel that fits a hole once the sweep moved the string above it into a hole higher up. |
 | `arr` | The ROM alone, with `test/arr.bas` typed | `DIM`, the elements, their errors, `LET`, `INPUT`, and `GET` of an element, `INPUT` of an element outside, `CLR` and an edit with arrays, `HIMEM` read and set, too low and too high, and below the arrays, which its `CLR` frees, the layout of an array in memory, and `LOAD` below and above `HIMEM`, in a line and in a program. |
 | `load` | The ROM, with 128K words of RAM, as on the MEGA65 | `LOAD` with the monitor's `build/hello.bin` pasted: CR LF and LF line ends, tabs, blank lines, skipped lines, a line too long, blanks after a line's 76 characters, a DEL that takes back the key after them, an address given twice, and CTRL-C. Then `SYS 0x40000` runs it. |
@@ -3137,6 +3149,6 @@ table, and `make romsize` writes it again.
 | `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1614 | 1614 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| `basic_comp.nasm` | The compiler, `COMPILE`, the image's second part, in the MEGA65's ROM alone | 2787 | 0 |
-| In all | | 23062 | 2960 |
+| `basic_comp.nasm` | The compiler, `COMPILE`, the image's second part, in the MEGA65's ROM alone | 2852 | 0 |
+| In all | | 23127 | 2960 |
 <!-- /romsize basic -->

@@ -106,7 +106,7 @@ CW_ADD2         .EQU    0x0260B830      ; and ADD[M] R2, @c, c, for its subscrip
 V_CPGO          .EQU    0xFFFFE82E      ; not 0 once the walk came to a GOTO
 V_CPF           .EQU    0xFFFFE817      ; what the first walk found, CPF_*, and then the words of the code
 CPF_LOOP        .EQU    1               ; a jump back,
-CPF_MEM         .EQU    2               ; a PEEK or a POKE,
+CPF_MEM         .EQU    2               ; a PEEK or a POKE, but of a constant address in the I/O page (cp_io),
 CPF_VAR         .EQU    4               ; a variable with %,
 CPF_FIXED       .EQU    8               ; and an array at its place
 CODE_FIXED      .EQU    0x80000000      ; in the first word of a block: the code has CPF_FIXED
@@ -114,6 +114,7 @@ V_CPW           .EQU    0xFFFFE82F      ; 0 when the function has no words, else
 V_CPSP          .EQU    0xFFFFE81F      ; the SP of the cw_expr that walks, whose stack has:
 CPS_JUMPS       .EQU    0               ; the jumps to the FPU's code,
 CPS_PEND        .EQU    1               ; the words that wait on the code's stack,
+CPS_R10         .EQU    3               ; the start of its code,
 CPS_R8          .EQU    4               ; the start of X,
 CPS_OVER        .EQU    6               ; and CT_OVER, or CT_OVERL for a limit
 CPS_WORDS       .EQU    2               ; the first two, which cw_expr drops
@@ -158,6 +159,7 @@ V_CPNL          .EQU    0xFFFFE815      ; the line that cp_needline wrote last,
 V_CPNA          .EQU    0xFFFFE816      ; and where its code is, or 0 when that may not have run
 V_CPC           .EQU    0xFFFFE850      ; in V_SSTK, while the walk lasts: the uses of each variable, 31 words, and then
 V_CPR           .EQU    0xFFFFE850      ; what is known of each register, 3 words: its least value, the one past its largest, and where the code checked it, or 0
+V_CPIO          .EQU    0xFFFFE86F      ; in V_SSTK, while the walk lasts: where the code of the last PEEK of cw_peek is, or 0
 V_CPLW          .EQU    0xFFFFE0F6      ; while the walk lasts: the words of the L frames of the LOCALs so far,
 V_CPLL          .EQU    0xFFFFE0F7      ; and the line of the last one, or 0
 FOR_KEPT        .EQU    6               ; the words of a FOR in the code
@@ -749,8 +751,8 @@ cp_whole
 ; w_out writes the doubles again, when it ends, and from err and brk, as
 ; nothing else looks at a variable while the code runs, and no error
 ; comes back to it. A function with PEEK or POKE has no words, as these
-; may reach a variable's double, and nor has one with no loop, as the
-; table takes longer than it saves.
+; may reach a variable's double, but for those of cp_io, and nor has one
+; with no loop, as the table takes longer than it saves.
 ;
 ; A variable that may have no value has its test on the double, as
 ; w_out leaves the double of one that has none, and the code that gives
@@ -1070,6 +1072,8 @@ cp_check
 cp_clear
                 CLR     R1
 cp_since
+                CMP     @V_CPIO, R1
+        ?!C     CLR     @V_CPIO
                 TST     @V_CPRG
         ?Z      RET                     ; the words of V_CPC
                 CMP     @V_CPNA, R1
@@ -1186,6 +1190,8 @@ cw_expr
                 CALL    cw_ops0
                 TST     @SP
         ?Z      JMP     :++             ; nothing jumps to the FPU's code
+                CMP     @V_CPIO, @CPS_R10[SP]
+        ?!C     JMP     cw_fail         ; that would read a register again
                 CALL    cw_tor1         ; where the FPU's code leaves it
                 PUSH    R10             ; the jump over that, a JMP of one word,
                 CALL    cp_put          ; which the core takes sooner than cp_jump's
@@ -1244,7 +1250,8 @@ cw_undo
 ; error may have to wait for that of an operand after it. So what
 ; does not go on in words goes to a second code of the whole X, which
 ; computes it from its start on the FPU, as its line does (cw_expr,
-; cw_slow). No operand here changes anything, so it may run twice.
+; cw_slow). No operand here changes anything but cw_peek's, so it may run
+; twice.
 cw_ops0
                 CLR     R9
 cw_ops
@@ -1507,9 +1514,24 @@ cw_prim
                 CMP     R2, K_SMALL
         ?!Z     JMP     cw_neg          ; not a constant
 :
+                CMP     R1, T_PEEK
+        ?Z      JMP     cw_peek
                 CALL    cp_atom
         ?Z      RET
                 JMP     cw_fail
+; PEEK of a constant address in the I/O page. The code reads it here, so
+; that the reads are in the order of the text, and once: some registers
+; change as they are read, so cw_expr makes no second code of such an X.
+cw_peek
+                CMP     @1[R8], T_LPAR
+        ?!Z     JMP     cw_fail
+                ADD     R8, R8, 2
+                MOVE    R3, T_RPAR
+                CALL    cp_io
+        ?!Z     JMP     cw_fail
+                MOVE    @V_CPIO, R10
+                MOVE    R2, CW_VAR
+                JMP     cw_tor1
 cw_paren
                 MOVE    R8++, R8
                 CALL    cw_ops0
@@ -2154,8 +2176,52 @@ cp_goto
                 CALL    cp_put
                 JMP     cp_end
 
+; cp_io: R4 the constant at R8, before the token R3, and R8 after that, and
+; Z, when it is an address in the I/O page; or not Z, and R8 as it was. No
+; variable is there, so PEEK and POKE of it leave the variables words. Not
+; so for the registers of the FPU and the math unit, as the code of words
+; does not use them where that of doubles does. Uses R2.
+IO_PAGE         .EQU    0xFFFFFF00
+IO_MPU          .EQU    0x20            ; bits 7..5 of the math unit's addresses
+IO_FPU          .EQU    0xFFFFFF88      ; 8 words
+cp_io
+                SHR     R2, @R8, 24
+                CMP     R2, K_HEX       ; no other word is one, as 4294967050 is too large
+        ?Z      CMP     @2[R8], R3
+        ?!Z     RET
+                MOVE    R4, @1[R8]
+                CMP     R4, IO_PAGE
+        ?C      JMP     ca_none
+                AND     R2, R4, 0xE0
+                CMP     R2, IO_MPU
+        ?Z      JMP     ca_none
+                SUB     R2, R4, IO_FPU
+                CMP     R2, 8
+        ?C      JMP     ca_none
+                ADD     R8, R8, 3
+                CMP     R0, R0
+                RET
+
 ; POKE A, X
 cp_poke
+                MOVE    R3, T_COMMA
+                CALL    cp_io
+        ?!Z     JMP     :++
+                PUSH    R4
+                CALL    cp_setline
+                CALL    cp_wexpr
+        ?Z      JMP     :+
+                CALL    cp_expr0
+                CALL    cp_flags
+                MOVE    R2, CT_FITS
+                CALL    cp_code
+                MOVE    R2, CW_R1
+:
+                POP     R3
+                MOVE    R1, CW_VAR
+                CALL    cw_store
+                JMP     cp_end
+:
                 OR      @V_CPF, @V_CPF, CPF_MEM
                 CALL    cp_setline
                 CALL    cp_expr0
@@ -2510,6 +2576,11 @@ cp_fn
                 PUSH    R1
                 CMP     @R8++, T_LPAR
         ?!Z     JMP     err_compile
+                MOVE    R3, T_RPAR
+                CMP     R1, T_PEEK
+        ?Z      CALL    cp_io
+        ?Z      ADD     SP, SP, 1
+        ?Z      JMP     cw_push
                 CALL    cp_expr0
                 AND[M]  R0, @SP, FN_TWO
         ?Z      JMP     :+

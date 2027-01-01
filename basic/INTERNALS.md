@@ -159,6 +159,7 @@ used.
 | `0xFFFFE850`–`E86F` | `V_SSTK` | `basic_str` | The strings' stack, 16 entries (`SSTK_N`) of 2 words |
 | `0xFFFFE850`–`E86E` | `V_CPC` | `basic_comp` | In `V_SSTK`, while `COMPILE` walks a function: the uses of each variable, until the seven for the registers are chosen (#279) |
 | `0xFFFFE850`–`E864` | `V_CPR` | `basic_comp` | In `V_SSTK`, and after that: for each register its least value, the one past its largest, and where the code checked it, or 0 |
+| `0xFFFFE86F` | `V_CPIO` | `basic_comp` | In `V_SSTK`, while `COMPILE` walks a function: where the code of the last `PEEK` of the I/O page is, or 0 (#279) |
 | `0xFFFFE870`–`E88F` | `V_SCR` | `basic_str` | The characters of `STR$` and `TIME$`, which `putc` writes |
 | `0xFFFFE890` | `V_LISTO` | `basic_prog` | `LISTO`'s bits: 1 indents `LIST`, 2 colors `LIST`, `DIS`, `DUMP`, `DIR`, and `HELP`, 4 puts empty lines between `LIST`'s sections |
 | `0xFFFFE891` | `V_LCOL` | `basic_prog` | While they color: the user's color, with bit 0 set, else 0 |
