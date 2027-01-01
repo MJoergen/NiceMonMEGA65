@@ -105,8 +105,10 @@ BASIC = os.path.join(REPO, "basic", "build", "basic.rom")
 # MON_ENTRIES, the entries of the dispatch table. A core takes a file of
 # its own layout that calls no more entries than it has, so a release
 # whose interface is another is the oldest core for its own file:
-# check_names stops it until both name it
-BASIC_CORE = "V4.0.2"
+# check_names stops it until both name it. A change of the file's own form,
+# as the second part of V4.1.1 (#279), does not show in the interface, so
+# BASIC_CORE is then set by hand
+BASIC_CORE = "V4.1.1"
 BASIC_IFACE = (5, 80)
 IFACE_FILES = (("MON_LAYOUT", os.path.join("monitor", "common.nasm")),
                ("MON_ENTRIES", os.path.join("monitor", "mon.nasm")))

@@ -39,11 +39,11 @@ and keep their names.
   - `nicemon-V1.0-r3.cor` and `nicemon-V1.0-r6.cor`, the MEGA65 core
     files for MEGAFLASH, with the version `V1.0`, and the same ROM.
   - `BASIC-V1.0.ROM`, BASIC's image alone, as a file for a card: in
-    the folder `NICE`, a MEGA65 with a core of `V4.0.2` or later
+    the folder `NICE`, a MEGA65 with a core of `V4.1.1` or later
     loads it at power-up, in place of its own BASIC
     ([BASIC_ROM.md](BASIC_ROM.md)). An older core refuses it, as
-    the layout of its RAM is another or it lacks entries that this
-    BASIC calls, and runs its own BASIC.
+    it cannot load the file's second part, the compiler, and runs its
+    own BASIC.
     Its version is the tag, and it has no flag "keep".
   - `SSH-V1.0.BIN`, the SSH client for the Nexys4DDR, `tls/build/ssh.bin`,
     which its BASIC loads from the card as `SSH.BIN`
@@ -114,6 +114,8 @@ and keep their names.
   must be the interface of the sources, and a release with another sets
   both, and names the core above, under "What a release has", and in the
   README's "A new BASIC".
+  A change of the file's own form, as the second part of `V4.1.1`, does
+  not show in the interface, so then `BASIC_CORE` is set by hand.
 - SSH's version line, `sv_vs` of `tls/ssh_common.nasm`, names the tag,
   `SSH-2.0-NiceMon_V1.0 NICE-FPGA`. It is typed there, as the TLS image
   has no version text of the build, with its length, `SV_VSLEN`. With

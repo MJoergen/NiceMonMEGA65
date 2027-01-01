@@ -55,7 +55,7 @@ refused; any other file is taken as ISO 8859-1 already.
 niceemu (issue #167).
 
 With --basic, FILE is an image of BASIC, such as basic/build/basic.rom
-or a release's BASIC-V4.1.ROM, which goes into BASIC's part of the ROM,
+or a release's BASIC-V4.1.1.ROM, which goes into BASIC's part of the ROM,
 0x2800-0x7FFF, with "keep" set and every word of the part that it does
 not fill zeroed, and is read back. The core is held, the memory
 cleared, and the ROM shown, and the core started, unless --hold is

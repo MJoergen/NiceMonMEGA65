@@ -176,11 +176,11 @@ connection's error, or its close.
 RFC 4251 to RFC 4254, and OpenSSH's `PROTOCOL` and
 `PROTOCOL.chacha20poly1305` for its extensions.
 
-- **The version**: the server sends `SSH-2.0-NiceMon_V4.1 NICE-FPGA`
-  first, and takes the client's line, up to 255 bytes, with no lines
-  before it. The line names the release, typed in `ssh_common.nasm`, and
-  `tools/release.py` stops a release that it does not name. With its
-  CR LF it is a multiple of 4 bytes, so a release of two numbers has the
+- **The version**: the server sends `SSH-2.0-NiceMon_V4.1.1` first, and
+  takes the client's line, up to 255 bytes, with no lines before it. The
+  line names the release, typed in `ssh_common.nasm`, and
+  `tools/release.py` stops a release that it does not name. With its CR
+  LF it is a multiple of 4 bytes, so a release of two numbers has the
   comment `NICE-FPGA` after a space, and one of three, such as `V4.1.1`,
   has none.
 - **KEXINIT**: the key exchange `curve25519-sha256` or
@@ -545,7 +545,7 @@ key's file, and the server.
 - **`ssh_image` checks** the magic word, the interface, so that a file
   of another version is refused, the length, that all of it is in the
   program's RAM, and the checksum. It keeps the address in a word of the
-  monitor's variables. The checksum of its 5680 words takes about a
+  monitor's variables. The checksum of its 5672 words takes about a
   millisecond, so BASIC has it checked at each `TCP OPEN ..., SSH`.
   An image longer than its 6K words is refused before that.
 - **The gate**, `tls_gate`, takes the ROM's image, or else the one that
@@ -691,7 +691,7 @@ can go out without it. Each stage has its tests, as those above.
 ### The client's risks
 
 - **The room in RAM**: `SSH.BIN` must stay within 6K words. It has
-  5680.
+  5672.
 - **The monitor calls code in RAM** for the first time. A program's stray
   write into the image is found by the checksum at the next `TCP OPEN`,
   and not before.

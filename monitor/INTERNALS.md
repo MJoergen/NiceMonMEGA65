@@ -537,8 +537,8 @@ counts its words). The demo is not in it: it is a program,
 | Free | `0x1FDD`–`0x27FF` | 2083 |
 | BASIC | `0x2800`–`0x7796` | 20375 |
 | Free | `0x7797`–`0x7FFF` | 2153 |
-| TLS, the MEGA65's alone | `0x8000`–`0xAD4C` | 11597 |
-| Free | `0xAD4D`–`0xDFFF` | 12979 |
+| TLS, the MEGA65's alone | `0x8000`–`0xAD4A` | 11595 |
+| Free | `0xAD4B`–`0xDFFF` | 12981 |
 | BASIC's compiler, the MEGA65's alone | `0xE000`–`0xEB23` | 2852 |
 | Free | `0xEB24`–`0xFFFF` | 5340 |
 <!-- /romsize layout -->
