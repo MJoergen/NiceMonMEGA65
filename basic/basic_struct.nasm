@@ -189,7 +189,7 @@ fc_code
                 CALL    R9              ; on one line
                 JMP     fc_end
 :
-                MOVE    R11, @-1[R9]    ; over lines: the DEF's line
+                AND     R11, @-1[R9], 0x7FFFFFFF  ; over lines: the DEF's line, without CODE_FIXED
                 JMP     fc_lines
 ; fc_body: a function over lines: a FN frame, with the numbers that pend
 ; on the FPU's stack, and its lines from R10, the DEF's line R11, up to
@@ -567,7 +567,7 @@ sp_lines
 sp_code
                 CALL    cp_isproc
                 MOVE    R9, R11
-                MOVE    R11, @-CODE_FN[R11]
+                AND     R11, @-CODE_FN[R11], 0x7FFFFFFF  ; without CODE_FIXED
         ?!Z     JMP     sp_lines
                 CALL    stmt_end
                 PUSH    R8
@@ -675,17 +675,35 @@ ff_found
                 POP     R8
                 RET
 
-; fn_forget: each function's DEF to be found again, after an edit. A
-; length of 0 or above 16 ends the walk, as it ends var_find's. Uses R1
-; and R2.
+; fn_forget: each function's DEF to be found again, after an edit.
+; fn_moved: that of each one whose code has the place of an array, which
+; a new name moves. A length of 0 or above 16 ends the walk, as it ends
+; var_find's. Use R1-R4.
+fn_moved
+                ONE     R3
+                JMP     :+
 fn_forget
-                MOVE    R1, @V_PEND
+                CLR     R3
 :
+                MOVE    R1, @V_PEND
+fo_next
                 CMP     R1, @V_VEND
         ?!C     RET
                 MOVE    R2, @2[R1]
                 AND[M]  R0, R2, FUNC
-        ?!Z     MOVE    @1[R1], 0xFFFFFFFF
+        ?Z      JMP     :++
+                TST     R3
+        ?Z      JMP     :+
+                MOVE    R4, @1[R1]
+                TST     R4
+        ?!N     JMP     :++             ; not compiled,
+                CMP     R4, 0xFFFFFFFF
+        ?Z      JMP     :++             ; nor found yet
+                TST     @-CODE_FN[R4]   ; CODE_FIXED
+        ?!N     JMP     :++
+:
+                MOVE    @1[R1], 0xFFFFFFFF
+:
                 AND[M]  R2, R2, NAME_LEN
         ?Z      RET
                 CMP     R2, 17
@@ -694,7 +712,7 @@ fn_forget
                 SHR     R2, R2, 2
                 ADD     R1, R1, R2
                 ADD     R1, R1, 3
-                JMP     :-
+                JMP     fo_next
 
 ; DO [WHILE X | UNTIL X]: a DO frame, and the statements after it while X
 ; is not 0, or until it is not 0; else on after the LOOP that matches
@@ -985,3 +1003,48 @@ S_NOLOOP
                 .ASCII_B 'Missing LOOP'
                 .DAT    0
 S_ENDIF         .ASCII_B 'Missing ENDIF'
+
+; COMPILE FNNAME [, PROCNAME ...], by the compiler, when the ROM has it:
+; the second part of BASIC's image (basic_comp.nasm), of the same key.
+; Else, as on the Nexys4DDR, nothing, and the functions run as their
+; lines, with the same results.
+st_compile
+                CMP     @COMP_H_MAGIC, COMP_MAGIC
+        ?Z      CMP     @COMP_H_KEY, @BAS_H_KEY
+        ?Z      JMP     cp_start
+:
+                CALL    at_end
+        ?Z      JMP     stmt_end
+                CALL    tok_skip
+                JMP     :-
+
+; cp_isproc: Z when the K_UFN token R1, which has a variable, is a
+; procedure's, PROCNAME, and not a function's. Uses R2.
+cp_isproc
+                AND     R2, R1, 0xFFFFFF
+                ADD     R2, R2, @V_PEND
+                AND     R2, @3[R2], 0xFF
+                CMP     R2, 0x50        ; P
+                RET
+
+; w_out: the variables from the words of the compiled function that runs,
+; if it has any, but one that has no value (basic_comp.nasm, w_in). Uses
+; R2-R4.
+w_out
+                MOVE[M] R3, @V_WTAB
+        ?Z      RET
+                CLR     @V_WTAB
+:
+                MOVE[M] R2, @R3++
+        ?Z      RET
+                MOVE    R4, @R3++
+                CMP     @1[R2], 0xFFFFFFFF
+        ?Z      JMP     :-
+                MOVE    @FPU_X_W, R4
+                MOVE    @R2, @FPU_X_LO
+                MOVE    @1[R2], @FPU_X_HI
+                MOVE    @FPU_CMD, FPU_DROP
+                JMP     :-
+
+S_NOCOMP
+                .ASCII_B "Can't compile"

@@ -148,8 +148,8 @@ def in_screen(addr: int) -> bool:
 
 
 def basic_image(words: Words) -> dict[int, int]:
-    """The words of words in BASIC's part of the ROM, by address."""
-    return {a: w for a, w in words if basic_rom.BASE <= a < basic_rom.END}
+    """The words of words in BASIC's two parts of the ROM, by address."""
+    return {a: w for a, w in words if basic_rom.in_parts(a)}
 
 
 def vars_words(link: Link, words: Words) -> int:
@@ -369,9 +369,9 @@ def read_basic(path: str) -> dict[int, int]:
 
 def load_basic(link: Link, image: dict[int, int], keep: bool = True) -> None:
     """Holds the core, clears the memory, and writes the image into BASIC's
-    part of the ROM, shown, with "keep" set, or as it is when keep is False,
-    and 0 in every word of the part that it does not fill, and reads the
-    part back. A bitstream without a ROM, or whose ROM does not take the
+    two parts of the ROM, shown, with "keep" set, or as it is when keep is False,
+    and 0 in every word of the parts that it does not fill, and reads the
+    parts back. A bitstream without a ROM, or whose ROM does not take the
     writes, is refused: the Nexys4DDR's takes none, nor does one older
     than V2.3.1, and V2.3.1 and V2.3.2, with BASIC at 0x4000, take none
     below it. start(link, rom=True) then boots the monitor with it."""
@@ -382,9 +382,8 @@ def load_basic(link: Link, image: dict[int, int], keep: bool = True) -> None:
     if link.read_word(CONTROL) & RAM:
         fail("no ROM, so no BASIC to replace, as in a bitstream built "
              "without one or in niceemu")
-    words = [image.get(a, 0) for a in range(basic_rom.BASE, basic_rom.END)]
-    nicebin.write_words(link, list(zip(range(basic_rom.BASE, basic_rom.END),
-                                       words)))
+    words = [image.get(a, 0) for a in basic_rom.ADDRS]
+    nicebin.write_words(link, list(zip(basic_rom.ADDRS, words)))
     if read_part(link) != words:
         fail("BASIC's part of the ROM did not keep the words written: the "
              "ROM takes no writes, as on the Nexys4DDR, or none below "
@@ -392,9 +391,10 @@ def load_basic(link: Link, image: dict[int, int], keep: bool = True) -> None:
 
 
 def read_part(link: Link) -> list[int]:
-    """The words of BASIC's part of the ROM, shown, with the core held."""
+    """The words of BASIC's two parts of the ROM, those at basic_rom.ADDRS,
+    shown, with the core held."""
     out: list[int] = []
-    for a in range(basic_rom.BASE, basic_rom.END, 1024):
+    for a in basic_rom.ADDRS[::1024]:
         out += link.read(a, 1024)
     return out
 

@@ -166,6 +166,7 @@ V_NTPA          .EQU    0xFFFFEAD4      ; and the answer, 48 words
                 .DAT    0               ; +9: the version as a number
                 .DAT    0               ; +10: the flags, bit 0 "keep"
                 .DAT    BASIC_WORDS     ; +11: the words of BASIC's RAM, from STACK
+                .DAT    0               ; +12: the key of the compiler's part (basic_comp.nasm), after the header
 
 ; bas_warm: where mon_exit goes, with R1 the status of the program that
 ; left: the endpoint of UDP and the channels of TCP forgotten, which

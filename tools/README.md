@@ -551,7 +551,8 @@ or a release's `BASIC-V4.1.ROM`, and starts the monitor with it:
 
 `nicemon.py load` checks the image as `tools/basic_rom.py check` does, holds the
 core, clears the memory, writes the image with "keep" set and zeros
-after it up to `0x7FFF`, reads the part back, and starts the core with
+after it up to `0x7FFF`, and its compiler likewise at `0xE000`–`0xFFFF`,
+reads both back, and starts the core with
 the ROM shown. The ROM keeps that BASIC until the FPGA is configured
 again, as when the board is switched off. A bitstream without a ROM, or
 one older than V2.4, whose ROM takes no writes below `0x4000`, is

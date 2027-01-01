@@ -685,6 +685,11 @@ var_new
                 PUSH    R3
                 MOVE    R3, R4
                 CALL    room
+                PUSH    R1
+                PUSH    R4
+                CALL    fn_moved        ; the code that has their place goes
+                POP     R4
+                POP     R1
                 POP     R3
                 MOVE    @V_AEND, R4     ; the arrays move up
                 PUSH    R1

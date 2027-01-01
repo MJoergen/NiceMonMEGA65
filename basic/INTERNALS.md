@@ -119,7 +119,7 @@ used.
 | `0xFFFFE80A` | `V_UFILE` | `basic` | In `V_ARGS`, between its slots: `DIS` of a file: 1, or 2 once a line gave a word, else 0 (#273) |
 | `0xFFFFE80C` | `V_UBIAS` | `basic` | In `V_ARGS`, between its slots: `DIS`: the address shown for a word less where it is, 0 but for a file |
 | `0xFFFFE810`–`E816` | `V_LSTATS` | `basic` | `LOAD`: the counts of `bin_line` |
-| `0xFFFFE817` | `V_CPF` | `basic_comp` | While `COMPILE` walks a function: what the first walk found, `CPF_LOOP`, `CPF_MEM`, and `CPF_VAR`, and then the words of the code (#223) |
+| `0xFFFFE817` | `V_CPF` | `basic_comp` | While `COMPILE` walks a function: what the walk found, `CPF_LOOP`, `CPF_MEM`, `CPF_VAR`, and `CPF_FIXED`, an array's place in the code (#279), and after the first walk also the words of the code (#223) |
 | `0xFFFFE818`–`E81D` | `V_NET` | `basic` | `IP`, `DHCP`, and `NTP`: the words of `net_config` and `net_servers` |
 | `0xFFFFE81E` | `V_WTAB` | `basic_comp` | While a compiled function runs whose variables with `%` are words: their table, else 0 (#223) |
 | `0xFFFFE81F` | `V_CPSP` | `basic_comp` | While `COMPILE` walks an expression of words: the SP that it goes back to when something in it is no word (#224), above which are the jumps to the FPU's code and the words that wait on the code's stack (#279) |
@@ -593,12 +593,26 @@ counts `V_POLL` down, as `run` does at each statement, and then calls
 `FOR` has no frame either. Its limit, its step, and the FPU's command
 that compares are in six words of the code, before the loop's body, in
 the order of a FOR frame's first six, so `for_set` fills either. A
-`NEXT` and a `GOTO` that go back poll as a `LOOP` does. The data of an
-array moves when a typed line makes a variable, so the code calls
-`ar_one`, or `ar_row` and `ar_col`, for the address of an element each
-time, with the array's entry. They check the subscripts, as they do for
-`arr_elem`. `PEEK`, `TI`, `RND`, and `KEY` are calls of the evaluator's
-routines.
+`NEXT` and a `GOTO` that go back poll as a `LOOP` does. `PEEK`, `TI`,
+`RND`, and `KEY` are calls of the evaluator's routines.
+
+The code of an array that has its `DIM` at the `COMPILE` has the address
+of its data and its sizes as constants (#279). It compares a subscript
+with the size, and a constant subscript is checked by `COMPILE` and is
+then a plain address. The data of an array moves when a typed line makes
+a variable, so a block with such a constant has bit 31 set in its first
+word, `CODE_FIXED`, beside the address of the `DEF`'s line, and `var_new`
+calls `fn_moved`, which forgets these blocks alone. For an array with no
+`DIM` yet, the code calls `as_one`, or `as_row` and `as_col`, with the
+array's entry each time, which check the subscripts as `arr_elem` does.
+
+The compiler is the second part of BASIC's image, at `0xE000`,
+`COMP_BASE`, above the TLS image, which the Nexys4DDR's ROM does not
+reach. `st_compile`, in the first part, jumps to `cp_start` when the
+compiler's magic word is there and its key is that of BASIC's header, so
+that the two are of one build, and else skips the statement. The routines
+that only the compiled code calls, such as `w_in`, are in the second part
+too. `w_out` is in the first, as `err` calls it.
 
 In a function with a loop, and with no `PEEK` or `POKE`, the variables
 with `%` are words (#223). They are in a table after the code: for each,

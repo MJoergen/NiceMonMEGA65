@@ -191,10 +191,10 @@ machine code, and with the routine. It prints how long each took:
     BASIC:
     1899 PRIMES IN 9904 MS
     COMPILED:
-    1899 PRIMES IN 1036 MS
+    1899 PRIMES IN 682 MS
     MACHINE CODE:
     1899 PRIMES IN 154 MS
-    COMPILED IS 9 TIMES AS FAST AS BASIC
+    COMPILED IS 14 TIMES AS FAST AS BASIC
     MACHINE CODE IS 64 TIMES AS FAST AS BASIC
 
 Those times are from `niceemu`'s test, which counts a microsecond for
@@ -203,10 +203,10 @@ runs all three faster, the MEGA65 at 100 MHz:
 
 | | BASIC | Compiled | Machine code |
 |---|---:|---:|---:|
-| MEGA65 R6 | 316 ms | 26 ms | 3.9 ms |
-| `niceemu`, a microsecond an instruction | 9904 ms | 1036 ms | 154 ms |
+| MEGA65 R6 | 319 ms | 15 ms | 3.9 ms |
+| `niceemu`, a microsecond an instruction | 9904 ms | 682 ms | 154 ms |
 
-On the R6 the program prints that the compiled sieve is 12 times as
+On the R6 the program prints that the compiled sieve is 21 times as
 fast as BASIC, and the machine code 80 times. The routine's time is
 whole milliseconds, so its ratio on a board is rough.
 
@@ -686,9 +686,9 @@ seconds:
 
 A value from 10000 up is a win that the computer has found, and one
 from -10000 down a loss that it cannot avoid. With 6 moves ahead, a
-game of the computer against itself takes 20 seconds on the MEGA65 R6,
-with the same moves as in `niceemu`: 0.5 seconds a move on average,
-and 1.9 at most, fewer as the board fills up. With the procedures as
+game of the computer against itself takes 18.5 seconds on the MEGA65 R6
+with `DRAWN = 0`, with the same moves as in `niceemu`: 0.5 seconds a move
+on average, less as the board fills up (measured 2027-01-01). With the procedures as
 lines, without line 50's `COMPILE` of them, it took 56 seconds, 1.4
 seconds a move, and 5.4 at most (measured 2026-12-16). A hard position
 may take longer: one move of another game took 530 million steps of
@@ -829,9 +829,9 @@ one from -10000000 down a loss that it cannot avoid. 9999998 and
 9999999, and their negatives, are a win or a loss that it sees one
 move past its depth: two fours that cannot both be blocked, or a four
 that wins at the next move. With 3 moves ahead, a game of the
-computer against itself takes 7.6 seconds on the MEGA65 R6, with the
-same moves as in `niceemu`: 0.25 seconds a move on average, and 0.5 at
-most, less once a win is in sight. With the procedures as lines,
+computer against itself takes 6.0 seconds on the MEGA65 R6, with the
+same moves as in `niceemu`: 0.2 seconds a move on average, less once a
+win is in sight (measured 2027-01-01). With the procedures as lines,
 without line 60's `COMPILE` of them, it took 35 seconds, 1.1 seconds a
 move, and 2.5 at most (measured 2026-12-16). `niceemu` with
 `--step-time` prints its steps as the seconds, a million a second,

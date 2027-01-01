@@ -362,8 +362,8 @@ def check_basic(tag: str) -> None:
     if basic_rom.text(image) != tag or \
             image.get(basic_rom.H_VERSION) != basic_rom.version_number(tag):
         raise Failed("%s has the version %s, not %s" % (BASIC, basic_rom.text(image), tag))
-    if image.get(basic_rom.H_FLAGS, 0):
-        raise Failed("%s has the flags %d, not 0" % (BASIC, image[basic_rom.H_FLAGS]))
+    if image.get(basic_rom.H_FLAGS, 0) != basic_rom.FLAG_TWO:
+        raise Failed("%s has the flags %d, not 2" % (BASIC, image[basic_rom.H_FLAGS]))
 
 
 def check_downstream(bbs: Optional[str]) -> None:

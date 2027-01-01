@@ -18,7 +18,7 @@ BUILD/basload.out.
 The ROM in niceemu is RAM, so the loader finds BASIC's part open at
 every cold start: SYS 0 loads again, where a board finds it locked.
 
-Some runs have words in the staging area, 0x40000 to 0x47FFF, at the
+Some runs have words in the staging area, 0x40000 to 0x4FFFF, at the
 start, as a program that a host loaded while the ROM was open, which
 the loader leaves alone, or, with the loader's BL_BUSY set, as what a
 load leaves that a reset broke off, which it does again.
@@ -63,7 +63,7 @@ def variant(base: Image, version: int, text: str, keep: bool = False,
     image = dict(base)
     image[basic_rom.H_VERSION] = version
     image[image[basic_rom.H_TEXT]] = text_word(text)
-    image[basic_rom.H_FLAGS] = basic_rom.FLAG_KEEP if keep else 0
+    image[basic_rom.H_FLAGS] = basic_rom.FLAG_TWO | (basic_rom.FLAG_KEEP if keep else 0)
     if ram is not None:
         image[basic_rom.H_RAM] = ram
     iface = image[basic_rom.H_IFACE]
@@ -75,6 +75,27 @@ def variant(base: Image, version: int, text: str, keep: bool = False,
     image[basic_rom.H_SUM] = 0
     image[basic_rom.H_SUM] = -basic_rom.checksum_of(image, image[basic_rom.H_LENGTH]) \
         & basic_rom.MASK
+    return image
+
+
+def one_part(image: Image) -> Image:
+    """The image without its second part, the compiler (#279), as those
+    of the cores before it."""
+    image = {a: w for a, w in image.items() if a < basic_rom.BASE2}
+    image[basic_rom.H_FLAGS] &= ~basic_rom.FLAG_TWO
+    image[basic_rom.H_SUM] = 0
+    image[basic_rom.H_SUM] = -basic_rom.checksum_of(image, image[basic_rom.H_LENGTH]) \
+        & basic_rom.MASK
+    return image
+
+
+def other_key(image: Image) -> Image:
+    """The image with the compiler of another BASIC, whose checksum holds."""
+    image = dict(image)
+    image[basic_rom.C_KEY] ^= 1
+    image[basic_rom.C_SUM] = 0
+    image[basic_rom.C_SUM] = -basic_rom.checksum_of(
+        image, image[basic_rom.C_LENGTH], basic_rom.BASE2) & basic_rom.MASK
     return image
 
 
@@ -104,7 +125,19 @@ def no_flags(ls: list[str]) -> list[str]:
 
 
 def outside(ls: list[str]) -> list[str]:
-    return ls + ["00008000 00000001\n"]
+    """A word at 0x8000, past the first part and below the second."""
+    first = [line for line in ls if line < f"{basic_rom.END:08x}"]
+    return first + ["00008000 00000001\n"] + ls[len(first):]
+
+
+def no_compiler(ls: list[str]) -> list[str]:
+    """Cut short after the first part."""
+    return [line for line in ls if line < f"{basic_rom.END:08x}"]
+
+
+def bad_compiler(ls: list[str]) -> list[str]:
+    a, w = ls[-100].split()
+    return ls[:-100] + [f"{a} {int(w, 16) ^ 1:08x}\n"] + ls[-99:]
 
 
 def falling(ls: list[str]) -> list[str]:
@@ -179,23 +212,27 @@ class Run(NamedTuple):
     extra: str = ""             # lines of the .bin file, after the ROM
 
 
-# A program at 0x48000, above the staging area, 0x40000-0x47FFF, which mon_exit, entry 1,
+# A program at 0x50000, above the staging area, 0x40000-0x4FFFF, which mon_exit, entry 1,
 # leaves with R1 a word that it pushes at the top of its stack, below
 # BASIC's RAM: at 0xFFFFCFFF for 8K words of it, and 0xFFFFE7FF for 2K.
-EXIT = """                .ORG    0x48000
+EXIT = """                .ORG    0x50000
                 MOVE    R1, 0x1234ABCD
                 JMP     2
 """
 # The RAM's words for bin_line, 128K as on the MEGA65
 RAM128K = "FFFFFF9E 00020000\n"
 # The same program at 0x40000, in the staging area, as a host loads one
-STAY = EXIT.replace("0x48000", "0x40000")
+STAY = EXIT.replace("0x50000", "0x40000")
 # The last word of the staging area alone
-LAST = "00047FFF 00000001\n"
+LAST = "0004FFFF 00000001\n"
 # What a load leaves that a reset broke off: words of a file in the
 # staging area, and the loader's BL_BUSY, 0xFFFFF70D, not 0
 BROKEN_OFF = "00040000 DEADBEEF\n00042000 00000001\nFFFFF70D 00000001\n"
 BUSY_DUMP = "-d 0x40000:1 -d 0x42000:1 -d 0xFFFFF70D:1"
+
+
+# A function compiled, which VARS lists then, and called
+COMPILES = "10 def fna(x)=x+1\r20 compile fna\r30 print fna(2)\rrun\rvars\rhalt\r"
 
 
 def card(path: str, files: list[File]) -> None:
@@ -223,11 +260,13 @@ def host(work: str, image: Image) -> None:
         ("a bad checksum", bad_sum, "bad checksum"),
         ("no magic word", bad_magic, "no magic word"),
         ("no line for BASE+6", out_of_place, f"no line for the header's word at {basic_rom.H_LENGTH:04X}"),
+        ("no compiler", no_compiler, "no magic word NCMP"),
+        ("a bad checksum of the compiler", bad_compiler, "bad checksum of the compiler"),
         ("no line for BASE+10, whose word is 0", no_flags,
          f"no line for the header's word at {basic_rom.H_FLAGS:04X}"),
         ("an address past BASIC's part", outside, "outside"),
         ("addresses that fall", falling, "does not rise"),
-        ("a file cut short", cut_short, "bad checksum"),
+        ("a file cut short", cut_short, "bad checksum of the compiler"),
         ("a line that is no address and word", bad_line, "not an address and a word"),
         ("a word with 0x before it", prefixed, "not an address and a word"),
         ("a word with a sign", signed, "not an address and a word"),
@@ -237,7 +276,7 @@ def host(work: str, image: Image) -> None:
     ]
     for n, (title, brk, want) in enumerate(cases):
         path = os.path.join(work, f"host{n}.rom")
-        ls = lines(image)
+        ls = lines(one_part(image) if brk is no_flags else image)
         with open(path, "w", newline="") as f:
             f.writelines(brk(ls) if brk else ls)
         got: Optional[str] = None
@@ -263,10 +302,10 @@ def main() -> None:
                 a, w = line.split()
                 words[int(a, 16)] = int(w, 16)
     monitor = {a: w for a, w in words.items() if a < basic_rom.BASE}
-    base = {a: w for a, w in words.items() if basic_rom.BASE <= a < basic_rom.END}
+    base = {a: w for a, w in words.items() if basic_rom.in_parts(a)}
     # The ROM's BASIC: the tests' V9.9, with "keep" clear, its text kept
     rom_bas = dict(base)
-    rom_bas[basic_rom.H_FLAGS] = 0
+    rom_bas[basic_rom.H_FLAGS] = basic_rom.FLAG_TWO
     rom_bas[basic_rom.H_SUM] = 0
     rom_bas[basic_rom.H_SUM] = -basic_rom.checksum_of(rom_bas, rom_bas[basic_rom.H_LENGTH]) \
         & basic_rom.MASK
@@ -300,13 +339,21 @@ def main() -> None:
         Run("an address past BASIC's part", [File("BASIC-7.ROM", v(10, 0, "A"), outside)]),
         Run("addresses that fall", [File("BASIC-8.ROM", v(10, 0, "A"), falling)]),
         Run("a file cut short", [File("BASIC-9.ROM", v(10, 0, "A"), cut_short)]),
+        Run("a BASIC of one part, as of the cores before the compiler's: taken, and COMPILE does nothing",
+            [File("BASIC-12.ROM", one_part(v(10, 0, "A")))], keys=COMPILES),
+        Run("a BASIC of two parts: taken, and COMPILE compiles",
+            [File("BASIC-13.ROM", v(10, 0, "A"))], keys=COMPILES),
+        Run("no compiler, with the flag for one",
+            [File("BASIC-14.ROM", v(10, 0, "A"), no_compiler)], keys=COMPILES),
+        Run("the compiler of another BASIC", [File("BASIC-15.ROM", other_key(v(10, 0, "A")))]),
+        Run("a bad checksum of the compiler", [File("BASIC-16.ROM", v(10, 0, "A"), bad_compiler)]),
         Run("a bad line", [File("BASIC-10.ROM", v(10, 0, "A"), bad_line)]),
         Run("a file of the cores before V2.4, at 0x4000",
-            [File("BASIC-OLD.ROM", v(10, 0, "A"), old_base)]),
+            [File("BASIC-OLD.ROM", one_part(v(10, 0, "A")), old_base)]),
         Run("a file of the cores from V2.4 to V3.1, at 0x3000",
-            [File("BASIC-V31.ROM", v(10, 0, "A"), v31_base)]),
+            [File("BASIC-V31.ROM", one_part(v(10, 0, "A")), v31_base)]),
         Run("no line for a word of the header that is 0",
-            [File("BASIC-11.ROM", v(10, 0, "A"), no_flags)]),
+            [File("BASIC-11.ROM", one_part(v(10, 0, "A")), no_flags)]),
         Run("words that Python takes, and a line of 77 characters: the ROM's",
             [File("BASIC-P.ROM", v(10, 5, "P"), prefixed),
              File("BASIC-S.ROM", v(10, 4, "S"), signed),
@@ -332,16 +379,16 @@ def main() -> None:
             [File("BASIC-V10.ROM", v(10, 0, "A", keep=True))], keys="sys 0\rhalt\r"),
         Run("8K words of BASIC's RAM: mon_exit's stack, and LOAD's end",
             [File("BASIC-V10.ROM", v(10, 0, "A", ram=0x2000))],
-            keys="sys 0x48000\rload\r5CBFF 5\r5CC00 6\r\rhalt\r",
+            keys="sys 0x50000\rload\r5CBFF 5\r5CC00 6\r\rhalt\r",
             prog=EXIT, dump="-d 0xFFFFCFFF:1 -d 0x5CBFF:2"),
         Run("2K words: the same", [File("BASIC-V10.ROM", v(10, 0, "A", ram=0x800))],
-            keys="sys 0x48000\rload\r5E3FF 5\r5E400 6\r\rhalt\r",
+            keys="sys 0x50000\rload\r5E3FF 5\r5E400 6\r\rhalt\r",
             prog=EXIT, dump="-d 0xFFFFDFFF:1 -d 0xFFFFE7FF:1 -d 0x5E3FF:2"),
         Run("a program at 0x40000: it stays, and the ROM's BASIC runs it",
             [File("BASIC-V10.ROM", v(10, 0, "A"))], keys="sys 0x40000\rhalt\r",
             prog=STAY, dump="-d 0x40000:3"),
         Run("a word at the end of the staging area: no load either",
-            [File("BASIC-V10.ROM", v(10, 0, "A"))], extra=LAST, dump="-d 0x47FFF:1"),
+            [File("BASIC-V10.ROM", v(10, 0, "A"))], extra=LAST, dump="-d 0x4FFFF:1"),
         Run("a program, and the ROM's BASIC not whole: the card's, and no program",
             [File("BASIC-V10.ROM", v(10, 0, "A"))], prog=STAY, dump="-d 0x40000:3",
             rom_break=True),

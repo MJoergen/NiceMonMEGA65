@@ -825,7 +825,7 @@ there than one of the interpreter (measured 2026-12-14).
 
 The procedures of `examples_basic/connect4.bas` and `gomoku.bas`
 (#231) make a game of the computer against itself 2.8 and 4.6 times as
-fast on the R6: 20.2 s where it took 56.2 for Connect Four, and 7.6 s
+fast on the R6 in V3.5: 20.2 s where it took 56.2 for Connect Four, and 7.6 s
 where it took 34.9 for Gomoku, with the same moves and nodes as in
 `niceemu` (measured 2026-12-16).
 
@@ -995,11 +995,28 @@ a variable, and `+` and `-` at any place join the tree of `cw_ops`.
   past a word as the largest word or the smallest.
 - **`+=` and `-=`** still take one operand, and a comparison two, as words.
 
-It takes 208 words of the ROM with the help, and leaves 238 free.
+It takes 208 words of the ROM with the help, and left 238 free. So the
+compiler then went to a part of its own, at `0xE000`, in the MEGA65's ROM
+alone ([BASIC_ROM.md](BASIC_ROM.md#the-compiler-at-0xe000)).
 
-A subscript's whole check in the code, with no call, is refused: it would
-save some 10 to 15 cycles of an element, by an estimate, and make each
-subscript longer.
+**Arrays at their place** (#279's stage 2, decided on 2027-01-01). The
+code of an array that has its `DIM` has its address and sizes as
+constants, and checks the subscript in place, with no call.
+
+- **What can move an array** is a typed line that makes a name, as the
+  names come before the arrays. `var_new` then forgets the code that has
+  such a constant, as an edit forgets all. So a program never loses its
+  code, and a typed line that makes a name makes the calls after it slower
+  until the next `COMPILE`. The other way, to change the constants in the
+  code when the arrays move, needs a table of them for a rare case.
+- **An array with no `DIM` yet** keeps the calls of before, so its `DIM`
+  may come after the `COMPILE` as it could.
+- **A constant subscript** is checked by `COMPILE`, and is an address then.
+
+On the R6 a round of an MP3 decoder's loop, with four `MULH` and two
+stores, takes 1.71 µs, where it took 2.31 after stage 1, and 42.9 as lines
+(measured 2027-01-01). An element with `%` takes 14 to 17 cycles, where it
+took 44 to 47, and the sieve 15 ms, where it took 26.
 
 ### The machine
 

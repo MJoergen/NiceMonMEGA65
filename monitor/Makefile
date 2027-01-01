@@ -562,7 +562,7 @@ ROMSIZE = $(PYTHON) ../tools/romsize.py rom --doc INTERNALS.md --basic-doc ../ba
               $(BUILD)/version_test.nasm \
             --basic $(BAS_BUILD)/basic_asm_test.bin $(BAS_SOURCES) $(BAS_BUILD)/basic_help.nasm \
               $(BAS_BUILD)/basic_folder.nasm \
-              $(BAS_BUILD)/version_test.nasm
+              $(BAS_BUILD)/version_test.nasm $(BAS_COMP)
 
 romsize: $(ROM_TEST)
 	@$(ROMSIZE) --write

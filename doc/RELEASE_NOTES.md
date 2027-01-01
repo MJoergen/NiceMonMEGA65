@@ -27,6 +27,14 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 - `MULH` and `SAR` are new keywords of BASIC, so a saved program with a
   variable or an array of such a name gets a `Syntax error`.
+- On the Nexys4DDR, `COMPILE` does nothing now, as its ROM has no room
+  for the compiler. Programs give the same results, and run as their lines.
+- BASIC's file for a card has the compiler as a second part. The monitor of
+  `V4.1` and before refuses `BASIC-V4.1.1.ROM` and runs its own BASIC, so
+  the file needs a core from `V4.1.1` on. The older files still load.
+- A typed line that makes a new variable now drops compiled code that uses
+  an array, as an edit does, until the next `COMPILE`. A program's lines
+  never do.
 
 **New.**
 
@@ -36,6 +44,11 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - `COMPILE` computes `+` and `-` at any place in an expression of whole
   numbers, and `<<` and `>>` by a variable, with the processor and not
   the FPU ([basic/README.md](../basic/README.md#the-speed-of-compiled-code)).
+- Compiled code is faster with the elements of arrays whose `DIM` comes
+  before the `COMPILE`: about 3 times as fast for arrays and subscripts
+  with `%`. The sieve of `sieve.bas` takes 15 ms on the MEGA65 R6, where it
+  took 26, and a game of `gomoku.bas` against itself 6.0 seconds, where it
+  took 7.6.
 
 **Fixed.**
 

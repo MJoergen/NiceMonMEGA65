@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fill in and check the header of BASIC's image (issue #153).
 
-BASIC's image is a .bin file at BASE-0x7FFF (nice_cpu's ISA.md
+BASIC's image is a .bin file, from BASE to 0x7FFF (nice_cpu's ISA.md
 section 10.4), where BASE is BASIC_BASE of monitor/common.nasm, 0x2800.
 Its header follows its two vectors (doc/BASIC_ROM.md, "The image"):
 
@@ -14,6 +14,17 @@ Its header follows its two vectors (doc/BASIC_ROM.md, "The image"):
   BASE+9  the version as a number: major, minor, patch, and commits
   BASE+10 the flags: bit 0 is "keep"
   BASE+11 the words of BASIC's own RAM
+
+The image has a second part, the compiler, at BASE2-0xFFFF, where BASE2 is
+COMP_BASE, 0xE000, in the MEGA65's ROM alone (issue #279), when bit 1 of
+the flags is set. Each part has the other's labels in its code, so they
+share a key:
+
+  BASE+12  the key, a CRC of the words of both, never 0
+  BASE2    the magic word, NCMP in packed ASCII
+  BASE2+1  the key
+  BASE2+2  the length in words, from BASE2
+  BASE2+3  the checksum: the sum of the words over the length is 0
 
 The assembler writes the magic word, the interface, the address of the
 text, and the words of the RAM, and 0 for the others, which this script
@@ -44,7 +55,9 @@ Only the Python standard library is used.
 import argparse
 import os
 import re
+import struct
 import sys
+import zlib
 
 
 def _equ(name: str) -> int:
@@ -62,9 +75,17 @@ def _equ(name: str) -> int:
 
 BASE = _equ("BASIC_BASE")
 END = _equ("ROM_END")
+# The second part, the compiler (issue #279), and every address of the two
+BASE2 = _equ("COMP_BASE")
+END2 = _equ("COMP_END")
+ADDRS = [*range(BASE, END), *range(BASE2, END2)]
+MAGIC2 = _equ("COMP_MAGIC")
+C_MAGIC, C_KEY, C_LENGTH, C_SUM = range(BASE2, BASE2 + 4)
 MAGIC = 0x5341424E      # NBAS, the first character in the low byte
 H_MAGIC, H_IFACE, H_LENGTH, H_SUM, H_TEXT, H_VERSION, H_FLAGS, H_RAM = range(BASE + 4, BASE + 12)
+H_KEY = BASE + 12
 FLAG_KEEP = 1
+FLAG_TWO = 2
 MASK = 0xFFFFFFFF
 # The words of BASIC's RAM that the monitor takes from the header, and
 # what it takes from an image without the magic word or out of the range
@@ -84,10 +105,15 @@ class ImageError(Exception):
     pass
 
 
+def in_parts(addr: int) -> bool:
+    """Whether addr is in one of the two parts of BASIC's image."""
+    return BASE <= addr < END or BASE2 <= addr < END2
+
+
 def read_image(path: str) -> dict[int, int]:
     """The words of an image, by address, with the rules of a file on a
     card: each line an address and a word as the loader takes them, and
-    the addresses in BASE-0x7FFF, rising from line to line."""
+    the addresses in the two parts, rising from line to line."""
     image: dict[int, int] = {}
     last = -1
     with open(path) as f:
@@ -102,9 +128,9 @@ def read_image(path: str) -> dict[int, int]:
             if len(line) > LINE_MAX:
                 raise ImageError(f"{path}:{number}: more than {LINE_MAX} characters")
             addr, word = int(m[1], 16), int(m[2], 16)
-            if not BASE <= addr < END:
+            if not in_parts(addr):
                 raise ImageError(f"{path}:{number}: address {addr:08X} outside "
-                                 f"{BASE:04X}-{END - 1:04X}")
+                                 f"{BASE:04X}-{END - 1:04X} and {BASE2:04X}-{END2 - 1:04X}")
             if addr <= last:
                 raise ImageError(f"{path}:{number}: address {addr:08X} does not rise")
             image[addr] = word
@@ -131,20 +157,36 @@ def version_number(text: str) -> int:
     return major << 24 | minor << 16 | patch << 8 | min(int(m[4] or 0), 255)
 
 
-def checksum_of(image: dict[int, int], length: int) -> int:
-    """The sum of the words over the length, a missing word as 0."""
-    return sum(image.get(BASE + i, 0) for i in range(length)) & MASK
+def checksum_of(image: dict[int, int], length: int, base: int = BASE) -> int:
+    """The sum of the words of the part at base over the length, a missing
+    word as 0."""
+    return sum(image.get(base + i, 0) for i in range(length)) & MASK
+
+
+def key_of(image: dict[int, int]) -> int:
+    """The key that ties the two parts: a CRC of the words of both as the
+    assembler wrote them, never 0."""
+    words = b"".join(struct.pack("<II", a, w) for a, w in sorted(image.items()) if w)
+    return zlib.crc32(words) or 1
 
 
 def fill(image: dict[int, int], version: str, keep: bool) -> None:
     if image.get(H_MAGIC) != MAGIC:
         raise ImageError(f"no magic word NBAS at {H_MAGIC:#06x}")
-    for addr in (H_LENGTH, H_SUM, H_VERSION, H_FLAGS):
+    two = any(a >= BASE2 for a in image)
+    if two and image.get(C_MAGIC) != MAGIC2:
+        raise ImageError(f"no magic word NCMP at {C_MAGIC:#06x}")
+    for addr in (H_LENGTH, H_SUM, H_VERSION, H_FLAGS,
+                 *((H_KEY, C_KEY, C_LENGTH, C_SUM) if two else ())):
         if image.get(addr, 0):
             raise ImageError(f"the header's word at {addr:04X} is not 0 before it is filled")
-    image[H_LENGTH] = max(image) + 1 - BASE
+    if two:
+        image[H_KEY] = image[C_KEY] = key_of(image)
+        image[C_LENGTH] = max(image) + 1 - BASE2
+        image[C_SUM] = -checksum_of(image, image[C_LENGTH], BASE2) & MASK
+    image[H_LENGTH] = max(a for a in image if a < END) + 1 - BASE
     image[H_VERSION] = version_number(version)
-    image[H_FLAGS] = FLAG_KEEP if keep else 0
+    image[H_FLAGS] = (FLAG_TWO if two else 0) | (FLAG_KEEP if keep else 0)
     image[H_SUM] = 0
     image[H_SUM] = -checksum_of(image, image[H_LENGTH]) & MASK
 
@@ -185,6 +227,28 @@ def text(image: dict[int, int]) -> str:
     return out
 
 
+def check_compiler(image: dict[int, int]) -> str:
+    """Checks the second part, the compiler, which an image with the flag
+    "two parts" must have, and no other; its length, for check()'s line."""
+    words = [a for a in image if a >= BASE2]
+    if not image.get(H_FLAGS, 0) & FLAG_TWO:
+        if words:
+            raise ImageError(f"a word at {min(words):04X}, in an image of one part")
+        return ""
+    if image.get(C_MAGIC) != MAGIC2:
+        raise ImageError(f"no magic word NCMP at {C_MAGIC:#06x}")
+    if image.get(C_KEY, 0) != image.get(H_KEY, 0):
+        raise ImageError("the compiler is another BASIC's")
+    length = image.get(C_LENGTH, 0)
+    if not C_SUM < BASE2 + length <= END2:
+        raise ImageError(f"the compiler's length {length} out of range")
+    if max(words) >= BASE2 + length:
+        raise ImageError(f"a word at {max(words):04X}, past the compiler's length {length}")
+    if checksum_of(image, length, BASE2):
+        raise ImageError("bad checksum of the compiler")
+    return f", the compiler {length} words"
+
+
 def check(image: dict[int, int]) -> str:
     """Checks the header and the checksum; the version, the length, and
     the flags, for a line of output. The header's words must all be
@@ -198,19 +262,21 @@ def check(image: dict[int, int]) -> str:
     length = image.get(H_LENGTH, 0)
     if not H_RAM < BASE + length <= END:
         raise ImageError(f"length {length} out of range")
-    if max(image) >= BASE + length:
-        raise ImageError(f"a word at {max(image):04X}, past the length {length}")
+    last = max(a for a in image if a < END)
+    if last >= BASE + length:
+        raise ImageError(f"a word at {last:04X}, past the length {length}")
     if not BASE + 12 <= image.get(H_TEXT, 0) < BASE + length:
         raise ImageError("the version text's address is outside the image")
     if not RAM_MIN <= image.get(H_RAM, 0) <= RAM_MAX:
         raise ImageError(f"the words of BASIC's RAM out of {RAM_MIN} to {RAM_MAX}")
     if checksum_of(image, length):
         raise ImageError("bad checksum")
+    compiler = check_compiler(image)
     v = image.get(H_VERSION, 0)
     iface = image.get(H_IFACE, 0)
     return (f"version {v >> 24}.{v >> 16 & 255}.{v >> 8 & 255}+{v & 255}, "
             f"layout {iface >> 16}, {iface & 0xFFFF} entries, {length} words, "
-            f"RAM {image.get(H_RAM, 0)} words, flags {image.get(H_FLAGS, 0)}")
+            f"RAM {image.get(H_RAM, 0)} words, flags {image.get(H_FLAGS, 0)}{compiler}")
 
 
 def main() -> None:

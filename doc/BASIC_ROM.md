@@ -27,6 +27,7 @@ is left, the R3. V2.4 moves BASIC's part from `0x4000` to `0x3000`
 - [Releases](#releases)
 - [BASIC's part from 0x3000](#basics-part-from-0x3000)
 - [BASIC's part from 0x2800](#basics-part-from-0x2800)
+- [The compiler at 0xE000](#the-compiler-at-0xe000)
 - [Not included](#not-included)
 - [Decisions](#decisions)
 - [Open questions](#open-questions)
@@ -200,7 +201,9 @@ the monitor's write of a word back to itself changes nothing in
   beside the old ones, which need not be deleted.
 - Each is a `.bin` file as every other (nice_cpu's ISA.md §10.4): one
   line of an address and a word for each word. Its addresses must be in
-  `0x2800`–`0x7FFF`, and rise from line to line, so the header comes
+  `0x2800`–`0x7FFF`, or in the compiler's part, `0xE000`–`0xFFFF`
+  ([The compiler at 0xE000](#the-compiler-at-0xe000)), and rise from line
+  to line, so the header comes
   first. Each of the header's 12 words, `0x2800` to `0x280B`, must
   have its line, also one that is 0; after them, a word with no line
   is 0. A line is an address and a word of 1 to 8 hex digits each,
@@ -221,8 +224,9 @@ the monitor's write of a word back to itself changes nothing in
 | `0x2807` | The checksum: the 32-bit sum of the image's words, starting from `0x2800`, over the length at `0x2806`, this one included, is 0 |
 | `0x2808` | The address of the image's version, a packed text, as the banner shows it |
 | `0x2809` | The version as a number, which orders the files: the tag's major, minor, and patch numbers in bits 31..24, 23..16, and 15..8, and the commits since the tag, as `git describe` counts them, in bits 7..0, at most 255. `V2.3.2` is `0x02030200`, and the tests' `V9.9` is `0x09090000` |
-| `0x280A` | The flags: bit 0 is "keep", and the others are 0 |
+| `0x280A` | The flags: bit 0 is "keep", bit 1 says that the file has the compiler's part too, and the others are 0 |
 | `0x280B` | The words of BASIC's own RAM, below the monitor's at `0xFFFFF000`: 4096 now |
+| `0x280C` | The key of the compiler's part, when bit 1 of the flags is set |
 
 - **The interface.** The monitor takes an image whose RAM layout version
   is its own, and whose number of dispatch entries is at most its own,
@@ -285,8 +289,8 @@ the monitor's write of a word back to itself changes nothing in
 2. **Is the BASIC in the ROM to be kept?** If its header has the magic
    word and "keep", the monitor goes to step 9.
 3. **Is a program loaded?** The loader stages a file in the program's
-   RAM, the staging area, 32768 words from `0x40000`, which is all
-   zeros after a configuration: a file's 22528 words, and the RAM
+   RAM, the staging area, 65536 words from `0x40000`, which is all
+   zeros after a configuration: a file's words, and the RAM
    under the ROM that the copy writes. If a word of it is not 0, a host has
    loaded a program while the ROM was open. The monitor then goes to
    step 9, when the BASIC in the ROM is whole: its header and its
@@ -295,16 +299,18 @@ the monitor's write of a word back to itself changes nothing in
 4. Choose a file ([Choosing the file](#choosing-the-file)). With none,
    the bitstream's BASIC runs, from step 9.
 5. **The read stages** the file in the staging area, which it zeroes
-   first. Each line's address must be in `0x2800`–`0x7FFF`, and above
-   the line's before, and its word goes to that address plus `0x3D800`.
+   first. Each line's address must be in BASIC's part or the compiler's,
+   and above the line's before, and its word goes to that address plus
+   `0x40000`.
    So the ROM is not touched yet.
 6. **The check** reads the staged header: the magic word, the
-   interface, the length, and the sum over the length must fit. If the
+   interface, the length, and the sum over the length must fit, and so
+   must the compiler's part when the flags have one. If the
    file is not valid, print why on one line, such as
    `BASIC-V2.3.2.ROM on card 0: bad checksum`, zero the staging area,
    and try the next file.
 7. **The copy** writes the staged words over the length, and zeroes
-   the rest of `0x2800`–`0x7FFF` of the ROM. A loop from the RAM to
+   the rest of BASIC's part and of the compiler's in the ROM. A loop from the RAM to
    the ROM cannot fail as a card can, so the ROM always ends up with a
    whole, checked BASIC.
 8. Zero the staging area. Before the copy, the loader prints
@@ -320,8 +326,8 @@ the monitor's write of a word back to itself changes nothing in
 - **The staging area** is the program's RAM, which is all zeros at the
   first cold start after a configuration, the only one that loads.
   Step 8 leaves it so, as the configuration did, and as `niceemu`
-  starts. The RAM is at least 64K words, on the Nexys4DDR, so the area
-  always fits below the stack.
+  starts. It lies below the stack on the MEGA65. The Nexys4DDR, with less
+  RAM, stages nothing, as its ROM takes no writes.
 - **A program that a host loaded** is in the staging area, and step 3
   leaves it there. The boards boot at configuration on their own, but
   the first cold start takes tenths of a second with a card, 0.4 s on
@@ -549,7 +555,7 @@ statements of the bitmap mode after them
   a bitstream, which V3.2 has anyway, for the screen of 80×32 and the
   devices of nice_cpu's `V3.2`.
 - The staging area grows with BASIC's part, to 22528 words, from
-  `0x8000` to `0xD7FF`, and from `0x40000` to `0x457FF` since V4.0.
+  `0x8000` to `0xD7FF`, and lies at `0x40000` since V4.0.
   On the Nexys4DDR, whose ROM takes no writes,
   the loader stages nothing.
 - A file of V2.4 to V3.1 has its header at `0x3000`. A monitor from
@@ -563,6 +569,30 @@ statements of the bitmap mode after them
 - `tools/basic_rom.py` takes `BASIC_BASE` and `PROGRAM` from
   `monitor/common.nasm`. So the split is that constant for the
   assembly and the tools, and `G_ROM_BASIC` for the FPGA.
+
+## The compiler at 0xE000
+
+V4.1.1 moves the compiler of `COMPILE` out of BASIC's part, which had 238
+words free, to the words above the TLS image, `0xE000`–`0xFFFF`
+([#279](https://github.com/MJoergen/NiceMonMEGA65/issues/279), decided on
+2027-01-01).
+
+- **It needs no new bitstream by itself.** The ROM takes writes from
+  `0x2800` up to its end until the lock, so the loader can write there.
+  It is the monitor, which the bitstream has, that must know the part.
+- **Its header** is at `0xE000`: the magic word, `NCMP`, a key, the
+  length, and the checksum, as BASIC's. The key is the same word as the
+  one at `0x280C`. It is a CRC of both parts, never 0, so that a BASIC
+  never runs the compiler of another build, whose addresses differ.
+- **The TLS image** ends below `0xE000` from now on, with 12973 words free.
+- **The Nexys4DDR's ROM** ends at `0x7FFF`, so `COMPILE` finds no compiler
+  there and does nothing. The programs run as their lines, with the same
+  results.
+- **Older files** have one part and load as before. They have their own
+  compiler in BASIC's part.
+- **An older monitor** refuses a file with two parts, as its addresses are
+  out of place, and runs its own BASIC. So BASIC's files from V4.1.1 on
+  need a core from V4.1.1 on.
 
 ## Not included
 

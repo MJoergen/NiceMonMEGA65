@@ -35,7 +35,7 @@ with % are words while the code runs: sums, comparisons, WADD, ROR, and
 the word operators (issue #224), MULH, SAR, shifts by a variable, and
 sums inside an expression, which may pass a word on the way to a value
 that fits (issue #279), subscripts of
-W%, Q%, and P, and FOR and DO loops, near the ends of a word too, and
+W%, Q%, and P, constant, with a variable, and with one plus or minus 1, and FOR and DO loops, near the ends of a word too, and
 with a variable that has no value yet. As the first call gives it one,
 the same program runs in two machines, of which one compiles. After each
 call the variables and the arrays must be the same too.
@@ -87,6 +87,10 @@ ONE = ["SIN", "COS", "TAN", "ASIN", "ACOS", "ATAN", "LOG", "LOG2", "LOG10", "EXP
 TWO = ["MIN", "MAX", "HYPOT", "ATAN2", "WADD", "ROR", "MULH", "SAR"]
 
 
+# Typed before the first COMPILE: the names that the typed lines have, as
+# one that makes a name drops the code with an array's place (issue #279).
+# They get no value here, as that is tested too
+NAMES = "IF 0 THEN K=0:R=0:Z=0:A=0:B=0:C=0:L1=0:L2=0:X=0:Y=0:A%=0:B%=0:C%=0:D%=0:I%=0:G%=0"
 ARRAYS: List[str] = []                  # the names of the arrays, for the functions with them
 
 
@@ -393,7 +397,7 @@ def check_lined(emu: str, rom: str, r: random.Random, programs: int) -> Iterator
     runs: List[Tuple[List[List[str]], List[str], int, "Future[List[str]]"]] = []
     for _ in range(programs):
         functions = [lined(r, k) for k in range(LINED)]
-        typed = [line for f in functions for line in f] + ["DIM P(3), Q%(3,1)"]
+        typed = [line for f in functions for line in f] + ["DIM P(3), Q%(3,1)", NAMES]
         first = len(typed)
         for k in range(LINED):
             lines = []
@@ -454,7 +458,7 @@ class Words:
 
     def cell(self) -> str:
         index = self.r.choice(["A% AND 3", "I%", "3 - I%", "I%", "2", "1", "0", "B% AND 3",
-                               "W%(I%) AND 3", "I%", "3 - I%"])
+                               "W%(I%) AND 3", "I%", "3 - I%", "I% + 1", "I% - 1", "W%(2)"])
         if self.r.random() < 0.04:
             index = self.r.choice([self.word(), "I% + 1", self.whole(2, False)])
         elif self.r.random() < 0.1:
@@ -478,8 +482,9 @@ class Words:
         k = self.r.random()
         if depth == 0 or k < 0.1:
             if cells and self.r.random() < 0.25:
-                index = self.r.choice(["I%", "A% AND 3", "3 - I%", f"{self.whole(2, False)} AND 3"])
-                return self.r.choice([f"W%({index})", f"W%({index})", f"Q%({index}, 1)"])
+                index = self.r.choice(["I%", "I%", "I% + 1", "I% - 1", "3", "0", "A% AND 3", "3 - I%",
+                                       f"{self.whole(2, False)} AND 3"])
+                return self.r.choice([f"W%({index})", f"W%({index})", f"Q%({index}, 1)", f"Q%(1, {index})"])
             if self.r.random() < 0.7:
                 return self.own if self.r.random() < 0.01 else self.r.choice(["A%", "B%", "C%", "D%", "X%"])
             return self.r.choice(["1", "2", "5", "-1", "-7"] * 2 + [
@@ -648,7 +653,7 @@ def check_words(emu: str, rom: str, r: random.Random, programs: int,
     runs = []
     for _ in range(programs):
         functions = [worded(r, k, proc) for k in range(count)]
-        program = [line for f in functions for line in f] + ["DIM P(3), W%(3), Q%(3,3)"]
+        program = [line for f in functions for line in f] + ["DIM P(3), W%(3), Q%(3,3)", NAMES]
         early = [r.random() < 0.5 for _ in functions]
         typed = []
         for k in range(count):

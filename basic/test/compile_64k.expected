@@ -1,0 +1,49 @@
+< COMPILE FNK
+< COMPILE FNH
+< COMPILE FNN
+< COMPILE FNW
+< COMPILE FNL
+< COMPILE FNO
+< COMPILE FNS
+< COMPILE FNQ
+< COMPILE FNR
+< COMPILE FNZ
+< COMPILE FNF
+< COMPILE FNG
+< COMPILE FNT
+< COMPILE FNM
+< COMPILE FNV
+< COMPILE FNI
+< COMPILE FNX
+< COMPILE FNC
+< 77
+> 0
+< 121 30, 121 31, 121 32, 121 33, 121 34, 121 35, 121 36, 121 37, 121 38, 121 39, 121 40, 121 155, 121 92, 121 44, 121 45, 121 46, 121 47, 121 48, 113-1111121221111M1
+> 113-1111121011111M1
+< COMPILE PROCA
+< Can't compile in 30
+< Undefined function
+< Syntax error
+< COMPILE FNA [, PROCB ...]  machine code for functions and procedures of numbers
+< Syntax error
+< COMPILE FNA [, PROCB ...]  machine code for functions and procedures of numbers
+< Syntax error
+< COMPILE FNA [, PROCB ...]  machine code for functions and procedures of numbers
+< Syntax error
+< COMPILE FNA [, PROCB ...]  machine code for functions and procedures of numbers
+< COMPILE FNA
+< COMPILE FNA
+< COMPILE FNB
+< COMPILE FNA
+< COMPILE FNB
+< 22 0 7
+> 0 0 7
+< Out of memory 50 27
+> NOT HERE
+> Undefined function -1 27
+< COMPILE FNA
+< COMPILE FNB
+> |10 COMPILE FNA,FNB: compile fna
+> |LIST 10
+< |COMPILE FNA
+< |COMPILE FNB

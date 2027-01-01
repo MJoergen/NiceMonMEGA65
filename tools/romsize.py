@@ -71,7 +71,7 @@ ROM_PARTS = {
         "`LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$`"
     ),
     "basic_dbg.nasm": "The debugger: `TRACE`, `STEP`, the line shown at a stop, `BREAK`, `VARS`, `WHERE`, and `PROFILE`",
-    "basic_comp.nasm": "The compiler: `COMPILE`",
+    "basic_comp.nasm": "The compiler, `COMPILE`, the image's second part, in the MEGA65's ROM alone",
     "monitor_sd.nasm": "The sector routines",
     "monitor_fat.nasm": "FAT32, the file entries, and TAB",
     "monitor_eth.nasm": "The network, and its entries",
@@ -114,6 +114,8 @@ ROM_PARTS = {
 # The sources whose .DAT words are text: the lines of HELP, encoded
 # (tools/basic_help.py)
 TEXT_PARTS = {"basic_help.nasm"}
+# The second part of BASIC's image, the compiler (monitor/common.nasm)
+COMP_BASE = 0xE000
 # The sources that are nice_cpu's
 NICE_CPU_SOURCES = {"demo.nasm"}
 # The demo's parts: the label that starts each, what it is, and whether
@@ -175,6 +177,13 @@ class Marker:
         self.parts.append((source, what))
         self.dat_text = text
 
+    def restart(self) -> None:
+        """The last part starts here, after an .ORG, and the one before it
+        ended before that."""
+        name = f"ZZP_{len(self.parts) - 1}\n"
+        self.lines[self.lines.index(name)] = f"ZZO_{len(self.parts) - 1}\n"
+        self.lines.append(name)
+
     def end_run(self) -> None:
         if self.in_run:
             self.lines.append(f"ZZE_{self.runs}\n")
@@ -220,7 +229,8 @@ class Marker:
             if name.startswith("ZZT_"):
                 _, run, part = name.split("_")
                 text[int(part)] += labels[f"ZZE_{run}"] - start
-        ends = [labels[f"ZZP_{i}"] for i in range(1, len(self.parts))] + [labels["ZZP_END"]]
+        ends = [labels.get(f"ZZO_{i}", labels[f"ZZP_{i}"]) for i in range(1, len(self.parts))] \
+            + [labels["ZZP_END"]]
         return [Part(source, what, ends[i] - labels[f"ZZP_{i}"], text[i])
                 for i, (source, what) in enumerate(self.parts)]
 
@@ -259,12 +269,18 @@ def image_table(bin_path: str, sources: list[str]) -> tuple[list[str], int, int]
         marker.part(source_name(path), ROM_PARTS[base], base in TEXT_PARTS)
         for line in open(path):
             marker.line(line)
+            # The second part of BASIC's image, at an address of its own
+            if re.match(r"^\s+\.ORG\s+COMP_BASE\b", line):
+                marker.restart()
     parts = marker.measure(bin_path)
+    # The image, and apart from it the second part of BASIC's
     addrs = [a for a, _ in words(bin_path)]
-    first, end = min(addrs), max(addrs) + 1
+    second = [a for a in addrs if a >= COMP_BASE]
+    first, end = min(addrs), max(a for a in addrs if a < COMP_BASE) + 1
+    size = end - first + (max(second) + 1 - COMP_BASE if second else 0)
     # The first part starts at 0, before its .ORG, BASIC's at BASIC_BASE
     parts[0] = parts[0]._replace(words=parts[0].words - first)
-    if sum(p.words for p in parts) != end - first:
+    if sum(p.words for p in parts) != size:
         sys.exit(f"romsize.py: the parts of {bin_path} do not add up to its words")
     return table(parts), first, end
 
@@ -273,9 +289,10 @@ def rom_tables(args: argparse.Namespace) -> dict[str, list[str]]:
     monitor, mon_first, mon_end = image_table(args.monitor[0], args.monitor[1:])
     basic, bas_first, bas_end = image_table(args.basic[0], args.basic[1:])
     tls, tls_first, tls_end = image_table(args.tls[0], args.tls[1:])
+    comp_end = max(a for a, _ in words(args.basic[0])) + 1
     rom = 0x8000
     if mon_first != 0 or mon_end > bas_first or bas_end > rom or tls_first != rom \
-            or tls_end > 0x10000:
+            or tls_end > COMP_BASE:
         sys.exit("romsize.py: the images overlap, or pass the ROM")
     layout = [
         "| Part | Address | Words |",
@@ -286,7 +303,10 @@ def rom_tables(args: argparse.Namespace) -> dict[str, list[str]]:
         f"| Free | `0x{bas_end:04X}`–`0x{rom - 1:04X}` | {rom - bas_end} |",
         f"| TLS, the MEGA65's alone | `0x{tls_first:04X}`–`0x{tls_end - 1:04X}` | "
         f"{tls_end - tls_first} |",
-        f"| Free | `0x{tls_end:04X}`–`0xFFFF` | {0x10000 - tls_end} |",
+        f"| Free | `0x{tls_end:04X}`–`0x{COMP_BASE - 1:04X}` | {COMP_BASE - tls_end} |",
+        f"| BASIC's compiler, the MEGA65's alone | `0x{COMP_BASE:04X}`–`0x{comp_end - 1:04X}` | "
+        f"{comp_end - COMP_BASE} |",
+        f"| Free | `0x{comp_end:04X}`–`0xFFFF` | {0x10000 - comp_end} |",
     ]
     return {"layout": layout, "monitor": monitor, "basic": basic, "tls": tls}
 

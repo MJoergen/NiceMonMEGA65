@@ -37,7 +37,7 @@ Taken on 2026-12-18.
 | The pieces | SHA-256, ChaCha20-Poly1305, X25519, RSA's check, and the random bytes get entries of their own. | SSH, a check of a file's signature, and C programs use them with no second copy. |
 | Where | A third image at `0x8000`, `TLS_BASE`, after the monitor's and BASIC's, assembled apart, with vectors and a magic word. | The MEGA65's ROM has 64K words since #238, and `0x8000`–`0xFFFF` is free. One `rom.bin` serves every board. |
 | The Nexys4DDR | No HTTPS. Its ROM ends at `0x7FFF`, so the magic word is not there, and the entries fail with `MON_E_NOTLS`. | Its ROM is full, and it has 1 block RAM left. |
-| A card's `BASIC*.ROM` | Does not carry the TLS image. `ROM_END` of BASIC's part stays `0x8000`. A new TLS image comes with a bitstream, `make r6 ROMPATCH=`, or the link. | The loader of #153 stays as it is. |
+| A card's `BASIC*.ROM` | Does not carry the TLS image. `ROM_END` of BASIC's first part stays `0x8000`, and its compiler is above the TLS image, at `0xE000` (#279). A new TLS image comes with a bitstream, `make r6 ROMPATCH=`, or the link. | The loader of #153 stays as it is. |
 | A release with stage 2 alone | None. Stages 2 and 3 stay on the dev branch until stage 4 checks the certificates. | Unchecked TLS gives a false sense of safety. |
 | `HTTP$` | `HTTP$("https://HOST", P$)`, or a host with `:443`, uses TLS. No new keyword. | |
 | Long pages | `TCP OPEN#N, H$, P, TLS`, then `TCP SEND`, `TCP$`, `TCPSTATE`, and `TCP CLOSE`, as on a plain channel. A program asks for HTTP/1.0, which the BBC answers with `Content-Length` and no chunks. | |

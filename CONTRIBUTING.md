@@ -1297,7 +1297,9 @@ A program with `COMPILE` (#219) must print the same from a function
 over lines before and after it, at least 4 times as fast after it, and
 the line of an error in the code. A sieve with `FOR`, an array, and
 `THEN N` (#222) must find 95 primes both ways, and be at least 3 times
-as fast compiled. And CTRL-C must break the code of a loop without end.
+as fast compiled. On the Nexys4DDR, whose ROM has no compiler (#279), both
+must print the same and be no faster. And CTRL-C must break the code of a
+loop without end.
 A program with `APPEND#`, `BPUT#`, and `GET#` (#186) must lengthen a
 file of 500 bytes on the card in slot 0 to 530, and read back its last
 bytes; a card that takes no write, or has no folder, is NOT COVERED.

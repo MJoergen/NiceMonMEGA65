@@ -176,6 +176,12 @@ bl_ok
 :
                 CALL    _io_crlf
                 ADD     R4, @BL_STAGE+BAS_H_LENGTH, BASIC_BASE  ; past the image
+                MOVE    R3, COMP_BASE   ; the compiler's part first, with 0 in its rest,
+:                                       ; whose writes land above the staged words
+                MOVE    @R3, @BL_STAGE[R3]
+                MOVE    R3++, R3
+                CMP     R3, COMP_END
+        ?!Z     JMP     :-
                 MOVE    R3, R4
 :
                 CMP     R3, ROM_END     ; the rest of BASIC's part zeroed,
@@ -419,7 +425,11 @@ bs_line
                 CMP     R8, R6
         ?!C     JMP     bs_bad_addr     ; not above the one before
                 CMP     R6, ROM_END
-        ?!C     JMP     bs_bad_addr     ; past BASIC's part
+        ?C      JMP     :+
+                SUB     R3, R6, COMP_BASE
+                CMP     R3, COMP_END-COMP_BASE
+        ?!C     JMP     bs_bad_addr     ; in neither part
+:
                 MOVE    R8, R6
                 MOVE    @BL_STAGE[R6], R2
                 JMP     bs_line
@@ -444,7 +454,9 @@ bs_read
 ; bl_whole: the image whose word BASIC_BASE + i is at R1 + BASIC_BASE + i
 ; checked, the staged one with R1 = BL_STAGE, and the BASIC in the ROM
 ; with R1 = 0: its header, with bl_check, and its checksum, the sum over
-; its length, which is 0. R1 = 0, or the reason. Uses R1-R4.
+; its length, which is 0, and, when its flags have "two parts", the same
+; of the compiler's part, with the key of the first. R1 = 0, or the
+; reason. Uses R1-R4.
 bl_whole
                 MOVE    R4, R1
                 CALL    bl_check
@@ -457,7 +469,25 @@ bl_whole
                 DEC[M]  R2, R2
         ?!Z     JMP     :-
                 TST     R1
-        ?!Z     MOVE    R1, BL_E_SUM
+        ?!Z     JMP     bw_sum
+                AND[M]  R0, @BAS_H_FLAGS[R4], BAS_TWO
+        ?Z      RET
+                CMP     @COMP_H_MAGIC[R4], COMP_MAGIC
+        ?Z      CMP     @COMP_H_KEY[R4], @BAS_H_KEY[R4]
+        ?!Z     JMP     bw_sum          ; no second part, or another BASIC's
+                MOVE    R2, @COMP_H_LENGTH[R4]
+                SUB     R3, R2, COMP_H_WORDS
+                CMP     R3, COMP_END-COMP_BASE-COMP_H_WORDS+1
+        ?!C     JMP     bw_sum
+                ADD     R3, R4, COMP_BASE
+:
+                ADD     R1, R1, @R3++
+                DEC[M]  R2, R2
+        ?!Z     JMP     :-
+                TST     R1
+        ?Z      RET
+bw_sum
+                MOVE    R1, BL_E_SUM
                 RET
 
 ; bl_empty: Z when the staging area is all zeros, as the configuration
@@ -467,7 +497,7 @@ bl_empty
 :
                 TST     @R1++
         ?!Z     RET
-                CMP     R1, PROGRAM+ROM_END
+                CMP     R1, PROGRAM+COMP_END
         ?!Z     JMP     :-
                 RET
 
@@ -478,7 +508,7 @@ bl_zero
                 MOVE    R1, PROGRAM
 :
                 CLR     @R1++
-                CMP     R1, PROGRAM+ROM_END
+                CMP     R1, PROGRAM+COMP_END
         ?!Z     JMP     :-
                 RET
 

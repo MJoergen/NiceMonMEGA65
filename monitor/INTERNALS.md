@@ -281,9 +281,14 @@ from `0xFFFFF400` to `0xFFFFF70D`, which nothing else uses: a line of
 the file, the bytes of a read, an entry, the header, two names, the
 keys, and `BL_BUSY`. It reads a line as `LOAD` does, and parses it with
 `bin_parse`, which `bin_line` shares. The staging area is the
-program's RAM from `0x40000`, `PROGRAM`, 32768 words, `ROM_END`: a file's
-22528 words, as many as BASIC's part, and the RAM under the ROM that
-the copy writes. It is zeroed before each file and after the last.
+program's RAM from `0x40000`, `PROGRAM`, 65536 words, `COMP_END`: a
+file's words, each as far from `PROGRAM` as its place in the ROM from 0,
+and the RAM under the ROM that the copy writes. It is zeroed before each
+file and after the last. A file may have a second part, BASIC's compiler
+at `0xE000` (#279), as a flag of its header says. `bl_whole` then checks
+its magic word, its key, which must be the one in BASIC's header, and its
+checksum. The copy writes the compiler first, and BASIC from its end
+down, so that its header comes last.
 
 The loader does not load over a program. When the staging area is not
 all zeros at its start, a host has loaded a program there while the
@@ -517,8 +522,10 @@ A file structure is the fields `F_POS` to `F_LFN` of
 
 The ROM's image is three images, assembled apart (#152): the monitor's
 from 0, BASIC's from `0x2800`, `BASIC_BASE` of `common.nasm`, both to
-`0x7FFF`, and the TLS image's from `0x8000`, `TLS_BASE`, which only the
-MEGA65's ROM of 64K words has ([tls/README.md](../tls/README.md#its-words)
+`0x7FFF`, and the TLS image's from `0x8000`, `TLS_BASE`, to `0xDFFF`, which
+only the MEGA65's ROM of 64K words has. BASIC's image has a second part,
+the compiler of `COMPILE`, from `0xE000`, `COMP_BASE`, to `0xFFFF`, in that
+ROM alone too (#279) ([tls/README.md](../tls/README.md#its-words)
 counts its words). The demo is not in it: it is a program,
 `demo.bin`, whose words
 [demo/README.md](../demo/README.md#its-words) counts.
@@ -526,12 +533,14 @@ counts its words). The demo is not in it: it is a program,
 <!-- romsize layout -->
 | Part | Address | Words |
 |---|---|---:|
-| The monitor | `0x0000`–`0x1FB9` | 8122 |
-| Free | `0x1FBA`–`0x27FF` | 2118 |
-| BASIC | `0x2800`–`0x7F11` | 22290 |
-| Free | `0x7F12`–`0x7FFF` | 238 |
+| The monitor | `0x0000`–`0x1FDC` | 8157 |
+| Free | `0x1FDD`–`0x27FF` | 2083 |
+| BASIC | `0x2800`–`0x7727` | 20264 |
+| Free | `0x7728`–`0x7FFF` | 2264 |
 | TLS, the MEGA65's alone | `0x8000`–`0xAD52` | 11603 |
-| Free | `0xAD53`–`0xFFFF` | 21165 |
+| Free | `0xAD53`–`0xDFFF` | 12973 |
+| BASIC's compiler, the MEGA65's alone | `0xE000`–`0xE8F8` | 2297 |
+| Free | `0xE8F9`–`0xFFFF` | 5895 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order
@@ -550,7 +559,7 @@ ROM is built:
 | `monitor_eth.nasm` | The network, and its entries | 1538 | 10 |
 | `monitor_tcp.nasm` | TCP | 1588 | 0 |
 | `monitor_clock.nasm` | The clock: `clock_set`, the dates of files, and the real-time clock | 220 | 0 |
-| `monitor_basic.nasm` | The loader of BASIC's image from a card | 509 | 51 |
+| `monitor_basic.nasm` | The loader of BASIC's image from a card | 544 | 51 |
 | `monitor_tls.nasm` | The entries of TLS, which go to the TLS image | 116 | 0 |
 | `monitor_http.nasm` | The HTTP client | 861 | 37 |
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
@@ -558,7 +567,7 @@ ROM is built:
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `build/folder.nasm` | The folder's name | 3 | 3 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 8122 | 106 |
+| In all | | 8157 | 106 |
 <!-- /romsize monitor -->
 
 
@@ -600,7 +609,7 @@ The ROM is three images, assembled apart (#152), which `../rom.mk` joins
 into `build/rom.bin` at the top, with `make rom`: the monitor's,
 `build/monitor_image.bin`, which `make -C monitor` writes, at 0,
 BASIC's, `../basic/build/basic_image.bin`, which `make -C ../basic`
-writes, at `0x2800`, and the TLS image, `../tls/build/tls_image.bin`,
+writes, at `0x2800`, with its compiler at `0xE000`, and the TLS image, `../tls/build/tls_image.bin`,
 which `make -C ../tls` writes, at `0x8000`
 ([tls/README.md](../tls/README.md#build-and-tests)). `rom.mk` has the sources
 of all three, `VERSION`, and
@@ -647,8 +656,8 @@ is all but `_io_gets`, which BASIC does not call. The monitor joins
 
 The generated files are written only when they change, so that the
 ROM, and a bitstream with it, is not built again for nothing. The build
-fails if the monitor reaches `0x2800`, or BASIC `ROM_END`, `0x8000`,
-the end of the ROM's image. Neither image has a label of the other, so a use of
+fails if the monitor reaches `0x2800`, or BASIC `ROM_END`, `0x8000`, or
+its compiler the ROM's end. Neither image has a label of the other, so a use of
 one in the other fails the assembly: BASIC calls the monitor through the
 entries of `mon.nasm` alone, and the monitor jumps to BASIC through its
 vectors, `BAS_COLD` and `BAS_WARM` of `common.nasm`, alone. Each side has a RAM
@@ -864,7 +873,9 @@ versions, the newest broken,
 all broken, the same version on both slots, a newer one on slot 1,
 slot 1 only, `SYS 0` with and without "keep" in the file, and BASIC's
 RAM at 8K words and 2K words, with `mon_exit`'s stack and `LOAD`'s end
-after each. Then it runs a program at `0x48000`, and a word at `0x47FFF`
+after each. It runs a file of BASIC alone, whose `COMPILE` does nothing,
+and files whose compiler is missing, broken, or of another build, which
+it must refuse. Then it runs a program at `0x50000`, and a word at `0x4FFFF`
 alone, which keep the ROM's BASIC, the program with a BASIC in the ROM
 that is not whole, with a card and without one, and `BL_BUSY` set with
 words in the staging area, with a card and without one. Its output is

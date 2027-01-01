@@ -16,7 +16,9 @@ their programs in C, and mtools, `mkfs.fat`, and `sfdisk`.
 - The monitor's image at 0.
 - BASIC's at `0x2800`, `BASIC_BASE`, whose two vectors, the cold start
   and the warm start, are all the monitor knows of it. BASIC uses the
-  entries of the dispatch table alone, as a program does.
+  entries of the dispatch table alone, as a program does. Its second part
+  is the compiler, at `0xE000`, `COMP_BASE`, on the MEGA65 alone (#279),
+  whose header's key must match BASIC's. `COMPILE` does nothing without it.
 - The TLS image at `0x8000`, `TLS_BASE`, on the MEGA65 alone, whose
   header and vectors are all the monitor knows of it. Its entries, 46
   to 58 of table 1.12, 59 to 62 of table 1.13, SSH's 63 to 72 of
@@ -91,7 +93,7 @@ and a worked example.
 - `basic_file.nasm`: the data files (#180, #186), `DOPEN#` to `DIR$`.
 - `basic_dbg.nasm`: `TRACE`, `STEP`, `VARS`, `WHERE`, and `BREAK`
   (#200), and `PROFILE` (#229).
-- `basic_comp.nasm`: `COMPILE` (#219, #222, #231), the functions, `FOR`,
+- `basic_comp.nasm`: `COMPILE` (#219, #222, #231, #279), at `COMP_BASE`, the functions, `FOR`,
   `GOTO`, `POKE`, the elements of arrays, and the procedures, with
   `LOCAL`.
 - `nicebasic.vim`: the Vim syntax file for `.bas` files, whose lists of

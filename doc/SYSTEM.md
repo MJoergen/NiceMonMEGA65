@@ -140,7 +140,8 @@ and its data from 0 up, and the runtime's start-up code sets SP to
 
 A program under the monitor starts at `0x40000`, the RAM's first word,
 above the ROM, whose images are the monitor's at `0x0000`, BASIC's
-at `0x2800`, and, on the MEGA65, the TLS image at `0x8000`, and shares
+at `0x2800`, and, on the MEGA65, the TLS image at `0x8000` and BASIC's
+compiler at `0xE000`, and shares
 the monitor's stack. The monitor keeps the top 4K
 words for itself, and BASIC the words below them, as many as its image
 says, 4K for the core's own BASIC. So the stack grows down from
@@ -1138,6 +1139,7 @@ user or a program:
 | [The ROM](#the-ram-under-the-rom) | 64K words | 32K words |
 | The default `HIMEM` of BASIC's [program](../basic/README.md#programs), from `0x40000` | `0x5C800`, 114K words | `0x4DC00`, 55K words |
 | [HTTPS](../monitor/README.md#tls) | The TLS image of the ROM, at `0x8000` | None |
+| BASIC's [`COMPILE`](../basic/README.md#compiled-functions-and-procedures) | The compiler in the ROM, at `0xE000` | Does nothing, so the functions run as their lines |
 | BASIC's part of the ROM | Takes writes, so a card's `BASIC*.ROM` ([BASIC_ROM.md](BASIC_ROM.md)) or the host can replace it | Takes no writes, so it is always the bitstream's |
 | Video output | VGA and HDMI | VGA, with 4 bits per color |
 | [The screen's memory](#the-screen) | 32K words | 8K words |

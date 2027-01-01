@@ -441,7 +441,7 @@ program's text into BASIC and runs it, with no card
 | `ON X GOTO N, M`, `ON X GOSUB N, M` | Goes to the line of the X-th number, as `GOTO` and `GOSUB` do: `ON 2 GOTO 100, 200` goes to 200. `X` is rounded toward zero. An `X` of 0 or past the list goes on after the statement, and below 0 it is an `Illegal quantity`. A `GOSUB` comes back after the statement. `ON FRAME GOSUB N` is a handler of the frames (The screen and the time below). |
 | `DEF FNA(X, Y$) = E` | Defines the function `FNA` of the parameters `X` and `Y$`, with the value of the expression `E`, which `FNA(1, "S")` gives, `E` with `X` 1 and `Y$` `"S"`. `DEF FNP = 3.14` has no parameters, and `FNP` calls it. `DEF FNA$(X) = ...` gives a string. The parameters are variables of numbers or strings, which have their own values again after the call, and the other variables are the program's. A name that starts with `FN` is a function's, and a call finds its `DEF` anywhere in the program; with none it is an `Undefined function`, with another count of arguments a `Syntax error`, and with an argument of the other kind a `Type mismatch`. A `DEF` that runs does nothing, as `REM`. |
 | `DEF FNA(X)`, `= E` | A function over lines: with no `=` after its parameters, a call runs the statements after them up to a statement `= E`, whose `E` is its value, as `IF N < 2 THEN = 1`. A function calls itself about 30 deep, as its calls have 512 words of the processor's stack, past which it is `Formula too complex`. A `DEF` that runs does nothing, so a program that reaches one runs on into the function's lines: they go after the program's `END`. The program's end in one is `FN without =`, and `=` with no function running is `= without FN`. |
-| `COMPILE FNA [, PROCB ...]` | Turns a function of numbers, on one line or over lines, or a procedure, into machine code, which its calls then run. The results stay the same, and one with a loop runs many times as fast (Compiled functions and procedures below). |
+| `COMPILE FNA [, PROCB ...]` | Turns a function of numbers, on one line or over lines, or a procedure, into machine code, which its calls then run. The results stay the same, and one with a loop runs many times as fast (Compiled functions and procedures below). On the Nexys4DDR, whose ROM has no room for the compiler, it does nothing. |
 | `DEF PROCA(X, Y$)`, `ENDPROC` | Defines the procedure `PROCA`, a statement, which `PROCA(1, "S")` calls: it runs the statements after the parameters up to `ENDPROC`, which goes on after the call. Its parameters are as a function's, and it calls itself as deep as the frames have room, 73 deep with one parameter. A procedure's lines go after the program's `END` too, as a `DEF` that runs does nothing. With no `DEF` it is an `Undefined procedure`, and `ENDPROC` with no procedure running is `ENDPROC without PROC`. |
 | `LOCAL X, Y$` | In a procedure or a function, keeps the values of `X` and `Y$`, and sets them to 0 and an empty string, until the `ENDPROC` or `=`. It comes before the loops of the procedure, whose `NEXT` or `LOOP` it would hide. With no procedure or function running it is `LOCAL without PROC`. |
 | `HIMEM = A` | Sets the top of BASIC's memory, and does a `CLR`. `A` is from the end of the variables plus 512 words up to the default, as below; outside them it is `Out of memory`. `HIMEM` in an expression reads it, such as `PRINT HIMEM`. |
@@ -722,6 +722,10 @@ takes between a third and four fifths of its time.
 [The speed of compiled code](#the-speed-of-compiled-code), below, has
 the gain of each statement on the board, and the code itself.
 
+The compiler is in the ROM of the MEGA65 alone. On the Nexys4DDR
+`COMPILE` does nothing, so a program runs as its lines there, slower and
+with the same results.
+
 `COMPILE` takes a procedure of `DEF PROC` as well, `COMPILE PROCA`,
 and every call of it after that runs the code:
 
@@ -804,8 +808,13 @@ function of `DEF FN`, or a function such as `LEN`, `FRE`, `FRAME`, or
 `FRAMELINE`. It then runs as its lines, as before. When the code does
 not fit, it is `Out of memory`, and it runs as its lines too.
 
-An array may get its `DIM` before or after the `COMPILE`. The code
-checks each subscript, as the function's lines do.
+An array may get its `DIM` before or after the `COMPILE`, and the code
+checks each subscript, as the function's lines do. The code is faster
+when the `DIM` comes first, as it then has the array's place and size
+in it. A typed line that makes a new name of a variable moves the
+arrays, so it drops such code, as an edit does, and the function runs as
+its lines until the next `COMPILE`. The lines of a program never do
+that, as their names are made when they are typed or loaded.
 
 While the code runs, CTRL-C stops it within 64 rounds of a loop, with no
 `CONT` after it, as in any function over lines. The notes of `SOUND` and
@@ -838,10 +847,10 @@ may be named `COMPILE`.
 
 The gain of `COMPILE` depends on what the function does. On the MEGA65,
 a `GOTO` or an `IF` gains 10 times and more, sums and products 6 to 10
-times, the elements of arrays 4 to 6 times, and `SIN` less than 2 times.
-Sums and comparisons of variables with `%` gain about 30 times. The
-values never change. This section shows the code and where its time
-goes. You need none of it to use `COMPILE`.
+times, the elements of arrays 5 to 7 times, and `SIN` less than 2 times.
+With `%` on the variables, sums and comparisons gain about 30 times,
+and elements 20 to 40 times. The values never change. This section shows
+the code and where its time goes. You need none of it to use `COMPILE`.
 
 **What goes away.** Without `COMPILE`, BASIC reads a statement again
 each time it runs. It finds out what each word is, which operator comes
@@ -882,32 +891,35 @@ compiled code:
 - *The call.* BASIC still runs the statement that calls the function,
   and passes its parameters.
 
-**Why arrays gain less.** `F%(K) = 0` is 13 instructions of its own, and
-it calls a routine of the ROM, which runs 16 more:
+**Why arrays gain less.** `F%(K) = 0` is 14 instructions of its own, and
+it calls a routine of the ROM, which turns the subscript into a whole
+number:
 
 ```
                 MOVE    @FPU_X_LO, @K           ; the subscript to the FPU
                 MOVE    @FPU_X_HI, @K+1
-                MOVE    R2, F%                  ; the array
-                CALL    ar_one                  ; checks K, and finds the element
-                PUSH    R1                      ; keep its address
+                CALL    flag_word               ; K as a whole number, in R1
+                CMP     R1, 10                  ; the size of DIM F%(9)
+        ?!C     JMP     err_subscript           ; not 0 to 9
+                PUSH    R1                      ; keep the subscript
                 MOVE    @FPU_X_W, 0             ; the value to the FPU
                 AND[M]  R0, @FPU_STATUS, 0xF00  ; an error?
         ?!Z     JMP     check_flags
                 AND[M]  R0, @FPU_STATUS, FITS   ; too large for a word?
         ?Z      JMP     err_quant
                 POP     R1
-                MOVE    @R1, @FPU_X_W           ; store it as a word
+                MOVE    @F%[R1], @FPU_X_W       ; store it as a word
                 MOVE    @FPU_CMD, DROP
 ```
 
-The subscript is a double, so the routine turns it into a whole
-number. Then it looks up where the array is, whether it has one
-dimension, whether the subscript is in range, and whether an element is
-one word, as in `F%`, or two. A store in an array with `%` also checks
+Here `F%` is the address of the array's first element. The code checks
+that the subscript is in range, and a store in an array with `%` also
 that the value is a whole number that fits. A routine in assembly does
 the same with `CLR @R2`, one instruction, because its author knows all
-that.
+that. A subscript that is a constant, as in `F%(3)`, needs no check while
+the function runs, as `COMPILE` made it. When the array has no `DIM` yet
+at the `COMPILE`, the code calls a routine for each element, which looks
+up where the array is.
 
 **Whole numbers are the fastest.** A variable with `%` always holds a
 whole number that fits a word of 32 bits. So the code of a function with
@@ -966,11 +978,11 @@ subscript `L` is one too:
 | `X = SQR(J)` | 429 | 68 | 6 times |
 | `X = PEEK(0x40000)` | 465 | 77 | 6 times |
 | `X = I / J` | 427 | 88 | 5 times |
-| `X = A(L)` | 520 | 94 | 6 times |
-| `X = A%(L)` | 524 | 96 | 5 times |
-| `A(L) = J` | 517 | 98 | 5 times |
-| `A%(L) = L` | 558 | 106 | 5 times |
-| `X = M(L, L)` | 698 | 184 | 4 times |
+| `X = A(L)` | 520 | 78 | 7 times |
+| `X = A%(L)` | 524 | 72 | 7 times |
+| `A(L) = J` | 517 | 83 | 6 times |
+| `A%(L) = L` | 558 | 89 | 6 times |
+| `X = M(L, L)` | 698 | 137 | 5 times |
 | `FOR` and `NEXT`, a round of the empty loop | 340 | 94 | 4 times |
 | `X = EXP(J)` | 820 | 459 | 1.8 times |
 | `X = SIN(J)` | 857 | 497 | 1.7 times |
@@ -986,12 +998,15 @@ The same with `%` on every simple variable, in a loop of `I%`:
 | `K% = L%` | 367 | 13 | 28 times |
 | `K% = WADD(I%, L%)` | 668 | 15 | 45 times |
 | `K% = ROR(L%, 6)` | 654 | 14 | 47 times |
-| `A%(L%) = K%` | 549 | 44 | 12 times |
-| `K% = A%(L%)` | 582 | 47 | 12 times |
+| `A%(3) = K%` | 524 | 5 | 105 times |
+| `A%(L%) = K%` | 549 | 14 | 39 times |
+| `K% = A%(3)` | 561 | 13 | 43 times |
+| `K% = A%(L%)` | 582 | 17 | 34 times |
+| `K% = A%(L% + 1)` | 672 | 19 | 35 times |
 | `FOR` and `NEXT`, a round of the empty loop | 359 | 29 | 12 times |
-| `K% = M%(L%, L%)` | 761 | 86 | 9 times |
-| `X = A(L%)` | 517 | 70 | 7 times |
-| `A(L%) = 1` | 494 | 70 | 7 times |
+| `K% = M%(L%, L%)` | 761 | 34 | 22 times |
+| `X = A(L%)` | 517 | 41 | 13 times |
+| `A(L%) = 1` | 494 | 41 | 12 times |
 | `X% = L% * I%` | 483 | 70 | 7 times |
 
 A call from a line of BASIC, `Y = FNA(I)`, less `Y = I`, with a function
@@ -1012,14 +1027,14 @@ The picture is
 
 | On the MEGA65 R6 | As lines | Compiled | Machine code |
 |---|---:|---:|---:|
-| The sieve, 1899 primes, with `%` on its variables | 316 ms | 26 ms | 3.9 ms, in assembly |
-| The same, without `%` | 298 ms | 65 ms | |
+| The sieve, 1899 primes, with `%` on its variables | 319 ms | 15 ms | 3.9 ms, in assembly |
+| The same, without `%` | 299 ms | 59 ms | |
 | The Mandelbrot set | 8101 ms | 1611 ms | 1280 ms, from C |
 
-The sieve gains 12 times, and without `%` 5 times, as the compiled code
+The sieve gains 21 times, and without `%` 5 times, as the compiled code
 keeps a variable with `%` as a word, and counts without the FPU. As
 lines it is a little slower with `%`, as each value of such a variable
-becomes a double. Assembly is about 7 times as fast again, as it
+becomes a double. Assembly is about 4 times as fast again, as it
 counts in registers and checks nothing. The picture is
 mostly sums and products of doubles, which every version gives to the
 same FPU, so the C gains little more than `COMPILE`.
@@ -1032,10 +1047,10 @@ the same moves either way:
 
 | On the MEGA65 R6 | As lines | Compiled |
 |---|---:|---:|
-| Connect Four, 6 moves ahead, 39 moves | 56.2 s | 20.2 s |
-| Gomoku, 3 moves ahead, 31 moves | 34.9 s | 7.6 s |
+| Connect Four, 6 moves ahead, 39 moves, with no pictures | 56.5 s | 18.5 s |
+| Gomoku, 3 moves ahead, 32 moves | 34.8 s | 6.0 s |
 
-**In `niceemu`** the gains look different, 9 times for the sieve, when
+**In `niceemu`** the gains look different, 14 times for the sieve, when
 you count instructions or use `--step-time`. There an instruction is one
 step, whatever it does. On the board, BASIC's own instructions take 3.2
 cycles on average, as many of them wait for the FPU, and those of the
@@ -1049,6 +1064,7 @@ compiled sieve 2.5.
   `EXP`, and a division.
 - Copy an element to a variable when you use it more than once: `E =
   A(I)`, and then `E`.
+- Put the `DIM` of each array before the `COMPILE`.
 - Write `%` on every variable that counts, or that is a subscript, and on
   the function's parameters too, `DEF FNS(N%)`. Without `COMPILE`, a `%`
   costs a little time.
@@ -2994,11 +3010,12 @@ make names the target that failed. These are the steps:
 | `swap` | The ROM, with `--step-time` and `test/swap.bas` typed | `+=` and `-=` of numbers, elements, and strings, `SWAP` of each, their errors, a sweep after `SWAP`, a loop of both under a low `HIMEM`, `LIST` of them, and `GETKEY`, typed ahead and with a wait, in which `ON FRAME`'s handler runs and CTRL-C breaks, after which `CONT` waits again. |
 | `compile` | The ROM, with `--step-time` and `test/compile.bas` typed | `COMPILE` (#219): each kind of number, operator, and function, with up to four parameters, before and after it; the code's words and its steps; each error both ways under a `TRAP`; what does not compile; its own errors; `VARS`, after a new variable, an edit, `RENUMBER`, `CLR`, `HIMEM`, `RUN`, and `NEW`; the words that an edit gives back; `Out of memory`; and a loop of strings whose sweeps leave the code in its place. |
 | `compile2` | The ROM, with `--step-time`, `--wav`, and `test/compile2.bas` typed | `COMPILE` of functions over lines: each statement, every form of `IF` and `DO`, as lines and compiled, with the variables that they set; each error in the middle of a function, with its line, the variables, and the parameter set back; `RESUME` and `RESUME NEXT`; what does not compile, with its line; calls from a function, a `FOR`, a `PROC`, an argument, and with 12 numbers pending; `COMPILE` in a `PROC` with a `LOCAL`; `ON FRAME`'s handler, which waits; a note that ends while the code runs; and CTRL-C in a loop without end. |
-| `compile3` | The ROM, with `--step-time` and `test/compile3.bas` typed | `COMPILE` of `FOR`, arrays, `GOTO`, `PEEK`, `POKE`, `TI`, `KEY`, and `RND`, as lines and compiled: each sign of the step, a fraction, a limit passed before the loop, nested loops, and the variable after the loop; elements of one and two dimensions, with and without `%`, also after a new variable moved them; a `GOTO` back, on, out of loops, and into an `IF`, and a variable that one passes over; each error, with its line; what does not compile, with its line; the sieve, in less than a third of the steps; no room for the code, and for the table of the lines; and CTRL-C in a loop without end. |
+| `compile3` | The ROM, with `--step-time` and `test/compile3.bas` typed | `COMPILE` of `FOR`, arrays, `GOTO`, `PEEK`, `POKE`, `TI`, `KEY`, and `RND`, as lines and compiled: each sign of the step, a fraction, a limit passed before the loop, nested loops, and the variable after the loop; elements of one and two dimensions, with and without `%`, also after a new variable moved them, which drops the code; a `GOTO` back, on, out of loops, and into an `IF`, and a variable that one passes over; each error, with its line; what does not compile, with its line; the sieve, in less than a third of the steps; no room for the code, and for the table of the lines; and CTRL-C in a loop without end. |
 | `compile4` | The ROM, with `--step-time` and `test/compile4.bas` typed | `COMPILE` of functions whose variables with `%` are words (#223): limits, steps, sums, and comparisons at the ends of a word, as lines and compiled; a `FOR` whose `STEP` is a variable with `%`, above 0, below, and 0, read once, and past a word up and down, and one whose `STEP` has no `%` (#241); each error, trapped, with the variables that it leaves, and `RESUME`; a `LOCAL` around the call, `PEEK` and `POKE`, the sieve in fewer steps, and CTRL-C in a loop without end. |
 | `compile5` | The ROM, with `--step-time` and `test/compile5.bas` typed | `COMPILE` of procedures (#231): `ENDPROC` in an `IF`, a `DO`, and a `FOR`, and `LOCAL` with and without `%`, also after an assignment, as lines and compiled; an error, trapped, with `RESUME` and `RESUME NEXT`, and the parameter and the `LOCAL` set back; calls from a function, a `FOR`, and an expression; what does not compile, with its line; a procedure in fewer steps; and CTRL-C in a loop without end, with the `LOCAL` set back. |
 | `wadd` | The ROM, with `--step-time` and `test/wadd.bas` typed | `WADD` and `ROR` (#224): sums past a word, counts of 0, 32, 64, and below 0, rounding, their errors, and `LIST`; `PACK` and `UNPACK$` (#225): strings of 0 to 5 characters, a position at and past the end, the characters 0, 128, and 255, the largest and the smallest word, the round trip both ways, and their errors; SHA-256 of `abc`, as lines and compiled, which must take less than a tenth of the steps; and expressions whose operands wait on the stack or go through the FPU, and errors, as lines and compiled. |
 | `mulh` | The ROM, with `--step-time` and `test/mulh.bas` typed | `MULH` and `SAR` (#279): products at the ends of a word, counts of 0, 31, and more, rounding, their errors, and `LIST`; sums that pass a word and come back, also in a subscript and in the limit of a `FOR`, the sign of the smallest word, shifts by a variable, a count below 0, and which error comes first, as lines and compiled; and a loop of an MP3 decoder, which must take less than a twelfth of the steps. |
+| `fixed` | The ROM, with `--step-time` and `test/fixed.bas` typed | `COMPILE` of the elements of arrays at their place (#279), as lines and compiled: subscripts that are constants, a variable plus or minus one, an element, and one that changes in its loop, doubles, and two dimensions; each error in a loop under a `TRAP`, which reads the variables after it; a name that a typed line makes, which drops the code with an array's place and no other; a `DIM` after the `COMPILE`; and an edit, which drops all. |
 | `heap` | The ROM alone, with `test/heap.bas` typed | The room above a pinned block (#239): 41 strings of 200 characters, a channel of TCP below them, and the strings assigned again four times, then the channel closed, a function compiled below them, and the strings again, with `FRE` the same after each round. The holes (#257), which a second program finds with `PEEK`: strings below two channels that go into the longer of the holes above them; a channel that closes and listens again, with strings below it, which takes its room again; a channel that fits no hole, which goes below the strings that the sweep moved into the hole first; and a channel that fits a hole once the sweep moved the string above it into a hole higher up. |
 | `arr` | The ROM alone, with `test/arr.bas` typed | `DIM`, the elements, their errors, `LET`, `INPUT`, and `GET` of an element, `INPUT` of an element outside, `CLR` and an edit with arrays, `HIMEM` read and set, too low and too high, and below the arrays, which its `CLR` frees, the layout of an array in memory, and `LOAD` below and above `HIMEM`, in a line and in a program. |
 | `load` | The ROM, with 128K words of RAM, as on the MEGA65 | `LOAD` with the monitor's `build/hello.bin` pasted: CR LF and LF line ends, tabs, blank lines, skipped lines, a line too long, blanks after a line's 76 characters, a DEL that takes back the key after them, an address given twice, and CTRL-C. Then `SYS 0x40000` runs it. |
@@ -3058,7 +3075,8 @@ and `tools/release.py` runs it.
 
 ## Its words
 
-BASIC's image is at `0x2800`–`0x7FFF`, 22528 words, of which the
+BASIC's image is in two parts: `0x2800`–`0x7FFF`, 22528 words, and, in the
+MEGA65's ROM alone, the compiler at `0xE000`–`0xFFFF`, 8192 words, of which the
 table of the ROM in [monitor/INTERNALS.md](../monitor/INTERNALS.md#the-roms-words)
 has those in use and those free. These are its words, by the source
 they come from, in the order that the Makefile joins them. The column
@@ -3073,8 +3091,8 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 1075 | 320 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1723 | 39 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 1076 | 320 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1728 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1897 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1574 | 316 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2146 | 322 |
@@ -3082,18 +3100,18 @@ table, and `make romsize` writes it again.
 | `basic_dis.nasm` | The disassembler of `DIS` | 963 | 83 |
 | `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1164 | 5 |
 | `basic_str.nasm` | The strings: the heap, its sweep, the functions of strings, `DATA`, `READ`, and `TIME$` | 1378 | 11 |
-| `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 877 | 45 |
+| `basic_struct.nasm` | The structure: `ON ... GOTO`, `ON ... GOSUB`, `DEF FN`, `DEF PROC`, `LOCAL`, `DO`, `LOOP`, `EXIT`, and the block `IF` | 938 | 49 |
 | `basic_mach.nasm` | The machine: `TI`, `SLEEP`, `FOREGROUND`, `BACKGROUND`, `CURSOR`, `RCURSOR`, `CHAR`, `USR`, and the sprites | 1247 | 11 |
 | `basic_trap.nasm` | The errors in a program: `TRAP`, `RESUME`, `ER`, `EL`, and `ERR$`, and the failures, with `DS` and `DS$` | 500 | 20 |
 | `basic_snd.nasm` | The sound: `OPM`, `SOUND`, `VOL`, `ENVELOPE`, `INSTRUMENT`, `PLAY`, `TEMPO`, `RPLAY`, `SAMPLE`, `RSAMPLE`, and the tick | 1950 | 14 |
 | `basic_file.nasm` | The data files: `DOPEN#`, `APPEND#`, `DCLOSE`, `PRINT#`, `INPUT#`, `LINE INPUT#`, `GET#`, `BPUT#`, `SEEK#`, `BGET`, `EOF`, `LOF`, and `DIR$` | 714 | 22 |
 | `basic_dbg.nasm` | The debugger: `TRACE`, `STEP`, the line shown at a stop, `BREAK`, `VARS`, `WHERE`, and `PROFILE` | 927 | 19 |
-| `basic_comp.nasm` | The compiler: `COMPILE` | 2093 | 4 |
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1614 | 1614 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| In all | | 22290 | 2960 |
+| `basic_comp.nasm` | The compiler, `COMPILE`, the image's second part, in the MEGA65's ROM alone | 2297 | 0 |
+| In all | | 22561 | 2960 |
 <!-- /romsize basic -->

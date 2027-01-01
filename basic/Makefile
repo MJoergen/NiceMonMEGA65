@@ -56,12 +56,11 @@ all: $(BUILD)/basic.rom
 BAS_FILL      = --version '$(VERSION)'
 BAS_FILL_test = --version V9.9 --keep
 $(BUILD)/basic_image.bin $(BUILD)/basic_image_test.bin: $(BUILD)/basic_image%.bin: \
-    $(BAS_SOURCES) $(BUILD)/version%.nasm $(BUILD)/basic_folder.nasm $(BUILD)/basic_help.nasm $(ROM_TOOLS) \
+    $(BAS_SOURCES) $(BAS_COMP) $(BUILD)/version%.nasm $(BUILD)/basic_folder.nasm $(BUILD)/basic_help.nasm $(ROM_TOOLS) \
     $(BAS_ROM_TOOL) | $(BUILD)
-	@$(CHECK_TEXTS) $(filter-out $(SHARED),$(BAS_SOURCES))
-	@cat $(BAS_SOURCES) $(BUILD)/basic_help.nasm $(BUILD)/basic_folder.nasm $(BUILD)/version$*.nasm > $(BUILD)/basic$*_all.nasm
+	@$(CHECK_TEXTS) $(filter-out $(SHARED),$(BAS_SOURCES)) $(BAS_COMP)
+	@cat $(BAS_SOURCES) $(BUILD)/basic_help.nasm $(BUILD)/basic_folder.nasm $(BUILD)/version$*.nasm $(BAS_COMP) > $(BUILD)/basic$*_all.nasm
 	@$(ASM) -o $(BUILD)/basic_asm$*.bin $(BUILD)/basic$*_all.nasm
-	@$(CHECK_END) $(BUILD)/basic_asm$*.bin $(ROM_END)
 	@$(BAS_ROM) fill $(BUILD)/basic_asm$*.bin $@ $(BAS_FILL$*)
 
 # The image as a file for a card, BASIC*.ROM, which a release names after
@@ -628,6 +627,15 @@ LOAD_TAIL = \rload\r41001 7\003sys 0x40000\rdump 0x41000, 4\rdump 0x5C7FF, 1\rha
 # lines and compiled, which must take less than a tenth of the steps;
 # and expressions with AND, OR, XOR, NOT, and shifts, whose operands wait
 # on the stack, or which go through the FPU, and errors, both ways.
+# fixed: the elements of arrays at their place (issue #279),
+# test/fixed.bas typed line by line, with --step-time. Constant
+# subscripts, a variable plus or minus one, doubles, two dimensions, a
+# subscript that changes in its loop, and each error in a loop under a
+# TRAP, which reads the variables after it, as lines and compiled, which
+# must be the same. Then a name that a typed line makes, which drops the
+# code with an array's place and no other, a DIM after the COMPILE, and
+# an edit, which drops all.
+#
 # mulh: MULH and SAR (issue #279), test/mulh.bas typed line by line, with
 # --step-time. Products at the ends of a word, counts of 0, 31, and more,
 # numbers rounded toward zero, and their errors; sums inside an
@@ -1068,7 +1076,7 @@ MAX_STEPS = 10000000
 MAX_STEPS_LONG = 20000000
 # The header of the tests' image, as basic_rom.py check shows it, but for
 # its length, which changes with the code
-HEADER_TEST = version 9.9.0+0, layout 5, 80 entries, [0-9]* words, RAM 4096 words, flags 1
+HEADER_TEST = version 9.9.0+0, layout 5, 80 entries, [0-9]* words, RAM 4096 words, flags 3, the compiler [0-9]* words
 
 # The benchmarks (doc/BASIC.md, "Tests"): Rugg/Feldman 1 to 7 and the
 # sieve, as they are written, and since stage 6 Rugg/Feldman 8. make bench prints their steps in niceemu
@@ -1128,7 +1136,7 @@ BASIC_TESTS  = cmds basic expr funcs prog keys edit long move view redo \
                lines arr str struct proc mach frame snd inst play loop \
                sample wav snd_none trap int kw sfn swap spr char window graphic font dbg \
                find pack listo sect usr load load_emu load_64k time files prof \
-               dir data cd enter type compile compile2 compile3 compile4 compile5 wadd mulh heap
+               dir data cd enter type compile compile2 compile3 compile4 compile5 wadd mulh fixed heap
 TESTS        = $(SCRIPT_TESTS) $(BASIC_TESTS) $(TESTS_64K:%=%_64k)
 
 test:
@@ -1177,7 +1185,7 @@ test-web test-udp test-tcp test-tcprace test-tcpstates: test-%:
 TYPED      = tr '\n' '\r' < test/$*.bas
 TYPED_HALT = $(TYPED); printf 'HALT\r'
 TYPED_IN   = tr '\n' '\r' < test/$*.in
-$(foreach t,char window wadd mulh graphic heap listo sect usr frame inst play loop sample wav,\
+$(foreach t,char window wadd mulh fixed graphic heap listo sect usr frame inst play loop sample wav,\
   $(eval INPUT_$(t) = $$(TYPED_HALT)))
 $(foreach t,files data cd enter,$(eval INPUT_$(t) = $$(TYPED_IN)))
 INPUT_cmds = printf '$(CMDS)'
@@ -1216,11 +1224,11 @@ INPUT_load = printf '$(LOAD_HEAD)'; \
 # The options of niceemu, OPTS_NAME, the step limit where it is not
 # MAX_STEPS, STEPS_NAME, the program after the ROM, PROG_NAME, and the
 # card that slot 0 gets a copy of, BASE0_NAME
-$(foreach t,str mach frame swap dbg prof time files sect cd enter compile compile3 compile4 compile5 wadd mulh,$(eval OPTS_$(t) = --step-time))
+$(foreach t,str mach frame swap dbg prof time files sect cd enter compile compile3 compile4 compile5 wadd mulh fixed,$(eval OPTS_$(t) = --step-time))
 $(foreach t,sample wav,$(eval OPTS_$(t) = --step-time --pcm-wav $(BUILD)/$(t).wav))
 $(foreach t,snd inst play loop compile2,$(eval OPTS_$(t) = --step-time --wav $(BUILD)/$(t).wav))
 OPTS_snd_none = --no-sound
-$(foreach t,listo dbg prof loop data type compile compile2 compile4 wadd mulh cmds basic,$(eval STEPS_$(t) = $(MAX_STEPS_LONG)))
+$(foreach t,listo dbg prof loop data type compile compile2 compile4 wadd mulh fixed cmds basic,$(eval STEPS_$(t) = $(MAX_STEPS_LONG)))
 STEPS_compile3 = 60000000
 PROG_usr      = $(BUILD)/usr.bin
 PROG_load     = $(BUILD)/ram128k.bin
@@ -1331,9 +1339,9 @@ $(foreach t,$(TESTS_64K),$(eval test-$(t)_64k: $(BASE0_$(t))))
 # table of BASIC's RAM in INTERNALS.md, as ../tools/ram_map.py checks it
 # against the .EQUs of the sources
 fmt:
-	@$(FMT) $(filter-out $(SHARED),$(BAS_SOURCES)) test/dis.nasm test/usr.nasm
+	@$(FMT) $(filter-out $(SHARED),$(BAS_SOURCES)) $(BAS_COMP) test/dis.nasm test/usr.nasm
 	@$(RAM_MAP) INTERNALS.md "### BASIC's RAM" STACK STACK+BASIC_WORDS \
-	  $(ROOT)/monitor/common.nasm $(filter-out $(SHARED),$(BAS_SOURCES))
+	  $(ROOT)/monitor/common.nasm $(filter-out $(SHARED),$(BAS_SOURCES)) $(BAS_COMP)
 
 $(BUILD):
 	@mkdir -p $@

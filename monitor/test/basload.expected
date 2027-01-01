@@ -244,6 +244,133 @@ Screen:
 |halt
 |Halted
 exit 0
+== a BASIC of one part, as of the cores before the compiler's: taken, and COMPILE does nothing
+BASIC-12.ROM from card 0
+NiceMon V9.9, BASIC A
+HELP lists the statements
+READY.
+10 def fna(x)=x+1
+20 compile fna
+30 print fna(2)
+run
+3
+READY.
+vars
+READY.
+halt
+Halted
+Screen:
+|BASIC-12.ROM from card 0
+|NiceMon V9.9, BASIC A
+|HELP lists the statements
+|READY.
+|10 def fna(x)=x+1
+|20 compile fna
+|30 print fna(2)
+|run
+|3
+|READY.
+|vars
+|READY.
+|halt
+|Halted
+exit 0
+== a BASIC of two parts: taken, and COMPILE compiles
+BASIC-13.ROM from card 0
+NiceMon V9.9, BASIC A
+HELP lists the statements
+READY.
+10 def fna(x)=x+1
+20 compile fna
+30 print fna(2)
+run
+3
+READY.
+vars
+COMPILE FNA
+READY.
+halt
+Halted
+Screen:
+|BASIC-13.ROM from card 0
+|NiceMon V9.9, BASIC A
+|HELP lists the statements
+|READY.
+|10 def fna(x)=x+1
+|20 compile fna
+|30 print fna(2)
+|run
+|3
+|READY.
+|vars
+|COMPILE FNA
+|READY.
+|halt
+|Halted
+exit 0
+== no compiler, with the flag for one
+BASIC-14.ROM on card 0: bad checksum
+NiceMon V9.9, BASIC V9.9
+HELP lists the statements
+READY.
+10 def fna(x)=x+1
+20 compile fna
+30 print fna(2)
+run
+3
+READY.
+vars
+COMPILE FNA
+READY.
+halt
+Halted
+Screen:
+|BASIC-14.ROM on card 0: bad checksum
+|NiceMon V9.9, BASIC V9.9
+|HELP lists the statements
+|READY.
+|10 def fna(x)=x+1
+|20 compile fna
+|30 print fna(2)
+|run
+|3
+|READY.
+|vars
+|COMPILE FNA
+|READY.
+|halt
+|Halted
+exit 0
+== the compiler of another BASIC
+BASIC-15.ROM on card 0: bad checksum
+NiceMon V9.9, BASIC V9.9
+HELP lists the statements
+READY.
+halt
+Halted
+Screen:
+|BASIC-15.ROM on card 0: bad checksum
+|NiceMon V9.9, BASIC V9.9
+|HELP lists the statements
+|READY.
+|halt
+|Halted
+exit 0
+== a bad checksum of the compiler
+BASIC-16.ROM on card 0: bad checksum
+NiceMon V9.9, BASIC V9.9
+HELP lists the statements
+READY.
+halt
+Halted
+Screen:
+|BASIC-16.ROM on card 0: bad checksum
+|NiceMon V9.9, BASIC V9.9
+|HELP lists the statements
+|READY.
+|halt
+|Halted
+exit 0
 == a bad line
 BASIC-10.ROM on card 0: bad line
 NiceMon V9.9, BASIC V9.9
@@ -464,7 +591,7 @@ BASIC-V10.ROM from card 0
 NiceMon V9.9, BASIC A
 HELP lists the statements
 READY.
-sys 0x48000
+sys 0x50000
 Returned 1234ABCD
 READY.
 load
@@ -481,7 +608,7 @@ Screen:
 |NiceMon V9.9, BASIC A
 |HELP lists the statements
 |READY.
-|sys 0x48000
+|sys 0x50000
 |Returned 1234ABCD
 |READY.
 |load
@@ -497,7 +624,7 @@ BASIC-V10.ROM from card 0
 NiceMon V9.9, BASIC A
 HELP lists the statements
 READY.
-sys 0x48000
+sys 0x50000
 Returned 1234ABCD
 READY.
 load
@@ -507,7 +634,7 @@ Lines skipped: 1, first line 2; ADDR WORD in hex, ADDR 00040000 to 0005E3FF
 READY.
 halt
 Halted
-ffffdfff: 000028e2
+ffffdfff: 000028e3
 ffffe7ff: 1234abcd
 0005e3ff: 00000005 00000000
 Screen:
@@ -515,7 +642,7 @@ Screen:
 |NiceMon V9.9, BASIC A
 |HELP lists the statements
 |READY.
-|sys 0x48000
+|sys 0x50000
 |Returned 1234ABCD
 |READY.
 |load
@@ -552,7 +679,7 @@ HELP lists the statements
 READY.
 halt
 Halted
-00047fff: 00000001
+0004ffff: 00000001
 Screen:
 |NiceMon V9.9, BASIC V9.9
 |HELP lists the statements

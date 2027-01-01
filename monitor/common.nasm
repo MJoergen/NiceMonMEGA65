@@ -50,11 +50,21 @@ BAS_H_RAM       .EQU    BASIC_BASE+11   ; and the words of BASIC's RAM,
 BAS_H_WORDS     .EQU    12              ; the words of the vectors and the header
 BAS_MAGIC       .EQU    0x5341424E      ; NBAS in packed ASCII
 BAS_KEEP        .EQU    1               ; the flag "keep": the monitor does not replace this BASIC
+BAS_TWO         .EQU    2               ; and "two parts": the image has the compiler's part, at COMP_BASE, and BAS_H_KEY
+BAS_H_KEY       .EQU    BASIC_BASE+12   ; the key that the two parts share, when it has (issue #279)
 BAS_RAM_MIN     .EQU    0x400           ; the words of BASIC's RAM that the monitor takes, from 1K
 BAS_RAM_MAX     .EQU    0x2000          ; to 8K
 ROM_END         .EQU    0x8000          ; the end of the ROM's image, one past BASIC's part
 TLS_BASE        .EQU    0x8000          ; the TLS image (doc/TLS.md, issue #235), in the MEGA65's ROM alone, to TLS_END:
-TLS_END         .EQU    0x10000         ; one past the MEGA65's ROM, which the Nexys4DDR's ends before TLS_BASE
+TLS_END         .EQU    0xE000          ; one past its room, where the compiler's part is
+COMP_BASE       .EQU    0xE000          ; the second part of BASIC's image, the compiler (issue #279), in the MEGA65's ROM alone,
+COMP_END        .EQU    0x10000         ; to the end of that ROM, which the Nexys4DDR's ends before TLS_BASE
+COMP_H_MAGIC    .EQU    COMP_BASE       ; its header: the magic word, which a board without the part lacks,
+COMP_H_KEY      .EQU    COMP_BASE+1     ; the key, the same as at BAS_H_KEY,
+COMP_H_LENGTH   .EQU    COMP_BASE+2     ; the words of the part,
+COMP_H_SUM      .EQU    COMP_BASE+3     ; and the checksum, the sum over the length is 0
+COMP_H_WORDS    .EQU    4
+COMP_MAGIC      .EQU    0x504D434E      ; NCMP in packed ASCII
 TLS_H_MAGIC     .EQU    TLS_BASE        ; its header: the magic word, which a board without the image lacks,
 TLS_H_IFACE     .EQU    TLS_BASE+1      ; the interface, MON_LAYOUT in bits 31..16 and the entries it calls in 15..0,
 TLS_H_LENGTH    .EQU    TLS_BASE+2      ; the words of the image,

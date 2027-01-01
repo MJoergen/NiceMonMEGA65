@@ -1,0 +1,59 @@
+10 REM ELEMENTS AT THEIR PLACE, AS LINES AND COMPILED
+20 DIM A%(5), A(5), B%(2, 3), B(2, 3): TRAP 90
+30 GOSUB 50: COMPILE PROCA, PROCB, PROCC, FNE, PROCS: GOSUB 50: VARS: END
+50 FOR I = 0 TO 5: A%(I) = I * 3 - 4: A(I) = I / 4: NEXT: FOR I = 0 TO 2: FOR J = 0 TO 3: B%(I, J) = I * 10 + J: B(I, J) = I - J / 8: NEXT J, I
+60 PROCA: GOSUB 80: PROCB: GOSUB 80: PROCC: GOSUB 80: PROCS: GOSUB 80
+70 FOR K = 1 TO 14: I% = -7: N% = 0: PRINT K; FNE(K); " ";: PRINT I%; N%; A%(0); A%(5): NEXT: RETURN
+80 FOR I = 0 TO 5: PRINT A%(I); A(I); " ";: NEXT: FOR I = 0 TO 2: FOR J = 0 TO 3: PRINT B%(I, J); B(I, J); " ";: NEXT J, I: PRINT: RETURN
+90 PRINT "E"; ER; EL;: RESUME NEXT
+100 DEF PROCA: REM CONSTANTS, AND A VARIABLE PLUS OR MINUS ONE
+110 FOR I% = 1 TO 4: A%(0) = A%(0) + A%(5) - A%(I% - 1) XOR A%(I% + 1): A%(I%) = A%(I%) + A%(I% + 1) - A%(3)
+120 IF A%(I%) > A%(2) THEN A%(5) = A%(1) << A%(2) - A%(2) + 1
+130 A%(2) += A%(I%): A%(1) -= I%: NEXT
+140 ENDPROC
+200 DEF PROCB: REM DOUBLES
+210 FOR I% = 1 TO 4: A(I%) = A(I% - 1) * 2 + A(5): A(0) += A(I%) / 8: A(A%(0) AND 3) -= 1: A(2.75) = A(1.2): NEXT
+220 ENDPROC
+300 DEF PROCC: REM TWO DIMENSIONS
+310 FOR I% = 0 TO 2: FOR J% = 0 TO 3: B%(I%, J%) = B%(I%, 3 - J%) - B%(2 - I%, 1) + MULH(B%(1, J%) << 20, B%(2, J%) << 20)
+320 B(I%, J%) = B(2, J%) + B%(I%, 2) + B(1.5, 0): B%(1, 2) += B%(I%, J%): NEXT J%, I%
+330 ENDPROC
+400 DEF PROCS: REM A SUBSCRIPT THAT CHANGES IN THE LOOP, AND ONE OF AN ELEMENT
+410 J% = 0: FOR I% = 0 TO 9: A%(J%) = I% + A%(J%): J% = J% + 2: IF J% > 5 THEN J% = J% - 5
+420 A%(A%(J%) AND 3) = A%(A%(1) AND 1) + J%: NEXT
+430 ENDPROC
+500 DEF FNE(K%): REM ERRORS IN A LOOP
+510 FOR N% = 4 TO 6: I% = N%
+520 IF K% = 1 THEN A%(N%) = 1
+530 IF K% = 2 THEN I% = A%(1) + A%(N%)
+540 IF K% = 3 THEN I% = A%(1) + A%(N% + 1)
+550 IF K% = 4 THEN I% = A%(1) + A%(N% - 5)
+560 IF K% = 5 THEN I% = A%(6)
+570 IF K% = 6 THEN A%(6) = 2 + N%
+580 IF K% = 7 THEN I% = A%(0) + A%(N% + 1) + 0x7FFFFFFF
+590 IF K% = 8 THEN I% = A%(1, 1)
+600 IF K% = 9 THEN I% = B%(1)
+610 IF K% = 10 THEN I% = B%(N% - 3, 1) + B%(N% - 4, 4)
+620 IF K% = 11 THEN A%(0x7FFFFFFF + N%) = 1
+630 IF K% = 12 THEN I% = 1 + A%(NONE%)
+640 IF K% = 13 THEN A(N%) = A(N%) / (N% - 5)
+650 IF K% = 14 THEN A%(0) = A%(N% - 1) * 1E9
+660 NEXT: = I%
+RUN
+PROCA: PRINT A%(0); A%(5)
+VARS
+            M1 = 1: PROCA: PRINT A%(0)
+VARS
+COMPILE PROCA, FNE: PROCA: PRINT A%(0); A%(5); M1
+A%(4) = 9: VARS
+NEW
+10 REM A DIM AFTER THE COMPILE, AND CODE WITH NO ARRAY, WHICH A NAME LEAVES
+20 DIM Y%(3): COMPILE FNA, FNB, FNC: DIM Z%(4): Z%(2) = 5: Y%(1) = 8: PRINT FNA(2); FNB(3); FNC(1): END
+100 DEF FNA(X%): S% = 0: FOR I% = 1 TO 2: S% = S% + Z%(X%) + Z%(2): NEXT: = S%
+200 DEF FNB(X%): S% = 0: FOR I% = 1 TO X%: S% = S% + I%: NEXT: = S%
+300 DEF FNC(X%): S% = 0: FOR I% = 1 TO 2: S% = S% + Y%(X%) + Y%(1): NEXT: = S%
+RUN
+NEWNAME = 1: PRINT FNA(2); FNB(3); FNC(1): VARS
+COMPILE FNC: ANOTHER$ = "X": DIM W(2): W(1) = 4: PRINT FNA(2); FNB(3); FNC(1); W(1): VARS
+110 REM AN EDIT DROPS THEM ALL
+VARS

@@ -214,7 +214,8 @@ Checks, in this order:
       same compiled as its lines, at least 4 times as fast, and so does
       a sieve with FOR, an array, and a jump to a line (#222), at least
       3 times as fast, an error in the code has its line, and CTRL-C
-      breaks the code of a loop without end
+      breaks the code of a loop without end; on the Nexys4DDR, which has
+      no compiler (#279), the values are the same, and no faster
     - BASIC's ON FRAME GOSUB (#193): a program's handler, which counts,
       is called once for each frame of the board's display, about 30 in
       half a second, while the program waits on FRAME, and while it
@@ -621,7 +622,8 @@ TLS_ENTRIES = 59
 
 def board_rom(link: Link, tmp: str) -> str | None:
     """A copy of the board's ROM, its image's words to ROM_END, and the
-    TLS image's after them where its magic word is (doc/TLS.md), which
+    TLS image's after them where its magic word is (doc/TLS.md), and the
+    compiler's, BASIC's second part, where its is, which
     the link reads with the core held and the ROM shown, as a .bin file
     in tmp, for niceemu to run as the board does; or None when the
     bitstream has no ROM. A word of 0 is left out, as niceemu's memory
@@ -639,6 +641,11 @@ def board_rom(link: Link, tmp: str) -> str | None:
         length = min(link.read_word(basic_rom.END + 2), basic_rom.END)
         for a in range(basic_rom.END, basic_rom.END + length, 1024):
             words += link.read(a, min(1024, basic_rom.END + length - a))
+    if link.read_word(basic_rom.C_MAGIC) == basic_rom.MAGIC2:
+        # BASIC's second part, the compiler (#279), in the MEGA65's ROM
+        words += [0] * (basic_rom.BASE2 - len(words))
+        for a in range(basic_rom.BASE2, basic_rom.END2, 1024):
+            words += link.read(a, 1024)
     path = os.path.join(tmp, "board_rom.bin")
     with open(path, "w") as f:
         f.writelines(f"{a:08X} {w:08X}\n" for a, w in enumerate(words) if w)
@@ -2896,7 +2903,7 @@ def test_basic(link: Link, fat: dict[int, Folder], programmed: bool,
         uncovered.append("BASIC's part of the ROM, as the bitstream has none")
         return
     found = read_part(link)
-    last = found[-1]
+    last = found[basic_rom.ADDRS.index(0x7FFF)]
     ok = wr(link, 0x7FFF, last ^ basic_rom.MASK) and rd(link, 0x7FFF) == last ^ basic_rom.MASK
     wr(link, 0x7FFF, last)
     if board == "nexys4ddr":
@@ -2922,7 +2929,7 @@ def test_basic(link: Link, fat: dict[int, Folder], programmed: bool,
     check("the first word of BASIC's part takes a link's write", ok,
           "" if ok else "a bitstream older than V3.2, with BASIC at 0x3000")
     wr(link, basic_rom.BASE, first)
-    image = {basic_rom.BASE + i: w for i, w in enumerate(found) if w}
+    image = {a: w for a, w in zip(basic_rom.ADDRS, found) if w}
     if image.get(basic_rom.H_MAGIC) != basic_rom.MAGIC:
         check("the BASIC in the ROM has its header", False,
               f"{image.get(basic_rom.H_MAGIC, 0):08X} at {basic_rom.H_MAGIC:04X}")
@@ -2942,7 +2949,7 @@ def test_basic(link: Link, fat: dict[int, Folder], programmed: bool,
         card = image_of(data, tmp) if data is not None else None
         check(f"the configuration loaded {name} from card {slot}, word for "
               "word", card is not None and
-              [card.get(a, 0) for a in range(basic_rom.BASE, basic_rom.END)]
+              [card.get(a, 0) for a in basic_rom.ADDRS]
               == found, "" if card is not None else "the file is not valid")
         got = banner_basic(boot_text[0])
         check(f"the banner after it shows BASIC {text}", got == text,
@@ -3542,12 +3549,14 @@ COMPILE_PROGRAM = [
 ]
 
 
-def test_basic_compile(link: Link) -> None:
+def test_basic_compile(link: Link, board: str) -> None:
     """BASIC's COMPILE (#219), with BASIC at READY.: COMPILE_PROGRAM typed
     after a NEW and run. The code gives what the lines give, in less than
     a fourth of their time for the sum, and a third for the 95 primes of
     the sieve, and an error in it has its line; and CTRL-C breaks the code
-    of a loop without end."""
+    of a loop without end. The Nexys4DDR has no compiler (#279), so there
+    the lines run after the COMPILE too, with the same values, no faster."""
+    fast, times = ("-1", "times as fast") if board == "mega65" else ("0", "times as fast on the MEGA65 alone")
     basic_says(link, "NEW", 5.0)
     for line in COMPILE_PROGRAM:
         text = line.encode()
@@ -3556,12 +3565,12 @@ def test_basic_compile(link: Link) -> None:
     said = basic_says(link, "RUN", 10.0)
     rows = [r.split() for r in said.split("\r\n") if r]
     ok = (len(rows) >= 3 and len(rows[0]) == 4 and rows[0][0] == "COMPILED" and
-          rows[0][1] == rows[0][2] and rows[0][3] == "-1" and rows[2] == ["20", "220"])
+          rows[0][1] == rows[0][2] and rows[0][3] == fast and rows[2] == ["20", "220"])
     check("BASIC's COMPILE: a function's code gives what its lines give, 4 "
-          "times as fast, and its error's line", ok, repr(said))
+          f"{times}, and its error's line", ok, repr(said))
     check("BASIC's COMPILE: a sieve with FOR, an array, and THEN N gives 95 "
-          "primes both ways, 3 times as fast",
-          len(rows) >= 2 and rows[1] == ["SIEVE", "95", "95", "-1"], repr(said))
+          f"primes both ways, 3 {times}",
+          len(rows) >= 2 and rows[1] == ["SIEVE", "95", "95", fast], repr(said))
     link.take_console()
     link.send_console(b"PRINT FNL(1)\r")
     console_until(link, lambda t: b"FNL(1)\r\n" in t, 5.0)
@@ -3569,7 +3578,8 @@ def test_basic_compile(link: Link) -> None:
     link.send_console(b"\x03")
     text = console_until(link, lambda t: READY in t, 5.0)
     check("CTRL-C breaks the compiled code of a loop without end",
-          b"Break in 310" in text and READY in text, repr(text))
+          (b"Break in 310" in text or board != "mega65" and b"Break in 320" in text) and
+          READY in text, repr(text))
     basic_says(link, "NEW", 5.0)
 
 
@@ -4905,7 +4915,7 @@ def main() -> None:
                 test_basic_str(link)
                 test_basic_addr(link)
                 test_basic_loop(link)
-                test_basic_compile(link)
+                test_basic_compile(link, board)
                 test_basic_append(link, fat)
                 test_basic_move(link)
                 test_basic_start(link, board)

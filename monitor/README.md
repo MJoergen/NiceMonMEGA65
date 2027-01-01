@@ -21,7 +21,8 @@ The ROM, from address 0, which the core boots from, holds:
   table at the start of the ROM. It is not a library: what a program can
   do for itself stays in the program.
 - BASIC, an image of its own at `0x2800`, which
-  [basic/README.md](../basic/README.md) describes.
+  [basic/README.md](../basic/README.md) describes, with its compiler at
+  `0xE000` on the MEGA65.
 - on the MEGA65 alone, the TLS image at `0x8000`, with the TLS client
   and SSH, which [tls/README.md](../tls/README.md) describes.
 
@@ -29,7 +30,8 @@ The rest of the ROM is free. The demo is not in the ROM: it is a
 program of its own (The demo below).
 
 At the first cold start after the FPGA's configuration, the monitor
-may put another BASIC into BASIC's part of the ROM, `0x2800`–`0x7FFF`: a file whose name
+may put another BASIC into BASIC's part of the ROM, `0x2800`–`0x7FFF`,
+and its compiler into `0xE000`–`0xFFFF`: a file whose name
 matches `BASIC*.ROM`, in the folder `NICE` of a card. It takes the one
 with the highest version that passes its checks, and prints its name.
 Then BASIC's part is locked until the next configuration

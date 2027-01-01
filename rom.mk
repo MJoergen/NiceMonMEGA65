@@ -53,8 +53,11 @@ MON_SOURCES = $(addprefix $(ROOT)/monitor/,monitor.nasm monitor_sd.nasm monitor_
                 monitor_tls.nasm monitor_http.nasm common.nasm monlib.nasm) $(MON_PARTS)
 BAS_SOURCES = $(addprefix $(ROOT)/basic/,basic.nasm basic_expr.nasm basic_prog.nasm basic_cmd.nasm basic_net.nasm \
                 basic_time.nasm basic_dis.nasm basic_edit.nasm basic_str.nasm basic_struct.nasm basic_mach.nasm \
-                basic_trap.nasm basic_snd.nasm basic_file.nasm basic_dbg.nasm basic_comp.nasm) \
+                basic_trap.nasm basic_snd.nasm basic_file.nasm basic_dbg.nasm) \
                 $(ROOT)/monitor/common.nasm $(BAS_PARTS)
+# The compiler, the second part of BASIC's image, at COMP_BASE, 0xE000, in
+# the MEGA65's ROM alone (issue #279), which is joined last, after its .ORG
+BAS_COMP = $(ROOT)/basic/basic_comp.nasm
 # The TLS image (doc/TLS.md, issue #235, and doc/SSH.md, issue #245), at TLS_BASE, 0x8000, in the
 # MEGA65's ROM alone
 TLS_LIB  = $(addprefix $(ROOT)/tls/,tls_lib.nasm tls_sha.nasm tls_sha512.nasm tls_hmac.nasm tls_aead.nasm tls_bn.nasm \
@@ -123,7 +126,7 @@ $(ROOT)/build/rom.bin $(ROOT)/build/rom_test.bin: $(ROOT)/build/rom%.bin: FORCE
 	@$(MAKE) -s --no-print-directory -C $(ROOT)/basic build/basic_image$*.bin $(if $*,,build/basic.rom)
 	@$(MAKE) -s --no-print-directory -C $(ROOT)/tls build/tls_image.bin
 	@mkdir -p $(ROOT)/build
-	@cat $(ROOT)/monitor/build/monitor_image$*.bin $(ROOT)/basic/build/basic_image$*.bin \
+	@LC_ALL=C sort $(ROOT)/monitor/build/monitor_image$*.bin $(ROOT)/basic/build/basic_image$*.bin \
 	  $(ROOT)/tls/build/tls_image.bin > $@.$$$$.new; \
 	  if cmp -s $@.$$$$.new $@; then rm $@.$$$$.new; else mv $@.$$$$.new $@; fi
 
