@@ -46,7 +46,10 @@
 -- of a word in bits 3..0. A pixel is 2x2 pixels of the display, so its
 -- word is that of the character under it with the row y / 2 for y / 32,
 -- and its 4 bits are bits 3..1 of the column. They are the number of one
--- of the palette's first 16 colors. The picture has 40960 words from the
+-- of the palette's first 16 colors, or with bit 4 of mode_i, bit 10 of
+-- the mode word, one of the 16 from 16 * p, where p is the palette of the
+-- pixel's row, from a table of 512 rows (vid_mem.vhd, issue #280). The bit
+-- does nothing in the other modes. The picture has 40960 words from the
 -- start of the screen, whatever the display offset: the screen's 32768,
 -- and 8192 more in a memory of their own, at 0xFFFF8000-9FFF
 -- (vid_mem.vhd). The debugger's page and strip are
@@ -58,7 +61,8 @@
 -- the bit behind shows only where the screen has no foreground (issue
 -- #205): the pixels of a glyph in the text, whatever the cursor does to
 -- the colors, those of the chunky mode whose color is not 0, and those of
--- the bitmap mode and the high-resolution mode whose number is not 0. A sprite of 8 bits a pixel has the
+-- the bitmap mode and the high-resolution mode whose number is not 0, of
+-- 4 bits in the latter, whatever the palette of the row. A sprite of 8 bits a pixel has the
 -- colors of the bitmap mode's palette, in every mode (issue #233). The
 -- palette and
 -- the sprites' memories are the block for video at 0xFFFD0000-7FFF
@@ -120,7 +124,7 @@
 --      overlay, whether it is the cursor's, and whether the overlay is
 --      shown there
 --   2: the word of the character, read from the copy of the screen, and the
---      word of the overlay
+--      word of the overlay, and the palette of the pixel's row
 --   3: the row of the glyph, read from the font, for the word shown, and
 --      the colors, swapped for the cursor, or both the background in the
 --      chunky mode; the font's address is the code of stage 2's word and
@@ -174,9 +178,10 @@ entity text is
       -- '1' while the font base selects the font RAM
       fnt_ram_i   : in  std_logic;
       -- The mode word: bits 1..0 0 the text, 1 the chunky mode, 2 the
-      -- bitmap mode, 3 the high-resolution mode, bit 2 the sprites, and
-      -- bit 3 the attributes of the text
-      mode_i      : in  std_logic_vector(3 downto 0);
+      -- bitmap mode, 3 the high-resolution mode, bit 2 the sprites,
+      -- bit 3 the attributes of the text, and bit 4 the palettes of the
+      -- rows of the high-resolution mode
+      mode_i      : in  std_logic_vector(4 downto 0);
       -- The bus's port of the fonts (font.vhd), in the system clock domain:
       -- the offset from 0xFFFE0000, a write, and the word read a cycle later
       fnt_we_i    : in  std_logic;
@@ -246,7 +251,7 @@ architecture synthesis of text is
    signal cur_mode_r : std_logic_vector(2 downto 0) := (others => '0');
    signal offs_r     : std_logic_vector(G_SCR_ADDR_BITS - 1 downto 0) := (others => '0');
    signal fnt_ram_r  : std_logic := '0';
-   signal mode_r     : std_logic_vector(3 downto 0) := "0000";
+   signal mode_r     : std_logic_vector(4 downto 0) := "00000";
 
    -- The registers as the display uses them, in the VGA clock domain
    signal ctl_req_s    : std_logic_vector(1 downto 0) := "00";
@@ -256,7 +261,7 @@ architecture synthesis of text is
    signal cur_mode_vga : std_logic_vector(2 downto 0) := (others => '0');
    signal offs_vga     : std_logic_vector(G_SCR_ADDR_BITS - 1 downto 0) := (others => '0');
    signal fnt_ram_vga  : std_logic := '0';
-   signal mode_vga     : std_logic_vector(3 downto 0) := "0000";
+   signal mode_vga     : std_logic_vector(4 downto 0) := "00000";
 
    -- The overlay's mode bits, synchronized to the VGA clock
    signal strip_s : std_logic_vector(1 downto 0) := "00";
@@ -289,22 +294,24 @@ architecture synthesis of text is
    -- column in the glyph; bits 3..2 of col_1 are the byte of the bitmap's
    -- word, and bits 3..1 the 4 bits of the high-resolution mode's.
    -- hi_addr_1 is the word of the picture in the memory that has its end,
-   -- and hi_end_1 is '1' when the pixel's word is there.
-   signal hs_1       : std_logic := not G_MODE.sync_active;
-   signal vs_1       : std_logic := not G_MODE.sync_active;
-   signal vis_1      : std_logic := '0';
-   signal text_1     : std_logic := '0';
-   signal addr_1     : std_logic_vector(G_SCR_ADDR_BITS - 1 downto 0) := (others => '0');
-   signal ovl_addr_1 : std_logic_vector(11 downto 0) := (others => '0');
-   signal ovl_1      : std_logic := '0';
-   signal cur_1      : std_logic := '0';
-   signal chunky_1   : std_logic := '0';
-   signal bmp_1      : std_logic := '0';
-   signal hi_1       : std_logic := '0';
-   signal hi_end_1   : std_logic := '0';
-   signal hi_addr_1  : std_logic_vector(12 downto 0) := (others => '0');
-   signal line_1     : std_logic_vector(4 downto 0) := (others => '0');
-   signal col_1      : std_logic_vector(3 downto 0) := (others => '0');
+   -- and hi_end_1 is '1' when the pixel's word is there. rowp_addr_1 is the
+   -- pixel's row in the table of the palettes of the rows.
+   signal hs_1        : std_logic := not G_MODE.sync_active;
+   signal vs_1        : std_logic := not G_MODE.sync_active;
+   signal vis_1       : std_logic := '0';
+   signal text_1      : std_logic := '0';
+   signal addr_1      : std_logic_vector(G_SCR_ADDR_BITS - 1 downto 0) := (others => '0');
+   signal ovl_addr_1  : std_logic_vector(11 downto 0) := (others => '0');
+   signal ovl_1       : std_logic := '0';
+   signal cur_1       : std_logic := '0';
+   signal chunky_1    : std_logic := '0';
+   signal bmp_1       : std_logic := '0';
+   signal hi_1        : std_logic := '0';
+   signal hi_end_1    : std_logic := '0';
+   signal hi_addr_1   : std_logic_vector(12 downto 0) := (others => '0');
+   signal rowp_addr_1 : std_logic_vector(8 downto 0) := (others => '0');
+   signal line_1      : std_logic_vector(4 downto 0) := (others => '0');
+   signal col_1       : std_logic_vector(3 downto 0) := (others => '0');
 
    -- Stage 2
    signal hs_2       : std_logic := not G_MODE.sync_active;
@@ -320,6 +327,7 @@ architecture synthesis of text is
    signal hi_2       : std_logic := '0';
    signal hi_end_2   : std_logic := '0';
    signal hi_word_2  : std_logic_vector(31 downto 0);
+   signal rowp_2     : std_logic_vector(3 downto 0);
    signal line_2     : std_logic_vector(4 downto 0) := (others => '0');
    signal col_2      : std_logic_vector(3 downto 0) := (others => '0');
 
@@ -461,7 +469,7 @@ begin
    -- domain: the palette of the bitmap mode by stage 3, at the byte of
    -- stage 2's word that bits 3..2 of the column select, or in the
    -- high-resolution mode at the 4 bits that bits 3..1 select, the end of
-   -- that mode's picture by stage 2, and the sprites' memories by
+   -- that mode's picture and the palette of the row by stage 2, and the sprites' memories by
    -- sprite.vhd
    ---------------------------------------------------------------------------
 
@@ -481,6 +489,9 @@ begin
             word_v := hi_word_2;
          end if;
          pal_addr_2 <= (others => '0');
+         if mode_vga(4) = '1' then
+            pal_addr_2(7 downto 4) <= rowp_2;
+         end if;
 
          case col_2(3 downto 1) is
             when "000"  => pal_addr_2(3 downto 0) <= word_v(3 downto 0);
@@ -521,7 +532,9 @@ begin
          bpal_addr_i => bpal_addr,
          bpal_o      => bpal_word,
          hi_addr_i   => hi_addr_1,
-         hi_o        => hi_word_2
+         hi_o        => hi_word_2,
+         rowp_addr_i => rowp_addr_1,
+         rowp_o      => rowp_2
       ); -- i_vid_mem
 
 
@@ -765,6 +778,7 @@ begin
          hi_1       <= hi_v;
          hi_end_1   <= hix_v(15);
          hi_addr_1  <= hix_v(12 downto 0);
+         rowp_addr_1 <= hrow_v;
          cur_1      <= '0';
          if row_v = cur_y_vga and col_v = cur_x_vga and ovl_v = '0' and mode_vga(1 downto 0) = "00" then
             cur_1 <= '1';
@@ -772,7 +786,8 @@ begin
          line_1 <= y_v(4 downto 0);
          col_1  <= x_v(3 downto 0);
 
-         -- Stage 2. word_2 is read by i_scr_ram, and hi_word_2 by i_vid_mem.
+         -- Stage 2. word_2 is read by i_scr_ram, and hi_word_2 and rowp_2 by
+         -- i_vid_mem.
          hs_2   <= hs_1;
          vs_2   <= vs_1;
          vis_2  <= vis_1;
@@ -834,10 +849,12 @@ begin
          col_3  <= col_2;
          bmp_3  <= bmp_2;
          ovl_3  <= ovl_2;
-         -- The foreground of the modes of pixels
+         -- The foreground of the modes of pixels: in the high-resolution
+         -- mode the 4 bits of the pixel alone, not the palette of its row
          pixel_3 <= chunky_2 or bmp_2;
          solid_3 <= '0';
-         if (chunky_2 = '1' and bg_v /= 0) or (bmp_2 = '1' and pal_addr_2 /= 0) then
+         if (chunky_2 = '1' and bg_v /= 0) or (bmp_2 = '1' and pal_addr_2(3 downto 0) /= 0) or
+            (bmp_2 = '1' and hi_2 = '0' and pal_addr_2(7 downto 4) /= 0) then
             solid_3 <= '1';
          end if;
 

@@ -344,6 +344,10 @@ The testbenches are these:
   §13: every width and height from 1 to 127, mirrored and not, with 4
   and 8 bits a pixel, random sprites, and the longest row, with the
   clocks that its drawing takes.
+- `sim/tb_hires.vhd` checks every pixel of one frame of the
+  high-resolution mode with a palette for each row, with sprites in front
+  of the picture and behind it, and in parts of the frame the mode
+  without the bit, and the bitmap mode with it.
 - `sim/tb_text.vhd` fills the screen of the text display, the
   debugger's overlay, and the font RAM, with boxes for the codes that
   ISO 8859-1 has no glyph for, reads the fonts back, and checks every pixel of one

@@ -3,7 +3,7 @@
 -- G_BITMAP or G_SPRITES, and the sprites' positions, control words,
 -- palettes, and bitmaps, with G_SPRITES (issues #189, #190, and #233), and with G_HIRES the last 8192 words of
 -- the picture of the high-resolution mode of §1.13, at 0xFFFF8000-9FFF
--- (issue #255). The bus reads and writes
+-- (issue #255), and the palettes of its rows (issue #280). The bus reads and writes
 -- them in the system clock domain, and the display reads them in the VGA
 -- clock domain.
 --
@@ -17,6 +17,8 @@
 --   0x1000-17FF  the sprites' palettes, 16 colors a sprite, bits 23..0
 --   0x2000-20FF  the palette of the bitmap mode, bits 23..0, which the
 --                sprites of 8 bits a pixel have too
+--   0x3000-31FF  the palettes of the rows of the high-resolution mode, a
+--                word a row, bits 3..0
 --   0x4000-7FFF  the bitmaps, 128 of 32 rows of 4 words, all 32 bits
 --   0x8000-9FFF  the words of the picture from its word 32768, which the
 --                screen does not hold, all 32 bits
@@ -30,8 +32,8 @@
 -- The display's ports, in the VGA clock domain, give the word at their
 -- address a cycle later: the palette's color, a sprite's position and
 -- control word, a color of a sprite's palette, a word of a bitmap, a
--- color of the palette for the sprites of 8 bits a pixel, and a word of
--- the picture. The display
+-- color of the palette for the sprites of 8 bits a pixel, a word of
+-- the picture, and the palette of a row. The display
 -- reads the palette for the bitmap mode on the one port and the sprites
 -- read it on the other, so the sprites have a copy of their own, written
 -- with the palette, from which they read.
@@ -71,14 +73,16 @@ entity vid_mem is
       bpal_addr_i : in  std_logic_vector(7 downto 0);
       bpal_o      : out std_logic_vector(23 downto 0);
       hi_addr_i   : in  std_logic_vector(12 downto 0);
-      hi_o        : out std_logic_vector(31 downto 0)
+      hi_o        : out std_logic_vector(31 downto 0);
+      rowp_addr_i : in  std_logic_vector(8 downto 0);
+      rowp_o      : out std_logic_vector(3 downto 0)
    );
 end entity vid_mem;
 
 architecture synthesis of vid_mem is
 
    -- The part of an address, and the one read a cycle ago
-   type t_part is (PART_NONE, PART_POS, PART_CTL, PART_SPAL, PART_PAL, PART_BM, PART_HI);
+   type t_part is (PART_NONE, PART_POS, PART_CTL, PART_SPAL, PART_PAL, PART_ROWP, PART_BM, PART_HI);
 
    function part(addr : std_logic_vector(15 downto 0)) return t_part is
    begin
@@ -96,6 +100,8 @@ architecture synthesis of vid_mem is
          return PART_SPAL;
       elsif (G_BITMAP or G_SPRITES) and addr(14 downto 8) = "0100000" then
          return PART_PAL;
+      elsif G_HIRES and addr(14 downto 9) = "011000" then
+         return PART_ROWP;
       elsif G_SPRITES and addr(14) = '1' then
          return PART_BM;
       end if;
@@ -111,6 +117,7 @@ architecture synthesis of vid_mem is
    signal pal_rdata  : std_logic_vector(23 downto 0) := (others => '0');
    signal bm_rdata   : std_logic_vector(31 downto 0) := (others => '0');
    signal hi_rdata   : std_logic_vector(31 downto 0) := (others => '0');
+   signal rowp_rdata : std_logic_vector(3 downto 0) := (others => '0');
 
    signal pos_we  : std_logic;
    signal ctl_we  : std_logic;
@@ -118,6 +125,7 @@ architecture synthesis of vid_mem is
    signal pal_we  : std_logic;
    signal bm_we   : std_logic;
    signal hi_we   : std_logic;
+   signal rowp_we : std_logic;
 
 begin
 
@@ -129,6 +137,7 @@ begin
    pal_we  <= we_i when part_now = PART_PAL else '0';
    bm_we   <= we_i when part_now = PART_BM else '0';
    hi_we   <= we_i when part_now = PART_HI else '0';
+   rowp_we <= we_i when part_now = PART_ROWP else '0';
 
    p_part : process (clk_i)
    begin
@@ -152,6 +161,8 @@ begin
             rdata_o(23 downto 0) <= spal_rdata;
          when PART_PAL =>
             rdata_o(23 downto 0) <= pal_rdata;
+         when PART_ROWP =>
+            rdata_o(3 downto 0) <= rowp_rdata;
          when PART_BM =>
             rdata_o <= bm_rdata;
          when PART_HI =>
@@ -293,8 +304,25 @@ begin
             b_rdata_o => hi_o
          ); -- i_hi_ram
 
+      i_rowp_ram : entity work.vid_ram
+         generic map (
+            G_ADDR_BITS => 9,
+            G_DATA_BITS => 4
+         )
+         port map (
+            a_clk_i   => clk_i,
+            a_we_i    => rowp_we,
+            a_addr_i  => addr_i(8 downto 0),
+            a_wdata_i => wdata_i(3 downto 0),
+            a_rdata_o => rowp_rdata,
+            b_clk_i   => vga_clk_i,
+            b_addr_i  => rowp_addr_i,
+            b_rdata_o => rowp_o
+         ); -- i_rowp_ram
+
    else generate
-      hi_o <= (others => '0');
+      hi_o   <= (others => '0');
+      rowp_o <= (others => '0');
    end generate gen_hires;
 
 end architecture synthesis;

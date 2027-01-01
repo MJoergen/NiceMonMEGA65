@@ -112,7 +112,9 @@
 --                          #189), and with G_SPRITES the sprites' positions
 --                          and control words at 0xFFFD0000-00FF, palettes
 --                          at 0xFFFD1000-17FF, and bitmaps at
---                          0xFFFD4000-7FFF (#190). Each word keeps the bits
+--                          0xFFFD4000-7FFF (#190), and with G_HIRES the
+--                          palettes of the rows of the high-resolution
+--                          mode at 0xFFFD3000-31FF (#280). Each word keeps the bits
 --                          of DEVICES.md and reads them back; the reserved
 --                          words read 0 and take no write. A read takes a
 --                          cycle more than one of the memory, as one of the
@@ -255,7 +257,9 @@
 --                          and with G_SPRITES bit 8 with each of them, for
 --                          the sprites of §13; and bit 9 with each of
 --                          them, for the attributes of the text of §1.1,
---                          on every board.
+--                          on every board; and with G_HIRES bit 10 with
+--                          each of them, for the palettes of the rows of
+--                          §1.13.
 --                          Bits 11..4 of the state are kept and read back;
 --                          the other bits, and the words 83 and 84,
 --                          read 0 and take no write. The registers go out on
@@ -560,9 +564,9 @@ entity nicemon is
       -- '1' while the font base, 0xFFFFFF86, selects the font RAM
       scr_fnt_ram_o     : out std_logic;
       -- The mode word, 0xFFFFFF87: 0 the text, 1 the chunky mode, 2 the
-      -- bitmap mode, and bits 2 and 3 its bits 8 and 9, the sprites and the
-      -- attributes of the text
-      scr_mode_o        : out std_logic_vector(3 downto 0);
+      -- bitmap mode, and bits 2 to 4 its bits 8 to 10, the sprites, the
+      -- attributes of the text, and the palettes of the rows
+      scr_mode_o        : out std_logic_vector(4 downto 0);
       -- The fonts at 0xFFFE0000-3FFF (src/video/font.vhd): the word's offset
       -- from 0xFFFE0000, given in every cycle, a write, and the word read at
       -- the offset of the cycle before. Without a display, the fonts read 0.

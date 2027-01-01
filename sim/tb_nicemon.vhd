@@ -325,7 +325,7 @@ architecture simulation of tb_nicemon is
    signal scr_cur_mode : std_logic_vector(2 downto 0);
    signal scr_offs     : std_logic_vector(11 downto 0);
    signal scr_fnt_ram  : std_logic;
-   signal scr_mode     : std_logic_vector(3 downto 0);
+   signal scr_mode     : std_logic_vector(4 downto 0);
 
    -- The block for video, as the display holds it (src/video/vid_mem.vhd),
    -- and the display's toggle at each vertical blank, here every 2 us
@@ -657,7 +657,9 @@ begin
          bpal_addr_i => (others => '0'),
          bpal_o      => open,
          hi_addr_i   => (others => '0'),
-         hi_o        => open
+         hi_o        => open,
+         rowp_addr_i => (others => '0'),
+         rowp_o      => open
       ); -- i_vid_mem
 
    frame <= not frame after 2 us;
@@ -1504,7 +1506,7 @@ begin
          check("FFFFFF87", "00000003");
          wr("FFFFFF87", "00000303");            -- with the sprites and bit 9
          check("FFFFFF87", "00000303");
-         assert scr_mode = "1111"
+         assert scr_mode = "01111"
             report "tb_nicemon: the mode word does not select the high-resolution mode"
             severity failure;
          wr("FFFFFF87", "00000004");
@@ -1513,13 +1515,24 @@ begin
          check("FFFFFF87", "00000103");
          wr("FFFFFF87", "00000301");
          check("FFFFFF87", "00000000");
+         wr("FFFFFF87", "00000503");            -- with the palettes of the rows
+         check("FFFFFF87", "00000503");
+         assert scr_mode = "10111"
+            report "tb_nicemon: the mode word does not select the palettes of the rows"
+            severity failure;
+         wr("FFFFFF87", "00000702");            -- a bit that each mode keeps
+         check("FFFFFF87", "00000702");
+         wr("FFFFFF87", "00000401");            -- but not one that is missing
+         check("FFFFFF87", "00000000");
          wr("FFFFFF87", "00000400");
+         check("FFFFFF87", "00000400");
+         wr("FFFFFF87", "00000800");
          check("FFFFFF87", "00000000");
          wr("FFFFFF87", "00000200");            -- the text with its attributes
          check("FFFFFF87", "00000200");
          wr("FFFFFF87", "00000302");            -- which each mode keeps
          check("FFFFFF87", "00000302");
-         assert scr_mode = "1110"
+         assert scr_mode = "01110"
             report "tb_nicemon: the mode word does not select the attributes"
             severity failure;
          wr("FFFFFF87", "00000100");            -- the text with the sprites
@@ -1528,7 +1541,7 @@ begin
          check("FFFFFF87", "00000002");
          wr("FFFFFF87", "00000102");            -- with the sprites, which the clear ends
          check("FFFFFF87", "00000102");
-         assert scr_mode = "0110"
+         assert scr_mode = "00110"
             report "tb_nicemon: the mode word does not select the bitmap mode and the sprites"
             severity failure;
          -- The palette keeps bits 23..0, and leaves the RAM it aliases
@@ -1569,7 +1582,16 @@ begin
          check("FFFF9FFF", "4D3C2B1A");
          check("FFFD0000", "FFF80064");          -- not the block for video
          check("FFFFA000", to_hstring(alias_v)); -- past them, the RAM
+         -- The palettes of the rows keep bits 3..0
+         check("FFFD3000", "00000000");          -- 0 at power-up
+         wr("FFFD3000", "FFFFFFF5");
+         wr("FFFD31FF", "1234567A");
+         check("FFFD3000", "00000005");
+         check("FFFD31FF", "0000000A");
+         check("FFFD2000", "00123456");          -- not the palette
          -- The reserved words of the block read 0 and take no write
+         wr("FFFD3200", "11111111");
+         check("FFFD3200", "00000000");
          wr("FFFD0100", "11111111");
          wr("FFFD0FFF", "11111111");
          wr("FFFD1800", "11111111");
@@ -1758,6 +1780,8 @@ begin
          check("FFFD1001", "00000000");
          check("FFFD4000", "00000000");
          check("FFFD7FFF", "00000000");
+         check("FFFD3000", "00000000");                                    -- the palettes of the rows
+         check("FFFD31FF", "00000000");
          check("FFFF8000", "00000000");                                    -- the high-resolution mode's words
          check("FFFF9FFF", "00000000");
          check("FFFFFF93", "76543210");                                    -- the board's registers are kept

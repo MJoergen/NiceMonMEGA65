@@ -126,7 +126,7 @@ architecture simulation of tb_text is
    signal cur_mode : std_logic_vector(2 downto 0) := (others => '0');
    signal offs     : std_logic_vector(C_SCR_BITS - 1 downto 0) := (others => '0');
    signal fnt_ram  : std_logic := '0';
-   signal mode     : std_logic_vector(3 downto 0) := "0000";
+   signal mode     : std_logic_vector(4 downto 0) := "00000";
 
    signal fnt_we    : std_logic := '0';
    signal fnt_addr  : std_logic_vector(13 downto 0) := (others => '0');
@@ -933,7 +933,7 @@ begin
       wait until rising_edge(clk);
       page   <= '0';
       offs   <= to_slv(20000, C_SCR_BITS);
-      mode   <= "0001";
+      mode   <= "00001";
       ctl_we <= '1';
       wait until rising_edge(clk);
       ctl_we <= '0';
@@ -941,7 +941,7 @@ begin
 
       -- The bitmap mode, likewise, the frame after
       wait until rising_edge(clk);
-      mode   <= "0010";
+      mode   <= "00010";
       ctl_we <= '1';
       wait until rising_edge(clk);
       ctl_we <= '0';
@@ -950,7 +950,7 @@ begin
       -- The sprites over the bitmap, under the strip at the top, the frame
       -- after
       wait until rising_edge(clk);
-      mode   <= "0110";
+      mode   <= "00110";
       ctl_we <= '1';
       wait until rising_edge(clk);
       ctl_we <= '0';
@@ -992,7 +992,7 @@ begin
       end if;
       wait until rising_edge(clk);
       offs   <= (others => '0');
-      mode   <= "0101";
+      mode   <= "00101";
       ctl_we <= '1';
       wait until rising_edge(clk);
       ctl_we <= '0';
@@ -1001,7 +1001,7 @@ begin
       -- And over the high-resolution mode, which ignores the display offset
       wait until rising_edge(clk);
       offs   <= to_slv(20000, C_SCR_BITS);
-      mode   <= "0111";
+      mode   <= "00111";
       ctl_we <= '1';
       wait until rising_edge(clk);
       ctl_we <= '0';
@@ -1011,7 +1011,7 @@ begin
       -- And over the text, with the cursor over sprite 40
       wait until rising_edge(clk);
       offs   <= (others => '0');
-      mode   <= "0100";
+      mode   <= "00100";
       ctl_we <= '1';
       wait until rising_edge(clk);
       ctl_we <= '0';
@@ -1023,7 +1023,7 @@ begin
       scene_req <= 3;
       wait until scene_done = 3;
       wait until rising_edge(clk);
-      mode   <= "1100";
+      mode   <= "01100";
       cur_y  <= to_slv(20, 5);
       strip  <= '1';
       ctl_we <= '1';

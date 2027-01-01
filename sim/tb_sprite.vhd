@@ -101,7 +101,9 @@ begin
          bpal_addr_i => bpal_addr,
          bpal_o      => bpal,
          hi_addr_i   => (others => '0'),
-         hi_o        => open
+         hi_o        => open,
+         rowp_addr_i => (others => '0'),
+         rowp_o      => open
       ); -- i_vid_mem
 
    i_sprite : entity work.sprite
