@@ -253,13 +253,17 @@ in_fline
                 JMP     in_var
 
 ; GET#N, A$: A$ the next byte of channel N, open to read, as a character,
-; CHR$(0) too, or "" at the end of the file (issue #186)
+; CHR$(0) too, or "" at the end of the file (issue #186); with an element
+; of an array with %, get_bytes
 get_file
                 MOVE    R8++, R8
                 CALL    eval_word
                 PUSH    R1
                 CMP     @R8++, T_COMMA
         ?!Z     JMP     err_syntax
+                SHR     R2, @R8, 24
+                CMP     R2, K_ARR
+        ?Z      JMP     get_bytes
                 CALL    lvalue_s
                 PUSH    R1
                 CALL    stmt_end
@@ -275,6 +279,82 @@ get_file
                 CALL    s_text
                 MOVE    R1, R7
                 JMP     store_str       ; which returns to run_next
+
+; get_bytes: GET#N, A%(I), C%, with N on the stack: up to C% bytes of
+; channel N, one in each element from A%(I) on, row by row, and C% those
+; read, fewer at the end of the file, and 0 there (issue #279). The
+; elements must be there, or it is a Bad subscript, and nothing is read.
+; The bytes in the channel's buffer come first, and fs_read puts the rest
+; into the array itself. R9 is the channel, R10 the next element, R11 the
+; bytes to come, and R12 the first element.
+get_bytes
+                AND     R1, @R8, 0xFFFFFF
+                ADD     R1, R1, @V_PEND
+                PUSH    R1              ; the entry, and lvalue checks it
+                MOVE    R1, @R8
+                CALL    lvalue
+                TST     R1
+        ?!N     JMP     err_type        ; an array without %
+                AND     R1, R1, 0x3FFFFFFF  ; without WORD_CELL
+                POP     R2
+                PUSH    R1              ; the element
+                ADD     R2, @R2, @V_VEND  ; the array's data
+                MOVE    @MPU_A, @R2
+                MOVE[M] @MPU_B, @1[R2]
+        ?Z      ONE     @MPU_B          ; one dimension
+                ADD     R2, R2, 2
+                ADD     R2, R2, @MPU_LO
+                SUB     R2, R2, @SP
+                PUSH    R2              ; the elements from there on
+                CMP     @R8++, T_COMMA
+        ?!Z     JMP     err_syntax
+                SHR     R2, @R8, 24
+                CMP     R2, K_VAR
+        ?!Z     JMP     err_name8
+                PUSH    R8
+                CALL    eval_word       ; its value
+                POP     R8
+                PUSH    R1
+                CALL    lvalue
+                PUSH    R1
+                CALL    stmt_end
+                POP     R7              ; the variable
+                POP     R11
+                POP     R2
+                POP     R10
+                POP     R1
+                TST     R11
+        ?N      JMP     err_quant
+                CMP     R2, R11
+        ?C      JMP     err_subscript
+                CALL    ch_rd
+                MOVE    R12, R10
+                MOVE    R2, @2[R9]
+                SUB     R3, @3[R9], R2  ; the bytes in the buffer
+                CMP     R3, R11
+        ?!C     MOVE    R3, R11         ; not all of them
+                SUB     R11, R11, R3
+:
+                DEC[M]  R3, R3
+        ?!N     MOVE    @R10++, @R2++
+        ?!N     JMP     :-
+                MOVE    @2[R9], R2
+:
+                MOVE[M] R3, R11
+        ?Z      JMP     :+
+                DEC     R1, @R9
+                MOVE    R2, R10
+                CALL    FS_READ
+                TST     R1
+        ?N      JMP     ch_fail
+                ADD     R10, R10, R1
+                SUB     R11, R11, R1
+                TST     R1
+        ?!Z     JMP     :-
+:
+                SUB     @FPU_X_W, R10, R12
+                MOVE    R1, R7
+                JMP     store_var
 
 ; BPUT#N, X [, K]: the word X as K bytes into the file of channel N, open
 ; to write, 1 to 4, and 1 without K, the lowest first, as BGET reads

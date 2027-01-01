@@ -83,6 +83,7 @@ RUN
 Syntax error; OFF is a keyword in 10
 GET V               V the code of the next key typed, 0 when none; V$ the key
 GET#N, A$           A$ the next byte of channel N as a character, "" at the end
+GET#N, A%(I), C%    up to C% bytes into A%, from A%(I); C% those read, 0 at end
 READY.
 10 LET PI = 3
 RUN

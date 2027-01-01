@@ -135,6 +135,7 @@ PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
 INPUT#N, V, W$, ...  the items of the next line of channel N, as INPUT
 LINE INPUT#N, A$    A$ the next line of channel N, up to a CR, a LF, or CR LF
 GET#N, A$           A$ the next byte of channel N as a character, "" at the end
+GET#N, A%(I), C%    up to C% bytes into A%, from A%(I); C% those read, 0 at end
 BPUT#N, X [, K]     K bytes of X to channel N, 1 to 4, low first; 1 without K
 SEEK#N, P           the next read of channel N from byte P, the first byte 0
 BGET(N [, K])       K bytes of channel N, 1 to 4, low first; EOF(N) -1 at end
@@ -151,8 +152,8 @@ PLAY                stop the music
 TEMPO N             PLAY's tempo, 1 to 255: a whole note is 19.22 / N seconds
 RPLAY(V)            the notes and rests that voice V of PLAY, 1 to 8, has left
 SAMPLE A, N, R [, M]  N words at A at R Hz; M: 0 stereo, 1 16-bit, 2 8-bit mono
-SAMPLE "NAME" [, S]  play the WAV file NAME.WAV of the card, PCM, 8 or 16 bits
-SPACE page, RETURN line, Q quit                               SAMPLE              stop the sample player
+SPACE page, RETURN line, Q quit                               SAMPLE "NAME" [, S]  play the WAV file NAME.WAV of the card, PCM, 8 or 16 bits
+SAMPLE              stop the sample player
 RSAMPLE             the samples that SAMPLE has left to play
 SPRITE N, ON [, B]  show sprite N, 0 to 127, with bitmap B, by default N
 SPRITE N, ON, B, P, EX, EY, MX, MY, C  1: behind, wide, high, mirrored, 8-bit

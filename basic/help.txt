@@ -144,6 +144,7 @@ PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
 INPUT#N, V, W$, ...  the items of the next line of channel N, as INPUT
 LINE INPUT#N, A$  A$ the next line of channel N, up to a CR, a LF, or CR LF
 GET#N, A$  A$ the next byte of channel N as a character, "" at the end
+GET#N, A%(I), C%  up to C% bytes into A%, from A%(I); C% those read, 0 at end
 BPUT#N, X [, K]  K bytes of X to channel N, 1 to 4, low first; 1 without K
 SEEK#N, P  the next read of channel N from byte P, the first byte 0
 BGET(N [, K])  K bytes of channel N, 1 to 4, low first; EOF(N) -1 at end

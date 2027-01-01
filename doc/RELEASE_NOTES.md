@@ -52,6 +52,9 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   changes. Statements on these take 1 to 7 cycles of the clock, where they
   took 13 to 47, and the sieve of `sieve.bas` 9 ms on the R6, where it took
   26 ([basic/README.md](../basic/README.md#the-speed-of-compiled-code)).
+- `GET#N, A%(I), C%` reads up to `C%` bytes of a file into an array, one in
+  each element, and sets `C%` to those read
+  ([basic/README.md](../basic/README.md#data-files)).
 - A compiled function with `PEEK` or `POKE` of a constant address in the
   I/O page, as `POKE 0xFFFFFF0A, A%`, which plays a sample, keeps its
   variables with `%` in registers too.

@@ -858,6 +858,13 @@ DBG_TAIL = NEW\r5 I = 0: J = 0\r10 I = I + 1: J = J + 1: GOTO 10\rRUN\r\003STEP\
 # LIST shows longer than FIND's buffer, found but Line too long for
 # CHANGE. Then FIND_TAIL: the break key typed after CHANGE.
 FIND_TAIL = CHANGE /X/ TO /Y/\r\003LIST\rHALT\r
+# getarr: GET# into the elements of an array with % (issue #279),
+# test/getarr.bas typed line by line, on a card. A whole file at once, in
+# pieces across the channel's buffer after a BGET, and at its end; SEEK#
+# before it, no bytes, the elements around those read, two dimensions, a
+# count with no %, both channels, an empty file, and each error, after
+# which the next byte is the same.
+#
 # pack: the text of REM and DATA packed four characters a word (issue
 # #209), test/pack.bas typed line by line, on a card. Texts of 0 to 5
 # characters, at a word's boundary and past it, their LIST and their
@@ -1148,7 +1155,7 @@ SCRIPT_TESTS = header dis disfile dirfail numbers functions compiled bench ntp t
 BASIC_TESTS  = cmds basic expr funcs prog keys edit long move view redo \
                lines arr str struct proc mach frame snd inst play loop \
                sample wav snd_none trap int kw sfn swap spr char window graphic font dbg \
-               find pack listo sect usr load load_emu load_64k time files prof \
+               find pack getarr listo sect usr load load_emu load_64k time files prof \
                dir data cd enter type compile compile2 compile3 compile4 compile5 wadd mulh fixed regs ports heap
 TESTS        = $(SCRIPT_TESTS) $(BASIC_TESTS) $(TESTS_64K:%=%_64k)
 
@@ -1241,14 +1248,14 @@ $(foreach t,str mach frame swap dbg prof time files sect cd enter compile compil
 $(foreach t,sample wav,$(eval OPTS_$(t) = --step-time --pcm-wav $(BUILD)/$(t).wav))
 $(foreach t,snd inst play loop compile2,$(eval OPTS_$(t) = --step-time --wav $(BUILD)/$(t).wav))
 OPTS_snd_none = --no-sound
-$(foreach t,listo dbg prof loop data type compile compile2 compile4 wadd mulh fixed regs ports cmds basic,$(eval STEPS_$(t) = $(MAX_STEPS_LONG)))
+$(foreach t,listo dbg prof loop data type compile compile2 compile4 wadd mulh fixed regs ports getarr cmds basic,$(eval STEPS_$(t) = $(MAX_STEPS_LONG)))
 STEPS_compile3 = 60000000
 PROG_usr      = $(BUILD)/usr.bin
 PROG_load     = $(BUILD)/ram128k.bin
 PROG_load_64k = $(BUILD)/ram64k.bin
 # The ROM, the tests' unless given here: the Nexys4DDR's, of 32K words
 ROM_load_64k  = $(ROM_TEST_32K)
-$(foreach t,wav time files sect dir data pack type,$(eval BASE0_$(t) = $(MON)/build/fat/super.img))
+$(foreach t,wav time files sect dir data pack getarr type,$(eval BASE0_$(t) = $(MON)/build/fat/super.img))
 $(foreach t,cd enter,$(eval BASE0_$(t) = $(MON)/build/fat/path.img))
 
 $(BUILD)/ram128k.bin: | $(BUILD)

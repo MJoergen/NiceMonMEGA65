@@ -1,0 +1,107 @@
+NiceMon V9.9, BASIC V9.9
+HELP lists the statements
+READY.
+10 REM GET#N, A%(I), C%: THE BYTES OF A FILE INTO AN ARRAY
+20 DIM B%(1535), Q%(3, 15), D(9): TRAP 900
+30 DOPEN#1, "G.BIN", W: FOR I = 0 TO 999: BPUT#1, (I * 7) AND 255: NEXT: DCLOSE
+40 REM THE WHOLE FILE AT ONCE, AND THEN ITS END
+50 DOPEN#1, "G.BIN": N% = 1536: GET#1, B%(0), N%: PRINT N%; " "; EOF(1);: GOSUB 800
+60 N% = 5: GET#1, B%(7), N%: PRINT N%; " "; B%(7)
+70 REM IN PIECES ACROSS THE CHANNEL'S BUFFER, WITH A BYTE BEFORE EACH
+80 FOR S = 1 TO 5: READ L%: GOSUB 850: SEEK#1, 0: P = 0
+90 DO: C% = L%: B%(P) = -1: IF EOF(1) THEN EXIT
+100 B%(P) = BGET(1): P = P + 1: GET#1, B%(P), C%: P = P + C%: LOOP UNTIL C% < L%
+110 PRINT L%; " "; P; " "; C%; " "; EOF(1);: GOSUB 800: NEXT
+120 DATA 1, 109, 110, 111, 512
+130 REM SEEK, NO BYTES, THE OTHER STATEMENTS AFTER IT, AND THE ELEMENTS AROUND
+140 GOSUB 850: SEEK#1, 300: N% = 0: GET#1, B%(1), N%: PRINT N%; " "; B%(1);
+150 N% = 3: GET#1, B%(1), N%: PRINT N%; " "; B%(0); " "; B%(1); " "; B%(2); " "; B%(3); " "; B%(4); " "; BGET(1)
+160 N% = 2: GET#1, B%(1534), N%: PRINT N%; " "; B%(1533); " "; B%(1534); " "; B%(1535); " "; LOF(1)
+170 REM TWO DIMENSIONS, ROW BY ROW, AND A COUNT WITH NO %
+180 SEEK#1, 0: N = 20.9: GET#1, Q%(1, 10), N: PRINT N; " "; Q%(1, 9); " "; Q%(1, 10); " "; Q%(1, 15); " "; Q%(2, 0); " "; Q%(2, 13); " "; Q%(2, 14)
+190 REM ERRORS, WHICH READ NOTHING
+200 SEEK#1, 0: N% = 3: GET#1, B%(1534), N%
+210 N% = -1: GET#1, B%(0), N%
+220 N% = 1: GET#1, B%(1536), N%
+230 GET#1, D(0), N%
+240 GET#1, NOARR%(0), N%
+250 GET#1, B%(0), NOVAL%
+260 GET#1, B%(0), 5
+270 GET#1, B%(0)
+280 GET#1, B%(0), N% + 1
+290 GET#1, B%(0), B%(1)
+300 GET#3, B%(0), N%
+310 N% = 35: GET#1, Q%(1, 14), N%
+320 GET#2, B%(0), N%: PRINT BGET(1); " "; BGET(1)
+330 DOPEN#2, "H.BIN", W: GET#2, B%(0), N%: DCLOSE
+340 REM AN EMPTY FILE, AND BOTH CHANNELS
+350 DOPEN#1, "H.BIN": N% = 9: GET#1, B%(0), N%: PRINT N%: DCLOSE
+360 DOPEN#1, "G.BIN": DOPEN#2, "G.BIN": SEEK#2, 500: N% = 400: M% = 400: GET#1, B%(0), N%: GET#2, B%(400), M%: PRINT B%(399); " "; B%(400); " "; B%(799)
+370 DCLOSE: END
+800 X = 0: FOR I = 0 TO 999: X = X - (B%(I) <> ((I * 7) AND 255)): NEXT: PRINT " BAD"; X: RETURN
+850 FOR I = 0 TO 1535: B%(I) = -1: NEXT: RETURN
+900 PRINT "E"; ER; " "; EL; " "; ERR$(ER): RESUME NEXT
+RUN
+1000 -1 BAD0
+0 49
+1 1000 1 -1 BAD0
+109 1000 9 -1 BAD0
+110 1000 0 -1 BAD0
+111 1000 103 -1 BAD0
+512 1000 486 -1 BAD0
+0 -13 -1 52 59 66 -1 73
+2 -1 80 87 1000
+20 0 0 35 42 133 0
+E18 200 Bad subscript
+E14 210 Illegal quantity
+E18 220 Bad subscript
+E22 230 Type mismatch
+E101 240 Undefined array
+E100 250 Undefined variable
+E11 260 Syntax error
+E11 270 Syntax error
+E11 280 Syntax error
+E11 290 Syntax error
+E14 300 Illegal quantity
+E18 310 Bad subscript
+E3 320 File not open
+0 7
+E6 330 Not input file
+0
+233 172 149
+READY.
+Stopped at the step limit
+Screen:
+|850 FOR I = 0 TO 1535: B%(I) = -1: NEXT: RETURN
+|900 PRINT "E"; ER; " "; EL; " "; ERR$(ER): RESUME NEXT
+|RUN
+|1000 -1 BAD0
+|0 49
+|1 1000 1 -1 BAD0
+|109 1000 9 -1 BAD0
+|110 1000 0 -1 BAD0
+|111 1000 103 -1 BAD0
+|512 1000 486 -1 BAD0
+|0 -13 -1 52 59 66 -1 73
+|2 -1 80 87 1000
+|20 0 0 35 42 133 0
+|E18 200 Bad subscript
+|E14 210 Illegal quantity
+|E18 220 Bad subscript
+|E22 230 Type mismatch
+|E101 240 Undefined array
+|E100 250 Undefined variable
+|E11 260 Syntax error
+|E11 270 Syntax error
+|E11 280 Syntax error
+|E11 290 Syntax error
+|E14 300 Illegal quantity
+|E18 310 Bad subscript
+|E3 320 File not open
+|0 7
+|E6 330 Not input file
+|0
+|233 172 149
+|READY.
+U at the halt 000000
+exit 3
