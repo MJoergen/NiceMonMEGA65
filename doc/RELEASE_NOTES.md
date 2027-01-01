@@ -35,6 +35,13 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - A typed line that makes a new variable now drops compiled code that uses
   an array, as an edit does, until the next `COMPILE`. A program's lines
   never do.
+- An SSH connection to a peer with no strict key exchange fails with the
+  new `DS` 88, `No strict SSH key exchange`, and no longer with 83. A
+  program that compares `DS` with 81 to 87 for the failures of SSH must
+  take 88 too. In C and assembly the error is `MON_E_SSHSTRICT`, -79.
+  A card's BASIC of `V4.1` or before does not know it: there `TCPSTATE` is
+  -79 then, with no error
+  ([#278](https://github.com/MJoergen/NiceMonMEGA65/issues/278)).
 
 **New.**
 

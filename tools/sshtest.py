@@ -49,6 +49,7 @@ SV_STEPS = 1200000                      # the most steps of a call
 PEER_CLOSED, ABORTED = 3, 33
 E_THANDLE = -50
 E_SSHPROTO, E_SSHALG, E_SSHTAG, E_SSHTIME = -70, -71, -72, -73
+E_SSHSTRICT = -79
 PH_VERSION, PH_KEXINIT, PH_ECDH, PH_X2, PH_SERVICE, PH_OPEN = 1, 2, 3, 5, 8, 10
 OPENSSH = "openssh"
 # The cases, from the port 2200 on, as many as sshnet.nasm's SN_CASES: the
@@ -72,7 +73,7 @@ CASES: List[Tuple[str, int, Optional[int], int]] = [
     ("close", PEER_CLOSED, PH_OPEN, 1500),
     ("abort", ABORTED, PH_OPEN, 100),
     ("noalg", E_SSHALG, PH_KEXINIT, 0),
-    ("nostrict", E_SSHALG, PH_KEXINIT, 0),
+    ("nostrict", E_SSHSTRICT, PH_KEXINIT, 0),
     ("flip", E_SSHTAG, PH_SERVICE, 0),
     ("long", E_SSHPROTO, PH_ECDH, 0),
     ("early", E_SSHPROTO, PH_ECDH, 0),

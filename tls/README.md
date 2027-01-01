@@ -232,7 +232,7 @@ at the top writes:
 | `ssh_key.nasm` | SSH's host key: OpenSSH's key file | 184 | 16 |
 | `ssh_cipher.nasm` | SSH's cipher, `chacha20-poly1305@openssh.com` | 166 | 0 |
 | `tls_client.nasm` | The client of TLS 1.3, `tls_open` to `tls_close`, and the check of the certificates | 2109 | 76 |
-| `ssh_common.nasm` | What SSH's two sides share: `ssh_state` to `ssh_hostkey`, the transport, and the channel | 1514 | 39 |
+| `ssh_common.nasm` | What SSH's two sides share: `ssh_state` to `ssh_hostkey`, the transport, and the channel | 1516 | 39 |
 | `ssh_server.nasm` | The SSH server, `ssh_listen` | 500 | 29 |
 | `ssh_client.nasm` | The SSH client, `ssh_connect` | 477 | 14 |
 | `build/tls_roots.nasm` | The anchors, which `roots.py` writes from `roots/*.der` | 917 | 0 |
@@ -240,5 +240,5 @@ at the top writes:
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
 | `tls_end.nasm` | The label of the image's end | 0 | 0 |
-| In all | | 11603 | 182 |
+| In all | | 11605 | 182 |
 <!-- /romsize tls -->

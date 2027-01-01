@@ -837,11 +837,12 @@ and the client also the errors of TCP and their own:
 |---|---|---|
 | -69 | `MON_E_SSHKEY` | No host key on the card, or one that is no Ed25519 key, has a passphrase, or is damaged |
 | -70 | `MON_E_SSHPROTO` | The other side broke the protocol, or sent a packet too long |
-| -71 | `MON_E_SSHALG` | The client and the server have no algorithm in common, or the other side has no strict key exchange |
+| -71 | `MON_E_SSHALG` | The client and the server have no algorithm in common |
 | -72 | `MON_E_SSHTAG` | A packet's tag does not fit: it was changed on the way |
 | -73 | `MON_E_SSHTIME` | The handshake, or a later key exchange, took more than 30 seconds |
 | -77 | `MON_E_SSHSIG` | A signature of Ed25519 does not fit, or the key is none: of `ed25519_verify`, or of the host that the client connects to |
 | -78 | `MON_E_SSHAUTH` | The host refused the client's login, its channel, or its shell, or the user's name is empty or longer than 64 bytes |
+| -79 | `MON_E_SSHSTRICT` | The other side has no strict key exchange, the protection against the Terrapin attack |
 
 The entries of HTTP, 73 to 76 ([HTTP](../monitor/README.md#http)), return
 those of DNS, TCP, and TLS, and their own:

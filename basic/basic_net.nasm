@@ -618,8 +618,8 @@ tch_undo
 ; tls_fail: the failure R1 of an entry of TLS, with R2 the alert's number,
 ; or of SSH, raised with io_fail: MON_E_NOTLS to MON_E_TLSCERT as E_TLSNO
 ; to E_TLSCERT, after BASIC's errors of HTTP$, and MON_E_SSHKEY to
-; MON_E_SSHTIME, which follow, as E_SSHKEY and on, then MON_E_SSHSIG and
-; MON_E_SSHAUTH, past those of HTTP, and the alert kept in V_HSTAT for DS$
+; MON_E_SSHTIME, which follow, as E_SSHKEY and on, then MON_E_SSHSIG to
+; MON_E_SSHSTRICT, past those of HTTP, and the alert kept in V_HSTAT for DS$
 tls_fail
                 MOVE    @V_HSTAT, R2
                 CMP     R1, MON_E_SSHSIG+1
@@ -865,8 +865,8 @@ tch_send
 ; failure of SSH, which closes the channel and is raised with tls_fail.
 ; Uses R1-R6.
 tch_ssh
-                SUB     R2, R1, MON_E_SSHAUTH
-                CMP     R2, MON_E_SSHPROTO-MON_E_SSHAUTH+1
+                SUB     R2, R1, MON_E_SSHSTRICT
+                CMP     R2, MON_E_SSHPROTO-MON_E_SSHSTRICT+1
         ?!C     RET
                 PUSH    R1
                 MOVE    R6, @R7
@@ -1832,7 +1832,7 @@ E_TLSALERT      .EQU    -74
 E_TLSCERT       .EQU    -80
 E_SSHKEY        .EQU    -81             ; those of SSH: no host key, the protocol, no
                 ; algorithm, a tag, and the handshake's time, -85,
-E_SSHSIG        .EQU    -86             ; the host's signature, and the login refused, -87
+E_SSHSIG        .EQU    -86             ; the host's signature, the login refused, -87, and no strict key exchange, -88
 f_http
                 PUSH    R9
                 PUSH    R10
@@ -2311,6 +2311,8 @@ S_SSHSIG
                 .ASCII_B 'Bad SSH host signature'
 S_SSHAUTH
                 .ASCII_B 'SSH login refused'
+S_SSHSTRICT
+                .ASCII_B 'No strict SSH key exchange'
 ; What SSHKEY$ writes first, and the characters of base64
 S_SHA           .ASCII_B 'SHA256:'
 S_B64           .ASCII_B 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
@@ -2332,4 +2334,5 @@ IO_TEXTS
                 .DAT    E_TLSNO-9, S_TLSDATE, E_TLSCERT, S_TLSCERT
                 .DAT    E_SSHKEY, S_SSHKEY, E_SSHKEY-1, S_SSHPROTO, E_SSHKEY-2, S_SSHALG
                 .DAT    E_SSHKEY-3, S_SSHTAG, E_SSHKEY-4, S_SSHTIME
-                .DAT    E_SSHSIG, S_SSHSIG, E_SSHSIG-1, S_SSHAUTH, 0
+                .DAT    E_SSHSIG, S_SSHSIG, E_SSHSIG-1, S_SSHAUTH
+                .DAT    E_SSHSIG-2, S_SSHSTRICT, 0

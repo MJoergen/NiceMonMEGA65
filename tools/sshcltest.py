@@ -28,7 +28,7 @@ import tempfile
 from typing import Dict, List, Optional, Tuple
 
 import sshtest
-from sshtest import (ABORTED, CASE_WORDS, E_SSHALG, E_SSHPROTO, E_SSHTAG, E_SSHTIME, E_THANDLE,
+from sshtest import (ABORTED, CASE_WORDS, E_SSHALG, E_SSHPROTO, E_SSHSTRICT, E_SSHTAG, E_SSHTIME, E_THANDLE,
                      PEER_CLOSED, PH_ECDH, PH_KEXINIT, PH_OPEN, PH_SERVICE, PH_VERSION, PH_X2,
                      REPO, RESULTS, SV_STEPS, as_bytes, check, fingerprint, free_port, signed,
                      stall_checks)
@@ -70,7 +70,7 @@ CASES: List[Tuple[str, int, Optional[int], int]] = [
     ("nochannel", E_SSHAUTH, PH_OPEN, 0),
     ("noshell", E_SSHAUTH, PH_OPEN, 0),
     ("noalg", E_SSHALG, PH_KEXINIT, 0),
-    ("nostrict", E_SSHALG, PH_KEXINIT, 0),
+    ("nostrict", E_SSHSTRICT, PH_KEXINIT, 0),
     ("nohostkey", E_SSHALG, PH_KEXINIT, 0),
     ("lines33", E_SSHPROTO, PH_VERSION, 0),
     ("badver", E_SSHPROTO, PH_VERSION, 0),

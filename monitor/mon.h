@@ -243,6 +243,9 @@ enum { MON_HTTP_WORDS = 864 };
 enum {
     MON_E_SSHSIG = -77, MON_E_SSHAUTH = -78,
 };
+// The error of both sides of SSH for a peer with no strict key exchange
+// (#278)
+enum { MON_E_SSHSTRICT = -79 };
 
 // A connection opened to a port of an IP address, with the rings of
 // MON_TCP_SIZES(rx, tx) bytes, each 64 or more, in the control block cb. Waits
@@ -560,8 +563,8 @@ MON_ENTRY(ssh_listen) int mon_ssh_listen(int h, unsigned *block,
 // mon_ssh_send and mon_ssh_recv take one: MON_TCP_LISTEN until a client
 // connects, MON_TCP_HANDSHAKE until its shell is open, MON_TCP_OPEN, and
 // MON_TCP_PEER_CLOSED after its EOF. Once the session ended, its error,
-// MON_E_SSHPROTO to MON_E_SSHTIME or one of TCP, or MON_TCP_PEER_CLOSED
-// after the client's close, until mon_ssh_close; then MON_TCP_CLOSING until
+// MON_E_SSHPROTO to MON_E_SSHTIME, MON_E_SSHSTRICT, or one of TCP, or
+// MON_TCP_PEER_CLOSED after the client's close, until mon_ssh_close; then MON_TCP_CLOSING until
 // the TCP handle is free, and MON_TCP_FREE, as for a block that holds no
 // session. The TCP control block stays the ROM's until then too. Entry 64.
 MON_ENTRY(ssh_state) int mon_ssh_state(unsigned *block);

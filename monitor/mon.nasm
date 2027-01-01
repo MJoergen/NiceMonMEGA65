@@ -150,6 +150,10 @@ MON_HTTP_WORDS  .EQU    864             ; the words of a session block, as in mo
 MON_E_SSHSIG    .EQU    -77
 MON_E_SSHAUTH   .EQU    -78
 
+; The error of both sides of SSH for a peer with no strict key exchange
+; (#278), as in mon.h
+MON_E_SSHSTRICT .EQU    -79
+
 ; Colors for scr_color, as in mon.h: a foreground and a background,
 ; added, with no blanks, such as MON_FG_YELLOW+MON_BG_BLUE. A color left
 ; out is black.

@@ -1399,7 +1399,7 @@ SD card's, 16 to 33 the files', and 40 to 57 the network's. BASIC's own
 are 60 to 62 for `NTP`, 63 and 64 for TFTP, no answer and an error of
 the server, 65 for a TFTP server that is no `IP[:PORT]`, 66 for an
 offset of `NTP` that is no `+HH:MM` or `-HH:MM`, 67 to 69 for
-`HTTP$` ([HTTP](#http)), 70 to 80 for TLS ([TCP](#tcp)), and 81 to 87
+`HTTP$` ([HTTP](#http)), 70 to 80 for TLS ([TCP](#tcp)), and 81 to 88
 for SSH ([Failures of SSH](#failures-of-ssh)).
 
 A program that tries a second server when the first does not answer:
@@ -1886,11 +1886,12 @@ not wait for the client: it can listen again once `TCPSTATE` is 0.
 | 70 | `No TLS or SSH on this board` | On the Nexys4DDR, `TCP LISTEN` and `SSHKEY$` always, and `TCP OPEN` when `SSH.BIN` is not loaded, `HIMEM` is above `0x4C400`, or the file is damaged or of another version than the core. |
 | 81 | `No SSH host key` | The card has no `SSH/HOSTKEY`, or it is no Ed25519 key, or has a passphrase. |
 | 82 | `SSH protocol error` | The other side broke SSH's rules, or speaks no SSH. |
-| 83 | `No SSH algorithm in common` | The other side is too old, before OpenSSH 9.6 or PuTTY 0.80, or its settings leave out `curve25519-sha256`, `ssh-ed25519`, or `chacha20-poly1305@openssh.com`. |
+| 83 | `No SSH algorithm in common` | The other side does not know, or its settings leave out, `curve25519-sha256`, `ssh-ed25519`, or `chacha20-poly1305@openssh.com`. |
 | 84 | `Bad SSH packet` | A packet did not decrypt, as when it changed on the way. |
 | 85 | `SSH handshake too slow` | The shell was not open, or the other side was not done with new keys, within 30 seconds. |
 | 86 | `Bad SSH host signature` | The host could not prove that its key is its own, or changed the key later. |
 | 87 | `SSH login refused` | The host takes no login without a password, or gave no terminal or shell. |
+| 88 | `No strict SSH key exchange` | The other side is too old, before OpenSSH 9.6 or PuTTY 0.80, whose connections an attacker on the way can tamper with, the Terrapin attack. |
 
 ## Data files
 
@@ -3155,7 +3156,7 @@ table, and `make romsize` writes it again.
 | `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1728 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1897 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1574 | 316 |
-| `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2146 | 322 |
+| `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2155 | 329 |
 | `basic_time.nasm` | `TIME`, and the clock's side of `NTP` | 192 | 44 |
 | `basic_dis.nasm` | The disassembler of `DIS` | 963 | 83 |
 | `basic_edit.nasm` | The screen editor, `AUTO`, `RENUMBER`, `FIND`, and `CHANGE` | 1164 | 5 |
@@ -3173,5 +3174,5 @@ table, and `make romsize` writes it again.
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
 | `basic_comp.nasm` | The compiler, `COMPILE`, the image's second part, in the MEGA65's ROM alone | 2852 | 0 |
-| In all | | 23218 | 2970 |
+| In all | | 23227 | 2977 |
 <!-- /romsize basic -->

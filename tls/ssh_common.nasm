@@ -227,7 +227,7 @@ t_ssh_hostkey
 ; shell is open, then MON_TCP_OPEN, and MON_TCP_PEER_CLOSED after the
 ; client's EOF. Once the session ended, its error, MON_E_SSHPROTO,
 ; MON_E_SSHALG, MON_E_SSHTAG, MON_E_SSHTIME, a client's MON_E_SSHSIG or
-; MON_E_SSHAUTH, or one of TCP, or
+; MON_E_SSHAUTH, MON_E_SSHSTRICT, or one of TCP, or
 ; MON_TCP_PEER_CLOSED after the peer's close, until ssh_close. After
 ; ssh_close, MON_TCP_CLOSING until the TCP handle is free, then
 ; MON_TCP_FREE, as for a block that holds no session. A block out of its
@@ -780,7 +780,7 @@ sv_vown
 ; sv_kexinit: the peer's KEXINIT, and the own, added to the hash, the
 ; client's first. Its lists must hold curve25519-sha256 or its name of libssh,
 ; strict KEX, ssh-ed25519, chacha20-poly1305@openssh.com both ways, and
-; no compression, or sv_alg. When the peer sends its guess of the
+; no compression, or sv_alg, or sv_nostrict. When the peer sends its guess of the
 ; exchange's first packet, that packet is dropped unless the guess is
 ; right: the first name of its exchanges is the own first,
 ; curve25519-sha256, and that of its host keys ssh-ed25519 (RFC 4253
@@ -834,7 +834,7 @@ sv_kexin
                 TST     R1
         ?!Z     JMPR    :+
                 AND[M]  R0, @SB_FLAGS[R12], F_KEXED
-        ?Z      JMP     sv_alg
+        ?Z      JMP     sv_nostrict
 :
                 CALL    sv_str          ; the host keys
                 MOVE    R3, TEXT_B+4*sk_type
@@ -1744,12 +1744,16 @@ sv_zero
                 RET
 
 ; sv_bad: the step ended at once, with R1, and the stack as sv_step had
-; it; sv_proto with MON_E_SSHPROTO, and sv_alg with MON_E_SSHALG.
+; it; sv_proto with MON_E_SSHPROTO, sv_alg with MON_E_SSHALG, and
+; sv_nostrict with MON_E_SSHSTRICT.
 sv_proto
                 MOVE    R1, MON_E_SSHPROTO
                 JMPR    sv_bad
 sv_alg
                 MOVE    R1, MON_E_SSHALG
+                JMPR    sv_bad
+sv_nostrict
+                MOVE    R1, MON_E_SSHSTRICT
 sv_bad
                 MOVE    SP, @SB_SP[R12]
                 RET

@@ -165,7 +165,8 @@ Table 1.14, entries 63 to 72, after `ecdsa_verify`. Each fails with
 The errors are new `MON_E_` values after `MON_E_TLSCERT`, -68:
 `MON_E_SSHKEY`, no host key or one that cannot be read,
 `MON_E_SSHPROTO`, a client that breaks the protocol or sends a packet
-too long, `MON_E_SSHALG`, no algorithm in common, `MON_E_SSHTAG`, a
+too long, `MON_E_SSHALG`, no algorithm in common, `MON_E_SSHSTRICT`, -79,
+no strict key exchange (#278), `MON_E_SSHTAG`, a
 packet whose tag does not fit, and `MON_E_SSHTIME`, a handshake that
 took more than 30 seconds. A client that goes away is the TCP
 connection's error, or its close.
@@ -264,7 +265,8 @@ longest 24.4 ms, and the rest some 1.5 ms of packets in all.
   the card's key.
 - The failures are `ER` 113 with the `DS` values 81 to 85, after TLS's
   80: `No SSH host key`, `SSH protocol error`, `No SSH algorithm in common`,
-  `Bad SSH packet`, and `SSH handshake too slow`.
+  `Bad SSH packet`, and `SSH handshake too slow`. 88,
+  `No strict SSH key exchange`, came later (#278).
 - A failure closes the channel, and is raised once, by the function or
   the statement on that channel that meets it, never by one on another
   channel. The channel can listen again once `TCPSTATE` is 0.

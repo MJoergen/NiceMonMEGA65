@@ -87,7 +87,7 @@ PROGRAM = [
     '900 E$(N) = STR$(ER): IF ER = 113 THEN E$(N) = E$(N) + " " + STR$(DS) + " " + DS$',
     '910 RESUME NEXT',
 ]
-MODES = ["", "rekey", "badsig", "noauth", "noalg", "flip", "badver", "zero", "", "", ""]
+MODES = ["", "rekey", "badsig", "noauth", "noalg", "flip", "badver", "nostrict", "", "", ""]
 SIZES = [3000, 6000]                    # the bytes that the first two send
 
 SERVER = [
@@ -153,7 +153,7 @@ def hosts_part(emu: str, rom: str, image: str, key: str, tmp: str) -> None:
         "1 0 ", "113 83 No SSH algorithm in common",
         "2 0 ", "113 84 Bad SSH packet",
         "3 0 ", "113 82 SSH protocol error",
-        "4 0 ", "113 82 SSH protocol error",
+        "4 0 ", "113 88 No strict SSH key exchange",
         "14", "14", "14",
         "[]", "0",
         no_tls if small else "OK", "OK", no_tls if small else "OK", "END"])
