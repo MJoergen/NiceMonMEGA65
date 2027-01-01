@@ -191,10 +191,10 @@ machine code, and with the routine. It prints how long each took:
     BASIC:
     1899 PRIMES IN 9904 MS
     COMPILED:
-    1899 PRIMES IN 682 MS
+    1899 PRIMES IN 514 MS
     MACHINE CODE:
     1899 PRIMES IN 154 MS
-    COMPILED IS 14 TIMES AS FAST AS BASIC
+    COMPILED IS 19 TIMES AS FAST AS BASIC
     MACHINE CODE IS 64 TIMES AS FAST AS BASIC
 
 Those times are from `niceemu`'s test, which counts a microsecond for
@@ -203,11 +203,11 @@ runs all three faster, the MEGA65 at 100 MHz:
 
 | | BASIC | Compiled | Machine code |
 |---|---:|---:|---:|
-| MEGA65 R6 | 319 ms | 15 ms | 3.9 ms |
-| `niceemu`, a microsecond an instruction | 9904 ms | 682 ms | 154 ms |
+| MEGA65 R6 | 319 ms | 9 ms | 3.9 ms |
+| `niceemu`, a microsecond an instruction | 9904 ms | 514 ms | 154 ms |
 
-On the R6 the program prints that the compiled sieve is 21 times as
-fast as BASIC, and the machine code 80 times. The routine's time is
+On the R6 the program prints that the compiled sieve is over 30 times
+as fast as BASIC, and the machine code 80 times. The routine's time is
 whole milliseconds, so its ratio on a board is rough.
 
 ### Running it

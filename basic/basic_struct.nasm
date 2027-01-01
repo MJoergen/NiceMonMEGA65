@@ -1028,12 +1028,24 @@ cp_isproc
                 RET
 
 ; w_out: the variables from the words of the compiled function that runs,
-; if it has any, but one that has no value (basic_comp.nasm, w_in). Uses
-; R2-R4.
+; if it has any, but one that has no value (basic_comp.nasm, w_in), with
+; those in registers, R6 to R12, first. Uses R2-R4. w_save: R6 to R12 into
+; the first words of the table R3.
+w_save
+                MOVE    @1[R3], R6
+                MOVE    @3[R3], R7
+                MOVE    @5[R3], R8
+                MOVE    @7[R3], R9
+                MOVE    @9[R3], R10
+                MOVE    @11[R3], R11
+                MOVE    @13[R3], R12
+                RET
 w_out
                 MOVE[M] R3, @V_WTAB
         ?Z      RET
                 CLR     @V_WTAB
+        ?!N     CALL    w_save          ; they are not there yet
+                AND     R3, R3, 0x7FFFFFFF
 :
                 MOVE[M] R2, @R3++
         ?Z      RET

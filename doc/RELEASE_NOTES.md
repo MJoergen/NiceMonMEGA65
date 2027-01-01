@@ -45,10 +45,13 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   numbers, and `<<` and `>>` by a variable, with the processor and not
   the FPU ([basic/README.md](../basic/README.md#the-speed-of-compiled-code)).
 - Compiled code is faster with the elements of arrays whose `DIM` comes
-  before the `COMPILE`: about 3 times as fast for arrays and subscripts
-  with `%`. The sieve of `sieve.bas` takes 15 ms on the MEGA65 R6, where it
-  took 26, and a game of `gomoku.bas` against itself 6.0 seconds, where it
-  took 7.6.
+  before the `COMPILE`, and a game of `gomoku.bas` against itself takes
+  6 seconds on the MEGA65 R6, where it took 7.6.
+- Compiled code keeps the seven variables with `%` that a function uses
+  most in the processor's registers, and checks a subscript once until it
+  changes. Statements on these take 1 to 7 cycles of the clock, where they
+  took 13 to 47, and the sieve of `sieve.bas` 9 ms on the R6, where it took
+  26 ([basic/README.md](../basic/README.md#the-speed-of-compiled-code)).
 
 **Fixed.**
 

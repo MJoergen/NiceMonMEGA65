@@ -915,7 +915,7 @@ forms that it takes.
 - **The doubles are written back** when the function ends, and by `err`
   and the break key, as nothing else looks at a variable while the code
   runs, and an error never comes back into it.
-- **Words in memory, not in registers.** By the model, registers would
+- **Words in memory, not in registers** (until #279, below). By the model, registers would
   save 13 percent more, but the ROM's routines use most of them.
 - **No form needs two versions of the code** (until #279, below). An assignment takes one sum
   or difference, whose overflow is the `Illegal quantity` that the store
@@ -1017,6 +1017,41 @@ On the R6 a round of an MP3 decoder's loop, with four `MULH` and two
 stores, takes 1.71 µs, where it took 2.31 after stage 1, and 42.9 as lines
 (measured 2027-01-01). An element with `%` takes 14 to 17 cycles, where it
 took 44 to 47, and the sieve 15 ms, where it took 26.
+
+**Variables in registers** (#279's stage 3, written on 2027-01-01). R6 to
+R12 have the seven variables with `%` that the function uses most.
+
+- **R6 to R12 and no more**, as the routines that the code calls often use
+  R1 to R5, and those registers then need no store around a call. `RDOT`
+  and the break key's poll, one in many rounds, store them.
+- **A variable is an operand.** The compiler no longer loads each value
+  into R1. An operand that needs no code, a variable, a constant, an
+  element at a register, or the product of the math unit, goes into the
+  instruction that uses it, and only what is in R1 waits on the stack.
+- **The line is looked up at the error.** `V_CUR` took a store in each
+  line, for a number that only an error reads. The errors are calls now,
+  whose return address tells the line by a table after the code, two words
+  a line.
+- **A check of a subscript counts until its variable changes.** The
+  compiler keeps the range of values that the checks left for each
+  register, and leaves out a check that it covers. It forgets ranges
+  rather than follow them: at each loop, each `IF`'s end, and, with a
+  `GOTO`, each line. `test/compile.py` has functions made to find one that
+  is kept too long, and was tried on compilers broken on purpose.
+- **The operands of the math unit** are written each time. To leave out one
+  that is there already, the last part of the stage in the issue, is not
+  done.
+
+On the R6 (measured 2027-01-01), three procedures of a prototype of an MP3
+decoder, a call of each, with the same results:
+
+| | Stage 2 | Stage 3 |
+|---|---:|---:|
+| The synthesis window | 3.55 ms | 1.84 ms |
+| The DCT of 32 | 0.84 ms | 0.54 ms |
+| The long transform, 32 subbands | 1.16 ms | 0.79 ms |
+
+The sieve takes 9 ms, where it took 15.
 
 ### The machine
 

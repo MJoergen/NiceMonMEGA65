@@ -119,15 +119,22 @@ used.
 | `0xFFFFE80A` | `V_UFILE` | `basic` | In `V_ARGS`, between its slots: `DIS` of a file: 1, or 2 once a line gave a word, else 0 (#273) |
 | `0xFFFFE80C` | `V_UBIAS` | `basic` | In `V_ARGS`, between its slots: `DIS`: the address shown for a word less where it is, 0 but for a file |
 | `0xFFFFE810`–`E816` | `V_LSTATS` | `basic` | `LOAD`: the counts of `bin_line` |
+| `0xFFFFE810` | `V_CPRG` | `basic_comp` | In `V_LSTATS`, while `COMPILE` walks a function: how many of its variables are in registers, 0 until they are chosen (#279) |
+| `0xFFFFE811` | `V_CPWT` | `basic_comp` | In `V_LSTATS`, the same: what a use of a variable counts, 8 times as much in a loop |
+| `0xFFFFE812` | `V_CPLT` | `basic_comp` | In `V_LSTATS`, the same: where the next line goes in the code's table of its lines, or the table's words so far |
+| `0xFFFFE813` | `V_CPJ` | `basic_comp` | In `V_LSTATS`, the same: not 0 when the function has a `GOTO` |
+| `0xFFFFE814` | `V_CPNF` | `basic_comp` | In `V_LSTATS`, the same: not 0 while the walk writes the FPU's code of an expression of words, whose checks tell nothing |
+| `0xFFFFE815` | `V_CPNL` | `basic_comp` | In `V_LSTATS`, the same: the line that the code of words wrote to `V_CUR` last |
+| `0xFFFFE816` | `V_CPNA` | `basic_comp` | In `V_LSTATS`, the same: where that code is, or 0 when it may not have run |
 | `0xFFFFE817` | `V_CPF` | `basic_comp` | While `COMPILE` walks a function: what the walk found, `CPF_LOOP`, `CPF_MEM`, `CPF_VAR`, and `CPF_FIXED`, an array's place in the code (#279), and after the first walk also the words of the code (#223) |
 | `0xFFFFE818`–`E81D` | `V_NET` | `basic` | `IP`, `DHCP`, and `NTP`: the words of `net_config` and `net_servers` |
-| `0xFFFFE81E` | `V_WTAB` | `basic_comp` | While a compiled function runs whose variables with `%` are words: their table, else 0 (#223) |
+| `0xFFFFE81E` | `V_WTAB` | `basic_comp` | While a compiled function runs whose variables with `%` are words: their table, else 0 (#223), with bit 31 set while R6 to R12 are stored in it (#279) |
 | `0xFFFFE81F` | `V_CPSP` | `basic_comp` | While `COMPILE` walks an expression of words: the SP that it goes back to when something in it is no word (#224), above which are the jumps to the FPU's code and the words that wait on the code's stack (#279) |
 | `0xFFFFE820`–`E82C` | `V_BI` | `basic` | The clock: BASIC's block of `common.nasm`'s conversions, 13 words (`CLK_WORDS`): the fields of a date and a time to set, and a 7th word |
 | `0xFFFFE826`–`E82C` | `V_BF` | `basic` | In `V_BI`, from its 7th word: the fields of the clock's time, and its days since 1970 |
 | `0xFFFFE82D` | `V_BSKIP` | `basic_dbg` | The statement that `CONT` or `STEP` went on at, where no breakpoint stops |
 | `0xFFFFE82E` | `V_CPGO` | `basic_comp` | While `COMPILE` walks a function: not 0 once it came to a `GOTO` |
-| `0xFFFFE82F` | `V_CPW` | `basic_comp` | While `COMPILE` walks a function: the table of its words less 1, 1 while it counts them, or 0 for none (#223) |
+| `0xFFFFE82F` | `V_CPW` | `basic_comp` | While `COMPILE` walks a function: the table of its words less 1, `CPW_COUNT` while it counts them, or 0 for none (#223) |
 | `0xFFFFE830`–`E832` | `V_UF` | `basic` | `DIS`: the fields dest, s0, and s1 |
 | `0xFFFFE833`–`E835` | `V_UC` | `basic` | `DIS`: their constant words |
 | `0xFFFFE836` | `V_UNOPS` | `basic` | `DIS`: the operands of the mnemonic |
@@ -150,6 +157,8 @@ used.
 | `0xFFFFE84E` | `V_ETR` | `basic` | The cursor's row of the text while rows back are shown, below 0 in the scrollback |
 | `0xFFFFE84F` | `V_ETC` | `basic` | The cursor's column then |
 | `0xFFFFE850`–`E86F` | `V_SSTK` | `basic_str` | The strings' stack, 16 entries (`SSTK_N`) of 2 words |
+| `0xFFFFE850`–`E86E` | `V_CPC` | `basic_comp` | In `V_SSTK`, while `COMPILE` walks a function: the uses of each variable, until the seven for the registers are chosen (#279) |
+| `0xFFFFE850`–`E864` | `V_CPR` | `basic_comp` | In `V_SSTK`, and after that: for each register its least value, the one past its largest, and where the code checked it, or 0 |
 | `0xFFFFE870`–`E88F` | `V_SCR` | `basic_str` | The characters of `STR$` and `TIME$`, which `putc` writes |
 | `0xFFFFE890` | `V_LISTO` | `basic_prog` | `LISTO`'s bits: 1 indents `LIST`, 2 colors `LIST`, `DIS`, `DUMP`, `DIR`, and `HELP`, 4 puts empty lines between `LIST`'s sections |
 | `0xFFFFE891` | `V_LCOL` | `basic_prog` | While they color: the user's color, with bit 0 set, else 0 |
@@ -585,7 +594,8 @@ distance, so a block must stay where it was written.
 A function over lines runs its code in the FN frame that its lines would
 run in, so an error, a `TRAP`, and the break key find what they find in
 an interpreted one. The code writes the address of a line to `V_CUR`
-where the line changes, for the error's number. It checks the FPU's
+where the line changes, for the error's number, but for the code of words
+below. It checks the FPU's
 flags before each assignment and each jump, and a `LOOP` that goes back
 counts `V_POLL` down, as `run` does at each statement, and then calls
 `poll_tick`. `IF` and `DO` are jumps, with no frame.
@@ -625,8 +635,27 @@ date. Nothing else looks at a variable while the code runs. A variable
 with no value keeps the double's mark for it, 0xFFFFFFFF, until the code
 gives it one, and `w_out` leaves it alone.
 
+The first seven of the table are in R6 to R12 while the code runs (#279).
+`w_in` loads them, and `w_out` stores them first. So the code calls nothing
+that changes these registers, but for `poll_tick` and `RDOT`'s routine,
+around which `w_poll` and `w_scr` store them and load them again. Bit 31
+of `V_WTAB` is set in between, as the break key may end the code there,
+and tells `w_out` that they are stored. A function with fewer variables
+has zeros for the rest of the seven, so that the two routines end there.
+
+The code of words does not write `V_CUR`, as it would take a cycle or
+more in every line. After the table's 0 comes one of the lines: for each,
+the address of its code, and that of the line, and a 0 after the last. An
+error that the code finds is a `CALL` of a stub, as `ce_word`, and not a
+jump. `ce_go` looks up the return address in the table, sets `V_CUR`, and
+goes to the error. Before a call of a routine that may fail itself, and
+before `w_poll`, the code writes `V_CUR` as before.
+
 `COMPILE` walks the function twice, to count the words and to write
-them. The first walk writes a table in the free room after the arrays,
+them, and a function of words four times: once as one without, which
+tells that it has a loop and no `PEEK`, once to count the uses of each
+variable, after which `cp_regs` moves the seven with the most to the
+front, once to count the words, and once to write them. The first walk writes a table in the free room after the arrays,
 of three words for each line: its address, its place in the code, and
 the loop that it is in. The second finds the targets of the `GOTO`s
 there, and checks that each is in no loop that the `GOTO` is not in.

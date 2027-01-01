@@ -447,6 +447,7 @@ class Words:
         self.fors = 0
         self.own = f"U{k}%"             # a variable of this function alone, with no value yet
         self.ret = "ENDPROC" if proc else "= G%"  # how it returns
+        self.jumps = r.random() < 0.5   # a GOTO makes the code forget at each line what it knew
 
     def put(self, text: str) -> None:
         self.text.append(f"{self.number} {text}")
@@ -463,8 +464,23 @@ class Words:
             index = self.r.choice([self.word(), "I% + 1", self.whole(2, False)])
         elif self.r.random() < 0.1:
             index = f"{self.whole(2, False)} AND 3"
+        if self.r.random() < 0.3:
+            return self.near()
         return self.r.choice([f"W%({index})", f"W%({index})", f"Q%({index}, {self.r.choice('01')})",
                               f"Q%({self.r.choice('0123')}, {index})", f"P({index})"])
+
+    def near(self) -> str:
+        """An element of V%, which is longer than W%, or of W%, at a
+        variable plus or minus a constant. The code knows the bounds of a
+        variable from one check to the next, until it may have changed
+        (issue #279)."""
+        v = self.r.choice(["I%", "I%", "I%", "A%", "C%", "D%"])
+        if v == "D%" or self.r.random() < 0.1:
+            return f"V%({v} + {self.r.choice([4, 5, 8, 12])})"
+        k = self.r.choice([0, 1, 2, 3, 5, 6])
+        if self.r.random() < 0.3:
+            return f"W%({v})" if k < 3 else f"W%({v} - {k - 3})"
+        return self.r.choice([f"V%({v} + {k})", f"V%({v} + {k})", f"V%({v})", f"V%({v} - 1)"])
 
     def word(self) -> str:
         k = self.r.random()
@@ -586,7 +602,7 @@ class Words:
                 if self.r.random() < 0.5:
                     self.put(f"IF {self.condition()} THEN EXIT")
                 self.put(f"LOOP{end}{self.condition() if end else ''}")
-            elif k < 0.55:
+            elif k < 0.55 and self.jumps:
                 back = self.number if depth == 0 else 0
                 if back:
                     self.guard()
@@ -606,6 +622,53 @@ class Words:
                 self.put(self.simple())
 
 
+class Bounds(Words):
+    """The same with subscripts that are mostly in their arrays, so that a
+    call gets far: I%, A%, and B% are subscripts of V% and W%, plus or
+    minus constants, and change in between, in the IFs and the loops too.
+    Code that keeps what it knew of one for too long passes over an error
+    (issue #279)."""
+
+    def near(self) -> str:
+        v = self.r.choice(["I%", "A%", "A%", "B%"])
+        k = self.r.choice([0, 0, 1, 1, 2, 3, 4, 5, -1])
+        at = f"{v} + {k}" if k > 0 else f"{v} - {-k}" if k else v
+        return f"{'W%' if k <= 0 and self.r.random() < 0.3 else 'V%'}({at})"
+
+    def cell(self) -> str:
+        return self.near()
+
+    def change(self) -> str:
+        v = self.r.choice(["A%", "B%", "I%"])
+        return self.r.choice([f"{v} += 1", f"{v} -= 1", f"{v} = {v} + {self.r.randint(-6, 6)}",
+                              f"{v} = {self.r.randint(-1, 10)}", f"{v} = {self.r.randint(0, 4)}",
+                              f"{v} = {self.r.choice(['A%', 'B%', 'I%'])} XOR {self.r.randint(0, 9)}",
+                              f"{v} = V%({self.r.randint(0, 9)})"])
+
+    def condition(self) -> str:
+        v = self.r.choice(["A%", "B%", "I%", "D%", self.near()])
+        return f"{v} {self.r.choice(['=', '<>', '<', '>', '<=', '>='])} {self.r.randint(-1, 7)}"
+
+    def statement(self) -> str:
+        if self.r.random() < 0.3:
+            return self.change()
+        if self.r.random() < 0.3:       # the same subscript before and after a change
+            at = self.near()
+            return f"D% = {at}: {self.change()}: D% = {at}"
+        k = self.r.random()
+        if k < 0.3:
+            return f"{self.near()} = {self.near()} {self.r.choice(['+', '-', 'XOR'])} {self.r.randint(0, 3)}"
+        if k < 0.6:
+            return f"D% = {self.near()} + {self.near()}"
+        if k < 0.7:
+            return f"D% = {self.near()} + 0x7FFFFFFF - {self.near()}"  # the FPU's code, now and then
+        if k < 0.8:
+            return f"{self.near()} += {self.near()}"
+        if k < 0.9:
+            return f"Y = {self.near()} * 1.5"
+        return f"D% = {self.near()}"
+
+
 LOCALS: Dict[int, List[str]] = {}       # the LOCALs of each procedure
 
 
@@ -613,7 +676,7 @@ def worded(r: random.Random, k: int, proc: bool = False) -> List[str]:
     """DEF FNFk(X%, Y) on whole numbers, with a loop, or DEF PROCFk(X%, Y)
     with LOCALs, which sets R."""
     while True:
-        f = Words(r, k, proc)
+        f = Words(r, k, proc) if r.random() < 0.5 else Bounds(r, k, proc)
         if proc:
             f.put(f"DEF PROCF{k}(X%,Y): G% = 0")
             LOCALS[k] = r.sample(["A%", "B%", "C%", "D%", "Y", "X%", "I%"], r.randint(0, 3))
@@ -621,6 +684,8 @@ def worded(r: random.Random, k: int, proc: bool = False) -> List[str]:
                 f.put("LOCAL " + ", ".join(LOCALS[k]))
         else:
             f.put(f"DEF FNF{k}(X%,Y): G% = 0")
+        if isinstance(f, Bounds):
+            f.put("A% = A% AND 3: B% = B% AND 5: I% = I% AND 3")
         f.block(r.randint(2, 6), 0)
         f.put(f"R = {f.x()}: ENDPROC" if proc else f"= {f.x()}")
         if len(f.text) < 100 and max(map(len, f.text)) <= MAX_LINE:
@@ -653,7 +718,7 @@ def check_words(emu: str, rom: str, r: random.Random, programs: int,
     runs = []
     for _ in range(programs):
         functions = [worded(r, k, proc) for k in range(count)]
-        program = [line for f in functions for line in f] + ["DIM P(3), W%(3), Q%(3,3)", NAMES]
+        program = [line for f in functions for line in f] + ["DIM P(3), W%(3), Q%(3,3), V%(9)", NAMES]
         early = [r.random() < 0.5 for _ in functions]
         typed = []
         for k in range(count):
@@ -663,9 +728,11 @@ def check_words(emu: str, rom: str, r: random.Random, programs: int,
                 one += [f"A%={r.randint(-3, 5)}:B%={r.choice(['2', '3', '-1', '2147483647'])}:C%=1:"
                         "D%=-4:I%=2:G%=0:R=0",
                         "FOR K=0 TO 3:P(K)=K*1.5-1:W%(K)=K-1:Q%(K,0)=K-2:Q%(K,1)=3-K:NEXT",
+                        "FOR K=0 TO 9:V%(K)=K-2:NEXT",
                         f"PROCF{k}{args}:?R" if proc else f"?FNF{k}{args}",
                         '?A%;" ";B%;" ";C%;" ";D%;" ";I%;" ";G%',
                         'FOR K=0 TO 3:?P(K);" ";W%(K);" ";Q%(K,0);" ";Q%(K,1);" ";:NEXT:?',
+                        'FOR K=0 TO 9:?V%(K);" ";:NEXT:?',
                         f"?U{k}%"]
                 if c == 0 and not early[k]:
                     one.append(f"COMPILE {name}{k}")

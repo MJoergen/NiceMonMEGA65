@@ -63,7 +63,7 @@ RED PLAYS F6
          10 . . . . . . . . . . .
           11 . . . . . . . . . . .
 YELLOW THINKS
-VALUE 50, 20 NODES, 5.2 S
+VALUE 50, 20 NODES, 4.3 S
 YELLOW PLAYS D6
 
    A B C D E F G H I J K
@@ -99,7 +99,7 @@ RED PLAYS B2
          10 . . . . . . . . . . .
           11 . . . . . . . . . . .
 YELLOW THINKS
-VALUE 150, 20 NODES, 5.0 S
+VALUE 150, 20 NODES, 4.1 S
 YELLOW PLAYS H4
 
    A B C D E F G H I J K
