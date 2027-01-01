@@ -682,6 +682,11 @@ What the numbers do not say:
   to the clock does less: `chess.bas` searches fewer moves in its
   seconds, and the handler of `ON FRAME GOSUB`, which runs once a
   frame, has a larger share than without `PROFILE`.
+- Compiled code looks for CTRL-C in every round of a loop while
+  `PROFILE` counts, not in every 64th. A short loop with `%` on its
+  variables may take 6 times as long then, so its share is too large.
+  To time such a function, take `TI` before and after its call, without
+  `PROFILE`.
 
 The counts take as many words as the program, from the room of the
 strings, so `FRE` shows that much less. They are made when the first
@@ -1094,6 +1099,11 @@ compiled sieve 2.5.
 - Copy an element to a variable when you use it more than once: `E =
   A(I)`, and then `E`.
 - Put the `DIM` of each array before the `COMPILE`.
+- Give every variable a value before the `COMPILE`, as `I% = 0: K% = 0`,
+  and put the `COMPILE` outside every loop, function, and procedure. The
+  code otherwise tests at most uses of a variable whether it has a value
+  yet. This matters most for variables with `%`: a decoder of MP3 files
+  took 1.5 times as long without it.
 - Use few variables with `%` in the innermost loop, seven at most.
 - Write the address of a `PEEK` or a `POKE` of the I/O page as a constant
   in hex, and put one of another address in a function of its own.
