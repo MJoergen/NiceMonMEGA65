@@ -153,7 +153,7 @@ Table 1.14, entries 63 to 72, after `ecdsa_verify`. Each fails with
 | Entry | What it does |
 |---|---|
 | `ssh_listen` | R1 a TCP handle that `tcp_listen` gave, R2 the word address of a session block, R3 the byte address of the host key's path inside `NICE`, as `fs_open` takes it, or 0 for `/SSH/HOSTKEY`. Reads the host key, and keeps the handle in the block. Does not wait. → R1 0, or an error: `MON_E_TSIZE` or `MON_E_SSHKEY`. |
-| `ssh_state` | R1 the session block. As `tcp_state`, on the block's handle, and goes on with the handshake by a step. `MON_TCP_LISTEN` until a client connects, `MON_TCP_HANDSHAKE`, a new state, from the TCP connection until the shell is open, then `MON_TCP_OPEN`. `MON_TCP_PEER_CLOSED` after the client's EOF, the channel's close, or its disconnect. A session that failed gives its error until `ssh_close`. After `ssh_close`, `MON_TCP_CLOSING`, then `MON_TCP_FREE`, as for a block with no session. |
+| `ssh_state` | R1 the session block. As `tcp_state`, on the block's handle, and goes on with the handshake by a step. `MON_TCP_LISTEN` until a client connects, `MON_TCP_CONNECTING` while its TCP connection is half open, which ends in `MON_TCP_LISTEN` again when the client does not answer (#282), `MON_TCP_HANDSHAKE`, a new state, from the TCP connection until the shell is open, then `MON_TCP_OPEN`. `MON_TCP_PEER_CLOSED` after the client's EOF, the channel's close, or its disconnect. A session that failed gives its error until `ssh_close`. After `ssh_close`, `MON_TCP_CLOSING`, then `MON_TCP_FREE`, as for a block with no session. |
 | `ssh_send` | As `tcp_send`, with the block in R1, on the session's channel. Takes what the client's window and the TCP ring let go. Goes on with the handshake or a new key exchange by a step. |
 | `ssh_recv` | As `tcp_recv`, with the block in R1, on the session's channel. Gives the bytes of the channel's data, and answers the rest. Goes on by a step. |
 | `ssh_close` | R1 the block, R2 0 or 1. With 0, sends `exit-status` 0, EOF, and the channel's close after the bytes that wait, then closes TCP. With 1, aborts TCP, and the block is free at once, also when its session failed or closes. Once the block is free, its secrets and its host key are cleared. |
@@ -256,8 +256,8 @@ longest 24.4 ms, and the rest some 1.5 ms of packets in all.
 ## BASIC
 
 - `TCP LISTEN#N, P [, R, S], SSH`: `tcp_listen`, then `ssh_listen`,
-  with a block of the heap. `TCPSTATE` is 6 during the handshake.
-  `TCP SEND`, `TCP$`, `TCPSTATE`, `TCPIP$`, and `TCP CLOSE` go to the
+  with a block of the heap. `TCPSTATE` is 1 while the TCP
+  connection is half open, and 6 during the handshake. `TCP SEND`, `TCP$`, `TCPSTATE`, `TCPIP$`, and `TCP CLOSE` go to the
   `ssh_*` entries on such a channel. `TCP CLOSE#N, 1` aborts.
 - `TCPUSER$(N)`, the user's name of the login, and `TCPCOLS(N)` and
   `TCPROWS(N)`, the terminal's size.

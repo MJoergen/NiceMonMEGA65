@@ -42,6 +42,12 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   A card's BASIC of `V4.1` or before does not know it: there `TCPSTATE` is
   -79 then, with no error
   ([#278](https://github.com/MJoergen/NiceMonMEGA65/issues/278)).
+- A listening channel with SSH is in state 1, no longer 6, while a client's
+  TCP connection is half open. A program that waits for a client with
+  `LOOP UNTIL S <> 5 AND S <> 6` must take 1 as well, and so must one that
+  takes every state but 2, 5, and 6 for the session's end. One in C that
+  waits on `mon_ssh_state` must take `MON_TCP_CONNECTING`
+  ([#282](https://github.com/MJoergen/NiceMonMEGA65/issues/282)).
 
 **New.**
 
@@ -71,6 +77,11 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 - `HELP` had no line for `DIV`, `MOD`, `AND`, `OR`, `XOR`, and `NOT`, nor
   for `SPC`. It has three more lines: one for `TAB(N)` and `SPC(N)` of
   `PRINT`, one for `DIV` and `MOD`, and one for the other four.
+- `TCPSTATE`, and the monitor's `ssh_state`, gave 6 for a listening channel
+  with SSH from the client's first packet on, so a program took a peer that
+  never finished connecting for a client. It is 1 until TCP is connected, as
+  without SSH
+  ([#282](https://github.com/MJoergen/NiceMonMEGA65/issues/282)).
 
 ## V4.1 (2026-12-30)
 

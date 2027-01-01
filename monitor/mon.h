@@ -200,7 +200,8 @@ enum {
 };
 enum {
     MON_TCP_FREE = 0,        // the handle is free
-    MON_TCP_CONNECTING = 1,  // the handshake; bytes sent go after it
+    MON_TCP_CONNECTING = 1,  // the handshake, of a listening handle's peer
+                             // too; bytes sent go after it
     MON_TCP_OPEN = 2,        // send and receive
     MON_TCP_PEER_CLOSED = 3, // receive what is left, then MON_E_TEOF;
                              // send; close
@@ -561,7 +562,8 @@ MON_ENTRY(ssh_listen) int mon_ssh_listen(int h, unsigned *block,
 
 // The state of the block's session, after a step of it of at most 25 ms, as
 // mon_ssh_send and mon_ssh_recv take one: MON_TCP_LISTEN until a client
-// connects, MON_TCP_HANDSHAKE until its shell is open, MON_TCP_OPEN, and
+// connects, MON_TCP_CONNECTING while its TCP connection is half open, and
+// MON_TCP_LISTEN again if it does not answer, MON_TCP_HANDSHAKE until its shell is open, MON_TCP_OPEN, and
 // MON_TCP_PEER_CLOSED after its EOF. Once the session ended, its error,
 // MON_E_SSHPROTO to MON_E_SSHTIME, MON_E_SSHSTRICT, or one of TCP, or
 // MON_TCP_PEER_CLOSED after the client's close, until mon_ssh_close; then MON_TCP_CLOSING until

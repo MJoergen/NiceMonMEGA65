@@ -94,7 +94,7 @@ SERVER = [
     '10 PRINT SSHKEY$: TCP LISTEN#1, 2222, SSH',
     '20 DO: S = TCPSTATE(1): A$ = TCP$(1): TCP SEND#1, A$',
     '30 IF A$ <> "" THEN U$ = TCPUSER$(1) + " " + STR$(TCPCOLS(1)) + " " + STR$(TCPROWS(1))',
-    '40 LOOP UNTIL S < 5 AND S <> 2 AND A$ = "": TCP CLOSE#1: PRINT U$',
+    '40 LOOP UNTIL S < 5 AND S <> 1 AND S <> 2 AND A$ = "": TCP CLOSE#1: PRINT U$',
 ]
 CLIENT = [
     '10 ' + LOAD,

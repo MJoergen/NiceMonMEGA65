@@ -33,6 +33,12 @@ the next CONT shows. Last it closes a session at the program's end. A
 channel's state right after a TCP CLOSE is not checked: the close of a
 client that answers takes less than a millisecond here, so it is 4 or 0.
 
+PROGRAM_HALF has two channels whose peers send a SYN, and no ACK of the
+board's SYN-ACK (issue #282). One never answers, and the board gives up
+after some seconds; the other resets. TCPSTATE goes from 5 to 1 and back to 5
+on both, and not to 6, as no client has connected. Then a client comes
+through on the channel that was reset.
+
 Then PROGRAM_NONE runs with a card that has no key, and with
 ROM_32K.bin, the ROM without the TLS image, as the Nexys4DDR's, where
 SSHKEY$ and TCP LISTEN with SSH fail.
@@ -49,12 +55,13 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from typing import Dict, List
 
 # The tools in place of this folder, whose dis.py would hide Python's
 sys.path[0] = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools")
 from lib.sshpeer import OpenSsh, Ssh, host_card, public_raw  # noqa: E402
-from lib.tcppeer import Peer  # noqa: E402
+from lib.tcppeer import RST, Conn, Peer, Script, Segment  # noqa: E402
 
 # The program. Line 500 echoes on the channels 1 to 4 until each is
 # closed, and prints for each whether TCPSTATE was 6, the bytes that
@@ -148,6 +155,17 @@ PROGRAM_END = [
 # The lines typed after its RUN, within the 31 keys typed ahead
 TYPED_END = ["TCP CLOSE", "CONT", "CONT"]
 WANT_END = ["A 300", "B 0", "C 3000", "D"]
+# Each new state of two channels, until both listen again, or 60 seconds
+PROGRAM_HALF = [
+    '10 TCP LISTEN#1, 2250, SSH: TCP LISTEN#2, 2251, SSH: DIM S$(2), L(2)',
+    '20 T = TI: DO: FOR N = 1 TO 2: S = TCPSTATE(N)',
+    '30 IF S <> L(N) THEN L(N) = S: S$(N) = S$(N) + STR$(S)',
+    '40 NEXT: LOOP UNTIL LEN(S$(1)) > 2 AND LEN(S$(2)) > 2 OR TI - T > 60000000',
+    '50 PRINT "H "; S$(1); " "; S$(2)',
+    '60 UDP OPEN 6600: UDP SEND "10.0.0.2", 99, "GO"',
+    '70 A$ = "": DO: A$ = A$ + TCP$(2): LOOP UNTIL LEN(A$) = 4: PRINT "H "; A$; TCPSTATE(2)',
+]
+WANT_HALF = ["H 515 515", "H QUIT2"]
 PROGRAM_NONE = [
     '10 TRAP 900',
     '20 PRINT SSHKEY$',
@@ -171,6 +189,26 @@ def check(name: str, ok: bool, detail: str = "") -> None:
         passed += 1
     else:
         failed += 1
+
+
+class HalfOpen(Script):
+    """A peer that sends its SYN, and no ACK once the board answers: with
+    resets a RST after 0.3 seconds, and nothing without."""
+
+    def __init__(self, resets: bool) -> None:
+        self.resets = resets
+        self.answered = 0.0                     # when the first SYN-ACK came
+
+    def on_synack(self, c: Conn, s: Segment) -> bool:
+        if not self.answered:
+            self.answered = time.monotonic()
+            self.syn_retry = 1e9                # no SYN again
+        return False
+
+    def on_tick(self, c: Conn, now: float) -> None:
+        if self.resets and self.answered and now - self.answered > 0.3:
+            self.resets = False
+            c.segment(RST, c.iss + 1)
 
 
 def free_port() -> int:
@@ -213,6 +251,27 @@ def new_peer() -> Peer:
     peer = Peer()
     peer.emu_port = free_port()
     return peer
+
+
+def half_open(emu: str, rom: str, card: str, tmp: str, host: bytes) -> None:
+    """The checks of PROGRAM_HALF."""
+    peer = new_peer()
+    halves = {2250: HalfOpen(False), 2251: HalfOpen(True)}
+    late = Ssh(host, "", b"QUIT")
+
+    def on_udp(port: int, data: bytes) -> None:
+        peer.connect(2251, late)
+    peer.on_udp = on_udp
+    with peer.lock:
+        for port, half in halves.items():
+            peer.connect(port, half)
+    got = run(emu, rom, PROGRAM_HALF, peer, card, tmp, [])
+    shown = [line for line in got if line[:2] == "H "]
+    compare(f"{os.path.basename(rom)}, half-open connections", shown, WANT_HALF)
+    for port, half in halves.items():
+        check(f"the port {port}: the board answered the SYN", half.answered > 0)
+    check("a client after the reset of a half-open connection", late.shell and late.error is None,
+          f"{late.error}")
 
 
 def main() -> None:
@@ -308,6 +367,8 @@ def main() -> None:
         for port, what in ((2245, "A typed TCP CLOSE"), (2243, "END")):
             check(f"{what} resets the client that keeps its side of TCP open", ends[port].done
                   and any(c.reset and c.bport == port for c in peer.conns))
+
+        half_open(emu, rom, card, tmp, host)
 
         none = os.path.join(tmp, "none.img")
         host_card(none, key)

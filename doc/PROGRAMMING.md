@@ -699,7 +699,7 @@ int main(void)
         return r;               // the return closes the handle
     }
     while ((r = mon_ssh_state(block)) == MON_TCP_LISTEN
-           || r == MON_TCP_HANDSHAKE)
+           || r == MON_TCP_CONNECTING || r == MON_TCP_HANDSHAKE)
         ;                       // a step of the handshake at each call
     if (r == MON_TCP_OPEN) {
         mon_ssh_info(block, &info);

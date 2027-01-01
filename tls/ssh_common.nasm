@@ -221,17 +221,16 @@ t_ssh_hostkey
 
 ; t_ssh_state: entry 64. R1 a session block that ssh_listen or
 ; ssh_connect filled, plain or in the word window. Goes on with the
-; session by a step. R1 = MON_TCP_LISTEN until a client connects, or a
-; client's MON_TCP_CONNECTING until its host answers, then
-; MON_TCP_HANDSHAKE until the
-; shell is open, then MON_TCP_OPEN, and MON_TCP_PEER_CLOSED after the
-; client's EOF. Once the session ended, its error, MON_E_SSHPROTO,
-; MON_E_SSHALG, MON_E_SSHTAG, MON_E_SSHTIME, a client's MON_E_SSHSIG or
-; MON_E_SSHAUTH, MON_E_SSHSTRICT, or one of TCP, or
-; MON_TCP_PEER_CLOSED after the peer's close, until ssh_close. After
-; ssh_close, MON_TCP_CLOSING until the TCP handle is free, then
-; MON_TCP_FREE, as for a block that holds no session. A block out of its
-; place gives MON_E_TSIZE.
+; session by a step. R1 = MON_TCP_LISTEN until a client connects, then
+; MON_TCP_CONNECTING while the TCP connection is half open, a client's
+; from the start on, then MON_TCP_HANDSHAKE until the shell is open,
+; then MON_TCP_OPEN, and MON_TCP_PEER_CLOSED after the client's EOF.
+; Once the session ended, its error, MON_E_SSHPROTO, MON_E_SSHALG,
+; MON_E_SSHTAG, MON_E_SSHTIME, a client's MON_E_SSHSIG or MON_E_SSHAUTH,
+; MON_E_SSHSTRICT, or one of TCP, or MON_TCP_PEER_CLOSED after the
+; peer's close, until ssh_close. After ssh_close, MON_TCP_CLOSING until
+; the TCP handle is free, then MON_TCP_FREE, as for a block that holds
+; no session. A block out of its place gives MON_E_TSIZE.
 t_ssh_state
                 MOVE    R4, sv_do_state
 
@@ -280,22 +279,15 @@ sv_poll
                 CALL    TCP_STATE
                 CMP     R1, SV_LISTEN
         ?Z      RET
-                MOVE    R2, R1
-                MOVE    R1, SV_HANDSHAKE
-                CMP     R2, SV_CONNECTING
-        ?Z      JMPR    sv_poll_connecting
-                CMP     R2, SV_OPEN     ; the bytes that wait after the
+                CMP     R1, SV_CONNECTING  ; half open: a server's peer may
+        ?Z      RET                     ; never answer (#282)
+                CMP     R1, SV_OPEN     ; the bytes that wait after the
         ?Z      JMPR    sv_poll_step    ; client's FIN are read too
-                CMP     R2, SV_PEER_CLOSED
+                CMP     R1, SV_PEER_CLOSED
         ?Z      JMPR    sv_poll_step
-                MOVE    R1, R2          ; the connection's end, or a handle
-                TST     R1              ; that is free or closing
-        ?!N     MOVE    R1, MON_E_THANDLE
+                TST     R1              ; the connection's end, or a handle
+        ?!N     MOVE    R1, MON_E_THANDLE  ; that is free or closing
                 JMP     sv_fail
-sv_poll_connecting
-                AND[M]  R0, @SB_FLAGS[R12], F_CLIENT
-        ?!Z     MOVE    R1, R2
-                RET
 sv_poll_step
                 CALL    sv_step
                 TST     R1

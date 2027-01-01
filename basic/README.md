@@ -1672,7 +1672,7 @@ On a PC, `nc 192.168.1.66 6510` is such a peer.
 | `TCPSTATE` | The channel |
 |---:|---|
 | 0 | Is closed. |
-| 1 | Connects. Bytes sent now go after the handshake. |
+| 1 | Connects. Bytes sent now go after the handshake. A channel that listens is in this state too while a peer connects, with SSH as without, and goes back to 5 if the peer does not answer. |
 | 2 | Is open: it sends and receives. |
 | 3 | Has a peer that closed: `TCP$` gives the bytes that are left. |
 | 4 | Closes, after `TCP CLOSE`. |
@@ -1805,8 +1805,9 @@ The first two give `""` and 0 for a channel without SSH.
 
 - `TCP SEND`, `TCP$`, `TCPSTATE`, `TCPIP$`, and `TCP CLOSE` work as on
   another channel. All 4 channels may have SSH.
-- `TCPSTATE` is 6 from the connection until the client's shell is open,
-  and then 2. The client connects only as the program looks at the
+- `TCPSTATE` is 1 for a moment as a client connects, then 6 until its
+  shell is open, and then 2. Some peers never finish connecting, such as
+  a scan of the ports, and the channel then goes from 1 back to 5. The client connects only as the program looks at the
   channel: each `TCPSTATE`, `TCP$`, or `TCP SEND` of the channel does a
   small part of the work, and returns. So a program with more channels
   goes round them, and none waits for another. A client that is not done
