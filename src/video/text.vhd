@@ -358,7 +358,7 @@ architecture synthesis of text is
    signal spr_color_3 : std_logic_vector(23 downto 0);
    signal spr_addr    : std_logic_vector(6 downto 0);
    signal spr_pos     : std_logic_vector(31 downto 0);
-   signal spr_ctl     : std_logic_vector(13 downto 0);
+   signal spr_ctl     : std_logic_vector(27 downto 0);
    signal spal_addr   : std_logic_vector(10 downto 0);
    signal spal_word   : std_logic_vector(23 downto 0);
    signal bpal_addr   : std_logic_vector(7 downto 0);

@@ -15,7 +15,9 @@
 -- A control word, ctl_i as vid_mem.vhd keeps it, has the bits of §13.1
 -- beside the bitmap's number: the sprite is shown, it has 8 bits a pixel
 -- (issue #233), it is behind the foreground of the screen, and it is
--- magnified and mirrored in y and in x (issue #205). A sprite of 4 bits a
+-- magnified and mirrored in y and in x (issue #205). It also has a width
+-- and a height, 7 bits each, in columns and rows of the grid, or 0 for a
+-- sprite without one (issue #281). A sprite of 4 bits a
 -- pixel has its bitmap, 4 words a row, and the colors of its own palette.
 -- One of 8 bits a pixel has the two bitmaps from its number with bit 0
 -- cleared, 8 words a row, the leftmost pixel of a word in its low byte,
@@ -43,7 +45,8 @@
 -- The drawing first clears its buffer, 160 clocks, then walks the sprites
 -- from 127 down to 0, so that a lower number, written later, ends in front.
 -- For each it reads the position and the control word. A sprite that is
--- shown and has the row (0 <= row - y < 32, or < 64 magnified in y) reads
+-- shown and has the row (0 <= row - y < 32, or < 64 magnified in y, or
+-- less than its height) reads
 -- the words of a row of its image, and writes its 32 columns, or 64
 -- magnified in x, 4 a clock, where the value is not 0 and the column is on
 -- the grid; the others take 2 clocks. The row of the image is row - y,
@@ -55,8 +58,29 @@
 -- the address of the second word is set in S_BITMAP. A register holds the
 -- 4 pixels before they are turned to their memories, so the writes come 2
 -- clocks after the state S_PIXELS.
--- A row takes at most 160 + 128 * 19 = 2592 clocks, within the 3376 of two
--- lines, so every sprite may share a row, also when all are magnified.
+--
+-- A sprite of width W shows in its column k the column 32k / W of the
+-- image, rounded down, and one of height H likewise in its row. Without a
+-- divider, that is (k * R) / 2^14 with R = 2^19 / W rounded up, from the
+-- table C_RECIP: exact for every k < W <= 127, where 13 bits in place of
+-- the 14 are not. Mirrored, the sprite shows in column k what it shows in
+-- column W - 1 - k without, which is not the image's column 31 - 32k / W.
+-- The same holds for the rows.
+--   The height takes a clock more, S_SCALE, for the product of the row, or
+-- of H - 1 less it if mirrored, and R. Magnify y is ignored.
+--   With a width, S_LOAD reads the whole row of the image, 4 words or 8,
+-- a word a clock, into the register img. S_WIDE then draws 4 columns a
+-- clock, each a pixel of img by its own sum of R, acc, so no product is
+-- needed. Mirrored, it draws the same columns from the right end to the
+-- left. Magnify x is ignored.
+--
+-- A sprite without a width takes 11 clocks, or 19 magnified in x, and one
+-- with a width 3 + 4 or 8 + W / 4, rounded up, and each a clock more with
+-- a height. DEVICES.md §13.2 lets all 128 sprites share a row, with widths
+-- that sum to at most 2048 columns. The longest such row has 111 sprites
+-- magnified in x, and 17 of 8 bits a pixel with the 2048 columns, all with
+-- a height: 160 + 111 * 20 + 17 * 12 + 524 = 3108 clocks, within the 3376
+-- of two lines.
 --
 -- The display reads the buffer of its row at the pixel of stage 0, which
 -- pix_x_i and pix_y_i give, with the pipeline of text.vhd:
@@ -96,7 +120,7 @@ entity sprite is
       -- of a sprite, a color of its palette, and a word of a bitmap
       spr_addr_o  : out std_logic_vector(6 downto 0);
       pos_i       : in  std_logic_vector(31 downto 0);
-      ctl_i       : in  std_logic_vector(13 downto 0);
+      ctl_i       : in  std_logic_vector(27 downto 0);
       spal_addr_o : out std_logic_vector(10 downto 0);
       spal_i      : in  std_logic_vector(23 downto 0);
       bm_addr_o   : out std_logic_vector(13 downto 0);
@@ -134,7 +158,25 @@ architecture synthesis of sprite is
    constant C_CTL_MAGNIFY_Y : natural := 10;
    constant C_CTL_BEHIND    : natural := 11;
    constant C_CTL_BIT8      : natural := 12;
-   constant C_CTL_SHOW      : natural := 13;
+   constant C_CTL_SHOW      : natural := 27;
+
+   subtype r_ctl_width is natural range 19 downto 13;
+
+   subtype r_ctl_height is natural range 26 downto 20;
+
+   -- 2^19 / n, rounded up, for a width or a height n, and 0 for none
+   type t_recip is array (0 to 127) of unsigned(19 downto 0);
+
+   function recip return t_recip is
+      variable res_v : t_recip := (others => (others => '0'));
+   begin
+      for n in 1 to 127 loop
+         res_v(n) := to_unsigned((2 ** 19 + n - 1) / n, 20);
+      end loop;
+      return res_v;
+   end function recip;
+
+   constant C_RECIP : t_recip := recip;
 
    -- An entry of the line buffers, and four side by side: the bit behind,
    -- the kind, and the sprite's number and the color's index, or the value
@@ -153,22 +195,42 @@ architecture synthesis of sprite is
    type t_lb_addrs is array (0 to 3) of unsigned(8 downto 0);
 
    -- The drawing
-   type t_state is (S_IDLE, S_CLEAR, S_POS, S_CHECK, S_BITMAP, S_PIXELS);
+   type t_state is (S_IDLE, S_CLEAR, S_POS, S_CHECK, S_SCALE, S_BITMAP, S_PIXELS, S_LOAD, S_WIDE);
 
-   signal state     : t_state               := S_IDLE;
-   signal row       : unsigned(8 downto 0)  := (others => '0');
-   signal clr       : unsigned(7 downto 0)  := (others => '0');
-   signal num       : unsigned(6 downto 0)  := (others => '0');
-   signal spr_x     : signed(16 downto 0)   := (others => '0');
+   signal state : t_state               := S_IDLE;
+   signal row   : unsigned(8 downto 0)  := (others => '0');
+   signal clr   : unsigned(7 downto 0)  := (others => '0');
+   signal num   : unsigned(6 downto 0)  := (others => '0');
+   -- The column of the next 4 pixels
+   signal draw_x    : signed(16 downto 0)   := (others => '0');
    signal mirror_x  : std_logic := '0';
    signal magnify_x : std_logic := '0';
    signal behind    : std_logic := '0';
    signal bit8      : std_logic := '0';
-   signal cnt       : unsigned(3 downto 0)  := (others => '0');
+   signal cnt       : unsigned(4 downto 0)  := (others => '0');
    signal bm_addr   : unsigned(13 downto 0) := (others => '0');
 
-   -- The 4 pixels of S_PIXELS, a cycle later: their values, 4 bits or 8,
-   -- the leftmost at 0, and its column
+   -- The row in a sprite with a height, and R of the height
+   signal hgt_row   : unsigned(6 downto 0)  := (others => '0');
+   signal hgt_recip : unsigned(19 downto 0) := (others => '0');
+
+   -- A sprite with a width: the width - 1, R, and the sums k * R of the 4
+   -- columns that S_WIDE draws. A column past the width is not drawn, so
+   -- its sum may overflow.
+   type t_accs is array (0 to 3) of unsigned(19 downto 0);
+
+   signal wide      : std_logic := '0';
+   signal wid_last  : unsigned(6 downto 0)  := (others => '0');
+   signal wid_recip : unsigned(19 downto 0) := (others => '0');
+   signal acc       : t_accs := (others => (others => '0'));
+
+   -- The row of its image, the leftmost pixel at 0
+   type t_img is array (0 to 31) of std_logic_vector(7 downto 0);
+
+   signal img : t_img := (others => (others => '0'));
+
+   -- The 4 pixels of S_PIXELS or S_WIDE, a cycle later: their values, 4
+   -- bits or 8, the leftmost at 0, and its column
    type t_values is array (0 to 3) of std_logic_vector(7 downto 0);
 
    signal px_valid  : std_logic := '0';
@@ -195,8 +257,8 @@ architecture synthesis of sprite is
 
 begin
 
-   assert G_MODE.h_visible >= 1280 and G_MODE.v_visible >= 1024 and 2 * C_H_TOTAL >= 2600
-      report "sprite: the grid needs 1280x1024 pixels, and 2600 clocks for a row"
+   assert G_MODE.h_visible >= 1280 and G_MODE.v_visible >= 1024 and 2 * C_H_TOTAL >= 3112
+      report "sprite: the grid needs 1280x1024 pixels, and 3112 clocks for a row"
       severity failure;
 
 
@@ -208,6 +270,12 @@ begin
       variable y_v     : unsigned(10 downto 0);
       variable dy_v    : signed(17 downto 0);
       variable line_v  : unsigned(4 downto 0);
+      variable hgt_v   : unsigned(6 downto 0);
+      variable wid_v   : unsigned(6 downto 0);
+      variable first_v : std_logic;
+      variable has_v   : boolean;
+      variable prod_v  : unsigned(26 downto 0);
+      variable last_v  : boolean;
       variable i_v     : unsigned(2 downto 0);
       variable j_v     : unsigned(1 downto 0);
       variable sh_v    : unsigned(31 downto 0);
@@ -218,6 +286,7 @@ begin
       if rising_edge(vga_clk_i) then
          px_valid <= '0';
          lb_we    <= "0000";
+         last_v   := false;
 
          case state is
             when S_IDLE =>
@@ -240,44 +309,138 @@ begin
             when S_CHECK =>
                -- The row of the sprite: row - y, from 0 to 31, or to 63 and
                -- halved if it is magnified in y
-               dy_v := signed(resize(row, 18)) - resize(signed(pos_i(31 downto 16)), 18);
-               if ctl_i(C_CTL_MAGNIFY_Y) = '1' then
-                  dy_v := shift_right(dy_v, 1);
+               dy_v  := signed(resize(row, 18)) - resize(signed(pos_i(31 downto 16)), 18);
+               hgt_v := unsigned(ctl_i(r_ctl_height));
+               wid_v := unsigned(ctl_i(r_ctl_width));
+               -- With a height, from 0 to the height - 1, for S_SCALE
+               if ctl_i(C_CTL_MIRROR_Y) = '1' then
+                  hgt_row <= hgt_v - 1 - unsigned(dy_v(6 downto 0));
+               else
+                  hgt_row <= unsigned(dy_v(6 downto 0));
+               end if;
+               hgt_recip <= C_RECIP(to_integer(hgt_v));
+               has_v     := dy_v >= 0 and dy_v < signed(resize(hgt_v, 18));
+               if hgt_v = 0 then
+                  if ctl_i(C_CTL_MAGNIFY_Y) = '1' then
+                     dy_v := shift_right(dy_v, 1);
+                  end if;
+                  has_v := dy_v >= 0 and dy_v < 32;
                end if;
                line_v    := unsigned(dy_v(4 downto 0)) xor (4 downto 0 => ctl_i(C_CTL_MIRROR_Y));
                mirror_x  <= ctl_i(C_CTL_MIRROR_X);
                magnify_x <= ctl_i(C_CTL_MAGNIFY_X);
                behind    <= ctl_i(C_CTL_BEHIND);
                bit8      <= ctl_i(C_CTL_BIT8);
-               spr_x     <= resize(signed(pos_i(15 downto 0)), 17);
+               draw_x    <= resize(signed(pos_i(15 downto 0)), 17);
                cnt       <= (others => '0');
-               if ctl_i(C_CTL_SHOW) = '1' and dy_v >= 0 and dy_v < 32 then
-                  -- The first word of the row, or the last if mirrored in x
-                  if ctl_i(C_CTL_BIT8) = '1' then
-                     bm_addr <= unsigned(ctl_i(6 downto 1)) & line_v & (2 downto 0 => ctl_i(C_CTL_MIRROR_X));
-                  else
-                     bm_addr <= unsigned(ctl_i(6 downto 0)) & line_v & (1 downto 0 => ctl_i(C_CTL_MIRROR_X));
+               first_v   := ctl_i(C_CTL_MIRROR_X);
+               wide      <= '0';
+               wid_last  <= wid_v - 1;
+               wid_recip <= C_RECIP(to_integer(wid_v));
+               if wid_v /= 0 then
+                  wide    <= '1';
+                  first_v := '0';
+                  if ctl_i(C_CTL_MIRROR_X) = '1' then
+                     -- The last 4 columns
+                     draw_x <= resize(signed(pos_i(15 downto 0)), 17) +
+                               signed(resize(wid_v, 17)) - 4;
                   end if;
-                  state <= S_BITMAP;
-               elsif num = 0 then
-                  state <= S_IDLE;
-               else
-                  num   <= num - 1;
-                  state <= S_POS;
                end if;
+               if ctl_i(C_CTL_SHOW) = '1' and has_v then
+                  -- The first word of the row, or the last if mirrored in
+                  -- x with no width; S_SCALE gives the row with a height
+                  if ctl_i(C_CTL_BIT8) = '1' then
+                     bm_addr <= unsigned(ctl_i(6 downto 1)) & line_v & (2 downto 0 => first_v);
+                  else
+                     bm_addr <= unsigned(ctl_i(6 downto 0)) & line_v & (1 downto 0 => first_v);
+                  end if;
+                  if hgt_v /= 0 then
+                     state <= S_SCALE;
+                  else
+                     state <= S_BITMAP;
+                  end if;
+               else
+                  last_v := true;
+               end if;
+
+            when S_SCALE =>
+               -- The image's row of a sprite with a height
+               prod_v := hgt_row * hgt_recip;
+               if bit8 = '1' then
+                  bm_addr(7 downto 3) <= prod_v(18 downto 14);
+               else
+                  bm_addr(6 downto 2) <= prod_v(18 downto 14);
+               end if;
+               state <= S_BITMAP;
 
             when S_BITMAP =>
                -- bm_addr_o is the row's first word; the memory reads it now.
-               -- For a word a clock, 8 bits a pixel not magnified in x,
-               -- the second word's address is set here.
-               if bit8 = '1' and magnify_x = '0' then
+               -- For a word a clock, with a width, or 8 bits a pixel not
+               -- magnified in x, the second word's address is set here.
+               acc(0) <= (others => '0');
+               acc(1) <= wid_recip;
+               acc(2) <= shift_left(wid_recip, 1);
+               acc(3) <= shift_left(wid_recip, 1) + wid_recip;
+               if wide = '1' then
+                  bm_addr(2 downto 0) <= bm_addr(2 downto 0) + 1;
+               elsif bit8 = '1' and magnify_x = '0' then
                   if mirror_x = '1' then
                      bm_addr(2 downto 0) <= bm_addr(2 downto 0) - 1;
                   else
                      bm_addr(2 downto 0) <= bm_addr(2 downto 0) + 1;
                   end if;
                end if;
-               state <= S_PIXELS;
+               if wide = '1' then
+                  state <= S_LOAD;
+               else
+                  state <= S_PIXELS;
+               end if;
+
+            when S_LOAD =>
+               -- bm_i is the word cnt of the row: 8 pixels of 4 bits, the
+               -- leftmost in the top bits, or 4 of 8 bits, the leftmost in
+               -- the low byte
+               for p in 0 to 31 loop
+                  if bit8 = '1' then
+                     if p / 4 = to_integer(cnt) then
+                        img(p) <= bm_i(8 * (p mod 4) + 7 downto 8 * (p mod 4));
+                     end if;
+                  elsif p / 8 = to_integer(cnt) then
+                     img(p) <= "0000" & bm_i(31 - 4 * (p mod 8) downto 28 - 4 * (p mod 8));
+                  end if;
+               end loop;
+               bm_addr(2 downto 0) <= bm_addr(2 downto 0) + 1;
+               cnt                 <= cnt + 1;
+               if cnt = 7 or (cnt = 3 and bit8 = '0') then
+                  cnt   <= (others => '0');
+                  state <= S_WIDE;
+               end if;
+
+            when S_WIDE =>
+               -- The columns 4 * cnt to 4 * cnt + 3 of the sprite, counted
+               -- from the right if mirrored, and those past the width as
+               -- transparent
+               for g in 0 to 3 loop
+                  g_v := to_unsigned(g, 2) xor (1 downto 0 => mirror_x);
+                  if cnt < wid_last(6 downto 2) or g <= wid_last(1 downto 0) then
+                     px_value(to_integer(g_v)) <= img(to_integer(acc(g)(18 downto 14)));
+                  else
+                     px_value(to_integer(g_v)) <= X"00";
+                  end if;
+                  acc(g) <= acc(g) + shift_left(wid_recip, 2);
+               end loop;
+               px_valid  <= '1';
+               px_x      <= draw_x;
+               px_num    <= num;
+               px_behind <= behind;
+               px_bit8   <= bit8;
+               if mirror_x = '1' then
+                  draw_x <= draw_x - 4;
+               else
+                  draw_x <= draw_x + 4;
+               end if;
+               cnt    <= cnt + 1;
+               last_v := cnt = wid_last(6 downto 2);
 
             when S_PIXELS =>
                -- The columns 4 * cnt to 4 * cnt + 3 of the sprite, g_v of
@@ -310,7 +473,7 @@ begin
                   end if;
                end loop;
                px_valid  <= '1';
-               px_x      <= spr_x + signed(shift_left(resize(cnt, 17), 2));
+               px_x      <= draw_x;
                px_num    <= num;
                px_behind <= behind;
                px_bit8   <= bit8;
@@ -331,16 +494,20 @@ begin
                      bm_addr(1 downto 0) <= bm_addr(1 downto 0) + 1;
                   end if;
                end if;
-               cnt <= cnt + 1;
-               if cnt = 15 or (cnt = 7 and magnify_x = '0') then
-                  if num = 0 then
-                     state <= S_IDLE;
-                  else
-                     num   <= num - 1;
-                     state <= S_POS;
-                  end if;
-               end if;
+               draw_x <= draw_x + 4;
+               cnt    <= cnt + 1;
+               last_v := cnt = 15 or (cnt = 7 and magnify_x = '0');
          end case;
+
+         -- The next sprite, when this one is done
+         if last_v then
+            if num = 0 then
+               state <= S_IDLE;
+            else
+               num   <= num - 1;
+               state <= S_POS;
+            end if;
+         end if;
 
          -- The 4 pixels into the memories of their columns. The memory m
          -- takes the pixel m - px_x modulo 4, and its column / 4 is that of

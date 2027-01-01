@@ -555,7 +555,7 @@ begin
       begin
          pos_model(n) <= std_logic_vector(to_signed(y, 16)) & std_logic_vector(to_signed(x, 16));
          put_vid(2 * n, std_logic_vector(to_signed(y, 16)) & std_logic_vector(to_signed(x, 16)));
-         ctl_model(n) <= ctl and X"80003F7F";
+         ctl_model(n) <= ctl and X"8FFFFF7F";
          put_vid(2 * n + 1, ctl);
          for i in 1 to 15 loop
             spal_model(n * 16 + i) <= to_slv(((n * 16 + i) * 40503 + 99) mod 2 ** 24, 24);
@@ -655,11 +655,11 @@ begin
       check_vid(16#9FFF#, model(40959));
       -- The sprites
       put_sprite(0, -8, -5, X"80000000");
-      put_sprite(1, 100, 60, X"FFFFE081");
+      put_sprite(1, 100, 60, X"F0003081");
       put_sprite(2, 110, 70, X"80000002");
       put_sprite(3, 300, 300, X"00000001");
       put_sprite(5, 200, 2, X"80000001");
-      -- Of 8 bits a pixel (issue #233): 1, whose bits 30..14 are dropped,
+      -- Of 8 bits a pixel (issue #233): 1, whose bits 30..28 and 7 are dropped,
       -- with the bitmaps 0 and 1 of 4 bits a pixel, 4 with an odd number,
       -- and 6 past the right edge
       put_sprite(4, 400, 100, X"80002005");
@@ -669,7 +669,7 @@ begin
       end loop;
       put_sprite(50, -31, 511, X"80000002");
       put_sprite(127, 630, 500, X"80000001");
-      check_vid(16#0003#, X"80002001");
+      check_vid(16#0003#, X"80003001");
       check_vid(16#0002#, pos_model(1));
       check_vid(16#1011#, X"00" & spal_model(16#11#));
       check_vid(16#4081#, bm_model(16#81#));
@@ -702,7 +702,7 @@ begin
       end loop;
       check_vid(16#00FF#, ctl_model(127));
       put_vid(16#00FF#, X"FFFFFFFF");
-      check_vid(16#00FF#, X"80003F7F");
+      check_vid(16#00FF#, X"8FFFFF7F");
       put_vid(16#00FF#, ctl_model(127));
       scene_done <= 1;
 

@@ -13,7 +13,7 @@
 -- is decoded by bits 14..12, and the parts within:
 --   0x0000-00FF  the sprites' positions, at the even words, all 32 bits,
 --                and their control words, at the odd words, which keep
---                bits 31, 13..8, and 6..0
+--                bits 31, 27..8, and 6..0
 --   0x1000-17FF  the sprites' palettes, 16 colors a sprite, bits 23..0
 --   0x2000-20FF  the palette of the bitmap mode, bits 23..0, which the
 --                sprites of 8 bits a pixel have too
@@ -24,8 +24,8 @@
 -- back as it was kept, and a part that is missing, and the reserved words
 -- between them, read 0 and take no write. we_i writes wdata_i at addr_i,
 -- and rdata_o is the word at addr_i a cycle later, as block RAM reads, as
--- nicemon.vhd reads the fonts. A control word is kept as 14 bits,
--- bits 31, 13..8, and 6..0 in this order.
+-- nicemon.vhd reads the fonts. A control word is kept as 28 bits,
+-- bits 31, 27..8, and 6..0 in this order (issue #281).
 --
 -- The display's ports, in the VGA clock domain, give the word at their
 -- address a cycle later: the palette's color, a sprite's position and
@@ -63,7 +63,7 @@ entity vid_mem is
       pal_o       : out std_logic_vector(23 downto 0);
       spr_addr_i  : in  std_logic_vector(6 downto 0);
       pos_o       : out std_logic_vector(31 downto 0);
-      ctl_o       : out std_logic_vector(13 downto 0);
+      ctl_o       : out std_logic_vector(27 downto 0);
       spal_addr_i : in  std_logic_vector(10 downto 0);
       spal_o      : out std_logic_vector(23 downto 0);
       bm_addr_i   : in  std_logic_vector(13 downto 0);
@@ -106,7 +106,7 @@ architecture synthesis of vid_mem is
    signal part_rd  : t_part := PART_NONE;
 
    signal pos_rdata  : std_logic_vector(31 downto 0) := (others => '0');
-   signal ctl_rdata  : std_logic_vector(13 downto 0) := (others => '0');
+   signal ctl_rdata  : std_logic_vector(27 downto 0) := (others => '0');
    signal spal_rdata : std_logic_vector(23 downto 0) := (others => '0');
    signal pal_rdata  : std_logic_vector(23 downto 0) := (others => '0');
    signal bm_rdata   : std_logic_vector(31 downto 0) := (others => '0');
@@ -145,8 +145,8 @@ begin
          when PART_POS =>
             rdata_o <= pos_rdata;
          when PART_CTL =>
-            rdata_o(31)          <= ctl_rdata(13);
-            rdata_o(13 downto 8) <= ctl_rdata(12 downto 7);
+            rdata_o(31)          <= ctl_rdata(27);
+            rdata_o(27 downto 8) <= ctl_rdata(26 downto 7);
             rdata_o(6 downto 0)  <= ctl_rdata(6 downto 0);
          when PART_SPAL =>
             rdata_o(23 downto 0) <= spal_rdata;
@@ -204,13 +204,13 @@ begin
       i_ctl_ram : entity work.vid_ram
          generic map (
             G_ADDR_BITS => 7,
-            G_DATA_BITS => 14
+            G_DATA_BITS => 28
          )
          port map (
             a_clk_i   => clk_i,
             a_we_i    => ctl_we,
             a_addr_i  => addr_i(7 downto 1),
-            a_wdata_i => wdata_i(31) & wdata_i(13 downto 8) & wdata_i(6 downto 0),
+            a_wdata_i => wdata_i(31) & wdata_i(27 downto 8) & wdata_i(6 downto 0),
             a_rdata_o => ctl_rdata,
             b_clk_i   => vga_clk_i,
             b_addr_i  => spr_addr_i,

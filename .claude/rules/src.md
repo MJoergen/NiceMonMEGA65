@@ -92,7 +92,9 @@ paths:
 `make -C sim tb_kbd` runs one testbench (likewise `tb_hello`,
 `tb_nicemon`, `tb_ps2`, `tb_text`, `tb_board_io`, `synth-nicemon`, ...);
 `tb_nicemon` is six parts, `tb_nicemon-1` to `tb_nicemon-6`, which `-j`
-runs side by side, and its `G_PART = 0` runs them as one. `make -C sim
+runs side by side, and its `G_PART = 0` runs them as one, as
+`tb_sprite` is three. `tb_sprite` checks the sprites alone, a row at a
+time, in a minute, where `tb_text` takes over ten. `make -C sim
 check-steps` compares the step counts that `tb_nicemon` checks with
 niceemu's. By hand: `make -C sim analyze` then, in
 `sim/build/pipeline`, `ghdl --elab-run --std=08 --workdir=. tb_kbd`;

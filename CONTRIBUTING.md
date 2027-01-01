@@ -339,6 +339,11 @@ The testbenches are these:
   which reads no input until switch 0 is on, lets the UART fill the
   core's input. Then one key waits, the keys typed after it are lost,
   and the keyboard works again once the program reads.
+- `sim/tb_sprite.vhd` shows the sprites alone, a row of the grid at a
+  time, and checks every pixel of it against the rules of DEVICES.md
+  §13: every width and height from 1 to 127, mirrored and not, with 4
+  and 8 bits a pixel, random sprites, and the longest row, with the
+  clocks that its drawing takes.
 - `sim/tb_text.vhd` fills the screen of the text display, the
   debugger's overlay, and the font RAM, with boxes for the codes that
   ISO 8859-1 has no glyph for, reads the fonts back, and checks every pixel of one
