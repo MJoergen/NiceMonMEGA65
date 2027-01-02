@@ -74,6 +74,24 @@ set_property -dict {PACKAGE_PIN F4   IOSTANDARD LVCMOS33} [get_ports {audio_i2cf
 set_property IOB TRUE [get_ports {audio_mclk_o audio_bick_o audio_sdti_o audio_lrclk_o audio_pdn_n_o}]
 set_false_path -to [get_ports {audio_mclk_o audio_bick_o audio_sdti_o audio_lrclk_o audio_pdn_n_o audio_i2cfil_o}]
 
+## Joystick port B's buffer, and the joystick ports' 5 V, and the outputs
+## to the joystick ports and the serial bus, all at rest (top.vhd, #277)
+set_property -dict {PACKAGE_PIN T21  IOSTANDARD LVCMOS33} [get_ports {exp_slot_en_o}];     # EXP_SLOT_EN
+set_property -dict {PACKAGE_PIN D19  IOSTANDARD LVCMOS33} [get_ports {joy_5v_en_n_o}];     # EN_5V_JOY_N
+set_property -dict {PACKAGE_PIN G16  IOSTANDARD LVCMOS33} [get_ports {joy_a_n_o[0]}];      # FA_UP_O
+set_property -dict {PACKAGE_PIN K14  IOSTANDARD LVCMOS33} [get_ports {joy_a_n_o[1]}];      # FA_DOWN_O
+set_property -dict {PACKAGE_PIN K13  IOSTANDARD LVCMOS33} [get_ports {joy_a_n_o[2]}];      # FA_LEFT_O
+set_property -dict {PACKAGE_PIN L16  IOSTANDARD LVCMOS33} [get_ports {joy_a_n_o[3]}];      # FA_RIGHT_O
+set_property -dict {PACKAGE_PIN J17  IOSTANDARD LVCMOS33} [get_ports {joy_a_n_o[4]}];      # FA_FIRE_O
+set_property -dict {PACKAGE_PIN N20  IOSTANDARD LVCMOS33} [get_ports {joy_b_n_o[0]}];      # FB_UP_O
+set_property -dict {PACKAGE_PIN M18  IOSTANDARD LVCMOS33} [get_ports {joy_b_n_o[1]}];      # FB_DOWN_O
+set_property -dict {PACKAGE_PIN M17  IOSTANDARD LVCMOS33} [get_ports {joy_b_n_o[2]}];      # FB_LEFT_O
+set_property -dict {PACKAGE_PIN E18  IOSTANDARD LVCMOS33} [get_ports {joy_b_n_o[3]}];      # FB_RIGHT_O
+set_property -dict {PACKAGE_PIN N19  IOSTANDARD LVCMOS33} [get_ports {joy_b_n_o[4]}];      # FB_FIRE_O
+set_property -dict {PACKAGE_PIN AA21 IOSTANDARD LVCMOS33} [get_ports {iec_clk_en_n_o}];    # F_SER_CLK_EN
+set_property -dict {PACKAGE_PIN Y21  IOSTANDARD LVCMOS33} [get_ports {iec_data_en_n_o}];   # F_SER_DATA_EN
+set_property -dict {PACKAGE_PIN AB20 IOSTANDARD LVCMOS33} [get_ports {iec_srq_en_n_o}];    # F_SER_SRQ_EN
+
 ## The bitstream's UserID, "M65" and the board revision, which the header of
 ## top.bit shows, and from which tools/lib/jtag.py tells the R3's
 ## bitstream from the R6's, as both are for the same part (#125).

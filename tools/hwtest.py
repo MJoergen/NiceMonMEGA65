@@ -1845,6 +1845,9 @@ def test_counters_stop(link: Link) -> None:
 KEYS = 0xFFFC0000
 KEYS_SIG = 0xFFFC0008
 KEYS_SIGNATURE = 0x4B455953
+JOYS = 0xFFFC0010
+JOYS_SIG = 0xFFFC0012
+JOYS_SIGNATURE = 0x4A4F5953
 # MOVE @0x100, @0xFFFC0002; MOVE @0xFFFC0002, 0; MOVE @0x101, @0xFFFC0002;
 # HALT, with the keys' third word
 KEYS_PROGRAM = list(enumerate([
@@ -1866,7 +1869,7 @@ def test_keys(link: Link) -> None:
     sig = rd(link, KEYS_SIG)
     check("the keys' signature at 0xFFFC0008 is KEYS",
           sig == KEYS_SIGNATURE, f"{sig:08X}")
-    rest = [rd(link, KEYS + n) for n in (0x09, 0x80, 0xFF)]
+    rest = [rd(link, KEYS + n) for n in (0x09, 0x13, 0xFF)]
     check("the reserved words of the block for input read 0",
           rest == [0] * 3, " ".join(f"{w:08X}" for w in rest))
     ok = wr(link, KEYS + 9, 0xFFFFFFFF) and wr(link, KEYS_SIG, 0x12345678)
@@ -1893,6 +1896,48 @@ def test_keys(link: Link) -> None:
         link.write(KEYS, [0] * 8)
     words = link.read(KEYS, 8)
     check("the link releases its keys", words == [0] * 8,
+          " ".join(f"{w:08X}" for w in words))
+
+
+# MOVE @0x100, @0xFFFC0010; MOVE @0xFFFC0010, 0; MOVE @0x101, @0xFFFC0010;
+# HALT
+JOYS_PROGRAM = list(enumerate([
+    0x001C3800, 0x100, JOYS, 0x001C1800, JOYS, 0,
+    0x001C3800, 0x101, JOYS, 0x0C000000]))
+
+
+def test_joysticks(link: Link) -> None:
+    """The joysticks read 0, as no one holds a switch during the test, and
+    their signature reads "JOYS". On the R6, port B's lines float
+    while its buffer is off, and may read as held. The link's writes hold switches, bits
+    4..0 alone, each joystick its own, which a hold, a start, and a clear
+    keep; a program reads them, and its write is dropped (issue #277). At
+    the end none is held."""
+    words = link.read(JOYS, 2)
+    check("no switch of the joysticks held at 0xFFFC0010-11",
+          words == [0] * 2, " ".join(f"{w:08X}" for w in words))
+    wr(link, JOYS_SIG, 0x12345678)
+    sig = rd(link, JOYS_SIG)
+    check("the joysticks' signature at 0xFFFC0012 is JOYS, and keeps it",
+          sig == JOYS_SIGNATURE, f"{sig:08X}")
+    try:
+        link.write(JOYS, [0xFFFFFFF1, 0x0000000A])
+        words = link.read(JOYS, 2)
+        check("the link's writes hold switches, bits 4..0 alone",
+              words == [0x11, 0x0A], " ".join(f"{w:08X}" for w in words))
+        load_words(link, JOYS_PROGRAM)      # which clears the memory
+        link.control(RAM)
+        reason = wait_halt(link)
+        got = (rd(link, 0x100), rd(link, 0x101))
+        check("a program reads the link's switches, and its write is "
+              "dropped; a clear and a start keep them",
+              reason == 1 and got == (0x11, 0x11),
+              f"{got[0]:08X} {got[1]:08X}")
+    finally:
+        link.control(HOLD | RAM)
+        link.write(JOYS, [0] * 2)
+    words = link.read(JOYS, 2)
+    check("the link releases its switches", words == [0] * 2,
           " ".join(f"{w:08X}" for w in words))
 
 
@@ -4906,6 +4951,7 @@ def main() -> None:
                 test_byte_windows(link, bytewin, board)
                 test_counters_stop(link)
                 test_keys(link)
+                test_joysticks(link)
                 test_random(link)
                 test_clock(link)
                 test_screen_registers(link)

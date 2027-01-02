@@ -2599,6 +2599,9 @@ cp_fn
                 MOVE    R2, CT_KEY
                 CMP     R5, T_KEY
         ?Z      JMP     cp_code
+                MOVE    R2, CT_JOY
+                CMP     R5, T_JOY
+        ?Z      JMP     cp_code
                 MOVE    R2, CT_RND
                 CMP     R5, T_RND
         ?Z      JMP     cp_code
@@ -2856,6 +2859,9 @@ CT_PEEK
                 .DAT    0
 CT_KEY
                 CALL    p_key
+                .DAT    0
+CT_JOY
+                CALL    p_joy
                 .DAT    0
 CT_RND
                 CALL    rnd

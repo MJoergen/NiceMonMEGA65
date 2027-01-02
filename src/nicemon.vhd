@@ -101,8 +101,14 @@
 --                          words read 0. The link's write to 0xFFFC0000-07
 --                          sets the 32 keys of the word that the host
 --                          holds, which every read returns ORed with the
---                          keyboard's (issue #216). Only rst_i releases
---                          them. Every other write is dropped. An
+--                          keyboard's (issue #216). Joysticks 1 and 2,
+--                          joy_i, are at 0xFFFC0010 and 11 (issue #277),
+--                          bit 0 up, 1 down, 2 left, 3 right, and 4 fire,
+--                          and their signature 0x4A4F5953, "JOYS", at
+--                          0xFFFC0012. The link's write to a joystick's
+--                          word sets the switches that the host holds, as
+--                          for the keys. Only rst_i releases the host's.
+--                          Every other write is dropped. An
 --                          instruction fetch in the block reads the
 --                          memory that the address aliases.
 --   0xFFFD0000-0xFFFD7FFF  With G_BITMAP, the block for video of DEVICES.md
@@ -541,6 +547,10 @@ entity nicemon is
       -- The keys held down, bit n for the key with the HID ID n, read at
       -- 0xFFFC0000-07
       kbd_keys_i        : in  std_logic_vector(255 downto 0) := (others => '0');
+      -- The joysticks' switches, 1 while held, read at 0xFFFC0010-11: bits
+      -- 4..0 of joystick 1, and bits 9..5 of joystick 2, each from bit 0
+      -- up, down, left, right, and fire
+      joy_i             : in  std_logic_vector(9 downto 0) := (others => '0');
       -- '1' while the core runs: not held, halted, or paused
       running_o         : out std_logic;
       -- The core's pause and halt, 0 while it is held, for the on-board
@@ -697,6 +707,8 @@ architecture synthesis of nicemon is
    -- first 128 words are the buffer of the SD card
    constant C_STO_BASE : std_logic_vector(31 downto 8)  := X"FFFB00";
    constant C_KEY_SIG  : std_logic_vector(31 downto 0)  := X"4B455953";
+   -- The joysticks' signature in the block for input, "JOYS"
+   constant C_JOY_SIG : std_logic_vector(31 downto 0) := X"4A4F5953";
    -- The screen's registers: 0xFFFFFF80-87
    constant C_SCR_REGS_BASE : std_logic_vector(31 downto 3) := X"FFFFFF8" & '0';
 
@@ -905,6 +917,9 @@ architecture synthesis of nicemon is
    -- comes more than a cycle after its write.
    signal host_keys : std_logic_vector(255 downto 0) := (others => '0');
    signal keys      : std_logic_vector(255 downto 0) := (others => '0');
+   -- The same of the joysticks' switches, joy_i
+   signal host_joy : std_logic_vector(9 downto 0) := (others => '0');
+   signal joy      : std_logic_vector(9 downto 0) := (others => '0');
 
    -- Word n of the keys held down, bits 32 * n + 31 .. 32 * n
    function key_word(k : std_logic_vector(255 downto 0);
@@ -1233,7 +1248,8 @@ begin
          elsif is_key(addr) then
             -- The keys held down, 32 to a word, and the signature; the
             -- other words read 0. The link's write to the keys sets the
-            -- host's, and any other write is dropped.
+            -- host's, and any other write is dropped. So are the
+            -- joysticks, five switches to a word, and their signature.
             if we = '1' and link and addr(7 downto 3) = "00000" then
                for i in 0 to 7 loop
                   if addr(2 downto 0) = std_logic_vector(to_unsigned(i, 3)) then
@@ -1244,6 +1260,20 @@ begin
                rd_io <= key_word(keys, addr(2 downto 0));
             elsif we = '0' and addr(7 downto 0) = X"08" then
                rd_io <= C_KEY_SIG;
+            elsif addr(7 downto 0) = X"10" then
+               if we = '0' then
+                  rd_io(4 downto 0) <= joy(4 downto 0);
+               elsif link then
+                  host_joy(4 downto 0) <= wdata(4 downto 0);
+               end if;
+            elsif addr(7 downto 0) = X"11" then
+               if we = '0' then
+                  rd_io(4 downto 0) <= joy(9 downto 5);
+               elsif link then
+                  host_joy(9 downto 5) <= wdata(4 downto 0);
+               end if;
+            elsif we = '0' and addr(7 downto 0) = X"12" then
+               rd_io <= C_JOY_SIG;
             end if;
          elsif is_sto(addr) and not is_buf(addr) then
             -- The reserved words of the block for storage read 0, and a
@@ -1393,6 +1423,7 @@ begin
             cpu_tx_valid <= '0';
             read_count   <= (others => '0');
             host_keys    <= (others => '0');
+            host_joy     <= (others => '0');
          end if;
 
          tx_wait  <= tx_wait_v;
@@ -1636,12 +1667,13 @@ begin
    -- The frame counter counts each toggle of frame_i, after a synchronizer
    -- from the display's clock domain. The constraints of the boards bound
    -- the path from the display's clock (synth/mega65/mega65.xdc). The keys
-   -- held down, in the system clock domain already, are registered here,
-   -- with the host's.
+   -- held down and the joysticks, in the system clock domain already, are
+   -- registered here, with the host's.
    p_frame : process (clk_i)
    begin
       if rising_edge(clk_i) then
          keys    <= kbd_keys_i or host_keys;
+         joy     <= joy_i or host_joy;
          frame_s <= frame_s(1 downto 0) & frame_i;
          if frame_s(2) /= frame_s(1) then
             frame_cnt <= frame_cnt + 1;
@@ -2055,6 +2087,14 @@ begin
       -- psl f_host_set : assert always
       --    {rst_i = '0' and link_take = '1' and link_we = '1' and link_addr = X"FFFC0002"} |=>
       --    {host_keys(95 downto 64) = prev(link_wdata)};
+      -- The joysticks that the host holds likewise, at 0xFFFC0010-11.
+      -- psl f_joy_keep : assert always
+      --    {rst_i = '0' and not (link_take = '1' and link_we = '1' and
+      --     link_addr(31 downto 1) = X"FFFC001" & "000")} |=> {host_joy = prev(host_joy)};
+      -- psl f_joy_set : assert always
+      --    {rst_i = '0' and link_take = '1' and link_we = '1' and link_addr = X"FFFC0011"} |=>
+      --    {host_joy(9 downto 5) = prev(link_wdata(4 downto 0))
+      --     and host_joy(4 downto 0) = prev(host_joy(4 downto 0))};
       -- psl f_frame_read : assert always
       --    {f_frame and not bus_we and not rst_i} |=>
       --    {rst_i = '1' or ((link_ack or srv_ack) = '1' and dbus_rdata = prev(frame_cnt))};

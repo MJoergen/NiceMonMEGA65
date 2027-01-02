@@ -25,8 +25,9 @@ header of `nicemon.vhd` is the address map, and
   bus and one for the data bus, which has the byte windows of [nice_cpu's
   DEVICES.md §9](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#9-byte-windows), with byte enables on the RAM.
   `nicemon` itself answers two blocks beside it: the SD card's buffer
-  at `0xFFFB0000`, and the keys held down at `0xFFFC0000`, those of the
-  keyboard ORed with those that the link holds.
+  at `0xFFFB0000`, and the keys held down at `0xFFFC0000` and the
+  joysticks at `0xFFFC0010`, those of the board ORed with those that the
+  link holds.
 - **DEVICES** ([devices.vhd](devices.vhd)) are nice_cpu's: the math unit, the performance counters, the clock of the time of
   day, the fetch statistics, the floating-point unit (FPU), the word of
   random numbers, fed by the board's source of noise, the sound,

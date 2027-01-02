@@ -803,7 +803,8 @@ An expression may have only:
 - `ABS`, `SGN`, `INT`, `FRAC`, `SQR`, `SIN`, `COS`, `TAN`, `ASIN`,
   `ACOS`, `ATAN`, `LOG`, `LOG2`, `LOG10`, `EXP`, `MIN`, `MAX`,
   `HYPOT`, `ATAN2`, `WADD`, `ROR`, `MULH`, and `SAR`,
-- `PEEK`, `TI`, `RND`, `KEY`, `SCRCHR`, `SCRCOL`, and `RDOT`.
+- `PEEK`, `TI`, `RND`, `KEY`, `JOY`, `SCRCHR`, `SCRCOL`, and
+  `RDOT`.
 
 Anything else is the error 121, `Can't compile`, with the line of the
 function or the procedure where it is: another statement, such as
@@ -2161,6 +2162,39 @@ The MEGA65's other keys are in
 keys of its window are held, and without the window none is. `KEY` is
 a keyword, so it is no name of a variable.
 
+### The joysticks
+
+`JOY(N)` shows the switches of joystick `N` that are closed, 1 or 2, as
+the sum of their bits, and 0 with none. Any other `N` is an `Illegal
+quantity`. On the MEGA65, joystick 1 is port A and joystick 2 port B.
+The Nexys4DDR has no joystick ports, so both are 0 there.
+
+| Bit | Switch |
+|---|---|
+| 1 | Up |
+| 2 | Down |
+| 4 | Left |
+| 8 | Right |
+| 16 | Fire |
+
+`AND` picks out a switch, so a stick held to a corner gives two
+directions:
+
+```
+10 X = 40: Y = 15
+20 J = JOY(2)
+30 IF J AND 4 AND X > 0 THEN X = X - 1
+40 IF J AND 8 AND X < 79 THEN X = X + 1
+50 IF J AND 1 AND Y > 0 THEN Y = Y - 1
+60 IF J AND 2 AND Y < 30 THEN Y = Y + 1
+70 CURSOR X, Y: PRINT "*";: SLEEP 0.02: CURSOR X, Y: PRINT " ";
+80 IF (J AND 16) = 0 THEN 20
+```
+
+This moves a star with joystick 2, until its fire button. In `niceemu`,
+the game controllers of its window are the joysticks. `JOY` is a keyword,
+so it is no name of a variable.
+
 ### Characters of your own
 
 The screen draws its characters from one of two fonts of 256: the
@@ -3073,6 +3107,7 @@ make names the target that failed. These are the steps:
 | `compile4` | The ROM, with `--step-time` and `test/compile4.bas` typed | `COMPILE` of functions whose variables with `%` are words (#223): limits, steps, sums, and comparisons at the ends of a word, as lines and compiled; a `FOR` whose `STEP` is a variable with `%`, above 0, below, and 0, read once, and past a word up and down, and one whose `STEP` has no `%` (#241); each error, trapped, with the variables that it leaves, and `RESUME`; a `LOCAL` around the call, `PEEK` and `POKE`, the sieve in fewer steps, and CTRL-C in a loop without end. |
 | `compile5` | The ROM, with `--step-time` and `test/compile5.bas` typed | `COMPILE` of procedures (#231): `ENDPROC` in an `IF`, a `DO`, and a `FOR`, and `LOCAL` with and without `%`, also after an assignment, as lines and compiled; an error, trapped, with `RESUME` and `RESUME NEXT`, and the parameter and the `LOCAL` set back; calls from a function, a `FOR`, and an expression; what does not compile, with its line; a procedure in fewer steps; and CTRL-C in a loop without end, with the `LOCAL` set back. |
 | `wadd` | The ROM, with `--step-time` and `test/wadd.bas` typed | `WADD` and `ROR` (#224): sums past a word, counts of 0, 32, 64, and below 0, rounding, their errors, and `LIST`; `PACK` and `UNPACK$` (#225): strings of 0 to 5 characters, a position at and past the end, the characters 0, 128, and 255, the largest and the smallest word, the round trip both ways, and their errors; SHA-256 of `abc`, as lines and compiled, which must take less than a tenth of the steps; and expressions whose operands wait on the stack or go through the FPU, and errors, as lines and compiled. |
+| `joy` | The ROM, with `--step-time`, the switches of `test/joy.keys`, and `test/joy.bas` typed | `JOY` (#277): each switch of both joysticks, two at once, and a program that moves with them, the same compiled, and the errors |
 | `mulh` | The ROM, with `--step-time` and `test/mulh.bas` typed | `MULH` and `SAR` (#279): products at the ends of a word, counts of 0, 31, and more, rounding, their errors, and `LIST`; sums that pass a word and come back, also in a subscript and in the limit of a `FOR`, the sign of the smallest word, shifts by a variable, a count below 0, and which error comes first, as lines and compiled; and a loop of an MP3 decoder, which must take less than a twelfth of the steps. |
 | `fixed` | The ROM, with `--step-time` and `test/fixed.bas` typed | `COMPILE` of the elements of arrays at their place (#279), as lines and compiled: subscripts that are constants, a variable plus or minus one, an element, and one that changes in its loop, doubles, and two dimensions; each error in a loop under a `TRAP`, which reads the variables after it; a name that a typed line makes, which drops the code with an array's place and no other; a `DIM` after the `COMPILE`; and an edit, which drops all. |
 | `regs` | The ROM, with `--step-time` and `test/regs.bas` typed | `COMPILE` with variables in registers (#279), as lines and compiled: more variables than registers; elements before and after their subscript changes, and after an `IF`; a `LOCAL` before a loop; a limit and a step of variables; products of products; `RDOT`; and each error in a loop, with its line and the variables after it. |
@@ -3152,8 +3187,8 @@ table, and `make romsize` writes it again.
 <!-- romsize basic -->
 | Source | What it is | Words | Text |
 |---|---|---:|---:|
-| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 1076 | 320 |
-| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1728 | 39 |
+| `basic.nasm` | The vectors, the header, the main loop, the scanner, the keywords, the messages, and the decoder of `HELP`'s lines | 1077 | 321 |
+| `basic_expr.nasm` | The numbers: the tokenizer, the expressions, the functions, the variables, the errors, `PRINT`, `LET`, and `POKE` | 1741 | 39 |
 | `basic_prog.nasm` | The programs: the lines, `LIST`, `RUN`, the jumps, the loops, the break key, `INPUT`, `GET`, the arrays, and `HIMEM` | 1897 | 52 |
 | `basic_cmd.nasm` | The routines of the statements that were the commands | 1574 | 316 |
 | `basic_net.nasm` | `DHCP`, `NTP`, TFTP, `HTTP$`, `URL$`, UDP, and TCP | 2155 | 329 |
@@ -3170,9 +3205,9 @@ table, and `make romsize` writes it again.
 | `common.nasm` | What the images share: texts, IP addresses, and dates | 152 | 3 |
 | `monlib.nasm` | The routines that programs join, in BASIC's image without `_io_gets` | 87 | 0 |
 | `mon.nasm` | Of the stubs of the entries, that of `mon_putc` alone | 1 | 0 |
-| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1624 | 1624 |
+| `build/basic_help.nasm` | The lines of `HELP`, encoded by pairs from `help.txt` | 1635 | 1635 |
 | `build/basic_folder.nasm` | The texts with the folder's name: `DIR`'s, and the error of a card without it | 14 | 14 |
 | `build/version_test.nasm` | The version in the banner, the tests' `V9.9` | 2 | 2 |
-| `basic_comp.nasm` | The compiler, `COMPILE`, the image's second part, in the MEGA65's ROM alone | 2852 | 0 |
-| In all | | 23227 | 2977 |
+| `basic_comp.nasm` | The compiler, `COMPILE`, the image's second part, in the MEGA65's ROM alone | 2859 | 0 |
+| In all | | 23259 | 2989 |
 <!-- /romsize basic -->

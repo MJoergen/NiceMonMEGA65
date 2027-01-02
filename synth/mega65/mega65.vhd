@@ -45,6 +45,17 @@
 -- RV-3032-C7 at 0x51, which the ROM reads at its start (#105), and
 -- EEPROMs, which nothing uses.
 --
+-- The two joystick ports go to system.vhd (#277), port A as joystick 1
+-- and port B as joystick 2. Each line has a pull-up on the board, and a
+-- closed switch pulls it low. Two registers synchronize the lines, the
+-- first in the I/O tile, and nothing debounces them (DEVICES.md section
+-- 14). Port B's lines come through one half of a buffer, U9, whose other
+-- half drives ATN and RESET of the serial bus, MOTEB and DRVSB of the
+-- floppy drives, and two clocks of the expansion port from pins of the
+-- FPGA. These are at rest here, as Vivado pulls an unused pin low, and a
+-- low RESET would hold the drives on the serial bus in reset. The R6
+-- enables the buffer, and the R3 has it on always.
+--
 -- The sound of system.vhd, the synthesizer and the sample player mixed
 -- (#176), plays on the board's audio outputs, which differ between the
 -- boards, so both are here, and the board's top level takes its own:
@@ -95,63 +106,78 @@ entity mega65 is
       G_HDMI_AUDIO : boolean                      := true
    );
    port (
-      clk_i          : in  std_logic; -- 100 MHz
-      reset_button_i : in  std_logic; -- active high
-      uart_rxd_i     : in  std_logic;
-      uart_txd_o     : out std_logic;
-      kb_io0_o       : out std_logic; -- clock to the keyboard
-      kb_io1_o       : out std_logic; -- data to the keyboard
-      kb_io2_i       : in  std_logic; -- data from the keyboard
-      led_o          : out std_logic; -- on while the core runs
+      clk_i           : in  std_logic; -- 100 MHz
+      reset_button_i  : in  std_logic; -- active high
+      uart_rxd_i      : in  std_logic;
+      uart_txd_o      : out std_logic;
+      kb_io0_o        : out std_logic; -- clock to the keyboard
+      kb_io1_o        : out std_logic; -- data to the keyboard
+      kb_io2_i        : in  std_logic; -- data from the keyboard
+      led_o           : out std_logic; -- on while the core runs
 
       -- VGA via the video DAC
-      vga_red_o      : out std_logic_vector(7 downto 0);
-      vga_green_o    : out std_logic_vector(7 downto 0);
-      vga_blue_o     : out std_logic_vector(7 downto 0);
-      vga_hs_o       : out std_logic;
-      vga_vs_o       : out std_logic;
-      vdac_clk_o     : out std_logic;
-      vdac_sync_n_o  : out std_logic;
-      vdac_blank_n_o : out std_logic;
+      vga_red_o       : out std_logic_vector(7 downto 0);
+      vga_green_o     : out std_logic_vector(7 downto 0);
+      vga_blue_o      : out std_logic_vector(7 downto 0);
+      vga_hs_o        : out std_logic;
+      vga_vs_o        : out std_logic;
+      vdac_clk_o      : out std_logic;
+      vdac_sync_n_o   : out std_logic;
+      vdac_blank_n_o  : out std_logic;
 
       -- HDMI
-      tmds_data_p_o  : out std_logic_vector(2 downto 0);
-      tmds_data_n_o  : out std_logic_vector(2 downto 0);
-      tmds_clk_p_o   : out std_logic;
-      tmds_clk_n_o   : out std_logic;
+      tmds_data_p_o   : out std_logic_vector(2 downto 0);
+      tmds_data_n_o   : out std_logic_vector(2 downto 0);
+      tmds_clk_p_o    : out std_logic;
+      tmds_clk_n_o    : out std_logic;
 
       -- Ethernet, RMII
-      eth_clk_o      : out std_logic;
-      eth_rst_n_o    : out std_logic;
-      eth_rxd_i      : in  std_logic_vector(1 downto 0);
-      eth_crs_dv_i   : in  std_logic;
-      eth_rxer_i     : in  std_logic;
-      eth_txd_o      : out std_logic_vector(1 downto 0);
-      eth_tx_en_o    : out std_logic;
+      eth_clk_o       : out std_logic;
+      eth_rst_n_o     : out std_logic;
+      eth_rxd_i       : in  std_logic_vector(1 downto 0);
+      eth_crs_dv_i    : in  std_logic;
+      eth_rxer_i      : in  std_logic;
+      eth_txd_o       : out std_logic_vector(1 downto 0);
+      eth_tx_en_o     : out std_logic;
 
       -- The SD card slots in SPI mode (src/system.vhd): slot 0 the microSD
       -- slot at the back, slot 1 the full-size slot underneath
-      sd_clk_o       : out std_logic_vector(1 downto 0);
-      sd_cmd_o       : out std_logic_vector(1 downto 0);
-      sd_dat3_o      : out std_logic_vector(1 downto 0);
-      sd_dat0_i      : in  std_logic_vector(1 downto 0);
-      sd_cd_n_i      : in  std_logic_vector(1 downto 0);
-      sd_wp_i        : in  std_logic; -- slot 1's
+      sd_clk_o        : out std_logic_vector(1 downto 0);
+      sd_cmd_o        : out std_logic_vector(1 downto 0);
+      sd_dat3_o       : out std_logic_vector(1 downto 0);
+      sd_dat0_i       : in  std_logic_vector(1 downto 0);
+      sd_cd_n_i       : in  std_logic_vector(1 downto 0);
+      sd_wp_i         : in  std_logic; -- slot 1's
 
       -- The I2C bus of the real-time clock (src/system.vhd), FPGA_SCL and
       -- FPGA_SDA, open drain
-      i2c_scl_io     : inout std_logic;
-      i2c_sda_io     : inout std_logic;
+      i2c_scl_io      : inout std_logic;
+      i2c_sda_io      : inout std_logic;
+
+      -- The joystick ports' lines, low while a switch is closed: up, down,
+      -- left, right, and fire from bit 0. Port A is joystick 1, and port B
+      -- joystick 2 (mega65.vhd).
+      joy_a_n_i       : in  std_logic_vector(4 downto 0);
+      joy_b_n_i       : in  std_logic_vector(4 downto 0);
+
+      -- Lines of the serial bus, the floppy drives, and the expansion port
+      -- at rest, as they share port B's buffer (mega65.vhd)
+      iec_atn_n_o     : out std_logic;
+      iec_reset_n_o   : out std_logic;
+      fdd_moteb_n_o   : out std_logic;
+      fdd_drvsb_n_o   : out std_logic;
+      cart_dotclock_o : out std_logic;
+      cart_phi2_o     : out std_logic;
 
       -- The sound: the R3's jack, through its RC filters, and the R6's
       -- audio DAC, over I2S
-      pwm_l_o        : out std_logic;
-      pwm_r_o        : out std_logic;
-      audio_mclk_o   : out std_logic;
-      audio_bick_o   : out std_logic;
-      audio_sdti_o   : out std_logic;
-      audio_lrclk_o  : out std_logic;
-      audio_pdn_n_o  : out std_logic
+      pwm_l_o         : out std_logic;
+      pwm_r_o         : out std_logic;
+      audio_mclk_o    : out std_logic;
+      audio_bick_o    : out std_logic;
+      audio_sdti_o    : out std_logic;
+      audio_lrclk_o   : out std_logic;
+      audio_pdn_n_o   : out std_logic
    );
 end entity mega65;
 
@@ -195,6 +221,16 @@ architecture synthesis of mega65 is
    signal drive_rgb  : std_logic_vector(23 downto 0);
 
    signal led_reg : std_logic := '0';
+
+   -- The joystick ports' lines, B above A, the first register in the IOB,
+   -- and the switches, 1 while closed
+   signal joy_n_meta : std_logic_vector(9 downto 0) := (others => '1');
+   signal joy_n_sync : std_logic_vector(9 downto 0) := (others => '1');
+   signal joy        : std_logic_vector(9 downto 0);
+
+   attribute async_reg : string;
+   attribute async_reg of joy_n_meta : signal is "TRUE";
+   attribute async_reg of joy_n_sync : signal is "TRUE";
 
    -- The I2C master's outputs: 0 pulls a pin low, 1 releases it
    signal i2c_scl : std_logic;
@@ -260,6 +296,23 @@ begin
    end process p_led;
 
    led_o <= led_reg;
+
+   p_joy : process (clk)
+   begin
+      if rising_edge(clk) then
+         joy_n_meta <= joy_b_n_i & joy_a_n_i;
+         joy_n_sync <= joy_n_meta;
+      end if;
+   end process p_joy;
+
+   joy <= not joy_n_sync;
+
+   iec_atn_n_o     <= '1';
+   iec_reset_n_o   <= '1';
+   fdd_moteb_n_o   <= '1';
+   fdd_drvsb_n_o   <= '1';
+   cart_dotclock_o <= '0';
+   cart_phi2_o     <= '0';
 
    drive_rgb <= C_GREEN when running = '1' else X"000000";
 
@@ -352,6 +405,7 @@ begin
          running_o    => running,
          dbg_toggle_i => kbd_toggle,
          kbd_keys_i   => kbd_keys,
+         joy_i        => joy,
          eth_clk_i    => eth_clk,
          eth_rst_i    => eth_rst,
          eth_rxd_i    => eth_rxd_i,

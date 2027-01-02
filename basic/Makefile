@@ -649,6 +649,10 @@ LOAD_TAIL = \rload\r41001 7\003sys 0x40000\rdump 0x41000, 4\rdump 0x5C7FF, 1\rha
 # PEEK in doubles and in a limit, addresses that are no constant, and the
 # loop that plays sound, in less than 30 steps a sample.
 #
+# joy: JOY (issue #277), test/joy.bas typed line by line, with
+# --step-time and the joysticks' switches of test/joy.keys: no switch
+# held, each switch of both joysticks, two at once, a program that moves
+# with them, lines and compiled, a listing, and the errors.
 # mulh: MULH and SAR (issue #279), test/mulh.bas typed line by line, with
 # --step-time. Products at the ends of a word, counts of 0, 31, and more,
 # numbers rounded toward zero, and their errors; sums inside an
@@ -1157,7 +1161,7 @@ BASIC_TESTS  = cmds basic expr funcs prog keys edit long move view redo \
                lines arr str struct proc mach frame snd inst play loop \
                sample wav snd_none trap int kw sfn swap spr char window graphic font dbg \
                find pack getarr listo sect usr load load_emu load_64k time files prof \
-               dir data cd enter type compile compile2 compile3 compile4 compile5 wadd mulh fixed regs ports heap
+               dir data cd enter type compile compile2 compile3 compile4 compile5 wadd mulh joy fixed regs ports heap
 TESTS        = $(SCRIPT_TESTS) $(BASIC_TESTS) $(TESTS_64K:%=%_64k)
 
 test:
@@ -1206,7 +1210,7 @@ test-web test-udp test-tcp test-tcprace test-tcpstates: test-%:
 TYPED      = tr '\n' '\r' < test/$*.bas
 TYPED_HALT = $(TYPED); printf 'HALT\r'
 TYPED_IN   = tr '\n' '\r' < test/$*.in
-$(foreach t,char window wadd mulh fixed regs ports graphic heap listo sect usr frame inst play loop sample wav,\
+$(foreach t,char window wadd mulh joy fixed regs ports graphic heap listo sect usr frame inst play loop sample wav,\
   $(eval INPUT_$(t) = $$(TYPED_HALT)))
 $(foreach t,files data cd enter,$(eval INPUT_$(t) = $$(TYPED_IN)))
 INPUT_cmds = printf '$(CMDS)'
@@ -1246,10 +1250,11 @@ INPUT_load = printf '$(LOAD_HEAD)'; \
 # MAX_STEPS, STEPS_NAME, the program after the ROM, PROG_NAME, and the
 # card that slot 0 gets a copy of, BASE0_NAME
 $(foreach t,str mach frame swap dbg prof time files sect cd enter compile compile3 compile4 compile5 wadd mulh fixed regs ports,$(eval OPTS_$(t) = --step-time))
+OPTS_joy = --step-time --keys test/joy.keys
 $(foreach t,sample wav,$(eval OPTS_$(t) = --step-time --pcm-wav $(BUILD)/$(t).wav))
 $(foreach t,snd inst play loop compile2,$(eval OPTS_$(t) = --step-time --wav $(BUILD)/$(t).wav))
 OPTS_snd_none = --no-sound
-$(foreach t,listo dbg prof loop data type compile compile2 compile4 wadd mulh fixed regs ports getarr cmds basic,$(eval STEPS_$(t) = $(MAX_STEPS_LONG)))
+$(foreach t,listo dbg prof loop data type compile compile2 compile4 wadd mulh joy fixed regs ports getarr cmds basic,$(eval STEPS_$(t) = $(MAX_STEPS_LONG)))
 STEPS_compile3 = 60000000
 PROG_usr      = $(BUILD)/usr.bin
 PROG_load     = $(BUILD)/ram128k.bin

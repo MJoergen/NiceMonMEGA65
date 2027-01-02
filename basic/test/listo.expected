@@ -347,6 +347,7 @@ SPRDEF B, R, A$     row R, 0 to 31, of bitmap B: 32 hex digits, . for 0, clear
 SPRDEF B, R, A$     64 hex digits, two a pixel: row R of the 8-bit image of B
 SPRCHAR B, C, R, A$ [, I]  A$ in bitmap B, column C 0-3, row R 0-1, color I
 KEY(N)              -1 while the key with USB HID ID N is held, else 0
+JOY(N)              joystick 1 or 2: 1 up, 2 down, 4 left, 8 right, 16 fire
 FRAME               the frames that the screen has shown, about 60 a second
 FRAMELINE           in ON FRAME's handler, the line that ran before it, else -1
 GRAPHIC N [, CLR]   0 text, 1 160x128, 2 320x256, 3 640x512 pixels; CLR clears
@@ -356,7 +357,7 @@ PALETTE I, R, G, B  color I, 0 to 255, of modes 2 and 3: R, G, B each 0 to 255
 CRSR keys, HOME     move the cursor; RETURN takes the line it is in
 CRSR up at the top  scroll back a row; CRSR up and down then move it by a row
 PgUp PgDn           scroll back; on the MEGA65 CTRL and MEGA with CRSR up, down
-00099F50 000FFF73 000FFF50 000FFF55
+00099F50 000FFF73 000FFF50 000FF022
 READY.
 RUN 985
  50 PRINT LEN(A$); HEX$(I); SIN(I); B

@@ -624,7 +624,8 @@ clear of the memory and a start keep them. It reads the keys held down
 that it gives the system, the signature `KEYS`, and the block's other
 words as 0, and checks that a write over the link holds keys, beside
 the keyboard's, until a reset, that the block drops any other write, and
-that it leaves the RAM under it. Then it types on the keyboard
+that it leaves the RAM under it. It checks the two joysticks and their
+signature, `JOYS`, the same way. Then it types on the keyboard
 input, which is dropped while the core is held in reset, and input for
 `sim/fifo.nasm` while it runs, and after a break on the UART, which ends
 the line's input and not the keyboard's. Then it drives the link over

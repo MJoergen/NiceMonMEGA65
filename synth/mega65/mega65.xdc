@@ -147,6 +147,28 @@ set_false_path -to   [get_ports {i2c_scl_io i2c_sda_io}]
 set_false_path -from [get_ports {i2c_scl_io i2c_sda_io}]
 set_property IOB TRUE [get_ports {i2c_scl_io i2c_sda_io}]
 
+## The joystick ports (#277), low while a switch is closed, with pull-ups on
+## the board. Their registers are in the I/O tiles (mega65.vhd). Port B's
+## come through the buffer U9, whose other half drives the lines after them.
+set_property -dict {PACKAGE_PIN C14  IOSTANDARD LVCMOS33} [get_ports {joy_a_n_i[0]}];      # FA_UP
+set_property -dict {PACKAGE_PIN F16  IOSTANDARD LVCMOS33} [get_ports {joy_a_n_i[1]}];      # FA_DOWN
+set_property -dict {PACKAGE_PIN F14  IOSTANDARD LVCMOS33} [get_ports {joy_a_n_i[2]}];      # FA_LEFT
+set_property -dict {PACKAGE_PIN F13  IOSTANDARD LVCMOS33} [get_ports {joy_a_n_i[3]}];      # FA_RIGHT
+set_property -dict {PACKAGE_PIN E17  IOSTANDARD LVCMOS33} [get_ports {joy_a_n_i[4]}];      # FA_FIRE
+set_property -dict {PACKAGE_PIN W19  IOSTANDARD LVCMOS33} [get_ports {joy_b_n_i[0]}];      # FB_UP
+set_property -dict {PACKAGE_PIN P17  IOSTANDARD LVCMOS33} [get_ports {joy_b_n_i[1]}];      # FB_DOWN
+set_property -dict {PACKAGE_PIN F21  IOSTANDARD LVCMOS33} [get_ports {joy_b_n_i[2]}];      # FB_LEFT
+set_property -dict {PACKAGE_PIN C15  IOSTANDARD LVCMOS33} [get_ports {joy_b_n_i[3]}];      # FB_RIGHT
+set_property -dict {PACKAGE_PIN F15  IOSTANDARD LVCMOS33} [get_ports {joy_b_n_i[4]}];      # FB_FIRE
+set_property -dict {PACKAGE_PIN N17  IOSTANDARD LVCMOS33} [get_ports {iec_atn_n_o}];       # F_SER_ATN
+set_property -dict {PACKAGE_PIN AB21 IOSTANDARD LVCMOS33} [get_ports {iec_reset_n_o}];     # F_SER_RESET
+set_property -dict {PACKAGE_PIN H15  IOSTANDARD LVCMOS33} [get_ports {fdd_moteb_n_o}];     # F_MOTEB
+set_property -dict {PACKAGE_PIN G17  IOSTANDARD LVCMOS33} [get_ports {fdd_drvsb_n_o}];     # F_DRVSB
+set_property -dict {PACKAGE_PIN AA19 IOSTANDARD LVCMOS33} [get_ports {cart_dotclock_o}];   # F_C64_CLOCK
+set_property -dict {PACKAGE_PIN V17  IOSTANDARD LVCMOS33} [get_ports {cart_phi2_o}];       # F_C64_O2
+set_property IOB TRUE [get_ports {joy_a_n_i[*] joy_b_n_i[*]}]
+set_false_path -from [get_ports {joy_a_n_i[*] joy_b_n_i[*]}]
+
 ## The registers on the slow pins live in the I/O tiles, so that their
 ## timing does not depend on placement.
 set_property IOB TRUE [get_ports {kb_io0_o kb_io1_o kb_io2_i uart_txd_o uart_rxd_i led_o}]

@@ -1,0 +1,24 @@
+# The joysticks of the test joy: frame, switch, and down or up. Joystick 1's
+# right and joystick 2's fire stay held.
+620     JOY1_UP     down
+625     JOY1_UP     up
+630     JOY1_DOWN   down
+638     JOY1_DOWN   up
+640     JOY1_LEFT   down
+645     JOY1_LEFT   up
+650     JOY1_RIGHT  down
+658     JOY1_RIGHT  up
+660     JOY1_FIRE   down
+665     JOY1_FIRE   up
+670     JOY2_UP     down
+675     JOY2_UP     up
+680     JOY2_DOWN   down
+688     JOY2_DOWN   up
+690     JOY2_LEFT   down
+695     JOY2_LEFT   up
+700     JOY2_RIGHT  down
+708     JOY2_RIGHT  up
+710     JOY1_UP     down
+710     JOY1_RIGHT  down
+716     JOY1_UP     up
+719     JOY2_FIRE   down

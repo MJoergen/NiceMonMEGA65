@@ -41,7 +41,9 @@ paths:
   PS/2, the debugger's toggle keys, `kbd_m65_toggle.vhd` and
   `kbd_ps2_toggle.vhd`, and the keys held down, a bitmap of USB HID IDs
   at `0xFFFC0000` (#191), `kbd_m65_keys.vhd` and `kbd_ps2_keys.vhd`,
-  which `nicemon.vhd` ORs with those that the link holds (#216).
+  which `nicemon.vhd` ORs with those that the link holds (#216), as it
+  does the joysticks at `0xFFFC0010` (#277), whose lines
+  `synth/mega65/mega65.vhd` synchronizes.
 - **The on-board debugger** in `dbg/`: `dbg.vhd`, `dbg_host.vhd`, its
   adapter to the link's side port, `nicemon`'s `dbg_*` ports,
   `dbg_decode.vhd`, the decode of an instruction, and `dbg_set.vhd`,

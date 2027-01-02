@@ -79,6 +79,21 @@ entity top is
       i2c_scl_io         : inout std_logic;
       i2c_sda_io         : inout std_logic;
 
+      -- The joystick ports' lines, low while a switch is closed: up, down,
+      -- left, right, and fire from bit 0. Port A is joystick 1, and port B
+      -- joystick 2 (mega65.vhd).
+      joy_a_n_i          : in  std_logic_vector(4 downto 0);
+      joy_b_n_i          : in  std_logic_vector(4 downto 0);
+
+      -- Lines of the serial bus, the floppy drives, and the expansion port
+      -- at rest, as they share port B's buffer (mega65.vhd)
+      iec_atn_n_o        : out std_logic;
+      iec_reset_n_o      : out std_logic;
+      fdd_moteb_n_o      : out std_logic;
+      fdd_drvsb_n_o      : out std_logic;
+      cart_dotclock_o    : out std_logic;
+      cart_phi2_o        : out std_logic;
+
       -- The jack's two channels, through their RC filters (mega65.vhd)
       pwm_l_o            : out std_logic;
       pwm_r_o            : out std_logic;
@@ -117,48 +132,56 @@ begin
          G_ETH_MAC   => X"024E49434503"
       )
       port map (
-         clk_i          => clk_i,
-         reset_button_i => not reset_button_n,
-         uart_rxd_i     => uart_rxd_i,
-         uart_txd_o     => uart_txd_o,
-         kb_io0_o       => kb_io0_o,
-         kb_io1_o       => kb_io1_o,
-         kb_io2_i       => kb_io2_i,
-         led_o          => led_o,
-         vga_red_o      => vga_red_o,
-         vga_green_o    => vga_green_o,
-         vga_blue_o     => vga_blue_o,
-         vga_hs_o       => vga_hs_o,
-         vga_vs_o       => vga_vs_o,
-         vdac_clk_o     => vdac_clk_o,
-         vdac_sync_n_o  => vdac_sync_n_o,
-         vdac_blank_n_o => vdac_blank_n_o,
-         tmds_data_p_o  => tmds_data_p_o,
-         tmds_data_n_o  => tmds_data_n_o,
-         tmds_clk_p_o   => tmds_clk_p_o,
-         tmds_clk_n_o   => tmds_clk_n_o,
-         eth_clk_o      => eth_clk_o,
-         eth_rst_n_o    => eth_rst_n_o,
-         eth_rxd_i      => eth_rxd_i,
-         eth_crs_dv_i   => eth_crs_dv_i,
-         eth_rxer_i     => eth_rxer_i,
-         eth_txd_o      => eth_txd_o,
-         eth_tx_en_o    => eth_tx_en_o,
-         sd_clk_o       => sd_clk_o,
-         sd_cmd_o       => sd_cmd_o,
-         sd_dat3_o      => sd_dat3_o,
-         sd_dat0_i      => sd_dat0_i,
-         sd_cd_n_i      => sd_cd_n_i,
-         sd_wp_i        => sd_wp_i,
-         i2c_scl_io     => i2c_scl_io,
-         i2c_sda_io     => i2c_sda_io,
-         pwm_l_o        => pwm_l_o,
-         pwm_r_o        => pwm_r_o,
-         audio_mclk_o   => open,
-         audio_bick_o   => open,
-         audio_sdti_o   => open,
-         audio_lrclk_o  => open,
-         audio_pdn_n_o  => open
+         clk_i           => clk_i,
+         reset_button_i  => not reset_button_n,
+         uart_rxd_i      => uart_rxd_i,
+         uart_txd_o      => uart_txd_o,
+         kb_io0_o        => kb_io0_o,
+         kb_io1_o        => kb_io1_o,
+         kb_io2_i        => kb_io2_i,
+         led_o           => led_o,
+         vga_red_o       => vga_red_o,
+         vga_green_o     => vga_green_o,
+         vga_blue_o      => vga_blue_o,
+         vga_hs_o        => vga_hs_o,
+         vga_vs_o        => vga_vs_o,
+         vdac_clk_o      => vdac_clk_o,
+         vdac_sync_n_o   => vdac_sync_n_o,
+         vdac_blank_n_o  => vdac_blank_n_o,
+         tmds_data_p_o   => tmds_data_p_o,
+         tmds_data_n_o   => tmds_data_n_o,
+         tmds_clk_p_o    => tmds_clk_p_o,
+         tmds_clk_n_o    => tmds_clk_n_o,
+         eth_clk_o       => eth_clk_o,
+         eth_rst_n_o     => eth_rst_n_o,
+         eth_rxd_i       => eth_rxd_i,
+         eth_crs_dv_i    => eth_crs_dv_i,
+         eth_rxer_i      => eth_rxer_i,
+         eth_txd_o       => eth_txd_o,
+         eth_tx_en_o     => eth_tx_en_o,
+         sd_clk_o        => sd_clk_o,
+         sd_cmd_o        => sd_cmd_o,
+         sd_dat3_o       => sd_dat3_o,
+         sd_dat0_i       => sd_dat0_i,
+         sd_cd_n_i       => sd_cd_n_i,
+         sd_wp_i         => sd_wp_i,
+         i2c_scl_io      => i2c_scl_io,
+         i2c_sda_io      => i2c_sda_io,
+         joy_a_n_i       => joy_a_n_i,
+         joy_b_n_i       => joy_b_n_i,
+         iec_atn_n_o     => iec_atn_n_o,
+         iec_reset_n_o   => iec_reset_n_o,
+         fdd_moteb_n_o   => fdd_moteb_n_o,
+         fdd_drvsb_n_o   => fdd_drvsb_n_o,
+         cart_dotclock_o => cart_dotclock_o,
+         cart_phi2_o     => cart_phi2_o,
+         pwm_l_o         => pwm_l_o,
+         pwm_r_o         => pwm_r_o,
+         audio_mclk_o    => open,
+         audio_bick_o    => open,
+         audio_sdti_o    => open,
+         audio_lrclk_o   => open,
+         audio_pdn_n_o   => open
       ); -- i_mega65
 
    hdmi_ct_hpd_o <= '1';  -- Supply +5V to the HDMI connector

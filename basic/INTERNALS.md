@@ -605,7 +605,7 @@ counts `V_POLL` down, as `run` does at each statement, and then calls
 that compares are in six words of the code, before the loop's body, in
 the order of a FOR frame's first six, so `for_set` fills either. A
 `NEXT` and a `GOTO` that go back poll as a `LOOP` does. `PEEK`, `TI`,
-`RND`, and `KEY` are calls of the evaluator's routines.
+`RND`, `KEY`, and `JOY` are calls of the evaluator's routines.
 
 The code of an array that has its `DIM` at the `COMPILE` has the address
 of its data and its sizes as constants (#279). It compares a subscript

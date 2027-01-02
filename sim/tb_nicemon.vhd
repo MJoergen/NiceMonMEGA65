@@ -318,6 +318,8 @@ architecture simulation of tb_nicemon is
    -- The keys held down: HID 0x04, 0x50, and 0xFF
    signal kbd_keys : std_logic_vector(255 downto 0) :=
          (16#04# => '1', 16#50# => '1', 16#FF# => '1', others => '0');
+   -- The joysticks: 1 holds right and fire, and 2 down
+   signal joy : std_logic_vector(9 downto 0) := "00010" & "11000";
 
    signal scr_ctl_we   : std_logic;
    signal scr_cur_x    : std_logic_vector(6 downto 0);
@@ -490,6 +492,7 @@ begin
          kbd_ready_o       => kbd_ready,
          kbd_data_i        => kbd_data,
          kbd_keys_i        => kbd_keys,
+         joy_i             => joy,
          running_o         => running,
          scr_we_o          => open,
          scr_addr_o        => open,
@@ -1656,6 +1659,36 @@ begin
          check("FFFC0007", "80000000");
          wr("FFFC0002", "00008000");            -- 0x4F, held from here on
 
+         report "tb_nicemon: the joysticks";
+         check("FFFC000F", "00000000");
+         check("FFFC0010", "00000018");         -- right and fire
+         check("FFFC0011", "00000002");         -- down
+         check("FFFC0012", "4A4F5953");         -- "JOYS"
+         check("FFFC0013", "00000000");
+         wr("FFFC0012", "12345678");
+         wr("FFFC0013", "12345678");
+         check("FFFC0012", "4A4F5953");
+         check("FFFC0013", "00000000");
+         -- The host's switches, bits 4..0 alone, ORed with the ports'
+         wr("FFFC0010", "FFFFFFE1");            -- up
+         check("FFFC0010", "00000019");
+         check("FFFC0011", "00000002");
+         wr("FFFC0011", "FFFFFFFF");
+         check("FFFC0010", "00000019");
+         check("FFFC0011", "0000001F");
+         joy <= (others => '0');
+         wait for 1 us;
+         check("FFFC0010", "00000001");
+         check("FFFC0011", "0000001F");
+         wr("FFFC0011", "00000000");
+         check("FFFC0011", "00000000");
+         joy <= "00010" & "11000";              -- as before, for the other parts
+         wait for 1 us;
+         check("00000001", to_hstring(alias_v));
+         check("FFFC0000", "00000010");         -- the keys are not changed
+         check("FFFC0002", "00018000");
+         wr("FFFC0011", "00000014");            -- left and fire, from here on
+
          report "tb_nicemon: the board's devices";
          check("FFFFFF90", "00000000");         -- all clear after reset
          wr("FFFFFF90", "0000A5C3");
@@ -1747,6 +1780,8 @@ begin
          check("FFFFFF81", "00000021");
          check("FFFFFF94", "FEDCBA98");
          check("FFFC0002", "00018000");         -- the host's keys
+         check("FFFC0010", "00000019");         -- and its joysticks
+         check("FFFC0011", "00000016");
          brd_btn <= "00000";
          brd_sw  <= X"0000";
          wait for 100 ns;
@@ -1765,6 +1800,7 @@ begin
          check("FFFFFF85", "00000000");
          check("FFFFFF86", "00000000");                                    -- the font base
          check("FFFC0002", "00018000");                                    -- the host's keys stay
+         check("FFFC0011", "00000016");                                    -- and its joysticks
          assert scr_cur_x = 0 and scr_cur_y = 0 and scr_fnt_ram = '0'
             report "tb_nicemon: the clear does not reset the cursor and the font base"
             severity failure;
@@ -2189,6 +2225,8 @@ begin
          check("FFFFFF85", "00000000");
          check("FFFFFF86", "00000000");
          check("FFFC0002", "00010000");         -- the host's keys
+         check("FFFC0010", "00000018");         -- and its joysticks
+         check("FFFC0011", "00000002");
          check("FFFFFF90", "00000000");         -- the board's registers
          check("FFFFFF94", "00000000");
          check("FFFFFF9F", "00895440");         -- the baud rate

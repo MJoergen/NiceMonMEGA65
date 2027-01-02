@@ -1,0 +1,139 @@
+NiceMon V9.9, BASIC V9.9
+HELP lists the statements
+READY.
+? JOY(1); JOY(2)
+00
+READY.
+10 TRAP 90: GOSUB 40: COMPILE FNJ, PROCJ: GOSUB 40: END
+40 PRINT FNJ(1); FNJ(2): PROCJ: PRINT Z: PRINT FNJ(3)
+50 PRINT FNJ(0)
+60 RETURN
+70 DEF FNJ(N) = JOY(N) * 10 + N
+80 DEF PROCJ: Z = JOY(2) OR 64: ENDPROC
+90 PRINT "ER"; ER; "EL"; EL: RESUME NEXT
+RUN
+12
+64
+ER14EL40
+ER14EL50
+12
+64
+ER14EL40
+ER14EL50
+READY.
+? JOY(0)
+Illegal quantity
+READY.
+? JOY(3)
+Illegal quantity
+READY.
+? JOY(-1)
+Illegal quantity
+READY.
+? JOY(1E10)
+Illegal quantity
+READY.
+? JOY("A")
+Type mismatch
+READY.
+? JOY
+Syntax error
+PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
+READY.
+? JOY(1, 2)
+Syntax error
+PRINT X; "T", ...   print numbers and strings, ; and , between them; ? is PRINT
+PRINT#N, X; "T", TAB(9)  write the items to channel N, as PRINT
+READY.
+JOY = 1
+Syntax error; JOY is a keyword
+READY.
+NEW
+READY.
+10 REM EACH CHANGE OF THE SWITCHES, FROM FRAME 600 ON
+20 A = 0: B = 0: X = 0: Y = 0: F = 600
+25 DEF FNK(N) = JOY(N)
+26 COMPILE FNK
+30 DO WHILE FRAME < F: LOOP: F = F + 1
+40 IF JOY(1) <> A OR JOY(2) <> B THEN A = JOY(1): B = JOY(2): PRINT A; B
+45 IF FNK(1) <> A OR FNK(2) <> B THEN PRINT "FNK"; FNK(1); FNK(2)
+50 J = JOY(1): IF J AND 4 THEN X = X - 1
+60 IF J AND 8 THEN X = X + 1
+70 Y = Y + SGN(J AND 2) - SGN(J AND 1)
+80 IF (JOY(2) AND 16) = 0 THEN 30
+90 PRINT "MOVED"; X; Y
+LIST
+10 REM EACH CHANGE OF THE SWITCHES, FROM FRAME 600 ON
+20 A = 0: B = 0: X = 0: Y = 0: F = 600
+25 DEF FNK(N) = JOY(N)
+26 COMPILE FNK
+30 DO WHILE FRAME < F: LOOP: F = F + 1
+40 IF JOY(1) <> A OR JOY(2) <> B THEN A = JOY(1): B = JOY(2): PRINT A; B
+45 IF FNK(1) <> A OR FNK(2) <> B THEN PRINT "FNK"; FNK(1); FNK(2)
+50 J = JOY(1): IF J AND 4 THEN X = X - 1
+60 IF J AND 8 THEN X = X + 1
+70 Y = Y + SGN(J AND 2) - SGN(J AND 1)
+80 IF (JOY(2) AND 16) = 0 THEN 30
+90 PRINT "MOVED"; X; Y
+READY.
+RUN
+10
+00
+20
+00
+40
+00
+80
+00
+160
+00
+01
+00
+02
+00
+04
+00
+08
+00
+90
+80
+816
+MOVED13-3
+READY.
+HALT
+Halted
+Screen:
+|60 IF J AND 8 THEN X = X + 1
+|70 Y = Y + SGN(J AND 2) - SGN(J AND 1)
+|80 IF (JOY(2) AND 16) = 0 THEN 30
+|90 PRINT "MOVED"; X; Y
+|READY.
+|RUN
+|10
+|00
+|20
+|00
+|40
+|00
+|80
+|00
+|160
+|00
+|01
+|00
+|02
+|00
+|04
+|00
+|08
+|00
+|90
+|80
+|816
+|MOVED13-3
+|READY.
+|HALT
+|Halted
+U at the halt 000000
+exit 0

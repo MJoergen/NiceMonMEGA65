@@ -150,6 +150,10 @@ entity system is
       -- (kbd_m65_keys.vhd, kbd_ps2_keys.vhd); 0 on a board without a
       -- keyboard
       kbd_keys_i   : in  std_logic_vector(255 downto 0) := (others => '0');
+      -- The switches of joystick 1, bits 4..0, and joystick 2, bits 9..5,
+      -- 1 while held (nicemon.vhd); 0 on a board without the ports. The
+      -- debugger leaves them to the system, as it does not read them.
+      joy_i        : in  std_logic_vector(9 downto 0) := (others => '0');
 
       -- The board's devices, in the system clock domain (G_BOARD_IO)
       brd_led_o    : out std_logic_vector(15 downto 0);
@@ -368,6 +372,7 @@ begin
          kbd_ready_o    => sys_kbd_ready,
          kbd_data_i     => kbd_data_i,
          kbd_keys_i     => sys_keys,
+         joy_i          => joy_i,
          running_o      => running_o,
          paused_o       => cpu_paused,
          halted_o       => cpu_halted,

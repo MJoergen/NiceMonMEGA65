@@ -61,7 +61,7 @@ syn keyword nicebasicFunction PACK UNPACK$ TIME$ TI ER EL ERR$ DS DS$
 syn keyword nicebasicFunction BGET EOF LOF DIR$ HTTP$ URL$ IP$ MAC$
 syn keyword nicebasicFunction UDP$ UDPIP$ UDPPORT TCP$ TCPIP$ TCPSTATE TCPUSER$
 syn keyword nicebasicFunction TCPCOLS TCPROWS SSHKEY$ TCPKEY$
-syn keyword nicebasicFunction RPLAY RSAMPLE KEY FRAME FRAMELINE SCRCHR SCRCOL
+syn keyword nicebasicFunction RPLAY RSAMPLE KEY JOY FRAME FRAMELINE SCRCHR SCRCOL
 syn keyword nicebasicFunction RDOT
 
 " A string without its closing quote ends with the line.

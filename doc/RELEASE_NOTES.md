@@ -37,9 +37,18 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   shows an empty line before each section of a program, and `SAVE` writes
   these lines too, which `LOAD` passes over. `LISTO 3` lists and saves as
   before ([basic/README.md](../basic/README.md#how-listings-look)).
+- `JOY` is a new keyword of BASIC, so a saved program with a variable or
+  an array of this name gets a `Syntax error`.
 
 **New.**
 
+- The MEGA65's two joystick ports are at `0xFFFC0010` and `11`, with the
+  signature "JOYS" at `0xFFFC0012`
+  ([SYSTEM.md](SYSTEM.md#the-joysticks),
+  [#277](https://github.com/MJoergen/NiceMonMEGA65/issues/277)).
+  BASIC's `JOY(N)` reads joystick 1 or 2
+  ([basic/README.md](../basic/README.md#the-joysticks)). On the
+  Nexys4DDR, which has no joystick ports, both read 0.
 - On the MEGA65, each row of the high-resolution mode may have 16 colors
   of its own, among 256, with bit 10 of the mode word and a table at
   `0xFFFD3000` ([SYSTEM.md](SYSTEM.md#the-high-resolution-mode),
@@ -51,8 +60,7 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 **Changed.**
 
 - nice_cpu is at `V4.2`. Its emulator is about twice as fast, and has two
-  joysticks at `0xFFFC0010`–`12`, which the boards do not have yet
-  ([#277](https://github.com/MJoergen/NiceMonMEGA65/issues/277)).
+  joysticks, the game controllers of its window.
 - `tools/screenshot.py` and `nicemon.py view` draw sprites of any width
   and height, and the palettes of the rows, as the emulator of `V4.2`
   does.

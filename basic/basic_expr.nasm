@@ -222,6 +222,7 @@ T_PEEK          .EQU    K_FN*K
 T_RND           .EQU    K_FN*K+0x800000
 T_PI            .EQU    K_FN*K+FPU_PI
 T_KEY           .EQU    K_FN*K+0x10000
+T_JOY           .EQU    K_FN*K+0x50000
 T_FRE           .EQU    K_FN*K+0x20000
 T_POINTER       .EQU    K_FN*K+0x40000
 T_FRAC          .EQU    K_FN*K+0x30000+FPU_FMOD
@@ -271,7 +272,7 @@ KW_TOK
                 .DAT    T_LISTEN, T_TCPS, T_TCPSTATE, T_TCPIPS, T_RDOT
                 .DAT    K_SNUM*K+10, T_WADD, T_ROR, T_FRAMEL, K_SNUM*K+11, K_SFN*K+21, T_TLS
                 .DAT    T_SSH, K_SFN*K+22, K_SNUM*K+12, K_SNUM*K+13, T_SSHKS
-                .DAT    T_IPS, T_MACS, K_SFN*K+26, T_MULH, T_SAR
+                .DAT    T_IPS, T_MACS, K_SFN*K+26, T_MULH, T_SAR, T_JOY
 KW_TOK_END
 
 ; The characters of one-character tokens, each with its token
@@ -1162,6 +1163,8 @@ p_fn
         ?Z      JMP     rnd
                 CMP     R1, T_KEY
         ?Z      JMP     p_key
+                CMP     R1, T_JOY
+        ?Z      JMP     p_joy
                 CMP     R1, T_FRE
         ?Z      JMP     p_fre
                 CMP     R1, T_FRAC
@@ -1189,6 +1192,20 @@ p_key
                 AND     R2, R2, 1
                 CLR     R1
                 SUB     @FPU_X_W, R1, R2
+                RET
+
+; p_joy: JOY(N), with N, 1 or 2, on the FPU's stack: the switches of
+; joystick N (issue #277), the word at JOYS + N - 1 (DEVICES.md §14), bit
+; 0 up, 1 down, 2 left, 3 right, and 4 fire. A board without the
+; joysticks reads 0.
+JOYS            .EQU    0xFFFC0010
+p_joy
+                CALL    x_word
+                SUB     R1, R1, 1
+                AND[M]  R0, R1, 0xFFFFFFFE
+        ?!Z     JMP     err_quant
+                ADD     R1, R1, JOYS
+                MOVE    @FPU_X_W, @R1
                 RET
 
 ; p_fre: FRE(X), with X on the FPU's stack, which it drops: the words

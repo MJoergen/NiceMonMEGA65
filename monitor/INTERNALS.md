@@ -535,12 +535,12 @@ counts its words). The demo is not in it: it is a program,
 |---|---|---:|
 | The monitor | `0x0000`–`0x1FDC` | 8157 |
 | Free | `0x1FDD`–`0x27FF` | 2083 |
-| BASIC | `0x2800`–`0x7796` | 20375 |
-| Free | `0x7797`–`0x7FFF` | 2153 |
+| BASIC | `0x2800`–`0x77AF` | 20400 |
+| Free | `0x77B0`–`0x7FFF` | 2128 |
 | TLS, the MEGA65's alone | `0x8000`–`0xAD4A` | 11595 |
 | Free | `0xAD4B`–`0xDFFF` | 12981 |
-| BASIC's compiler, the MEGA65's alone | `0xE000`–`0xEB23` | 2852 |
-| Free | `0xEB24`–`0xFFFF` | 5340 |
+| BASIC's compiler, the MEGA65's alone | `0xE000`–`0xEB2A` | 2859 |
+| Free | `0xEB2B`–`0xFFFF` | 5333 |
 <!-- /romsize layout -->
 
 The monitor's words, by the source they come from, in the order
