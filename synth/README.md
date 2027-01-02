@@ -337,11 +337,11 @@ block RAM (see [Block RAM](#block-ram)), so its devices still have about
 across the boundaries of the modules, so the rows move from build to
 build more than the logic does; the totals are what count.
 
-The FPU, the math unit, the sound, and the settings page of the
-debugger (`dbg/dbg_set.vhd`) have the 19 DSPs of the MEGA65's design,
-with nice_cpu V3.3: 8, 4, 5, and 2. Of the sound's 5, the synthesizer
-has 1, and the mixer's interpolation 4, which the Nexys4DDR lacks, so
-its design has 15. The pipelined core uses no block RAM, and
+The FPU, the math unit, the sound, the settings page of the debugger
+(`dbg/dbg_set.vhd`), and the sprites (issue #281) have the 20 DSPs of the
+MEGA65's design: 8, 4, 5, 2, and 1. Of the sound's 5, the synthesizer
+has 1, and the mixer's interpolation 4, which the Nexys4DDR lacks, as
+it lacks the sprites, so its design has 15. The pipelined core uses no block RAM, and
 the multi-cycle core one RAMB18, which Vivado infers for `src2_count`,
 the register of the shift count.
 
@@ -351,16 +351,17 @@ These are the worst setup and hold slacks, in ns:
 
 | Build | Clock | Setup | Hold |
 |---|---|---|---|
-| R6, pipelined | 100 MHz | 0.044 | 0.051 |
+| R6, pipelined | 100 MHz | 0.142 | 0.036 |
 | R6, `NICE=multi` | 100 MHz | 0.187 | 0.075 |
-| R3, pipelined | 100 MHz | 0.012 | 0.036 |
+| R3, pipelined | 100 MHz | 0.153 | 0.036 |
 | Nexys4DDR, pipelined | 90 MHz | 0.016 | 0.027 |
 | Nexys4DDR, `NICE=multi` | 90 MHz | 0.186 | 0.019 |
 
-The R6's and the Nexys4DDR's pipelined builds are those of 2026-12-17,
-with nice_cpu V4.0 and the ROM of 64K words on the R6 (issue #238),
-the Nexys4DDR's with the placement `ExtraTimingOpt`, and the R3's that
-of 2026-12-15, with nice_cpu V3.4. All have
+The R6's and the R3's pipelined builds are those of 2027-01-02, with
+nice_cpu V4.2, the palettes of the rows (issue #280), the sprites of any
+size (issue #281), and the joysticks (issue #277), and the Nexys4DDR's
+is that of 2026-12-17, with nice_cpu V4.0 and the placement
+`ExtraTimingOpt`. All have
 `FLOW=timing`, the ROM at the first words alone, whose decode
 compares all the bits of the address above it (issue #210), and the
 XADC as the source of noise (issue #230). Neither is in the worst
@@ -374,14 +375,14 @@ nice_cpu V4.0, and missed it by 0.368 ns at the bump to V4.1
 ([verified.json](../verified.json)) and in other builds
 ([HISTORY.md](HISTORY.md)).
 
-The R6's worst path is into the core, from the SD card's buffer into
+In the builds of 2026-12-17, the R6's worst path was into the core, from the SD card's buffer into
 WRITE's register file. With nice_cpu V3.5 it was out of the core, from
 FETCH's address to the enable of a block RAM of the RAM, with
 0.031 ns. Before issue #107, the RAM's
 cascaded block RAMs made the read data of the RAM into WRITE's register
-file the worst path of the R6. The R3's worst path is in `r3/max10.vhd`,
+file the worst path of the R6. The R3's worst path was in `r3/max10.vhd`,
 from the MAX10's inputs to the reset button, and its paths into the core
-have 0.141 ns, from the RAM into WRITE's register file, and those out of
+had 0.141 ns, from the RAM into WRITE's register file, and those out of
 it 0.266 ns. The Nexys4DDR's worst path is inside the core, from FETCH's
 address to its count of the fetches in flight. With nice_cpu V3.5 it was
 into the core, from the SD card's buffer into WRITE's register file,
@@ -427,8 +428,10 @@ The block RAMs, of 36 Kbit, are these:
 | The debugger's overlay in `text.vhd` (`scr_ram.vhd`), 4K words | 4 | 4 |
 | The palette of the bitmap mode in `text.vhd` (`vid_ram.vhd` in `vid_mem.vhd`), 256 words of 24 bits, on the MEGA65 alone (issue #189) | 1 | 0 |
 | The last 8192 words of a picture of the high-resolution mode in `vid_mem.vhd`, on the MEGA65 alone (issue #255) | 8 | 0 |
-| The sprites' memories beside it, on the MEGA65 alone (issue #190): the positions, 128 words, one block RAM, the control words, 128 of 13 bits, one RAMB18, the palettes, 2K words of 24 bits, one block RAM and a RAMB18, their copy of the bitmap mode's palette, 256 words of 24 bits, one RAMB18 (issue #233), and the bitmaps, 16K words, 16 block RAMs | 19.5 | 0 |
+| The palettes of its rows (issue #280), 512 words of 4 bits, one RAMB18 | 0.5 | 0 |
+| The sprites' memories beside it, on the MEGA65 alone (issue #190): the positions, 128 words, one block RAM, the control words, 128 of 28 bits (issue #281), one block RAM, the palettes, 2K words of 24 bits, one block RAM and a RAMB18, their copy of the bitmap mode's palette, 256 words of 24 bits, one RAMB18 (issue #233), and the bitmaps, 16K words, 16 block RAMs | 20 | 0 |
 | The sprites' two line buffers (`sprite.vhd`), in four memories of 512 entries of 12 bits, one RAMB18 each | 2 | 0 |
+| The reciprocals of the sprites' widths in `sprite.vhd` (issue #281), one RAMB18 | 0.5 | 0 |
 | The UART's input FIFO (`rx_fifo.vhd`), one RAMB18 | 0.5 | 0.5 |
 | The FIFO of received Ethernet frames (`eth/eth_ram.vhd`), 2K bytes, one RAMB18 | 0.5 | 0.5 |
 | The FIFO of Ethernet frames to send (`eth/eth_ram.vhd`), 2K bytes, one RAMB18 | 0.5 | 0.5 |
@@ -441,8 +444,8 @@ The block RAMs, of 36 Kbit, are these:
 | The FPU's functions (nice_cpu's `fpu.vhd`): the table of their constants, 256 words of 64 bits, and the steps of their microcode, which Vivado puts into four block RAMs and a RAMB18 on the MEGA65 and into LUTs on the Nexys4DDR | 5.5 | 1 |
 | The sound's synthesizer (nice_cpu's `opm.vhd`): its ROMs of the sine, the exponential, and the phase steps, three RAMB18 on the MEGA65 and LUTs on the Nexys4DDR (issue #176) | 1.5 | 0 |
 | The sound's sample player (nice_cpu's `pcm.vhd`): its FIFO of 4096 samples of 32 bits, on the MEGA65 alone | 4 | 0 |
-| Total without the ROM, pipelined | 254.5 of 365 | 102 of 135 |
-| Total with the ROM, pipelined | 318.5 | 134 |
+| Total without the ROM, pipelined | 256 of 365 | 102 of 135 |
+| Total with the ROM, pipelined | 320 | 134 |
 
 The copy of the screen keeps all 32 bits, as the display reads the
 character and both 12-bit colors, so it takes as many block RAMs as the
