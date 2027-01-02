@@ -315,12 +315,23 @@ tt_main
                 CALL    tt_close
 ; Case M, port 2013: 3000 bytes from the peer out of order, duplicated,
 ; dropped, with a bad checksum, among broadcasts, and in a burst of 100
-; that the queue cannot hold, which ETH_DROPPED counts
+; that the queue cannot hold, which ETH_DROPPED counts. The program takes
+; no frame until one is dropped, for at most 5 seconds: on a fast niceemu
+; it could otherwise empty the queue as fast as the peer fills it
                 MOVE    R1, TT_CB0
                 MOVE    R2, 2013
                 MOVE    R3, 0x10000100
                 CALL    tt_open
                 CALL    tt_waitopen
+                MOVE    R9, @io.us
+:
+                MOVE    R1, @ETH_CSR+4  ; ETH_DROPPED
+                CMP     R1, 0
+        ?!Z     JMP     :+
+                SUB     R1, @io.us, R9
+                CMP     R1, 5*TT_SEC
+        ?C      JMP     :-
+:
                 MOVE    R1, 0
                 MOVE    R2, 3000
                 CALL    tt_echo
