@@ -1327,6 +1327,12 @@ BASIC uses the FPU's.
   line took two rows, which `tools/basic_help.py` no longer lets one do.
   The lines of a `Syntax error` do not wait. That is 27 words more, which
   leave 769 free (measured 2026-12-30).
+- **`LIST` in pages** (written on 2027-01-02): the pager of `TYPE`, with
+  its rules. A line is not split between two pages, so `LIST` must know
+  its rows before it shows it. It lists the line into `FIND_TXT` first, as
+  `FIND` does, and counts the characters. `SAVE` and a program's `LIST`
+  have no pages, and skip that. An empty line before a section counts
+  with its line, so it is never the last row of a page.
 - **`DIS "NAME" [, A [, N]]`** (#273, written on 2026-12-30)
   disassembles a `.bin` file with no load, as a file may start at 0,
   where the ROM is, or replace the program. The lines are read in the

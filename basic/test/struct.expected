@@ -346,7 +346,7 @@ LIST
 290   FOR K = 1 TO 2: GOSUB 340: NEXT: PRINT
 300   I = 0
 310   DO UNTIL I = 3: I = I + 1: IF I = 2 THEN 310
-320   PRINT I;: LOOP: PRINT
+SPACE page, RETURN line, Q quit                               320   PRINT I;: LOOP: PRINT
 330   GOTO 350
 340   DO: PRINT "G";: RETURN: LOOP
 350   IF 1 THEN

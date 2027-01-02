@@ -37,11 +37,17 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   shows an empty line before each section of a program, and `SAVE` writes
   these lines too, which `LOAD` passes over. `LISTO 3` lists and saves as
   before ([basic/README.md](../basic/README.md#how-listings-look)).
+- `LIST`, typed at `READY.`, waits for a key after each page, so a script
+  that types `LIST` of a long program sends blanks for the pages, or Q.
 - `JOY` is a new keyword of BASIC, so a saved program with a variable or
   an array of this name gets a `Syntax error`.
 
 **New.**
 
+- BASIC's `LIST` stops after each page, as `HELP` and `TYPE` do: the
+  space bar shows the next page, RETURN the next line, and Q ends it
+  ([basic/README.md](../basic/README.md#the-statements)). In a program it
+  does not wait.
 - The MEGA65's two joystick ports are at `0xFFFC0010` and `11`, with the
   signature "JOYS" at `0xFFFC0012`
   ([SYSTEM.md](SYSTEM.md#the-joysticks),

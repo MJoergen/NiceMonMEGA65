@@ -1224,7 +1224,7 @@ type_crlf
                 CALL    SCR_GETXY
                 JMP     SCR_MOVETO      ; which returns to the caller
 
-; page_rows: R11 the rows of a page of TYPE and HELP, which type_more
+; page_rows: R11 the rows of a page of TYPE, LIST, and HELP, which type_more
 ; waits after: TYPE_PAGE in direct mode with no WINDOW, or else more than
 ; any text has, for no wait
 page_rows
@@ -1234,7 +1234,7 @@ page_rows
         ?Z      MOVE    R11, TYPE_PAGE
                 RET
 
-; type_more: for TYPE and HELP, S_MORE in the row after a page, and a
+; type_more: for TYPE, LIST, and HELP, S_MORE in the row after a page, and a
 ; key: Z for Q, or R11 the rows to show, 1 for RETURN or TYPE_PAGE for a
 ; blank. Any other key is passed over, and CTRL-C is the break key. The
 ; row is then blank again. Uses R1-R6.

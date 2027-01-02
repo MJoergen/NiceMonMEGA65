@@ -649,6 +649,12 @@ LOAD_TAIL = \rload\r41001 7\003sys 0x40000\rdump 0x41000, 4\rdump 0x5C7FF, 1\rha
 # PEEK in doubles and in a limit, addresses that are no constant, and the
 # loop that plays sound, in less than 30 steps a sample.
 #
+# page: LIST's pages, test/page.bas typed line by line, with
+# --step-time: a page with lines of one and two rows, one of exactly 80
+# characters, and an empty line before a section, which goes to the next
+# page with its line; the space bar, RETURN, Q, and another key; a list
+# that fits, LISTO 0, statements after LIST, and LIST in a program,
+# which does not wait.
 # joy: JOY (issue #277), test/joy.bas typed line by line, with
 # --step-time and the joysticks' switches of test/joy.keys: no switch
 # held, each switch of both joysticks, two at once, a program that moves
@@ -1161,7 +1167,7 @@ BASIC_TESTS  = cmds basic expr funcs prog keys edit long move view redo \
                lines arr str struct proc mach frame snd inst play loop \
                sample wav snd_none trap int kw sfn swap spr char window graphic font dbg \
                find pack getarr listo sect usr load load_emu load_64k time files prof \
-               dir data cd enter type compile compile2 compile3 compile4 compile5 wadd mulh joy fixed regs ports heap
+               dir data cd enter type compile compile2 compile3 compile4 compile5 wadd mulh joy page fixed regs ports heap
 TESTS        = $(SCRIPT_TESTS) $(BASIC_TESTS) $(TESTS_64K:%=%_64k)
 
 test:
@@ -1210,7 +1216,7 @@ test-web test-udp test-tcp test-tcprace test-tcpstates: test-%:
 TYPED      = tr '\n' '\r' < test/$*.bas
 TYPED_HALT = $(TYPED); printf 'HALT\r'
 TYPED_IN   = tr '\n' '\r' < test/$*.in
-$(foreach t,char window wadd mulh joy fixed regs ports graphic heap listo sect usr frame inst play loop sample wav,\
+$(foreach t,char window wadd mulh joy page fixed regs ports graphic heap listo sect usr frame inst play loop sample wav,\
   $(eval INPUT_$(t) = $$(TYPED_HALT)))
 $(foreach t,files data cd enter,$(eval INPUT_$(t) = $$(TYPED_IN)))
 INPUT_cmds = printf '$(CMDS)'
@@ -1249,7 +1255,7 @@ INPUT_load = printf '$(LOAD_HEAD)'; \
 # The options of niceemu, OPTS_NAME, the step limit where it is not
 # MAX_STEPS, STEPS_NAME, the program after the ROM, PROG_NAME, and the
 # card that slot 0 gets a copy of, BASE0_NAME
-$(foreach t,str mach frame swap dbg prof time files sect cd enter compile compile3 compile4 compile5 wadd mulh fixed regs ports,$(eval OPTS_$(t) = --step-time))
+$(foreach t,str mach frame swap dbg prof time files sect cd enter compile compile3 compile4 compile5 wadd mulh page fixed regs ports,$(eval OPTS_$(t) = --step-time))
 OPTS_joy = --step-time --keys test/joy.keys
 $(foreach t,sample wav,$(eval OPTS_$(t) = --step-time --pcm-wav $(BUILD)/$(t).wav))
 $(foreach t,snd inst play loop compile2,$(eval OPTS_$(t) = --step-time --wav $(BUILD)/$(t).wav))

@@ -1195,7 +1195,7 @@ auto_end
 ; the matches. CHANGE then asks Y, N, or *, unless * came before, and
 ; enters the line again with each match replaced, with enter_num, as
 ; LOAD enters a line of a file. CHANGE ends at main, as RENUMBER does.
-V_FLIT          .EQU    0xFFFFEE32      ; FIND_LIT while FIND lists a line into FIND_TXT, else 0
+V_FLIT          .EQU    0xFFFFEE32      ; FIND_LIT while FIND or LIST lists a line into FIND_TXT, else 0
 V_FPOS          .EQU    0xFFFFEE33      ; while FIND lists a line on the screen: the word of its next character in FIND_TXT, else 0
 V_FBEG          .EQU    0xFFFFEE34      ; while FIND or CHANGE searches: the line's first character after its number in FIND_TXT, else 0
 V_FEND          .EQU    0xFFFFEE35      ; FIND: the word after the line's last character in FIND_TXT

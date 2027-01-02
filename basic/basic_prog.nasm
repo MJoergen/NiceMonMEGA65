@@ -845,24 +845,34 @@ st_rem
 ; indented a blank for each block, and the numbers are right-aligned,
 ; and with its bit 1 the tokens are in their colors on the screen. With
 ; its bit 2, an empty line is between two lines listed when the second's
-; number is more than GAP above the first's, or it starts a section.
+; number is more than GAP above the first's, or it starts a section. In
+; direct mode, with no WINDOW, type_more waits for a key before a line
+; whose rows are more than a page has left, as for TYPE.
 st_list
                 CALL    get_range
                 CALL    stmt_end
-; list_from: the lines from R10 to R11. Uses R1-R12.
+; list_from: the lines from R10 to R11, in pages only to the screen.
+; Uses R1-R12.
 list_from
                 CALL    hue_on
                 CALL    list_pre
                 MOVE    R3, R10
                 CALL    find_line
                 MOVE    R9, R1
+                MOVE    R10, R11
+                CALL    page_rows       ; basic_cmd.nasm
+                TST     @V_SPOS
+        ?!Z     MOVE    R11, 0x7FFFFFFF  ; SAVE
+                PUSH    R11             ; the rows left
+                MOVE    R11, R10
+                CLR     R10             ; no empty line before the first
                 JMP     list_line
 
 ; LISTO N: how LIST, DIS, DUMP, DIR, and HELP look, N 0 to 7: bit 0 indents
 ; LIST's lines in blocks and right-aligns their numbers, also in a file
 ; of SAVE, bit 1 colors them on the screen, and bit 2 puts an empty line
 ; between LIST's sections, also in a file (issue #221). A cold start sets
-; 3.
+; 7.
 st_listo
                 CALL    eval_word
                 CMP     R1, 8
@@ -1088,30 +1098,66 @@ get_range
         ?Z      MOVE    R8++, R8
 :
                 RET
+; list_line: the lines from R9 to line R11, with an empty line before the
+; one at R9 when R10 is 1, and at SP the rows left of a page, or more than
+; TYPE_PAGE for no wait
 list_line
                 CMP     R9, @V_PEND
-        ?!C     JMP     hue_off         ; which returns to the caller
+        ?!C     JMP     list_end
                 CMP     R11, @1[R9]
-        ?C      JMP     hue_off
+        ?C      JMP     list_end
                 MOVE    R8, @V_TP       ; the break key goes on after LIST
                 CALL    poll_tick
+                CMP     @SP, TYPE_PAGE+1
+        ?!C     JMP     :+++            ; no pages
+                PUSH    R10
+                PUSH    @V_LDEP
+                MOVE    @V_FLIT, FIND_LIT
+                MOVE    @V_SPOS, FIND_TXT  ; the line there first, as FIND lists it,
                 CALL    list_one
-                ADD     R10, @1[R9], GAP
+                SUB     R1, @V_SPOS, FIND_TXT+1  ; for its length, without the LF
+                CLR     @V_SPOS
+                CLR     @V_FLIT
+                POP     @V_LDEP
+                POP     R10
+                ADD     R12, R10, 1     ; the rows that it takes
+:
+                SUB[M]  R1, R1, TYPE_COLS
+        ?!N     MOVE    R12++, R12
+        ?!N     JMP     :-
+                CMP     @SP, R12
+        ?!C     JMP     :+              ; they fit
+                CLR     R1
+                CALL    hue             ; the user's color
+                MOVE    R8, @V_TP       ; for the break key
+                PUSH    R11
+                CALL    type_more       ; basic_cmd.nasm
+                MOVE    R1, R11
+                POP     R11
+        ?Z      JMP     list_end        ; Q
+                MOVE    @SP, R1
+:
+                SUB[M]  @SP, @SP, R12
+        ?N      CLR     @SP             ; a line longer than RETURN's row
+:
+                TST     R10
+        ?!Z     CALL    list_eol
+                CALL    list_one
+                ADD     R1, @1[R9], GAP
                 ADD     R9, R9, @R9
+                CLR     R10
                 AND[M]  R0, @V_LISTO, 4
         ?Z      JMP     list_line
-                CMP     R9, @V_PEND     ; an empty line before the next line,
-        ?!C     JMP     hue_off
-                CMP     R11, @1[R9]     ; when it is listed too,
-        ?C      JMP     hue_off
-                CMP     R10, @1[R9]     ; after a gap in the numbers,
-        ?C      JMP     :+
+                CMP     R1, @1[R9]      ; an empty line after a gap in the
+        ?C      ONE     R10             ; numbers,
+        ?C      JMP     list_line
                 MOVE    R1, R9
-                CALL    sect_mark       ; or when it starts a section
-        ?Z      JMP     list_line
-:
-                CALL    list_eol
+                CALL    sect_mark       ; or when the line starts a section
+        ?!Z     ONE     R10
                 JMP     list_line
+list_end
+                ADD     SP, SP, 1
+                JMP     hue_off         ; which returns to the caller
 
 ; sect_mark: R12 the hashtags of the line at R1 when it starts a section
 ; (issue #221), and not Z; else 0, and Z. Such a line starts with REM,

@@ -535,8 +535,8 @@ counts its words). The demo is not in it: it is a program,
 |---|---|---:|
 | The monitor | `0x0000`–`0x1FDC` | 8157 |
 | Free | `0x1FDD`–`0x27FF` | 2083 |
-| BASIC | `0x2800`–`0x77AF` | 20400 |
-| Free | `0x77B0`–`0x7FFF` | 2128 |
+| BASIC | `0x2800`–`0x77DF` | 20448 |
+| Free | `0x77E0`–`0x7FFF` | 2080 |
 | TLS, the MEGA65's alone | `0x8000`–`0xAD4A` | 11595 |
 | Free | `0xAD4B`–`0xDFFF` | 12981 |
 | BASIC's compiler, the MEGA65's alone | `0xE000`–`0xEB2A` | 2859 |

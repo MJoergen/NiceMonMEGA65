@@ -205,7 +205,7 @@ used.
 | `0xFFFFE924` | `V_BLINE` | `basic` | In `V_NAME`: for `LOAD` and `SAVE` of a program's text, the name, then a line of the file |
 | `0xFFFFE924`–`ECA7` | `V_REQ` | `basic_net` | Over `V_NAME`, `V_FBUF`, and `V_TBUF`: `HTTP$`'s URL, a byte a word, 900 words |
 | `0xFFFFE924` | `V_HDST` | `basic_net` | Over `V_NAME`: once `http_open` has the URL, the text of `DS$` for a status |
-| `0xFFFFE924` | `FIND_TXT` | `basic_edit` | Over `V_NAME` and `V_FBUF`: the line that `FIND` lists, up to `V_FBUF`'s end, where `putc` cuts it |
+| `0xFFFFE924` | `FIND_TXT` | `basic_edit` | Over `V_NAME` and `V_FBUF`: the line that `FIND` lists, and that `LIST` measures for its pages, up to `V_FBUF`'s end, where `putc` cuts it |
 | `0xFFFFEA24`–`EAA3` | `V_FBUF` | `basic` | `LOAD` and `SAVE`: the bytes of `fs_read` and `fs_write`, 128 words (`FBUF_BYTES`) |
 | `0xFFFFEA24`–`ECA9` | `DIR_LIST` | `basic_cmd` | Over `V_FBUF`, `V_TBUF`, and `V_TSRC`: the records that `DIR` sorts, the last one shown first, 646 words |
 | `0xFFFFEAA4`–`ECA7` | `V_TBUF` | `basic` | TFTP: a packet that `udp_recv` copied, or in a write the one sent, 516 words (`TFTP_MAX`) |
@@ -262,7 +262,7 @@ used.
 | `0xFFFFED91`–`EE30` | `V_ITOK` | `basic_prog` | The tokens of `INPUT`'s line, and of `str_num`'s number, 160 words (`TOK_MAX`) |
 | `0xFFFFEDA1`–`EE30` | `V_NUMC` | `basic_str` | In `V_ITOK`: `str_num`'s characters of a number, 143 (`NUMC_MAX`) and a 0 |
 | `0xFFFFEE31` | `V_LREQ` | `basic_prog` | The color that `hue` was asked for last, for `FIND`'s mark |
-| `0xFFFFEE32` | `V_FLIT` | `basic_edit` | `FIND_LIT` while `FIND` lists a line into `FIND_TXT`, else 0 |
+| `0xFFFFEE32` | `V_FLIT` | `basic_edit` | `FIND_LIT` while `FIND` or `LIST` lists a line into `FIND_TXT`, else 0 |
 | `0xFFFFEE33` | `V_FPOS` | `basic_edit` | While `FIND` lists a line on the screen: the word of its next character in `FIND_TXT`, else 0 |
 | `0xFFFFEE34` | `V_FBEG` | `basic_edit` | While `FIND` or `CHANGE` searches: the line's first character after its number in `FIND_TXT`, else 0 |
 | `0xFFFFEE35` | `V_FEND` | `basic_edit` | `FIND`: the word after the line's last character in `FIND_TXT` |
