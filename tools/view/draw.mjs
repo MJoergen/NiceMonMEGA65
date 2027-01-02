@@ -18,9 +18,9 @@ const COLS = 80, ROWS = 32, CELL_W = 16, CELL_H = 32;
 // The memories, each from an address, with its number of words
 const REGS = 0xFFFFFF80, SCREEN = 0xFFFF0000, FONTS = 0xFFFE0000;
 const PALETTE = 0xFFFD2000, SPRITES = 0xFFFD0000;
-const SPR_PAL = 0xFFFD1000, SPR_BMP = 0xFFFD4000;
+const SPR_PAL = 0xFFFD1000, SPR_BMP = 0xFFFD4000, ROW_PALS = 0xFFFD3000;
 const SIZES = [[REGS, 8], [SCREEN, 40960], [FONTS, 16384], [PALETTE, 256],
-               [SPRITES, 256], [SPR_PAL, 2048], [SPR_BMP, 16384]];
+               [ROW_PALS, 512], [SPRITES, 256], [SPR_PAL, 2048], [SPR_BMP, 16384]];
 
 // The screen's registers, from REGS: the cursor's state, column, and row,
 // the font base, and the mode word
@@ -28,6 +28,8 @@ const CUR_STATE = 0, CUR_COL = 1, CUR_ROW = 2, FONT_BASE = 6, MODE = 7;
 const CUR_SHOW = 0x40, CUR_BLINK = 0x20, CUR_SMALL = 0x10, SMALL_LINES = 4;
 const TEXT = 0, CHUNKY = 1, BITMAP = 2, HIRES = 3;
 const MODE_SPRITES = 0x100, MODE_ATTRS = 0x200;
+// Each row of the high-resolution mode has 16 colors of its own
+const MODE_ROW_PALS = 0x400;
 // The attributes of a word of the text, and the rows of the underline
 const UNDERLINE = 1 << 8, BLINK = 1 << 20, UNDER_FIRST = 28, UNDER_LAST = 29;
 
@@ -95,7 +97,7 @@ export class Screen {
   // attributes. A word that is no mode shows the text.
   mode() {
     const word = this.memory.get(REGS)[MODE];
-    const mode = (word & ~(MODE_SPRITES | MODE_ATTRS)) >>> 0;
+    const mode = (word & ~(MODE_SPRITES | MODE_ATTRS | MODE_ROW_PALS)) >>> 0;
     if (mode > HIRES) return [TEXT, false, false];
     return [mode, (word & MODE_SPRITES) !== 0,
             mode === TEXT && (word & MODE_ATTRS) !== 0];
@@ -123,8 +125,10 @@ export class Screen {
                       (v) => colors[v]);
     } else if (mode === HIRES) {
       const colors = this.memory.get(PALETTE).map(rgb24);
+      const rows = this.memory.get(REGS)[MODE] & MODE_ROW_PALS
+        ? this.memory.get(ROW_PALS) : new Uint32Array(512);
       this.drawBlocks(640, (words, i) => words[i >> 3] >>> 4 * (i & 7) & 15,
-                      (v) => colors[v]);
+                      (v, row) => colors[16 * (rows[row] & 15) + v]);
     } else {
       this.drawText(attrs, blinkOn);
     }
@@ -133,14 +137,14 @@ export class Screen {
   }
 
   // The modes of pixels: cols pixels in a row, whose value is
-  // value(words, i), each a square of the picture
+  // value(words, i), each a square of the picture, in color(value, row)
   drawBlocks(cols, value, color) {
     const words = this.memory.get(SCREEN), size = WIDTH / cols;
     for (let y = 0, i = 0; y < HEIGHT; y += size) {
       const line = y * WIDTH;
       for (let x = line; x < line + WIDTH; x += size, i++) {
         const v = value(words, i);
-        this.pixels.fill(color(v), x, x + size);
+        this.pixels.fill(color(v, y / size), x, x + size);
         this.fore.fill(v ? 1 : 0, x, x + size);
       }
       for (let r = 1; r < size; r++) {

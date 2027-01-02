@@ -10,7 +10,8 @@ offset of a board does not matter to whoever draws them:
 - the screen, 2560 words of text, or 20480 of pixels, or 40960 in the
   high-resolution mode, from 0xFFFF0000;
 - the fonts, at 0xFFFE0000 and 0xFFFE2000;
-- the palette of the bitmap and the high-resolution mode at 0xFFFD2000;
+- the palette of the bitmap and the high-resolution mode at 0xFFFD2000,
+  and the palettes of the rows of the latter at 0xFFFD3000;
 - the sprites' positions and control words, palettes, and bitmaps, at
   0xFFFD0000, 0xFFFD1000, and 0xFFFD4000.
 
@@ -84,6 +85,8 @@ FONT_BASE  = 0xFFFFFF86
 MODE_TEXT, MODE_CHUNKY, MODE_BITMAP, MODE_HIRES = 0, 1, 2, 3
 MODE_SPRITES = 0x100
 MODE_ATTRS   = 0x200
+# Bit 10 gives each row of the high-resolution mode 16 colors of its own
+MODE_ROW_PALS = 0x400
 UNDERLINE    = 0x100
 UNDER_ROWS   = (28, 29)
 CHUNKY_COLS  = 160  # each pixel 8x8 of the picture
@@ -99,6 +102,10 @@ HIRES_COLS   = 640  # each pixel 2x2, 8 a word, the leftmost in bits 3-0
 # pixel of a word in bits 7-0.
 PALETTE      = 0xFFFD2000
 PALETTE_WORDS = 256
+# Word y is the palette p of row y of the high-resolution mode, in bits
+# 3-0: the 16 colors from 16 * p (section 1.13)
+ROW_PALS      = 0xFFFD3000
+ROW_PALS_WORDS = 512
 SPRITES      = 0xFFFD0000
 SPRITE_COUNT = 128
 SPR_PAL      = 0xFFFD1000
@@ -137,11 +144,17 @@ def mode_of(word: int) -> tuple[int, bool, bool]:
     """The mode of the mode word, whether it shows the sprites, and whether
     the text has its attributes, which the other modes have not. A word
     that is no mode shows the text, as in niceemu; a board keeps none."""
-    if word & ~(MODE_SPRITES | MODE_ATTRS) > MODE_HIRES:
+    if word & ~(MODE_SPRITES | MODE_ATTRS | MODE_ROW_PALS) > MODE_HIRES:
         return MODE_TEXT, False, False
     mode = word & 0xFF
     return (mode, bool(word & MODE_SPRITES),
             mode == MODE_TEXT and bool(word & MODE_ATTRS))
+
+
+def row_pals_shown(word: int) -> bool:
+    """Whether the mode word gives each row a palette of its own, which
+    the high-resolution mode alone has."""
+    return bool(word & MODE_ROW_PALS) and mode_of(word)[0] == MODE_HIRES
 
 
 def sprite_lines(size: int, magnify: bool, mirror: bool) -> list[int]:
@@ -232,6 +245,8 @@ def read_link(link: Link, debugger: bool = False
             get(FONT_ROM, FONT_WORDS)
         if mode in (MODE_BITMAP, MODE_HIRES):
             get(PALETTE, PALETTE_WORDS)
+        if row_pals_shown(mem[MODE]):
+            get(ROW_PALS, ROW_PALS_WORDS)
         if sprites:
             # The palettes and bitmaps of the sprites shown alone
             get(SPRITES, 2 * SPRITE_COUNT)
@@ -454,6 +469,8 @@ class LinkSource:
             fixed = [b for b in FONT_ROM_BLOCKS if b not in self.blocks]
         if mode in (MODE_BITMAP, MODE_HIRES):
             extras[(PALETTE, PALETTE_WORDS)] = None
+        if row_pals_shown(self.word(MODE)):
+            extras.update(dict.fromkeys(chunks(ROW_PALS, ROW_PALS_WORDS)))
         if sprites:
             regs = (SPRITES, 2 * SPRITE_COUNT)
             self._read([regs])

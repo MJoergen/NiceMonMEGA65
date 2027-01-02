@@ -1323,8 +1323,9 @@ and niceemu first, and runs it.
   text, or the picture of the chunky, the bitmap, or the
   high-resolution mode, as the mode word at
   `0xFFFFFF87` chooses, the sprites over them when its bit 8 is set, and
-  the underline of the text when its bit 9 is set, as `niceemu --snap`
-  does. niceemu has no display offset, so its picture starts at
+  the underline of the text when its bit 9 is set, and each row of the
+  high-resolution mode in the colors of its own palette when its bit 10
+  is set, as `niceemu --snap` does. niceemu has no display offset, so its picture starts at
   `0xFFFF0000`. `tools/screenshot.py (link)
   [--debugger] [-o FILE]`, with `--eth`, `--port`, `--tcp`, or `--cosim`
   and no program, draws a board's screen instead: it pauses a running

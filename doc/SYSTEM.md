@@ -41,7 +41,7 @@ effect and does not write ([DEBUG.md §3](https://github.com/MJoergen/nice_cpu/b
 | `0x10000000`–`0x5FFFFFFF` | The byte windows of [nice_cpu's DEVICES.md §9](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#9-byte-windows): a word, a byte, or a halfword of the RAM, or of the ROM while it is shown, at a byte address, for the core's data accesses and the link (see [The byte windows](#the-byte-windows)). |
 | `0xFFFB0000`–`0xFFFB00FF` | The block for storage of [nice_cpu's DEVICES.md §5](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#5-sd-card), on every board: the 128 words of the SD card's buffer at `0xFFFB0000`–`7F`, which `SD_BUF0`–`SD_BUF7` show 8 at a time. The other words read 0 and take no write. |
 | `0xFFFC0000`–`0xFFFC00FF` | The block for input of [nice_cpu's DEVICES.md §14](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#14-keys-held-down-and-joysticks), on every board: the keys held down at `0xFFFC0000`–`07`, and their signature, `0x4B455953`, at `0xFFFC0008`. The other words read 0. A program's write is dropped. A host on the debug link holds keys of its own with a write to `0xFFFC0000`–`07` (see [The keys held down](#the-keys-held-down)). |
-| `0xFFFD0000`–`0xFFFD7FFF` | The block for video of [nice_cpu's DEVICES.md §1.12 and §13](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#112-bitmap-mode), on the MEGA65: the sprites' positions and control words at `0xFFFD0000`–`00FF`, their palettes at `0xFFFD1000`–`17FF`, the palette of the bitmap mode and the high-resolution mode at `0xFFFD2000`–`20FF`, and the sprites' bitmaps at `0xFFFD4000`–`7FFF`. Each word keeps the bits that DEVICES.md says, and the reserved words between them read 0 and take no write. The block is 0 at power-up and after a clear (see [The bitmap mode](#the-bitmap-mode) and [The sprites](#the-sprites)). On the Nexys4DDR the block is RAM. |
+| `0xFFFD0000`–`0xFFFD7FFF` | The block for video of [nice_cpu's DEVICES.md §1.12 and §13](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#112-bitmap-mode), on the MEGA65: the sprites' positions and control words at `0xFFFD0000`–`00FF`, their palettes at `0xFFFD1000`–`17FF`, the palette of the bitmap mode and the high-resolution mode at `0xFFFD2000`–`20FF`, the palettes of the rows of the latter at `0xFFFD3000`–`31FF`, and the sprites' bitmaps at `0xFFFD4000`–`7FFF`. Each word keeps the bits that DEVICES.md says, and the reserved words between them read 0 and take no write. The block is 0 at power-up and after a clear (see [The bitmap mode](#the-bitmap-mode) and [The sprites](#the-sprites)). On the Nexys4DDR the block is RAM. |
 | `0xFFFE0000`–`0xFFFE1FFF` | The font RAM of [nice_cpu's DEVICES.md §1.8](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#18-font): 256 glyphs of 32 rows, one word a row, read and written, with bits 31..16 reading 0. It is 0 at power-up and after a clear, and a start keeps it (see [The font](#the-font)). |
 | `0xFFFE2000`–`0xFFFE3FFF` | The character ROM: Spleen, in the layout of the font RAM. A write is dropped. |
 | `0xFFFF0000`–`0xFFFF7FFF` | The screen: 32768 words of memory of their own, the emulator's 80×32 screen and room for scrolling. The 2560 words from the display offset are shown on VGA and HDMI, or VGA only on the Nexys4DDR (see [The screen](#the-screen)), and the link reads them all. |
@@ -310,7 +310,7 @@ QNICE-FPGA, at `0xFF30` there:
 | `0xFFFFFF82` | The cursor's row, 0 to 31. |
 | `0xFFFFFF85` | The display offset, in words, 0 to 32767 (8191 on the Nexys4DDR). It takes effect when bit 10 of the state is set. |
 | `0xFFFFFF86` | The font base of [nice_cpu's DEVICES.md §1.8](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#18-font), all 32 bits kept and read back: `0xFFFE0000` shows the font RAM, and 0 shows the character ROM, as do the other values, which are reserved (see [The font](#the-font)). |
-| `0xFFFFFF87` | The mode word of [nice_cpu's DEVICES.md §1.10](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#110-chunky-mode): 0 shows the text, 1 the chunky mode, 2 the bitmap mode, and 3 the high-resolution mode, and bit 8 shows the sprites over each (see [The chunky mode](#the-chunky-mode), [The bitmap mode](#the-bitmap-mode), [The high-resolution mode](#the-high-resolution-mode), and [The sprites](#the-sprites)). Bit 9 turns on the attributes of the text (see [Underline and blink](#underline-and-blink)). On the MEGA65 a write of 0 to 3, or of `0x100` to `0x103`, keeps the value, alone or with bit 9, and any other write keeps 0. The Nexys4DDR has only the text with its attributes, and there only a write of `0x200` keeps its value, and any other keeps 0. |
+| `0xFFFFFF87` | The mode word of [nice_cpu's DEVICES.md §1.10](https://github.com/MJoergen/nice_cpu/blob/main/doc/DEVICES.md#110-chunky-mode): 0 shows the text, 1 the chunky mode, 2 the bitmap mode, and 3 the high-resolution mode, and bit 8 shows the sprites over each (see [The chunky mode](#the-chunky-mode), [The bitmap mode](#the-bitmap-mode), [The high-resolution mode](#the-high-resolution-mode), and [The sprites](#the-sprites)). Bit 9 turns on the attributes of the text (see [Underline and blink](#underline-and-blink)). Bit 10 gives each row of the high-resolution mode a palette of its own. On the MEGA65 a write of 0 to 3, or of `0x100` to `0x103`, keeps the value, alone or with bit 9, bit 10, or both, and any other write keeps 0. The Nexys4DDR has only the text with its attributes, and there only a write of `0x200` keeps its value, and any other keeps 0. |
 
 The words `0xFFFFFF83` and `84` read 0 and take no write. In
 the emulator these addresses are memory, so a program that writes them runs
@@ -416,6 +416,17 @@ from this memory but from the RAM, so a program keeps no code there.
 A program writes 3 to `0xFFFFFF87` and reads the word back: 3 means that
 the board has the mode, and 0 that it has not, as on the Nexys4DDR.
 
+With bit 10 of the mode word, `0x403`, or `0x503` with the sprites, each
+row has 16 colors of its own, so a picture has up to 256. The word at
+`0xFFFD3000 + y` is the palette p of row y, 0 to 15, in bits 3..0, and a
+pixel of value v in the row has the color at `0xFFFD2000 + 16 * p + v`.
+The words keep these 4 bits alone, also while the bit is off, and are 0
+at power-up and after a clear. Without the bit, every row has palette 0.
+A pixel of value 0 is the background in every palette, where a sprite
+behind the foreground shows. A program writes `0x403` and reads it back:
+0 means that the board has no palettes of the rows, as the Nexys4DDR and
+the cores before V4.2, and the program then writes 3.
+
 The picture takes the words of the monitor's history of rows too.
 While the mode word shows the mode, the monitor leaves them alone: it
 keeps no row that scrolls off the text, and shows no history, so its
@@ -447,16 +458,23 @@ bits 15..0 and y in bits 31..16, both signed, and its control word at
 | Bit | What it does |
 |---|---|
 | 31 | Shows the sprite. |
+| 27..21 | Its height, 1 to 127 rows of the grid, or 0 for the height of its bitmap. |
+| 20..14 | Its width, 1 to 127 columns of the grid, or 0 for the width of its bitmap. |
 | 13 | Gives it 8 bits a pixel, in the colors of the bitmap mode's palette. |
 | 12 | Puts the sprite behind the foreground of the screen. |
-| 11 | Magnifies it in y: each row of the bitmap covers two rows of the grid. |
-| 10 | Magnifies it in x, its columns likewise. |
+| 11 | Magnifies it in y: each row of the bitmap covers two rows of the grid. Ignored with a height. |
+| 10 | Magnifies it in x, its columns likewise. Ignored with a width. |
 | 9 | Mirrors it in y, top to bottom. |
 | 8 | Mirrors it in x, left to right. |
 | 6..0 | The number of its bitmap. |
 
 The control word keeps only these bits. The position is the top left
-corner of the sprite, also when it is magnified or mirrored. The
+corner of the sprite, also when it is magnified, mirrored, or has a width
+or a height. A sprite of width w shows its whole image in w columns:
+column k of them shows column `32 * k / w` of the image, rounded down,
+and the rows likewise. The cores before V4.2 have no widths and heights,
+and bits 27..14 read 0 there, so a program finds out by reading them
+back. The
 foreground is the pixels of a character that are set in its glyph and
 its underline, while it is not blinked off, the pixels of the chunky
 mode whose color is not 0, and those of the bitmap mode and the
@@ -489,7 +507,9 @@ shows the part on it. A sprite with a lower number is in front of one
 with a higher number, and where the two overlap only the one in front
 counts: if it is behind the foreground, the foreground hides both. The
 debugger's strip and page are in front of the sprites. All 128 may share
-the same rows, also when they are magnified or have 8 bits a pixel. The display reads the
+the same rows, also when they are magnified or have 8 bits a pixel. But
+the widths of the sprites that have one may sum to 2048 columns on a row
+of the grid, and no more. The display reads the
 sprites' words for a row of the grid just before it shows the row, and
 for the first row at the end of the vertical blank, some 0.6 ms after
 the frame counter counts. So a program that changes its sprites right

@@ -40,7 +40,8 @@ SNAP_NASM = f"{REPO}/nice_cpu/emulator/test/snap.nasm"
 STRIP_LINES = 4 * 32
 
 # The console bytes of snap.nasm: the mode, '0' to '3', '1' for the
-# sprites, '2' for the attributes of the text, or '3' for both, and the
+# sprites, '2' for the attributes of the text, or '3' for both, with 4
+# more for the palettes of the rows, and the
 # cursor's state, '`' shown and blinking, 'p' small too,
 # and '@' shown
 CASES = {
@@ -56,12 +57,17 @@ CASES = {
     "high-resolution mode": "30@",
     "high-resolution mode with the sprites": "31p",
     "high-resolution mode with the attributes on": "32@",
+    "bitmap mode with the palettes of the rows on": "24@",
+    "high-resolution mode with the palettes of its rows": "34@",
+    "high-resolution mode with the palettes of its rows and the sprites":
+        "35p",
 }
 # The cases drawn with --debugger too, and on niceemu --link
 DEBUGGER = ("text with the sprites, a small cursor",
             "text with its attributes and the sprites",
             "bitmap mode with the sprites",
-            "high-resolution mode with the sprites")
+            "high-resolution mode with the sprites",
+            "high-resolution mode with the palettes of its rows and the sprites")
 
 
 def pixels(path: str) -> list[bytes]:

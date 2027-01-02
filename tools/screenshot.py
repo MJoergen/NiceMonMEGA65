@@ -19,7 +19,8 @@ first 20480 words of the screen as 160x128 pixels in their background
 colors; mode 2, the bitmap mode, those words as 320x256 pixels of a
 byte each, in the colors of the palette at 0xFFFD2000; or mode 3, the
 high-resolution mode (section 1.13), the first 40960 words as 640x512
-pixels of 4 bits each, in the first 16 of those colors. With bit 8 set,
+pixels of 4 bits each, in the first 16 of those colors, or with bit 10
+set in the 16 that the word of its row at 0xFFFD3000 selects. With bit 8 set,
 the sprites at 0xFFFD0000 are drawn over the picture, as niceemu's
 frame.zig draws them: sprite 127 first, so that a lower number is in
 front, each pixel a square of 2x2 pixels, and color 0 transparent,
@@ -135,10 +136,11 @@ from lib.screen import (BEHIND, BIT8, BITMAP_COLS, CHUNKY_COLS,  # noqa: E402
                         MAGNIFY_X, MAGNIFY_Y,
                         MIRROR_X, MIRROR_Y, MODE, MODE_BITMAP,
                         MODE_CHUNKY, MODE_HIRES, PALETTE,
-                        PALETTE_WORDS, PIC_WORDS, ROWS, SCR_REGS, SCREEN,
+                        PALETTE_WORDS, PIC_WORDS, ROW_PALS, ROW_PALS_WORDS,
+                        ROWS, SCR_REGS, SCREEN,
                         SHOW, SPR_BMP, SPR_PAL, SPRITE_BLOCK, SPRITE_COUNT,
                         SPRITES, UNDER_ROWS, UNDERLINE, W, WIDTH, WIDTH_SHIFT,
-                        Stop, mode_of, read_link, sprite_lines)
+                        Stop, mode_of, read_link, row_pals_shown, sprite_lines)
 
 STRIP_ROWS = 4  # the debugger's, over the screen's last rows
 
@@ -168,6 +170,7 @@ def run(args: argparse.Namespace, dumps: tuple[str, ...] | list[str] = ()
     cmd = [NICEEMU, "--step-time"]
     for addr, n in ((SCR_REGS, 8), (SCREEN, HIRES_WORDS),
                     (FONT_RAM, 2 * FONT_WORDS), (PALETTE, PALETTE_WORDS),
+                    (ROW_PALS, ROW_PALS_WORDS),
                     (SPRITES, 2 * SPRITE_COUNT), (SPR_PAL, 16 * SPRITE_COUNT),
                     (SPR_BMP, 128 * SPRITE_COUNT)):
         cmd += ["-d", f"0x{addr:X}:{n}"]
@@ -333,9 +336,14 @@ def draw_bitmap(mem: dict[int, int]) -> Lines:
 
 def draw_hires(mem: dict[int, int]) -> Lines:
     """The high-resolution mode: each 4 bits of a word a pixel, the
-    leftmost in bits 3-0, in the color of its entry of the palette."""
-    pal = [rgb24(mem[PALETTE + i]) for i in range(16)]
-    return draw_blocks(HIRES_COLS, [pal[mem[SCREEN + i] >> 4 * p & 15]
+    leftmost in bits 3-0, in the color of its entry of the palette, or of
+    the 16 entries that its row selects."""
+    pal = [rgb24(mem[PALETTE + i]) for i in range(PALETTE_WORDS)]
+    rows = HIRES_WORDS // COLS
+    first = ([16 * (mem[ROW_PALS + y] & 15) for y in range(rows)]
+             if row_pals_shown(mem[MODE]) else [0] * rows)
+    return draw_blocks(HIRES_COLS, [pal[first[i // COLS] +
+                                        (mem[SCREEN + i] >> 4 * p & 15)]
                                     for i in range(HIRES_WORDS)
                                     for p in range(8)])
 

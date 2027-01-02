@@ -129,11 +129,12 @@ Checks, in this order:
       and halfwords through them and writes them, and sim/bytewin.nasm
       leaves the registers and the words that niceemu leaves (issue #90)
     - the screen's registers are written and read
-    - the mode word keeps 1, 2, and 0x100 to 0x102 on the MEGA65, each
-      also with bit 9, and only 0x200 on the Nexys4DDR; on the MEGA65 the palette of the bitmap mode and
+    - the mode word keeps 1 to 3 and 0x100 to 0x103 on the MEGA65, each
+      also with bits 9 and 10, and only 0x200 on the Nexys4DDR; on the
+      MEGA65 the palette of the bitmap mode, the palettes of the rows, and
       the sprites' words keep the bits of DEVICES.md, the block's reserved
       words read 0, and a clear makes the mode word and the block 0
-      (issues #189, #190, #202, and #205)
+      (issues #189, #190, #202, #205, #280, and #281)
     - the fonts (doc/SYSTEM.md, The font): the character ROM holds
       Spleen's A and drops a write, the font RAM keeps bits 15..0 of the
       words of a glyph and leaves the RAM it aliases, the font base is
@@ -2159,20 +2160,26 @@ HIRES_COUNT = 0x2000
 SPR_POS = 0xFFFD0000
 SPR_PAL = 0xFFFD1000
 SPR_BITMAP = 0xFFFD4000
+# The palettes of the rows of the high-resolution mode (section 1.13)
+ROW_PALS = 0xFFFD3000
+ROW_PALS_COUNT = 512
 
 
 def test_screen_mode(link: Link, board: str) -> None:
     """The mode word keeps 1, 2, and 3 where the board has the chunky,
     the bitmap, and the high-resolution modes, and 0x100 to 0x103 where it
-    has the sprites, each also with bit 9, the attributes of the text, which every board has, and 0
+    has the sprites, each also with bit 9, the attributes of the text,
+    which every board has, and with bit 10, the palettes of the rows,
+    where the board has the high-resolution mode, and 0
     for any other value, and the clear makes it 0. On the MEGA65 the
-    palette and the sprites' words keep the bits of DEVICES.md, the
+    palette, the palettes of the rows, and the sprites' words keep the
+    bits of DEVICES.md, the
     block's reserved words read 0, the last 8192 words of the
     high-resolution mode's picture keep all their bits and are not the
     RAM's, and the clear makes the block and those words 0. The
     display shows the screen's words as pixels for a moment."""
-    for mode in (1, 2, 3, 0x100, 0x101, 0x102, 0x103,
-                 0x200, 0x201, 0x202, 0x203, 0x300, 0x301, 0x302, 0x303):
+    for mode in (m | n for m in range(0, 0x800, 0x100) for n in range(4)
+                 if m | n):
         want = mode if board == "mega65" or mode == 0x200 else 0
         check(f"W {SCR_MODE:08X} {mode:X}", wr(link, SCR_MODE, mode))
         got = rd(link, SCR_MODE)
@@ -2186,14 +2193,14 @@ def test_screen_mode(link: Link, board: str) -> None:
               pal == [c & 0xFFFFFF for c in colors],
               " ".join(f"{w:08X}" for w in pal[:4]))
         # The sprites' words (section 13.1): a position and a bitmap's
-        # word keep 32 bits, a control word bits 31, 13..8, and 6..0, and a
+        # word keep 32 bits, a control word bits 31, 27..8, and 6..0, and a
         # color of a sprite's palette bits 23..0
         words = {SPR_POS: 0xFFF80064, SPR_POS + 0xFE: 0x12345678,
                  SPR_POS + 1: 0xFFFFFFFF, SPR_POS + 0xFF: 0x7FFFFF85,
                  SPR_PAL + 1: 0xAB123456, SPR_PAL + 0x7FF: 0xFFFFFFFF,
                  SPR_BITMAP: 0x89ABCDEF, SPR_BITMAP + 0x3FFF: 0xFEDCBA98}
         kept = {SPR_POS: 0xFFF80064, SPR_POS + 0xFE: 0x12345678,
-                SPR_POS + 1: 0x80003F7F, SPR_POS + 0xFF: 0x00003F05,
+                SPR_POS + 1: 0x8FFFFF7F, SPR_POS + 0xFF: 0x0FFFFF05,
                 SPR_PAL + 1: 0x00123456, SPR_PAL + 0x7FF: 0x00FFFFFF,
                 SPR_BITMAP: 0x89ABCDEF, SPR_BITMAP + 0x3FFF: 0xFEDCBA98}
         ok = all(wr(link, a, w) for a, w in words.items())
@@ -2201,8 +2208,15 @@ def test_screen_mode(link: Link, board: str) -> None:
         check("the sprites' words keep the bits of DEVICES.md",
               ok and got_spr == kept,
               " ".join(f"{got_spr[a]:08X}" for a in kept))
+        rows = [(0x9E3779B7 * y) & 0xFFFFFFFF for y in range(ROW_PALS_COUNT)]
+        ok = wr_words(link, ROW_PALS, rows)
+        got_rows = link.read(ROW_PALS, ROW_PALS_COUNT)
+        check("the palettes of the rows keep bits 3..0",
+              ok and got_rows == [w & 15 for w in rows],
+              " ".join(f"{w:08X}" for w in got_rows[:4]))
         reserved = (VID_BLOCK + 0x100, VID_BLOCK + 0xFFF, VID_BLOCK + 0x1800,
-                    PALETTE + 0x100, VID_BLOCK + 0x3FFF)
+                    PALETTE + 0x100, ROW_PALS + ROW_PALS_COUNT,
+                    VID_BLOCK + 0x3FFF)
         ok = all(wr(link, a, 0x12345678) for a in reserved)
         other = [rd(link, a) for a in reserved]
         check("the block for video's reserved words read 0",
@@ -2225,6 +2239,8 @@ def test_screen_mode(link: Link, board: str) -> None:
         pal = link.read(PALETTE, 256)
         check("the clear makes the palette 0", not any(pal),
               " ".join(f"{w:08X}" for w in pal[:4]))
+        check("the clear makes the palettes of the rows 0",
+              not any(link.read(ROW_PALS, ROW_PALS_COUNT)))
         spr = [rd(link, a) for a in kept]
         check("the clear makes the sprites' words 0", not any(spr),
               " ".join(f"{w:08X}" for w in spr))

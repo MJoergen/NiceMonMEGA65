@@ -23,13 +23,35 @@ nice_cpu's `RC01` and `RC03` have no tag here.
 
 ## V4.2 (unreleased)
 
+**Upgrade notes.**
+
+- On the MEGA65, a write to the screen's mode word at `0xFFFFFF87` with
+  bit 10 and a mode that the board has, such as `0x403`, keeps the value,
+  where it wrote 0. A program that wrote one to get the text writes 0
+  instead ([#280](https://github.com/MJoergen/NiceMonMEGA65/issues/280)).
+- On the MEGA65, bits 27..14 of a sprite's control word are kept, and give
+  it a width and a height, where they read 0. A program that wrote other
+  bits there writes 0 instead
+  ([#281](https://github.com/MJoergen/NiceMonMEGA65/issues/281)).
+
+**New.**
+
+- On the MEGA65, each row of the high-resolution mode may have 16 colors
+  of its own, among 256, with bit 10 of the mode word and a table at
+  `0xFFFD3000` ([SYSTEM.md](SYSTEM.md#the-high-resolution-mode),
+  [#280](https://github.com/MJoergen/NiceMonMEGA65/issues/280)).
+- On the MEGA65, a sprite may have any width and height, 1 to 127 columns
+  and rows of the grid ([SYSTEM.md](SYSTEM.md#the-sprites),
+  [#281](https://github.com/MJoergen/NiceMonMEGA65/issues/281)).
+
 **Changed.**
 
 - nice_cpu is at `V4.2`. Its emulator is about twice as fast, and has two
   joysticks at `0xFFFC0010`–`12`, which the boards do not have yet
   ([#277](https://github.com/MJoergen/NiceMonMEGA65/issues/277)).
 - `tools/screenshot.py` and `nicemon.py view` draw sprites of any width
-  and height, as the emulator of `V4.2` does.
+  and height, and the palettes of the rows, as the emulator of `V4.2`
+  does.
 
 ## V4.1.1 (2027-01-02)
 
