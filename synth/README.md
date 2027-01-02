@@ -352,21 +352,24 @@ These are the worst setup and hold slacks, in ns:
 | Build | Clock | Setup | Hold |
 |---|---|---|---|
 | R6, pipelined | 100 MHz | 0.110 | 0.036 |
-| R6, `NICE=multi` | 100 MHz | 0.187 | 0.075 |
+| R6, `NICE=multi` | 100 MHz | −0.913 | 0.036 |
 | R3, pipelined | 100 MHz | 0.153 | 0.036 |
-| Nexys4DDR, pipelined | 90 MHz | 0.016 | 0.027 |
+| Nexys4DDR, pipelined | 90 MHz | 0.134 | 0.033 |
 | Nexys4DDR, `NICE=multi` | 90 MHz | 0.186 | 0.019 |
 
-The R6's and the R3's pipelined builds are those of 2027-01-02, with
-nice_cpu V4.2, the palettes of the rows (issue #280), the sprites of any
-size (issue #281), and the joysticks (issue #277), and the Nexys4DDR's
-is that of 2026-12-17, with nice_cpu V4.0 and the placement
-`ExtraTimingOpt`. All have
+The R6's two builds and the pipelined ones of the R3 and the Nexys4DDR
+are those of 2027-01-02, with nice_cpu V4.2, the palettes of the rows
+(issue #280), the sprites of any size (issue #281), and the joysticks
+(issue #277), the Nexys4DDR's with the placement `ExtraTimingOpt`. All have
 `FLOW=timing`, the ROM at the first words alone, whose decode
 compares all the bits of the address above it (issue #210), and the
 XADC as the source of noise (issue #230). Neither is in the worst
-paths. The multi-cycle ones are older
-and have no FPU. With `FLOW=timing`, the pipelined core meets its
+paths. The Nexys4DDR's multi-cycle build is older
+and has no FPU. The R6's multi-cycle build misses 100 MHz, at 77
+endpoints, all inside the core: 39 in the registers of its watchpoints,
+with the worst path from the instruction word to `wch_pc`, and 38 in the
+shift count and the register file, by at most 0.304 ns. Its paths into
+and out of the core meet the clock. With `FLOW=timing`, the pipelined core meets its
 clock on every board, by less than a fifth of a
 nanosecond. In the default flow, the R6 misses by about 0.15 ns
 inside the core, in the check of a store into fetched code (issue #107).
@@ -383,10 +386,10 @@ cascaded block RAMs made the read data of the RAM into WRITE's register
 file the worst path of the R6. The R3's worst path was in `r3/max10.vhd`,
 from the MAX10's inputs to the reset button, and its paths into the core
 had 0.141 ns, from the RAM into WRITE's register file, and those out of
-it 0.266 ns. The Nexys4DDR's worst path is inside the core, from FETCH's
-address to its count of the fetches in flight. With nice_cpu V3.5 it was
-into the core, from the SD card's buffer into WRITE's register file,
-with 0.087 ns. A write to BASIC's part of the ROM, which only
+it 0.266 ns. The Nexys4DDR's worst path is into the core, from the SD
+card's buffer into WRITE's register file, as it was with nice_cpu V3.5.
+With V4.0 it was inside the core, from FETCH's address to its count of
+the fetches in flight, with 0.016 ns. A write to BASIC's part of the ROM, which only
 the MEGA65 has, is far from the limit: the paths to the ROM's write
 enables and to its lock have at least 2.098 ns on the R6 and 2.306 ns on
 the R3, with the part's start a comparison of the address with
