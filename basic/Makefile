@@ -915,7 +915,8 @@ FONT_TAIL = \003PRINT HEX$$(PEEK(0xFFFFFF86))\rHALT\r
 # line by line, with --step-time, so that FRAME counts once in 16667
 # steps. FRAME, which counts; a handler that counts the frames, ON FRAME
 # OFF, after which it counts no more, SLEEP, in which it runs, and the
-# program's GOSUB, which RETURN still finds past it; a direct SLEEP, in
+# program's GOSUB, which RETURN still finds past it. The keys typed
+# during the RUN must fit the ring of 31, so it waits for few frames; a direct SLEEP, in
 # which it does not run. A handler slower than a frame, which runs once
 # a frame at most and misses frames. STOP, CONT, and GOTO after END. An
 # error in the handler, which TRAP takes, with EL its line, and one that

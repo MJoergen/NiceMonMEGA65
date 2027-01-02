@@ -27,8 +27,8 @@ alone in [examples_nasm/](../examples_nasm/README.md).
 | `billiard.bas` | A billiard table with 16 balls and physics alone, with sprites on a picture of the bitmap mode ([Billiard in BASIC](#billiard-in-basic), below). |
 
 Each section of a program starts with a line marked `REM ##`. On a
-board with V3.4 or later, `LISTO 7` before `LIST` shows an empty line
-before each, and `RENUMBER` keeps their round numbers
+board with V4.2 or later, `LIST` shows an empty line before each, as it
+does from V3.4 on after `LISTO 7`, and `RENUMBER` keeps their round numbers
 ([basic/README.md](../basic/README.md#how-listings-look)). Older
 versions take the marks as remarks. The files have the empty lines too,
 which `LOAD` passes over.

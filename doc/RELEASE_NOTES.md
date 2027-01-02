@@ -33,6 +33,10 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   it a width and a height, where they read 0. A program that wrote other
   bits there writes 0 instead
   ([#281](https://github.com/MJoergen/NiceMonMEGA65/issues/281)).
+- BASIC starts with `LISTO 7`, where it started with `LISTO 3`, so `LIST`
+  shows an empty line before each section of a program, and `SAVE` writes
+  these lines too, which `LOAD` passes over. `LISTO 3` lists and saves as
+  before ([basic/README.md](../basic/README.md#how-listings-look)).
 
 **New.**
 

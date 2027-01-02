@@ -117,8 +117,11 @@ READY.
 LIST
    5 FOR I = 1 TO 2
   10  DO
+
  200   PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1: PRINT 1
+
  300  LOOP UNTIL 1
+
 1000 NEXT
 READY.
 NEW
@@ -219,6 +222,7 @@ LIST
  10 TRAP 100: LOAD "NOPE": PRINT "NEXT"
  20 RUN "NOPE": PRINT "NEXT"
  30 END
+
 100 PRINT ER, EL, DS, ERR$(ER): PRINT DS$: RESUME NEXT
 READY.
 10 TRAP 100: LOAD "NONUM": PRINT "NEXT"
@@ -232,6 +236,7 @@ LIST
  10 TRAP 100: LOAD "NONUM": PRINT "NEXT"
  20 END
  30 END
+
 100 PRINT ER, EL, DS, ERR$(ER): PRINT DS$: RESUME NEXT
 READY.
 10 TRAP 100: LOAD "BAD": PRINT "NOT HERE"
@@ -273,7 +278,7 @@ BRK.BAS                            0
 EMPTY.BAS                          0
 HELLO.BIN                      12996
 HIGH.BAS                          13
-IND.BAS                          316
+IND.BAS                          319
 LATIN.BAS                         79
 LATIN2.BAS                        79
 LONG.BAS                         232
@@ -305,7 +310,7 @@ Screen:
 |EMPTY.BAS                          0
 |HELLO.BIN                      12996
 |HIGH.BAS                          13
-|IND.BAS                          316
+|IND.BAS                          319
 |LATIN.BAS                         79
 |LATIN2.BAS                        79
 |LONG.BAS                         232
@@ -345,8 +350,12 @@ T.TXT:
 EMPTY.BAS:
 IND.BAS:
                5       F   O   R       I       =       1       T
-   O       2  \n           1   0           D   O  \n       2   0
-   0               P   R   I   N   T       1   :       P   R   I
+   O       2  \n           1   0           D   O  \n  \n       2
+   0   0               P   R   I   N   T       1   :       P   R
+   I   N   T       1   :       P   R   I   N   T       1   :    
+   P   R   I   N   T       1   :       P   R   I   N   T       1
+   :       P   R   I   N   T       1   :       P   R   I   N   T
+       1   :       P   R   I   N   T       1   :       P   R   I
    N   T       1   :       P   R   I   N   T       1   :       P
    R   I   N   T       1   :       P   R   I   N   T       1   :
        P   R   I   N   T       1   :       P   R   I   N   T    
@@ -357,13 +366,9 @@ IND.BAS:
    :       P   R   I   N   T       1   :       P   R   I   N   T
        1   :       P   R   I   N   T       1   :       P   R   I
    N   T       1   :       P   R   I   N   T       1   :       P
-   R   I   N   T       1   :       P   R   I   N   T       1   :
-       P   R   I   N   T       1   :       P   R   I   N   T    
-   1   :       P   R   I   N   T       1   :       P   R   I   N
-   T       1   :       P   R   I   N   T       1   :       P   R
-   I   N   T       1   :       P   R   I   N   T       1  \n    
-   3   0   0           L   O   O   P       U   N   T   I   L    
-   1  \n   1   0   0   0       N   E   X   T  \n
+   R   I   N   T       1   :       P   R   I   N   T       1  \n
+  \n       3   0   0           L   O   O   P       U   N   T   I
+   L       1  \n  \n   1   0   0   0       N   E   X   T  \n
 LATIN2.BAS:
    1   0       A   $       =       "   b   l 345   b 346   r   "
    :       P   R   I   N   T       A   $   ;       L   E   N   (

@@ -37,6 +37,7 @@ LIST 100-220
 120  C = A * 2: D$ = B$ + B$
 130  PRINT A; B$; C; D$
 140 ENDPROC
+
 200 DEF FNFACT(N)
 210  IF N < 2 THEN = 1
 220 = N * FNFACT(N - 1)

@@ -211,7 +211,7 @@ bas_start
                 CLR     @V_DS           ; and no failure, DS 0
                 CLR     @V_WTAB         ; no compiled function runs
                 CLR     @V_RTAIL
-                MOVE    @V_LISTO, 3     ; LIST indented and in colors
+                MOVE    @V_LISTO, 7     ; LIST indented, in colors, and with its sections
                 MOVE    @V_VOL, 15      ; the voices' own volume,
                 CALL    snd_reset       ; and no note,
                 CALL    snd_init        ; and the program's instruments the plain tone

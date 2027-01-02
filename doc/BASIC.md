@@ -475,8 +475,8 @@ these do not say otherwise.
 - **`LISTO N`**, BBC BASIC's name, sets three bits: bit 0 indents and
   right-aligns the line numbers, bit 1 colors `LIST`, `DIS`,
   `DUMP`, `HELP`, and, since V3.3.1, the names of `DIR`, and bit 2,
-  since V3.4, shows the sections, below. The default is 3, which a cold start sets and
-  `NEW` keeps. `LISTO` is a new keyword, so a program with a variable
+  since V3.4, shows the sections, below. The default is 7, 3 before V4.2, which a cold start
+  sets and `NEW` keeps. `LISTO` is a new keyword, so a program with a variable
   of that name breaks (#160), and the release notes say so.
 - **The indent is computed, never stored.** A line stores its tokens
   alone, and the blanks typed before a line's number and after it are
@@ -504,7 +504,7 @@ these do not say otherwise.
   line is between two listed lines when the second's number is more than
   10 above the first's, or when the second is marked: a `REM` that
   starts the line, 1 to 4 hashtags, and a blank or the line's end. It
-  is off by default, and `SAVE` writes the empty lines, as it writes
+  is on by default since V4.2, and `SAVE` writes the empty lines, as it writes
   the indent.
 - **`RENUMBER` keeps the marked sections**: it rounds the number of a
   marked line, but the first, up to a multiple of 10 to the power of its

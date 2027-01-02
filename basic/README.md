@@ -417,7 +417,7 @@ program's text into BASIC and runs it, with no card
 | `RUN [N]` | Runs the program, from line `N` or from its first, after a `CLR`. |
 | `RUN "NAME" [, "IP"]`, `RUN "NAME", SLOT` | Loads `NAME` as `LOAD "NAME"` does, from the card, the one in `SLOT`, or from the TFTP server at `IP`, and runs it: a BASIC program as `RUN` runs it, and a `.bin` file as `SYS 0x40000` calls it, so `RUN "CHESS.BIN"` starts nice_chess. A program may load and run the next this way. A path on the card, `RUN "GAMES/CHESS"` or `RUN "GAMES/PONG.BIN"`, goes into the folder of the file, so the program finds the files beside it by their names alone, and the folder stays after it ends. A path starts in the current folder, so a second `RUN "GAMES/CHESS"`, from `GAMES`, looks for `GAMES/GAMES/CHESS` and is `File error 21`; one with a leading `/`, `RUN "/GAMES/CHESS"`, starts in `NICE`, so it runs the program from any folder, as often as it is typed. A file that is not there, or that has no line, runs nothing and keeps the program. |
 | `LIST [N] [- [M]]` | Lists the lines from `N` to `M`: `LIST 100`, `LIST 100-200`, `LIST -200`, and `LIST 100-`. The keywords are in upper case, with a blank between two tokens, but before `)`, `,`, `;`, and `:`, after `(` and a sign, and between a function or an array and its `(`. A constant is shown as `PRINT` shows it, a hex one in hex, and a binary one with its digits as typed. The lines in a loop or a block are indented, and the parts of a line have colors (How listings look below). CTRL-C stops it. |
-| `LISTO N` | Sets how `LIST` shows the lines, `N` 0 to 7, the sum of 1, which indents them, 2, which colors them, and the output of `DIS`, `DUMP`, `DIR`, and `HELP`, and 4, which puts an empty line between the sections of the program (How listings look below). 3 is the default, and 0 shows them plain. Any other `N` is an `Illegal quantity`. |
+| `LISTO N` | Sets how `LIST` shows the lines, `N` 0 to 7, the sum of 1, which indents them, 2, which colors them, and the output of `DIS`, `DUMP`, `DIR`, and `HELP`, and 4, which puts an empty line between the sections of the program (How listings look below). 7 is the default, and 0 shows them plain. Any other `N` is an `Illegal quantity`. |
 | `NEW` | Deletes the program and its variables and arrays. |
 | `DELETE N [- M]` | Deletes the lines from `N` to `M`, as `LIST` takes them: `DELETE 100`, `DELETE 100-200`, `DELETE -200`, and `DELETE 100-`. `DELETE` with a string deletes a file instead (The statements above). |
 | `RENUMBER [N] [, S]` | Numbers the lines from `N`, by `S`, 10 and 10 when not given, and changes the line numbers after `GOTO`, `GOSUB`, `RUN`, `THEN`, `ELSE`, `RESTORE`, `TRAP`, and `RESUME`, and those of `ON`'s lists, with them. A number of no line is kept. A marked line, `REM` and 1 to 4 hashtags, gets the next multiple of 10, 100, 1000, or 10000, so that the sections of a program keep round numbers (How listings look below). When a line would be past 65535, or `S` is 0, it is an `Illegal quantity`, and nothing changes. |
@@ -1270,18 +1270,17 @@ CTRL-C or an error in one, the colors are those of `FOREGROUND` and
 `BACKGROUND` again. Only the screen has the colors: a host on the debug
 link, and a file of `SAVE`, get the text alone.
 
-`LISTO N` turns the two off and on: 1 indents, 2 colors, 3, the
-default, does both, and 0 neither. The colors of `DIS`, `DUMP`, `DIR`,
-and `HELP` go off and on with those of `LIST`. A cold start sets 3, and
-`NEW` keeps it.
+`LISTO N` turns the two off and on: 1 indents, 2 colors, 3 does both,
+and 0 neither. The colors of `DIS`, `DUMP`, `DIR`, and `HELP` go off and
+on with those of `LIST`. A cold start sets 7, and `NEW` keeps it.
 
-`LISTO 7` also shows the sections of a long program, with an empty line
-before each, and `LISTO 4` to `6` do with less of the rest. A section
+`LISTO 7`, the default, also shows the sections of a long program, with
+an empty line before each, `LISTO 4` to `6` do with less of the rest, and
+`LISTO 3` shows no sections, as by default before V4.2. A section
 starts where the line numbers jump, by more than 10, and at a line
 that is marked with hashtags:
 
 ```
-LISTO 7
 LIST 180-
 180 GOSUB 300
 190 END
