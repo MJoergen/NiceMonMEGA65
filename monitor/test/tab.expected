@@ -2,10 +2,10 @@ NiceMon V9.9, BASIC V9.9
 HELP lists the statements
 READY.
 load my"my prog.bin" 
-Words loaded: 704, 00040000 to 000402BF
+Words loaded: 722, 00040000 to 000402D1
 READY.
 load "my prog.bin" 
-Words loaded: 704, 00040000 to 000402BF
+Words loaded: 722, 00040000 to 000402D1
 READY.
 load mand"mandelbrot
 mandelbrot1.txt

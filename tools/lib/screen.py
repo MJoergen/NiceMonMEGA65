@@ -112,6 +112,9 @@ MAGNIFY_Y    = 1 << 11
 MAGNIFY_X    = 1 << 10
 MIRROR_Y     = 1 << 9
 MIRROR_X     = 1 << 8
+# The width and the height of a sprite, 7 bits each, 0 for none
+WIDTH_SHIFT  = 14
+HEIGHT_SHIFT = 21
 
 # The words of a visit of LinkSource, those of the text screen, of the
 # slices that the screen is read in, and of the fonts, palettes, and
@@ -139,6 +142,16 @@ def mode_of(word: int) -> tuple[int, bool, bool]:
     mode = word & 0xFF
     return (mode, bool(word & MODE_SPRITES),
             mode == MODE_TEXT and bool(word & MODE_ATTRS))
+
+
+def sprite_lines(size: int, magnify: bool, mirror: bool) -> list[int]:
+    """The column of a sprite's image that each column of the grid that the
+    sprite covers shows, or the row for each row: size of them, its width
+    or its height, or with size 0 as many as the image has, or twice as
+    many when magnified (DEVICES.md section 13.2)."""
+    n = size or SPRITE_SIZE * (2 if magnify else 1)
+    lines = [k * SPRITE_SIZE // n for k in range(n)]
+    return lines[::-1] if mirror else lines
 
 
 def shown_words(mode: int) -> int:

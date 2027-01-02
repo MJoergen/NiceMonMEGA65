@@ -21,6 +21,16 @@ The release candidates pinned these:
 
 nice_cpu's `RC01` and `RC03` have no tag here.
 
+## V4.2 (unreleased)
+
+**Changed.**
+
+- nice_cpu is at `V4.2`. Its emulator is about twice as fast, and has two
+  joysticks at `0xFFFC0010`–`12`, which the boards do not have yet
+  ([#277](https://github.com/MJoergen/NiceMonMEGA65/issues/277)).
+- `tools/screenshot.py` and `nicemon.py view` draw sprites of any width
+  and height, as the emulator of `V4.2` does.
+
 ## V4.1.1 (2027-01-02)
 
 **Upgrade notes.**

@@ -23,7 +23,8 @@ pixels of 4 bits each, in the first 16 of those colors. With bit 8 set,
 the sprites at 0xFFFD0000 are drawn over the picture, as niceemu's
 frame.zig draws them: sprite 127 first, so that a lower number is in
 front, each pixel a square of 2x2 pixels, and color 0 transparent,
-mirrored, magnified, and behind the foreground by their bits. The
+mirrored, magnified or of a width and a height, and behind the
+foreground by their bits. The
 picture is the one that niceemu --snap writes, which make
 screenshottest checks (tools/screenshottest.py). niceemu has no
 display offset, so a program's picture there starts at 0xFFFF0000.
@@ -130,13 +131,14 @@ from lib.boardlink import (LinkError, add_arguments, fail,  # noqa: E402
                            open_link)
 from lib.screen import (BEHIND, BIT8, BITMAP_COLS, CHUNKY_COLS,  # noqa: E402
                         COLS, FONT_BASE, FONT_RAM, FONT_ROM, FONT_WORDS, H,
-                        HEIGHT, HIRES_COLS, HIRES_WORDS, MAGNIFY_X, MAGNIFY_Y,
+                        HEIGHT, HEIGHT_SHIFT, HIRES_COLS, HIRES_WORDS,
+                        MAGNIFY_X, MAGNIFY_Y,
                         MIRROR_X, MIRROR_Y, MODE, MODE_BITMAP,
                         MODE_CHUNKY, MODE_HIRES, PALETTE,
                         PALETTE_WORDS, PIC_WORDS, ROWS, SCR_REGS, SCREEN,
                         SHOW, SPR_BMP, SPR_PAL, SPRITE_BLOCK, SPRITE_COUNT,
-                        SPRITE_SIZE, SPRITES, UNDER_ROWS, UNDERLINE, W, WIDTH,
-                        Stop, mode_of, read_link)
+                        SPRITES, UNDER_ROWS, UNDERLINE, W, WIDTH, WIDTH_SHIFT,
+                        Stop, mode_of, read_link, sprite_lines)
 
 STRIP_ROWS = 4  # the debugger's, over the screen's last rows
 
@@ -378,9 +380,9 @@ def draw_sprites(lines: Lines, mem: dict[int, int]) -> None:
     127 first, so that a lower number is in front, each pixel 2x2 of the
     picture at the signed x and y of its position, color 0 transparent.
     A sprite with BIT8 has 8 bits a pixel, in the bitmap mode's palette.
-    The bits of the control word mirror and magnify a sprite, and put it
-    behind the foreground, where the pixel of the screen hides the
-    sprites under it too."""
+    The bits of the control word mirror and magnify a sprite, or give it a
+    width and a height, and put it behind the foreground, where the pixel
+    of the screen hides the sprites under it too."""
     grid_rows, grid_cols = HEIGHT // SPRITE_BLOCK, WIDTH // SPRITE_BLOCK
     below = [bytes(line) for line in lines]
     is_fore = foreground(mem)
@@ -398,15 +400,15 @@ def draw_sprites(lines: Lines, mem: dict[int, int]) -> None:
         else:
             bmp = SPR_BMP + 128 * (ctl & 0x7F)
             pal = [rgb24(mem[SPR_PAL + 16 * n + i]) for i in range(16)]
-        mx = 2 if ctl & MAGNIFY_X else 1
-        my = 2 if ctl & MAGNIFY_Y else 1
-        for h in range(SPRITE_SIZE * my):
+        cols = sprite_lines(ctl >> WIDTH_SHIFT & 0x7F,
+                            bool(ctl & MAGNIFY_X), bool(ctl & MIRROR_X))
+        rows = sprite_lines(ctl >> HEIGHT_SHIFT & 0x7F,
+                            bool(ctl & MAGNIFY_Y), bool(ctl & MIRROR_Y))
+        for h, r in enumerate(rows):
             gy = y0 + h
             if not 0 <= gy < grid_rows:
                 continue
-            r = SPRITE_SIZE - 1 - h // my if ctl & MIRROR_Y else h // my
-            for g in range(SPRITE_SIZE * mx):
-                c = SPRITE_SIZE - 1 - g // mx if ctl & MIRROR_X else g // mx
+            for g, c in enumerate(cols):
                 if bit8:
                     idx = mem[bmp + 8 * r + c // 4] >> (8 * (c % 4)) & 0xFF
                 else:

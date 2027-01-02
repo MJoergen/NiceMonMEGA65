@@ -35,6 +35,7 @@ const SPRITE_COUNT = 128, SPRITE_SIZE = 32;
 const SHOW = 1 << 31, BIT8 = 1 << 13, BEHIND = 1 << 12;
 const MAGNIFY_Y = 1 << 11, MAGNIFY_X = 1 << 10;
 const MIRROR_Y = 1 << 9, MIRROR_X = 1 << 8;
+const WIDTH_SHIFT = 14, HEIGHT_SHIFT = 21;
 
 // A pixel as a canvas has it, the bytes R, G, B, and A, in a word whose
 // low byte comes first
@@ -54,6 +55,16 @@ function rgb12(c) {
 // The 12 bits of a color with the attributes on: its blue has 3 bits
 function blue3(c) {
   return c & 0xFFE | c >>> 3 & 1;
+}
+
+// The column of a sprite's image that each column of the grid that the
+// sprite covers shows, or the row for each row: size of them, its width or
+// its height, or with size 0 as many as the image has, or twice as many
+// when magnified
+function spriteLines(size, magnify, mirror) {
+  const n = size || SPRITE_SIZE * (magnify ? 2 : 1);
+  const lines = Array.from({length: n}, (_, k) => Math.floor(k * SPRITE_SIZE / n));
+  return mirror ? lines.reverse() : lines;
 }
 
 export class Screen {
@@ -183,19 +194,20 @@ export class Screen {
       const ctl = regs[2 * n + 1];
       if (!(ctl & SHOW)) continue;
       const x0 = regs[2 * n] << 16 >> 16, y0 = regs[2 * n] >> 16;
-      const mx = ctl & MAGNIFY_X ? 2 : 1, my = ctl & MAGNIFY_Y ? 2 : 1;
+      const cols = spriteLines(ctl >>> WIDTH_SHIFT & 0x7F, ctl & MAGNIFY_X,
+                               ctl & MIRROR_X);
+      const rows = spriteLines(ctl >>> HEIGHT_SHIFT & 0x7F, ctl & MAGNIFY_Y,
+                               ctl & MIRROR_Y);
       const bit8 = (ctl & BIT8) !== 0, behind = (ctl & BEHIND) !== 0;
       const bitmap = 128 * (ctl & (bit8 ? 0x7E : 0x7F));
-      for (let h = 0; h < SPRITE_SIZE * my; h++) {
+      for (let h = 0; h < rows.length; h++) {
         const gy = y0 + h;
         if (gy < 0 || gy >= HEIGHT / 2) continue;
-        let r = Math.floor(h / my);
-        if (ctl & MIRROR_Y) r = SPRITE_SIZE - 1 - r;
-        for (let g = 0; g < SPRITE_SIZE * mx; g++) {
+        const r = rows[h];
+        for (let g = 0; g < cols.length; g++) {
           const gx = x0 + g;
           if (gx < 0 || gx >= WIDTH / 2) continue;
-          let c = Math.floor(g / mx);
-          if (ctl & MIRROR_X) c = SPRITE_SIZE - 1 - c;
+          const c = cols[g];
           const v = bit8
             ? bitmaps[bitmap + 8 * r + (c >> 2)] >>> 8 * (c & 3) & 255
             : bitmaps[bitmap + 4 * r + (c >> 3)] >>> 28 - 4 * (c & 7) & 15;
