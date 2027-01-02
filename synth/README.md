@@ -351,7 +351,7 @@ These are the worst setup and hold slacks, in ns:
 
 | Build | Clock | Setup | Hold |
 |---|---|---|---|
-| R6, pipelined | 100 MHz | 0.142 | 0.036 |
+| R6, pipelined | 100 MHz | 0.110 | 0.036 |
 | R6, `NICE=multi` | 100 MHz | 0.187 | 0.075 |
 | R3, pipelined | 100 MHz | 0.153 | 0.036 |
 | Nexys4DDR, pipelined | 90 MHz | 0.016 | 0.027 |

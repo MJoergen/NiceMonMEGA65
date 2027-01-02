@@ -37,6 +37,10 @@ nice_cpu's `RC01` and `RC03` have no tag here.
   shows an empty line before each section of a program, and `SAVE` writes
   these lines too, which `LOAD` passes over. `LISTO 3` lists and saves as
   before ([basic/README.md](../basic/README.md#how-listings-look)).
+- On the MEGA65's keyboard, SHIFT with `=` types `_`, where it typed `}`.
+  `}` is MEGA with `;`, and `{` is MEGA with `:`, or SHIFT with `0` as
+  before, all as on the MEGA65 itself
+  ([SYSTEM.md](SYSTEM.md#the-keyboard)).
 - `LIST`, typed at `READY.`, waits for a key after each page, so a script
   that types `LIST` of a long program sends blanks for the pages, or Q.
 - `JOY` is a new keyword of BASIC, so a saved program with a variable or

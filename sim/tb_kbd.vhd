@@ -228,6 +228,26 @@ begin
       lift(52);
       expect("R![");
 
+      report "tb_kbd: the symbols of =, :, ;, 0, and the arrow left";
+      tap(53);                       -- =
+      tap(57);                       -- arrow left
+      press(15);
+      tap(53);                       -- SHIFT-= is _
+      tap(50);                       -- SHIFT-; is ]
+      tap(35);                       -- SHIFT-0 is {
+      lift(15);
+      press(61);                     -- MEGA
+      tap(45);                       -- MEGA-: is {
+      tap(50);                       -- MEGA-; is }
+      tap(53);                       -- MEGA-= is =
+      press(52);
+      tap(50);                       -- MEGA-SHIFT-; is } too
+      lift(52);
+      lift(61);
+      tap(45);                       -- :
+      tap(50);                       -- ;
+      expect("=__]{{}=}:;");
+
       report "tb_kbd: CAPS LOCK";
       press(72);
       tap(10);                       -- A
@@ -280,7 +300,7 @@ begin
       tap(7);                        -- CTRL-MEGA-SHIFT-down is up, so Page Up
       lift(15);
       lift(58);
-      tap(9);                        -- MEGA changes no other key
+      tap(9);                        -- MEGA does not change W
       lift(61);
       press(58);
       tap(73);                       -- CTRL-up is up

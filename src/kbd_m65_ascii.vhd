@@ -22,15 +22,17 @@
 --   £ is \, and SHIFT-£ is |      (\ is the PETSCII code of £)
 --   ↑ is ^, and SHIFT-↑ is ~      (as in PETSCII)
 --   ← is _, and SHIFT-← is `      (as in PETSCII)
---   SHIFT-0 is {, and SHIFT-= is }, SHIFT-: is [, and SHIFT-; is ]
+--   SHIFT-= is _, SHIFT-: is [, and SHIFT-; is ]   (as on the MEGA65)
+--   MEGA-: is {, and MEGA-; is }, with SHIFT or without, and SHIFT-0 is {
+--                                 (as on the MEGA65)
 --   INST/DEL is DEL (0x7F), also with SHIFT, RUN/STOP is CTRL-C (0x03)
 -- F1, F3, F5, F7, F9, and F11 give xterm's sequences for those keys, and
 -- with SHIFT those of F2 to F12: ESC O P to ESC O S for F1 to F4, and ESC [,
 -- a number, and ~ for the others. F13 gives nothing. CLR/HOME is Home,
 -- ESC [ H, also with SHIFT, and CTRL and MEGA with CRSR up or down, the
 -- key at the top right or SHIFT with CRSR down, is Page Up or Page Down,
--- ESC [ 5 ~ or ESC [ 6 ~, as xterm sends them. MEGA changes no key on its
--- own, so MEGA with CRSR up or down is the cursor key.
+-- ESC [ 5 ~ or ESC [ 6 ~, as xterm sends them. MEGA alone changes only
+-- : and ;, so MEGA with CRSR up or down is the cursor key.
 
 library ieee;
    use ieee.std_logic_1164.all;
@@ -66,6 +68,8 @@ architecture synthesis of kbd_m65_ascii is
    constant C_CTRL   : natural := 58;
    constant C_CAPS   : natural := 72;
    constant C_MEGA   : natural := 61;
+   constant C_COLON  : natural := 45;
+   constant C_SEMI   : natural := 50;
 
    -- The cursor keys in the table: ESC [ A, B, C, or D
    constant C_UP    : std_logic_vector(7 downto 0) := X"80";
@@ -145,7 +149,7 @@ architecture synthesis of kbd_m65_ascii is
       37 => chr('K'),   38 => chr('O'),   39 => chr('N'),   40 => chr('+'),
       41 => chr('P'),   42 => chr('L'),   43 => chr('-'),   44 => chr('>'),
       45 => chr('['),   46 => chr('@'),   47 => chr('<'),   48 => chr('|'),
-      49 => chr('*'),   50 => chr(']'),   53 => chr('}'),   54 => chr('~'),
+      49 => chr('*'),   50 => chr(']'),   53 => chr('_'),   54 => chr('~'),
       55 => chr('?'),   56 => chr('!'),   57 => chr('`'),   59 => chr('"'),
       60 => chr(' '),   62 => chr('Q'),   63 => X"03",      65 => X"09",
       68 => C_F10,      69 => C_F12,      71 => X"1B",      73 => C_UP,
@@ -157,7 +161,11 @@ architecture synthesis of kbd_m65_ascii is
    function key_byte(key : natural; keys : std_logic_vector) return std_logic_vector is
       variable res_v : std_logic_vector(7 downto 0);
    begin
-      if keys(C_LSHIFT) = '1' or keys(C_RSHIFT) = '1' then
+      if keys(C_MEGA) = '1' and key = C_COLON then
+         res_v := chr('{');
+      elsif keys(C_MEGA) = '1' and key = C_SEMI then
+         res_v := chr('}');
+      elsif keys(C_LSHIFT) = '1' or keys(C_RSHIFT) = '1' then
          res_v := C_SHIFTED(key);
       else
          res_v := C_NORMAL(key);

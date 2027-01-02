@@ -598,11 +598,12 @@ the MEGA65's keys:
 | CTRL and MEGA with CRSR↑ or CRSR↓ | Page Up or Page Down, `ESC [ 5 ~` or `ESC [ 6 ~`, as xterm sends them; SHIFT with CRSR↓ is CRSR↑ here too |
 | CTRL with a letter | Its control code |
 | £, ↑, ← | `\`, `^`, `_` (`\|`, `~`, `` ` `` with SHIFT) |
-| SHIFT with `0`, `=`, `:`, `;` | `{`, `}`, `[`, `]` |
+| SHIFT with `=`, `:`, `;`, `0` | `_`, `[`, `]`, `{` |
+| MEGA with `:`, `;` | `{`, `}`, also with SHIFT |
 
 A held key repeats after half a second, 20 times a second. F13, HELP,
-NO SCROLL, RESTORE, and the modifiers give nothing, and MEGA changes no
-key on its own: with
+NO SCROLL, RESTORE, and the modifiers give nothing. MEGA on its own
+changes only `:` and `;`, to `{` and `}`, as on the MEGA65 itself. With
 CTRL it makes the cursor keys up and down Page Up and Page Down, and
 without CTRL they stay the cursor keys. MEGA and HELP together toggle the
 on-board debugger ([DEBUGGER.md](DEBUGGER.md)), and while it has the
